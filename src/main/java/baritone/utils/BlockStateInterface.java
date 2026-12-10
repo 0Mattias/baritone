@@ -35,6 +35,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Wraps get for chuck caching capability
@@ -64,10 +65,18 @@ public class BlockStateInterface {
     // the per tick ones on the main thread look up like four blocks and get garbage collected, not worth it
     // 64k entries hits ~80% of the time, 16k only managed 73%, so 64k it is
     private static final int CACHE_BITS = 16;
+    // the movements read blocks in little towers: the floor, feet, head, the one above that. hashed one by one, every
+    // block of a tower lands on a cache line of its own somewhere in the table, and a quarter of a search went on waiting
+    // for those. so eight blocks on top of each other get eight entries in a row, and a tower is a line or two
+    private static final int COLUMN_BITS = 3;
     private long[] cacheKeys;
     private BlockState[] cacheVals;
     // whoever claimed it. everyone else goes around, same deal as CalculationContext.claimSearchCaches
     private Thread cacheOwner;
+    // a search that is done leaves its tables here and the next one picks them up. getting fresh memory for them every
+    // time (768kb here, 2mb more in CalculationContext) took 0.4ms, which is longer than a short search runs for,
+    // and short is what most searches are
+    private static final AtomicReference<Cache> SPARE_CACHE = new AtomicReference<>();
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
@@ -101,11 +110,20 @@ public class BlockStateInterface {
         if (cacheOwner != null) {
             return;
         }
-        long[] keys = new long[1 << CACHE_BITS];
+        Cache cache = SPARE_CACHE.getAndSet(null);
+        if (cache == null) {
+            cache = new Cache(new long[1 << CACHE_BITS], new BlockState[1 << CACHE_BITS]);
+        }
         // -1 would be a block at shifted y=4095. good luck
-        Arrays.fill(keys, -1L);
-        cacheKeys = keys;
-        cacheVals = new BlockState[1 << CACHE_BITS];
+        // a value is only looked at once its key has matched, so whatever the last search left in the values can stay
+        Arrays.fill(cache.keys, -1L);
+        // except in the entry of -1 itself. a world 4096 or more high (none is, the game stops at 4064) has a block with
+        // that key, x = z = -1 at shifted y 4095, and while its entry is empty the key matches and that block is answered
+        // with the value. a new table had nothing there, so that is what it gets, until another block takes the entry.
+        // which blocks do depends on where entries go, so in a world like that it isn't what it was before
+        cache.vals[columnSlot(-1L, CACHE_BITS)] = null;
+        cacheKeys = cache.keys;
+        cacheVals = cache.vals;
         cacheOwner = Thread.currentThread();
     }
 
@@ -113,9 +131,21 @@ public class BlockStateInterface {
         if (cacheOwner != Thread.currentThread()) {
             return;
         }
+        SPARE_CACHE.set(new Cache(cacheKeys, cacheVals));
         cacheOwner = null;
         cacheKeys = null;
         cacheVals = null;
+    }
+
+    private static final class Cache {
+
+        private final long[] keys;
+        private final BlockState[] vals;
+
+        private Cache(long[] keys, BlockState[] vals) {
+            this.keys = keys;
+            this.vals = vals;
+        }
     }
 
     // for subclasses that get their blocks from somewhere that isn't a client world (benchmarks, tests)
@@ -164,7 +194,7 @@ public class BlockStateInterface {
         // the 22 movements out of one node read the same 50 blocks about 110 times between them
         // and then the next node reads most of them again. so, cache
         long key = ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | y;
-        int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> (64 - CACHE_BITS));
+        int slot = columnSlot(key, CACHE_BITS);
         if (keys[slot] == key) {
             return cacheVals[slot];
         }
@@ -172,6 +202,19 @@ public class BlockStateInterface {
         keys[slot] = key;
         cacheVals[slot] = state;
         return state;
+    }
+
+    /**
+     * Where a block goes in a table of 2^bits entries that is looked up by position: its column of eight is hashed
+     * to a run of eight entries, and the block's height in the column says which one of them.
+     *
+     * @param key  The block's position packed into a long, with its y (shifted so that it is never negative) in the low bits
+     * @param bits The log2 of the table's size
+     * @return The index of the block's entry
+     */
+    public static int columnSlot(long key, int bits) {
+        return ((int) (((key >>> COLUMN_BITS) * 0x9E3779B97F4A7C15L) >>> (64 - bits + COLUMN_BITS)) << COLUMN_BITS)
+                | ((int) key & ((1 << COLUMN_BITS) - 1));
     }
 
     // y is already shifted so 0 is bedrock, and already known to be in range

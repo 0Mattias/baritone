@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static baritone.api.pathing.movement.ActionCosts.COST_INF;
 
@@ -102,6 +103,8 @@ public class CalculationContext {
     double[] miningVals;
     double[] miningValsFalling;
     Thread miningOwner;
+    // the tables of the last search to finish, for the next one to use. see BlockStateInterface.SPARE_CACHE
+    private static final AtomicReference<MiningTables> SPARE_MINING_TABLES = new AtomicReference<>();
 
     public CalculationContext(IBaritone baritone) {
         this(baritone, false);
@@ -202,17 +205,29 @@ public class CalculationContext {
 
     // the memo and the bsi's block cache used to be allocated in the constructor. that's 2.8mb, and PathingBehavior
     // builds one of these every tick whether it paths or not, so it was 50mb/s of garbage for contexts that ask three
-    // questions and die. now the search that actually wants them makes them, and drops them when it's done
+    // questions and die. now the search that actually wants them gets them, and leaves them for the next search when it's done
     // it's also the only thread allowed to touch them. PathExecutor checks costs with this same context on the main thread,
     // and two threads scribbling on one open addressed table is how you get the key from one block and the value from another
     public synchronized void claimSearchCaches() {
         if (miningOwner != null) {
             return; // somebody else is searching with this context. they keep it, we go without
         }
-        miningKeys = newMiningKeys();
-        miningKeysFalling = newMiningKeys();
-        miningVals = new double[1 << MINING_CACHE_BITS];
-        miningValsFalling = new double[1 << MINING_CACHE_BITS];
+        MiningTables tables = SPARE_MINING_TABLES.getAndSet(null);
+        if (tables == null) {
+            tables = new MiningTables(new long[1 << MINING_CACHE_BITS], new long[1 << MINING_CACHE_BITS], new double[1 << MINING_CACHE_BITS], new double[1 << MINING_CACHE_BITS]);
+        }
+        // -1 is the "nothing here" key. the values need no clearing, nobody reads one without having found its key first
+        Arrays.fill(tables.keys, -1L);
+        Arrays.fill(tables.keysFalling, -1L);
+        // except in the entry of -1 itself: that is also the key of a position, see getMiningDurationTicks. a new table
+        // had a 0 there, and the tables of the search before would have something else
+        int empty = BlockStateInterface.columnSlot(-1L, MINING_CACHE_BITS);
+        tables.vals[empty] = 0;
+        tables.valsFalling[empty] = 0;
+        miningKeys = tables.keys;
+        miningKeysFalling = tables.keysFalling;
+        miningVals = tables.vals;
+        miningValsFalling = tables.valsFalling;
         miningOwner = Thread.currentThread();
         bsi.claimCache();
     }
@@ -221,6 +236,7 @@ public class CalculationContext {
         if (miningOwner != Thread.currentThread()) {
             return;
         }
+        SPARE_MINING_TABLES.set(new MiningTables(miningKeys, miningKeysFalling, miningVals, miningValsFalling));
         miningOwner = null;
         miningKeys = null;
         miningKeysFalling = null;
@@ -229,11 +245,19 @@ public class CalculationContext {
         bsi.releaseCache();
     }
 
-    private static long[] newMiningKeys() {
-        long[] keys = new long[1 << MINING_CACHE_BITS];
-        // -1 is the "nothing here" key, see getMiningDurationTicks for why that's safe
-        Arrays.fill(keys, -1L);
-        return keys;
+    private static final class MiningTables {
+
+        private final long[] keys;
+        private final long[] keysFalling;
+        private final double[] vals;
+        private final double[] valsFalling;
+
+        private MiningTables(long[] keys, long[] keysFalling, double[] vals, double[] valsFalling) {
+            this.keys = keys;
+            this.keysFalling = keysFalling;
+            this.vals = vals;
+            this.valsFalling = valsFalling;
+        }
     }
 
     public final IBaritone getBaritone() {
