@@ -98,6 +98,56 @@ public class BaritoneRegionTest {
     }
 
     @Test
+    public void everyBlockIsWhereTheFileHasIt() throws Exception {
+        // chunks are put together a cube at a time, so every block of one is checked against the bits
+        // it was written from: all four values of a block's two bits, at both heights a file can have
+        for (NetherPathfinder.Dimension dimension : new NetherPathfinder.Dimension[]{NetherPathfinder.Dimension.NETHER, NetherPathfinder.Dimension.OVERWORLD}) {
+            final int height = dimension == NetherPathfinder.Dimension.OVERWORLD ? 384 : 256;
+            final int size = 2 * 16 * 16 * height;
+            final BitSet bits = new BitSet(size);
+            long random = 0x9E3779B97F4A7C15L + height;
+            for (int i = 0; i < size; i++) {
+                random = random * 6364136223846793005L + 1442695040888963407L;
+                // dense in some sections, sparse in others, nothing at all in the top one
+                final int section = i >> 13;
+                final int oneIn = section == height / 16 - 1 ? Integer.MAX_VALUE : section % 3 == 0 ? 2 : section % 3 == 1 ? 64 : 3000;
+                if ((random >>> 33) % oneIn == 0) {
+                    bits.set(i);
+                }
+            }
+            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (DataOutputStream out = new DataOutputStream(bytes)) {
+                out.writeInt(456022911);
+                out.writeByte(1);
+                final byte[] data = new byte[size / 8];
+                final byte[] written = bits.toByteArray();
+                System.arraycopy(written, 0, data, 0, written.length);
+                out.write(data);
+                out.write(new byte[32 * 32 - 1]); // the other chunks are absent
+            }
+            final Chunk[] found = new Chunk[1];
+            BaritoneRegion.parse(new java.io.ByteArrayInputStream(bytes.toByteArray()), 0, 0, dimension, (x, z, chunk) -> found[0] = chunk);
+            assertNotNull(found[0]);
+            for (int y = 0; y < height; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                final int index = positionIndex(x, y, z);
+                if ((bits.get(index) || bits.get(index + 1)) != found[0].isSolid(x, y, z)) {
+                    throw new AssertionError("block " + x + ", " + y + ", " + z + " of a chunk " + height + " high");
+                }
+            }
+            // and the summary a search and a ray go by says the same as the blocks
+            for (int y = 0; y < height; y += 8) for (int z = 0; z < 16; z += 8) for (int x = 0; x < 16; x += 8) {
+                boolean any = false;
+                for (int dx = 0; dx < 8; dx++) for (int dy = 0; dy < 8; dy++) for (int dz = 0; dz < 8; dz++) {
+                    any |= found[0].isSolid(x + dx, y + dy, z + dz);
+                }
+                assertEquals(!any, found[0].isEmptyX8(x, y, z));
+            }
+            assertTrue(found[0].isEmptyX16(height - 16));
+            assertNull(found[0].section(height - 16));
+        }
+    }
+
+    @Test
     public void aSearchLoadsTheRegionItReaches() throws Exception {
         final Path dir = Files.createTempDirectory("np-region");
         final Path regions = dir.resolve("the_nether_128").resolve("cache");
