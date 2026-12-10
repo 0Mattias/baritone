@@ -85,6 +85,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private Set<BetterBlockPos> badLandingSpots = new HashSet<>();
     private LandingSearchState landingSearchState;
+    // so "searching for safe landing spot" is said once per search, not every tick the search starts over
+    private boolean landingSearchAnnounced;
 
     @Override
     public void onLostControl() {
@@ -96,6 +98,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.goingToLandingSpot = false;
         this.landingSpot = null;
         this.landingSearchState = null;
+        this.landingSearchAnnounced = false;
         this.reachedGoal = false;
         this.goal = null;
         destroyBehaviorAsync();
@@ -183,16 +186,18 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (ctx.player().isFallFlying() && this.state != State.LANDING && (this.behavior.pathManager.isComplete() || safetyLanding)) {
             final BetterBlockPos last = this.behavior.pathManager.path.getLast();
             if (last != null && (ctx.player().position().distanceToSqr(last.getCenter()) < (48 * 48) || safetyLanding) && (!goingToLandingSpot || (safetyLanding && this.landingSpot == null))) {
-                if (this.landingSearchState == null) {
+                if (!this.landingSearchAnnounced) {
                     logDirect("Path complete, searching for safe landing spot...");
+                    this.landingSearchAnnounced = true;
                 }
-                BetterBlockPos landingSpot = findSafeLandingSpot(ctx.playerFeet());
+                BetterBlockPos landingSpot = findSafeLandingSpot(ctx.playerFeet(), last);
                 // if this fails we will just keep orbiting the last node until we run out of rockets or the user intervenes
                 if (landingSpot != null) {
                     logDirect("Found potential landing spot.");
                     this.pathTo0(landingSpot, true);
                     this.landingSpot = landingSpot;
                     this.goingToLandingSpot = true;
+                    this.landingSearchAnnounced = false;
                 } else {
                     this.goingToLandingSpot = false;
                 }
@@ -659,10 +664,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return null; // void
     }
 
-    private BetterBlockPos findSafeLandingSpot(BetterBlockPos start) {
+    private BetterBlockPos findSafeLandingSpot(BetterBlockPos start, BetterBlockPos pathEnd) {
         final boolean useHeightmap = ctx.player().getY() > ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, start.getX(), start.getZ());
         if (this.landingSearchState == null || !this.landingSearchState.isCompatible(start, useHeightmap)) {
-            this.landingSearchState = new LandingSearchState(start, this.behavior.destination, useHeightmap);
+            this.landingSearchState = new LandingSearchState(start, pathEnd, this.behavior.destination, useHeightmap);
         } else {
             this.landingSearchState.updateStartPosition(start);
         }
@@ -686,13 +691,20 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final LongOpenHashSet checkedPositions = new LongOpenHashSet();
         private boolean exhausted;
 
-        private LandingSearchState(BetterBlockPos origin, BetterBlockPos dest, boolean useHeightmap) {
+        private LandingSearchState(BetterBlockPos origin, BetterBlockPos pathEnd, BetterBlockPos dest, boolean useHeightmap) {
             this.origin = origin;
             this.useHeightmap = useHeightmap;
 
             final BetterBlockPos target = isChunkLoaded(dest) ? dest : origin;
             this.queue = new PriorityQueue<>(Comparator.<BetterBlockPos>comparingInt(pos -> (pos.x - target.x) * (pos.x - target.x) + (pos.z - target.z) * (pos.z - target.z)).thenComparingInt(pos -> -pos.y));
-            this.queue.add(target);
+            // the goal itself is often inside the ground (#goal x z in the nether), and the underground search only
+            // spreads out from air. so also start from the end of the path and from where we are, which are both air,
+            // or the search ran out at once and started over every tick without ever finding anything
+            for (BetterBlockPos start : new BetterBlockPos[]{target, pathEnd, origin}) {
+                if (this.visited.add(start)) {
+                    this.queue.add(start);
+                }
+            }
         }
 
         private boolean isCompatible(BetterBlockPos start, boolean useHeightmap) {
