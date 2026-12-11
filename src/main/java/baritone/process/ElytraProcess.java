@@ -94,6 +94,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // the spot can be reached, so we're never in the air without a path
     private BetterBlockPos landingCandidate;
     private CompletableFuture<UnpackedSegment> landingCandidatePath;
+    private boolean landingCandidateForSafety;
     // so the emergency landing message is said once, not every tick
     private boolean safetyLandingAnnounced;
 
@@ -345,6 +346,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     private void tickLandingSearch(BetterBlockPos pathEnd, boolean safetyLanding) {
+        if (this.landingCandidatePath != null && this.landingCandidateForSafety != safetyLanding) {
+            // found for an emergency that's over now (a spare elytra got swapped in), or the other way round
+            this.landingCandidatePath = null;
+            this.landingCandidate = null;
+        }
         if (this.landingCandidatePath != null) {
             if (!this.landingCandidatePath.isDone()) {
                 return;
@@ -377,6 +383,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (spot != null) {
             this.landingCandidate = spot;
             this.landingCandidatePath = this.behavior.pathToLandingSpot(spot);
+            this.landingCandidateForSafety = safetyLanding;
         }
         this.goingToLandingSpot = false;
     }
@@ -468,12 +475,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (ctx.player() == null) {
             return false;
         }
+        final ElytraBehavior previous = this.behavior;
         this.onLostControl(false);
         this.predictingTerrain = ctx.player().level().dimension() == Level.NETHER && Baritone.settings().elytraPredictTerrain.value;
         this.allowTight = Baritone.settings().elytraAllowTightSpaces.value;
         this.allowAboveBuildLimit = Baritone.settings().elytraAllowAboveBuildLimit.value;
         this.allowAboveRoof = Baritone.settings().elytraAllowAboveRoof.value;
         this.behavior = new ElytraBehavior(this.baritone, this, getNpfContext(), destination, appendDestination);
+        if (previous != null) {
+            this.behavior.takeInventoryTransactions(previous);
+        }
 
         if (ctx.world() != null) {
             this.repackChunks();
@@ -523,13 +534,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     private boolean shouldLandForSafety() {
         ItemStack chest = ctx.player().getItemBySlot(EquipmentSlot.CHEST);
-        if (chest.getItem() != Items.ELYTRA || chest.getMaxDamage() - chest.getDamageValue() < Baritone.settings().elytraMinimumDurability.value) {
-            // elytrabehavior replaces when durability <= minimumDurability, so if durability < minimumDurability then we can reasonably assume that the elytra will soon be broken without replacement
+        if (chest.getItem() != Items.ELYTRA) {
             return true;
         }
-        // that's only seconds of flight though (an elytra loses one durability a second), and finding a spot and getting
-        // down to it takes longer. so with nothing to swap to, land while there is still enough left to make it
-        if (chest.getMaxDamage() - chest.getDamageValue() < LANDING_DURABILITY && !hasSpareElytra()) {
+        // elytrabehavior swaps to a spare when durability <= minimumDurability, and we fly on. with nothing to swap to,
+        // that's only seconds of flight though (an elytra loses one durability a second), and finding a spot and
+        // getting down to it takes longer, so land while there is still enough left to make it
+        final int durability = chest.getMaxDamage() - chest.getDamageValue();
+        if (!hasSpareElytra() && (durability < Baritone.settings().elytraMinimumDurability.value || durability < LANDING_DURABILITY)) {
             return true;
         }
 
@@ -550,8 +562,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (!Baritone.settings().elytraAutoSwap.value) {
             return false;
         }
-        for (ItemStack stack : ctx.player().getInventory().items) {
-            if (stack.getItem() == Items.ELYTRA && stack.getMaxDamage() - stack.getDamageValue() >= LANDING_DURABILITY) {
+        // one elytrabehavior would swap to, with enough on it to land after. while it swaps, the spare is on the cursor
+        final int minimum = Math.max(Baritone.settings().elytraMinimumDurability.value + 1, LANDING_DURABILITY);
+        final List<ItemStack> stacks = new ArrayList<>(ctx.player().getInventory().items);
+        if (this.behavior != null && this.behavior.isMovingItems()) {
+            stacks.add(ctx.player().containerMenu.getCarried());
+        }
+        for (ItemStack stack : stacks) {
+            if (stack.getItem() == Items.ELYTRA && stack.getMaxDamage() - stack.getDamageValue() >= minimum) {
                 return true;
             }
         }
