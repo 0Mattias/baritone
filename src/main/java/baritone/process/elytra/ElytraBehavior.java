@@ -146,11 +146,18 @@ public final class ElytraBehavior implements Helper {
         }
     }
 
+    private static final long SEGMENT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(1);
+
     public final class PathManager {
 
         public NetherPath path;
         private boolean completePath;
         private boolean recalculating;
+        // where the last next segment failed to start from, and when to try from there again. a search that fails
+        // there fails the same way until the chunks around change (the goal can be in a pocket of air we can't reach,
+        // which it floods for 300ms before giving up), so asking again every tick is just chat spam and a busy core
+        private volatile BetterBlockPos failedSegmentStart;
+        private volatile long retryFailedSegmentAt;
 
         private int maxPlayerNear;
         private int ticksNearUnchanged;
@@ -264,7 +271,13 @@ public final class ElytraBehavior implements Helper {
                         if (ex != null) {
                             final Throwable cause = ex.getCause();
                             if (cause instanceof PathCalculationException) {
-                                logDirect("Failed to compute next segment");
+                                if (pathStart.equals(this.failedSegmentStart)) {
+                                    logVerbose("Failed to compute next segment again");
+                                } else {
+                                    logDirect("Failed to compute next segment");
+                                }
+                                this.failedSegmentStart = pathStart;
+                                this.retryFailedSegmentAt = System.nanoTime() + SEGMENT_RETRY_DELAY_NANOS;
                                 if (pathStart.distToCenterSqr(ctx.player().position()) < 16 * 16) {
                                     logVerbose("Player is near the segment start, therefore repeating this calculation is pointless. Marking as complete");
                                     completePath = true;
@@ -280,6 +293,7 @@ public final class ElytraBehavior implements Helper {
             this.path = NetherPath.emptyPath();
             this.completePath = true;
             this.recalculating = false;
+            this.failedSegmentStart = null;
             this.playerNear = 0;
             this.ticksNearUnchanged = 0;
             this.maxPlayerNear = 0;
@@ -400,6 +414,14 @@ public final class ElytraBehavior implements Helper {
             final BetterBlockPos lastPos = this.path.get(this.path.size() - 1);
             // `ctx.world().isLoaded` cannot be used here as it returns false is the y-value is beyond the build limits.
             if (!this.completePath && ctx.world().getChunkSource().hasChunk(lastPos.x >> 4,lastPos.z >> 4)) {
+                if (lastPos.equals(this.failedSegmentStart) && System.nanoTime() < this.retryFailedSegmentAt) {
+                    // it just failed from here. still give up on it once we're close, as pathNextSegment does
+                    if (lastPos.distToCenterSqr(ctx.player().position()) < 16 * 16) {
+                        logVerbose("Player is near the segment start, therefore repeating this calculation is pointless. Marking as complete");
+                        this.completePath = true;
+                    }
+                    return;
+                }
                 this.pathNextSegment(last);
             }
         }
