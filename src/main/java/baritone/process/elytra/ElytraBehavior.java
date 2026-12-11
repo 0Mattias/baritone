@@ -1340,6 +1340,20 @@ public final class ElytraBehavior implements Helper {
         if (invTickCountdown > 0) invTickCountdown--;
     }
 
+    public boolean isMovingItems() {
+        return !this.invTransactionQueue.isEmpty();
+    }
+
+    /**
+     * Takes over the inventory clicks {@code previous} hasn't made yet. Dropping them halfway through an elytra swap
+     * leaves the spare elytra on the cursor, where nothing will swap to it
+     */
+    public void takeInventoryTransactions(ElytraBehavior previous) {
+        this.invTransactionQueue.addAll(previous.invTransactionQueue);
+        previous.invTransactionQueue.clear();
+        this.invTickCountdown = previous.invTickCountdown;
+    }
+
     private void queueWindowClick(int windowId, int slotId, int button, ClickType type) {
         invTransactionQueue.add(() -> ctx.playerController().windowClick(windowId, slotId, button, type, ctx.player()));
     }
