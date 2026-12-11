@@ -83,6 +83,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     private static final int SHORT_LANDING_COLUMN_HEIGHT = 15;
     private static final int LONG_LANDING_COLUMN_HEIGHT = 39;
+    // we don't drop straight down the landing column, we circle down it, so all of it needs the room that hasAirBubble
+    // checks for around its top
+    private static final int LANDING_CIRCLE_RADIUS = 4;
+    // except the last couple of blocks above the ground, which only need the column itself and safe ground around it,
+    // otherwise any bump in the floor nearby would rule the spot out
+    private static final int LANDING_CIRCLE_MIN_HEIGHT = 3;
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private Set<BetterBlockPos> badLandingSpots = new HashSet<>();
@@ -688,6 +694,31 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return true;
     }
 
+    /**
+     * Whether there is room to circle down the landing column from the air bubble at its top to the ground, as wide
+     * as the bubble all the way down, but for the last {@link #LANDING_CIRCLE_MIN_HEIGHT} blocks.
+     *
+     * @param ground The block we're landing on
+     * @param top    The center of the air bubble at the top of the column
+     */
+    private boolean hasRoomToCircleDown(BlockPos ground, BlockPos top) {
+        final int radius = LANDING_CIRCLE_RADIUS;
+        final int maxY = top.getY() - radius - 1; // hasAirBubble has checked the rest
+        BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
+        // from the bottom up, as that's where the floor's bumps and the cave walls are
+        for (int y = ground.getY() + LANDING_CIRCLE_MIN_HEIGHT; y <= maxY; y++) {
+            for (int x = -radius; x <= radius; x++) {
+                for (int z = -radius; z <= radius; z++) {
+                    mut.set(ground.getX() + x, y, ground.getZ() + z);
+                    if (!(ctx.world().getBlockState(mut).getBlock() instanceof AirBlock)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
     private BetterBlockPos checkLandingSpot(BlockPos pos, LongOpenHashSet checkedSpots) {
         BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos(pos.getX(), pos.getY(), pos.getZ());
         while (mut.getY() >= ctx.world().dimensionType().minY()) {
@@ -807,7 +838,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             if (this.visited.add(pos.below())) this.queue.add(pos.below());
 
             final BetterBlockPos ground = pos.below(SHORT_LANDING_COLUMN_HEIGHT);
-            if (isSafeBlock(ground) && !isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && !badLandingSpots.contains(pos)) {
+            if (isSafeBlock(ground) && !isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !badLandingSpots.contains(pos)) {
                 landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
                 return pos;
             }
@@ -846,8 +877,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 BetterBlockPos actualLandingSpot = checkLandingSpot(pos, this.checkedPositions);
                 if (actualLandingSpot != null) {
                     landingColumnHeight = ctx.playerFeet().y - actualLandingSpot.y < LONG_LANDING_COLUMN_HEIGHT ? SHORT_LANDING_COLUMN_HEIGHT : LONG_LANDING_COLUMN_HEIGHT;
-                    if (hasAirBubble(actualLandingSpot.above(landingColumnHeight)) && !badLandingSpots.contains(actualLandingSpot.above(landingColumnHeight))) {
-                        return actualLandingSpot.above(landingColumnHeight);
+                    final BetterBlockPos top = actualLandingSpot.above(landingColumnHeight);
+                    if (hasAirBubble(top) && hasRoomToCircleDown(actualLandingSpot, top) && !badLandingSpots.contains(top)) {
+                        return top;
                     }
                 }
             }
