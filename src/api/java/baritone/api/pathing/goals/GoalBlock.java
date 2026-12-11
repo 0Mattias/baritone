@@ -17,6 +17,7 @@
 
 package baritone.api.pathing.goals;
 
+import baritone.api.BaritoneAPI;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.SettingsUtil;
 import baritone.api.utils.interfaces.IGoalRenderPos;
@@ -106,6 +107,14 @@ public class GoalBlock implements Goal, IGoalRenderPos {
     }
 
     public static double calculate(double xDiff, int yDiff, double zDiff) {
+        return calculate(xDiff, yDiff, zDiff, BaritoneAPI.getSettings().costHeuristic.value);
+    }
+
+    /**
+     * {@link #calculate(double, int, double)} with the given cost heuristic, for a caller that has read the setting
+     * once for many goals and must use the same value for all of them
+     */
+    public static double calculate(double xDiff, int yDiff, double zDiff, double costHeuristic) {
         double heuristic = 0;
 
         // if yDiff is 1 that means that currentY-goalY==1 which means that we're 1 block above where we should be
@@ -113,7 +122,7 @@ public class GoalBlock implements Goal, IGoalRenderPos {
         heuristic += GoalYLevel.calculate(0, yDiff);
 
         //use the pythagorean and manhattan mixture from GoalXZ
-        heuristic += GoalXZ.calculate(xDiff, zDiff);
+        heuristic += GoalXZ.calculate(xDiff, zDiff, costHeuristic);
         return heuristic;
     }
 }
