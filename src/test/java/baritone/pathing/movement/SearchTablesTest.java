@@ -34,16 +34,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
- * A search remembers what mining each place costs in tables that the search after it gets. These check that a search
- * answers what it would have with tables nobody had used, which is what every search had before.
+ * A search remembers what mining each place costs in tables that keep a column of blocks together, and answers the
+ * places that can always be walked through without them. These check that it answers what working it out in full says.
  */
 public class SearchTablesTest {
 
@@ -172,118 +170,20 @@ public class SearchTablesTest {
         }
     }
 
-    /**
-     * Somewhere that {@link #ask} doesn't go whose entry in the tables is the entry of the key that says "empty".
-     */
-    private static int[] placeInTheEntryOfTheEmptyKey() {
-        int entry = BlockStateInterface.columnSlot(-1L, CalculationContext.MINING_CACHE_BITS);
-        int y = MIN_Y + 7; // the same height in its column of eight as the key -1
-        for (int x = 10000; ; x++) {
-            for (int z = 0; z < 64; z++) {
-                long key = ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | ((y - MIN_Y) & 0xFFF);
-                if (BlockStateInterface.columnSlot(key, CalculationContext.MINING_CACHE_BITS) == entry) {
-                    return new int[]{x, y, z};
-                }
-            }
-        }
-    }
-
-    @Test
-    public void aSearchGetsTheTablesOfTheSearchBeforeWithNothingInThem() {
-        CalculationContext first = context(new World(1));
-        first.claimSearchCaches();
-        ask(first, context(new World(1)), new Random(1), 50000);
-        long[] keys = first.miningKeys;
-        long[] keysFalling = first.miningKeysFalling;
-        double[] vals = first.miningVals;
-        double[] valsFalling = first.miningValsFalling;
-        // and whatever it left in the entry of the key that says "empty"
-        int empty = BlockStateInterface.columnSlot(-1L, CalculationContext.MINING_CACHE_BITS);
-        vals[empty] = 5;
-        valsFalling[empty] = 7;
-        first.releaseSearchCaches();
-        assertNull(first.miningOwner);
-        assertNull(first.miningKeys);
-        assertNull(first.miningKeysFalling);
-        assertNull(first.miningVals);
-        assertNull(first.miningValsFalling);
-
-        CalculationContext second = context(new World(2));
-        second.claimSearchCaches();
-        // the same tables, so this search doesn't wait for new ones
-        assertSame(keys, second.miningKeys);
-        assertSame(keysFalling, second.miningKeysFalling);
-        assertSame(vals, second.miningVals);
-        assertSame(valsFalling, second.miningValsFalling);
-        // with every key saying "empty", as in a new table
-        for (int i = 0; i < keys.length; i++) {
-            assertEquals(-1L, keys[i]);
-            assertEquals(-1L, keysFalling[i]);
-        }
-        // and in the entry of that key, the 0 of a new table: the key is a place's too, and its answer comes from there
-        assertEquals(0L, Double.doubleToRawLongBits(vals[empty]));
-        assertEquals(0L, Double.doubleToRawLongBits(valsFalling[empty]));
-        second.releaseSearchCaches();
-    }
-
     @Test
     public void eachSearchAnswersForItsOwnWorld() {
         BlockState stone = Blocks.STONE.defaultBlockState();
-        int[] place = placeInTheEntryOfTheEmptyKey();
-        // each search's world is different from the one before's, and each gets the tables the one before left
+        // each search's world is different from the one before's
         for (int search = 0; search < 4; search++) {
             CalculationContext context = context(new World(search));
             context.claimSearchCaches();
             // x = z = -1 below the world has the key that says "empty", so asking about stone there gets what is in
-            // the entry, as the key matches. with new tables that was a 0
+            // the entry, as the key matches. in a new table that is a 0, as it always was
             assertSameCost("the place with the empty key", 0, MovementHelper.getMiningDurationTicks(context, -1, MIN_Y - 1, -1, stone, false));
             assertSameCost("the place with the empty key", 0, MovementHelper.getMiningDurationTicks(context, -1, MIN_Y - 1, -1, stone, true));
             ask(context, context(new World(search)), new Random(search), 100000);
-            // leave a cost in that entry for the next search to find, if it can
-            assertTrue(MovementHelper.getMiningDurationTicks(context, place[0], place[1], place[2], stone, false) > 0);
-            assertTrue(MovementHelper.getMiningDurationTicks(context, place[0], place[1], place[2], stone, true) > 0);
             context.releaseSearchCaches();
         }
-    }
-
-    @Test
-    public void searchesAtTheSameTimeEachHaveTheirOwnTables() throws Exception {
-        // two searches could only be handed the same tables if a search before them had left some, so one does, whatever
-        // ran before this
-        CalculationContext before = context(new World(6));
-        before.claimSearchCaches();
-        long[] left = before.miningKeys;
-        before.releaseSearchCaches();
-        CalculationContext first = context(new World(7));
-        first.claimSearchCaches();
-        assertSame(left, first.miningKeys);
-        Object[] theirs = new Object[4];
-        Throwable[] failed = new Throwable[1];
-        Thread other = new Thread(() -> {
-            try {
-                CalculationContext second = context(new World(8));
-                second.claimSearchCaches();
-                theirs[0] = second.miningKeys;
-                theirs[1] = second.miningKeysFalling;
-                theirs[2] = second.miningVals;
-                theirs[3] = second.miningValsFalling;
-                ask(second, context(new World(8)), new Random(8), 20000);
-                second.releaseSearchCaches();
-            } catch (Throwable t) {
-                failed[0] = t;
-            }
-        });
-        other.start();
-        other.join();
-        if (failed[0] != null) {
-            throw new AssertionError("the other search", failed[0]);
-        }
-        assertNotSame(first.miningKeys, theirs[0]);
-        assertNotSame(first.miningKeysFalling, theirs[1]);
-        assertNotSame(first.miningVals, theirs[2]);
-        assertNotSame(first.miningValsFalling, theirs[3]);
-        ask(first, context(new World(7)), new Random(7), 20000);
-        first.releaseSearchCaches();
     }
 
     @Test

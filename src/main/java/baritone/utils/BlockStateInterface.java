@@ -35,7 +35,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Wraps get for chuck caching capability
@@ -73,10 +72,6 @@ public class BlockStateInterface {
     private BlockState[] cacheVals;
     // whoever claimed it. everyone else goes around, same deal as CalculationContext.claimSearchCaches
     private Thread cacheOwner;
-    // a search that is done leaves its tables here and the next one picks them up. getting fresh memory for them every
-    // time (768kb here, 2mb more in CalculationContext) took 0.4ms, which is longer than a short search runs for,
-    // and short is what most searches are
-    private static final AtomicReference<Cache> SPARE_CACHE = new AtomicReference<>();
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
@@ -110,20 +105,11 @@ public class BlockStateInterface {
         if (cacheOwner != null) {
             return;
         }
-        Cache cache = SPARE_CACHE.getAndSet(null);
-        if (cache == null) {
-            cache = new Cache(new long[1 << CACHE_BITS], new BlockState[1 << CACHE_BITS]);
-        }
+        long[] keys = new long[1 << CACHE_BITS];
         // -1 would be a block at shifted y=4095. good luck
-        // a value is only looked at once its key has matched, so whatever the last search left in the values can stay
-        Arrays.fill(cache.keys, -1L);
-        // except in the entry of -1 itself. a world 4096 or more high (none is, the game stops at 4064) has a block with
-        // that key, x = z = -1 at shifted y 4095, and while its entry is empty the key matches and that block is answered
-        // with the value. a new table had nothing there, so that is what it gets, until another block takes the entry.
-        // which blocks do depends on where entries go, so in a world like that it isn't what it was before
-        cache.vals[columnSlot(-1L, CACHE_BITS)] = null;
-        cacheKeys = cache.keys;
-        cacheVals = cache.vals;
+        Arrays.fill(keys, -1L);
+        cacheKeys = keys;
+        cacheVals = new BlockState[1 << CACHE_BITS];
         cacheOwner = Thread.currentThread();
     }
 
@@ -131,21 +117,9 @@ public class BlockStateInterface {
         if (cacheOwner != Thread.currentThread()) {
             return;
         }
-        SPARE_CACHE.set(new Cache(cacheKeys, cacheVals));
         cacheOwner = null;
         cacheKeys = null;
         cacheVals = null;
-    }
-
-    private static final class Cache {
-
-        private final long[] keys;
-        private final BlockState[] vals;
-
-        private Cache(long[] keys, BlockState[] vals) {
-            this.keys = keys;
-            this.vals = vals;
-        }
     }
 
     // for subclasses that get their blocks from somewhere that isn't a client world (benchmarks, tests)

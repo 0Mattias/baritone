@@ -617,12 +617,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (keys == null || context.miningOwner != Thread.currentThread()) {
             return getMiningDurationTicks0(context, x, y, z, state, includeFalling);
         }
-        // y is shifted so it's never negative, but it is only 12 bits. so the all ones key, which is also the "nothing
-        // here" key, is x = z = -1 at minY - 1, and at minY + 4095 in a world 4096 or more high (none is, the game stops
-        // at 4064). the world has nothing to mine below minY, so no search asks about the first one. anyone who asks
-        // about either with something that isn't air gets the 0 that claimSearchCaches leaves in the entry until another
-        // place takes it, and the cost worked out after that. which places take it depends on the layout, so that isn't
-        // what it was before
+        // y is shifted so it's never negative, which means the all ones key would need y=4095. no
         long key = ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | ((y - context.minY) & 0xFFF);
         // same layout as the block cache: what gets mined is a tower too
         int slot = BlockStateInterface.columnSlot(key, CalculationContext.MINING_CACHE_BITS);
