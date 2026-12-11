@@ -608,13 +608,19 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     static double getMiningDurationTicks(CalculationContext context, int x, int y, int z, BlockState state, boolean includeFalling) {
+        if (context.precomputedData.alwaysWalkThrough(state)) {
+            // a third of what gets asked about is air. there is nothing to mine, so nothing to look up or to remember,
+            // and the table keeps its room for the blocks that take some working out
+            return 0;
+        }
         long[] keys = includeFalling ? context.miningKeysFalling : context.miningKeys;
         if (keys == null || context.miningOwner != Thread.currentThread()) {
             return getMiningDurationTicks0(context, x, y, z, state, includeFalling);
         }
         // y is shifted so it's never negative, which means the all ones key would need y=4095. no
         long key = ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | ((y - context.minY) & 0xFFF);
-        int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> (64 - CalculationContext.MINING_CACHE_BITS));
+        // same layout as the block cache: what gets mined is a tower too
+        int slot = BlockStateInterface.columnSlot(key, CalculationContext.MINING_CACHE_BITS);
         double[] vals = includeFalling ? context.miningValsFalling : context.miningVals;
         if (keys[slot] == key) {
             return vals[slot];
