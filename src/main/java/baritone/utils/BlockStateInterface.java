@@ -64,6 +64,10 @@ public class BlockStateInterface {
     // the per tick ones on the main thread look up like four blocks and get garbage collected, not worth it
     // 64k entries hits ~80% of the time, 16k only managed 73%, so 64k it is
     private static final int CACHE_BITS = 16;
+    // the movements read blocks in little towers: the floor, feet, head, the one above that. hashed one by one, every
+    // block of a tower lands on a cache line of its own somewhere in the table, and a quarter of a search went on waiting
+    // for those. so eight blocks on top of each other get eight entries in a row, and a tower is a line or two
+    private static final int COLUMN_BITS = 3;
     private long[] cacheKeys;
     private BlockState[] cacheVals;
     // whoever claimed it. everyone else goes around, same deal as CalculationContext.claimSearchCaches
@@ -164,7 +168,7 @@ public class BlockStateInterface {
         // the 22 movements out of one node read the same 50 blocks about 110 times between them
         // and then the next node reads most of them again. so, cache
         long key = ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | y;
-        int slot = (int) ((key * 0x9E3779B97F4A7C15L) >>> (64 - CACHE_BITS));
+        int slot = columnSlot(key, CACHE_BITS);
         if (keys[slot] == key) {
             return cacheVals[slot];
         }
@@ -172,6 +176,19 @@ public class BlockStateInterface {
         keys[slot] = key;
         cacheVals[slot] = state;
         return state;
+    }
+
+    /**
+     * Where a block goes in a table of 2^bits entries that is looked up by position: its column of eight is hashed
+     * to a run of eight entries, and the block's height in the column says which one of them.
+     *
+     * @param key  The block's position packed into a long, with its y (shifted so that it is never negative) in the low bits
+     * @param bits The log2 of the table's size
+     * @return The index of the block's entry
+     */
+    public static int columnSlot(long key, int bits) {
+        return ((int) (((key >>> COLUMN_BITS) * 0x9E3779B97F4A7C15L) >>> (64 - bits + COLUMN_BITS)) << COLUMN_BITS)
+                | ((int) key & ((1 << COLUMN_BITS) - 1));
     }
 
     // y is already shifted so 0 is bedrock, and already known to be in range
