@@ -286,7 +286,7 @@ public final class ElytraBehavior implements Helper {
             this.maxPlayerNear = 0;
         }
 
-        private void setPath(final UnpackedSegment segment) {
+        public void setPath(final UnpackedSegment segment) {
             List<BetterBlockPos> path = segment.collect();
             if (ElytraBehavior.this.appendDestination) {
                 BlockPos dest = destinationFixed();
@@ -498,6 +498,24 @@ public final class ElytraBehavior implements Helper {
         if (!Baritone.settings().elytraAutoJump.value || ctx.player().isFallFlying()) {
             this.pathManager.pathToDestination();
         }
+    }
+
+    /**
+     * Looks for a path from the player to a landing spot without touching the path we're flying, which keeps steering
+     * while this runs. Completes with that path if its end can see the spot, which is what {@link PathManager#setPath}
+     * needs to land there, and with {@code null} if not
+     */
+    public CompletableFuture<UnpackedSegment> pathToLandingSpot(final BlockPos spot) {
+        final BetterBlockPos dest = fixDestination(new BetterBlockPos(spot));
+        return this.pathFinder.pathFindAsync(ctx.playerFeet(), dest)
+                .thenApplyAsync(segment -> {
+                    final List<BetterBlockPos> path = segment.collect();
+                    if (path.isEmpty() || !this.clearView(Vec3.atLowerCornerOf(dest), Vec3.atLowerCornerOf(path.get(path.size() - 1)), false)) {
+                        return null;
+                    }
+                    return new UnpackedSegment(path.stream(), segment.isFinished());
+                }, ctx.minecraft()::execute)
+                .exceptionally(ex -> null);
     }
 
     public void destroy() {
