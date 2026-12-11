@@ -83,6 +83,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     private static final int SHORT_LANDING_COLUMN_HEIGHT = 15;
     private static final int LONG_LANDING_COLUMN_HEIGHT = 39;
+    private static final int LANDING_DURABILITY = 30;
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private Set<BetterBlockPos> badLandingSpots = new HashSet<>();
@@ -200,7 +201,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (ctx.player().isFallFlying() && this.state != State.LANDING && (this.behavior.pathManager.isComplete() || safetyLanding)) {
             final BetterBlockPos last = this.behavior.pathManager.path.getLast();
             if (last != null && (ctx.player().position().distanceToSqr(last.getCenter()) < (48 * 48) || safetyLanding) && (!goingToLandingSpot || (safetyLanding && this.landingSpot == null))) {
-                this.tickLandingSearch(last);
+                this.tickLandingSearch(last, safetyLanding);
             }
 
             // the search may have just switched us to the path to a landing spot, and "above the landing spot" is
@@ -343,7 +344,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
     }
 
-    private void tickLandingSearch(BetterBlockPos pathEnd) {
+    private void tickLandingSearch(BetterBlockPos pathEnd, boolean safetyLanding) {
         if (this.landingCandidatePath != null) {
             if (!this.landingCandidatePath.isDone()) {
                 return;
@@ -371,7 +372,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         final NetherPath path = this.behavior.pathManager.getPath();
         final BetterBlockPos nearest = path.get(Math.min(this.behavior.pathManager.getNear(), path.size() - 1));
-        final BetterBlockPos spot = findSafeLandingSpot(ctx.playerFeet(), nearest, pathEnd);
+        final BetterBlockPos spot = findSafeLandingSpot(ctx.playerFeet(), nearest, pathEnd, safetyLanding);
         // if this fails we will just keep orbiting the last node until we run out of rockets or the user intervenes
         if (spot != null) {
             this.landingCandidate = spot;
@@ -526,6 +527,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             // elytrabehavior replaces when durability <= minimumDurability, so if durability < minimumDurability then we can reasonably assume that the elytra will soon be broken without replacement
             return true;
         }
+        // that's only seconds of flight though (an elytra loses one durability a second), and finding a spot and getting
+        // down to it takes longer. so with nothing to swap to, land while there is still enough left to make it
+        if (chest.getMaxDamage() - chest.getDamageValue() < LANDING_DURABILITY && !hasSpareElytra()) {
+            return true;
+        }
 
         NonNullList<ItemStack> inv = ctx.player().getInventory().items;
         int qty = 0;
@@ -536,6 +542,18 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         if (qty <= Baritone.settings().elytraMinFireworksBeforeLanding.value) {
             return true;
+        }
+        return false;
+    }
+
+    private boolean hasSpareElytra() {
+        if (!Baritone.settings().elytraAutoSwap.value) {
+            return false;
+        }
+        for (ItemStack stack : ctx.player().getInventory().items) {
+            if (stack.getItem() == Items.ELYTRA && stack.getMaxDamage() - stack.getDamageValue() >= LANDING_DURABILITY) {
+                return true;
+            }
         }
         return false;
     }
@@ -710,10 +728,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return null; // void
     }
 
-    private BetterBlockPos findSafeLandingSpot(BetterBlockPos start, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd) {
+    private BetterBlockPos findSafeLandingSpot(BetterBlockPos start, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, boolean nearPlayer) {
         final boolean useHeightmap = ctx.player().getY() > ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, start.getX(), start.getZ());
-        if (this.landingSearchState == null || !this.landingSearchState.isCompatible(start, useHeightmap)) {
-            this.landingSearchState = new LandingSearchState(start, nearestPathNode, pathEnd, this.behavior.destination, useHeightmap);
+        if (this.landingSearchState == null || !this.landingSearchState.isCompatible(start, useHeightmap, nearPlayer)) {
+            // in an emergency, land near where we are instead of near the goal
+            this.landingSearchState = new LandingSearchState(start, nearestPathNode, pathEnd, nearPlayer ? start : this.behavior.destination, useHeightmap, nearPlayer);
         } else {
             this.landingSearchState.updateStartPosition(start);
             this.landingSearchState.updateStartPosition(nearestPathNode);
@@ -734,6 +753,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private final class LandingSearchState {
         private final BetterBlockPos origin;
         private final boolean useHeightmap;
+        private final boolean nearPlayer;
         private final Queue<BetterBlockPos> queue;
         private final Set<BetterBlockPos> visited = new HashSet<>();
         private final LongOpenHashSet checkedPositions = new LongOpenHashSet();
@@ -742,9 +762,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final int cubeShift = Baritone.settings().elytraAllowTightSpaces.value ? 1 : 2;
         private boolean exhausted;
 
-        private LandingSearchState(BetterBlockPos origin, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, BetterBlockPos dest, boolean useHeightmap) {
+        private LandingSearchState(BetterBlockPos origin, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, BetterBlockPos dest, boolean useHeightmap, boolean nearPlayer) {
             this.origin = origin;
             this.useHeightmap = useHeightmap;
+            this.nearPlayer = nearPlayer;
 
             final BetterBlockPos target = isChunkLoaded(dest) ? dest : origin;
             this.queue = new PriorityQueue<>(Comparator.<BetterBlockPos>comparingInt(pos -> (pos.x - target.x) * (pos.x - target.x) + (pos.z - target.z) * (pos.z - target.z)).thenComparingInt(pos -> -pos.y));
@@ -762,9 +783,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
         }
 
-        private boolean isCompatible(BetterBlockPos start, boolean useHeightmap) {
+        private boolean isCompatible(BetterBlockPos start, boolean useHeightmap, boolean nearPlayer) {
             // Restart if we've moved more than a chunk so the priority adjusts and newly loaded chunks get revisited
-            return this.useHeightmap == useHeightmap && this.origin.distanceSq(start) <= (16 * 16);
+            return this.useHeightmap == useHeightmap && this.nearPlayer == nearPlayer && this.origin.distanceSq(start) <= (16 * 16);
         }
 
         private void updateStartPosition(BetterBlockPos start) {
