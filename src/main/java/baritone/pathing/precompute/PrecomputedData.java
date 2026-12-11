@@ -185,6 +185,11 @@ public class PrecomputedData {
         }
     }
 
+    // the states that canWalkThrough says yes to without having to know where they are. air, mostly
+    public boolean alwaysWalkThrough(BlockState state) {
+        return (flags(state) & CAN_WALK_THROUGH_MASK) != 0;
+    }
+
     public boolean fullyPassable(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
         int blockData = flags(state);
         if ((blockData & FULLY_PASSABLE_MAYBE_MASK) != 0) {
