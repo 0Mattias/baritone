@@ -147,11 +147,18 @@ public final class ElytraBehavior implements Helper {
         }
     }
 
+    private static final long SEGMENT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(1);
+
     public final class PathManager {
 
         public NetherPath path;
         private boolean completePath;
         private boolean recalculating;
+        // where the last next segment failed to start from, and when to try from there again. a search that fails
+        // there fails the same way until the chunks around change (the goal can be in a pocket of air we can't reach,
+        // which it floods for 300ms before giving up), so asking again every tick is just chat spam and a busy core
+        private volatile BetterBlockPos failedSegmentStart;
+        private volatile long retryFailedSegmentAt;
 
         private int maxPlayerNear;
         private int ticksNearUnchanged;
@@ -265,7 +272,13 @@ public final class ElytraBehavior implements Helper {
                         if (ex != null) {
                             final Throwable cause = ex.getCause();
                             if (cause instanceof PathCalculationException) {
-                                logDirect("Failed to compute next segment");
+                                if (pathStart.equals(this.failedSegmentStart)) {
+                                    logVerbose("Failed to compute next segment again");
+                                } else {
+                                    logDirect("Failed to compute next segment");
+                                }
+                                this.failedSegmentStart = pathStart;
+                                this.retryFailedSegmentAt = System.nanoTime() + SEGMENT_RETRY_DELAY_NANOS;
                                 if (ctx.player().distanceToSqr(pathStart.getCenter()) < 16 * 16) {
                                     logVerbose("Player is near the segment start, therefore repeating this calculation is pointless. Marking as complete");
                                     completePath = true;
@@ -281,12 +294,13 @@ public final class ElytraBehavior implements Helper {
             this.path = NetherPath.emptyPath();
             this.completePath = true;
             this.recalculating = false;
+            this.failedSegmentStart = null;
             this.playerNear = 0;
             this.ticksNearUnchanged = 0;
             this.maxPlayerNear = 0;
         }
 
-        private void setPath(final UnpackedSegment segment) {
+        public void setPath(final UnpackedSegment segment) {
             List<BetterBlockPos> path = segment.collect();
             if (ElytraBehavior.this.appendDestination) {
                 BlockPos dest = destinationFixed();
@@ -401,6 +415,14 @@ public final class ElytraBehavior implements Helper {
             final BetterBlockPos lastPos = this.path.get(this.path.size() - 1);
             // `ctx.world().isLoaded` cannot be used here as it returns false is the y-value is beyond the build limits.
             if (!this.completePath && ctx.world().getChunkSource().hasChunk(lastPos.x >> 4,lastPos.z >> 4)) {
+                if (lastPos.equals(this.failedSegmentStart) && System.nanoTime() < this.retryFailedSegmentAt) {
+                    // it just failed from here. still give up on it once we're close, as pathNextSegment does
+                    if (ctx.player().distanceToSqr(lastPos.getCenter()) < 16 * 16) {
+                        logVerbose("Player is near the segment start, therefore repeating this calculation is pointless. Marking as complete");
+                        this.completePath = true;
+                    }
+                    return;
+                }
                 this.pathNextSegment(last);
             }
         }
@@ -498,6 +520,24 @@ public final class ElytraBehavior implements Helper {
         if (!Baritone.settings().elytraAutoJump.value || ctx.player().isFallFlying()) {
             this.pathManager.pathToDestination();
         }
+    }
+
+    /**
+     * Looks for a path from the player to a landing spot without touching the path we're flying, which keeps steering
+     * while this runs. Completes with that path if its end can see the spot, which is what {@link PathManager#setPath}
+     * needs to land there, and with {@code null} if not
+     */
+    public CompletableFuture<UnpackedSegment> pathToLandingSpot(final BlockPos spot) {
+        final BetterBlockPos dest = fixDestination(new BetterBlockPos(spot));
+        return this.pathFinder.pathFindAsync(ctx.playerFeet(), dest)
+                .thenApplyAsync(segment -> {
+                    final List<BetterBlockPos> path = segment.collect();
+                    if (path.isEmpty() || !this.clearView(Vec3.atLowerCornerOf(dest), Vec3.atLowerCornerOf(path.get(path.size() - 1)), false)) {
+                        return null;
+                    }
+                    return new UnpackedSegment(path.stream(), segment.isFinished());
+                }, ctx.minecraft()::execute)
+                .exceptionally(ex -> null);
     }
 
     public void destroy() {
@@ -1321,6 +1361,20 @@ public final class ElytraBehavior implements Helper {
             }
         }
         if (invTickCountdown > 0) invTickCountdown--;
+    }
+
+    public boolean isMovingItems() {
+        return !this.invTransactionQueue.isEmpty();
+    }
+
+    /**
+     * Takes over the inventory clicks {@code previous} hasn't made yet. Dropping them halfway through an elytra swap
+     * leaves the spare elytra on the cursor, where nothing will swap to it
+     */
+    public void takeInventoryTransactions(ElytraBehavior previous) {
+        this.invTransactionQueue.addAll(previous.invTransactionQueue);
+        previous.invTransactionQueue.clear();
+        this.invTickCountdown = previous.invTickCountdown;
     }
 
     private void queueWindowClick(int windowId, int slotId, int button, ClickType type) {
