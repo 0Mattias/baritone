@@ -95,6 +95,14 @@ public class GoalXZ implements Goal {
     }
 
     public static double calculate(double xDiff, double zDiff) {
+        return calculate(xDiff, zDiff, BaritoneAPI.getSettings().costHeuristic.value);
+    }
+
+    /**
+     * {@link #calculate(double, double)} with the given cost heuristic, for a caller that has read the setting once
+     * for many goals and must use the same value for all of them
+     */
+    public static double calculate(double xDiff, double zDiff, double costHeuristic) {
         //This is a combination of pythagorean and manhattan distance
         //It takes into account the fact that pathing can either walk diagonally or forwards
 
@@ -112,7 +120,7 @@ public class GoalXZ implements Goal {
             diagonal = z;
         }
         diagonal *= SQRT_2;
-        return (diagonal + straight) * BaritoneAPI.getSettings().costHeuristic.value; // big TODO tune
+        return (diagonal + straight) * costHeuristic; // big TODO tune
     }
 
     public static GoalXZ fromDirection(Vec3 origin, float yaw, double distance) {
