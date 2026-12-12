@@ -25,6 +25,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
+import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.cache.CachedChunk;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
@@ -187,7 +188,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             CalculationContext context = new CalculationContext(baritone);
             List<BlockPos> locs2 = prune(context, new ArrayList<>(locs), filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, droppedItemsScan());
             // can't reassign locs, gotta make a new var locs2, because we use it in a lambda right here, and variables you use in a lambda must be effectively final
-            Goal goal = new GoalComposite(locs2.stream().map(loc -> coalesce(loc, locs2, context)).toArray(Goal[]::new));
+            Goal goal = GoalOres.of(locs2.stream().map(loc -> coalesce(loc, locs2, context)).toArray(Goal[]::new));
             knownOreLocations = locs2;
             return new PathingCommand(goal, legit ? PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH : PathingCommandType.REVALIDATE_GOAL_AND_PATH);
         }
@@ -301,7 +302,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return new GoalBlock(loc.below());
     }
 
-    private static class GoalThreeBlocks extends GoalTwoBlocks {
+    static class GoalThreeBlocks extends GoalTwoBlocks {
 
         public GoalThreeBlocks(BlockPos pos) {
             super(pos);
@@ -338,6 +339,136 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                     SettingsUtil.maybeCensor(y),
                     SettingsUtil.maybeCensor(z)
             );
+        }
+    }
+
+    // a search asks its goal for the heuristic of every node it makes, and the goal of a mine is a GoalComposite of
+    // up to mineMaxOreLocationsCount of the goals above. asking them one by one was a quarter of a short search.
+    // this is still a GoalComposite of the same goals and answers what one answers, but it has their blocks in arrays,
+    // and only works out the heuristic of the goals that are near enough to matter
+    static final class GoalOres extends GoalComposite {
+
+        // coordinates within these can be subtracted from each other without overflowing. the world is a lot smaller
+        private static final int FAR_XZ = 1 << 29;
+        private static final int FAR_Y = 1 << 20;
+
+        // what coalesce makes is always some blocks on top of each other. this is the top one, and how many there are
+        private final int[] xs;
+        private final int[] ys;
+        private final int[] zs;
+        private final int[] tall;
+
+        private GoalOres(Goal[] goals, int[] xs, int[] ys, int[] zs, int[] tall) {
+            super(goals);
+            this.xs = xs;
+            this.ys = ys;
+            this.zs = zs;
+            this.tall = tall;
+        }
+
+        static GoalComposite of(Goal... goals) {
+            int[] xs = new int[goals.length];
+            int[] ys = new int[goals.length];
+            int[] zs = new int[goals.length];
+            int[] tall = new int[goals.length];
+            for (int i = 0; i < goals.length; i++) {
+                Class<?> type = goals[i].getClass();
+                if (type == GoalBlock.class) {
+                    tall[i] = 1;
+                } else if (type == GoalTwoBlocks.class) {
+                    tall[i] = 2;
+                } else if (type == GoalThreeBlocks.class) {
+                    tall[i] = 3;
+                } else {
+                    // some other goal, or a subclass that could answer anything. those get asked the normal way
+                    return new GoalComposite(goals);
+                }
+                BlockPos pos = ((IGoalRenderPos) goals[i]).getGoalPos();
+                if (isFar(pos.getX(), pos.getY(), pos.getZ())) {
+                    return new GoalComposite(goals);
+                }
+                xs[i] = pos.getX();
+                ys[i] = pos.getY();
+                zs[i] = pos.getZ();
+            }
+            return new GoalOres(goals, xs, ys, zs, tall);
+        }
+
+        private static boolean isFar(int x, int y, int z) {
+            return x < -FAR_XZ || x >= FAR_XZ || z < -FAR_XZ || z >= FAR_XZ || y < -FAR_Y || y >= FAR_Y;
+        }
+
+        @Override
+        public boolean isInGoal(int x, int y, int z) {
+            for (int i = 0; i < xs.length; i++) {
+                if (x == xs[i] && z == zs[i]) {
+                    // the top block, or one of the tall - 1 under it
+                    int below = ys[i] - y;
+                    if (below >= 0 && below < tall[i]) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public double heuristic(int x, int y, int z) {
+            // read once, for the goals and for how far away one can be alike. read again for each goal, a change in the
+            // middle of this could leave out a goal that is nearer at the new cost than the ones looked at
+            Double setting = Baritone.settings().costHeuristic.value;
+            if (setting == null) {
+                // nobody's setting, but the plain composite had an answer for it: Double.MAX_VALUE with no goals,
+                // which never read it, and the first goal's NullPointerException otherwise. so it gives that again
+                return super.heuristic(x, y, z);
+            }
+            double costHeuristic = setting;
+            // skipping goals needs a cost that isn't negative (not even -0.0), infinite or NaN, and differences that
+            // don't overflow (a y difference of -2^31 makes a goal's heuristic negative, and then the nearest one can't
+            // be told by how far away it is). nobody has anything else, but if they do they get the answer they got before
+            if (!(Double.compare(costHeuristic, 0) >= 0 && costHeuristic <= Double.MAX_VALUE) || isFar(x, y, z)) {
+                return super.heuristic(x, y, z);
+            }
+            return nearest(x, y, z, costHeuristic);
+        }
+
+        /**
+         * The heuristic of the nearest goal, which is what {@link GoalComposite#heuristic} says
+         *
+         * @param costHeuristic Not negative, infinite or NaN
+         * @return The same as GoalComposite gives with costHeuristic in the settings, for a position that isn't far
+         */
+        double nearest(int x, int y, int z, double costHeuristic) {
+            double min = Double.MAX_VALUE;
+            // a goal further away than this along x or along z can't come to less than min
+            int reach = Integer.MAX_VALUE;
+            for (int i = 0; i < xs.length; i++) {
+                int xDiff = x - xs[i];
+                int zDiff = z - zs[i];
+                if (Math.max(Math.abs(xDiff), Math.abs(zDiff)) > reach) {
+                    continue;
+                }
+                int yDiff = y - ys[i];
+                if (yDiff < 0) {
+                    // under the top block: we're level with one of the blocks under it, or it's the lowest one we climb to
+                    yDiff = Math.min(yDiff + tall[i] - 1, 0);
+                }
+                double heuristic = GoalBlock.calculate(xDiff, yDiff, zDiff, costHeuristic);
+                if (heuristic < min) {
+                    min = heuristic;
+                    reach = reach(min, costHeuristic);
+                }
+            }
+            return min;
+        }
+
+        // GoalBlock.calculate adds the way up or down to what GoalXZ.calculate says, and that is at least costHeuristic
+        // for every block of the longer of the two ways, along x or along z (the diagonal blocks cost sqrt(2) of that).
+        // so a goal that is more blocks away than min / costHeuristic, rounded down, can't come to less than min.
+        // too many for an int and a cost of zero both come out as "any distance", and 0 / 0 as none, which is right
+        // because min is zero then and nothing is less
+        static int reach(double min, double costHeuristic) {
+            return (int) (min / costHeuristic);
         }
     }
 
