@@ -570,7 +570,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         // one elytrabehavior would swap to, with enough on it to land after. while it swaps, the spare is on the cursor
         final int minimum = Math.max(Baritone.settings().elytraMinimumDurability.value + 1, LANDING_DURABILITY);
-        final List<ItemStack> stacks = new ArrayList<>(ctx.player().getInventory().items);
+        final List<ItemStack> stacks = new ArrayList<>(ctx.player().getInventory().getNonEquipmentItems());
         if (this.behavior != null && this.behavior.isMovingItems()) {
             stacks.add(ctx.player().containerMenu.getCarried());
         }
