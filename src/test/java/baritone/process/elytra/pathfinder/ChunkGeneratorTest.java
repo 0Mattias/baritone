@@ -41,6 +41,26 @@ public class ChunkGeneratorTest {
     }
 
     @Test
+    public void aGeneratedChunkSummarisesItsBlocks() {
+        // The generator writes whole sections and x4 cubes, not blocks, and the hashes above are of
+        // the blocks alone: so the summary of which x8 cubes hold one is checked against them here.
+        final ChunkGeneratorHell generator = ChunkGeneratorHell.fromSeed(Oracle.SEED);
+        for (int i = 0; i < 20; i++) {
+            final Chunk chunk = generator.generateChunk(i * 37 - 300, 11 - i * 5);
+            for (int y = 0; y < Chunk.HEIGHT; y += 8) for (int x = 0; x < 16; x += 8) for (int z = 0; z < 16; z += 8) {
+                boolean any = false;
+                for (int dx = 0; dx < 8; dx++) for (int dy = 0; dy < 8; dy++) for (int dz = 0; dz < 8; dz++) {
+                    any |= chunk.isSolid(x + dx, y + dy, z + dz);
+                }
+                assertEquals(!any, chunk.isEmptyX8(x, y, z));
+            }
+            for (int y = 0; y < Chunk.HEIGHT; y += 16) {
+                assertEquals(chunk.isEmptyX16(y), chunk.section(y) == null);
+            }
+        }
+    }
+
+    @Test
     public void generationIsDeterministic() {
         final ChunkGeneratorHell a = ChunkGeneratorHell.fromSeed(Oracle.SEED);
         final ChunkGeneratorHell b = ChunkGeneratorHell.fromSeed(Oracle.SEED);
