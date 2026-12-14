@@ -196,7 +196,7 @@ public class CalculationContext {
             for (Holder<Enchantment> enchant : itemEnchantments.keySet()) {
                 List<EnchantmentAttributeEffect> effects = enchant.value().getEffects(EnchantmentEffectComponents.ATTRIBUTES);
                 for (EnchantmentAttributeEffect effect : effects) {
-                    if (effect.attribute().is(Attributes.WATER_MOVEMENT_EFFICIENCY.unwrapKey().get())) {
+                    if (effect.attribute().is(Attributes.WATER_MOVEMENT_EFFICIENCY.unwrapKey().get()) && enchant.value().matchingSlot(slot)) {
                         return effect.amount().calculate(itemEnchantments.getLevel(enchant));
                     }
                 }
