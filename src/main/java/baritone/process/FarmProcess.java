@@ -299,7 +299,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             scan = null;
         }
         // a scan can take longer than the interval, so don't start another one on top of it
-        if (Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0 && scan == null) {
+        if ((locations == null || (Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0)) && scan == null) {
             ArrayList<Block> blocks = new ArrayList<>();
             for (Harvest harvest : Harvest.values()) {
                 blocks.add(harvest.block);
