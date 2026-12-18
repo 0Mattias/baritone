@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.junit.BeforeClass;
@@ -161,7 +162,7 @@ public class ChunkPackerTest {
         LevelChunkSection[] middleSections() {
             LevelChunkSection[] sections = new LevelChunkSection[height / 16];
             for (int i = 0; i < sections.length; i++) {
-                sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), null);
+                sections[i] = new LevelChunkSection(new PalettedContainer<>(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null);
             }
             for (int y = 0; y < height; y++) {
                 for (int z = 0; z < 16; z++) {
@@ -311,7 +312,7 @@ public class ChunkPackerTest {
         BlockState flowing = water.setValue(BlockStateProperties.LEVEL, 3);
         LevelChunkSection[] sections = new LevelChunkSection[16];
         for (int i = 0; i < sections.length; i++) {
-            sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), null);
+            sections[i] = new LevelChunkSection(new PalettedContainer<>(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null);
         }
         LevelChunkSection section = sections[0];
         // these go straight into the blocks, behind the count's back, so the count is only the stone below
@@ -407,7 +408,7 @@ public class ChunkPackerTest {
         boolean[] packing = {false};
         // a section of magma whose block in the middle changes the setting as the packer reads it, so the change comes
         // in the middle of a run of one state, and the packer has to ask about magma again at the blocks after it
-        PalettedContainer<BlockState> states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES) {
+        PalettedContainer<BlockState> states = new PalettedContainer<>(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)) {
             @Override
             public BlockState get(int x, int y, int z) {
                 if (packing[0] && x == 8 && y == 8 && z == 8) {
@@ -426,7 +427,7 @@ public class ChunkPackerTest {
         LevelChunkSection[] sections = new LevelChunkSection[16];
         sections[0] = new LevelChunkSection(states, null);
         for (int i = 1; i < sections.length; i++) {
-            sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), null);
+            sections[i] = new LevelChunkSection(new PalettedContainer<>(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null);
         }
         ChunkPos pos = new ChunkPos(-4, 9);
         Boolean before = settings.allowWalkOnMagmaBlocks.value;
