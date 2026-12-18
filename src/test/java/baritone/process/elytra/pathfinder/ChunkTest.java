@@ -123,6 +123,14 @@ public class ChunkTest {
         final Chunk again = ctx.allocateAndInsertChunk(1, 1);
         assertSame(again, ctx.getChunk(1, 1));
 
+        // and so does putting in one that was filled first
+        final Chunk filled = new Chunk();
+        filled.setBlock(3, 70, 4, true);
+        ctx.insertChunk(1, 1, filled);
+        assertSame(filled, ctx.getChunk(1, 1));
+        assertTrue(ctx.hasChunkFromCaller(1, 1));
+        assertTrue(ctx.getChunkOrDefault(1, 1, false).isSolid(3, 70, 4));
+
         ctx.allocateAndInsertChunk(40, 0);
         ctx.allocateAndInsertChunk(-40, 0);
         assertEquals(3, ctx.chunkCount());
