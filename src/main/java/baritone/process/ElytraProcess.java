@@ -89,6 +89,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // an elytra glides further than this for each block it sinks, even from a slow start
     private static final int LANDING_GLIDE_RATIO = 5;
     private static final int LANDING_GLIDE_MAX_DISTANCE = 32;
+    private static final int LANDING_SEARCH_DISTANCE = 96;
     // except the last couple of blocks above the ground, which only need the column itself and safe ground around it,
     // otherwise any bump in the floor nearby would rule the spot out
     private static final int LANDING_CIRCLE_MIN_HEIGHT = 3;
@@ -208,7 +209,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         if (ctx.player().isFallFlying() && this.state != State.LANDING && (this.behavior.pathManager.isComplete() || safetyLanding)) {
             final BetterBlockPos last = this.behavior.pathManager.path.getLast();
-            if (last != null && (ctx.player().position().distanceToSqr(last.getCenter()) < (48 * 48) || safetyLanding) && (!goingToLandingSpot || (safetyLanding && this.landingSpot == null))) {
+            // the end of the path is as far as the pathfinder got towards the goal, often a dead end, and no place
+            // to arrive at flying speed with nowhere to go on to. so start looking while there is still time to
+            // find a spot before the path runs out, as soon as the terrain there is loaded
+            final int searchDistance = last != null && isChunkLoaded(last) ? LANDING_SEARCH_DISTANCE : 48;
+            if (last != null && (ctx.player().position().distanceToSqr(last.getCenter()) < (searchDistance * searchDistance) || safetyLanding) && (!goingToLandingSpot || (safetyLanding && this.landingSpot == null))) {
                 this.tickLandingSearch(last);
             }
 
@@ -810,12 +815,17 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         // the elytra pathfinder only flies through cubes this wide that are all air
         private final int cubeShift = Baritone.settings().elytraAllowTightSpaces.value ? 1 : 2;
         private boolean exhausted;
+        // whether the search spreads out from where the player is, rather than from the goal
+        private final boolean aroundOrigin;
+        // whether it passed over a position because its chunk wasn't loaded yet
+        private boolean skippedUnloaded;
 
         private LandingSearchState(BetterBlockPos origin, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, BetterBlockPos dest, boolean useHeightmap) {
             this.origin = origin;
             this.useHeightmap = useHeightmap;
 
             final BetterBlockPos target = isChunkLoaded(dest) ? dest : origin;
+            this.aroundOrigin = target.equals(origin);
             this.queue = new PriorityQueue<>(Comparator.<BetterBlockPos>comparingInt(pos -> (pos.x - target.x) * (pos.x - target.x) + (pos.z - target.z) * (pos.z - target.z)).thenComparingInt(pos -> -pos.y));
             // the goal itself is often inside the ground (#goal x z in the nether), and the underground search only
             // spreads out from air. so also start from the path and from where we are, which are air we can fly in,
@@ -832,8 +842,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         private boolean isCompatible(BetterBlockPos start, boolean useHeightmap) {
-            // Restart if we've moved more than a chunk so the priority adjusts and newly loaded chunks get revisited
-            return this.useHeightmap == useHeightmap && this.origin.distanceSq(start) <= (16 * 16);
+            // Restart if we've moved more than a chunk so the priority adjusts and newly loaded chunks get revisited.
+            // But only if either of those can happen: at flying speed that is a restart every ten ticks, and a search
+            // that needs longer than that never finished until the player was circling the end of the path
+            return this.useHeightmap == useHeightmap
+                    && (this.origin.distanceSq(start) <= (16 * 16) || (!this.aroundOrigin && !this.skippedUnloaded));
         }
 
         private void updateStartPosition(BetterBlockPos start) {
@@ -850,6 +863,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 }
                 BetterBlockPos qPos = this.queue.poll();
                 if (!isChunkLoaded(qPos)) {
+                    this.skippedUnloaded = true;
                     continue;
                 }
                 BetterBlockPos landing = this.useHeightmap ? this.advanceHeightmap(qPos) : this.advanceUnderground(qPos);
