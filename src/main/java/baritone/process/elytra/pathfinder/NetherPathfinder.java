@@ -138,6 +138,11 @@ public final class NetherPathfinder implements AutoCloseable {
         return chunk;
     }
 
+    /** Puts a chunk from the game, already filled, at (x, z), replacing any chunk there. */
+    public void insertChunk(int x, int z, Chunk chunk) {
+        this.chunks.put(key(x, z), new Entry(true, chunk, x, z));
+    }
+
     /** The chunk at (x, z), or the shared all-solid or all-air chunk if there is none. Do not write to the shared ones. */
     public Chunk getChunkOrDefault(int x, int z, boolean solid) {
         final Entry e = this.chunks.get(key(x, z));
