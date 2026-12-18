@@ -89,6 +89,11 @@ public final class Chunk {
         return x8Index(x, y, z) * X8_BYTES + x4Index(x, y, z) * X4_BYTES + x2Index(x, y, z);
     }
 
+    /** Which bit of its x4 cube's long holds (x, y, z): the x2's byte, then the block's bit in it. */
+    static int x4Bit(int x, int y, int z) {
+        return (x2Index(x, y, z) << 3) | bitIndex(x, y, z);
+    }
+
     /** The byte at {@code off} in a section. */
     static int byteAt(long[] section, int off) {
         return (int) (section[off >>> 3] >>> ((off & 7) << 3)) & 0xFF;
@@ -152,6 +157,27 @@ public final class Chunk {
                 this.filled[y >> 4] &= ~(1 << x8);
             }
         }
+    }
+
+    /**
+     * Sets those blocks of the x4 cube holding (x, y, z) whose bits are set in {@code blocks}, a long
+     * laid out as the cube's own is: each block at its {@link #x4Bit}. The same as setBlock(.., true)
+     * on each of them, in one write instead of up to 64.
+     */
+    void setX4(int x, int y, int z, long blocks) {
+        if (blocks == 0) {
+            return;
+        }
+        if (this.shared) {
+            throw new UnsupportedOperationException("the shared air and solid chunks are read only");
+        }
+        long[] s = this.sections[y >> 4];
+        if (s == null) {
+            s = this.sections[y >> 4] = new long[SECTION_LONGS];
+        }
+        final int x8 = x8Index(x, y, z);
+        this.filled[y >> 4] |= 1 << x8;
+        s[x8 * (X8_BYTES / 8) + x4Index(x, y, z)] |= blocks;
     }
 
     /** Sets every block of one 16x16x16 section (0..23) at once. */

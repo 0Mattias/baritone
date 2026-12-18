@@ -22,6 +22,8 @@ import baritone.pathing.movement.MovementHelper;
 import baritone.utils.pathing.PathingBlockType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,15 +46,28 @@ public final class ChunkPacker {
     private ChunkPacker() {}
 
     public static CachedChunk pack(LevelChunk chunk) {
+        // getMinY goes through the level and a Holder every time, and we used to ask for it twice per block
+        return pack(chunk.getSections(), chunk.getLevel().dimensionType().height(), chunk.getMinY(), chunk.getPos(), chunk.getLevel());
+    }
+
+    /**
+     * @param level The level that the chunk is in, which is only asked about water at the edge of the chunk
+     */
+    static CachedChunk pack(LevelChunkSection[] chunkInternalStorageArray, int height, int minY, ChunkPos pos, BlockGetter level) {
         //long start = System.nanoTime() / 1000000L;
 
         Map<String, List<BlockPos>> specialBlocks = new HashMap<>();
-        final int height = chunk.getLevel().dimensionType().height();
-        BitSet bitSet = new BitSet(CachedChunk.size(height));
-        // this goes through the level and a Holder every time, and we used to ask for it twice per block
-        final int minY = chunk.getMinY();
+        // the words of the BitSet. two BitSet.set per block took about as long as getting the blocks out of the chunk
+        long[] words = new long[CachedChunk.size(height) >> 6];
+        // everything we want to know about a block only depends on its state, except for water which looks at
+        // what's next to it, and magma which looks at a setting. so work it out once per state, not again for every
+        // one of the ~37k blocks of a chunk
+        // blocks also come in runs of one state (stone, deepslate, the air of a cave), so most of them don't
+        // even need looking up
+        Packed[] seen = new Packed[256];
+        BlockState lastState = null;
+        Packed last = null;
         try {
-            LevelChunkSection[] chunkInternalStorageArray = chunk.getSections();
             for (int y0 = 0; y0 < height / 16; y0++) {
                 LevelChunkSection extendedblockstorage = chunkInternalStorageArray[y0];
                 if (extendedblockstorage == null || extendedblockstorage.hasOnlyAir()) {
@@ -79,13 +94,23 @@ public final class ChunkPacker {
                         for (int x = 0; x < 16; x++) {
                             int index = CachedChunk.getPositionIndex(x, y, z);
                             BlockState state = bsc.get(x, y1, z);
-                            boolean[] bits = getPathingBlockType(state, chunk, x, y + minY, z).getBits();
-                            bitSet.set(index, bits[0]);
-                            bitSet.set(index + 1, bits[1]);
-                            Block block = state.getBlock();
-                            if (CachedChunk.BLOCKS_TO_KEEP_TRACK_OF.contains(block)) {
-                                String name = BlockUtils.blockToString(block);
-                                specialBlocks.computeIfAbsent(name, b -> new ArrayList<>()).add(new BlockPos(x, y + minY, z));
+                            if (state != lastState) {
+                                lastState = state;
+                                int slot = System.identityHashCode(state) & (seen.length - 1);
+                                last = seen[slot];
+                                if (last == null || last.state != state) {
+                                    last = seen[slot] = new Packed(state);
+                                }
+                            }
+                            long bits = last.bits;
+                            if (bits == Packed.WATER) {
+                                bits = bits(getWaterType(state, chunkInternalStorageArray, x, y, z, level, pos, y + minY));
+                            } else if (bits == Packed.SETTING) {
+                                bits = bits(getPathingBlockType(state));
+                            }
+                            words[index >> 6] |= bits << (index & 63);
+                            if (last.name != null) {
+                                specialBlocks.computeIfAbsent(last.name, b -> new ArrayList<>()).add(new BlockPos(x, y + minY, z));
                             }
                         }
                     }
@@ -96,54 +121,119 @@ public final class ChunkPacker {
         }
         //long end = System.nanoTime() / 1000000L;
         //System.out.println("Chunk packing took " + (end - start) + "ms for " + chunk.x + "," + chunk.z);
+        BitSet bitSet = BitSet.valueOf(words);
         BlockState[] blocks = new BlockState[256];
 
         // get top block in columns
-        // @formatter:off
+        // this used to walk down every column two BitSet.get at a time, which from the top of the overworld is
+        // ~130k of them before reaching a surface at y=64. the height map finds the same blocks a layer at a time
+        int[] heightMap = new int[256];
+        CachedChunk.calculateHeightMap(bitSet, height, heightMap);
         for (int z = 0; z < 16; z++) {
-            https://www.ibm.com/developerworks/library/j-perry-writing-good-java-code/index.html
             for (int x = 0; x < 16; x++) {
-                for (int y = height - 1; y >= 0; y--) {
-                    int index = CachedChunk.getPositionIndex(x, y, z);
-                    if (bitSet.get(index) || bitSet.get(index + 1)) {
-                        blocks[z << 4 | x] = getFromChunk(chunk, x, y, z);
-                        continue https;
-                    }
+                int y = heightMap[z << 4 | x];
+                // a height of 0 is either a top block at the very bottom, or a column with nothing in it
+                int index = CachedChunk.getPositionIndex(x, y, z);
+                if (bitSet.get(index) || bitSet.get(index + 1)) {
+                    blocks[z << 4 | x] = getFromChunk(chunkInternalStorageArray, x, y, z);
+                } else {
+                    blocks[z << 4 | x] = Blocks.AIR.defaultBlockState();
                 }
-                blocks[z << 4 | x] = Blocks.AIR.defaultBlockState();
             }
         }
-        // @formatter:on
-        return new CachedChunk(chunk.getPos().x(), chunk.getPos().z(), height, bitSet, blocks, specialBlocks, System.currentTimeMillis());
+        return new CachedChunk(pos.x(), pos.z(), height, bitSet, blocks, specialBlocks, System.currentTimeMillis());
     }
 
-    private static PathingBlockType getPathingBlockType(BlockState state, LevelChunk chunk, int x, int y, int z) {
-        Block block = state.getBlock();
-        if (MovementHelper.isWater(state)) {
-            // only water source blocks are plausibly usable, flowing water should be avoid
-            // FLOWING_WATER is a waterfall, it doesn't really matter and caching it as AVOID just makes it look wrong
-            if (MovementHelper.possiblyFlowing(state)) {
-                return PathingBlockType.AVOID;
-            }
-            int adjY = y - chunk.getLevel().dimensionType().minY();
-            if (
-                    (x != 15 && MovementHelper.possiblyFlowing(getFromChunk(chunk, x + 1, adjY, z)))
-                            || (x != 0 && MovementHelper.possiblyFlowing(getFromChunk(chunk, x - 1, adjY, z)))
-                            || (z != 15 && MovementHelper.possiblyFlowing(getFromChunk(chunk, x, adjY, z + 1)))
-                            || (z != 0 && MovementHelper.possiblyFlowing(getFromChunk(chunk, x, adjY, z - 1)))
-            ) {
-                return PathingBlockType.AVOID;
-            }
-            if (x == 0 || x == 15 || z == 0 || z == 15) {
-                Vec3 flow = state.getFluidState().getFlow(chunk.getLevel(), new BlockPos(x + (chunk.getPos().x() << 4), y, z + (chunk.getPos().z() << 4)));
-                if (flow.x != 0.0 || flow.z != 0.0) {
-                    return PathingBlockType.WATER;
-                }
-                return PathingBlockType.AVOID;
-            }
-            return PathingBlockType.WATER;
-        }
+    /**
+     * What packing needs to know about a block state
+     */
+    private static final class Packed {
 
+        /**
+         * In place of the bits of water, whose type depends on what is next to it
+         */
+        static final long WATER = -1;
+
+        /**
+         * In place of the bits of magma, whose type depends on a setting. That can change while a chunk is being packed,
+         * so it gets asked at every block, as it always was
+         */
+        static final long SETTING = -2;
+
+        final BlockState state;
+
+        /**
+         * The two bits of its type, the way they go into the data of a {@link CachedChunk}
+         */
+        final long bits;
+
+        /**
+         * The name it is kept track of by, or null if it isn't
+         */
+        final String name;
+
+        Packed(BlockState state) {
+            this.state = state;
+            this.bits = MovementHelper.isWater(state) ? WATER : state.getBlock() == Blocks.MAGMA_BLOCK ? SETTING : bits(getPathingBlockType(state));
+            Block block = state.getBlock();
+            this.name = CachedChunk.BLOCKS_TO_KEEP_TRACK_OF.contains(block) ? BlockUtils.blockToString(block) : null;
+        }
+    }
+
+    private static long bits(PathingBlockType type) {
+        boolean[] bits = type.getBits();
+        return (bits[0] ? 1L : 0L) | (bits[1] ? 2L : 0L);
+    }
+
+    /**
+     * The type of water, which depends on what is next to it
+     *
+     * @param sections The sections of the chunk that the water is in
+     * @param x        The x position of the water in the chunk
+     * @param y        The y position of the water in the chunk, from the bottom of the world
+     * @param z        The z position of the water in the chunk
+     * @param levelY   The y position of the water in the level
+     */
+    private static PathingBlockType getWaterType(BlockState state, LevelChunkSection[] sections, int x, int y, int z, BlockGetter level, ChunkPos pos, int levelY) {
+        // only water source blocks are plausibly usable, flowing water should be avoid
+        // FLOWING_WATER is a waterfall, it doesn't really matter and caching it as AVOID just makes it look wrong
+        if (MovementHelper.possiblyFlowing(state)) {
+            return PathingBlockType.AVOID;
+        }
+        // getFromChunk says air for a section whose count of blocks is zero, whatever its container still holds. the
+        // client thread can be half way through reading a section again while we pack it, so this has to stay the
+        // same reads as it always was, not a shortcut straight to the container
+        if (
+                (x != 15 && possiblyFlowing(state, getFromChunk(sections, x + 1, y, z)))
+                        || (x != 0 && possiblyFlowing(state, getFromChunk(sections, x - 1, y, z)))
+                        || (z != 15 && possiblyFlowing(state, getFromChunk(sections, x, y, z + 1)))
+                        || (z != 0 && possiblyFlowing(state, getFromChunk(sections, x, y, z - 1)))
+        ) {
+            return PathingBlockType.AVOID;
+        }
+        if (x == 0 || x == 15 || z == 0 || z == 15) {
+            Vec3 flow = state.getFluidState().getFlow(level, new BlockPos(x + (pos.x() << 4), levelY, z + (pos.z() << 4)));
+            if (flow.x != 0.0 || flow.z != 0.0) {
+                return PathingBlockType.WATER;
+            }
+            return PathingBlockType.AVOID;
+        }
+        return PathingBlockType.WATER;
+    }
+
+    /**
+     * Whether the block next to some still water might be flowing. In a lake or an ocean it is mostly the same
+     * still water again.
+     */
+    private static boolean possiblyFlowing(BlockState still, BlockState next) {
+        return next != still && MovementHelper.possiblyFlowing(next);
+    }
+
+    /**
+     * The type of anything but water, which only depends on the state
+     */
+    private static PathingBlockType getPathingBlockType(BlockState state) {
+        Block block = state.getBlock();
         if (MovementHelper.avoidWalkingInto(state) || MovementHelper.isBottomSlab(state)) {
             return PathingBlockType.AVOID;
         }

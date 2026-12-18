@@ -60,6 +60,11 @@ final class NoiseGeneratorImproved {
         if (ySize == 1) {
             throw new IllegalArgumentException("ySize == 1 uses a code path the native library did not keep");
         }
+        if (xSize <= 0 || ySize <= 0 || zSize <= 0) {
+            // no samples, so the loops below would do nothing. don't make tables for the heights either: one with a
+            // negative size can't be made
+            return;
+        }
         final short[] p = this.permutations;
         int i = 0;
         final double d0 = 1.0 / noiseScale;
@@ -68,6 +73,24 @@ final class NoiseGeneratorImproved {
         double d2 = 0.0;
         double d3 = 0.0;
         double d4 = 0.0;
+
+        // What a sample's height puts in is the same in every column: the lattice cell it is in,
+        // where in that cell, and the fade there. So it is worked out for each height once, here,
+        // and not again for each of the xSize * zSize columns.
+        final int[] yCell = new int[ySize];
+        final double[] yInCell = new double[ySize];
+        final double[] yFade = new double[ySize];
+        for (int j4 = 0; j4 < ySize; ++j4) {
+            double d9 = yOffset + (double) j4 * yScale + this.yCoord;
+            int k4 = (int) d9;
+            if (d9 < (double) k4) {
+                --k4;
+            }
+            yCell[j4] = k4 & 255;
+            d9 = d9 - (double) k4;
+            yInCell[j4] = d9;
+            yFade[j4] = d9 * d9 * d9 * (d9 * (d9 * 6.0 - 15.0) + 10.0);
+        }
 
         for (int l2 = 0; l2 < xSize; ++l2) {
             double d5 = xOffset + (double) l2 * xScale + this.xCoord;
@@ -90,17 +113,11 @@ final class NoiseGeneratorImproved {
                 final double d8 = d7 * d7 * d7 * (d7 * (d7 * 6.0 - 15.0) + 10.0);
 
                 for (int j4 = 0; j4 < ySize; ++j4) {
-                    double d9 = yOffset + (double) j4 * yScale + this.yCoord;
-                    int k4 = (int) d9;
-                    if (d9 < (double) k4) {
-                        --k4;
-                    }
-                    final int l4 = k4 & 255;
-                    d9 = d9 - (double) k4;
-                    final double d10 = d9 * d9 * d9 * (d9 * (d9 * 6.0 - 15.0) + 10.0);
+                    final int l4 = yCell[j4];
 
                     if (j4 == 0 || l4 != k) {
                         k = l4;
+                        final double d9 = yInCell[j4];
                         final int l = p[j3] + l4;
                         final int i1 = p[l] + i4;
                         final int j1 = p[l + 1] + i4;
@@ -113,6 +130,7 @@ final class NoiseGeneratorImproved {
                         d4 = lerp(d6, grad(p[j1 + 1], d5, d9 - 1.0, d7 - 1.0), grad(p[i2 + 1], d5 - 1.0, d9 - 1.0, d7 - 1.0));
                     }
 
+                    final double d10 = yFade[j4];
                     final double d11 = lerp(d10, d1, d2);
                     final double d12 = lerp(d10, d3, d4);
                     final double d13 = lerp(d8, d11, d12);
