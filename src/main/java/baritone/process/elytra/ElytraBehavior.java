@@ -116,6 +116,8 @@ public final class ElytraBehavior implements Helper {
     private final ExecutorService solverExecutor;
     private Future<Solution> solver;
     private Solution pendingSolution;
+    // The rotation of the last solution, to hold on a tick that has none
+    private Rotation lastRotation;
     private boolean solveNextTick;
 
     private long timeLastCacheCull = 0L;
@@ -629,8 +631,9 @@ public final class ElytraBehavior implements Helper {
     /**
      * Called by {@link baritone.process.ElytraProcess#onTick(boolean, boolean)} when the process is in control and the player is flying
      */
-    public void tick() {
+    public void tick(final boolean canSolve) {
         if (this.pathManager.getPath().isEmpty()) {
+            this.lastRotation = null;
             return;
         }
         trySwapElytra();
@@ -649,8 +652,10 @@ public final class ElytraBehavior implements Helper {
         final Solution solution;
         if (this.pendingSolution != null && this.pendingSolution.context.equals(solverContext)) {
             solution = this.pendingSolution;
-        } else {
+        } else if (canSolve) {
             solution = this.solveAngles(solverContext);
+        } else {
+            solution = null;
         }
 
         if (this.deployedFireworkLastTick) {
@@ -664,11 +669,19 @@ public final class ElytraBehavior implements Helper {
         }
 
         if (solution == null) {
-            logVerbose("no solution");
+            // with no look target the player flies this tick facing wherever the camera points, and a firework drags
+            // half of its speed that way in that one tick. hold the heading the last solution chose instead
+            if (this.lastRotation != null) {
+                baritone.getLookBehavior().updateTarget(this.lastRotation, false);
+            }
+            if (canSolve) {
+                logVerbose("no solution");
+            }
             return;
         }
 
         baritone.getLookBehavior().updateTarget(solution.rotation, false);
+        this.lastRotation = solution.rotation;
 
         if (!solution.solvedPitch) {
             logVerbose("no pitch solution, probably gonna crash in a few ticks LOL!!!");
