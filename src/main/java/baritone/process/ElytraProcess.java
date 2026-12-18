@@ -237,10 +237,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             behavior.landingMode = this.state == State.LANDING;
             this.goal = null;
             baritone.getInputOverrideHandler().clearAllKeys();
-            if (this.behavior.npfContext.tryAcquireReadLock()) {
-                try {
-                    behavior.tick();
-                } finally {
+            // while something is being written into the pathfinder's copy of the world nothing can be solved against
+            // it, but the tick still has to say where to look
+            final boolean canSolve = this.behavior.npfContext.tryAcquireReadLock();
+            try {
+                behavior.tick(canSolve);
+            } finally {
+                if (canSolve) {
                     this.behavior.npfContext.releaseReadLock();
                 }
             }
