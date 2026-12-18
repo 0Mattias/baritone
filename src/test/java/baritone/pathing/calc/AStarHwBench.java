@@ -164,7 +164,7 @@ public class AStarHwBench {
                 // calculate0 and not calculate, which reports to the chat of a game that isn't there
                 call(context, "claimSearchCaches");
                 long t = System.nanoTime();
-                Optional<IPath> path = search.calculate0(5000L, 5000L);
+                Optional<IPath> path = search.calculate0(60000L, 60000L);
                 spent += System.nanoTime() - t;
                 call(context, "releaseSearchCaches");
                 nodes += search.numNodesConsidered;
