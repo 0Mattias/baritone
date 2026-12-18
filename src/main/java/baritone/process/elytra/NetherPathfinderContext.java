@@ -110,10 +110,13 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
             //       and prune the oldest chunks per chunkPackerQueueMaxSize
             final LevelChunk chunk = ref.get();
             if (chunk != null) {
+                // pack it before taking the lock, and hold the lock only to swap it in. the flight can't steer while
+                // a writer has the lock, and packing under it cost one tick in every seven at flying speed
+                final Chunk packed = new Chunk();
+                writeChunkData(chunk, packed);
                 writeLock.lock();
                 try {
-                    final Chunk packed = this.context.allocateAndInsertChunk(chunk.getPos().x, chunk.getPos().z);
-                    writeChunkData(chunk, packed);
+                    this.context.insertChunk(chunk.getPos().x, chunk.getPos().z, packed);
                 } finally {
                     writeLock.unlock();
                 }
