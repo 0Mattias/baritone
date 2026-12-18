@@ -86,6 +86,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // we don't drop straight down the landing column, we circle down it, so all of it needs the room that hasAirBubble
     // checks for around its top
     private static final int LANDING_CIRCLE_RADIUS = 4;
+    // an elytra glides further than this for each block it sinks, even from a slow start
+    private static final int LANDING_GLIDE_RATIO = 5;
+    private static final int LANDING_GLIDE_MAX_DISTANCE = 32;
     // except the last couple of blocks above the ground, which only need the column itself and safe ground around it,
     // otherwise any bump in the floor nearby would rule the spot out
     private static final int LANDING_CIRCLE_MIN_HEIGHT = 3;
@@ -212,7 +215,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             // the search may have just switched us to the path to a landing spot, and "above the landing spot" is
             // about the end of that path, not the one we were on
             final BetterBlockPos end = this.behavior.pathManager.path.getLast();
-            if (end != null && ctx.player().position().distanceToSqr(end.getCenter()) < 1) {
+            if (end != null && (ctx.player().position().distanceToSqr(end.getCenter()) < 1 || isInLandingBubble())) {
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
                     logNotification("Pathing complete", false);
                 }
@@ -384,6 +387,41 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingCandidatePath = this.behavior.pathToLandingSpot(spot);
         }
         this.goingToLandingSpot = false;
+    }
+
+    /**
+     * Whether the player is inside the air bubble at the top of the landing column. The path ends at its center, but
+     * at flying speed we pass within a block of that only by luck, and anywhere in the bubble is as good a place to
+     * start circling down. Missing it meant flying on, turning round and coming back with another firework.
+     */
+    private boolean isInLandingBubble() {
+        if (!this.goingToLandingSpot || this.landingSpot == null) {
+            return false;
+        }
+        final Vec3 pos = ctx.player().position();
+        final Vec3 center = this.landingSpot.getCenter();
+        final double reach = LANDING_CIRCLE_RADIUS - 0.5; // hasAirBubble checked this far, less the player's own width
+        return Math.abs(pos.x - center.x) <= reach
+                && Math.abs(pos.z - center.z) <= reach
+                && Math.abs(pos.y - center.y) <= reach;
+    }
+
+    /**
+     * Whether the player is above the top of the landing column and near enough to glide into it. A firework from
+     * here only carries us past the column, to turn round and come back.
+     */
+    public boolean canGlideToLandingSpot() {
+        if (!this.goingToLandingSpot || this.landingSpot == null) {
+            return false;
+        }
+        final Vec3 pos = ctx.player().position();
+        final Vec3 center = this.landingSpot.getCenter();
+        final double above = pos.y - center.y;
+        if (above < 0) {
+            return false;
+        }
+        final double horizontal = Math.sqrt((pos.x - center.x) * (pos.x - center.x) + (pos.z - center.z) * (pos.z - center.z));
+        return horizontal <= Math.min(LANDING_GLIDE_MAX_DISTANCE, LANDING_CIRCLE_RADIUS + LANDING_GLIDE_RATIO * above);
     }
 
     public void landingSpotIsBad(BetterBlockPos endPos) {
