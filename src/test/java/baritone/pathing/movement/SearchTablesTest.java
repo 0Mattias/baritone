@@ -22,6 +22,10 @@ import baritone.api.Settings;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.ToolSet;
 import baritone.utils.pathing.BetterWorldBorder;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,6 +58,12 @@ public class SearchTablesTest {
     @BeforeClass
     public static void setUp() {
         Settings settings = TestSettings.get();
+        // a CalculationContext keeps a water bucket, and an item gets its components from the data packs, which
+        // aren't loaded here
+        Holder.Reference<Item> bucket = Items.WATER_BUCKET.builtInRegistryHolder();
+        if (!bucket.areComponentsBound()) {
+            bucket.bindComponents(DataComponentMap.EMPTY);
+        }
         // air, things to mine, things that fall, fluids and things next to fluids, things that are never broken, and
         // things that can be walked through in some places and not in others
         Block[] kinds = {Blocks.AIR, Blocks.CAVE_AIR, Blocks.STONE, Blocks.DIRT, Blocks.DEEPSLATE, Blocks.OBSIDIAN,
