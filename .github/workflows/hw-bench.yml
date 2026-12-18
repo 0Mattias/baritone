@@ -1,0 +1,49 @@
+name: Hardware benchmark
+
+# Not part of any pull request. Times upstream 1.21.4 against the parked stack on GitHub's runners.
+on:
+  workflow_dispatch:
+  push:
+    branches: [bench/hw]
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: bench
+      - uses: actions/checkout@v4
+        with:
+          ref: pr/1.21.4/base
+          path: base
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/project-thread-ooprp1
+          path: stack
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Run
+        shell: bash
+        run: bash bench/tools/run.sh
+      - name: Summary
+        if: always()
+        shell: bash
+        run: python3 bench/tools/summary.py results >> "$GITHUB_STEP_SUMMARY" || python bench/tools/summary.py results >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}
+          path: results
