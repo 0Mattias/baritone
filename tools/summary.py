@@ -19,6 +19,18 @@ def read(tree):
 
 base, bn, bu = read("base")
 stack, sn, su = read("stack")
+# upstream's packer only exists as the copy in the benchmark, so that is its number, and the stack's is its own packer
+if "pack.upstream_copy" in base and "pack.tree" in stack:
+    base["pack.chunk"] = base.pop("pack.upstream_copy"); bu["pack.chunk"] = bu["pack.upstream_copy"]
+    stack["pack.chunk"] = stack.pop("pack.tree"); su["pack.chunk"] = su["pack.tree"]
+    stack["pack.upstream_copy_in_stack_tree"] = stack.pop("pack.upstream_copy"); su["pack.upstream_copy_in_stack_tree"] = su["pack.upstream_copy"]
+    bn["pack.hash"] = bn.pop("pack.hash_upstream_copy", set()); sn["pack.hash"] = sn.pop("pack.hash_tree", set())
+    sn.pop("pack.hash_upstream_copy", None); bn.pop("pack.tree", None)
+# this search works in time-limited segments, so where it cuts them depends on the machine
+info = {}
+for notes in (bn, sn):
+    for k in [k for k in notes if k == "nether.search_4k"]:
+        info.setdefault(k, []).append("; ".join(sorted(notes.pop(k))))
 machine = open(os.path.join(d, "machine.txt")).read().strip() if os.path.exists(os.path.join(d, "machine.txt")) else "?"
 print("### Machine\n\n```\n" + machine + "\n```\n")
 print("| measure | unit | upstream | stack | change | runs |")
@@ -42,6 +54,8 @@ print("|---|---|---|---|")
 for name in sorted(set(bn) | set(sn)):
     b = "; ".join(sorted(bn.get(name, []))); s = "; ".join(sorted(sn.get(name, [])))
     print("| %s | %s | %s | %s |" % (name, b, s, "yes" if b == s else "NO"))
+for k, v in info.items():
+    print("\n%s is time-limited, so it is not compared: upstream %s, stack %s" % (k, v[0], v[-1]))
 f = os.path.join(d, "failures.txt")
 if os.path.exists(f):
     print("\n### Failures\n\n```\n" + open(f).read() + "\n```")
