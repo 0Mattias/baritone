@@ -119,9 +119,15 @@ final class ChunkGeneratorHell {
         final double[] buffer = this.getHeights(x * 4, 0, z * 4);
         final int j = 64 / 2 + 1; // 64 = sea level
 
+        // Below the lava's surface a block is lava or netherrack, solid either way, and the surface
+        // is above section 1. So the two lowest sections are filled whole, a quarter of the terrain
+        // that the noise has no say in, and the walk below starts at the cell on top of them, y = 32.
+        primer.fillSection(0, true);
+        primer.fillSection(1, true);
+
         for (int j1 = 0; j1 < 4; ++j1) {
             for (int k1 = 0; k1 < 4; ++k1) {
-                for (int l1 = 0; l1 < 16; ++l1) {
+                for (int l1 = 4; l1 < 16; ++l1) {
                     double d1 = buffer[((j1 + 0) * 5 + k1 + 0) * 17 + l1 + 0];
                     double d2 = buffer[((j1 + 0) * 5 + k1 + 1) * 17 + l1 + 0];
                     double d3 = buffer[((j1 + 1) * 5 + k1 + 0) * 17 + l1 + 0];
@@ -131,7 +137,12 @@ final class ChunkGeneratorHell {
                     final double d7 = (buffer[((j1 + 1) * 5 + k1 + 0) * 17 + l1 + 1] - d3) * 0.125;
                     final double d8 = (buffer[((j1 + 1) * 5 + k1 + 1) * 17 + l1 + 1] - d4) * 0.125;
 
+                    // A cell is 4 by 8 by 4 blocks, which is two of the chunk's x4 cubes, one on top
+                    // of the other. Each is put together here as the long the chunk keeps it in and
+                    // written once, rather than block by block through setBlock.
+                    long cube = 0L;
                     for (int i2 = 0; i2 < 8; ++i2) {
+                        final boolean lava = l1 * 8 + i2 < j;
                         double d10 = d1;
                         double d11 = d2;
                         final double d12 = (d3 - d1) * 0.25;
@@ -142,20 +153,17 @@ final class ChunkGeneratorHell {
                             final double d16 = (d11 - d10) * 0.25;
 
                             for (int k2 = 0; k2 < 4; ++k2) {
-                                boolean solid = false;
-                                if (l1 * 8 + i2 < j) {
-                                    solid = true; // lava
-                                }
-                                if (d15 > 0.0) {
-                                    solid = true; // netherrack
-                                }
-                                if (solid) {
-                                    primer.setBlock(j2 + j1 * 4, i2 + l1 * 8, k2 + k1 * 4, true);
+                                if (lava || d15 > 0.0) { // lava, or netherrack
+                                    cube |= 1L << Chunk.x4Bit(j2, i2, k2);
                                 }
                                 d15 += d16;
                             }
                             d10 += d12;
                             d11 += d13;
+                        }
+                        if ((i2 & 3) == 3) {
+                            primer.setX4(j1 * 4, l1 * 8 + i2, k1 * 4, cube);
+                            cube = 0L;
                         }
                         d1 += d5;
                         d2 += d6;

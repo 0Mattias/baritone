@@ -21,16 +21,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Mirror;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class MirroredSchematic implements ISchematic {
 
     private final ISchematic schematic;
     private final Mirror mirror;
+    private final TransformedStates mirrored;
 
     public MirroredSchematic(ISchematic schematic, Mirror mirror) {
         this.schematic = schematic;
         this.mirror = mirror;
+        this.mirrored = new TransformedStates(state -> mirror(state, mirror));
     }
 
     @Override
@@ -50,7 +51,7 @@ public class MirroredSchematic implements ISchematic {
                 y,
                 mirrorZ(z, lengthZ(), mirror),
                 mirror(current, mirror),
-                mirror(approxPlaceable, mirror)
+                mirrored.of(approxPlaceable)
         ), mirror);
     }
 
@@ -101,14 +102,5 @@ public class MirroredSchematic implements ISchematic {
             return null;
         }
         return state.mirror(mirror);
-    }
-
-    private static List<BlockState> mirror(List<BlockState> states, Mirror mirror) {
-        if (states == null) {
-            return null;
-        }
-        return states.stream()
-                .map(s -> mirror(s, mirror))
-                .collect(Collectors.toList());
     }
 }
