@@ -42,6 +42,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -151,6 +152,17 @@ public abstract class MixinClientPlayNetHandler extends ClientCommonPacketListen
             at = @At("RETURN")
     )
     private void postHandleBlockChange(ClientboundBlockUpdatePacket packetIn, CallbackInfo ci) {
+        // a change to one block comes in this packet, and to several in one section in the packet below. the elytra
+        // pathfinder keeps its own copy of the world and has to hear about both, or it never learns of lava that flows
+        // down a block at a time after the chunk loaded, and flies through it
+        IBaritone baritone = BaritoneAPI.getProvider().getBaritoneForConnection((ClientPacketListener) (Object) this);
+        if (baritone != null) {
+            final BlockPos pos = packetIn.getPos();
+            baritone.getGameEventHandler().onBlockChange(new BlockChangeEvent(
+                    ChunkPos.containing(pos),
+                    Collections.singletonList(new Pair<>(pos, packetIn.getBlockState()))
+            ));
+        }
         if (!Baritone.settings().repackOnAnyBlockChange.value) {
             return;
         }

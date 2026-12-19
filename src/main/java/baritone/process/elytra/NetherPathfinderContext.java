@@ -110,10 +110,13 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
             //       and prune the oldest chunks per chunkPackerQueueMaxSize
             final LevelChunk chunk = ref.get();
             if (chunk != null) {
+                // pack it before taking the lock, and hold the lock only to swap it in. the flight can't steer while
+                // a writer has the lock, and packing under it cost one tick in every seven at flying speed
+                final Chunk packed = new Chunk();
+                writeChunkData(chunk, packed);
                 writeLock.lock();
                 try {
-                    final Chunk packed = this.context.allocateAndInsertChunk(chunk.getPos().x(), chunk.getPos().z());
-                    writeChunkData(chunk, packed);
+                    this.context.insertChunk(chunk.getPos().x(), chunk.getPos().z(), packed);
                 } finally {
                     writeLock.unlock();
                 }
@@ -134,6 +137,9 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                     if (pos.getY() < 0 || pos.getY() >= 384) return;
                     boolean isSolid = !pair.second().isAir();
                     chunk.setBlock(pos.getX() & 15, pos.getY(), pos.getZ() & 15, isSolid);
+                    if (!pair.second().getFluidState().isEmpty()) {
+                        fillBelowFluid(chunk, pos.getX() & 15, pos.getY(), pos.getZ() & 15);
+                    }
                 });
             } finally {
                 writeLock.unlock();
@@ -311,6 +317,17 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         return this.maxHeight;
     }
 
+    /**
+     * Fluid with air under it is about to fall, a block every few ticks, and in a chunk that has only just started
+     * ticking that is a lava fall coming down across the path while we fly it. Nothing can be flown through there for
+     * long, so the air under the fluid counts as solid, down to the first block that already is
+     */
+    private static void fillBelowFluid(Chunk packed, int x, int y, int z) {
+        for (int below = y - 1; below >= 0 && !packed.isSolid(x, below, z); below--) {
+            packed.setBlock(x, below, z, true);
+        }
+    }
+
     private static void writeChunkData(LevelChunk chunk, Chunk packed) {
         try {
             LevelChunkSection[] chunkInternalStorageArray = chunk.getSections();
@@ -329,19 +346,32 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                 int caveAirId = -1;
                 int redMushroomId = -1;
                 int brownMushroomId = -1;
+                boolean[] fluid = null;
                 for (int i = 0; i < palette.getSize(); i++) {
                     BlockState bs = palette.valueFor(i);
+                    if (!bs.getFluidState().isEmpty()) {
+                        if (fluid == null) fluid = new boolean[palette.getSize()];
+                        fluid[i] = true;
+                    }
                     if (bs == Blocks.AIR.defaultBlockState()) airId = i;
                     else if (bs == Blocks.CAVE_AIR.defaultBlockState()) caveAirId = i;
                     else if (bs == Blocks.RED_MUSHROOM.defaultBlockState()) redMushroomId = i;
                     else if (bs == Blocks.BROWN_MUSHROOM.defaultBlockState()) brownMushroomId = i;
                 }
-                if (airId == -1 & caveAirId == -1) {
-                    packed.fillSection(y0, true);
-                    continue;
-                }
                 // pasted from FasterWorldScanner
                 final BitStorage array = iPalettedContainer.getStorage();
+                if (airId == -1 & caveAirId == -1) {
+                    packed.fillSection(y0, true);
+                    if (fluid != null && y0 > 0 && array != null) {
+                        // nothing in this section has air under it except its bottom layer
+                        for (int idx = 0; idx < 256; idx++) {
+                            if (fluid[array.get(idx)]) {
+                                fillBelowFluid(packed, idx & 15, y0 << 4, idx >> 4);
+                            }
+                        }
+                    }
+                    continue;
+                }
                 if (array == null) continue;
                 final long[] longArray = array.getRaw();
                 final int arraySize = array.getSize();
@@ -360,6 +390,10 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                         // Avoid unnecessary writes that may trigger a page allocation
                         if (!(value == airId | value == caveAirId) & value != redMushroomId & value != brownMushroomId) {
                             packed.setBlock(x, y, z, true);
+                            // the sections go bottom up, so everything under this block is already written
+                            if (fluid != null && fluid[value]) {
+                                fillBelowFluid(packed, x, y, z);
+                            }
                         }
                     }
                 }
