@@ -48,6 +48,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -114,6 +116,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // so the emergency landing message is said once, not every tick
     private boolean safetyLandingAnnounced;
 
+    // the health on the last tick that the flight had nowhere to go, to see it being hurt. -1 before one
+    private float healthWithNowhereToGo = -1;
+    // flew into a wall with nowhere to go, see orbitTooTight()
+    private boolean hitWallWithNowhereToGo;
+
     @Override
     public void onLostControl() {
         this.safetyLandingAnnounced = false;
@@ -126,6 +133,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSpot = null;
         this.landingSearchState = null;
         this.landingSearchAnnounced = false;
+        this.healthWithNowhereToGo = -1;
+        this.hitWallWithNowhereToGo = false;
         this.landingCandidate = null;
         this.landingCandidatePath = null;
         this.reachedGoal = false;
@@ -196,6 +205,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         this.behavior.onTick();
+        this.watchForWallHitWithNowhereToGo();
 
         if (calcFailed) {
             onLostControl();
@@ -370,6 +380,43 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
     }
 
+    private void watchForWallHitWithNowhereToGo() {
+        final boolean nowhereToGo = !this.goingToLandingSpot && (this.landingSearchAnnounced || this.behavior.pathManager.isStalled());
+        if (!nowhereToGo) {
+            this.healthWithNowhereToGo = -1;
+            this.hitWallWithNowhereToGo = false;
+            return;
+        }
+        if (!ctx.player().isFallFlying()) {
+            // on the ground for now. what was learned about this place stays learned, see orbitTooTight
+            this.healthWithNowhereToGo = -1;
+            return;
+        }
+        final float health = ctx.player().getHealth();
+        if (this.healthWithNowhereToGo >= 0 && health < this.healthWithNowhereToGo && !this.hitWallWithNowhereToGo && this.lastHurtByWall()) {
+            logDirect("No room to circle here, gliding down");
+            this.hitWallWithNowhereToGo = true;
+        }
+        this.healthWithNowhereToGo = health;
+    }
+
+    // a ghast or a fire hurts as well, and says nothing about how much room there is
+    private boolean lastHurtByWall() {
+        final DamageSource source = ctx.player().getLastDamageSource();
+        return source != null && source.is(DamageTypes.FLY_INTO_WALL);
+    }
+
+    /**
+     * Whether the flight flew into a wall while it had nowhere to go: circling the end of its path with no landing
+     * spot found yet, or getting no further along the path for five seconds. The path ends where the pathfinder could
+     * get no further, which can be a closed cave a few blocks across, and circling that at firework speed is flying
+     * into its walls until the player is dead. With nowhere to go on to there is nothing to keep the speed up for, so
+     * the fireworks stop and the glide comes down on whatever is below.
+     */
+    public boolean orbitTooTight() {
+        return this.hitWallWithNowhereToGo && !this.goingToLandingSpot;
+    }
+
     private void tickLandingSearch(BetterBlockPos pathEnd, boolean safetyLanding) {
         if (this.landingCandidatePath != null && this.landingCandidateForSafety != safetyLanding) {
             // found for an emergency that's over now (a spare elytra got swapped in), or the other way round
@@ -389,6 +436,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     logDirect("Found potential landing spot.");
                     this.landingSpot = spot;
                     this.goingToLandingSpot = true;
+                    this.healthWithNowhereToGo = -1;
+                    this.hitWallWithNowhereToGo = false;
                     // switch straight to the path we found, the old one steers until this tick
                     this.behavior.pathManager.setPath(path);
                 }
