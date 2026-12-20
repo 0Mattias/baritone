@@ -163,6 +163,8 @@ public final class ElytraBehavior implements Helper {
 
         private int maxPlayerNear;
         private int ticksNearUnchanged;
+        // like ticksNearUnchanged, but asking for a new segment or touching the ground doesn't start it over
+        private int ticksWithoutProgress;
         private int playerNear;
 
         public PathManager() {
@@ -178,8 +180,14 @@ public final class ElytraBehavior implements Helper {
 
             if (this.maxPlayerNear == prevMaxNear && ctx.player().isFallFlying()) {
                 this.ticksNearUnchanged++;
+                this.ticksWithoutProgress++;
             } else {
                 this.ticksNearUnchanged = 0;
+                // only getting further along the path is progress: not the first node of a path that was just
+                // swapped in, and not standing on the ground for a moment
+                if (this.maxPlayerNear > prevMaxNear && prevMaxNear > 0) {
+                    this.ticksWithoutProgress = 0;
+                }
             }
 
             int minY = ctx.world().dimensionType().minY();
@@ -322,6 +330,11 @@ public final class ElytraBehavior implements Helper {
 
         public NetherPath getPath() {
             return this.path;
+        }
+
+        /** In flight and no further along the path than five seconds ago */
+        public boolean isStalled() {
+            return this.ticksWithoutProgress > 100;
         }
 
         public int getNear() {
@@ -824,6 +837,9 @@ public final class ElytraBehavior implements Helper {
             return;
         }
         if (this.landingMode) {
+            return;
+        }
+        if (this.process.orbitTooTight() && !ctx.player().isInLava()) {
             return;
         }
         final boolean useOnDescend = !Baritone.settings().elytraConserveFireworks.value || ctx.player().position().y < goingTo.y + 5;
