@@ -91,10 +91,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // an elytra glides further than this for each block it sinks, even from a slow start
     private static final int LANDING_GLIDE_RATIO = 5;
     private static final int LANDING_GLIDE_MAX_DISTANCE = 32;
+    // how far ahead the glide is followed to see it arrive at the landing column, see aboutToReachLandingSpot
+    private static final int LANDING_ARRIVAL_TICKS = 8;
     private static final int LANDING_SEARCH_DISTANCE = 96;
     // except the last couple of blocks above the ground, which only need the column itself and safe ground around it,
     // otherwise any bump in the floor nearby would rule the spot out
     private static final int LANDING_CIRCLE_MIN_HEIGHT = 3;
+    // how far above those last blocks the landing can start from, see isInLandingColumn
+    private static final int LANDING_ENTRY_CLEARANCE = 2;
     private static final int LANDING_DURABILITY = 30;
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
@@ -224,7 +228,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             // the search may have just switched us to the path to a landing spot, and "above the landing spot" is
             // about the end of that path, not the one we were on
             final BetterBlockPos end = this.behavior.pathManager.path.getLast();
-            if (end != null && (end.distToCenterSqr(ctx.player().position()) < 1 || isInLandingBubble())) {
+            if (end != null && (end.distToCenterSqr(ctx.player().position()) < 1 || isInLandingColumn(ctx.player().position()))) {
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
                     logNotification("Pathing complete", false);
                 }
@@ -410,20 +414,24 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
-     * Whether the player is inside the air bubble at the top of the landing column. The path ends at its center, but
-     * at flying speed we pass within a block of that only by luck, and anywhere in the bubble is as good a place to
-     * start circling down. Missing it meant flying on, turning round and coming back with another firework.
+     * Whether a position is inside the landing column: the air bubble at its top, or the room to circle down below
+     * it, which is as wide. The path ends at the center of the bubble, but at flying speed we pass within a block of
+     * that only by luck, and anywhere in the column is as good a place to start circling down. Missing it meant
+     * flying on, turning round and coming back with another firework. A glide also sinks, so it often arrives under
+     * the bubble, where the last of the path climbs steeper than an elytra can without a firework.
      */
-    private boolean isInLandingBubble() {
+    private boolean isInLandingColumn(final Vec3 pos) {
         if (!this.goingToLandingSpot || this.landingSpot == null) {
             return false;
         }
-        final Vec3 pos = ctx.player().position();
         final Vec3 center = Vec3.atCenterOf(this.landingSpot);
         final double reach = LANDING_CIRCLE_RADIUS - 0.5; // hasAirBubble checked this far, less the player's own width
+        // hasRoomToCircleDown checked the same width from LANDING_CIRCLE_MIN_HEIGHT above the ground up
+        final int floor = this.landingSpot.y - this.landingColumnHeight + LANDING_CIRCLE_MIN_HEIGHT + LANDING_ENTRY_CLEARANCE;
         return Math.abs(pos.x - center.x) <= reach
                 && Math.abs(pos.z - center.z) <= reach
-                && Math.abs(pos.y - center.y) <= reach;
+                && pos.y <= center.y + reach
+                && pos.y >= floor;
     }
 
     /**
@@ -442,6 +450,26 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         final double horizontal = Math.sqrt((pos.x - center.x) * (pos.x - center.x) + (pos.z - center.z) * (pos.z - center.z));
         return horizontal <= Math.min(LANDING_GLIDE_MAX_DISTANCE, LANDING_CIRCLE_RADIUS + LANDING_GLIDE_RATIO * above);
+    }
+
+    /**
+     * Whether the glide, going on as it is, is inside the landing column within a few ticks. The speed has usually
+     * just dropped under elytraFireworkSpeed by then, and a firework lit there burns through the column and into the
+     * landing at full speed for nothing.
+     */
+    public boolean aboutToReachLandingSpot() {
+        if (!this.goingToLandingSpot || this.landingSpot == null) {
+            return false;
+        }
+        final Vec3 motion = ctx.player().getDeltaMovement();
+        Vec3 pos = ctx.player().position();
+        for (int tick = 0; tick < LANDING_ARRIVAL_TICKS; tick++) {
+            pos = pos.add(motion);
+            if (this.isInLandingColumn(pos)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void landingSpotIsBad(BetterBlockPos endPos) {
