@@ -166,6 +166,7 @@ public final class ElytraBehavior implements Helper {
         private int ticksNearUnchanged;
         // like ticksNearUnchanged, but asking for a new segment or touching the ground doesn't start it over
         private int ticksWithoutProgress;
+        private long saidRecomputeFailedAt;
         private int playerNear;
 
         public PathManager() {
@@ -248,7 +249,14 @@ public final class ElytraBehavior implements Helper {
                         if (ex != null) {
                             final Throwable cause = ex.getCause();
                             if (cause instanceof PathCalculationException) {
-                                logDirect("Failed to recompute segment");
+                                // this is asked again every tick for as long as the way ahead stays blocked
+                                final long now = System.nanoTime();
+                                if (now - this.saidRecomputeFailedAt > SEGMENT_RETRY_DELAY_NANOS) {
+                                    this.saidRecomputeFailedAt = now;
+                                    logDirect("Failed to recompute segment");
+                                } else {
+                                    logVerbose("Failed to recompute segment again");
+                                }
                             } else {
                                 logUnhandledException(cause);
                             }
