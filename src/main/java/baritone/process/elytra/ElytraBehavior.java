@@ -1309,7 +1309,9 @@ public final class ElytraBehavior implements Helper {
         for (int i = 0; i < ticks; i++) {
             final double cx = hitbox.minX + (hitbox.maxX - hitbox.minX) * 0.5D;
             final double cz = hitbox.minZ + (hitbox.maxZ - hitbox.minZ) * 0.5D;
-            if (delta.lengthSqr() < 1) {
+            // the first tick is the one that is really flown, so it is always simulated, however close the goal is.
+            // stopping before it used to pass any pitch at all for a goal under a block away, unchecked
+            if (delta.lengthSqr() < 1 && (i > 0 || landingMode)) {
                 break;
             }
             final Rotation rotation = aimProcessor.nextRotation(
