@@ -88,7 +88,12 @@ final class BaritoneRegion {
                 final int present = in.readByte();
                 if (present == 1) {
                     in.readFully(data);
-                    sink.accept(x + 32 * regionX, z + 32 * regionZ, parseChunk(height, data));
+                    // the chunk goes into a local first: the release build's ProGuard inlines parseChunk here, and
+                    // inside the argument list its loops would run with sink, x and z on the operand stack, where
+                    // HotSpot cannot compile a loop while it runs (OSR), so every parse would be interpreted until
+                    // this method had been called often enough, once per region file, to be compiled whole
+                    final Chunk chunk = parseChunk(height, data);
+                    sink.accept(x + 32 * regionX, z + 32 * regionZ, chunk);
                 }
             }
         }
@@ -99,22 +104,43 @@ final class BaritoneRegion {
     }
 
     /**
-     * The two bits at bit index i, as {@code BitSet.toByteArray()} lays them out: bit n is in byte
-     * n / 8 at position n % 8, the lowest bit first. The native reader took a byte's bits from the
-     * top down, which mirrored every aligned run of four blocks along x.
+     * A byte of the file is four blocks in a row along x, two bits each, anything but 0 being a block
+     * the search cannot fly through; the bits are laid out as {@code BitSet.toByteArray()} has them,
+     * bit n in byte n / 8 at position n % 8, so the block with the lowest x is in the lowest two.
+     * (The native reader took a byte's bits from the top down, which mirrored every aligned run of
+     * four blocks along x.) This is, for each value of such a byte, the bits those of its blocks that
+     * are solid have in the long of their x4 cube, were the row at the cube's lowest y and z.
      */
-    private static int get2Bits(int i, byte[] data) {
-        return (data[i / 8] >> (i % 8)) & 0b11;
+    private static final long[] FOUR_ALONG_X = new long[256];
+
+    static {
+        for (int four = 0; four < 256; four++) {
+            for (int x = 0; x < 4; x++) {
+                if (((four >> (x << 1)) & 0b11) != 0) {
+                    FOUR_ALONG_X[four] |= 1L << Chunk.x4Bit(x, 0, 0);
+                }
+            }
+        }
     }
 
+    /**
+     * A file's x4 cube is sixteen of its bytes, one for each row along x, and the chunk's is one
+     * long: so a chunk is put together cube by cube out of the table above, instead of asking the
+     * file for each of its 65536 or 98304 blocks and the chunk to set each that is solid.
+     */
     private static Chunk parseChunk(int height, byte[] data) {
         final Chunk chunk = new Chunk();
-        for (int y = 0; y < height; y++) {
-            for (int z = 0; z < 16; z++) {
-                for (int x = 0; x < 16; x++) {
-                    if (get2Bits(positionIndex(x, y, z), data) != 0) {
-                        chunk.setBlock(x, y, z, true);
+        for (int y = 0; y < height; y += 4) {
+            for (int z = 0; z < 16; z += 4) {
+                for (int x = 0; x < 16; x += 4) {
+                    long cube = 0L;
+                    for (int dy = 0; dy < 4; dy++) {
+                        for (int dz = 0; dz < 4; dz++) {
+                            final int four = data[positionIndex(x, y + dy, z + dz) >> 3] & 0xFF;
+                            cube |= FOUR_ALONG_X[four] << Chunk.x4Bit(0, dy, dz);
+                        }
                     }
+                    chunk.setX4(x, y, z, cube);
                 }
             }
         }
