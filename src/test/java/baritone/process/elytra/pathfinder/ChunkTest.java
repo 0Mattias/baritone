@@ -19,6 +19,7 @@ package baritone.process.elytra.pathfinder;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -106,6 +107,40 @@ public class ChunkTest {
     }
 
     @Test
+    public void setX4IsSetBlockOnEachOfItsBlocks() {
+        final Chunk blockwise = new Chunk();
+        final Chunk cubewise = new Chunk();
+        long pattern = 0x9E3779B97F4A7C15L;
+        for (int x = 0; x < 16; x += 4) for (int y = 16; y < 80; y += 4) for (int z = 0; z < 16; z += 4) {
+            pattern = pattern * 6364136223846793005L + 1442695040888963407L;
+            // some cubes get nothing, some every block, most a mix
+            final long blocks = (pattern >>> 60) == 0 ? 0L : (pattern >>> 60) == 1 ? -1L : pattern;
+            for (int dx = 0; dx < 4; dx++) for (int dy = 0; dy < 4; dy++) for (int dz = 0; dz < 4; dz++) {
+                if (((blocks >>> Chunk.x4Bit(dx, dy, dz)) & 1L) != 0) {
+                    blockwise.setBlock(x + dx, y + dy, z + dz, true);
+                }
+            }
+            cubewise.setX4(x + 1, y + 2, z + 3, blocks); // any block of the cube names it
+        }
+        assertArrayEquals(blockwise.toBytes(), cubewise.toBytes());
+        for (int y = 0; y < Chunk.HEIGHT; y += 16) {
+            assertEquals(blockwise.filled(y), cubewise.filled(y));
+            assertEquals(blockwise.section(y) == null, cubewise.section(y) == null);
+        }
+        // it only adds blocks, and no blocks are no reason to allocate a section
+        cubewise.setX4(0, 16, 0, 0L);
+        cubewise.setX4(0, 200, 0, 0L);
+        assertArrayEquals(blockwise.toBytes(), cubewise.toBytes());
+        assertNull(cubewise.section(200));
+        try {
+            Chunk.AIR.setX4(0, 0, 0, 1L);
+            throw new AssertionError("expected UnsupportedOperationException");
+        } catch (UnsupportedOperationException expected) {
+            // good
+        }
+    }
+
+    @Test
     public void tableOperations() {
         final NetherPathfinder ctx = new NetherPathfinder(1, null, NetherPathfinder.Dimension.NETHER, 128);
         assertSame(Chunk.AIR, ctx.getChunkOrDefault(1, 1, false));
@@ -122,6 +157,14 @@ public class ChunkTest {
         // replacing keeps the new one
         final Chunk again = ctx.allocateAndInsertChunk(1, 1);
         assertSame(again, ctx.getChunk(1, 1));
+
+        // and so does putting in one that was filled first
+        final Chunk filled = new Chunk();
+        filled.setBlock(3, 70, 4, true);
+        ctx.insertChunk(1, 1, filled);
+        assertSame(filled, ctx.getChunk(1, 1));
+        assertTrue(ctx.hasChunkFromCaller(1, 1));
+        assertTrue(ctx.getChunkOrDefault(1, 1, false).isSolid(3, 70, 4));
 
         ctx.allocateAndInsertChunk(40, 0);
         ctx.allocateAndInsertChunk(-40, 0);
