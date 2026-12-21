@@ -118,6 +118,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private float healthWithNowhereToGo = -1;
     // flew into a wall with nowhere to go, see orbitTooTight()
     private boolean hitWallWithNowhereToGo;
+    // how long the player has stood on the ground with nowhere to go, see isStuckOnGround()
+    private int ticksOnGroundWithNowhereToGo;
+    private static final int STUCK_ON_GROUND_TICKS = 60;
 
     @Override
     public void onLostControl() {
@@ -133,6 +136,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSearchAnnounced = false;
         this.healthWithNowhereToGo = -1;
         this.hitWallWithNowhereToGo = false;
+        this.ticksOnGroundWithNowhereToGo = 0;
         this.landingCandidate = null;
         this.landingCandidatePath = null;
         this.reachedGoal = false;
@@ -204,6 +208,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
         this.behavior.onTick();
         this.watchForWallHitWithNowhereToGo();
+
+        if (this.isStuckOnGround()) {
+            logDirect("Stuck: found no way on from here and no safe landing spot, stopping. Try again from a more open place");
+            this.onLostControl();
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
 
         if (calcFailed) {
             onLostControl();
@@ -376,9 +386,26 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
     }
 
+    private boolean hasNowhereToGo() {
+        return !this.goingToLandingSpot && (this.landingSearchAnnounced || this.behavior.pathManager.isStalled());
+    }
+
+    /**
+     * Whether the flight has come down with nowhere to go and stayed there. It would wait on the ground for the
+     * player to take off again, into the same place with the same path. With elytraAutoJump it walks to another
+     * place to take off from instead, which can be a way out.
+     */
+    private boolean isStuckOnGround() {
+        if (ctx.player().onGround() && this.hasNowhereToGo() && !Baritone.settings().elytraAutoJump.value) {
+            this.ticksOnGroundWithNowhereToGo++;
+        } else {
+            this.ticksOnGroundWithNowhereToGo = 0;
+        }
+        return this.ticksOnGroundWithNowhereToGo >= STUCK_ON_GROUND_TICKS;
+    }
+
     private void watchForWallHitWithNowhereToGo() {
-        final boolean nowhereToGo = !this.goingToLandingSpot && (this.landingSearchAnnounced || this.behavior.pathManager.isStalled());
-        if (!nowhereToGo) {
+        if (!this.hasNowhereToGo()) {
             this.healthWithNowhereToGo = -1;
             this.hitWallWithNowhereToGo = false;
             return;
