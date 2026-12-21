@@ -21,19 +21,20 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Rotation;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 public class RotatedSchematic implements ISchematic {
 
     private final ISchematic schematic;
     private final Rotation rotation;
     private final Rotation inverseRotation;
+    private final TransformedStates inverseRotated;
 
     public RotatedSchematic(ISchematic schematic, Rotation rotation) {
         this.schematic = schematic;
         this.rotation = rotation;
         // I don't think a 14 line switch would improve readability
         this.inverseRotation = rotation.getRotated(rotation).getRotated(rotation);
+        this.inverseRotated = new TransformedStates(state -> rotate(state, inverseRotation));
     }
 
     @Override
@@ -53,7 +54,7 @@ public class RotatedSchematic implements ISchematic {
                 y,
                 rotateZ(x, z, widthX(), lengthZ(), inverseRotation),
                 rotate(current, inverseRotation),
-                rotate(approxPlaceable, inverseRotation)
+                inverseRotated.of(approxPlaceable)
         ), rotation);
     }
 
@@ -123,14 +124,5 @@ public class RotatedSchematic implements ISchematic {
             return null;
         }
         return state.rotate(rotation);
-    }
-
-    private static List<BlockState> rotate(List<BlockState> states, Rotation rotation) {
-        if (states == null) {
-            return null;
-        }
-        return states.stream()
-                .map(s -> rotate(s, rotation))
-                .collect(Collectors.toList());
     }
 }
