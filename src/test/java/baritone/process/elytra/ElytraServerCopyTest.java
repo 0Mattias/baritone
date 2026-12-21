@@ -17,6 +17,7 @@
 
 package baritone.process.elytra;
 
+import baritone.api.utils.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
@@ -117,5 +118,29 @@ public class ElytraServerCopyTest {
         final ElytraBehavior.BlockTest wall = solid(new int[]{2, 64, 1});
         assertFalse(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.65), new Vec3(1.5, 0, 0), 0, wall));
         assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.65), new Vec3(1.5, 0, 0), 0.1, wall));
+    }
+
+    // yaw -90 is towards positive x
+    private static boolean fireworkHits(final double x, final double y, final ElytraBehavior.BlockTest blocks) {
+        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
+    }
+
+    @Test
+    public void aFireworkFliesTheCopyFurther() {
+        // the glide ends this tick at about x 1.5, and the copy goes on from there at 1.3 instead of 1. the wall is
+        // 1.2 past the front of the hitbox, which only the faster one reaches
+        final ElytraBehavior.BlockTest wall = solid(new int[]{3, 64, 0});
+        assertFalse(stopped(at(1.5, 64.2, 0.5), new Vec3(1, 0, 0), wall));
+        assertTrue(fireworkHits(0.5, 64.3, wall));
+        assertFalse(fireworkHits(0.5, 64.3, solid()));
+    }
+
+    @Test
+    public void aFireworkIsCheckedForTwoTicks() {
+        // out of reach on the tick it is lit, and not on the one after
+        assertTrue(fireworkHits(0.5, 64.3, solid(new int[]{4, 64, 0})));
+        assertFalse(fireworkHits(0.5, 64.3, solid(new int[]{6, 64, 0})));
+        // behind is no problem
+        assertFalse(fireworkHits(0.5, 64.3, solid(new int[]{-1, 64, 0})));
     }
 }

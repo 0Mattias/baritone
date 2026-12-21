@@ -720,10 +720,11 @@ public final class ElytraBehavior implements Helper {
         }
 
         this.tickUseFireworks(
-                solution.context.start,
+                solution.context,
                 solution.goingTo,
-                solution.context.boost.isBoosted(),
-                solution.forceUseFirework || inLava
+                solution.rotation,
+                solution.forceUseFirework || inLava,
+                canSolve
         );
     }
 
@@ -878,7 +879,8 @@ public final class ElytraBehavior implements Helper {
         return solution;
     }
 
-    private void tickUseFireworks(final Vec3 start, final Vec3 goingTo, final boolean isBoosted, final boolean forceUseFirework) {
+    private void tickUseFireworks(final SolverContext context, final Vec3 goingTo, final Rotation rotation,
+                                  final boolean forceUseFirework, final boolean canSolve) {
         if (this.remainingSetBackTicks > 0) {
             logDebug("waiting for elytraFireworkSetbackUseDelay: " + this.remainingSetBackTicks);
             return;
@@ -898,13 +900,19 @@ public final class ElytraBehavior implements Helper {
         ).lengthSqr();
 
         final double elytraFireworkSpeed = Baritone.settings().elytraFireworkSpeed.value;
-        if (this.remainingFireworkTicks <= 0 && (forceUseFirework || (!isBoosted
+        if (this.remainingFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
-                && (ctx.player().position().y < goingTo.y - 5 || start.distanceTo(new Vec3(goingTo.x + 0.5, ctx.player().position().y, goingTo.z + 0.5)) > 5) // UGH!!!!!!!
+                && (ctx.player().position().y < goingTo.y - 5 || context.start.distanceTo(new Vec3(goingTo.x + 0.5, ctx.player().position().y, goingTo.z + 0.5)) > 5) // UGH!!!!!!!
                 && currentSpeed < elytraFireworkSpeed * elytraFireworkSpeed))
         ) {
+            // the glide gets there without this one, so it can wait for a tick where it hits nothing. a forced one is
+            // the only way on that the solver found
+            if (!forceUseFirework && (!canSolve || this.fireworkHitsWall(context, rotation))) {
+                logVerbose("holding a firework that would fly into a wall");
+                return;
+            }
             // Prioritize boosting fireworks over regular ones
             // TODO: Take the minimum boost time into account?
             if (!baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isBoostingFireworks) &&
@@ -1442,6 +1450,39 @@ public final class ElytraBehavior implements Helper {
     private boolean serverCopyHitsWall(final SolverContext context, final AABB hitbox, final Vec3 motion) {
         return stoppedSideways(hitbox, motion, SERVER_COPY_MARGIN,
                 (x, y, z) -> this.passable(context.boi, x, y, z, context.ignoreLava));
+    }
+
+    // any call to this must be done with the lock held
+    private boolean fireworkHitsWall(final SolverContext context, final Rotation rotation) {
+        return fireworkHitsWall(context.boundingBox, context.motion, rotation, SERVER_COPY_MARGIN,
+                (x, y, z) -> this.passable(context.boi, x, y, z, context.ignoreLava));
+    }
+
+    /**
+     * Whether a firework lit now would fly the server's copy of the player into a wall, see {@link #stoppedSideways}.
+     * The server has the firework first: it speeds up the copy on the tick it is lit, while the player still glides
+     * through that tick and maybe the next. So the copy's move is not the player's last one but a faster one, that
+     * none of the simulated flights had in them. After those two ticks the player has the speed as well.
+     *
+     * @param hitbox   The hitbox before the move the player makes this tick
+     * @param motion   The motion before that move
+     * @param rotation Where the player looks this tick
+     * @param margin   How much to widen the hitbox by on each side
+     */
+    static boolean fireworkHitsWall(final AABB hitbox, final Vec3 motion, final Rotation rotation, final double margin, final BlockTest blocks) {
+        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
+        final float pitch = rotation.getPitch();
+
+        final Vec3 glide = step(motion, look, pitch);
+        final AABB next = hitbox.move(glide);
+        final Vec3 copy = step(boost(motion, look), look, pitch);
+        if (stoppedSideways(next, copy, margin, blocks)) {
+            return true;
+        }
+        // whether the player has the firework by the second tick depends on the connection
+        final Vec3 copyAfter = step(boost(copy, look), look, pitch);
+        return stoppedSideways(next.move(step(glide, look, pitch)), copyAfter, margin, blocks)
+                || stoppedSideways(next.move(step(boost(glide, look), look, pitch)), copyAfter, margin, blocks);
     }
 
     /**
