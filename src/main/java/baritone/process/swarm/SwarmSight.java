@@ -29,17 +29,20 @@ import java.util.Iterator;
  */
 public final class SwarmSight {
 
-    /**
-     * A place that shows up on this tick was sent on the one before
-     */
-    static final int SENT_BEFORE = 1;
     // the server sends nothing for a player that stands still, and one that is still there is still worth a word
     private static final int REPEAT_TICKS = 10;
     private static final int GAP_TICKS = 20;
-    private static final int MOVE_TICKS = 6;
+    // from one place to the next. looking back further is late for every turn, and most of all for a dive
+    private static final int MOVE_TICKS = 2;
     private static final int KEPT = 24;
 
     private final Deque<SwarmFix> seen = new ArrayDeque<>();
+    // how many ticks old a place is when it shows up here
+    private final int delay;
+
+    public SwarmSight(final int delay) {
+        this.delay = delay;
+    }
 
     /**
      * To be called on every tick on which the player is there
@@ -47,7 +50,7 @@ public final class SwarmSight {
      * @return whether that is news
      */
     public boolean see(final Vec3 at, final long now) {
-        final long time = now - SENT_BEFORE;
+        final long time = now - this.delay;
         final SwarmFix last = this.seen.peekLast();
         if (last != null) {
             if (time <= last.time) {
@@ -69,7 +72,7 @@ public final class SwarmSight {
     }
 
     /**
-     * The last place, with the movement over about six ticks before it. {@code null} if there is none
+     * The last place, with the movement since the one before it. {@code null} if there is none
      */
     public SwarmFix fix() {
         final SwarmFix last = this.seen.peekLast();

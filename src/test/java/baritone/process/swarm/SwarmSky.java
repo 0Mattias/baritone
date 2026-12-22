@@ -107,7 +107,7 @@ final class SwarmSky implements SwarmBot.Body {
 
     @Override
     public float[] rotation() {
-        return new float[]{0, 0};
+        return new float[]{(float) Math.toDegrees(Math.atan2(-this.look.x, this.look.z)), (float) Math.toDegrees(-Math.asin(this.look.y))};
     }
 
     @Override

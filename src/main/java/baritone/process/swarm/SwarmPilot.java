@@ -30,6 +30,8 @@ public final class SwarmPilot {
      * What an elytra does on fireworks, in blocks per tick
      */
     public static final double CRUISE = 1.683;
+    // from here on in, straight at the player. any further out, and a bot falls in behind it at equal speed, out of reach
+    private static final double TURN_IN = 3;
 
     private SwarmPilot() {}
 
@@ -77,13 +79,13 @@ public final class SwarmPilot {
     private static Vec3 cutOff(final Vec3 me, final SwarmFix player, final long now, final boolean alone) {
         final Vec3 seen = player.at.subtract(me);
         final double near = seen.length();
-        // close in, aim at where it is seen. that is where a hit is judged
-        final Vec3 d = near > 12 ? player.on(now).subtract(me) : seen;
+        // close in, aim at where it is seen: that is where a hit is judged. a little ahead of that, to stay there afterwards
+        final Vec3 d = near > 12 ? player.on(now).subtract(me) : seen.add(player.vel.scale(0.5));
         final double ticks = meeting(d, player.vel);
         if (ticks < 400) { // false for NaN
             return unit(d.add(player.vel.scale(ticks)));
         }
-        if (near > 8 && !alone) {
+        if (near > TURN_IN && !alone) {
             return unit(unit(player.vel).add(unit(d).scale(0.15)));
         }
         return unit(d);

@@ -120,7 +120,10 @@ public final class SwarmBot {
     // the planner reads a position every other tick, which is how often the server sends the other players' places as well
     private static final int REPORT_TICKS = 2;
     private static final int FIREWORK_COOLDOWN_TICKS = 10;
+    // a player can't be hurt again for half a second
     private static final int HIT_COOLDOWN_TICKS = 13;
+    // the server judges reach by where the player is by then, so a hit can miss. a fist is ready again after this
+    private static final int MISS_COOLDOWN_TICKS = 5;
     // waiting for the next thing to do needs no speed, only enough to stay up
     private static final double WAITING_SPEED = 0.9;
     private static final double CLIMB_BLOCKS = 8;
@@ -130,6 +133,7 @@ public final class SwarmBot {
     private static final double LANDING_TURN = Math.toRadians(2);
 
     private final String name;
+    private final int sightDelay;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
@@ -138,8 +142,12 @@ public final class SwarmBot {
     private long nextFirework = Long.MIN_VALUE;
     private long nextHit = Long.MIN_VALUE;
 
-    public SwarmBot(final String name) {
+    /**
+     * @param sightDelay how many ticks old another player's place is when it shows up on this client
+     */
+    public SwarmBot(final String name, final int sightDelay) {
         this.name = name;
+        this.sightDelay = sightDelay;
     }
 
     /**
@@ -217,6 +225,7 @@ public final class SwarmBot {
      * Our hit reached another player
      */
     public void touched(final String other, final long now) {
+        this.nextHit = now + HIT_COOLDOWN_TICKS;
         final JsonObject touch = this.line("touch");
         touch.addProperty("t", now);
         touch.addProperty("other", other);
@@ -311,7 +320,7 @@ public final class SwarmBot {
             for (final Other other : body.others()) {
                 if (other.inReach && other.name.equals(this.order.other)) {
                     move.hit = other.name;
-                    this.nextHit = now + HIT_COOLDOWN_TICKS;
+                    this.nextHit = now + MISS_COOLDOWN_TICKS;
                 }
             }
         }
@@ -349,7 +358,7 @@ public final class SwarmBot {
 
     private void look(final Body body, final long now) {
         for (final Other other : body.others()) {
-            if (this.sights.computeIfAbsent(other.name, x -> new SwarmSight()).see(other.at, now)) {
+            if (this.sights.computeIfAbsent(other.name, x -> new SwarmSight(this.sightDelay)).see(other.at, now)) {
                 final SwarmFix fix = this.sights.get(other.name).fix();
                 final JsonObject saw = this.line("saw");
                 saw.addProperty("t", fix.time);

@@ -22,6 +22,8 @@ import com.google.gson.JsonParser;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -36,7 +38,7 @@ public class SwarmBotTest {
     private static final double FLOOR = 32;
     private static final double ROOF = 120;
 
-    private final SwarmBot bot = new SwarmBot("a");
+    private final SwarmBot bot = new SwarmBot("a", 1);
     private final SwarmSky sky = new SwarmSky(FLOOR, ROOF, new Vec3(0, FLOOR, 0));
 
     private static String order(final long n, final long until, final String act) {
@@ -146,16 +148,20 @@ public class SwarmBotTest {
         this.sky.pos = new Vec3(0, 80, 0);
         this.sky.gliding = true;
         this.bot.hear(order(1, 1000, "{\"do\":\"meet\",\"other\":\"r\",\"at\":[2,80,0],\"vel\":[0,0,0],\"from\":0}"), 0);
-        int hits = 0;
+        final List<Long> hits = new ArrayList<>();
         for (long t = 0; t < 26; t++) {
-            this.sky.others = java.util.Arrays.asList(new SwarmBot.Other("friend", this.sky.pos, true, true), new SwarmBot.Other("r", this.sky.pos, true, true));
+            this.sky.others = Arrays.asList(new SwarmBot.Other("friend", this.sky.pos, true, true), new SwarmBot.Other("r", this.sky.pos, true, true));
             final SwarmBot.Move move = this.bot.tick(this.sky, t);
             if (move.hit != null) {
                 assertEquals("r", move.hit);
-                hits++;
+                hits.add(t);
+                if (hits.size() == 3) {
+                    this.bot.touched("r", t);
+                }
             }
         }
-        assertEquals(2, hits);
+        // again soon after a miss, but not while the last one still protects it
+        assertEquals(Arrays.asList(0L, 5L, 10L, 23L), hits);
         // and nobody at all on the way to a place
         this.bot.hear(order(2, 1000, fly(0, 80, 0, 0)), 26);
         for (long t = 26; t < 60; t++) {
