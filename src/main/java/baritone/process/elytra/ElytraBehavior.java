@@ -921,10 +921,30 @@ public final class ElytraBehavior implements Helper {
                 return;
             }
             logVerbose("attempting to use firework" + (forceUseFirework ? " (forced)" : ""));
-            ctx.playerController().processRightClick(ctx.player(), ctx.world(), InteractionHand.MAIN_HAND);
+            this.useFirework(rotation);
             this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(InteractionHand.MAIN_HAND)).orElse(0));
             this.remainingFireworkTicks = 10;
             this.deployedFireworkLastTick = true;
+        }
+    }
+
+    /**
+     * Uses the firework in the main hand while the player faces the way it flies. The packet for it says where the player
+     * looks, and the server turns its copy of the player there and pushes it that way until the next movement packet.
+     * With elytraFreeLook that is where the camera points, which can be straight at a wall beside the flight.
+     */
+    private void useFirework(final Rotation rotation) {
+        final var player = ctx.player();
+        final Rotation flight = baritone.getLookBehavior().getAimProcessor().peekRotation(rotation);
+        final float yaw = player.getYRot();
+        final float pitch = player.getXRot();
+        player.setYRot(flight.getYaw());
+        player.setXRot(flight.getPitch());
+        try {
+            ctx.playerController().processRightClick(player, ctx.world(), InteractionHand.MAIN_HAND);
+        } finally {
+            player.setYRot(yaw);
+            player.setXRot(pitch);
         }
     }
 

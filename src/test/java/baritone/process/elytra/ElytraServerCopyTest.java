@@ -171,4 +171,15 @@ public class ElytraServerCopyTest {
         // behind is no problem
         assertFalse(fireworkHits(0.5, 64.3, solid(new int[]{-1, 64, 0})));
     }
+
+    @Test
+    public void aFireworkPushesTheCopyWhereThePacketLooks() {
+        // recorded with the camera at yaw -90: the flight went past this wall and away from it, and the server's copy was
+        // pushed into it, for 3.56 damage. facing the way it flew there was nothing to hit
+        final ElytraBehavior.BlockTest wall = solid(new int[]{-324, 74, -179}, new int[]{-324, 74, -178}, new int[]{-324, 74, -177}, new int[]{-324, 74, -176});
+        final AABB hitbox = at(-324.46, 74.37, -179.57);
+        final Vec3 motion = new Vec3(-0.18, -0.04, 1.18);
+        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(-90, 0), 0.1, wall));
+        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(9.4f, -8.9f), 0.1, wall));
+    }
 }
