@@ -1474,35 +1474,59 @@ public final class ElytraBehavior implements Helper {
 
     // any call to this must be done with the lock held
     private boolean fireworkHitsWall(final SolverContext context, final Rotation rotation) {
-        return fireworkHitsWall(context.boundingBox, context.motion, rotation, SERVER_COPY_MARGIN,
+        // the ping, as far as the server has told us
+        final var info = ctx.player().connection.getPlayerInfo(ctx.player().getUUID());
+        return fireworkHitsWall(context.boundingBox, context.motion, rotation, fireworkCheckTicks(info == null ? 0 : info.getLatency()), SERVER_COPY_MARGIN,
                 (x, y, z) -> this.passable(context.boi, x, y, z, context.ignoreLava));
+    }
+
+    // A firework check further ahead than this would mostly be about where the flight has turned away from by then
+    private static final int FIREWORK_MAX_CHECK_TICKS = 5;
+
+    /**
+     * For how many ticks the server's copy of the player can fly on a firework that the player doesn't have yet: the
+     * two of a game on this computer, and one more for each tick that the firework takes to get here. The server only
+     * sends it at the end of its tick, so that's nearly one more than the ping alone, but for a ping next to nothing
+     *
+     * @param latency The ping in milliseconds
+     */
+    static int fireworkCheckTicks(final int latency) {
+        return Math.min(2 + (Math.max(latency, 0) + 40) / 50, FIREWORK_MAX_CHECK_TICKS);
     }
 
     /**
      * Whether a firework lit now would fly the server's copy of the player into a wall, see {@link #stoppedSideways}.
      * The server has the firework first: it speeds up the copy on the tick it is lit, while the player still glides
-     * through that tick and maybe the next. So the copy's move is not the player's last one but a faster one, that
-     * none of the simulated flights had in them. After those two ticks the player has the speed as well.
+     * until word of the firework is back. So the copy's move is not the player's last one but a faster one, that none
+     * of the simulated flights had in them. Once the player has the firework it has the speed as well.
      *
      * @param hitbox   The hitbox before the move the player makes this tick
      * @param motion   The motion before that move
      * @param rotation Where the player looks this tick
+     * @param ticks    How many ticks to look at, see {@link #fireworkCheckTicks}
      * @param margin   How much to widen the hitbox by on each side
      */
-    static boolean fireworkHitsWall(final AABB hitbox, final Vec3 motion, final Rotation rotation, final double margin, final BlockTest blocks) {
+    static boolean fireworkHitsWall(final AABB hitbox, final Vec3 motion, final Rotation rotation, final int ticks, final double margin, final BlockTest blocks) {
         final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
         final float pitch = rotation.getPitch();
 
-        final Vec3 glide = step(motion, look, pitch);
-        final AABB next = hitbox.move(glide);
-        final Vec3 copy = step(boost(motion, look), look, pitch);
-        if (stoppedSideways(next, copy, margin, blocks)) {
+        Vec3 glide = step(motion, look, pitch);
+        Vec3 copy = step(boost(motion, look), look, pitch);
+        AABB box = hitbox.move(glide);
+        // with next to no delay the player can have it by the second tick
+        final AABB boosted = box.move(step(boost(glide, look), look, pitch));
+        if (stoppedSideways(box, copy, margin, blocks) || stoppedSideways(boosted, step(boost(copy, look), look, pitch), margin, blocks)) {
             return true;
         }
-        // whether the player has the firework by the second tick depends on the connection
-        final Vec3 copyAfter = step(boost(copy, look), look, pitch);
-        return stoppedSideways(next.move(step(glide, look, pitch)), copyAfter, margin, blocks)
-                || stoppedSideways(next.move(step(boost(glide, look), look, pitch)), copyAfter, margin, blocks);
+        for (int tick = 1; tick < ticks; tick++) {
+            glide = step(glide, look, pitch);
+            copy = step(boost(copy, look), look, pitch);
+            box = box.move(glide);
+            if (stoppedSideways(box, copy, margin, blocks)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

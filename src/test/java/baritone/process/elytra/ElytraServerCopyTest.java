@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -150,7 +151,7 @@ public class ElytraServerCopyTest {
 
     // yaw -90 is towards positive x
     private static boolean fireworkHits(final double x, final double y, final ElytraBehavior.BlockTest blocks) {
-        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
+        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 2, 0, blocks);
     }
 
     @Test
@@ -179,7 +180,23 @@ public class ElytraServerCopyTest {
         final ElytraBehavior.BlockTest wall = solid(new int[]{-324, 74, -179}, new int[]{-324, 74, -178}, new int[]{-324, 74, -177}, new int[]{-324, 74, -176});
         final AABB hitbox = at(-324.46, 74.37, -179.57);
         final Vec3 motion = new Vec3(-0.18, -0.04, 1.18);
-        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(-90, 0), 0.1, wall));
-        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(9.4f, -8.9f), 0.1, wall));
+        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(-90, 0), 2, 0.1, wall));
+        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(9.4f, -8.9f), 2, 0.1, wall));
+    }
+
+    @Test
+    public void aFireworkIsCheckedForLongerOnAFarServer() {
+        assertEquals(2, ElytraBehavior.fireworkCheckTicks(0));
+        assertEquals(2, ElytraBehavior.fireworkCheckTicks(5));
+        assertEquals(3, ElytraBehavior.fireworkCheckTicks(30));
+        assertEquals(4, ElytraBehavior.fireworkCheckTicks(100));
+        assertEquals(5, ElytraBehavior.fireworkCheckTicks(400));
+        // 100 ms away the player glides for two more ticks, and turns before this wall at about 1 block a tick. the copy
+        // is at 1.6 by then
+        final ElytraBehavior.BlockTest wall = solid(new int[]{6, 64, 0}, new int[]{6, 63, 0});
+        assertFalse(ElytraBehavior.fireworkHitsWall(at(0.5, 64.3, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 2, 0, wall));
+        assertTrue(ElytraBehavior.fireworkHitsWall(at(0.5, 64.3, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 4, 0, wall));
+        // and what's too far for the player stays too far
+        assertFalse(ElytraBehavior.fireworkHitsWall(at(0.5, 64.3, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 4, 0, solid(new int[]{9, 64, 0}, new int[]{9, 63, 0})));
     }
 }
