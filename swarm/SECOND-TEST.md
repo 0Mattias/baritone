@@ -1,34 +1,61 @@
 # The second test
 
-The first one had a flat empty world and a program flying the runner. This one adds real terrain, and then a person. One thing changes
-at a time, so that a miss can be explained.
+The first one had a flat empty world. This one goes over it again with the new steering, and then adds real mountains. One thing changes
+at a time, so that a miss can be explained. A program flies the runner in every stage. The stages with runners that act less
+predictably come after these two.
 
-| | World | Who flies the runner | Flights | Pass |
-| --- | --- | --- | --- | --- |
-| A | flat, as before | the program | 20 in place | no worse than 17 of 20, with the new steering |
-| B | mountains | the program | 20 in place, 20 from a camp | 10 of 20 each, and nobody dies in a wall |
-| C | flat | a person | 10 from a camp, 5 without the planner | 4 of 10, and more than without |
-| D | mountains | a person | 10 from a camp | no pass mark, it shows what to work on |
+| | World | Flights | Pass |
+| --- | --- | --- | --- |
+| A | flat, as before | 20 in place | 17 of 20 touched, no worse than before |
+| B | mountains | 20 in place, 20 from a camp | 14 of 20 touched in each, and nobody dies in any of the 40 |
 
-## What it needs
+The marks were set before anybody flew. A flight in which the runner dies by itself is no touch. A bot that hits a wall and flies on
+is no failure, but it's counted and printed.
 
-- **B and D:** an ordinary generated world on the test server, over a mountain range with peaks near y 150. `--floor` a little above the
-  valleys and `--roof` about 60 above the peaks, so that both sides can hide and climb. The planner doesn't know the ground: each bot
-  avoids it by itself, looking half a second ahead. That has only been tried on flat walls.
-- **C and D:** a person who flies an elytra well, with a normal window, for about 30 minutes. They fly away from the bots as they like, with
-  fireworks, and don't fight back.
-- **The Mac** for about two hours, three bots and the runner, view distance 20, and the gear from [FIRST-TEST.md](FIRST-TEST.md).
+## Stage B, mountains
 
-## To build first
+**The world.** An ordinary generated one on the local test server, view distance 20. `/locate biome minecraft:jagged_peaks` or
+`stony_peaks` finds a place. Look for one with a valley or a meadow to start from, where four players can stand under open sky, and note
+three numbers: the y of the lowest ground around (**G**), the y of the highest peak within about 400 blocks (**P**), and the x and z of
+the start.
 
-- `swarm-run --by-hand`: the runner's game reports where it is, and gets no orders. The flight starts when the person flies past the
-  camp's side. Today the program always steers the runner.
-- A count of players that hit a wall or died, in the table of flights.
+**Set up, once:**
+
+```
+/gamerule keepInventory true
+/gamerule doImmediateRespawn true
+/gamerule spawnRadius 0
+/gamerule doMobSpawning false
+/setworldspawn X G Z
+```
+
+With these a player that dies stands at the start again with its gear, and the next flight goes on. The gear is the same as in
+[FIRST-TEST.md](FIRST-TEST.md): an unbreakable elytra, and fireworks in the off hand and the whole hotbar. No totems and no food
+effects, or a crash doesn't show.
+
+**The commands.** `--floor` is G + 15, `--roof` is P + 60 but at most 310, and `--origin` is the start, at the height P + 20:
+
+```
+cargo run --release -p swarm-run -- Runner --start ring --flights 2  --origin X,Y,Z --floor F --roof R --out flights-hills-look
+cargo run --release -p swarm-run -- Runner --start ring --flights 20 --origin X,Y,Z --floor F --roof R --seconds 30 --out flights-hills-ring
+cargo run --release -p swarm-run -- Runner --start camp --flights 20 --origin X,Y,Z --floor F --roof R --out flights-hills-camp
+```
+
+and in each game `#set swarmPlanner 127.0.0.1:4747` and `#set swarmSightDelay 0`, as before. `--heading DEGREES` turns the camp's
+route: 0 is east, 90 is south. Point it along the mountains, not out over the sea.
+
+The first two flights don't count. They look whether the numbers are sane, and make the server generate the land: a client that waits for
+land sees no walls. For the camp, fly the route once by hand or with one more flight that isn't counted.
+
+**What it prints.** After each flight, who hit a wall, came down or died. At the end, all of them together.
+
+**What the simulation says.** With Baritone's real code over made-up mountains up to 90 and 150 blocks high, bots touched the runner in
+251 of 252 flights. Walls were hit a few times, nearly all of them while bots were landing between two flights, which they no longer
+do. Nobody died. The mountains were smooth heights without overhangs, trees or caves, and land that was always loaded. Expect worse.
 
 ## What to look at
 
-- **How far off does the person notice the bots?** This matters most. The net goes up 180 blocks out, and in the simulation a runner that
-  notices bots at 192 always gets away. With `--wide 280` it's caught in 99%, up to about 190 blocks. View distance 20 shows players up to
-  320 blocks off, so a person who looks around could notice more than that.
-- **How do they get out?** A person may dive, stop, or turn into a bot on purpose. The program always takes the longest way out.
-- **Why did the runner get away three times in the first test?** Keep every flight's file this time, also the misses.
+- **Did somebody die, and where?** The planner doesn't know the ground. Each bot avoids it by itself, looking half a second ahead.
+- **Did the runner use the valleys?** Its floor is just over them, so it can dive behind a ridge. Bots that lose sight of it for two
+  seconds give up.
+- Keep every flight's file, also the misses.

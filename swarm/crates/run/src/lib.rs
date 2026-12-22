@@ -56,14 +56,15 @@ impl Job for Gather {
 
 /// What the runner's own client says, and what it is told.
 #[derive(Default)]
-struct Runner { here: bool, state: Option<State>, seen: BTreeMap<String, Vec<(i64, Vec3)>>, n: u64, head: f64, met: bool }
+struct Runner { here: bool, state: Option<State>, seen: BTreeMap<String, Vec<(i64, Vec3)>>, n: u64, head: f64, met: bool, died: bool }
 
 enum Phase {
     /// Players are missing.
     Joining,
     /// On the way to the start. `ready` is since when everybody has been there.
     Gathering { job: JobId, ready: Option<i64> },
-    Flying { job: JobId, since: i64, over: Option<i64> },
+    /// `next` gathers the bots for the flight after this one, as soon as this one is decided.
+    Flying { job: JobId, since: i64, over: Option<i64>, next: Option<JobId> },
     Finished,
 }
 
@@ -140,7 +141,11 @@ impl Show {
                 self.out.push((bot.clone(), Down::Welcome { v: VERSION, bot: bot.clone() }.line()));
                 self.news.push(format!("{bot} joined, and will run"));
             }
-            Up::State(s) => { self.measure.runner(&s); if self.flying() { show(&mut self.feed, &s); } self.runner.state = Some(s); }
+            Up::State(s) => {
+                if let (Phase::Flying { over: None, .. }, Some(b)) = (&self.phase, &self.runner.state) { self.runner.died |= measure::lost(b, &s); }
+                self.measure.runner(&s); if self.flying() { show(&mut self.feed, &s); }
+                self.runner.state = Some(s);
+            }
             Up::Saw(s) => {
                 let seen = self.runner.seen.entry(s.other).or_default();
                 if seen.last().is_none_or(|(t, _)| s.t > *t) { seen.push((s.t, s.p)); }
@@ -213,12 +218,17 @@ impl Show {
                 self.phase = Phase::Gathering { job, ready };
                 if ready.is_some_and(|r| now - r >= 60) { self.go(job, now); }
             }
-            Phase::Flying { job, since, over } => {
-                let ended = self.planner.stage(job).is_some_and(Stage::over) || now - since > self.set.limit || !self.runner.here;
+            Phase::Flying { job, since, over, next } => {
+                let ended = self.planner.stage(job).is_some_and(Stage::over) || now - since > self.set.limit || !self.runner.here || self.runner.died;
                 match over {
-                    None if ended => { self.planner.stop(job, "time is up"); self.phase = Phase::Flying { job, since, over: Some(now) }; }
+                    None if ended => {
+                        self.planner.stop(job, if self.runner.died { "the runner died" } else { "time is up" });
+                        // Without the next job they would start to land, on whatever is under them.
+                        let next = (self.done + 1 < self.set.flights.len()).then(|| self.planner.add(Gather { places: self.places() }));
+                        self.phase = Phase::Flying { job, since, over: Some(now), next };
+                    }
                     // Two more seconds, to see what a hit did to the runner.
-                    Some(t) if now - t >= 40 => self.end(now, job),
+                    Some(t) if now - t >= 40 => self.end(t, now, job, next),
                     _ => {}
                 }
             }
@@ -230,26 +240,27 @@ impl Show {
         let how = self.set.flights[self.done];
         self.planner.stop(gather, "go");
         let job = self.planner.add(Intercept::new(Settings { min: self.set.bots.min(3), floor: self.set.floor, roof: self.set.roof, limit: self.set.limit, wide: self.set.wide, how, ..Settings::new(&self.set.runner) }));
-        self.phase = Phase::Flying { job, since: now, over: None };
+        self.phase = Phase::Flying { job, since: now, over: None, next: None };
         self.runner.head = self.set.heading.to_radians();
         self.runner.met = false;
+        self.runner.died = false;
         self.feed = Feed::new(&format!("Flight {}, {how:?}, {:?}", self.done + 1, self.set.start), "1.21.4", "overworld");
         self.feed.bot(&self.set.runner, &self.set.runner, now);
         for b in self.planner.bots.values() { self.feed.bot(&b.id, &b.name, now); }
         self.measure.begin(now);
     }
 
-    fn end(&mut self, now: i64, job: JobId) {
+    fn end(&mut self, over: i64, now: i64, job: JobId, next: Option<JobId>) {
         let why = self.planner.stage(job).map_or("", |s| s.text()).to_string();
-        let flight = self.measure.end(self.done + 1, self.set.flights[self.done], self.set.start, now, &why);
+        let flight = self.measure.end(self.done + 1, self.set.flights[self.done], self.set.start, over, now, &why);
         let mut feed = std::mem::take(&mut self.feed);
         let outcome = flight.touched.as_ref().map_or("got away".into(), |(b, s)| format!("touched by {b} after {s:.1} s"));
         feed.end(&self.set.runner, &outcome);
         for b in self.planner.bots.keys() { feed.end(b, "done"); }
         self.flown.push((flight, feed.lines.join("\n") + "\n"));
         self.done += 1;
-        // The next flight starts from wherever they are. The bots gather again without landing in between.
-        self.phase = if self.done < self.set.flights.len() { Phase::Joining } else { Phase::Finished };
+        // The next flight starts from wherever they are.
+        self.phase = next.map_or(Phase::Finished, |job| Phase::Gathering { job, ready: None });
     }
 
     /// The runner's order for this tick.

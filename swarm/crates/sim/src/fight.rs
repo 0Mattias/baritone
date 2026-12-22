@@ -8,7 +8,7 @@ use crate::pilots::{Eyes, Pilots};
 use crate::record::Recorder;
 use std::f64::consts::PI;
 use swarm_link::Vec3;
-use swarm_pilot::{CRUISE, Fix, flee::escape, geo::*};
+use swarm_pilot::{CRUISE, Fix, flee::escape, geo::*, sight::Sight};
 
 pub struct Rng(u64);
 impl Rng {
@@ -79,17 +79,33 @@ pub struct Setup {
     pub range: f64,
     /// The first bot's bearing from the flyer's course in degrees, for a ring or a shell. None draws one by lot.
     pub turn: Option<f64>,
+    /// How unevenly sightings come: the chance that one is a tick late, and that a bot's clock is off by one for a second.
+    pub uneven: f64,
     /// Tick on which one bot disappears.
     pub drop: Option<i64>,
     pub ticks: i64,
 }
 /// The design's defaults: open sky, a net 80 blocks out, the flyer's place 0.15 to 0.2 seconds old.
-pub const OPEN: Setup = Setup { n: 4, start: Start::Shell, runner: Runner::Flee, r: 80., delay: 3, top: 1., floor: 64., roof: 1e4, react: 5, sight: 128., wander: 0., jink: 0., turns: 180., range: 1e9, turn: None, drop: None, ticks: 1200 };
+pub const OPEN: Setup = Setup { n: 4, start: Start::Shell, runner: Runner::Flee, r: 80., delay: 3, top: 1., floor: 64., roof: 1e4, react: 5, sight: 128., wander: 0., jink: 0., turns: 180., range: 1e9, turn: None, uneven: 0., drop: None, ticks: 1200 };
 /// The first real test: three bots under a roof 88 blocks up.
 pub const LAYER: Setup = Setup { n: 3, start: Start::Ring, floor: 32., roof: 120., ..OPEN };
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Outcome { pub first: Option<i64>, pub third: Option<i64>, pub down: Option<i64>, pub rockets: f64, pub ended: i64 }
+
+/// What one bot's client shows of the flyer when that comes unevenly.
+#[derive(Default)]
+struct View { late: bool, clock: i64, sight: Sight }
+impl View {
+    fn look(&mut self, trail: &[Vec3], t: i64, s: &Setup, g: &mut Rng) -> (Vec3, Fix) {
+        if t % 2 == 0 { self.late = g.unit() < s.uneven; }
+        if t % 20 == 0 && g.unit() < s.uneven { self.clock = g.below(3) as i64 - 1; }
+        let at = trail[trail.len() - 1 - s.delay - t as usize % 2 - if self.late && t % 2 == 0 { 2 } else { 0 }];
+        self.sight.see(at, t + self.clock - s.delay as i64);
+        // Told by its own clock, but that is off by a tick at most.
+        (at, self.sight.fix().expect("just seen"))
+    }
+}
 
 const GONE: Vec3 = [1e7, 200., 1e7];
 
@@ -147,6 +163,9 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
         let at = trail[h - 1 - age];
         Fix { at, vel: mul(sub(at, trail[h - 1 - age - over]), 1. / over as f64), t: t - age as i64 }
     };
+    // Drawn apart, so that an even sky keeps the design's random numbers.
+    let mut luck = Rng::new(seed ^ 0x5eed);
+    let mut views: Vec<View> = b.iter().map(|_| View::default()).collect();
     // They were up there before the clock starts, so everybody already knows how the flyer moves.
     for t in -12..0 { let k = (-t) as usize; pilots.before(t, &b, trail[trail.len() - k - s.delay], s.range); }
 
@@ -172,7 +191,9 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
 
         // The bots.
         let fix = seen(&trail, t);
-        let eyes: Vec<Eyes> = (0..s.n).map(|i| Eyes { me: b[i].p, v: b[i].v, rockets: b[i].rockets, gone: gone(i), sees: len(sub(fix.at, b[i].p)) <= s.range }).collect();
+        let views: Vec<Option<(Vec3, Fix)>> = views.iter_mut().map(|w| (s.uneven > 0.).then(|| w.look(&trail, t, s, &mut luck))).collect();
+        let shown = |i: usize| views[i].map_or(fix.at, |w| w.0);
+        let eyes: Vec<Eyes> = (0..s.n).map(|i| Eyes { me: b[i].p, v: b[i].v, rockets: b[i].rockets, gone: gone(i), sees: len(sub(shown(i), b[i].p)) <= s.range, flyer: views[i].map(|w| w.1) }).collect();
         let aims = pilots.aim(t, &eyes, fix);
         if aims.iter().enumerate().all(|(i, a)| gone(i) || a.look.is_none()) && s.n > 0 { break; }
         if let Some(r) = rec.as_deref_mut() { r.tick(t, &e, look, hp, &b, &aims); }
@@ -185,7 +206,7 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
             wait[i] = (wait[i] - 1).max(0);
             let m = b[i].p;
             past[i].push(m);
-            if aims[i].hits && wait[i] == 0 && safe <= 0 && len(sub(fix.at, m)) <= 3.3 && len(sub(e.p, m)) <= 6.3 {
+            if aims[i].hits && wait[i] == 0 && safe <= 0 && len(sub(shown(i), m)) <= 3.3 && len(sub(e.p, m)) <= 6.3 {
                 wait[i] = 13; safe = 10; hits += 1; hp -= 3.5;
                 pushes.push((t + 2, unit([e.p[0] - m[0], 0., e.p[2] - m[2]])));
                 pilots.hit(t, i);

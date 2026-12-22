@@ -81,6 +81,8 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
     let mut t: Vec<_> = touched.into_iter().collect();
     t.sort();
     for (how, (hit, all)) in t { println!("{how}: touched in {hit} of {all} flights"); }
+    let sum = |f: fn(&swarm_run::measure::Trouble) -> u32| show.flown.iter().flat_map(|(f, _)| f.trouble.values()).map(f).sum::<u32>();
+    println!("walls hit: {}, came down: {}, died: {}", sum(|t| t.walls), sum(|t| (t.down && !t.died) as u32), sum(|t| t.died as u32));
 }
 
 fn stamp() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) }

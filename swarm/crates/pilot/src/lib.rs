@@ -4,6 +4,7 @@
 
 pub mod flee;
 pub mod geo;
+pub mod sight;
 
 use geo::*;
 use swarm_link::{Act, Vec3};

@@ -12,8 +12,8 @@ elytra intercept.
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
-`cargo test` runs 39 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
-`link`, `camp`, `spoil`, `slow` or `lost`. Only serde and serde_json are needed.
+`cargo test` runs 43 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
+`link`, `camp`, `spoil`, `slow`, `lost` or `uneven`. Only serde and serde_json are needed.
 
 ## How the intercept works
 
@@ -32,8 +32,18 @@ First test, December 22, 2026, on one Mac: Minecraft 1.21.4, a flat empty world,
 | In place, each bot on its own | 2 of 20 |
 | From one camp, planner | 20 of 20, usually after 27.5 s. The flights were nearly the same, so they count for less than 20 |
 
-In all three misses the runner got out of the net. Why isn't known: the simulation at that sighting age hardly ever misses. The third
-steering change below came after this test and hasn't flown in the real game.
+**Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed
+there until the planner gave up. The recordings of the 20 flights with a net show how often that nearly happened: a bot's closest pass
+was usually 5.6 blocks off, and in simulation 3. What fits is that sightings don't come evenly. The server sends a place every second
+tick, but some show up a tick late, and the game's clock is set right about once a second. A bot that takes them as they come thinks
+the runner is a third slower than it is, and aims behind it. With one sighting in five a tick late, the simulation passes at 4 to 6
+blocks, like the real game, and starts to miss. That is the best explanation there is, not a proof: the recordings don't hold what each
+bot was shown, and its looks point to fewer late sightings than one in five.
+
+**What changed.** A bot now knows that places are sent every second tick, and puts a late one back on that beat (`Sight`,
+`SwarmSight`). In a made-up sky with Baritone's real code and uneven sightings, misses went from 20 in 300 flights to 8 in 300. In the
+simulator the worst case, four bots in open sky, went from 81% to 99%. This and the third steering change below came after the first
+test.
 
 ## What the simulation says
 

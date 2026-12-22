@@ -6,7 +6,7 @@ use swarm_planner::{Note, Planner};
 
 /// One bot, as it knows itself.
 #[derive(Clone, Copy)]
-pub struct Eyes { pub me: Vec3, pub v: Vec3, pub rockets: u32, pub gone: bool, pub sees: bool }
+pub struct Eyes { pub me: Vec3, pub v: Vec3, pub rockets: u32, pub gone: bool, pub sees: bool, /** The flyer, as this bot's client shows it. */ pub flyer: Option<Fix> }
 /// Where it looks on this tick, None for a bot that is landing, and whether it hits what it can reach.
 #[derive(Clone, Copy, Debug)]
 pub struct Aim { pub look: Option<Vec3>, pub hits: bool }
@@ -93,34 +93,36 @@ impl Led {
         }
     }
 
-    fn report(&mut self, t: i64, bots: &[Eyes], flyer: (i64, Vec3)) {
+    fn report(&mut self, t: i64, bots: &[(Eyes, Fix)]) {
         if !self.greeted {
             self.greeted = true;
             self.have = vec![None; bots.len()];
             for i in 0..bots.len() { self.send(t, Up::Hello { v: VERSION, bot: name(i), name: name(i), can: ["fly", "meet", "land"].map(Into::into).into() }); }
         }
-        for (i, b) in bots.iter().enumerate().filter(|(_, b)| !b.gone) {
+        for (i, (b, flyer)) in bots.iter().enumerate().filter(|(_, (b, _))| !b.gone) {
             let order = self.have[i].as_ref().map_or(0, |o| o.n);
             self.send(t, Up::State(State { bot: name(i), t, p: b.me, v: b.v, look: None, hp: 20., gliding: true, rockets: 256u32.saturating_sub(b.rockets), wing: 432, order }));
-            if b.sees { self.send(t, Up::Saw(Saw { bot: name(i), t: flyer.0, other: RUNNER.into(), p: flyer.1, gliding: true })); }
+            if b.sees { self.send(t, Up::Saw(Saw { bot: name(i), t: flyer.t, other: RUNNER.into(), p: flyer.at, gliding: true })); }
         }
     }
 }
 
 impl Pilots for Led {
     fn before(&mut self, t: i64, bots: &[crate::fight::Flyer], flyer: Vec3, range: f64) {
-        let eyes: Vec<Eyes> = bots.iter().map(|b| Eyes { me: b.p, v: [0.; 3], rockets: 0, gone: false, sees: len(sub(flyer, b.p)) <= range }).collect();
-        self.report(t, &eyes, (t, flyer));
+        let shown = Fix { at: flyer, vel: [0.; 3], t };
+        let eyes: Vec<(Eyes, Fix)> = bots.iter().map(|b| Eyes { me: b.p, v: [0.; 3], rockets: 0, gone: false, sees: len(sub(flyer, b.p)) <= range, flyer: None }).map(|e| (e, shown)).collect();
+        self.report(t, &eyes);
         self.exchange(t);
     }
     fn aim(&mut self, t: i64, bots: &[Eyes], flyer: Fix) -> Vec<Aim> {
-        let flyer = if self.wire.honest { flyer } else { Fix { t, ..flyer } };
+        let honest = self.wire.honest;
+        let flyer = |b: &Eyes| { let f = b.flyer.unwrap_or(flyer); if honest { f } else { Fix { t, ..f } } };
         // A new sighting comes every second tick, and so do the reports.
-        if t % 2 == 0 { self.report(t, bots, (flyer.t, flyer.at)); }
+        if t % 2 == 0 { let seen: Vec<_> = bots.iter().map(|b| (*b, flyer(b))).collect(); self.report(t, &seen); }
         self.exchange(t);
         bots.iter().enumerate().map(|(i, b)| {
             let Some(o) = self.have[i].as_ref().filter(|o| t <= o.until) else { return Aim { look: if self.have[i].is_none() && !b.gone { Some(unit(b.v)) } else { None }, hits: false } };
-            let eye = Some(flyer).filter(|_| self.wire.own_eyes && b.sees);
+            let eye = Some(flyer(b)).filter(|_| self.wire.own_eyes && b.sees);
             Aim { look: steer(b.me, &o.act, eye, t), hits: matches!(o.act, Act::Meet { .. }) }
         }).collect()
     }

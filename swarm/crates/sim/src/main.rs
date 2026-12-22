@@ -1,4 +1,4 @@
-//! `swarm-try same|first|link|camp|spoil|slow|lost`: the experiments. `record DIR`: fights for the viewer. `cases`: examples for
+//! `swarm-try same|first|link|camp|spoil|slow|lost|uneven`: the experiments. `record DIR`: fights for the viewer. `cases`: examples for
 //! testing another pilot against the reference. `trace N SIDE roof|open SEED`: one fight in numbers.
 mod fight;
 mod pilots;
@@ -128,6 +128,15 @@ fn spoil() {
     }
 }
 
+/// The real game: sightings come unevenly.
+fn uneven() {
+    println!("Sightings that come unevenly. The chance is for a sighting to be a tick late, and for a bot's clock to be a tick off.");
+    for (what, base) in [("in place", LAYER), ("from a camp", CAMP), ("open sky, 4 bots", OPEN)] { for uneven in [0.001, 0.05, 0.1, 0.2, 0.4] {
+        let s = Setup { uneven, delay: 2, ..base };
+        show(&format!("{what}, {:.0}%", uneven * 100.), &s, &led(&s));
+    } }
+}
+
 /// A flyer that is slower than the bots, down to about the speed of one that glides without fireworks.
 fn slow() {
     println!("A slower flyer under a roof. Bots in place, from one camp, and one bot that starts behind it.");
@@ -216,10 +225,11 @@ fn main() {
         Some("spoil") => spoil(),
         Some("slow") => slow(),
         Some("lost") => lost(),
+        Some("uneven") => uneven(),
         Some("record") => record(what.get(1).map_or("flights", String::as_str)),
         Some("cases") => cases(),
         Some("trace") => trace(what[1].parse().unwrap(), what[2].parse().unwrap(), what[3] == "roof", what[4].parse().unwrap()),
-        _ => { eprintln!("swarm-try same|first|link|camp|spoil|slow|lost|cases|record DIR"); std::process::exit(2); }
+        _ => { eprintln!("swarm-try same|first|link|camp|spoil|slow|lost|uneven|cases|record DIR"); std::process::exit(2); }
     }
 }
 
@@ -247,6 +257,12 @@ mod tests {
         let hit = |w: &Who| share(&many_from(&CAMP, w, 60, 700_000), |o| o.first.is_some());
         assert!(hit(&led(&CAMP)) > 85.);
         assert!(hit(&Who::Alone(Alone::Net)) < 5.);
+    }
+
+    /// Without the correction in `Sight` this was 81%.
+    #[test]
+    fn sightings_that_come_unevenly_cost_little() {
+        for base in [LAYER, OPEN] { let s = Setup { uneven: 0.2, delay: 2, ..base }; let got = share(&many_from(&s, &led(&s), 300, 700_000), |o| o.first.is_some()); assert!(got > 95., "{got}"); }
     }
 
     #[test]

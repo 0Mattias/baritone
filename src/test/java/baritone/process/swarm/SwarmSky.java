@@ -21,9 +21,10 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntBinaryOperator;
 
 /**
- * A player in an empty layer of air with a floor, a roof and maybe a wall, moved by the elytra step that {@link SwarmAir}
+ * A player in a layer of air with a floor, a roof and maybe a wall or mountains, moved by the elytra step that {@link SwarmAir}
  * looks ahead with. So this can't show that the step is right, only what the bot does with it.
  */
 final class SwarmSky implements SwarmBot.Body {
@@ -36,6 +37,10 @@ final class SwarmSky implements SwarmBot.Body {
      * Everything from this x on is stone
      */
     double wall = Double.POSITIVE_INFINITY;
+    /**
+     * How high the ground is in a column of blocks, where that is higher than the floor
+     */
+    IntBinaryOperator ground = (x, z) -> Integer.MIN_VALUE;
     Vec3 pos;
     Vec3 motion = Vec3.ZERO;
     Vec3 look = new Vec3(1, 0, 0);
@@ -45,7 +50,9 @@ final class SwarmSky implements SwarmBot.Body {
     int fireworks = 64;
     int elytra = 400;
     int used;
+    boolean landed;
     int crashes;
+    float health = 20;
     List<SwarmBot.Other> others = new ArrayList<>();
 
     SwarmSky(final double floor, final double roof, final Vec3 pos) {
@@ -77,8 +84,16 @@ final class SwarmSky implements SwarmBot.Body {
         }
         this.burning = Math.max(0, this.burning - 1);
         Vec3 to = this.pos.add(this.motion);
-        if (to.x + 0.3 > this.wall || to.y + 0.6 > this.roof) {
+        this.landed = false;
+        if (this.motion.y < 0 && this.hits(this.pos, to) && !this.hits(this.pos, new Vec3(to.x, this.pos.y, to.z))) {
+            // on top of it, not into the side
+            to = new Vec3(to.x, this.pos.y, to.z);
+            this.motion = new Vec3(this.motion.x * 0.5, 0, this.motion.z * 0.5);
+            this.gliding = false;
+            this.landed = true;
+        } else if (to.x + 0.3 > this.wall || to.y + 0.6 > this.roof || this.hits(this.pos, to)) {
             this.crashes++;
+            this.health -= Math.max(0, (float) Math.sqrt(this.motion.x * this.motion.x + this.motion.z * this.motion.z) * 10 - 3);
             to = this.pos;
             this.motion = Vec3.ZERO;
         }
@@ -90,9 +105,35 @@ final class SwarmSky implements SwarmBot.Body {
         this.pos = to;
     }
 
+    /**
+     * On the way there in small steps, the hitbox as it is
+     */
+    private boolean hits(final Vec3 from, final Vec3 to) {
+        final Vec3 way = to.subtract(from);
+        final int steps = (int) Math.ceil(way.length() / 0.25);
+        for (int i = 1; i <= steps; i++) {
+            if (this.inGround(from.add(way.scale((double) i / steps)), 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean inGround(final Vec3 feet, final double clearance) {
+        final double side = 0.3 + clearance;
+        for (int x = (int) Math.floor(feet.x - side); x <= Math.floor(feet.x + side); x++) {
+            for (int z = (int) Math.floor(feet.z - side); z <= Math.floor(feet.z + side); z++) {
+                if (feet.y - clearance < this.ground.applyAsInt(x, z) - 1e-6) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     public boolean touches(final Vec3 feet) {
-        return feet.y < this.floor + 0.3 || feet.y + 0.9 > this.roof || feet.x + 0.6 > this.wall;
+        return feet.y < this.floor + 0.3 || feet.y + 0.9 > this.roof || feet.x + 0.6 > this.wall || this.inGround(feet, 0.3);
     }
 
     @Override
@@ -112,7 +153,7 @@ final class SwarmSky implements SwarmBot.Body {
 
     @Override
     public float health() {
-        return 20;
+        return this.health;
     }
 
     @Override
@@ -122,7 +163,7 @@ final class SwarmSky implements SwarmBot.Body {
 
     @Override
     public boolean onGround() {
-        return this.pos.y <= this.floor;
+        return this.landed || this.pos.y <= this.floor;
     }
 
     @Override

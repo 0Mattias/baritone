@@ -9,6 +9,33 @@ use swarm_planner::intercept::How;
 #[derive(Default)]
 pub struct Measure { since: Option<i64>, paths: BTreeMap<String, Vec<State>>, runner: Vec<State>, fresh: Vec<Saw>, saws: Vec<(Saw, i64)>, touches: Vec<(String, i64)> }
 
+/// What went wrong for one player, apart from hits by the others.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Trouble {
+    /// How often it lost health to a wall or the ground.
+    pub walls: u32,
+    /// It stopped gliding.
+    pub down: bool,
+    pub died: bool,
+}
+impl Trouble {
+    /// Between the first of these states and the last. `touches` are the ticks on which it was hit by somebody.
+    fn of(p: &[State], touches: &[i64]) -> Trouble {
+        let hit = |t: i64| touches.iter().any(|x| (x - 3..=x + 6).contains(&t));
+        let died = p.windows(2).any(|w| lost(&w[0], &w[1]));
+        let walls = p.windows(2).filter(|w| w[1].hp < w[0].hp - 0.01 && !hit(w[1].t)).count() as u32;
+        Trouble { walls, down: p.iter().any(|s| !s.gliding), died }
+    }
+    fn say(&self) -> Option<String> {
+        let walls = match self.walls { 0 => None, 1 => Some("hit a wall".into()), n => Some(format!("hit walls {n} times")) };
+        let end = if self.died { Some("died".to_string()) } else if self.down { Some("came down".into()) } else { None };
+        let all: Vec<String> = walls.into_iter().chain(end).collect();
+        (!all.is_empty()).then(|| all.join(" and "))
+    }
+}
+/// Dead, or already back at the spawn point: nobody flies that far from one state to the next.
+pub fn lost(before: &State, after: &State) -> bool { before.hp > 0. && after.hp <= 0. || len(sub(after.p, before.p)) > 40. + 4. * (after.t - before.t).max(0) as f64 }
+
 #[derive(Clone, Debug)]
 pub struct Flight {
     pub number: usize,
@@ -30,6 +57,8 @@ pub struct Flight {
     pub age: Option<f64>,
     pub age_error: Option<f64>,
     pub rockets: BTreeMap<String, u32>,
+    /// Only those that had any.
+    pub trouble: BTreeMap<String, Trouble>,
 }
 
 impl Measure {
@@ -44,7 +73,8 @@ impl Measure {
     pub fn saw(&mut self, s: &Saw) { if self.since.is_some() { self.fresh.push(s.clone()); } }
     pub fn touch(&mut self, bot: &str, t: i64) { if self.since.is_some() { self.touches.push((bot.into(), t)); } }
 
-    pub fn end(&mut self, number: usize, how: How, start: Start, now: i64, why: &str) -> Flight {
+    /// `over` is the tick on which it was decided. After that everybody goes their way.
+    pub fn end(&mut self, number: usize, how: How, start: Start, over: i64, now: i64, why: &str) -> Flight {
         let m = std::mem::take(self);
         let since = m.since.unwrap_or(now);
         let first = m.touches.first().cloned();
@@ -57,8 +87,12 @@ impl Measure {
         let ages: Vec<(f64, f64)> = m.saws.iter().filter_map(|(s, at)| { let t = when(&m.runner, s.p, s.t)?; Some((*at as f64 - t, s.t as f64 - t)) }).collect();
         let usual = |f: fn(&(f64, f64)) -> f64| (!ages.is_empty()).then(|| share(ages.iter().map(f).collect(), 0.5));
         let turns: Vec<f64> = m.paths.values().flat_map(|p| p.windows(2)).filter_map(|w| { let (a, b) = (w[0].look?, w[1].look?); Some(dot(along(a), along(b)).clamp(-1., 1.).acos().to_degrees() / (w[1].t - w[0].t).max(1) as f64) }).collect();
+        let hits: Vec<i64> = m.touches.iter().map(|(_, t)| *t).collect();
+        let upto = |p: &[State]| p.iter().filter(|s| s.t <= over).cloned().collect::<Vec<_>>();
+        let trouble = m.paths.iter().map(|(b, p)| (b.clone(), Trouble::of(&upto(p), &[])))
+            .chain(m.runner.first().map(|s| (s.bot.clone(), Trouble::of(&upto(&m.runner), &hits)))).filter(|(_, t)| *t != Trouble::default()).collect();
         Flight {
-            number, how, start, seconds: (now - since) as f64 / 20., ended: why.into(),
+            trouble, number, how, start, seconds: (now - since) as f64 / 20., ended: why.into(),
             touched: first.map(|(b, t)| (b, (t - since) as f64 / 20.)), touches: m.touches.len(), hit,
             runner_speed: speed(&m.runner),
             bot_speed: m.paths.iter().map(|(b, p)| (b.clone(), speed(p))).collect(),
@@ -93,6 +127,7 @@ impl Flight {
         let bots: Vec<String> = self.bot_speed.values().map(|v| format!("{v:.1}")).collect();
         s += &format!("\n  speed: runner {:.1}, bots {}; turns up to {:.0} degrees a tick", self.runner_speed, bots.join(" "), self.turn);
         if let (Some(a), Some(e)) = (self.age, self.age_error) { s += &format!("\n  sightings are {a:.1} ticks old, and the bots' own count is off by {e:+.1}"); }
+        for (who, t) in &self.trouble { if let Some(t) = t.say() { s += &format!("\n  {who} {t}"); } }
         s
     }
     pub fn json(&self) -> String {
@@ -102,6 +137,29 @@ impl Flight {
             "touched": self.touched.as_ref().map(|(b, t)| serde_json::json!({"by": b, "after": r(*t)})), "touches": self.touches,
             "hit": self.hit.map(|(a, b)| [r(a), r(b)]), "runner_speed": r(self.runner_speed), "bot_speed": self.bot_speed.iter().map(|(b, v)| (b.clone(), r(*v))).collect::<BTreeMap<_, _>>(),
             "turn": r(self.turn), "age": self.age.map(r), "age_error": self.age_error.map(r), "rockets": self.rockets,
+            "trouble": self.trouble.iter().map(|(b, t)| (b.clone(), serde_json::json!({"walls": t.walls, "down": t.down, "died": t.died}))).collect::<BTreeMap<_, _>>(),
         }).to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn states(rows: &[(i64, f64, f32, bool)]) -> Vec<State> { rows.iter().map(|(t, x, hp, gliding)| State { t: *t, p: [*x, 100., 0.], hp: *hp, gliding: *gliding, ..State::default() }).collect() }
+
+    #[test]
+    fn walls_and_deaths_are_counted_and_hits_are_not() {
+        let fine = states(&[(0, 0., 20., true), (2, 3., 20., true), (4, 6., 20., true)]);
+        assert_eq!(Trouble::of(&fine, &[]), Trouble::default());
+        let hurt = states(&[(0, 0., 20., true), (2, 3., 19., true), (4, 6., 19., true)]);
+        assert_eq!(Trouble::of(&hurt, &[1]), Trouble::default());
+        assert_eq!(Trouble::of(&hurt, &[]).say().unwrap(), "hit a wall");
+        assert_eq!(Trouble::of(&hurt, &[40]).walls, 1);
+        let dead = states(&[(0, 0., 12., true), (2, 3., 0., true), (4, 3., 0., false), (6, 300., 20., false)]);
+        assert_eq!(Trouble::of(&dead, &[]), Trouble { walls: 1, down: true, died: true });
+        // The state in between can be missing when the game puts a player back at once.
+        assert!(Trouble::of(&states(&[(0, 0., 20., true), (2, 300., 20., false)]), &[]).died);
+        assert_eq!(Trouble::of(&states(&[(0, 0., 20., true), (2, 3., 20., false)]), &[]).say().unwrap(), "came down");
     }
 }
