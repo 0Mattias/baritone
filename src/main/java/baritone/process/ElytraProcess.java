@@ -46,6 +46,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -121,6 +122,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // how long the player has stood on the ground with nowhere to go, see isStuckOnGround()
     private int ticksOnGroundWithNowhereToGo;
     private static final int STUCK_ON_GROUND_TICKS = 60;
+    // circling in the air with nowhere to go, see tickDeadEnd()
+    private final DeadEnd deadEnd = new DeadEnd();
+    private DeadEnd.Verdict deadEndVerdict = DeadEnd.Verdict.CIRCLE;
 
     @Override
     public void onLostControl() {
@@ -137,6 +141,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.healthWithNowhereToGo = -1;
         this.hitWallWithNowhereToGo = false;
         this.ticksOnGroundWithNowhereToGo = 0;
+        this.deadEnd.reset();
+        this.deadEndVerdict = DeadEnd.Verdict.CIRCLE;
         this.landingCandidate = null;
         this.landingCandidatePath = null;
         this.reachedGoal = false;
@@ -208,6 +214,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
         this.behavior.onTick();
         this.watchForWallHitWithNowhereToGo();
+        this.tickDeadEnd();
 
         if (this.isStuckOnGround()) {
             logDirect("Stuck: found no way on from here and no safe landing spot, stopping. Try again from a more open place");
@@ -404,6 +411,38 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return this.ticksOnGroundWithNowhereToGo >= STUCK_ON_GROUND_TICKS;
     }
 
+    /**
+     * Circling in the air doesn't touch the ground, so isStuckOnGround() never sees it: it would go on until the
+     * fireworks run out. Come down first, then that says so and stops.
+     */
+    private void tickDeadEnd() {
+        final DeadEnd.Verdict verdict = this.deadEnd.tick(!this.goingToLandingSpot && !this.hitWallWithNowhereToGo && !this.isWaitingForChunks(), ctx.player().isFallFlying(), ctx.player().position(), () -> DeadEnd.lavaBelow(
+                ctx.playerFeet(),
+                ctx.world().dimensionType().minY(),
+                pos -> ctx.world().getBlockState(pos).getBlock() instanceof AirBlock,
+                pos -> ctx.world().getFluidState(pos).is(FluidTags.LAVA)
+        ));
+        if (verdict != this.deadEndVerdict) {
+            if (verdict == DeadEnd.Verdict.GLIDE_DOWN) {
+                logDirect("Found no way on from here and no safe landing spot, gliding down");
+            } else if (verdict == DeadEnd.Verdict.ABOVE_LAVA) {
+                logDirect("Stuck: found no way on from here and no safe landing spot, and there is lava below. Circling until you take over or the fireworks run out");
+            }
+        }
+        this.deadEndVerdict = verdict;
+    }
+
+    // the path just ahead isn't loaded yet, so circling is waiting for the server
+    private boolean isWaitingForChunks() {
+        final NetherPath path = this.behavior.pathManager.getPath();
+        for (int i = this.behavior.pathManager.getNear(); i < path.size() && path.get(i).distanceSq(ctx.playerFeet()) < 48 * 48; i++) {
+            if (!isChunkLoaded(path.get(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void watchForWallHitWithNowhereToGo() {
         if (!this.hasNowhereToGo()) {
             this.healthWithNowhereToGo = -1;
@@ -433,11 +472,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * Whether the flight flew into a wall while it had nowhere to go: circling the end of its path with no landing
      * spot found yet, or getting no further along the path for five seconds. The path ends where the pathfinder could
      * get no further, which can be a closed cave a few blocks across, and circling that at firework speed is flying
-     * into its walls until the player is dead. With nowhere to go on to there is nothing to keep the speed up for, so
-     * the fireworks stop and the glide comes down on whatever is below.
+     * into its walls until the player is dead. Or it circled there for half a minute, see tickDeadEnd(). With nowhere
+     * to go on to there is nothing to keep the speed up for, so the fireworks stop and the glide comes down on
+     * whatever is below.
      */
     public boolean orbitTooTight() {
-        return this.hitWallWithNowhereToGo && !this.goingToLandingSpot;
+        return (this.hitWallWithNowhereToGo || this.deadEndVerdict == DeadEnd.Verdict.GLIDE_DOWN) && !this.goingToLandingSpot;
     }
 
     private void tickLandingSearch(BetterBlockPos pathEnd, boolean safetyLanding) {
