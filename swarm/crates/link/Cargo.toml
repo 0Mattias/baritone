@@ -1,0 +1,10 @@
+[package]
+name = "swarm-link"
+description = "The messages between the planner, the bots and the viewer. No planning, no flying."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

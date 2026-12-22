@@ -1,0 +1,178 @@
+//! `swarm-link`, version 1: one JSON object on each line. LINK.md describes it for whoever writes the other end.
+//!
+//! A reader skips kinds, orders and fields that it does not know, so small additions keep the version. A change that an
+//! old reader would get wrong raises it.
+
+pub mod feed;
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+pub const VERSION: u32 = 1;
+/// Blocks, or blocks per tick.
+pub type Vec3 = [f64; 3];
+
+/// Bot to planner.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "k", rename_all = "lowercase")]
+pub enum Up {
+    /// First line of every connection, and again after a reconnect.
+    Hello { v: u32, bot: String, #[serde(default)] name: String, #[serde(default)] can: Vec<String> },
+    State(State),
+    Saw(Saw),
+    /// This bot's hit reached `other`.
+    Touch { bot: String, t: i64, other: String },
+    /// Order `n` will not be followed.
+    Cannot { bot: String, t: i64, n: u64, #[serde(default)] why: String },
+    Bye { bot: String, t: i64, #[serde(default)] why: String },
+    #[serde(other)]
+    Unknown,
+}
+
+/// The bot itself, every tick or every second tick.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct State {
+    pub bot: String,
+    /// The server's tick. All bots have to use the same clock.
+    pub t: i64,
+    #[serde(serialize_with = "milli", deserialize_with = "finite")]
+    pub p: Vec3,
+    #[serde(serialize_with = "milli", deserialize_with = "finite")]
+    pub v: Vec3,
+    /// Yaw and pitch in degrees, as the game counts them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<[f32; 2]>,
+    pub hp: f32,
+    #[serde(default)]
+    pub gliding: bool,
+    /// Rockets left, all slots together.
+    #[serde(default)]
+    pub rockets: u32,
+    /// Elytra durability left.
+    #[serde(default)]
+    pub wing: u32,
+    /// The newest order that arrived, 0 for none.
+    #[serde(default)]
+    pub order: u64,
+}
+
+/// Another player, as this bot's client shows it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Saw {
+    pub bot: String,
+    pub t: i64,
+    pub other: String,
+    #[serde(serialize_with = "milli", deserialize_with = "finite")]
+    pub p: Vec3,
+    #[serde(default)]
+    pub gliding: bool,
+}
+
+/// Planner to bot.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "k", rename_all = "lowercase")]
+pub enum Down {
+    /// The answer to `hello`.
+    Welcome { v: u32, bot: String },
+    Order(Order),
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Order {
+    pub bot: String,
+    /// Counts up. A bot ignores an order that is older than the one it has.
+    pub n: u64,
+    pub t: i64,
+    /// Good up to this tick. After it, and with nothing newer, the bot lands by itself.
+    pub until: i64,
+    #[serde(default)]
+    pub job: String,
+    pub act: Act,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "lowercase")]
+pub enum Act {
+    /// Be at a point that moves: `at` on tick `from`, then `vel` further each tick. `vel` zero means wait around there.
+    Fly {
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        at: Vec3,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        vel: Vec3,
+        from: i64,
+    },
+    /// Cut `other` off and hit it. `at`, `vel` and `from` say where the planner has it, for a bot that cannot see it.
+    Meet {
+        other: String,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        at: Vec3,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        vel: Vec3,
+        from: i64,
+        /// With nowhere to cut it off, turn in behind it instead of flying alongside. Only for comparing with that.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        alone: bool,
+    },
+    /// Stop flying where it is safe.
+    Land,
+    #[serde(other)]
+    Unknown,
+}
+
+impl Act {
+    pub fn name(&self) -> &'static str {
+        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Land => "land", Act::Unknown => "unknown" }
+    }
+}
+
+impl Up {
+    pub fn line(&self) -> String { serde_json::to_string(self).expect("plain data") }
+    pub fn read(line: &str) -> Result<Up, String> { serde_json::from_str(line).map_err(|e| e.to_string()) }
+}
+impl Down {
+    pub fn line(&self) -> String { serde_json::to_string(self).expect("plain data") }
+    pub fn read(line: &str) -> Result<Down, String> { serde_json::from_str(line).map_err(|e| e.to_string()) }
+}
+
+/// Three places are enough and keep the lines short.
+fn milli<S: Serializer>(v: &Vec3, s: S) -> Result<S::Ok, S::Error> { v.map(|x| (x * 1000.).round() / 1000.).serialize(s) }
+fn finite<'de, D: Deserializer<'de>>(d: D) -> Result<Vec3, D::Error> {
+    let v = Vec3::deserialize(d)?;
+    if v.iter().all(|x| x.abs() < 1e8) { Ok(v) } else { Err(serde::de::Error::custom("a place outside the world")) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_message_survives_the_trip() {
+        let act = Act::Meet { other: "runner".into(), at: [1.5, 80., -3.25], vel: [1.683, 0., 0.], from: 40, alone: true };
+        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act })];
+        for d in downs { assert_eq!(Down::read(&d.line()).unwrap(), d); }
+        let ups = [
+            Up::Hello { v: VERSION, bot: "a".into(), name: "Dev".into(), can: vec!["fly".into()] },
+            Up::State(State { bot: "a".into(), t: 3, p: [0.5, 80., 0.5], v: [1., 0., 0.], look: Some([-90., 3.5]), hp: 20., gliding: true, rockets: 64, wing: 400, order: 2 }),
+            Up::Saw(Saw { bot: "a".into(), t: 3, other: "runner".into(), p: [9., 80., 0.], gliding: true }),
+            Up::Touch { bot: "a".into(), t: 4, other: "runner".into() },
+            Up::Cannot { bot: "a".into(), t: 5, n: 7, why: "no rockets".into() },
+            Up::Bye { bot: "a".into(), t: 6, why: "stopping".into() },
+        ];
+        for u in ups { assert_eq!(Up::read(&u.line()).unwrap(), u); }
+    }
+
+    #[test]
+    fn new_kinds_fields_and_orders_are_skipped_not_refused() {
+        assert_eq!(Up::read(r#"{"k":"mood","bot":"a"}"#).unwrap(), Up::Unknown);
+        assert_eq!(Down::read(r#"{"k":"party"}"#).unwrap(), Down::Unknown);
+        let o = Down::read(r#"{"k":"order","bot":"a","n":1,"t":0,"until":9,"act":{"do":"fish","at":[1,2,3]},"mood":"good"}"#).unwrap();
+        assert!(matches!(o, Down::Order(Order { act: Act::Unknown, .. })));
+        assert!(matches!(Up::read(r#"{"k":"state","bot":"a","t":0,"p":[0,1,2],"v":[0,0,0],"hp":20}"#).unwrap(), Up::State(_)));
+    }
+
+    #[test]
+    fn broken_lines_are_errors() {
+        for l in ["", "{", "[]", r#"{"k":"state","bot":"a"}"#, r#"{"k":"state","bot":"a","t":0,"p":[1e99,0,0],"v":[0,0,0],"hp":20}"#] { assert!(Up::read(l).is_err(), "{l}"); }
+    }
+}

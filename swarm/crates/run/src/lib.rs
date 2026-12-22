@@ -1,0 +1,277 @@
+//! The test on a real server, without the sockets: lines from the players in, lines for them out. `main.rs` does the rest.
+//!
+//! One of the players is the runner. It is flown by the same rule that the simulator's flyer runs by, with what its own
+//! client sees of the bots. The planner is never told where it is: it only knows what the bots see.
+
+pub mod measure;
+
+use measure::{Flight, Measure};
+use std::collections::BTreeMap;
+use std::f64::consts::TAU;
+use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3, feed::Feed};
+use swarm_pilot::{CRUISE, flee, geo::*};
+use swarm_planner::intercept::{How, Intercept, Settings};
+use swarm_planner::{Bot, Job, JobId, Plan, Planner, Rules, Stage, Track, View};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Start {
+    /// Around the runner, 80 blocks out.
+    Ring,
+    /// Together, 600 blocks ahead on its route.
+    Camp,
+}
+
+#[derive(Clone, Debug)]
+pub struct Setup {
+    /// The player that runs, by name.
+    pub runner: String,
+    pub bots: usize,
+    pub start: Start,
+    /// One entry for each flight.
+    pub flights: Vec<How>,
+    /// Where the runner waits, and the way it goes from there, in degrees from east to south.
+    pub origin: Vec3,
+    pub heading: f64,
+    pub floor: f64,
+    pub roof: f64,
+    /// Ticks until the runner acts on what it sees, and how far it looks.
+    pub react: i64,
+    pub sight: f64,
+    /// Ticks for a flight, counted from the start signal.
+    pub limit: i64,
+}
+
+/// Holds each bot at its own place until everybody is there.
+struct Gather { places: BTreeMap<String, Vec3> }
+impl Job for Gather {
+    fn size(&self) -> (usize, usize) { (self.places.len(), self.places.len()) }
+    fn fits(&self, bot: &Bot, _: &BTreeMap<String, Track>, _: i64) -> Option<f64> { self.places.contains_key(&bot.id).then_some(0.) }
+    fn plan(&mut self, v: &View) -> Plan {
+        let acts = v.crew.iter().filter_map(|b| Some((b.id.clone(), Act::Fly { at: *self.places.get(&b.id)?, vel: [0.; 3], from: v.now }))).collect();
+        Plan { stage: Stage::Going("gathering".into()), acts, net: vec![] }
+    }
+}
+
+/// What the runner's own client says, and what it is told.
+#[derive(Default)]
+struct Runner { here: bool, state: Option<State>, seen: BTreeMap<String, Vec<(i64, Vec3)>>, n: u64, head: f64, met: bool }
+
+enum Phase {
+    /// Players are missing.
+    Joining,
+    /// On the way to the start. `ready` is since when everybody has been there.
+    Gathering { job: JobId, ready: Option<i64> },
+    Flying { job: JobId, since: i64, over: Option<i64> },
+    Finished,
+}
+
+pub struct Show {
+    set: Setup,
+    planner: Planner,
+    runner: Runner,
+    phase: Phase,
+    now: Option<i64>,
+    /// Greetings from before the first state. Only a state says what time it is.
+    hellos: Vec<Up>,
+    feed: Feed,
+    measure: Measure,
+    ways: Vec<Vec3>,
+    done: usize,
+    out: Vec<(String, String)>,
+    pub flown: Vec<(Flight, String)>,
+    pub news: Vec<String>,
+}
+
+impl Show {
+    pub fn new(set: Setup) -> Self {
+        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), done: 0, out: vec![], flown: vec![], news: vec![] }
+    }
+    pub fn finished(&self) -> bool { matches!(self.phase, Phase::Finished) }
+
+    /// One line from a player. An error says what is wrong with it, and changes nothing.
+    pub fn hear(&mut self, line: &str) -> Result<(), String> {
+        let msg = Up::read(line)?;
+        if let Up::State(s) = &msg {
+            match self.now {
+                None => self.now = Some(s.t - 1),
+                Some(now) if (s.t - now).abs() > 200 => return Err(format!("{} says it is tick {}, and the others {now}", s.bot, s.t)),
+                _ => {}
+            }
+            for h in std::mem::take(&mut self.hellos) { self.take(h)?; }
+        } else if self.now.is_none() {
+            if matches!(msg, Up::Hello { .. }) { self.hellos.push(msg); }
+            return Ok(());
+        }
+        self.take(msg)
+    }
+
+    fn take(&mut self, msg: Up) -> Result<(), String> {
+        let now = self.now.expect("set by the first state");
+        let whose = match &msg {
+            Up::Hello { bot, .. } | Up::Touch { bot, .. } | Up::Cannot { bot, .. } | Up::Bye { bot, .. } => bot.clone(),
+            Up::State(s) => s.bot.clone(),
+            Up::Saw(s) => s.bot.clone(),
+            Up::Unknown => return Ok(()),
+        };
+        // The planner's clock follows whoever is furthest. A tick is planned once, see `step`.
+        let ahead = if let Up::State(s) = &msg { s.t.max(now) } else { now };
+        if whose == self.set.runner { self.take_runner(msg)?; } else {
+            match &msg {
+                Up::Hello { bot, .. } => self.news.push(format!("{bot} joined")),
+                Up::State(s) => { self.measure.bot(s); if self.flying() { show(&mut self.feed, s); } }
+                Up::Saw(s) if s.other == self.set.runner => self.measure.saw(s, now),
+                Up::Touch { bot, t, other } if *other == self.set.runner => { self.measure.touch(bot, *t); self.news.push(format!("{bot} touched {other}")); }
+                Up::Cannot { bot, why, .. } | Up::Bye { bot, why, .. } => self.news.push(format!("{bot} is out: {why}")),
+                _ => {}
+            }
+            self.planner.hear(msg, ahead)?;
+        }
+        if ahead > now { self.pending(ahead); }
+        Ok(())
+    }
+
+    fn take_runner(&mut self, msg: Up) -> Result<(), String> {
+        match msg {
+            Up::Hello { v, bot, .. } => {
+                if v > VERSION { return Err(format!("{bot} speaks version {v}")); }
+                self.runner = Runner { here: true, ..Runner::default() };
+                self.out.push((bot.clone(), Down::Welcome { v: VERSION, bot: bot.clone() }.line()));
+                self.news.push(format!("{bot} joined, and will run"));
+            }
+            Up::State(s) => { self.measure.runner(&s); if self.flying() { show(&mut self.feed, &s); } self.runner.state = Some(s); }
+            Up::Saw(s) => {
+                let seen = self.runner.seen.entry(s.other).or_default();
+                if seen.last().is_none_or(|(t, _)| s.t > *t) { seen.push((s.t, s.p)); }
+                if seen.len() > 40 { seen.remove(0); }
+            }
+            Up::Cannot { why, .. } | Up::Bye { why, .. } => { self.runner.here = false; self.news.push(format!("the runner is out: {why}")); }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// A player's connection broke.
+    pub fn gone(&mut self, name: &str) {
+        let now = self.now.unwrap_or(0);
+        if name == self.set.runner { self.runner.here = false; self.news.push("the runner is gone".into()); }
+        else if self.planner.hear(Up::Bye { bot: name.into(), t: now, why: "connection lost".into() }, now).is_ok() { self.news.push(format!("{name} is gone")); }
+    }
+
+    fn flying(&self) -> bool { matches!(self.phase, Phase::Flying { .. }) }
+
+    /// Every tick up to `to`, each once.
+    fn pending(&mut self, to: i64) {
+        let from = self.now.expect("set by the first state");
+        for now in from + 1..=to {
+            self.now = Some(now);
+            self.stage(now);
+            let (orders, notes) = self.planner.tick(now);
+            for d in orders { let whom = match &d { Down::Order(o) => &o.bot, Down::Welcome { bot, .. } => bot, Down::Unknown => continue }; self.out.push((whom.clone(), d.line())); }
+            for n in &notes {
+                if self.flying() && !matches!(n, swarm_planner::Note::Joined { .. }) { n.show(now, &mut self.feed); }
+                if let swarm_planner::Note::Stage { stage, .. } = n { self.news.push(stage.text().into()); }
+            }
+            self.run(now);
+        }
+    }
+
+    /// Lines to send: to whom, and what.
+    pub fn lines(&mut self) -> Vec<(String, String)> { std::mem::take(&mut self.out) }
+
+    fn way(&self) -> Vec3 { let a = self.set.heading.to_radians(); [a.cos(), 0., a.sin()] }
+
+    fn places(&self) -> BTreeMap<String, Vec3> {
+        let (n, way) = (self.planner.bots.len(), self.way());
+        self.planner.bots.keys().enumerate().map(|(i, b)| (b.clone(), match self.set.start {
+            // One of them right ahead, which is how the simulated ring lies on average best.
+            Start::Ring => { let a = self.set.heading.to_radians() + i as f64 * TAU / n as f64; add(self.set.origin, [80. * a.cos(), 0., 80. * a.sin()]) }
+            // Far enough apart to circle without bumping into each other.
+            Start::Camp => add(add(self.set.origin, mul(way, 600.)), mul([-way[2], 0., way[0]], 30. * (i as f64 - (n as f64 - 1.) / 2.))),
+        })).collect()
+    }
+
+    fn stage(&mut self, now: i64) {
+        match self.phase {
+            Phase::Joining => {
+                let up = self.planner.bots.values().filter(|b| b.state.is_some() && !b.spent).count();
+                if up < self.set.bots || !self.runner.here || self.runner.state.is_none() { return; }
+                let job = self.planner.add(Gather { places: self.places() });
+                self.phase = Phase::Gathering { job, ready: None };
+            }
+            Phase::Gathering { job, ready } => {
+                if self.planner.bots.values().filter(|b| !b.spent).count() < self.set.bots || !self.runner.here {
+                    self.planner.stop(job, "somebody is missing");
+                    self.phase = Phase::Joining;
+                    return;
+                }
+                let there = |s: Option<&State>, at: Vec3| s.is_some_and(|s| s.gliding && len(sub(s.p, at)) < 40.);
+                let places = self.places();
+                let all = there(self.runner.state.as_ref(), self.set.origin) && self.planner.bots.iter().all(|(id, b)| there(b.state.as_ref(), places[id]));
+                let ready = if all { ready.or(Some(now)) } else { None };
+                self.phase = Phase::Gathering { job, ready };
+                if ready.is_some_and(|r| now - r >= 60) { self.go(job, now); }
+            }
+            Phase::Flying { job, since, over } => {
+                let ended = self.planner.stage(job).is_some_and(Stage::over) || now - since > self.set.limit || !self.runner.here;
+                match over {
+                    None if ended => { self.planner.stop(job, "time is up"); self.phase = Phase::Flying { job, since, over: Some(now) }; }
+                    // Two more seconds, to see what a hit did to the runner.
+                    Some(t) if now - t >= 40 => self.end(now, job),
+                    _ => {}
+                }
+            }
+            Phase::Finished => {}
+        }
+    }
+
+    fn go(&mut self, gather: JobId, now: i64) {
+        let how = self.set.flights[self.done];
+        self.planner.stop(gather, "go");
+        let job = self.planner.add(Intercept::new(Settings { min: self.set.bots.min(3), floor: self.set.floor, roof: self.set.roof, limit: self.set.limit, how, ..Settings::new(&self.set.runner) }));
+        self.phase = Phase::Flying { job, since: now, over: None };
+        self.runner.head = self.set.heading.to_radians();
+        self.runner.met = false;
+        self.feed = Feed::new(&format!("Flight {}, {how:?}, {:?}", self.done + 1, self.set.start), "1.21.4", "overworld");
+        self.feed.bot(&self.set.runner, &self.set.runner, now);
+        for b in self.planner.bots.values() { self.feed.bot(&b.id, &b.name, now); }
+        self.measure.begin(now);
+    }
+
+    fn end(&mut self, now: i64, job: JobId) {
+        let why = self.planner.stage(job).map_or("", |s| s.text()).to_string();
+        let flight = self.measure.end(self.done + 1, self.set.flights[self.done], self.set.start, now, &why);
+        let mut feed = std::mem::take(&mut self.feed);
+        let outcome = flight.touched.as_ref().map_or("got away".into(), |(b, s)| format!("touched by {b} after {s:.1} s"));
+        feed.end(&self.set.runner, &outcome);
+        for b in self.planner.bots.keys() { feed.end(b, "done"); }
+        self.flown.push((flight, feed.lines.join("\n") + "\n"));
+        self.done += 1;
+        // The next flight starts from wherever they are. The bots gather again without landing in between.
+        self.phase = if self.done < self.set.flights.len() { Phase::Joining } else { Phase::Finished };
+    }
+
+    /// The runner's order for this tick.
+    fn run(&mut self, now: i64) {
+        let Some(s) = self.runner.state.as_ref().filter(|_| self.runner.here) else { return };
+        let act = match self.phase {
+            Phase::Joining if self.done == 0 => return,
+            Phase::Finished => Act::Land,
+            Phase::Joining | Phase::Gathering { .. } => Act::Fly { at: self.set.origin, vel: [0.; 3], from: now },
+            Phase::Flying { .. } => {
+                let bots: Vec<Vec3> = self.runner.seen.values().filter_map(|s| s.iter().rev().find(|(t, _)| *t <= now - (self.set.react - 1) && now - *t < 40)).map(|(_, p)| *p).collect();
+                let look = match flee::escape(s.p, s.p, s.v, &bots, &self.ways, self.set.sight, self.set.floor, self.set.roof) {
+                    Some(u) => { self.runner.head = u[2].atan2(u[0]); self.runner.met = true; u }
+                    None => [self.runner.head.cos(), 0.03, self.runner.head.sin()],
+                };
+                let look = unit(look);
+                // A point that keeps its distance: the pilot then looks exactly this way.
+                Act::Fly { at: add(s.p, mul(look, 100.)), vel: mul(look, CRUISE), from: now }
+            }
+        };
+        if act == Act::Land && self.runner.n > 0 && now % 20 != 0 { return; }
+        self.runner.n += 1;
+        self.out.push((self.set.runner.clone(), Down::Order(Order { bot: self.set.runner.clone(), n: self.runner.n, t: now, until: now + 40, job: "run".into(), act }).line()));
+    }
+}
+
+fn show(feed: &mut Feed, s: &State) { feed.tick(&s.bot, s.t, &s.p, s.look, s.hp, s.gliding, &[("rockets", s.rockets as f64)]); }

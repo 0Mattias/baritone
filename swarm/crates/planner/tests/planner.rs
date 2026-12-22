@@ -1,0 +1,224 @@
+//! The planner from outside: lines in, orders out.
+use std::collections::BTreeMap;
+use swarm_link::{Act, Down, Order, Saw, State, Up, VERSION, Vec3};
+use swarm_pilot::{CRUISE, geo::*, steer};
+use swarm_planner::intercept::{Intercept, Settings};
+use swarm_planner::{Bot, Job, Note, Plan, Planner, Rules, Stage, Track, View};
+
+fn hello(p: &mut Planner, bot: &str, now: i64) { p.hear(Up::Hello { v: VERSION, bot: bot.into(), name: String::new(), can: vec![] }, now).unwrap(); }
+fn state(bot: &str, t: i64, at: Vec3) -> State { State { bot: bot.into(), t, p: at, hp: 20., gliding: true, rockets: 64, wing: 400, ..Default::default() } }
+fn here(p: &mut Planner, bot: &str, t: i64, at: Vec3) { p.hear(Up::State(state(bot, t, at)), t).unwrap(); }
+fn orders(out: &[Down]) -> BTreeMap<String, Order> { out.iter().filter_map(|d| match d { Down::Order(o) => Some((o.bot.clone(), o.clone())), _ => None }).collect() }
+
+/// A job that has nothing to do with flyers: each bot gets its own spot. Farming would start like this.
+struct Spots { most: usize, seen: Vec<usize>, end: bool }
+impl Job for Spots {
+    fn size(&self) -> (usize, usize) { (1, self.most) }
+    fn fits(&self, bot: &Bot, _: &BTreeMap<String, Track>, _: i64) -> Option<f64> { Some(bot.fix()?.at[0].abs()) }
+    fn plan(&mut self, v: &View) -> Plan {
+        self.seen.push(v.crew.len());
+        let acts = v.crew.iter().enumerate().map(|(i, b)| (b.id.clone(), Act::Fly { at: [i as f64 * 16., 70., 0.], vel: [0.; 3], from: v.now })).collect();
+        Plan { stage: if self.end { Stage::Done("finished".into()) } else { Stage::Going("at it".into()) }, acts, net: vec![] }
+    }
+}
+fn spots(most: usize) -> Spots { Spots { most, seen: vec![], end: false } }
+
+#[test]
+fn another_kind_of_job_needs_no_change_to_the_planner() {
+    let mut p = Planner::new(Rules::default());
+    let first = p.add(spots(2));
+    let second = p.add(spots(5));
+    for (i, b) in ["a", "b", "c"].iter().enumerate() { hello(&mut p, b, 0); here(&mut p, b, 0, [100. * i as f64, 70., 0.]); }
+    let o = orders(&p.tick(0).0);
+    // The nearest two to the job that was added first, the third to the other.
+    assert_eq!(o.values().map(|o| o.job.as_str()).collect::<Vec<_>>(), [first.to_string(), first.to_string(), second.to_string()]);
+    p.stop(first, "enough");
+    here(&mut p, "a", 1, [0.; 3]);
+    let o = orders(&p.tick(1).0);
+    assert!(o.values().all(|o| o.job == second.to_string() && matches!(o.act, Act::Fly { .. })), "the second job takes over the free bots: {o:?}");
+}
+
+#[test]
+fn a_finished_job_sends_its_bots_down_once() {
+    let mut p = Planner::new(Rules::default());
+    let id = p.add(Spots { end: true, ..spots(1) });
+    hello(&mut p, "a", 0);
+    here(&mut p, "a", 0, [0.; 3]);
+    assert!(matches!(orders(&p.tick(0).0)["a"].act, Act::Land));
+    assert_eq!(p.stage(id), Some(&Stage::Done("finished".into())));
+    for t in 1..15 { here(&mut p, "a", t, [0.; 3]); assert!(orders(&p.tick(t).0).is_empty()); }
+}
+
+#[test]
+fn orders_count_up_and_run_out() {
+    let mut p = Planner::new(Rules::default());
+    p.add(spots(1));
+    hello(&mut p, "a", 100);
+    let mut last = 0;
+    let mut when = vec![];
+    for t in 100..130 {
+        here(&mut p, "a", t, [0.; 3]);
+        for o in orders(&p.tick(t).0).values() { assert!(o.n > last); last = o.n; assert_eq!((o.t, o.until), (t, t + 40)); when.push(t); }
+    }
+    assert_eq!(when, [100, 105, 110, 115, 120, 125]);
+}
+
+#[test]
+fn a_silent_bot_is_lost_and_may_come_back() {
+    let mut p = Planner::new(Rules::default());
+    p.add(spots(2));
+    for b in ["a", "b"] { hello(&mut p, b, 0); here(&mut p, b, 0, [0.; 3]); }
+    let mut lost = vec![];
+    for t in 1..40 { here(&mut p, "a", t, [0.; 3]); for n in p.tick(t).1 { if let Note::Lost { bot, why } = n { lost.push((t, bot, why)); } } }
+    assert_eq!(lost, [(21, "b".to_string(), "silent".to_string())]);
+    assert!(p.hear(Up::State(state("b", 40, [0.; 3])), 40).is_err(), "it has to say hello again");
+    hello(&mut p, "b", 41);
+    here(&mut p, "b", 41, [0.; 3]);
+    here(&mut p, "a", 41, [0.; 3]);
+    assert_eq!(orders(&p.tick(41).0).len(), 2);
+}
+
+#[test]
+fn a_bot_that_is_hurt_or_out_of_rockets_goes_down_and_stays_down() {
+    for change in [|s: &mut State| s.hp = 3., |s: &mut State| s.rockets = 1, |s: &mut State| s.wing = 5] {
+        let mut p = Planner::new(Rules::default());
+        p.add(spots(1));
+        hello(&mut p, "a", 0);
+        here(&mut p, "a", 0, [0.; 3]);
+        assert!(matches!(orders(&p.tick(0).0)["a"].act, Act::Fly { .. }));
+        let mut s = state("a", 5, [0.; 3]);
+        change(&mut s);
+        p.hear(Up::State(s), 5).unwrap();
+        assert!(matches!(orders(&p.tick(5).0)["a"].act, Act::Land));
+        here(&mut p, "a", 10, [0.; 3]);
+        assert!(orders(&p.tick(10).0).is_empty(), "healthy again, but it stays out until it says hello");
+    }
+}
+
+#[test]
+fn a_refused_order_takes_the_bot_out_but_an_old_refusal_does_not() {
+    let mut p = Planner::new(Rules::default());
+    p.add(spots(1));
+    hello(&mut p, "a", 0);
+    here(&mut p, "a", 0, [0.; 3]);
+    let old = orders(&p.tick(0).0)["a"].n;
+    here(&mut p, "a", 5, [0.; 3]);
+    let new = orders(&p.tick(5).0)["a"].n;
+    p.hear(Up::Cannot { bot: "a".into(), t: 6, n: old, why: String::new() }, 6).unwrap();
+    assert!(p.bots.contains_key("a"));
+    p.hear(Up::Cannot { bot: "a".into(), t: 6, n: new, why: "no elytra".into() }, 6).unwrap();
+    assert!(!p.bots.contains_key("a"));
+}
+
+#[test]
+fn bad_messages_are_refused_and_change_nothing() {
+    let mut p = Planner::new(Rules::default());
+    assert!(p.hear(Up::Hello { v: VERSION + 1, bot: "a".into(), name: String::new(), can: vec![] }, 0).is_err());
+    assert!(p.hear(Up::State(state("a", 0, [0.; 3])), 0).is_err());
+    hello(&mut p, "a", 0);
+    assert!(p.hear(Up::State(state("a", 500, [0.; 3])), 0).is_err(), "a clock far ahead");
+    assert!(p.hear(Up::Saw(Saw { bot: "nobody".into(), t: 0, other: "r".into(), p: [0.; 3], gliding: true }), 0).is_err());
+    assert!(p.bots["a"].state.is_none() && p.others.is_empty());
+    assert!(p.hear(Up::Unknown, 0).is_ok());
+}
+
+/// Flies bots by the reference pilot, without wind, drag or walls.
+struct Air { p: Planner, id: u32, bots: BTreeMap<String, Vec3>, have: BTreeMap<String, Order>, runner: Vec3, vel: Vec3, t: i64, stages: Vec<String> }
+impl Air {
+    fn new(set: Settings, at: &[Vec3], runner: Vec3) -> Air {
+        let mut p = Planner::new(Rules::default());
+        let id = p.add(Intercept::new(set));
+        let bots: BTreeMap<String, Vec3> = at.iter().enumerate().map(|(i, a)| (format!("b{i}"), *a)).collect();
+        for b in bots.keys() { hello(&mut p, b, 0); }
+        Air { p, id, bots, have: BTreeMap::new(), runner, vel: [CRUISE, 0., 0.], t: 0, stages: vec![] }
+    }
+    fn step(&mut self) {
+        for (b, at) in &self.bots {
+            here(&mut self.p, b, self.t, *at);
+            self.p.hear(Up::Saw(Saw { bot: b.clone(), t: self.t, other: "runner".into(), p: self.runner, gliding: true }), self.t).unwrap();
+        }
+        let (out, notes) = self.p.tick(self.t);
+        for n in notes { if let Note::Stage { stage, .. } = n { self.stages.push(stage.text().into()); } }
+        self.have.extend(orders(&out));
+        for (b, at) in &mut self.bots { if let Some(l) = self.have.get(b).and_then(|o| steer(*at, &o.act, None, self.t)) { *at = add(*at, mul(l, CRUISE)); } }
+        self.runner = add(self.runner, self.vel);
+        self.t += 1;
+    }
+    fn nearest(&self) -> f64 { self.bots.values().map(|b| len(sub(*b, self.runner))).fold(1e9, f64::min) }
+}
+fn layer() -> Settings { Settings { floor: 32., roof: 120., ..Settings::new("runner") } }
+
+#[test]
+fn the_net_goes_up_out_of_sight_and_only_then_closes() {
+    for (side, n) in [(0., 3), (0., 4), (150., 3), (-150., 5), (250., 4)] {
+        let camp: Vec<Vec3> = (0..n).map(|i| [700. + 12. * i as f64, 76., side]).collect();
+        let mut a = Air::new(layer(), &camp, [0., 76., 0.]);
+        while !a.stages.iter().any(|s| s == "closing in") {
+            a.step();
+            assert!(a.nearest() > 128., "seen from {:.0} at tick {}, camp {side}, {n} bots", a.nearest(), a.t);
+            assert!(a.t < 900, "never closed: camp {side}, {n} bots");
+        }
+        // Somebody on every side: no way out leads away from all of them.
+        for k in 0..36 { let u = [(k as f64 / 5.73).cos(), 0., (k as f64 / 5.73).sin()]; assert!(a.bots.values().any(|b| dot(unit(sub(*b, a.runner)), u) > 0.05)); }
+    }
+}
+
+#[test]
+fn everybody_goes_for_the_same_player_and_a_touch_ends_it() {
+    let mut a = Air::new(layer(), &[[80., 76., 0.], [-40., 76., 70.], [-40., 76., -70.]], [0., 76., 0.]);
+    for _ in 0..12 { a.step(); }
+    assert!(a.have.values().all(|o| matches!(&o.act, Act::Meet { other, .. } if other == "runner")), "{:?}", a.have);
+    a.p.hear(Up::Touch { bot: "b0".into(), t: a.t, other: "somebody else".into() }, a.t).unwrap();
+    a.step();
+    assert!(!a.p.stage(a.id).unwrap().over(), "a touch of another player is not the job");
+    a.p.hear(Up::Touch { bot: "b0".into(), t: a.t, other: "runner".into() }, a.t).unwrap();
+    a.step();
+    assert_eq!(a.p.stage(a.id), Some(&Stage::Done("runner touched".into())));
+    assert!(a.have.values().all(|o| o.act == Act::Land));
+}
+
+#[test]
+fn too_few_bots_wait_and_never_start() {
+    let mut a = Air::new(layer(), &[[300., 76., 0.], [320., 76., 0.]], [0., 76., 0.]);
+    a.vel = [0.; 3];
+    for _ in 0..60 { a.step(); }
+    assert_eq!(a.p.stage(a.id), Some(&Stage::Waiting("2 bots, needs 3".into())));
+    assert!(a.nearest() > 200.);
+}
+
+#[test]
+fn it_ends_when_a_bot_is_lost_or_the_flyer_is_too_fast() {
+    let ring = [[80., 76., 0.], [-40., 76., 70.], [-40., 76., -70.]];
+    let mut a = Air::new(layer(), &ring, [0., 76., 0.]);
+    for _ in 0..15 { a.step(); }
+    a.bots.remove("b1");
+    for _ in 0..30 { a.step(); }
+    assert_eq!(a.p.stage(a.id), Some(&Stage::Off("too few left: 2 bots, needs 3".into())));
+
+    let mut a = Air::new(layer(), &ring, [0., 76., 0.]);
+    a.vel = [1.2, 0., 2.8];
+    for _ in 0..400 { a.step(); }
+    assert_eq!(a.p.stage(a.id), Some(&Stage::Off("runner got out of the net".into())));
+}
+
+#[test]
+fn bots_of_the_swarm_are_never_a_target() {
+    let mut p = Planner::new(Rules::default());
+    let id = p.add(Intercept::new(Settings { min: 1, ..Settings::new("b") }));
+    for t in 0..30 {
+        for b in ["a", "b"] { if t == 0 { hello(&mut p, b, 0); } here(&mut p, b, t, [0., 70., 0.]); }
+        p.hear(Up::Saw(Saw { bot: "a".into(), t, other: "b".into(), p: [9., 70., t as f64], gliding: true }), t).unwrap();
+        p.tick(t);
+    }
+    assert_eq!(p.stage(id), Some(&Stage::Waiting("nobody sees b".into())));
+}
+
+#[test]
+fn a_player_that_joins_the_swarm_stops_being_a_target() {
+    let mut p = Planner::new(Rules::default());
+    hello(&mut p, "a", 0);
+    p.hear(Up::Saw(Saw { bot: "a".into(), t: 0, other: "b".into(), p: [9., 70., 0.], gliding: true }), 0).unwrap();
+    assert!(p.others.contains_key("b"));
+    hello(&mut p, "b", 1);
+    assert!(!p.others.contains_key("b"));
+}

@@ -1,0 +1,156 @@
+//! Whole flights without sockets or a game. Every player is a few lines a tick in, an order out, and the simulator's elytra
+//! step, but less kind than the simulator: orders come a tick late, a hit counts from where the runner is by then, fireworks
+//! leave gaps, and a bot that waits is slow.
+use swarm_link::{Act, Down, Order, Saw, State, Up, VERSION, Vec3};
+use swarm_pilot::{Fix, WATCH, geo::*, steer};
+use swarm_planner::intercept::How;
+use swarm_run::{Setup, Show, Start};
+
+/// How old, in ticks, a player's place is when another client shows it. One more on every second tick.
+const AGE: usize = 2;
+
+fn glide(m: Vec3, l: Vec3) -> Vec3 {
+    let [mut x, mut y, mut z] = m;
+    let (side, flat, lift) = (l[0].hypot(l[2]).max(1e-6), x.hypot(z), 1. - l[1] * l[1]);
+    y += -0.08 + lift * 0.06;
+    if y < 0. { let s = y * -0.1 * lift; y += s; x += l[0] * s / side; z += l[2] * s / side; }
+    if l[1] > 0. { let s = flat * l[1] * 0.04; y += s * 3.2; x -= l[0] * s / side; z -= l[2] * s / side; }
+    x += (l[0] / side * flat - x) * 0.1;
+    z += (l[2] / side * flat - z) * 0.1;
+    [x * 0.99, y * 0.98, z * 0.99]
+}
+
+struct Body { name: String, p: Vec3, v: Vec3, burning: i64, gap: i64, order: Option<Order>, trail: Vec<Vec3>, safe: i64, wait: i64 }
+impl Body {
+    fn new(name: String, x: f64) -> Body { Body { name, p: [x, 100., 0.], v: [1., 0., 0.], burning: 0, gap: 0, order: None, trail: vec![], safe: 0, wait: 0 } }
+    fn was(&self, ago: usize) -> Vec3 { self.trail[self.trail.len().saturating_sub(1 + ago)] }
+}
+
+struct World { show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64 }
+impl World {
+    fn new(set: Setup, seed: u64) -> World {
+        let names = std::iter::once(set.runner.clone()).chain((0..set.bots).map(|i| format!("bot{i}")));
+        let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
+        let (floor, roof) = (set.floor, set.roof);
+        let mut w = World { show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000 };
+        for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
+        w
+    }
+    fn below(&mut self, n: u64) -> i64 { self.dice ^= self.dice << 13; self.dice ^= self.dice >> 7; self.dice ^= self.dice << 17; ((self.dice.wrapping_mul(0x2545F4914F6CDD1D) >> 33) % n) as i64 }
+
+    fn tick(&mut self) {
+        self.t += 1;
+        let t = self.t;
+        for b in &mut self.all { b.trail.push(b.p); }
+        if t % 2 == 0 { for b in &self.all {
+            self.show.hear(&Up::State(State { bot: b.name.clone(), t, p: b.p, v: b.v, look: None, hp: 20., gliding: true, rockets: 640, wing: 400, order: 0 }).line()).unwrap();
+            for o in self.all.iter().filter(|o| o.name != b.name) { self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - AGE as i64, other: o.name.clone(), p: o.was(AGE), gliding: true }).line()).unwrap(); }
+        } }
+        for (to, l) in self.show.lines() { if let Down::Order(o) = Down::read(&l).unwrap() { self.mail.push((t + 1, to, o)); } }
+        while self.mail.first().is_some_and(|m| m.0 <= t) { let (_, to, o) = self.mail.remove(0); self.all.iter_mut().find(|b| b.name == to).unwrap().order = Some(o); }
+        for i in 0..self.all.len() { self.fly(i, t); }
+    }
+
+    fn fly(&mut self, i: usize, t: i64) {
+        let (age, p) = (AGE + t as usize % 2, self.all[i].p);
+        let Some(o) = self.all[i].order.clone() else { return };
+        let r = &self.all[0];
+        let eye = matches!(o.act, Act::Meet { .. }).then(|| Fix { at: r.was(age), vel: mul(sub(r.was(age), r.was(age + WATCH as usize)), 1. / WATCH as f64), t: t - age as i64 });
+        // The runner has moved on this tick already.
+        if eye.is_some_and(|e| len(sub(e.at, p)) < 3.3) && self.all[i].wait <= 0 && r.safe <= 0 && len(sub(r.p, p)) < 6.3 {
+            self.show.hear(&Up::Touch { bot: self.all[i].name.clone(), t, other: self.all[0].name.clone() }.line()).unwrap();
+            (self.all[0].safe, self.all[i].wait) = (10, 13);
+            for k in [0, 2] { self.all[0].v[k] /= 2.; }
+        }
+        let mut l = steer(p, &o.act, eye, t).unwrap_or([1., 0.1, 0.]);
+        if p[1] > self.roof - 8. { l[1] = l[1].min(if p[1] > self.roof - 2. { -0.2 } else { 0.05 }); }
+        if p[1] < self.floor + 8. { l[1] = l[1].max(if p[1] < self.floor + 2. { 0.4 } else { 0.12 }); }
+        let l = unit(l);
+        let (burn, gap) = (40 + self.below(6) + self.below(7), 1 + self.below(4));
+        let b = &mut self.all[i];
+        (b.safe, b.wait) = (b.safe - 1, b.wait - 1);
+        let waiting = matches!(&o.act, Act::Fly { vel, .. } if len(*vel) < 0.3) && b.v[0].hypot(b.v[2]) > 0.9;
+        if b.burning <= 0 && !waiting { if b.gap > 0 { b.gap -= 1; } else { (b.burning, b.gap) = (burn, gap); } }
+        b.v = glide(b.v, l);
+        if b.burning > 0 { b.burning -= 1; for k in 0..3 { b.v[k] = b.v[k] * 0.5 + l[k] * 0.85; } }
+        b.p = add(b.p, b.v);
+    }
+
+    fn all_flights(&mut self) { while !self.show.finished() { self.tick(); assert!(self.t < 100_000, "never done: {:?}", self.show.news); } }
+}
+
+fn hello(name: &str) -> String { Up::Hello { v: VERSION, bot: name.into(), name: String::new(), can: vec![] }.line() }
+fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, flights, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., limit: 1200 } }
+/// Touched out of 80.
+fn touched(start: Start, how: How) -> usize {
+    let hands: Vec<_> = (0..8).map(|k| std::thread::spawn(move || { let mut w = World::new(set(start, vec![how; 10]), 77 + k); w.all_flights(); w.show.flown.iter().filter(|f| f.0.touched.is_some()).count() })).collect();
+    hands.into_iter().map(|h| h.join().unwrap()).sum()
+}
+
+#[test]
+fn a_net_touches_the_runner_and_a_chase_does_not() {
+    let (ring, camp, chase) = (touched(Start::Ring, How::Net), touched(Start::Camp, How::Net), touched(Start::Camp, How::Alone));
+    println!("of 80: {ring} in place, {camp} from a camp, {chase} chasing");
+    assert!(ring > 60 && camp > 60 && chase < 8, "{ring} {camp} {chase}");
+}
+
+#[test]
+fn a_flight_says_what_was_measured() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net, How::Rush]), 5);
+    w.all_flights();
+    assert_eq!(w.show.flown.iter().map(|f| f.0.how).collect::<Vec<_>>(), [How::Net, How::Rush]);
+    for (f, feed) in &w.show.flown {
+        assert!((32.0..35.).contains(&f.runner_speed), "{f:?}");
+        assert!(f.bot_speed.len() == 3 && f.bot_speed.values().all(|v| (32.0..35.).contains(v)), "{f:?}");
+        assert!((f.age.unwrap() - AGE as f64).abs() < 0.7 && f.age_error.unwrap().abs() < 0.2, "{f:?}");
+        let rows: Vec<serde_json::Value> = feed.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert_eq!(rows[0]["format"], "flight-stream");
+        assert_eq!(rows.iter().filter(|r| r["k"] == "bot").count(), 4);
+        serde_json::from_str::<serde_json::Value>(&f.json()).unwrap();
+    }
+}
+
+#[test]
+fn a_wrong_age_shows() {
+    // The same places, but each bot says that they are a tick newer than they are.
+    let mut w = World::new(set(Start::Ring, vec![How::Net]), 5);
+    let mut lying = World::new(set(Start::Ring, vec![How::Net]), 5);
+    w.all_flights();
+    while !lying.show.finished() {
+        lying.tick();
+        let (t, name, p) = (lying.t, lying.all[1].name.clone(), lying.all[0].was(AGE + 1 + lying.t as usize % 2));
+        if t % 2 == 0 { lying.show.hear(&Up::Saw(Saw { bot: name, t: t - AGE as i64, other: "Runner".into(), p, gliding: true }).line()).unwrap(); }
+    }
+    assert!(lying.show.flown[0].0.age_error.unwrap() > w.show.flown[0].0.age_error.unwrap() + 0.1);
+}
+
+#[test]
+fn bad_lines_change_nothing() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net]), 9);
+    for _ in 0..20 { w.tick(); }
+    for l in ["", "{", "[1]", r#"{"k":"state","bot":"bot0"}"#] { assert!(w.show.hear(l).is_err(), "{l}"); }
+    // A player on another server has another clock.
+    assert!(w.show.hear(&Up::State(State { bot: "bot0".into(), t: 9_000_000, hp: 20., ..State::default() }).line()).is_err());
+    assert!(w.show.hear(&Up::Saw(Saw { bot: "nobody".into(), t: w.t, other: "Runner".into(), p: [0.; 3], gliding: true }).line()).is_err());
+    assert!(w.show.hear(r#"{"k":"mood","bot":"bot0"}"#).is_ok());
+    w.all_flights();
+    assert_eq!(w.show.flown.len(), 1);
+}
+
+#[test]
+fn waits_for_somebody_who_left_and_ends_a_flight_without_a_runner() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 3);
+    for _ in 0..30 { w.tick(); }
+    w.show.gone("bot1");
+    for _ in 0..400 { w.t += 1; let t = w.t; for b in ["Runner", "bot0", "bot2"] { w.show.hear(&Up::State(State { bot: b.into(), t, p: [0., 108., 0.], hp: 20., gliding: true, rockets: 64, wing: 400, ..State::default() }).line()).unwrap(); } }
+    assert!(w.show.flown.is_empty() && !w.show.news.iter().any(|n| n == "closing in"), "{:?}", w.show.news);
+    w.show.lines();
+    w.show.hear(&hello("bot1")).unwrap();
+    let before = w.t;
+    while !w.show.news.iter().any(|n| n == "closing in") { w.tick(); assert!(w.t < before + 5000, "{:?}", w.show.news); }
+    w.show.gone("Runner");
+    let left = w.t;
+    // Without the runner's own lines, and only until the bots have reported for three seconds more.
+    while w.show.flown.is_empty() { w.t += 1; let t = w.t; for b in ["bot0", "bot1", "bot2"] { w.show.hear(&Up::State(State { bot: b.into(), t, p: [0., 108., 0.], hp: 20., gliding: true, rockets: 64, wing: 400, ..State::default() }).line()).unwrap(); } assert!(w.t < left + 60); }
+    assert!(!w.show.finished());
+}
