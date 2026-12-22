@@ -3,7 +3,7 @@
 use crate::Start;
 use std::collections::BTreeMap;
 use swarm_link::{Saw, State, Vec3};
-use swarm_pilot::{geo::*, runner::Style};
+use swarm_pilot::geo::*;
 use swarm_planner::intercept::How;
 
 #[derive(Default)]
@@ -41,9 +41,6 @@ pub struct Flight {
     pub number: usize,
     pub how: How,
     pub start: Start,
-    /// How the runner flew. With the same seed it makes the same choices.
-    pub style: Style,
-    pub seed: u64,
     pub seconds: f64,
     pub ended: String,
     /// By whom, and after how many seconds.
@@ -95,7 +92,7 @@ impl Measure {
         let trouble = m.paths.iter().map(|(b, p)| (b.clone(), Trouble::of(&upto(p), &[])))
             .chain(m.runner.first().map(|s| (s.bot.clone(), Trouble::of(&upto(&m.runner), &hits)))).filter(|(_, t)| *t != Trouble::default()).collect();
         Flight {
-            trouble, style: Style::default(), seed: 0, number, how, start, seconds: (now - since) as f64 / 20., ended: why.into(),
+            trouble, number, how, start, seconds: (now - since) as f64 / 20., ended: why.into(),
             touched: first.map(|(b, t)| (b, (t - since) as f64 / 20.)), touches: m.touches.len(), hit,
             runner_speed: speed(&m.runner),
             bot_speed: m.paths.iter().map(|(b, p)| (b.clone(), speed(p))).collect(),
@@ -122,10 +119,9 @@ fn when(path: &[State], at: Vec3, about: i64) -> Option<f64> {
 
 impl Flight {
     pub fn say(&self) -> String {
-        let who = format!("Flight {}, {:?}, {} runner with seed {}", self.number, self.how, self.style.name(), self.seed);
         let mut s = match &self.touched {
-            Some((b, t)) => format!("{who}: touched by {b} after {t:.1} s"),
-            None => format!("{who}: not touched in {:.1} s ({})", self.seconds, self.ended),
+            Some((b, t)) => format!("Flight {}, {:?}: touched by {b} after {t:.1} s", self.number, self.how),
+            None => format!("Flight {}, {:?}: not touched in {:.1} s ({})", self.number, self.how, self.seconds, self.ended),
         };
         if let Some((a, b)) = self.hit { s += &format!(". The hit took it from {a:.1} to {b:.1} blocks a second"); }
         let bots: Vec<String> = self.bot_speed.values().map(|v| format!("{v:.1}")).collect();
@@ -137,7 +133,7 @@ impl Flight {
     pub fn json(&self) -> String {
         let r = |v: f64| (v * 100.).round() / 100.;
         serde_json::json!({
-            "flight": self.number, "how": format!("{:?}", self.how), "start": format!("{:?}", self.start), "runner": self.style.name(), "seed": self.seed, "seconds": r(self.seconds), "ended": self.ended,
+            "flight": self.number, "how": format!("{:?}", self.how), "start": format!("{:?}", self.start), "seconds": r(self.seconds), "ended": self.ended,
             "touched": self.touched.as_ref().map(|(b, t)| serde_json::json!({"by": b, "after": r(*t)})), "touches": self.touches,
             "hit": self.hit.map(|(a, b)| [r(a), r(b)]), "runner_speed": r(self.runner_speed), "bot_speed": self.bot_speed.iter().map(|(b, v)| (b.clone(), r(*v))).collect::<BTreeMap<_, _>>(),
             "turn": r(self.turn), "age": self.age.map(r), "age_error": self.age_error.map(r), "rockets": self.rockets,

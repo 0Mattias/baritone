@@ -114,11 +114,6 @@ pub enum Act {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         alone: bool,
     },
-    /// Hold this look and light no fireworks. For the runner of a test: nobody who chases slows down on purpose.
-    Glide {
-        #[serde(serialize_with = "milli", deserialize_with = "finite")]
-        way: Vec3,
-    },
     /// Stop flying where it is safe.
     Land,
     #[serde(other)]
@@ -127,7 +122,7 @@ pub enum Act {
 
 impl Act {
     pub fn name(&self) -> &'static str {
-        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Land => "land", Act::Unknown => "unknown" }
+        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Land => "land", Act::Unknown => "unknown" }
     }
 }
 
@@ -154,7 +149,7 @@ mod tests {
     #[test]
     fn every_message_survives_the_trip() {
         let act = Act::Meet { other: "runner".into(), at: [1.5, 80., -3.25], vel: [1.683, 0., 0.], from: 40, alone: true };
-        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act }), Down::Order(Order { bot: "a".into(), n: 8, t: 42, until: 82, job: "run".into(), act: Act::Glide { way: [0., 0.6, -0.8] } })];
+        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act })];
         for d in downs { assert_eq!(Down::read(&d.line()).unwrap(), d); }
         let ups = [
             Up::Hello { v: VERSION, bot: "a".into(), name: "Dev".into(), can: vec!["fly".into()] },

@@ -90,7 +90,7 @@ impl Note {
 
 /// An order in words, for whoever is watching.
 fn words(act: &Act) -> String {
-    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Land => "landing".into(), Act::Unknown => "unknown order".into() }
+    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Land => "landing".into(), Act::Unknown => "unknown order".into() }
 }
 
 struct Running { id: JobId, job: Box<dyn Job>, stage: Stage, net: Vec<Vec3> }
@@ -98,6 +98,8 @@ struct Running { id: JobId, job: Box<dyn Job>, stage: Stage, net: Vec<Vec3> }
 pub struct Planner {
     pub rules: Rules,
     pub bots: BTreeMap<String, Bot>,
+    /// Bots that fell silent. They are taken back when they speak again.
+    quiet: BTreeMap<String, Bot>,
     pub others: BTreeMap<String, Track>,
     jobs: Vec<Running>,
     next: JobId,
@@ -110,7 +112,7 @@ pub struct Planner {
 
 impl Planner {
     pub fn new(rules: Rules) -> Self {
-        Planner { rules, bots: BTreeMap::new(), others: BTreeMap::new(), jobs: vec![], next: 1, n: 0, planned: None, soon: false, notes: vec![], replies: VecDeque::new() }
+        Planner { rules, bots: BTreeMap::new(), quiet: BTreeMap::new(), others: BTreeMap::new(), jobs: vec![], next: 1, n: 0, planned: None, soon: false, notes: vec![], replies: VecDeque::new() }
     }
 
     /// Jobs that were added first get their bots first.
@@ -139,17 +141,24 @@ impl Planner {
                 let name = if name.is_empty() { bot.clone() } else { name };
                 // Two accounts in one swarm never hunt each other.
                 self.others.remove(&bot);
+                self.quiet.remove(&bot);
                 if !self.bots.contains_key(&bot) { self.notes.push(Note::Joined { bot: bot.clone(), name: name.clone() }); }
                 self.replies.push_back(Down::Welcome { v: VERSION, bot: bot.clone() });
                 self.bots.insert(bot.clone(), Bot::new(bot, name, can, now));
             }
             Up::State(s) => {
                 if s.t > now + 20 { return Err(format!("{} is {} ticks ahead of the server", s.bot, s.t - now)); }
+                // It was only slow, for instance while its game loaded new land. It says hello once, so it is taken back here.
+                if let Some(b) = self.quiet.remove(&s.bot) {
+                    self.notes.push(Note::Joined { bot: s.bot.clone(), name: b.name.clone() });
+                    self.bots.insert(s.bot.clone(), b);
+                }
                 let b = self.bots.get_mut(&s.bot).ok_or_else(|| format!("{} has not said hello", s.bot))?;
                 self.soon |= b.state.is_none();
                 b.update(s, now);
             }
             Up::Saw(s) => {
+                if self.quiet.contains_key(&s.bot) { return Ok(()); } // its own state comes right after, and brings it back
                 if !self.bots.contains_key(&s.bot) { return Err(format!("{} has not said hello", s.bot)); }
                 if s.t > now + 20 { return Err(format!("{} is {} ticks ahead of the server", s.bot, s.t - now)); }
                 if !self.bots.contains_key(&s.other) { self.soon |= self.others.entry(s.other).or_default().see(s.t, s.p, s.gliding); }
@@ -164,10 +173,15 @@ impl Planner {
                 // Only a refusal of the order it has now. An older one says nothing about today.
                 if self.bots.get(&bot).is_some_and(|b| b.n == n) { self.lose(&bot, &format!("could not do its order: {why}")); }
             }
-            Up::Bye { bot, why, .. } => self.lose(&bot, if why.is_empty() { "left" } else { &why }),
+            Up::Bye { bot, why, .. } => { self.quiet.remove(&bot); self.lose(&bot, if why.is_empty() { "left" } else { &why }) }
             Up::Unknown => {}
         }
         Ok(())
+    }
+
+    /// Bots that were sent down for good may fly again, if they have since healed or been given new gear.
+    pub fn rest(&mut self) {
+        for b in self.bots.values_mut().filter(|b| b.spent) { b.spent = b.tired(&self.rules).is_some(); }
     }
 
     fn lose(&mut self, bot: &str, why: &str) {
@@ -177,7 +191,11 @@ impl Planner {
     /// To be called on every server tick. Plans when it is time, or at once after a touch or a lost bot.
     pub fn tick(&mut self, now: i64) -> (Vec<Down>, Vec<Note>) {
         let silent: Vec<String> = self.bots.values().filter(|b| now - b.heard > self.rules.silent).map(|b| b.id.clone()).collect();
-        for b in silent { self.lose(&b, "silent"); }
+        for id in silent {
+            let bot = self.bots.get(&id).cloned();
+            self.lose(&id, "silent");
+            if let Some(b) = bot { self.quiet.insert(id, Bot { job: None, ..b }); }
+        }
         let mut out: Vec<Down> = self.replies.drain(..).collect();
         if self.soon || self.planned.is_none_or(|p| now - p >= self.rules.every) {
             self.soon = false;

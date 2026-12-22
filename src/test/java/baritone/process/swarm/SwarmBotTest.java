@@ -60,23 +60,6 @@ public class SwarmBotTest {
     }
 
     @Test
-    public void aGlideLightsNoFireworks() {
-        this.sky.pos = new Vec3(0, 100, 0);
-        this.sky.gliding = true;
-        this.bot.connected();
-        this.bot.hear(order(1, 1000, fly(500, 100, 0, 1.6)), 0);
-        this.run(0, 40);
-        final int used = this.sky.used;
-        final double speed = this.sky.motion.length();
-        assertTrue(used > 0);
-        this.bot.hear(order(2, 1000, "{\"do\":\"glide\",\"way\":[0.8,0.6,0]}"), 40);
-        this.run(40, 100);
-        assertEquals(used, this.sky.used);
-        assertTrue(this.sky.motion.length() < speed / 2);
-        assertEquals("gliding", this.bot.doing());
-    }
-
-    @Test
     public void takesOffFromTheGroundAndWaitsWhereItIsTold() {
         assertTrue(this.bot.hear(order(1, 10_000, fly(200, 80, 0, 0)), 0));
         this.run(0, 400);

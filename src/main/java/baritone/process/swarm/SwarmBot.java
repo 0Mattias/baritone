@@ -162,7 +162,6 @@ public final class SwarmBot {
         final JsonArray can = new JsonArray();
         can.add("fly");
         can.add("meet");
-        can.add("glide");
         can.add("land");
         hello.add("can", can);
         this.out.add(hello.toString());
@@ -187,8 +186,6 @@ public final class SwarmBot {
                 return "getting into place";
             case MEET:
                 return "going for " + this.order.other;
-            case GLIDE:
-                return "gliding";
             default:
                 return "landing";
         }
@@ -301,7 +298,7 @@ public final class SwarmBot {
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        move.firework = canFire && this.order.kind != SwarmOrder.Kind.GLIDE && (!waiting
+        move.firework = canFire && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
                 || this.order.told.at.y > pos.y + CLIMB_BLOCKS);
         move.look = SwarmAir.avoid(pos, motion, wanted, body.boosted() || move.firework, body);

@@ -10,7 +10,7 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 
 | `k` | When | Fields |
 | --- | --- | --- |
-| `hello` | first, and after being lost | `v` 1, `bot` its id, `name`, `can` the orders it knows (empty means all) |
+| `hello` | first | `v` 1, `bot` its id, `name`, `can` the orders it knows (empty means all) |
 | `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has |
 | `saw` | whenever the server sends a new place of another player | `bot`, `t`, `other` the player's name, `p`, `gliding` |
 | `touch` | its hit landed | `bot`, `t`, `other` |
@@ -21,7 +21,8 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 that is, 2 by default, and `swarm-run` measures it. The client also smooths what it draws, so send the last place that came from the
 server.
 
-A bot that says nothing for 20 ticks is lost, and has to say `hello` again.
+A bot that says nothing for 20 ticks is lost. When it speaks again it is taken back, without another `hello`: its game may only have stood
+still for a moment. One that said `bye` or lost its connection has to say `hello`.
 
 ## Planner to bot
 
@@ -34,7 +35,6 @@ A bot that says nothing for 20 ticks is lost, and has to say `hello` again.
 | --- | --- | --- |
 | `fly` | `at`, `vel`, `from` | Be at a point that is `at` on tick `from` and moves by `vel`. With `vel` zero, wait around it |
 | `meet` | `other`, `at`, `vel`, `from`, `alone` | Cut that player off and hit it. Steer by its own sight, and by these fields only while it sees nothing. With `alone` true, turn in behind it instead of flying alongside; that is only for comparing, and may be left out |
-| `glide` | `way` | Hold this look and light no fireworks. Only a test's runner gets it, to slow down on purpose |
 | `land` | | Stop flying where it is safe |
 
 - An order with a lower `n` than the last is ignored.

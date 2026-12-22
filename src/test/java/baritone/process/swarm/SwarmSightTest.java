@@ -21,52 +21,31 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+/**
+ * How often the server sends another player's place isn't known for sure: every second tick by the look of the game's code,
+ * every tick by the look of the first recorded flights. So neither may be taken for granted. A version that did take it for
+ * every second tick saw a player at half its speed, and touched the runner in 5 of 10 flights instead of 20 of 20
+ */
 public class SwarmSightTest {
 
     private static final double SPEED = 1.7;
 
-    /**
-     * Shows a player that flies straight, on these ticks, one place further each time
-     */
-    private static SwarmSight shown(final int... ticks) {
+    private static void sees(final int... ticks) {
         final SwarmSight sight = new SwarmSight(0);
-        for (int i = 0; i < ticks.length; i++) {
-            assertTrue(sight.see(new Vec3(2 * SPEED * i, 100, 0), ticks[i]));
+        for (final int tick : ticks) {
+            assertTrue(sight.see(new Vec3(SPEED * tick, 100, 0), tick));
         }
-        return sight;
+        assertEquals(SPEED, sight.fix().vel.x, 1e-9);
+        assertEquals(ticks[ticks.length - 1], sight.fix().time);
     }
 
     @Test
-    public void evenPlacesGiveTheSpeed() {
-        assertEquals(SPEED, shown(0, 2, 4).fix().vel.x, 1e-9);
-        assertEquals(4, shown(0, 2, 4).fix().time);
-    }
-
-    @Test
-    public void aLatePlaceIsNotASlowPlayer() {
-        assertEquals(SPEED, shown(0, 2, 5).fix().vel.x, 1e-9);
-        assertEquals(4, shown(0, 2, 5).fix().time);
-        assertEquals(SPEED, shown(0, 2, 5, 6).fix().vel.x, 1e-9);
-        // the first one was late already
-        assertEquals(SPEED, shown(1, 2).fix().vel.x, 1e-9);
-        assertEquals(SPEED, shown(1, 2, 4).fix().vel.x, 1e-9);
-    }
-
-    @Test
-    public void aClockThatWasSetIsFollowed() {
-        assertEquals(17, shown(0, 2, 5, 7, 9, 11, 13, 15, 17).fix().time);
-        assertEquals(SPEED, shown(0, 2, 5, 7, 9, 11, 13, 15, 17).fix().vel.x, 1e-9);
-    }
-
-    @Test
-    public void theSamePlaceIsNoNews() {
-        final SwarmSight sight = shown(0, 2);
-        assertFalse(sight.see(new Vec3(2 * SPEED, 100, 0), 3));
-        assertFalse(sight.see(new Vec3(2 * SPEED, 100, 0), 4));
-        assertTrue(sight.see(new Vec3(2 * SPEED, 100, 0), 12));
-        assertEquals(0, sight.fix().vel.length(), 1e-9);
+    public void theSpeedIsRightHoweverOftenPlacesCome() {
+        sees(0, 1, 2, 3, 4, 5, 6);
+        sees(0, 2, 4, 6);
+        sees(0, 1, 2, 4, 5, 7, 8);
+        sees(0, 3, 4, 6, 9);
     }
 }

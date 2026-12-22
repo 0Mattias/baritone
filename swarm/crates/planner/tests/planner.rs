@@ -71,11 +71,17 @@ fn a_silent_bot_is_lost_and_may_come_back() {
     let mut lost = vec![];
     for t in 1..40 { here(&mut p, "a", t, [0.; 3]); for n in p.tick(t).1 { if let Note::Lost { bot, why } = n { lost.push((t, bot, why)); } } }
     assert_eq!(lost, [(21, "b".to_string(), "silent".to_string())]);
-    assert!(p.hear(Up::State(state("b", 40, [0.; 3])), 40).is_err(), "it has to say hello again");
-    hello(&mut p, "b", 41);
+    // Its game stood still for a moment. It doesn't know that it was missed, so it won't say hello again.
     here(&mut p, "b", 41, [0.; 3]);
     here(&mut p, "a", 41, [0.; 3]);
     assert_eq!(orders(&p.tick(41).0).len(), 2);
+    // One that left has to.
+    p.hear(Up::Bye { bot: "b".into(), t: 42, why: String::new() }, 42).unwrap();
+    assert!(p.hear(Up::State(state("b", 43, [0.; 3])), 43).is_err());
+    hello(&mut p, "b", 44);
+    here(&mut p, "b", 44, [0.; 3]);
+    here(&mut p, "a", 44, [0.; 3]);
+    assert_eq!(orders(&p.tick(44).0).len(), 2);
 }
 
 #[test]
