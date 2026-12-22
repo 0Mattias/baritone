@@ -49,6 +49,6 @@ public class SwarmPilotTest {
                 cases++;
             }
         }
-        assertEquals(300, cases);
+        assertEquals(600, cases);
     }
 }

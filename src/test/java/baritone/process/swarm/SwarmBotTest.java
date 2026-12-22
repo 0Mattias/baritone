@@ -170,6 +170,40 @@ public class SwarmBotTest {
     }
 
     @Test
+    public void catchesAPlayerThatIsSlower() {
+        // blocks per tick, and 0 for one that glides without fireworks
+        for (final double speed : new double[]{0.5, 1, 1.5, 0}) {
+            final SwarmBotTest other = new SwarmBotTest();
+            other.sky.pos = new Vec3(-60, 84, 10);
+            other.sky.gliding = true;
+            other.sky.motion = new Vec3(1.6, 0, 0);
+            other.sky.fireworks = 640;
+            other.bot.hear(order(1, 10_000, "{\"do\":\"meet\",\"other\":\"r\",\"at\":[0,110,0],\"vel\":[0,0,0],\"from\":0}"), 0);
+            final List<Vec3> trail = new ArrayList<>();
+            Vec3 at = new Vec3(0, 110, 0);
+            Vec3 motion = new Vec3(speed == 0 ? 1.2 : speed, 0, 0);
+            long caught = -1;
+            for (long t = 0; t < 900 && caught < 0; t++) {
+                trail.add(at);
+                // the server sends every second place, and it's a tick old by then
+                final Vec3 seen = trail.get((int) Math.max(0, t - 1 - t % 2));
+                other.sky.others = Collections.singletonList(new SwarmBot.Other("r", seen, true, seen.distanceTo(other.sky.pos) < 3));
+                final SwarmBot.Move move = other.bot.tick(other.sky, t);
+                if (move.hit != null && at.distanceTo(other.sky.pos) < 6) {
+                    caught = t;
+                }
+                other.sky.move(move);
+                if (speed == 0) {
+                    motion = SwarmAir.glide(motion, new Vec3(1, 0, 0), false);
+                }
+                at = at.add(motion);
+            }
+            assertTrue("never caught at " + speed + ", the player is at " + at + " and the bot at " + other.sky.pos, caught > 0);
+            assertEquals(0, other.sky.crashes);
+        }
+    }
+
+    @Test
     public void oldBrokenAndStrangeOrdersChangeNothing() {
         assertTrue(this.bot.hear(order(5, 1000, fly(0, 80, 0, 0)), 0));
         assertTrue(this.bot.hear(order(4, 1000, "{\"do\":\"land\"}"), 0));
