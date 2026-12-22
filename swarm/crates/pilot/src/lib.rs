@@ -2,8 +2,10 @@
 //! the bot, with the bot's own view of the target. In the game Baritone does this part and also keeps clear of walls. The
 //! simulator uses this code, and `cases` writes examples that a Java version can be tested against.
 
+pub mod air;
 pub mod flee;
 pub mod geo;
+pub mod runner;
 pub mod sight;
 
 use geo::*;
@@ -42,6 +44,7 @@ pub fn steer(me: Vec3, act: &Act, eye: Option<Fix>, now: i64) -> Option<Vec3> {
             // Its own eyes, unless what the planner says is newer.
             Some(cut_off(me, eye.filter(|e| e.t >= told.t || now - e.t <= 10).unwrap_or(told), now, if *alone { f64::INFINITY } else { TURN_IN }))
         }
+        Act::Glide { way } => Some(unit(*way)),
         Act::Land | Act::Unknown => None,
     }
 }

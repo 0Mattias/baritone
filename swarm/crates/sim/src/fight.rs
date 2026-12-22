@@ -8,40 +8,19 @@ use crate::pilots::{Eyes, Pilots};
 use crate::record::Recorder;
 use std::f64::consts::PI;
 use swarm_link::Vec3;
-use swarm_pilot::{CRUISE, Fix, flee::escape, geo::*, sight::Sight};
-
-pub struct Rng(u64);
-impl Rng {
-    pub fn new(seed: u64) -> Self { let mut g = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1); for _ in 0..5 { g.next(); } g }
-    fn next(&mut self) -> u64 { let mut x = self.0; x ^= x << 13; x ^= x >> 7; x ^= x << 17; self.0 = x; x.wrapping_mul(0x2545F4914F6CDD1D) }
-    pub fn unit(&mut self) -> f64 { (self.next() >> 11) as f64 / (1u64 << 53) as f64 }
-    pub fn range(&mut self, a: f64, b: f64) -> f64 { a + (b - a) * self.unit() }
-    pub fn below(&mut self, n: u64) -> u64 { self.next() % n }
-}
-
-/// One tick of gliding, looking along `l`.
-fn glide(m: Vec3, l: Vec3) -> Vec3 {
-    let [mut x, mut y, mut z] = m;
-    let hl = Some((l[0] * l[0] + l[2] * l[2]).sqrt()).filter(|h| *h >= 1e-6).unwrap_or(0.);
-    let flat = (x * x + z * z).sqrt();
-    let c2 = 1. - l[1] * l[1];
-    y += -0.08 + c2 * 0.06;
-    if y < 0. && hl > 0. { let s = y * -0.1 * c2; y += s; x += l[0] * s / hl; z += l[2] * s / hl; }
-    if l[1] > 0. && hl > 0. { let s = flat * l[1] * 0.04; y += s * 3.2; x -= l[0] * s / hl; z -= l[2] * s / hl; }
-    if hl > 0. { x += (l[0] / hl * flat - x) * 0.1; z += (l[2] / hl * flat - z) * 0.1; }
-    [x * 0.99, y * 0.98, z * 0.99]
-}
+use swarm_pilot::{CRUISE, Fix, air::{Rng, boost, glide}, geo::*, runner::{Eyes as Look, Style, Runner as Person}, sight::Sight};
 
 #[derive(Clone)]
 pub struct Flyer { pub p: Vec3, pub v: Vec3, pub fuel: i32, pub gap: i32, pub rockets: u32, pub top: f64 }
 impl Flyer {
     fn new(p: Vec3, v: Vec3, fuel: i32, top: f64) -> Self { Flyer { p, v, fuel, gap: 0, rockets: 0, top } }
-    pub fn tick(&mut self, look: Vec3, g: &mut Rng) {
-        if self.fuel <= 0 {
+    /// `coast` leaves the next firework in the hand. The one that burns goes on burning.
+    pub fn tick(&mut self, look: Vec3, coast: bool, g: &mut Rng) {
+        if self.fuel <= 0 && !coast {
             if self.gap > 0 { self.gap -= 1; } else { self.fuel = 40 + g.below(6) as i32 + g.below(7) as i32; self.rockets += 1; self.gap = g.below(4) as i32; }
         }
         self.v = glide(self.v, look);
-        if self.fuel > 0 { self.fuel -= 1; for i in 0..3 { self.v[i] += look[i] * 0.1 * self.top + (look[i] * 1.5 * self.top - self.v[i]) * 0.5; } }
+        if self.fuel > 0 { self.fuel -= 1; self.v = boost(self.v, look, self.top); }
         self.p = add(self.p, self.v);
     }
 }
@@ -49,9 +28,11 @@ impl Flyer {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Start { Behind, Ring, Shell, Ahead,
     /// All together beside the flyer's route: this far ahead and this far to the side. The design never modelled this.
-    Camp { ahead: f64, side: f64 } }
+    Camp { ahead: f64, side: f64 },
+    /// Spread out around a point on its route: this far ahead, this far to the side, and each this far from that point.
+    Posts { ahead: f64, side: f64, out: f64 } }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Runner { Straight, Flee }
+pub enum Runner { Straight, Flee(Style, Look) }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Setup {
@@ -86,7 +67,7 @@ pub struct Setup {
     pub ticks: i64,
 }
 /// The design's defaults: open sky, a net 80 blocks out, the flyer's place 0.15 to 0.2 seconds old.
-pub const OPEN: Setup = Setup { n: 4, start: Start::Shell, runner: Runner::Flee, r: 80., delay: 3, top: 1., floor: 64., roof: 1e4, react: 5, sight: 128., wander: 0., jink: 0., turns: 180., range: 1e9, turn: None, uneven: 0., drop: None, ticks: 1200 };
+pub const OPEN: Setup = Setup { n: 4, start: Start::Shell, runner: Runner::Flee(Style::Rule, Look::All), r: 80., delay: 3, top: 1., floor: 64., roof: 1e4, react: 5, sight: 128., wander: 0., jink: 0., turns: 180., range: 1e9, turn: None, uneven: 0., drop: None, ticks: 1200 };
 /// The first real test: three bots under a roof 88 blocks up.
 pub const LAYER: Setup = Setup { n: 3, start: Start::Ring, floor: 32., roof: 120., ..OPEN };
 
@@ -133,6 +114,8 @@ fn place(s: &Setup, i: usize, phase: f64) -> Vec3 {
         Start::Shell if s.n >= 4 => { let y = 1. - 2. * (f + 0.5) / n; let q = (1. - y * y).sqrt(); let a = phase + f * 2.399963; [r * q * a.cos(), r * y, r * q * a.sin()] }
         Start::Ring | Start::Shell => ring(phase + f * 2. * PI / n),
         Start::Ahead => ring(if s.n == 1 { 0. } else { (f / (n - 1.) - 0.5) * PI / 2. }),
+        // It comes in between two of them.
+        Start::Posts { ahead, side, out } => { let a = PI + (f + 0.5) * 2. * PI / n; [ahead + out * a.cos(), 0., side + out * a.sin()] }
         Start::Camp { ahead, side } => [ahead + 12. * (f - (n - 1.) / 2.), 0., side],
     }
 }
@@ -163,6 +146,7 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
         let at = trail[h - 1 - age];
         Fix { at, vel: mul(sub(at, trail[h - 1 - age - over]), 1. / over as f64), t: t - age as i64 }
     };
+    let mut person = match s.runner { Runner::Flee(style, eyes) => Some(Person::new(style, eyes, seed)), Runner::Straight => None };
     // Drawn apart, so that an even sky keeps the design's random numbers.
     let mut luck = Rng::new(seed ^ 0x5eed);
     let mut views: Vec<View> = b.iter().map(|_| View::default()).collect();
@@ -173,10 +157,12 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
         out.ended = t;
         // The flyer.
         let mut look = [head.cos(), 0.03, head.sin()];
-        if s.runner == Runner::Flee {
-            let then: Vec<Vec3> = past.iter().map(|x| x[x.len() - 1 - s.react]).collect();
-            if let Some(u) = escape(e.p, trail[trail.len() - 1], e.v, &then, ways, s.sight, s.floor, s.roof) {
-                look = u;
+        let mut coast = false;
+        if let Some(who) = person.as_mut() {
+            let then: Vec<Fix> = past.iter().map(|x| { let k = x.len() - 1 - s.react; Fix { at: x[k], vel: mul(sub(x[k], x[k - 2]), 0.5), t: t - s.react as i64 } }).collect();
+            if let Some(step) = who.fly(t, e.p, e.v, &then, ways, s.sight, s.floor, s.roof) {
+                let u = step.look;
+                (look, coast) = (u, step.coast);
                 if s.jink > 0. { if t >= odd.0 && g.unit() < s.jink { odd = (t + 10, ways[g.below(ways.len() as u64) as usize]); } if t < odd.0 { look = odd.1; } }
                 head = u[2].atan2(u[0]); next = i64::MAX;
             }
@@ -184,7 +170,7 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
         }
         let look = clear(e.p, unit(look), s);
         pushes.retain(|(at, w)| { if *at <= t { e.v[0] = e.v[0] / 2. + w[0] * 0.4; e.v[2] = e.v[2] / 2. + w[2] * 0.4; } *at > t });
-        e.tick(look, &mut g);
+        e.tick(look, coast, &mut g);
         trail.push(e.p);
         if s.drop == Some(t) { b[0].p = GONE; past[0].iter_mut().for_each(|x| *x = GONE); }
         let gone = |i: usize| i == 0 && s.drop.is_some_and(|d| t >= d);
@@ -202,7 +188,7 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
             let a = aims[i].look.unwrap_or([e.v[0], 0.1, e.v[2]]);
             let a = turned(facing[i], clear(b[i].p, a, s), s.turns);
             facing[i] = a;
-            b[i].tick(a, &mut g);
+            b[i].tick(a, false, &mut g);
             wait[i] = (wait[i] - 1).max(0);
             let m = b[i].p;
             past[i].push(m);
@@ -217,7 +203,7 @@ pub fn fight(s: &Setup, seed: u64, ways: &[Vec3], pilots: &mut dyn Pilots, mut r
         }
         safe -= 1;
         if out.down.is_some() { break; }
-        if t % 20 == 0 && !matches!(s.start, Start::Camp { .. }) && b.iter().map(|x| len(sub(x.p, e.p))).fold(1e9, f64::min) > 400. { break; }
+        if t % 20 == 0 && !matches!(s.start, Start::Camp { .. } | Start::Posts { .. }) && b.iter().map(|x| len(sub(x.p, e.p))).fold(1e9, f64::min) > 400. { break; }
     }
     if let Some(r) = rec { r.close(&out); }
     out.rockets = b.iter().map(|x| x.rockets as f64).sum::<f64>() / s.n as f64;

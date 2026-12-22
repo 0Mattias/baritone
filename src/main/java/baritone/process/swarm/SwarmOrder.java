@@ -35,6 +35,10 @@ public final class SwarmOrder {
          * Cut a player off and hit it
          */
         MEET,
+        /**
+         * Hold a look and light no fireworks. Only a test's runner is told to
+         */
+        GLIDE,
         LAND,
         /**
          * Something a newer planner came up with
@@ -49,7 +53,7 @@ public final class SwarmOrder {
     public final long until;
     public final Kind kind;
     /**
-     * The point to be at, or where the planner has the player
+     * The point to be at, or where the planner has the player. For a glide, its {@code vel} is the look to hold
      */
     public final SwarmFix told;
     /**
@@ -87,6 +91,8 @@ public final class SwarmOrder {
                 return new SwarmOrder(n, until, Kind.FLY, readFix(act, "from"), null, false);
             case "meet":
                 return new SwarmOrder(n, until, Kind.MEET, readFix(act, "from"), act.get("other").getAsString(), act.has("alone") && act.get("alone").getAsBoolean());
+            case "glide":
+                return new SwarmOrder(n, until, Kind.GLIDE, new SwarmFix(Vec3.ZERO, readVec(act.getAsJsonArray("way")), 0), null, false);
             case "land":
                 return new SwarmOrder(n, until, Kind.LAND, null, null, false);
             default:

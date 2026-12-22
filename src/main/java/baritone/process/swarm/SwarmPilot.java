@@ -45,7 +45,7 @@ public final class SwarmPilot {
             final boolean own = eye != null && (eye.time >= order.told.time || now - eye.time <= 10);
             return cutOff(me, own ? eye : order.told, now, order.alone);
         }
-        return join(me, order.told, now);
+        return order.kind == SwarmOrder.Kind.GLIDE ? unit(order.told.vel) : join(me, order.told, now);
     }
 
     /**

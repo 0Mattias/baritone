@@ -6,12 +6,15 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::Duration;
 use swarm_planner::intercept::How;
+use swarm_pilot::runner::{Eyes, Style};
 use swarm_run::{Setup, Show, Start};
 
-const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp] [--flights 20] [--how net|rush|alone|net,alone]
+const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp|posts] [--flights 20] [--how net|rush|alone|net,alone]
           [--origin X,Y,Z] [--heading DEGREES] [--floor Y] [--roof Y] [--react 5] [--sight 128] [--wide 180] [--seconds 60]
+          [--style rule,dodge,dive,stop,back,ram,weave,low,mixed,sly|all] [--eyes all|screen] [--seed 1]
           [--listen 127.0.0.1:4747] [--out flights]
-RUNNER is the name of the player that runs. With several ways in --how the flights take turns.";
+RUNNER is the name of the player that runs. With several ways in --how or --style the flights take
+turns. The same --seed gives the same runners: flight 5 of --seed 1 is flight 1 of --seed 5.";
 
 enum News { New(u64, Sender<String>), Line(u64, String), Gone(u64) }
 
@@ -65,9 +68,9 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
         for n in show.news.drain(..) { println!("- {n}"); }
         for (f, feed) in &show.flown[written..] {
             println!("{}", f.say());
-            let t = touched.entry(format!("{:?}", f.how)).or_default();
+            let t = touched.entry(format!("{:?}, {} runner", f.how, f.style.name())).or_default();
             t.0 += f.touched.is_some() as u32; t.1 += 1;
-            let file = format!("{out}/{}-{:03}-{:?}.jsonl", stamp(), f.number, f.how).to_lowercase();
+            let file = format!("{out}/{}-{:03}-{:?}-{}.jsonl", stamp(), f.number, f.how, f.style.name()).to_lowercase();
             let table = std::fs::OpenOptions::new().create(true).append(true).open(format!("{out}/flights.jsonl")).and_then(|mut t| writeln!(t, "{}", f.json()));
             if let Err(e) = std::fs::write(&file, feed).and(table) { println!("can't write {file}: {e}"); }
         }
@@ -88,8 +91,9 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
 fn stamp() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
 fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
-    let mut set = Setup { runner: String::new(), bots: 3, start: Start::Ring, flights: vec![], origin: [0., 0., 0.], heading: 0., floor: 64., roof: 152., react: 5, sight: 128., wide: 180., limit: 1200 };
+    let mut set = Setup { runner: String::new(), bots: 3, start: Start::Ring, flights: vec![], origin: [0., 0., 0.], heading: 0., floor: 64., roof: 152., react: 5, sight: 128., styles: vec![], eyes: Eyes::All, seed: 1, wide: 180., limit: 1200 };
     let (mut listen, mut out, mut flights, mut how, mut origin) = ("127.0.0.1:4747".to_string(), "flights".to_string(), 20usize, vec![How::Net], None);
+    let mut styles = vec![Style::Rule];
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         if !a.starts_with("--") { if set.runner.is_empty() { set.runner = a; continue; } return Err(format!("what is {a}?")); }
@@ -98,8 +102,12 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
         match a.as_str() {
             "--bots" => set.bots = v.parse().map_err(|_| bad(()))?,
             "--flights" => flights = v.parse().map_err(|_| bad(()))?,
-            "--start" => set.start = match v.as_str() { "ring" => Start::Ring, "camp" => Start::Camp, _ => return Err(bad(())) },
+            "--start" => set.start = match v.as_str() { "ring" => Start::Ring, "camp" => Start::Camp, "posts" => Start::Posts, _ => return Err(bad(())) },
             "--how" => how = v.split(',').map(|h| match h { "net" => Ok(How::Net), "rush" => Ok(How::Rush), "alone" => Ok(How::Alone), _ => Err(bad(())) }).collect::<Result<_, _>>()?,
+            "--style" if v == "all" => styles = Style::ALL.to_vec(),
+            "--style" => styles = v.split(',').map(|k| Style::read(k).ok_or(bad(()))).collect::<Result<_, _>>()?,
+            "--eyes" => set.eyes = match v.as_str() { "all" => Eyes::All, "screen" => Eyes::Screen, _ => return Err(bad(())) },
+            "--seed" => set.seed = v.parse().map_err(|_| bad(()))?,
             "--origin" => { let p: Vec<f64> = v.split(',').map(str::parse).collect::<Result<_, _>>().map_err(|_| bad(()))?; origin = Some(<[f64; 3]>::try_from(p).map_err(|_| bad(()))?); }
             "--heading" => set.heading = v.parse().map_err(|_| bad(()))?,
             "--floor" => set.floor = v.parse().map_err(|_| bad(()))?,
@@ -117,5 +125,7 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
     if !(1..=10).contains(&set.bots) || flights == 0 || set.roof - set.floor < 30. || !(60.0..=500.).contains(&set.wide) { return Err("needs 1 to 10 bots, a flight, 30 blocks of air, and a net 60 to 500 blocks wide".into()); }
     set.origin = origin.unwrap_or([0.5, (set.floor + set.roof) / 2., 0.5]);
     set.flights = (0..flights).map(|i| how[i % how.len()]).collect();
+    // Every way of flying the bots meets every kind of runner.
+    set.styles = (0..flights).map(|i| styles[i / how.len() % styles.len()]).collect();
     Ok((set, listen, out))
 }
