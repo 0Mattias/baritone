@@ -2,7 +2,7 @@
 //! step, but less kind than the simulator: orders come a tick late, a hit counts from where the runner is by then, fireworks
 //! leave gaps, and a bot that waits is slow.
 use swarm_link::{Act, Down, Order, Saw, State, Up, VERSION, Vec3};
-use swarm_pilot::{Fix, WATCH, geo::*, steer};
+use swarm_pilot::{Fix, WATCH, geo::*, runner::{Eyes, Style}, steer};
 use swarm_planner::intercept::How;
 use swarm_run::{Setup, Show, Start};
 
@@ -73,7 +73,7 @@ impl World {
         let b = &mut self.all[i];
         (b.safe, b.wait) = (b.safe - 1, b.wait - 1);
         let waiting = matches!(&o.act, Act::Fly { vel, .. } if len(*vel) < 0.3) && b.v[0].hypot(b.v[2]) > 0.9;
-        if b.burning <= 0 && !waiting { if b.gap > 0 { b.gap -= 1; } else { (b.burning, b.gap) = (burn, gap); } }
+        if b.burning <= 0 && !waiting && !matches!(o.act, Act::Glide { .. }) { if b.gap > 0 { b.gap -= 1; } else { (b.burning, b.gap) = (burn, gap); } }
         b.v = glide(b.v, l);
         if b.burning > 0 { b.burning -= 1; for k in 0..3 { b.v[k] = b.v[k] * 0.5 + l[k] * 0.85; } }
         b.p = add(b.p, b.v);
@@ -83,7 +83,7 @@ impl World {
 }
 
 fn hello(name: &str) -> String { Up::Hello { v: VERSION, bot: name.into(), name: String::new(), can: vec![] }.line() }
-fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, flights, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., wide: 180., limit: 1200 } }
+fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., styles: vec![Style::Rule; flights.len()], eyes: Eyes::All, seed: 1, wide: 180., limit: 1200, flights } }
 /// Touched out of 80.
 fn touched(start: Start, how: How) -> usize {
     let hands: Vec<_> = (0..8).map(|k| std::thread::spawn(move || { let mut w = World::new(set(start, vec![how; 10]), 77 + k); w.all_flights(); w.show.flown.iter().filter(|f| f.0.touched.is_some()).count() })).collect();
@@ -111,6 +111,27 @@ fn a_flight_says_what_was_measured() {
         assert_eq!(rows.iter().filter(|r| r["k"] == "bot").count(), 4);
         serde_json::from_str::<serde_json::Value>(&f.json()).unwrap();
     }
+}
+
+#[test]
+fn every_runner_flies_and_the_same_seed_flies_it_again() {
+    let fly = |style, seed| { let mut w = World::new(Setup { styles: vec![style; 2], sight: 320., seed, ..set(Start::Ring, vec![How::Net; 2]) }, 5); w.all_flights(); w.show.flown };
+    for style in Style::ALL {
+        let (one, again) = (fly(style, 3), fly(style, 3));
+        assert_eq!(one.iter().map(|f| &f.1).collect::<Vec<_>>(), again.iter().map(|f| &f.1).collect::<Vec<_>>(), "{style:?}");
+        assert!((one[1].0.seed, one[1].0.style) == (4, style) && one.iter().all(|f| f.0.trouble.is_empty()), "{:?}", one[1].0);
+    }
+    assert_ne!(fly(Style::Mixed, 3)[0].1, fly(Style::Mixed, 4)[0].1);
+}
+
+#[test]
+fn spread_out_beforehand_they_catch_a_runner_that_sees_far() {
+    let hit: usize = [Style::Mixed, Style::Dive].into_iter().map(|k| {
+        let mut w = World::new(Setup { styles: vec![k; 5], sight: 320., eyes: Eyes::Screen, wide: 250., limit: 2400, ..set(Start::Posts, vec![How::Net; 5]) }, 5);
+        w.all_flights();
+        w.show.flown.iter().filter(|f| f.0.touched.is_some()).count()
+    }).sum();
+    assert!(hit >= 7, "{hit} of 10");
 }
 
 /// From a camp the runner meets a bot head on and flies back along its own route. Matching a sighting with the wrong pass made

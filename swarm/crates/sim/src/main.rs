@@ -1,11 +1,11 @@
-//! `swarm-try same|first|link|camp|spoil|slow|lost`: the experiments. `record DIR`: fights for the viewer. `cases`: examples for
+//! `swarm-try same|first|link|camp|spoil|slow|lost|people`: the experiments. `record DIR`: fights for the viewer. `cases`: examples for
 //! testing another pilot against the reference. `trace N SIDE roof|open SEED`: one fight in numbers.
 mod fight;
 mod pilots;
 mod record;
 
 use fight::{LAYER, OPEN, Outcome, Runner, Setup, Start, fight};
-use swarm_pilot::flee::ways;
+use swarm_pilot::{flee::ways, runner::{Eyes, Style}};
 use pilots::{Alone, LOCAL, Led, Pilots, RUNNER, Wire};
 use swarm_planner::intercept::{How, Intercept, Settings};
 use record::Recorder;
@@ -18,7 +18,7 @@ fn env(k: &str, or: u64) -> u64 { std::env::var(k).ok().and_then(|v| v.parse().o
 
 #[derive(Clone)]
 enum Who { Alone(Alone), Led(Wire, Rules, Settings) }
-fn settings(s: &Setup) -> Settings { Settings { min: s.n.min(3), floor: s.floor, roof: s.roof, touches: 99, wide: env("WIDE", 180) as f64, ..Settings::new(RUNNER) } }
+fn settings(s: &Setup) -> Settings { Settings { min: s.n.min(3), floor: s.floor, roof: s.roof, touches: 99, wide: env("WIDE", 180) as f64, patience: env("PATIENCE", 200) as i64, ..Settings::new(RUNNER) } }
 fn led(s: &Setup) -> Who { Who::Led(LOCAL, Rules::default(), settings(s)) }
 
 fn crew(w: &Who) -> Box<dyn Pilots> {
@@ -128,13 +128,26 @@ fn spoil() {
     }
 }
 
+/// Runners that don't follow one rule, and notice bots as far off as the game shows them, 320 blocks at view distance 20.
+fn people() {
+    let only = std::env::var("ONLY").ok();
+    let near = Setup { sight: 320., range: 320., delay: 2, ..LAYER };
+    let camp = Setup { start: CAMP.start, ticks: 2400, wander: 20., ..near };
+    let posts = |side| Setup { start: Start::Posts { ahead: 1000., side, out: 480. }, ..camp };
+    for (what, base, eyes) in [("in place, sees all round", near, Eyes::All), ("posts, looks ahead", posts(0.), Eyes::Screen), ("posts 150 off its route, looks ahead", posts(150.), Eyes::Screen), ("posts, sees all round", posts(0.), Eyes::All), ("camp, looks ahead", camp, Eyes::Screen), ("camp, sees all round", camp, Eyes::All)] {
+        if only.as_ref().is_some_and(|o| !what.contains(o.as_str())) { continue; }
+        println!("{what}");
+        for style in Style::ALL { let s = Setup { runner: Runner::Flee(style, eyes), ..base }; show(&format!("  {}", style.name()), &s, &led(&s)); }
+    }
+}
+
 /// A flyer that is slower than the bots, down to about the speed of one that glides without fireworks.
 fn slow() {
     println!("A slower flyer under a roof. Bots in place, from one camp, and one bot that starts behind it.");
     for top in [0.95, 0.9, 0.75, 0.6, 0.45, 0.3] {
         let speed = format!("{:.2} blocks a tick", top * swarm_pilot::CRUISE);
         for (what, base) in [("in place", LAYER), ("from a camp", CAMP)] { let s = Setup { top, ..base }; show(&format!("{speed}, 3 bots {what}, planner"), &s, &led(&s)); }
-        for (what, runner) in [("flees", Runner::Flee), ("flies straight", Runner::Straight)] {
+        for (what, runner) in [("flees", Runner::Flee(Style::Rule, Eyes::All)), ("flies straight", Runner::Straight)] {
             let s = Setup { n: 1, start: Start::Behind, top, runner, ..LAYER };
             // A net needs three. This is the steering alone.
             show(&format!("{speed}, {what}, 1 bot goes for it from behind"), &s, &Who::Led(LOCAL, Rules::default(), Settings { how: How::Rush, ..settings(&s) }));
@@ -188,7 +201,7 @@ fn record(dir: &str) {
 fn cases() {
     use swarm_link::Act;
     use swarm_pilot::{CRUISE, Fix, geo::*, steer};
-    let mut g = fight::Rng::new(1);
+    let mut g = swarm_pilot::air::Rng::new(1);
     let near = |v: [f64; 3], k: f64| v.map(|x| (x * k).round() / k);
     // The second half has a flyer that is slower than the bots, from a glide without fireworks on up.
     for i in 0..600 {
@@ -216,10 +229,11 @@ fn main() {
         Some("spoil") => spoil(),
         Some("slow") => slow(),
         Some("lost") => lost(),
+        Some("people") => people(),
         Some("record") => record(what.get(1).map_or("flights", String::as_str)),
         Some("cases") => cases(),
         Some("trace") => trace(what[1].parse().unwrap(), what[2].parse().unwrap(), what[3] == "roof", what[4].parse().unwrap()),
-        _ => { eprintln!("swarm-try same|first|link|camp|spoil|slow|lost|cases|record DIR"); std::process::exit(2); }
+        _ => { eprintln!("swarm-try same|first|link|camp|spoil|slow|lost|people|cases|record DIR"); std::process::exit(2); }
     }
 }
 

@@ -35,6 +35,7 @@ still for a moment. One that said `bye` or lost its connection has to say `hello
 | --- | --- | --- |
 | `fly` | `at`, `vel`, `from` | Be at a point that is `at` on tick `from` and moves by `vel`. With `vel` zero, wait around it |
 | `meet` | `other`, `at`, `vel`, `from`, `alone` | Cut that player off and hit it. Steer by its own sight, and by these fields only while it sees nothing. With `alone` true, turn in behind it instead of flying alongside; that is only for comparing, and may be left out |
+| `glide` | `way` | Hold this look and light no fireworks. Only a test's runner gets it, to slow down on purpose |
 | `land` | | Stop flying where it is safe |
 
 - An order with a lower `n` than the last is ignored.
