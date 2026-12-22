@@ -7,18 +7,54 @@ every player in every stage.
 **This is not proof against a human.** The runners are ways in which a person might fly, written by the same hand as the bots. A person
 learns from one flight to the next, and none of these does.
 
+**What has been flown**, all on December 22:
+
+| Version | World | Flights | Touched | Died |
+| --- | --- | --- | --- | --- |
+| `723c4a1b` | flat, in place | 20 | 20 | 0 |
+| `830e2066`, withdrawn | flat, in place | 10 | 5 | 0 |
+| Games on `723c4a1b`, `swarm-run` from `830e2066` | mountains, in place | 20 | 20 | 0 |
+| The same | mountains, from a camp | 20 | 19 | 3 bots |
+| Cliff fix with the old sight, put together by hand | flat, in place | 10 | 10 | 0 |
+| The same | mountains, from a camp | 20 | 20 | 0, and no wall was hit |
+
+The last set shows that the cliff fix builds with the game and flies, over the same slope as the three deaths and still low. It doesn't
+show that dives are safe. With 0 deaths in 20 flights the real rate can still be 14%. If the three deaths were in three flights, going
+from that to none happens by luck about once in nine times. It says nothing about levelling off, which it didn't have.
+
+**What comes next**, with `320ca561` or later, in this order:
+
 | | World | Runner | Bots start | Flights | Pass |
 | --- | --- | --- | --- | --- | --- |
-| A | flat | the fixed rule | in place | 20 | 17 touched. **Flown on December 22: 20 of 20** |
-| B | mountains | the fixed rule | in place, then from a camp | 20 + 20 | 14 touched in each, and nobody dies |
-| C | flat | all ten kinds, 4 flights each | in place | 40 | 32 touched, and each kind at least once |
+| A | flat | the fixed rule | in place | 20 | 17 touched |
+| B | mountains, three places | the fixed rule | from a camp | 3 x 20 | 14 touched in each 20, and nobody dies in 60 |
 | D | flat | `sly`, tuned to get away | in place | 20 | 12 touched |
+| G | mountains | `low`, then `dive` | in place | 10 + 10 | 14 touched, and nobody dies |
+| C | flat | all ten kinds, 4 flights each | in place | 40 | 32 touched, and each kind at least once |
 | E | flat | `mixed`, looks ahead, sees 320 blocks | spread out | 20 | 13 touched |
 | F | mountains | all ten kinds, 3 flights each | in place | 30 | 22 touched, and nobody dies |
 
-The marks were set before anybody flew the stage. They are lower than the simulation says, because the first real test fell short of
-it. A flight in which the runner dies by itself is no touch. A bot that hits a wall and flies on is no failure, but it's counted and
-printed. If C fails, D to F say little, so look at C first.
+The marks were set before anybody flew the stage. They are lower than the simulation says, because the real test has fallen short of it
+before. A flight in which the runner dies by itself is no touch. A bot that hits a wall and flies on is no failure, but it's counted and
+printed.
+
+**What `320ca561` still has to show.** That levelling off costs no touches in the game: that is A, and the touches in B. And that no dive is
+deadly: that is the 60 flights in B.
+
+- **Why 60:** with no death in 60 flights the real rate is below 5%, at 95% confidence. 100 flights would say below 3%, and 149 below 2%.
+- **Why three places:** 20 flights from one camp are nearly the same flight. Fly the slope where the three died, and two other
+  mountainsides. The 60 flights only say something about mountains like those.
+- **What counts:** only flights of one version. The 20 that were flown with the cliff fix alone don't, and a change to how bots fly starts
+  the count again.
+- **If somebody dies:** stop, and read the flight's file first. If nothing is changed, it takes 93 flights with only that one death to say
+  below 5%.
+- **What counting can't show:** whether levelling off is better than the cliff fix alone. In simulation that would take hundreds of
+  flights. The files show it more directly: how far a bot had fallen in one go when it was close to the ground.
+
+**Why `sly`, `low` and `dive` first.** `sly` tries hardest to get away, so if it's caught on the flat, the other kinds are likely to be.
+`low` and `dive` pull the bots down to the ground, which is where they die. `ram`, `stop` and `back` can wait: in simulation those flights
+are over in 1 to 3 seconds. With `320ca561`, over three made-up mountains with 36 flights of each kind in place, all 360 ended in a touch
+and nobody died, so only the game can tell the kinds apart now.
 
 ## First, the flat check
 
@@ -114,9 +150,11 @@ cargo run --release -p swarm-run -- Runner --start ring --flights 20 --style sly
 cargo run --release -p swarm-run -- Runner --start posts --flights 10 --style mixed --seed 201 --sight 320 --eyes screen --wide 250 --seconds 120 --out flights-posts
 ```
 
-The last one goes twice, with `--seed` 201 and then 211. F goes where stage B was, with B's numbers:
+The last one goes twice, with `--seed` 201 and then 211. G and F go where stage B was, with B's numbers:
 
 ```
+cargo run --release -p swarm-run -- Runner --start ring --flights 10 --style low --seed 401 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --out flights-hills-low
+cargo run --release -p swarm-run -- Runner --start ring --flights 10 --style dive --seed 501 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --out flights-hills-dive
 cargo run --release -p swarm-run -- Runner --start ring --flights 30 --style all --seed 301 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --out flights-hills-kinds
 ```
 
