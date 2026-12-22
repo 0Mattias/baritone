@@ -1,0 +1,404 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process.swarm;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * One bot of a swarm: takes the planner's lines, says what to do on this tick, and has lines to send back. It sees the game
+ * only through {@link Body}, so it can be flown without one.
+ */
+public final class SwarmBot {
+
+    public static final int VERSION = 1;
+
+    /**
+     * The player, as far as this needs to know
+     */
+    public interface Body extends SwarmAir.Blocks {
+
+        Vec3 position();
+
+        /**
+         * The movement made in the last tick
+         */
+        Vec3 motion();
+
+        /**
+         * Yaw and pitch
+         */
+        float[] rotation();
+
+        float health();
+
+        boolean gliding();
+
+        boolean onGround();
+
+        /**
+         * Whether a firework is pushing right now
+         */
+        boolean boosted();
+
+        /**
+         * Fireworks left that can boost
+         */
+        int fireworks();
+
+        /**
+         * Durability left on the elytra that is worn, 0 without one
+         */
+        int elytra();
+
+        List<Other> others();
+    }
+
+    /**
+     * Another player that the client knows of
+     */
+    public static final class Other {
+
+        public final String name;
+        /**
+         * The last place the server sent
+         */
+        public final Vec3 at;
+        public final boolean gliding;
+        public final boolean inReach;
+
+        public Other(final String name, final Vec3 at, final boolean gliding, final boolean inReach) {
+            this.name = name;
+            this.at = at;
+            this.gliding = gliding;
+            this.inReach = inReach;
+        }
+    }
+
+    /**
+     * What to do on this tick
+     */
+    public static final class Move {
+        /**
+         * Where to look, one block long, or {@code null} to leave that alone
+         */
+        public Vec3 look;
+        public boolean jump;
+        public boolean firework;
+        /**
+         * The name of a player to hit
+         */
+        public String hit;
+        /**
+         * Nothing left to do: landed, and no order
+         */
+        public boolean done;
+    }
+
+    // the planner reads a position every other tick, which is how often the server sends the other players' places as well
+    private static final int REPORT_TICKS = 2;
+    private static final int FIREWORK_COOLDOWN_TICKS = 10;
+    private static final int HIT_COOLDOWN_TICKS = 13;
+    // waiting for the next thing to do needs no speed, only enough to stay up
+    private static final double WAITING_SPEED = 0.9;
+    private static final double CLIMB_BLOCKS = 8;
+    // landing: down in a wide circle to here, and then nearly level until it touches
+    private static final double FLARE_HEIGHT = 10;
+    private static final double GROUND_SEARCH = 48;
+    private static final double LANDING_TURN = Math.toRadians(2);
+
+    private final String name;
+    private final Map<String, SwarmSight> sights = new HashMap<>();
+    private final List<String> out = new ArrayList<>();
+    private SwarmOrder order;
+    private long newest;
+    private Vec3 landingHeading;
+    private long nextFirework = Long.MIN_VALUE;
+    private long nextHit = Long.MIN_VALUE;
+
+    public SwarmBot(final String name) {
+        this.name = name;
+    }
+
+    /**
+     * To be called when a connection opens. A planner that was restarted counts its orders from the start again.
+     */
+    public void connected() {
+        this.newest = 0;
+        this.out.clear();
+        final JsonObject hello = this.line("hello");
+        hello.addProperty("v", VERSION);
+        hello.addProperty("name", this.name);
+        final JsonArray can = new JsonArray();
+        can.add("fly");
+        can.add("meet");
+        can.add("land");
+        hello.add("can", can);
+        this.out.add(hello.toString());
+    }
+
+    /**
+     * Whether there is an order, or a landing to finish
+     */
+    public boolean busy() {
+        return this.order != null;
+    }
+
+    /**
+     * What it is doing, in a few words
+     */
+    public String doing() {
+        if (this.order == null) {
+            return "waiting for the planner";
+        }
+        switch (this.order.kind) {
+            case FLY:
+                return "getting into place";
+            case MEET:
+                return "going for " + this.order.other;
+            default:
+                return "landing";
+        }
+    }
+
+    /**
+     * Takes a line from the planner. One that can't be read is skipped, and so is one of a kind that this doesn't know.
+     *
+     * @return whether it could be read
+     */
+    public boolean hear(final String text, final long now) {
+        try {
+            final JsonObject line = JsonParser.parseString(text).getAsJsonObject();
+            if (!"order".equals(line.get("k").getAsString()) || !this.name.equals(line.get("bot").getAsString())) {
+                return true;
+            }
+            final SwarmOrder read = SwarmOrder.read(line);
+            if (read.n <= this.newest) {
+                return true;
+            }
+            this.newest = read.n;
+            if (read.kind == SwarmOrder.Kind.UNKNOWN) {
+                this.cannot(read.n, "don't know how", now);
+                return true;
+            }
+            if (read.kind == SwarmOrder.Kind.LAND && this.order == null) {
+                return true; // nothing to come down from
+            }
+            this.order = read;
+            return true;
+        } catch (RuntimeException e) { // gson throws a different one for everything that can be wrong
+            return false;
+        }
+    }
+
+    /**
+     * Our hit reached another player
+     */
+    public void touched(final String other, final long now) {
+        final JsonObject touch = this.line("touch");
+        touch.addProperty("t", now);
+        touch.addProperty("other", other);
+        this.out.add(touch.toString());
+    }
+
+    /**
+     * Drops the order without landing, because the player or another process wants the controls
+     */
+    public void stop(final String why, final long now) {
+        this.order = null;
+        this.landingHeading = null;
+        final JsonObject bye = this.line("bye");
+        bye.addProperty("t", now);
+        bye.addProperty("why", why);
+        this.out.add(bye.toString());
+    }
+
+    /**
+     * To be called once a tick, with or without an order: the planner needs to know about a bot before it can give it one
+     */
+    public Move tick(final Body body, final long now) {
+        this.look(body, now);
+        if (Math.floorMod(now, REPORT_TICKS) == 0) {
+            this.report(body, now);
+        }
+        final Move move = new Move();
+        if (this.order == null) {
+            move.done = true;
+            return move;
+        }
+        if (now > this.order.until) {
+            // the planner is gone. nobody keeps flying because of that
+            this.order = SwarmOrder.land(this.order.n);
+        }
+        if (this.order.kind == SwarmOrder.Kind.LAND) {
+            this.land(body, move);
+        } else {
+            this.landingHeading = null;
+            this.fly(body, now, move);
+        }
+        return move;
+    }
+
+    /**
+     * The lines to send since the last call
+     */
+    public List<String> lines() {
+        final List<String> lines = new ArrayList<>(this.out);
+        this.out.clear();
+        return lines;
+    }
+
+    private void fly(final Body body, final long now, final Move move) {
+        if (!body.gliding()) {
+            if (body.elytra() == 0 || body.fireworks() == 0) {
+                this.cannot(this.order.n, body.elytra() == 0 ? "no elytra on" : "no fireworks", now);
+                this.order = null;
+                move.done = true;
+                return;
+            }
+            // the game starts a glide when jump is pressed in the air, not when it's held from the ground up
+            move.jump = body.onGround() || body.motion().y < 0;
+            return;
+        }
+        final SwarmSight sight = this.order.kind == SwarmOrder.Kind.MEET ? this.sights.get(this.order.other) : null;
+        final Vec3 wanted = SwarmPilot.steer(body.position(), this.order, sight == null ? null : sight.fix(), now);
+        final boolean waiting = this.order.kind == SwarmOrder.Kind.FLY && this.order.told.vel.length() < 0.3;
+        final Vec3 pos = body.position();
+        final Vec3 motion = body.motion();
+        final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
+        move.firework = canFire && (!waiting
+                || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
+                || this.order.told.at.y > pos.y + CLIMB_BLOCKS);
+        move.look = SwarmAir.avoid(pos, motion, wanted, body.boosted() || move.firework, body);
+        if (canFire && !move.firework) {
+            // too slow or too low to glide clear of everything, a firework may still do it
+            final int gliding = SwarmAir.clearTicks(pos, motion, move.look, false, body);
+            if (gliding < SwarmAir.LOOKAHEAD_TICKS) {
+                final Vec3 look = SwarmAir.avoid(pos, motion, wanted, true, body);
+                if (SwarmAir.clearTicks(pos, motion, look, true, body) > gliding) {
+                    move.firework = true;
+                    move.look = look;
+                }
+            }
+        }
+        if (move.firework) {
+            this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
+        }
+
+        if (this.order.kind == SwarmOrder.Kind.MEET && now >= this.nextHit) {
+            for (final Other other : body.others()) {
+                if (other.inReach && other.name.equals(this.order.other)) {
+                    move.hit = other.name;
+                    this.nextHit = now + HIT_COOLDOWN_TICKS;
+                }
+            }
+        }
+    }
+
+    private void land(final Body body, final Move move) {
+        if (body.onGround() || !body.gliding()) {
+            // falling without a glide is out of our hands from here on
+            this.order = null;
+            this.landingHeading = null;
+            move.done = true;
+            return;
+        }
+        final Vec3 pos = body.position();
+        double height = 0;
+        while (height < GROUND_SEARCH && !body.touches(pos.subtract(0, height + 1, 0))) {
+            height++;
+        }
+        if (this.landingHeading == null) {
+            this.landingHeading = SwarmPilot.unit(new Vec3(body.motion().x, 0, body.motion().z));
+        }
+        final double x = this.landingHeading.x;
+        final double z = this.landingHeading.z;
+        // walls count, the ground doesn't: that is where this is going
+        final SwarmAir.Blocks walls = feet -> body.touches(new Vec3(feet.x, Math.max(feet.y, pos.y + 0.5), feet.z));
+        if (height > FLARE_HEIGHT) {
+            this.landingHeading = new Vec3(x * Math.cos(LANDING_TURN) - z * Math.sin(LANDING_TURN), 0, x * Math.sin(LANDING_TURN) + z * Math.cos(LANDING_TURN));
+            move.look = SwarmAir.avoid(pos, body.motion(), SwarmPilot.unit(this.landingHeading.add(0, -0.35, 0)), body.boosted(), walls);
+        } else {
+            // straight on from here. pulling up a little while there's speed to lose, and level to sink the rest
+            final boolean fast = body.motion().length() > 0.7;
+            move.look = SwarmAir.avoid(pos, body.motion(), SwarmPilot.unit(this.landingHeading.add(0, fast ? 0.1 : 0, 0)), body.boosted(), walls);
+        }
+    }
+
+    private void look(final Body body, final long now) {
+        for (final Other other : body.others()) {
+            if (this.sights.computeIfAbsent(other.name, x -> new SwarmSight()).see(other.at, now)) {
+                final SwarmFix fix = this.sights.get(other.name).fix();
+                final JsonObject saw = this.line("saw");
+                saw.addProperty("t", fix.time);
+                saw.addProperty("other", other.name);
+                saw.add("p", vec(fix.at));
+                saw.addProperty("gliding", other.gliding);
+                this.out.add(saw.toString());
+            }
+        }
+    }
+
+    private void report(final Body body, final long now) {
+        final JsonObject state = this.line("state");
+        state.addProperty("t", now);
+        state.add("p", vec(body.position()));
+        state.add("v", vec(body.motion()));
+        final JsonArray look = new JsonArray();
+        for (final float angle : body.rotation()) {
+            look.add(Math.round(angle * 100) / 100.0);
+        }
+        state.add("look", look);
+        state.addProperty("hp", body.health());
+        state.addProperty("gliding", body.gliding());
+        state.addProperty("rockets", body.fireworks());
+        state.addProperty("wing", body.elytra());
+        state.addProperty("order", this.newest);
+        this.out.add(state.toString());
+    }
+
+    private void cannot(final long n, final String why, final long now) {
+        final JsonObject cannot = this.line("cannot");
+        cannot.addProperty("t", now);
+        cannot.addProperty("n", n);
+        cannot.addProperty("why", why);
+        this.out.add(cannot.toString());
+    }
+
+    private JsonObject line(final String kind) {
+        final JsonObject line = new JsonObject();
+        line.addProperty("k", kind);
+        line.addProperty("bot", this.name);
+        return line;
+    }
+
+    private static JsonArray vec(final Vec3 v) {
+        final JsonArray a = new JsonArray();
+        for (final double d : new double[]{v.x, v.y, v.z}) {
+            a.add(Math.round(d * 1000) / 1000.0);
+        }
+        return a;
+    }
+}

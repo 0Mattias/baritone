@@ -1618,6 +1618,14 @@ public final class Settings {
     public final Setting<Integer> elytraLongDistanceThreshold = new Setting<>(500);
 
     /**
+     * Where a swarm planner listens, as {@code host:port}. While this is set, this player tells the planner where it and
+     * the players around it are, and flies where the planner sends it. Empty means off.
+     * <p>
+     * The planner decides where this player goes and who it hits, so only point this at one you run yourself.
+     */
+    public final Setting<String> swarmPlanner = new Setting<>("");
+
+    /**
      * Sneak when magma blocks are under feet
      */
     public final Setting<Boolean> allowWalkOnMagmaBlocks = new Setting<>(false);

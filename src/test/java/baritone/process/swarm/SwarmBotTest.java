@@ -1,0 +1,202 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process.swarm;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.world.phys.Vec3;
+import org.junit.Test;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+public class SwarmBotTest {
+
+    private static final double FLOOR = 32;
+    private static final double ROOF = 120;
+
+    private final SwarmBot bot = new SwarmBot("a");
+    private final SwarmSky sky = new SwarmSky(FLOOR, ROOF, new Vec3(0, FLOOR, 0));
+
+    private static String order(final long n, final long until, final String act) {
+        return "{\"k\":\"order\",\"bot\":\"a\",\"n\":" + n + ",\"t\":0,\"until\":" + until + ",\"job\":\"1\",\"act\":" + act + "}";
+    }
+
+    private static String fly(final double x, final double y, final double z, final double vx) {
+        return "{\"do\":\"fly\",\"at\":[" + x + "," + y + "," + z + "],\"vel\":[" + vx + ",0,0],\"from\":0}";
+    }
+
+    private List<JsonObject> lines(final String kind) {
+        return this.bot.lines().stream().map(l -> JsonParser.parseString(l).getAsJsonObject()).filter(l -> l.get("k").getAsString().equals(kind)).collect(Collectors.toList());
+    }
+
+    private void run(final long from, final long to) {
+        for (long t = from; t < to; t++) {
+            this.sky.move(this.bot.tick(this.sky, t));
+        }
+    }
+
+    @Test
+    public void takesOffFromTheGroundAndWaitsWhereItIsTold() {
+        assertTrue(this.bot.hear(order(1, 10_000, fly(200, 80, 0, 0)), 0));
+        this.run(0, 400);
+        for (long t = 400; t < 1200; t++) {
+            this.sky.move(this.bot.tick(this.sky, t));
+            assertTrue("tick " + t + " at " + this.sky.pos, this.sky.gliding && this.sky.pos.distanceTo(new Vec3(200, 80, 0)) < 40);
+        }
+        assertEquals(0, this.sky.crashes);
+        // circling needs far fewer fireworks than the 48 that burning all the time would
+        assertTrue("used " + this.sky.used, this.sky.used < 36);
+    }
+
+    @Test
+    public void staysWithAPointThatMovesAtItsOwnSpeed() {
+        this.sky.pos = new Vec3(150, 80, 40);
+        this.sky.gliding = true;
+        this.sky.motion = new Vec3(1.6, 0, 0);
+        this.bot.hear(order(1, 10_000, fly(0, 76, 0, 1.6)), 0);
+        this.run(0, 300);
+        assertTrue("at " + this.sky.pos, this.sky.pos.distanceTo(new Vec3(1.6 * 300, 76, 0)) < 20);
+    }
+
+    @Test
+    public void turnsAwayFromAWallThatIsInTheWay() {
+        this.sky.pos = new Vec3(0, 80, 0);
+        this.sky.gliding = true;
+        this.sky.motion = new Vec3(1.6, 0, 0);
+        this.sky.wall = 100;
+        // behind the wall, below the floor and above the roof
+        long t = 0;
+        for (final double[] at : new double[][]{{400, 80}, {60, -300}, {60, 500}}) {
+            this.bot.hear(order(t + 1, 100_000, fly(at[0], at[1], 0, 0)), t);
+            this.sky.fireworks = 64;
+            this.run(t, t + 600);
+            t += 600;
+            assertEquals(at[0] + " " + at[1], 0, this.sky.crashes);
+            assertTrue(this.sky.gliding);
+        }
+    }
+
+    @Test
+    public void landsWhenToldAndWhenThePlannerGoesQuiet() {
+        for (final boolean told : new boolean[]{true, false}) {
+            final SwarmBotTest other = new SwarmBotTest();
+            other.sky.pos = new Vec3(0, 90, 0);
+            other.sky.gliding = true;
+            other.sky.motion = new Vec3(1.6, 0, 0);
+            other.bot.hear(order(1, 40, fly(5000, 90, 0, 0)), 0);
+            other.run(0, 41);
+            assertTrue(other.bot.busy());
+            if (told) {
+                other.bot.hear(order(2, 500, "{\"do\":\"land\"}"), 41);
+            }
+            long t = 41;
+            double sinking = 0;
+            while (other.bot.busy()) {
+                other.sky.move(other.bot.tick(other.sky, t++));
+                if (other.sky.gliding) {
+                    sinking = other.sky.motion.y;
+                }
+                assertTrue("still up at " + other.sky.pos, t < 1500);
+            }
+            assertTrue("hits the ground at " + sinking, sinking > -0.5); // past this, the game counts the fall
+            assertEquals(0, other.sky.crashes);
+        }
+    }
+
+    @Test
+    public void saysHowOldASightingIs() {
+        this.bot.connected();
+        for (long t = 100; t < 120; t++) {
+            // the server sends a place every other tick
+            this.sky.others = Collections.singletonList(new SwarmBot.Other("r", new Vec3((t / 2) * 2, 80, 0), true, false));
+            this.bot.tick(this.sky, t);
+        }
+        final List<JsonObject> saw = this.lines("saw");
+        assertEquals(10, saw.size());
+        for (int i = 0; i < saw.size(); i++) {
+            assertEquals(99 + 2 * i, saw.get(i).get("t").getAsLong());
+            assertEquals(100 + 2 * i, saw.get(i).getAsJsonArray("p").get(0).getAsDouble(), 0);
+        }
+    }
+
+    @Test
+    public void hitsOnlyWhoItWasToldToAndNotOnEveryTick() {
+        this.sky.pos = new Vec3(0, 80, 0);
+        this.sky.gliding = true;
+        this.bot.hear(order(1, 1000, "{\"do\":\"meet\",\"other\":\"r\",\"at\":[2,80,0],\"vel\":[0,0,0],\"from\":0}"), 0);
+        int hits = 0;
+        for (long t = 0; t < 26; t++) {
+            this.sky.others = java.util.Arrays.asList(new SwarmBot.Other("friend", this.sky.pos, true, true), new SwarmBot.Other("r", this.sky.pos, true, true));
+            final SwarmBot.Move move = this.bot.tick(this.sky, t);
+            if (move.hit != null) {
+                assertEquals("r", move.hit);
+                hits++;
+            }
+        }
+        assertEquals(2, hits);
+        // and nobody at all on the way to a place
+        this.bot.hear(order(2, 1000, fly(0, 80, 0, 0)), 26);
+        for (long t = 26; t < 60; t++) {
+            assertNull(this.bot.tick(this.sky, t).hit);
+        }
+    }
+
+    @Test
+    public void oldBrokenAndStrangeOrdersChangeNothing() {
+        assertTrue(this.bot.hear(order(5, 1000, fly(0, 80, 0, 0)), 0));
+        assertTrue(this.bot.hear(order(4, 1000, "{\"do\":\"land\"}"), 0));
+        assertTrue(this.bot.hear(order(6, 1000, fly(0, 80, 0, 0)).replace("\"a\"", "\"b\""), 0));
+        assertTrue(this.bot.hear("{\"k\":\"party\"}", 0));
+        for (final String line : new String[]{"", "{", "[]", "{}", "null", "{\"k\":\"order\",\"bot\":\"a\"}", order(9, 1000, "{\"do\":\"fly\"}"), order(9, 1000, fly(1e30, 80, 0, 0))}) {
+            assertFalse(line, this.bot.hear(line, 0));
+        }
+        assertEquals("getting into place", this.bot.doing());
+        assertTrue(this.lines("cannot").isEmpty());
+        assertTrue(this.bot.hear(order(10, 1000, "{\"do\":\"fish\"}"), 0));
+        final List<JsonObject> cannot = this.lines("cannot");
+        assertEquals(1, cannot.size());
+        assertEquals(10, cannot.get(0).get("n").getAsLong());
+        assertEquals("getting into place", this.bot.doing());
+    }
+
+    @Test
+    public void saysSoWhenItCannotFly() {
+        this.sky.elytra = 0;
+        this.bot.hear(order(1, 1000, fly(0, 80, 0, 0)), 0);
+        assertFalse(this.bot.tick(this.sky, 0).jump);
+        assertFalse(this.bot.busy());
+        assertEquals("no elytra on", this.lines("cannot").get(0).get("why").getAsString());
+    }
+
+    @Test
+    public void startsCountingAgainWithANewConnection() {
+        this.bot.hear(order(50, 1000, fly(0, 80, 0, 0)), 0);
+        this.bot.connected();
+        assertTrue("keeps flying meanwhile", this.bot.busy());
+        assertEquals(1, this.lines("hello").size());
+        this.bot.hear(order(1, 1000, "{\"do\":\"land\"}"), 0);
+        assertEquals("landing", this.bot.doing());
+    }
+}
