@@ -7,7 +7,7 @@ use swarm_pilot::geo::*;
 use swarm_planner::intercept::How;
 
 #[derive(Default)]
-pub struct Measure { since: Option<i64>, paths: BTreeMap<String, Vec<State>>, runner: Vec<State>, saws: Vec<(Saw, i64)>, touches: Vec<(String, i64)> }
+pub struct Measure { since: Option<i64>, paths: BTreeMap<String, Vec<State>>, runner: Vec<State>, fresh: Vec<Saw>, saws: Vec<(Saw, i64)>, touches: Vec<(String, i64)> }
 
 #[derive(Clone, Debug)]
 pub struct Flight {
@@ -34,9 +34,14 @@ pub struct Flight {
 
 impl Measure {
     pub fn begin(&mut self, now: i64) { *self = Measure { since: Some(now), ..Default::default() }; }
-    pub fn bot(&mut self, s: &State) { if self.since.is_some() { self.paths.entry(s.bot.clone()).or_default().push(s.clone()); } }
+    pub fn bot(&mut self, s: &State) {
+        // A bot says what it saw before it says which tick it is, and that only every second tick. So this is right to a tick.
+        let seen = std::mem::take(&mut self.fresh);
+        for saw in seen { if saw.bot == s.bot { self.saws.push((saw, s.t)); } else { self.fresh.push(saw); } }
+        if self.since.is_some() { self.paths.entry(s.bot.clone()).or_default().push(s.clone()); }
+    }
     pub fn runner(&mut self, s: &State) { if self.since.is_some() { self.runner.push(s.clone()); } }
-    pub fn saw(&mut self, s: &Saw, now: i64) { if self.since.is_some() { self.saws.push((s.clone(), now)); } }
+    pub fn saw(&mut self, s: &Saw) { if self.since.is_some() { self.fresh.push(s.clone()); } }
     pub fn touch(&mut self, bot: &str, t: i64) { if self.since.is_some() { self.touches.push((bot.into(), t)); } }
 
     pub fn end(&mut self, number: usize, how: How, start: Start, now: i64, why: &str) -> Flight {
@@ -49,15 +54,15 @@ impl Measure {
             let after = m.runner.iter().filter(|s| s.t >= *t - 2 && s.t <= *t + 6).map(flat).reduce(f64::min)?;
             Some((flat(before), after))
         });
-        let ages: Vec<(f64, f64)> = m.saws.iter().filter_map(|(s, at)| { let t = when(&m.runner, s.p)?; Some((*at as f64 - t, s.t as f64 - t)) }).collect();
-        let mean = |f: fn(&(f64, f64)) -> f64| (!ages.is_empty()).then(|| ages.iter().map(f).sum::<f64>() / ages.len() as f64);
+        let ages: Vec<(f64, f64)> = m.saws.iter().filter_map(|(s, at)| { let t = when(&m.runner, s.p, s.t)?; Some((*at as f64 - t, s.t as f64 - t)) }).collect();
+        let usual = |f: fn(&(f64, f64)) -> f64| (!ages.is_empty()).then(|| share(ages.iter().map(f).collect(), 0.5));
         let turns: Vec<f64> = m.paths.values().flat_map(|p| p.windows(2)).filter_map(|w| { let (a, b) = (w[0].look?, w[1].look?); Some(dot(along(a), along(b)).clamp(-1., 1.).acos().to_degrees() / (w[1].t - w[0].t).max(1) as f64) }).collect();
         Flight {
             number, how, start, seconds: (now - since) as f64 / 20., ended: why.into(),
             touched: first.map(|(b, t)| (b, (t - since) as f64 / 20.)), touches: m.touches.len(), hit,
             runner_speed: speed(&m.runner),
             bot_speed: m.paths.iter().map(|(b, p)| (b.clone(), speed(p))).collect(),
-            turn: share(turns, 0.95), age: mean(|a| a.0), age_error: mean(|a| a.1),
+            turn: share(turns, 0.95), age: usual(|a| a.0), age_error: usual(|a| a.1),
             rockets: m.paths.iter().map(|(b, p)| (b.clone(), p.windows(2).map(|w| w[0].rockets.saturating_sub(w[1].rockets)).sum())).collect(),
         }
     }
@@ -68,9 +73,10 @@ fn share(mut v: Vec<f64>, k: f64) -> f64 { v.sort_by(f64::total_cmp); if v.is_em
 /// Of the ticks on which it moved, the speed that three quarters of them stay under. Turns are slow and say little.
 fn speed(p: &[State]) -> f64 { share(p.windows(2).filter(|w| w[1].t > w[0].t).map(|w| len(sub(w[1].p, w[0].p)) / (w[1].t - w[0].t) as f64 * 20.).collect(), 0.75) }
 
-/// On which tick the runner was at a place, by its own account. None when it passed further than half a block away.
-fn when(path: &[State], at: Vec3) -> Option<f64> {
-    path.windows(2).filter(|w| w[1].t > w[0].t).map(|w| {
+/// On which tick the runner was at a place, by its own account, within two seconds of when the bot thinks. A runner that turns
+/// round passes the same place twice. None when it passed further than half a block away.
+fn when(path: &[State], at: Vec3, about: i64) -> Option<f64> {
+    path.windows(2).filter(|w| w[1].t > w[0].t && (w[0].t - about).abs() <= 40).map(|w| {
         let d = sub(w[1].p, w[0].p);
         let k = (dot(sub(at, w[0].p), d) / dot(d, d).max(1e-9)).clamp(0., 1.);
         (len(sub(at, add(w[0].p, mul(d, k)))), w[0].t as f64 + k * (w[1].t - w[0].t) as f64)

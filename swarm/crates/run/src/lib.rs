@@ -37,6 +37,8 @@ pub struct Setup {
     /// Ticks until the runner acts on what it sees, and how far it looks.
     pub react: i64,
     pub sight: f64,
+    /// How far out the net is put up. Further than the runner notices anybody, and nearer than the bots see.
+    pub wide: f64,
     /// Ticks for a flight, counted from the start signal.
     pub limit: i64,
 }
@@ -119,7 +121,7 @@ impl Show {
             match &msg {
                 Up::Hello { bot, .. } => self.news.push(format!("{bot} joined")),
                 Up::State(s) => { self.measure.bot(s); if self.flying() { show(&mut self.feed, s); } }
-                Up::Saw(s) if s.other == self.set.runner => self.measure.saw(s, now),
+                Up::Saw(s) if s.other == self.set.runner => self.measure.saw(s),
                 Up::Touch { bot, t, other } if *other == self.set.runner => { self.measure.touch(bot, *t); self.news.push(format!("{bot} touched {other}")); }
                 Up::Cannot { bot, why, .. } | Up::Bye { bot, why, .. } => self.news.push(format!("{bot} is out: {why}")),
                 _ => {}
@@ -227,7 +229,7 @@ impl Show {
     fn go(&mut self, gather: JobId, now: i64) {
         let how = self.set.flights[self.done];
         self.planner.stop(gather, "go");
-        let job = self.planner.add(Intercept::new(Settings { min: self.set.bots.min(3), floor: self.set.floor, roof: self.set.roof, limit: self.set.limit, how, ..Settings::new(&self.set.runner) }));
+        let job = self.planner.add(Intercept::new(Settings { min: self.set.bots.min(3), floor: self.set.floor, roof: self.set.roof, limit: self.set.limit, wide: self.set.wide, how, ..Settings::new(&self.set.runner) }));
         self.phase = Phase::Flying { job, since: now, over: None };
         self.runner.head = self.set.heading.to_radians();
         self.runner.met = false;

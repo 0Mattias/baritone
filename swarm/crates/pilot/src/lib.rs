@@ -58,7 +58,8 @@ pub fn cut_off(me: Vec3, flyer: Fix, now: i64, turn_in: f64) -> Vec3 {
     let d = if near > 12. { sub(flyer.on(now), me) } else { add(seen, mul(flyer.vel, 0.5)) };
     match meeting(d, flyer.vel, CRUISE) {
         Some(t) if t < 400. => unit(add(d, mul(flyer.vel, t))),
-        _ if near > turn_in => unit(add(unit(flyer.vel), mul(unit(d), 0.15))),
+        // Come in faster while there is room, or a flyer that turns finds a gap that is still open.
+        _ if near > turn_in => unit(add(unit(flyer.vel), mul(unit(d), if near > 25. { 0.3 } else { 0.15 }))),
         _ => unit(d),
     }
 }

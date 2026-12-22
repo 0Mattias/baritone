@@ -86,7 +86,8 @@ public final class SwarmPilot {
             return unit(d.add(player.vel.scale(ticks)));
         }
         if (near > TURN_IN && !alone) {
-            return unit(unit(player.vel).add(unit(d).scale(0.15)));
+            // come in faster while there is room, or a player that turns finds a gap that is still open
+            return unit(unit(player.vel).add(unit(d).scale(near > 25 ? 0.3 : 0.15)));
         }
         return unit(d);
     }

@@ -9,7 +9,7 @@ use swarm_planner::intercept::How;
 use swarm_run::{Setup, Show, Start};
 
 const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp] [--flights 20] [--how net|rush|alone|net,alone]
-          [--origin X,Y,Z] [--heading DEGREES] [--floor Y] [--roof Y] [--react 5] [--sight 128] [--seconds 60]
+          [--origin X,Y,Z] [--heading DEGREES] [--floor Y] [--roof Y] [--react 5] [--sight 128] [--wide 180] [--seconds 60]
           [--listen 127.0.0.1:4747] [--out flights]
 RUNNER is the name of the player that runs. With several ways in --how the flights take turns.";
 
@@ -86,7 +86,7 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
 fn stamp() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
 fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
-    let mut set = Setup { runner: String::new(), bots: 3, start: Start::Ring, flights: vec![], origin: [0., 0., 0.], heading: 0., floor: 64., roof: 152., react: 5, sight: 128., limit: 1200 };
+    let mut set = Setup { runner: String::new(), bots: 3, start: Start::Ring, flights: vec![], origin: [0., 0., 0.], heading: 0., floor: 64., roof: 152., react: 5, sight: 128., wide: 180., limit: 1200 };
     let (mut listen, mut out, mut flights, mut how, mut origin) = ("127.0.0.1:4747".to_string(), "flights".to_string(), 20usize, vec![How::Net], None);
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
@@ -104,6 +104,7 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
             "--roof" => set.roof = v.parse().map_err(|_| bad(()))?,
             "--react" => set.react = v.parse().map_err(|_| bad(()))?,
             "--sight" => set.sight = v.parse().map_err(|_| bad(()))?,
+            "--wide" => set.wide = v.parse().map_err(|_| bad(()))?,
             "--seconds" => set.limit = v.parse::<i64>().map_err(|_| bad(()))? * 20,
             "--listen" => listen = v,
             "--out" => out = v,
@@ -111,7 +112,7 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
         }
     }
     if set.runner.is_empty() { return Err("who runs?".into()); }
-    if !(1..=10).contains(&set.bots) || flights == 0 || set.roof - set.floor < 30. { return Err("needs 1 to 10 bots, a flight, and 30 blocks of air".into()); }
+    if !(1..=10).contains(&set.bots) || flights == 0 || set.roof - set.floor < 30. || !(60.0..=500.).contains(&set.wide) { return Err("needs 1 to 10 bots, a flight, 30 blocks of air, and a net 60 to 500 blocks wide".into()); }
     set.origin = origin.unwrap_or([0.5, (set.floor + set.roof) / 2., 0.5]);
     set.flights = (0..flights).map(|i| how[i % how.len()]).collect();
     Ok((set, listen, out))

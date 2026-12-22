@@ -12,7 +12,7 @@ elytra intercept.
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
-`cargo test` runs 38 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
+`cargo test` runs 39 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
 `link`, `camp`, `spoil`, `slow` or `lost`. Only serde and serde_json are needed.
 
 ## How the intercept works
@@ -22,6 +22,19 @@ elytra intercept.
 2. **Close.** When there is a bot on every side, all go for it at once. From here each bot steers by its own eyes.
 3. **Stop.** After a touch, when it got out, when too few bots are left, or when nobody sees it. Bots land.
 
+## What the real game says
+
+First test, December 22, 2026, on one Mac: Minecraft 1.21.4, a flat empty world, view distance 20, three bots and one runner.
+
+| | Touched |
+| --- | --- |
+| In place, planner | 17 of 20, usually after 6.7 s |
+| In place, each bot on its own | 2 of 20 |
+| From one camp, planner | 20 of 20, usually after 27.5 s. The flights were nearly the same, so they count for less than 20 |
+
+In all three misses the runner got out of the net. Why isn't known: the simulation at that sighting age hardly ever misses. The third
+steering change below came after this test and hasn't flown in the real game.
+
 ## What the simulation says
 
 Three bots under a roof 88 blocks up, unless it says otherwise. "Touched" is the share of fights with at least one hit.
@@ -29,50 +42,53 @@ Three bots under a roof 88 blocks up, unless it says otherwise. "Touched" is the
 | | Touched |
 | --- | --- |
 | The design's rules in this simulator, same random numbers | 72.4%, exactly the design's figure |
-| Bots already in place, the design's rule / with the planner (new random numbers) | 73.8% / 96.2% |
+| Bots already in place, the design's rule / with the planner (new random numbers) | 73.8% / 99.8% |
 | **Bots start together on the route, each goes straight at it** | **0%** |
-| **Bots start together on the route, planner** | **90%** |
-| The same, 400 blocks beside the route | 97% |
+| **Bots start together on the route, planner** | **99.6%** |
+| The same, 400 blocks beside the route | 94% |
 | Open sky, three bots from one camp / four | 99% / 100% |
 | Two bots | 0% |
 | One of three disappears | 0% |
 
-**Two changes to the design's steering** make the difference once the bots are in place:
+**Three changes to the design's steering** make the difference once the bots are in place:
 
 - A bot judges the flyer's course from its last two sightings, not over 6 ticks. Before, it was late for every turn and dive.
 - It flies alongside until 3 blocks, not 8. From 8 it fell in behind the flyer, at equal speed and just out of reach.
 
-They came from flying Baritone's new code against `swarm-run` in a made-up sky, where orders and hits arrive later than in this
-simulator. There the old rule touched the flyer in about 1 flight of 3, and the new one in 45 of 48 with the bots in place and 44 of
-48 from one camp.
+- While it is more than 25 blocks away, it comes in twice as fast. Before, a flyer that turned found a gap that was still open. This
+  took 96% to 99.8% in place and 90% to 99.6% from a camp. It costs a little from 400 blocks beside the route (97% to 94%) and when one
+  of four bots drops out.
+
+The first two came from flying Baritone's new code against `swarm-run` in a made-up sky, where orders and hits arrive later than in this
+simulator. There the old rule touched the flyer in about 1 flight of 3, and the new ones in 45 of 48 with the bots in place and 44 of
+48 from one camp. The third made no clear difference there: 46 of 50 and 28 of 30.
 
 **What spoils it**, starting from the camp:
 
 | | Touched |
 | --- | --- |
-| Flyer 2% / 5% / 10% faster than the bots | 100% / 75% / 0% |
-| Flyer reacts in 1 tick instead of 5 | 80% |
-| Bots see it 4 to 5 / 5 to 6 ticks late | 94% / 21% |
-| Bots see 384 / 256 / 160 blocks far | 92% / 95% / 33% |
-| Flyer sees 160 / 192 blocks far instead of 128 | 95% / 0% (the places have to be further out than it sees) |
-| Bots turn at most 15 / 8 degrees a tick | 97% / 58% |
+| Flyer 2% / 5% / 10% faster than the bots | 97% / 85% / 0% |
+| Flyer reacts in 1 tick instead of 5 | 99.8% |
+| Bots see it 4 to 5 / 5 to 6 ticks late | 98% / 25% |
+| Bots see 384 / 256 / 160 blocks far | 99.6% / 99% / 34% |
+| Flyer sees 160 / 192 blocks far instead of 128 | 96% / 0% (the places have to be further out than it sees, see `--wide`) |
+| Bots turn at most 15 / 8 degrees a tick | 96% / 64% |
 
 A slower flyer, from 1.6 down to 0.5 blocks a tick, is caught every time: by the net, and by one bot that just goes for it from behind.
 The planner still wants three bots for a net, also when one would do.
 
 **What it means for the fork:**
 
-- A bot has to steer by itself. With orders 4 times a second and no eyes of its own, touches fall to 20 to 25%.
-- How often the planner speaks hardly matters after that. Once a second still gives 92%.
-- More than one hit needs a fresher picture. At 4 to 5 ticks old there is no third hit, at 3 to 4 ticks in 70% of fights, and at 2 to
-  3 ticks in 99%.
+- A bot has to steer by itself. With orders 4 times a second and no eyes of its own, touches fall to 8 to 19%.
+- How often the planner speaks hardly matters after that. Once a second still gives 99.6%.
+- More than one hit needs a fresher picture. At 4 to 5 ticks old there is no third hit, at 3 to 4 ticks in 65% of fights, and at 2 to
+  3 ticks in 97%.
 
 ## What is assumed
 
 The same as in the design's simulator, which isn't in this repository: the hit rule, a flyer that always takes the best way out, no terrain, no
 healing, no blocks. New here: the bots see the flyer 512 blocks far, and the flyer strays up to 20 degrees until it sees somebody
-128 blocks off. The settings were tuned on other random numbers than the ones reported. No Minecraft client or server has run
-this.
+128 blocks off. The settings were tuned on other random numbers than the ones reported.
 
 ## Adding a job
 

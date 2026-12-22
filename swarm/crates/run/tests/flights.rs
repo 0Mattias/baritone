@@ -26,13 +26,13 @@ impl Body {
     fn was(&self, ago: usize) -> Vec3 { self.trail[self.trail.len().saturating_sub(1 + ago)] }
 }
 
-struct World { show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64 }
+struct World { show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
 impl World {
     fn new(set: Setup, seed: u64) -> World {
         let names = std::iter::once(set.runner.clone()).chain((0..set.bots).map(|i| format!("bot{i}")));
         let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
         let (floor, roof) = (set.floor, set.roof);
-        let mut w = World { show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000 };
+        let mut w = World { show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
         for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
         w
     }
@@ -43,8 +43,9 @@ impl World {
         let t = self.t;
         for b in &mut self.all { b.trail.push(b.p); }
         if t % 2 == 0 { for b in &self.all {
+            // What it saw comes first, as in Baritone.
+            for o in self.all.iter().filter(|o| o.name != b.name) { self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says, other: o.name.clone(), p: o.was(AGE), gliding: true }).line()).unwrap(); }
             self.show.hear(&Up::State(State { bot: b.name.clone(), t, p: b.p, v: b.v, look: None, hp: 20., gliding: true, rockets: 640, wing: 400, order: 0 }).line()).unwrap();
-            for o in self.all.iter().filter(|o| o.name != b.name) { self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - AGE as i64, other: o.name.clone(), p: o.was(AGE), gliding: true }).line()).unwrap(); }
         } }
         for (to, l) in self.show.lines() { if let Down::Order(o) = Down::read(&l).unwrap() { self.mail.push((t + 1, to, o)); } }
         while self.mail.first().is_some_and(|m| m.0 <= t) { let (_, to, o) = self.mail.remove(0); self.all.iter_mut().find(|b| b.name == to).unwrap().order = Some(o); }
@@ -80,7 +81,7 @@ impl World {
 }
 
 fn hello(name: &str) -> String { Up::Hello { v: VERSION, bot: name.into(), name: String::new(), can: vec![] }.line() }
-fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, flights, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., limit: 1200 } }
+fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, flights, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., wide: 180., limit: 1200 } }
 /// Touched out of 80.
 fn touched(start: Start, how: How) -> usize {
     let hands: Vec<_> = (0..8).map(|k| std::thread::spawn(move || { let mut w = World::new(set(start, vec![how; 10]), 77 + k); w.all_flights(); w.show.flown.iter().filter(|f| f.0.touched.is_some()).count() })).collect();
@@ -102,7 +103,7 @@ fn a_flight_says_what_was_measured() {
     for (f, feed) in &w.show.flown {
         assert!((32.0..35.).contains(&f.runner_speed), "{f:?}");
         assert!(f.bot_speed.len() == 3 && f.bot_speed.values().all(|v| (32.0..35.).contains(v)), "{f:?}");
-        assert!((f.age.unwrap() - AGE as f64).abs() < 0.7 && f.age_error.unwrap().abs() < 0.2, "{f:?}");
+        assert!((f.age.unwrap() - AGE as f64).abs() < 0.2 && f.age_error.unwrap().abs() < 0.2, "{f:?}");
         let rows: Vec<serde_json::Value> = feed.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
         assert_eq!(rows[0]["format"], "flight-stream");
         assert_eq!(rows.iter().filter(|r| r["k"] == "bot").count(), 4);
@@ -110,18 +111,23 @@ fn a_flight_says_what_was_measured() {
     }
 }
 
+/// From a camp the runner meets a bot head on and flies back along its own route. Matching a sighting with the wrong pass made
+/// the count look off by 1.5 to 4 ticks in 9 of the first 20 real flights.
+#[test]
+fn a_runner_that_turns_round_does_not_spoil_the_age() {
+    let mut w = World::new(set(Start::Camp, vec![How::Net; 6]), 5);
+    w.all_flights();
+    for (f, _) in &w.show.flown { assert!(f.age_error.unwrap().abs() < 0.2 && (f.age.unwrap() - AGE as f64).abs() < 0.2, "{f:?}"); }
+}
+
 #[test]
 fn a_wrong_age_shows() {
-    // The same places, but each bot says that they are a tick newer than they are.
+    // The same places, but the bots say that they are two ticks newer than they are.
     let mut w = World::new(set(Start::Ring, vec![How::Net]), 5);
-    let mut lying = World::new(set(Start::Ring, vec![How::Net]), 5);
+    w.says -= 2;
     w.all_flights();
-    while !lying.show.finished() {
-        lying.tick();
-        let (t, name, p) = (lying.t, lying.all[1].name.clone(), lying.all[0].was(AGE + 1 + lying.t as usize % 2));
-        if t % 2 == 0 { lying.show.hear(&Up::Saw(Saw { bot: name, t: t - AGE as i64, other: "Runner".into(), p, gliding: true }).line()).unwrap(); }
-    }
-    assert!(lying.show.flown[0].0.age_error.unwrap() > w.show.flown[0].0.age_error.unwrap() + 0.1);
+    let f = &w.show.flown[0].0;
+    assert!((f.age_error.unwrap() - 2.).abs() < 0.2 && (f.age.unwrap() - AGE as f64).abs() < 0.2, "{f:?}");
 }
 
 #[test]
