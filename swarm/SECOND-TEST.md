@@ -49,13 +49,25 @@ land sees no walls. For the camp, fly the route once by hand or with one more fl
 
 **What it prints.** After each flight, who hit a wall, came down or died. At the end, all of them together.
 
-**What the simulation says.** With Baritone's real code over made-up mountains up to 90 and 150 blocks high, bots touched the runner in
-251 of 252 flights. Walls were hit a few times, nearly all of them while bots were landing between two flights, which they no longer
-do. Nobody died. The mountains were smooth heights without overhangs, trees or caves, and land that was always loaded. Expect worse.
+**What the simulation says.** With Baritone's real code over made-up mountains up to 90 and 150 blocks high, 285 flights before and 285
+after bots learned to look around corners the way the game moves them:
+
+| | Before (`830e2066`) | Now |
+| --- | --- | --- |
+| Touched | 281 of 285 | 283 of 285 |
+| Hurt by a wall, all four players together | 92 times | 4 times |
+| Damage in all | 366 | 8 |
+| Died | 0 | 0 |
+
+The game moves a player up or down first, then along the longer of x and z, then along the other. Bots used to look along the straight
+line, and clipped the edges of cliffs that they thought they had cleared. The mountains were smooth heights without overhangs, trees or
+caves, and land that was always loaded. Expect worse. A wall hit in the real game now deserves a look at the flight's file.
 
 ## What to look at
 
-- **Did somebody die, and where?** The planner doesn't know the ground. Each bot avoids it by itself, looking half a second ahead.
+- **Did somebody die or get hurt, and where?** The planner doesn't know the ground. Each bot avoids it by itself, looking half a second ahead.
 - **Did the runner use the valleys?** Its floor is just over them, so it can dive behind a ridge. Bots that lose sight of it for two
   seconds give up.
+- **Does a bot's window stutter near walls?** Boxed in, it looks in up to 204 directions a tick. It asks the game less often than
+  before, but that has only been counted, not timed in the game.
 - Keep every flight's file, also the misses.

@@ -83,19 +83,34 @@ final class SwarmSky implements SwarmBot.Body {
             this.motion = new Vec3(this.motion.x * 0.91, (this.motion.y - GRAVITY) * 0.98, this.motion.z * 0.91);
         }
         this.burning = Math.max(0, this.burning - 1);
-        Vec3 to = this.pos.add(this.motion);
-        this.landed = false;
-        if (this.motion.y < 0 && this.hits(this.pos, to) && !this.hits(this.pos, new Vec3(to.x, this.pos.y, to.z))) {
-            // on top of it, not into the side
-            to = new Vec3(to.x, this.pos.y, to.z);
-            this.motion = new Vec3(this.motion.x * 0.5, 0, this.motion.z * 0.5);
+        // as the game does it: up or down first, then along the longer of x and z, then along the other
+        final Vec3 before = this.motion;
+        final Vec3 fallen = this.slide(this.pos, new Vec3(0, before.y, 0));
+        this.landed = fallen == null && before.y < 0;
+        Vec3 to = fallen == null ? this.pos : fallen;
+        final boolean zFirst = Math.abs(before.x) < Math.abs(before.z);
+        double x = before.x;
+        double z = before.z;
+        for (int leg = 0; leg < 2; leg++) {
+            final boolean alongZ = zFirst == (leg == 0);
+            final Vec3 slid = this.slide(to, alongZ ? new Vec3(0, 0, z) : new Vec3(x, 0, 0));
+            if (slid != null) {
+                to = slid;
+            } else if (alongZ) {
+                z = 0;
+            } else {
+                x = 0;
+            }
+        }
+        this.motion = new Vec3(x, fallen == null ? 0 : before.y, z);
+        if (this.landed) {
             this.gliding = false;
-            this.landed = true;
-        } else if (to.x + 0.3 > this.wall || to.y + 0.6 > this.roof || this.hits(this.pos, to)) {
+            this.motion = this.motion.scale(0.5);
+        }
+        final double lost = Math.sqrt(before.x * before.x + before.z * before.z) - Math.sqrt(x * x + z * z);
+        if (lost > 0) {
             this.crashes++;
-            this.health -= Math.max(0, (float) Math.sqrt(this.motion.x * this.motion.x + this.motion.z * this.motion.z) * 10 - 3);
-            to = this.pos;
-            this.motion = Vec3.ZERO;
+            this.health -= (float) Math.max(0, lost * 10 - 3);
         }
         if (to.y <= this.floor) {
             to = new Vec3(to.x, this.floor, to.z);
@@ -106,17 +121,17 @@ final class SwarmSky implements SwarmBot.Body {
     }
 
     /**
-     * On the way there in small steps, the hitbox as it is
+     * To the end of a way along one axis, or null when there is something in between
      */
-    private boolean hits(final Vec3 from, final Vec3 to) {
-        final Vec3 way = to.subtract(from);
+    private Vec3 slide(final Vec3 from, final Vec3 way) {
         final int steps = (int) Math.ceil(way.length() / 0.25);
         for (int i = 1; i <= steps; i++) {
-            if (this.inGround(from.add(way.scale((double) i / steps)), 0)) {
-                return true;
+            final Vec3 at = from.add(way.scale((double) i / steps));
+            if (at.x + 0.3 > this.wall || at.y + 0.6 > this.roof || this.inGround(at, 0)) {
+                return null;
             }
         }
-        return false;
+        return from.add(way);
     }
 
     private boolean inGround(final Vec3 feet, final double clearance) {
@@ -132,7 +147,13 @@ final class SwarmSky implements SwarmBot.Body {
     }
 
     @Override
-    public boolean touches(final Vec3 feet) {
+    public boolean touches(final Vec3 feet, final Vec3 way) {
+        final int steps = (int) Math.ceil(way.length() / 0.25);
+        for (int i = 1; i <= steps; i++) {
+            if (this.touches(feet.add(way.scale((double) i / steps)), Vec3.ZERO)) {
+                return true;
+            }
+        }
         return feet.y < this.floor + 0.3 || feet.y + 0.9 > this.roof || feet.x + 0.6 > this.wall || this.inGround(feet, 0.3);
     }
 

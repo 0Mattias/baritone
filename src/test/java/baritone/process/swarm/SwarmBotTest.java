@@ -228,6 +228,12 @@ public class SwarmBotTest {
         assertFalse(this.bot.tick(this.sky, 0).jump);
         assertFalse(this.bot.busy());
         assertEquals("no elytra on", this.lines("cannot").get(0).get("why").getAsString());
+        // the game never uses up the last point of an elytra, and won't glide on it. it used to jump up and down for good
+        this.sky.elytra = 1;
+        this.bot.hear(order(2, 1000, fly(0, 80, 0, 0)), 0);
+        assertFalse(this.bot.tick(this.sky, 0).jump);
+        assertFalse(this.bot.busy());
+        assertEquals("elytra worn out", this.lines("cannot").get(0).get("why").getAsString());
     }
 
     @Test

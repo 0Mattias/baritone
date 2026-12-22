@@ -29,9 +29,29 @@ public final class SwarmAir {
     @FunctionalInterface
     public interface Blocks {
         /**
-         * Whether a player gliding with its feet at this position touches a block, or nearly does
+         * Whether a player gliding with its feet at this position touches a block, or nearly does, anywhere on this way.
+         * The way is along one axis
          */
-        boolean touches(Vec3 feet);
+        boolean touches(Vec3 feet, Vec3 way);
+
+        default boolean touches(final Vec3 feet) {
+            return this.touches(feet, Vec3.ZERO);
+        }
+
+        /**
+         * The same for the movement of one tick. The game doesn't move a player straight there, but up or down first, then
+         * along the longer of x and z, then along the other. At firework speed that corner is up to a block off the straight
+         * line, further than the clearance
+         */
+        default boolean touchesMoving(final Vec3 feet, final Vec3 move) {
+            final Vec3 x = new Vec3(move.x, 0, 0);
+            final Vec3 z = new Vec3(0, 0, move.z);
+            final boolean zFirst = Math.abs(move.x) < Math.abs(move.z);
+            final Vec3 level = feet.add(0, move.y, 0);
+            return this.touches(feet, new Vec3(0, move.y, 0))
+                    || this.touches(level, zFirst ? z : x)
+                    || this.touches(level.add(zFirst ? z : x), zFirst ? x : z);
+        }
     }
 
     static final int LOOKAHEAD_TICKS = 10;
@@ -39,8 +59,6 @@ public final class SwarmAir {
     private static final double RING_STEP = Math.toRadians(10);
     private static final int RINGS = 17;
     private static final int RING_DIRECTIONS = 12;
-    // no further apart than the hitbox is wide, or a thin wall fits in between
-    private static final double CHECK_DISTANCE = 0.6;
 
     private SwarmAir() {}
 
@@ -80,18 +98,19 @@ public final class SwarmAir {
      * the ticks that it does count for nothing, so that the quickest way off is the best.
      */
     static int clearTicks(final Vec3 from, final Vec3 motion, final Vec3 look, final boolean boosted, final Blocks blocks) {
-        final boolean stuck = blocks.touches(from);
+        return clearTicks(from, motion, look, boosted, blocks, blocks.touches(from), -1);
+    }
+
+    /**
+     * @param longest stops looking when it can't be more than this any more. there are up to 204 directions to look in
+     */
+    private static int clearTicks(final Vec3 from, final Vec3 motion, final Vec3 look, final boolean boosted, final Blocks blocks, final boolean stuck, final int longest) {
         int clear = 0;
         Vec3 pos = from;
         Vec3 move = motion;
-        for (int tick = 0; tick < LOOKAHEAD_TICKS; tick++) {
+        for (int tick = 0; tick < LOOKAHEAD_TICKS && clear + LOOKAHEAD_TICKS - tick > longest; tick++) {
             move = glide(move, look, boosted);
-            final int checks = Math.max(1, (int) Math.ceil(move.length() / CHECK_DISTANCE));
-            boolean touches = false;
-            for (int i = 1; i <= checks && !touches; i++) {
-                touches = blocks.touches(pos.add(move.scale((double) i / checks)));
-            }
-            if (!touches) {
+            if (!blocks.touchesMoving(pos, move)) {
                 clear++;
             } else if (!stuck) {
                 return clear;
@@ -106,7 +125,8 @@ public final class SwarmAir {
      */
     public static Vec3 avoid(final Vec3 from, final Vec3 motion, final Vec3 wanted, final boolean boosted, final Blocks blocks) {
         Vec3 best = wanted;
-        int longest = clearTicks(from, motion, wanted, boosted, blocks);
+        final boolean stuck = blocks.touches(from);
+        int longest = clearTicks(from, motion, wanted, boosted, blocks, stuck, -1);
         if (longest == LOOKAHEAD_TICKS) {
             return wanted;
         }
@@ -120,7 +140,7 @@ public final class SwarmAir {
                 final Vec3 look = wanted.scale(Math.cos(off))
                         .add(side.scale(Math.sin(off) * Math.cos(around)))
                         .add(up.scale(Math.sin(off) * Math.sin(around)));
-                final int ticks = clearTicks(from, motion, look, boosted, blocks);
+                final int ticks = clearTicks(from, motion, look, boosted, blocks, stuck, longest);
                 if (ticks > longest) {
                     longest = ticks;
                     best = look;

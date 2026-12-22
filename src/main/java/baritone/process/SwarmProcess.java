@@ -24,6 +24,7 @@ import baritone.api.event.events.type.EventState;
 import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
@@ -101,7 +102,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.hit(move.hit);
         }
         if (move.firework) {
-            this.useFirework();
+            this.useFirework(move.look);
         }
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
     }
@@ -125,7 +126,12 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         this.connect();
         if (this.link == null || !this.link.isOpen()) {
             // the last order still counts until it runs out, and then the bot lands
-            return this.bot == null ? null : this.bot.tick(this, ctx.world().getGameTime());
+            if (this.bot == null) {
+                return null;
+            }
+            final SwarmBot.Move move = this.bot.tick(this, ctx.world().getGameTime());
+            this.bot.lines(); // for nobody. kept, they'd pile up until the planner is back
+            return move;
         }
         final long now = ctx.world().getGameTime();
         if (!this.greeted) {
@@ -235,13 +241,34 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         }
     }
 
-    private void useFirework() {
+    /**
+     * Facing the way this flies: the packet says where the player looks, and the server pushes its copy of the player that
+     * way until the next movement packet. With elytraFreeLook that would be where the camera points.
+     */
+    private void useFirework(final Vec3 look) {
         // from the off hand if they're there, so that the main hand is free for something to hit with
+        final InteractionHand hand;
         if (ElytraBehavior.isFireworks(ctx.player().getOffhandItem())) {
-            ctx.playerController().processRightClick(ctx.player(), ctx.world(), InteractionHand.OFF_HAND);
+            hand = InteractionHand.OFF_HAND;
         } else if (baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isFireworks)
                 && ElytraBehavior.isFireworks(ctx.player().getMainHandItem())) { // it may still be on its way to the hotbar
-            ctx.playerController().processRightClick(ctx.player(), ctx.world(), InteractionHand.MAIN_HAND);
+            hand = InteractionHand.MAIN_HAND;
+        } else {
+            return;
+        }
+        final float yaw = ctx.player().getYRot();
+        final float pitch = ctx.player().getXRot();
+        if (look != null) {
+            final Vec3 from = ctx.player().position();
+            final Rotation flight = baritone.getLookBehavior().getAimProcessor().peekRotation(RotationUtils.calcRotationFromVec3d(from, from.add(look), ctx.playerRotations()));
+            ctx.player().setYRot(flight.getYaw());
+            ctx.player().setXRot(flight.getPitch());
+        }
+        try {
+            ctx.playerController().processRightClick(ctx.player(), ctx.world(), hand);
+        } finally {
+            ctx.player().setYRot(yaw);
+            ctx.player().setXRot(pitch);
         }
     }
 
@@ -319,9 +346,10 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     @Override
-    public boolean touches(final Vec3 feet) {
+    public boolean touches(final Vec3 feet, final Vec3 way) {
         final double side = GLIDING_WIDTH / 2 + CLEARANCE;
-        final AABB box = new AABB(feet.x - side, feet.y - CLEARANCE, feet.z - side, feet.x + side, feet.y + GLIDING_HEIGHT + CLEARANCE, feet.z + side);
+        final AABB box = new AABB(feet.x - side, feet.y - CLEARANCE, feet.z - side, feet.x + side, feet.y + GLIDING_HEIGHT + CLEARANCE, feet.z + side)
+                .expandTowards(way.x, way.y, way.z);
         return !ctx.world().noCollision(ctx.player(), box) || ctx.world().containsAnyLiquid(box);
     }
 }

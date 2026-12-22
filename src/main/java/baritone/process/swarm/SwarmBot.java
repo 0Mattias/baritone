@@ -69,7 +69,7 @@ public final class SwarmBot {
         int fireworks();
 
         /**
-         * Durability left on the elytra that is worn, 0 without one
+         * Durability left on the elytra that is worn, 0 without one and 1 on one that is worn out
          */
         int elytra();
 
@@ -281,8 +281,9 @@ public final class SwarmBot {
 
     private void fly(final Body body, final long now, final Move move) {
         if (!body.gliding()) {
-            if (body.elytra() == 0 || body.fireworks() == 0) {
-                this.cannot(this.order.n, body.elytra() == 0 ? "no elytra on" : "no fireworks", now);
+            // one that is worn out keeps its last point of durability, and doesn't glide
+            if (body.elytra() <= 1 || body.fireworks() == 0) {
+                this.cannot(this.order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", now);
                 this.order = null;
                 move.done = true;
                 return;
@@ -345,7 +346,7 @@ public final class SwarmBot {
         final double x = this.landingHeading.x;
         final double z = this.landingHeading.z;
         // walls count, the ground doesn't: that is where this is going
-        final SwarmAir.Blocks walls = feet -> body.touches(new Vec3(feet.x, Math.max(feet.y, pos.y + 0.5), feet.z));
+        final SwarmAir.Blocks walls = (feet, way) -> body.touches(new Vec3(feet.x, Math.max(feet.y, pos.y + 0.5), feet.z), new Vec3(way.x, 0, way.z));
         if (height > FLARE_HEIGHT) {
             this.landingHeading = new Vec3(x * Math.cos(LANDING_TURN) - z * Math.sin(LANDING_TURN), 0, x * Math.sin(LANDING_TURN) + z * Math.cos(LANDING_TURN));
             move.look = SwarmAir.avoid(pos, body.motion(), SwarmPilot.unit(this.landingHeading.add(0, -0.35, 0)), body.boosted(), walls);
