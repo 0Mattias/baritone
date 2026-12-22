@@ -118,6 +118,46 @@ public class SwarmBotTest {
     }
 
     @Test
+    public void savesUpNoDeadlyFallAlongASlope() {
+        // close along the side of a mountain, all the way down. one light touch hurts for as far as it has fallen
+        final SwarmSky mountain = new SwarmSky(FLOOR, 400, new Vec3(0, 312, 0));
+        mountain.ground = (x, z) -> 300 - x * 3 / 5;
+        mountain.gliding = true;
+        mountain.motion = new Vec3(1.2, -1.2, 0);
+        this.bot.hear(order(1, 10_000, fly(380, 50, 0, 0)), 0);
+        double worst = 0;
+        for (long t = 0; mountain.pos.y > 70; t++) {
+            assertTrue("still at " + mountain.pos, t < 600);
+            mountain.move(this.bot.tick(mountain, t));
+            if (mountain.pos.y - mountain.ground.applyAsInt((int) mountain.pos.x, 0) < 6) {
+                worst = Math.max(worst, mountain.fallen);
+            }
+        }
+        assertTrue("falls " + worst, worst < 15);
+        assertEquals(20, mountain.health, 0);
+    }
+
+    @Test
+    public void theMadeUpSkyCountsAFallAsTheGameDoes() {
+        final double[] health = new double[2];
+        for (int i = 0; i < 2; i++) {
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, 60, 0));
+            sky.gliding = true;
+            sky.motion = new Vec3(1.2, -1.2, 0);
+            final SwarmBot.Move down = new SwarmBot.Move();
+            while (!sky.landed) {
+                sky.burning = 2;
+                // level for a moment on the way, or not
+                down.look = i == 0 || Math.abs(sky.pos.y - 40) > 2 ? SwarmPilot.unit(new Vec3(1, -1, 0)) : new Vec3(1, 0, 0);
+                sky.move(down);
+            }
+            health[i] = sky.health;
+        }
+        assertTrue("in one go " + health[0], health[0] <= 0);
+        assertTrue("in two " + health[1], health[1] > 10);
+    }
+
+    @Test
     public void landsWhenToldAndWhenThePlannerGoesQuiet() {
         for (final boolean told : new boolean[]{true, false}) {
             final SwarmBotTest other = new SwarmBotTest();

@@ -53,6 +53,12 @@ final class SwarmSky implements SwarmBot.Body {
     boolean landed;
     int crashes;
     float health = 20;
+    /**
+     * How far this has fallen, as the game counts it: a glide that sinks slower than half a block a tick starts it over, and
+     * anything faster adds up until the feet touch something
+     */
+    double fallen;
+    int falls;
     List<SwarmBot.Other> others = new ArrayList<>();
 
     SwarmSky(final double floor, final double roof, final Vec3 pos) {
@@ -78,6 +84,9 @@ final class SwarmSky implements SwarmBot.Body {
             this.burning = 25;
         }
         if (this.gliding) {
+            if (this.motion.y > -0.5 && this.fallen > 1) {
+                this.fallen = 1;
+            }
             this.motion = SwarmAir.glide(this.motion, this.look, this.burning > 0);
         } else {
             this.motion = new Vec3(this.motion.x * 0.91, (this.motion.y - GRAVITY) * 0.98, this.motion.z * 0.91);
@@ -85,9 +94,19 @@ final class SwarmSky implements SwarmBot.Body {
         this.burning = Math.max(0, this.burning - 1);
         // as the game does it: up or down first, then along the longer of x and z, then along the other
         final Vec3 before = this.motion;
-        final Vec3 fallen = this.slide(this.pos, new Vec3(0, before.y, 0));
-        this.landed = fallen == null && before.y < 0;
-        Vec3 to = fallen == null ? this.pos : fallen;
+        final Vec3 lower = this.slide(this.pos, new Vec3(0, before.y, 0));
+        this.landed = lower == null && before.y < 0 || this.pos.y + before.y <= this.floor;
+        if (this.landed) {
+            final int damage = (int) Math.ceil(this.fallen - 3);
+            if (damage > 0) {
+                this.falls++;
+                this.health -= damage;
+            }
+            this.fallen = 0;
+        } else {
+            this.fallen = Math.max(0, this.fallen - Math.min(0, before.y));
+        }
+        Vec3 to = lower == null ? this.pos : lower;
         final boolean zFirst = Math.abs(before.x) < Math.abs(before.z);
         double x = before.x;
         double z = before.z;
@@ -102,7 +121,7 @@ final class SwarmSky implements SwarmBot.Body {
                 x = 0;
             }
         }
-        this.motion = new Vec3(x, fallen == null ? 0 : before.y, z);
+        this.motion = new Vec3(x, lower == null ? 0 : before.y, z);
         if (this.landed) {
             this.gliding = false;
             this.motion = this.motion.scale(0.5);

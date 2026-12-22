@@ -132,6 +132,16 @@ public final class SwarmBot {
     private static final double GROUND_SEARCH = 48;
     private static final double LANDING_TURN = Math.toRadians(2);
 
+    // the game counts how far a glide has fallen while it sinks faster than half a block a tick, and the first touch with the
+    // ground hurts for all of it, however lightly. one tick slower than that and the count starts over. the server has its own
+    // idea of how fast this is, so be clearly slower, and for two ticks
+    private static final double SINK = 0.4;
+    private static final int LEVEL_TICKS = 2;
+    // from this much on it levels off for a moment, when there is ground this far below or below where it will be soon. until
+    // then a fall costs five points of health, of twenty
+    private static final double FALL_BLOCKS = 8;
+    private static final double FALL_SEARCH = 16;
+
     private final String name;
     private final int sightDelay;
     private final Map<String, SwarmSight> sights = new HashMap<>();
@@ -139,6 +149,8 @@ public final class SwarmBot {
     private SwarmOrder order;
     private long newest;
     private Vec3 landingHeading;
+    private double fallen;
+    private int level;
     private long nextFirework = Long.MIN_VALUE;
     private long nextHit = Long.MIN_VALUE;
 
@@ -252,6 +264,7 @@ public final class SwarmBot {
      */
     public Move tick(final Body body, final long now) {
         this.look(body, now);
+        this.fall(body);
         if (Math.floorMod(now, REPORT_TICKS) == 0) {
             this.report(body, now);
         }
@@ -296,7 +309,7 @@ public final class SwarmBot {
             return;
         }
         final SwarmSight sight = this.order.kind == SwarmOrder.Kind.MEET ? this.sights.get(this.order.other) : null;
-        final Vec3 wanted = SwarmPilot.steer(body.position(), this.order, sight == null ? null : sight.fix(), now);
+        final Vec3 steered = SwarmPilot.steer(body.position(), this.order, sight == null ? null : sight.fix(), now);
         final boolean waiting = this.order.kind == SwarmOrder.Kind.FLY && this.order.told.vel.length() < 0.3;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
@@ -304,6 +317,7 @@ public final class SwarmBot {
         move.firework = canFire && this.order.kind != SwarmOrder.Kind.GLIDE && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
                 || this.order.told.at.y > pos.y + CLIMB_BLOCKS);
+        final Vec3 wanted = this.fallen > FALL_BLOCKS && this.nearGround(body) ? SwarmAir.level(motion, steered, body.boosted() || move.firework, SINK) : steered;
         move.look = SwarmAir.avoid(pos, motion, wanted, body.boosted() || move.firework, body);
         if (canFire && !move.firework) {
             // too slow or too low to glide clear of everything, a firework may still do it
@@ -328,6 +342,25 @@ public final class SwarmBot {
                 }
             }
         }
+    }
+
+    /**
+     * Counts the fall the way the game does, a little more strictly
+     */
+    private void fall(final Body body) {
+        final double sink = -body.motion().y;
+        this.level = sink < SINK ? this.level + 1 : 0;
+        if (this.level >= LEVEL_TICKS || body.onGround()) {
+            this.fallen = 0;
+        } else if (sink > 0) {
+            this.fallen += sink;
+        }
+    }
+
+    private boolean nearGround(final Body body) {
+        final Vec3 down = new Vec3(0, -FALL_SEARCH, 0);
+        final Vec3 ahead = new Vec3(body.motion().x, 0, body.motion().z).scale(SwarmAir.LOOKAHEAD_TICKS);
+        return body.touches(body.position(), down) || body.touches(body.position().add(ahead), down);
     }
 
     private void land(final Body body, final Move move) {

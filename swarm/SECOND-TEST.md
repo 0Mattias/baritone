@@ -70,10 +70,30 @@ land sees no walls. For the camp, fly the route once by hand or with one more fl
 hits and no deaths. From a camp 19 of 20, with 3 wall hits, and 3 bots died, so that part isn't passed. All three dived at the runner down
 the same slope and hit the ground.
 
-**What the simulation says.** The game moves a player up or down first, then along the longer of x and z, then along the other. Bots used
-to look along the straight line, and clipped the edges of cliffs that they thought they had cleared. With that mended, players over
-made-up mountains got hurt 4 times in 285 flights instead of 92. Those mountains were smooth heights without overhangs, trees or caves,
-and nobody ever died there, so that simulation is too kind: it doesn't show what killed the three bots.
+**What killed them.** While a glide sinks faster than half a block a tick, the game adds up how far it has fallen, and the first touch with
+the ground hurts for all of it, however lightly. A dive of 25 blocks is enough to die. The bots brushed the slope because they looked
+ahead along a straight line, and the game doesn't move a player that way: it goes up or down first, then along the longer of x and z,
+then along the other. The made-up sky didn't count falls, so nobody could die there. It does now, and the bots that were flown die in it
+the same way: at full health, 50 to 70 blocks from the runner, on a slope that they thought was clear.
+
+**What changed.** Bots look along the way the game moves them, and level off for a moment when they have fallen more than 8 blocks and the
+ground is near, which starts the count again. Close along the side of a made-up mountain, a bot had fallen 210 blocks by the game's
+count before, and never more than 10 now.
+
+**What the simulation says.** From the camp over 8 made-up mountains with rough ground and trees, and then in place and from the camp over
+24 of them:
+
+| | Flights | Touched | Hurt | Damage in all | Died |
+| --- | --- | --- | --- | --- | --- |
+| As flown, 8 mountains, not all of its flights finished | 62 | 52 | 142 times | 1,675 | 16 |
+| Looking along the game's way, the same 8 | 96 | 96 | 4 times | 29 | 0 |
+| And levelling off, the same 8 | 96 | 96 | 10 times | 42 | 0 |
+| Looking along the game's way, 24 mountains | 480 | 480 | 23 times | 139 | 0 |
+| And levelling off, 24 mountains | 480 | 480 | 38 times | 152 | 0 |
+
+So the look does nearly all of it. In about 1,000 other flights it still left 2 dead by a fall, and levelling off none in about 700, which is
+too few to tell apart by counting. The deaths as flown are more than in the game, because these mountains are steeper. They have no
+overhangs or caves, and land is always loaded.
 
 ## Stages C to F, runners that are harder to foresee
 
@@ -104,7 +124,7 @@ At the end `swarm-run` prints how many flights ended in a touch for each kind.
 
 ## What to look at
 
-- **Did somebody die or get hurt, and where?** The planner doesn't know the ground. Each bot avoids it by itself, looking half a second ahead.
+- **Did somebody die or get hurt, and where?** A fall and a wall look different in the file: a fall ends on the ground, a wall doesn't. The planner doesn't know the ground. Each bot avoids it by itself, looking half a second ahead.
 - **Did the runner use the valleys?** Its floor is just over them, so it can dive behind a ridge. Bots that lose sight of it for two
   seconds give up.
 - **Does a bot's window stutter near walls?** Boxed in, it looks in up to 204 directions a tick. It asks the game less often than

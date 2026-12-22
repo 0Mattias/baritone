@@ -94,6 +94,20 @@ public final class SwarmAir {
     }
 
     /**
+     * The look nearest to the wanted one, and never below it, that sinks slower than this on the next tick. The steepest
+     * climb that is tried comes back when none does
+     */
+    static Vec3 level(final Vec3 motion, final Vec3 wanted, final boolean boosted, final double sink) {
+        final boolean down = Math.abs(wanted.y) > 0.99;
+        final Vec3 way = SwarmPilot.unit(down ? new Vec3(motion.x, 0, motion.z) : new Vec3(wanted.x, 0, wanted.z));
+        Vec3 look = wanted;
+        for (double y = Math.max(wanted.y, -0.9); y < 0.7 && glide(motion, look, boosted).y < -sink; y += 0.05) {
+            look = SwarmPilot.unit(new Vec3(way.x * Math.sqrt(1 - y * y), y, way.z * Math.sqrt(1 - y * y)));
+        }
+        return look;
+    }
+
+    /**
      * For how many of the next ticks a flight that holds this look touches nothing. When it's touching something already,
      * the ticks that it does count for nothing, so that the quickest way off is the best.
      */
