@@ -35,13 +35,19 @@ import java.awt.*;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -56,15 +62,24 @@ public class SettingsUtil {
     public static final String SETTINGS_DEFAULT_NAME = "settings.txt";
     private static final Pattern SETTING_PATTERN = Pattern.compile("^(?<setting>[^ ]+) +(?<value>.+)"); // key and value split by the first space
 
+    /**
+     * Lines of the settings file we couldn't make sense of (a block of a mod that's gone, a setting of another version),
+     * by the lowercase name of the setting. They're written back when saving, until the setting is set or reset
+     */
+    private static final Map<String, String> unreadable = new LinkedHashMap<>();
 
     private static boolean isComment(String line) {
         return line.startsWith("#") || line.startsWith("//");
     }
 
     private static void forEachLine(Path file, Consumer<String> consumer) throws IOException {
-        try (BufferedReader scan = Files.newBufferedReader(file)) {
+        // Files.newBufferedReader gives up on the whole file over a single byte that isn't utf-8
+        try (BufferedReader scan = new BufferedReader(new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8))) {
             String line;
             while ((line = scan.readLine()) != null) {
+                if (line.startsWith("\uFEFF")) {
+                    line = line.substring(1); // some editors put a byte order mark at the start
+                }
                 if (line.isEmpty() || isComment(line)) {
                     continue;
                 }
@@ -73,7 +88,8 @@ public class SettingsUtil {
         }
     }
 
-    public static void readAndApply(Settings settings, String settingsName) {
+    public static synchronized void readAndApply(Settings settings, String settingsName) {
+        unreadable.clear();
         try {
             forEachLine(settingsByName(settingsName), line -> {
                 Matcher matcher = SETTING_PATTERN.matcher(line);
@@ -82,7 +98,7 @@ public class SettingsUtil {
                     return;
                 }
 
-                String settingName = matcher.group("setting").toLowerCase();
+                String settingName = matcher.group("setting").toLowerCase(Locale.ROOT);
                 String settingValue = matcher.group("value");
                 // TODO remove soonish
                 if ("allowjumpat256".equals(settingName)) {
@@ -92,6 +108,7 @@ public class SettingsUtil {
                     parseAndApply(settings, settingName, settingValue);
                 } catch (Exception ex) {
                     Helper.HELPER.logDirect("Unable to parse line " + line);
+                    unreadable.put(settingName, line);
                     ex.printStackTrace();
                 }
             });
@@ -104,14 +121,56 @@ public class SettingsUtil {
     }
 
     public static synchronized void save(Settings settings) {
-        try (BufferedWriter out = Files.newBufferedWriter(settingsByName(SETTINGS_DEFAULT_NAME))) {
-            for (Settings.Setting setting : modifiedSettings(settings)) {
-                out.write(settingToString(setting) + "\n");
+        try {
+            Path file = settingsByName(SETTINGS_DEFAULT_NAME);
+            if (Files.isSymbolicLink(file)) {
+                file = file.toRealPath(); // or we'd replace the link and leave the file it points to as it was
+            }
+            // write it next to the old one first. writing over the old one leaves nothing if it goes wrong halfway
+            Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+            try (BufferedWriter out = Files.newBufferedWriter(temp)) {
+                for (Settings.Setting setting : modifiedSettings(settings)) {
+                    forgetUnreadable(setting.getName());
+                    out.write(settingToString(setting) + "\n");
+                }
+                for (String line : unreadable.values()) {
+                    out.write(line + "\n");
+                }
+            }
+            try {
+                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception ex) {
             Helper.HELPER.logDirect("Exception thrown while saving Baritone settings!");
             ex.printStackTrace();
         }
+    }
+
+    /**
+     * Stop keeping the line of the settings file that couldn't be read for this setting, if there was one
+     *
+     * @param settingName The name of the setting, which doesn't have to exist
+     * @return Whether there was one
+     */
+    public static synchronized boolean forgetUnreadable(String settingName) {
+        return unreadable.remove(settingName.toLowerCase(Locale.ROOT)) != null;
+    }
+
+    /**
+     * The same for all of them
+     */
+    public static synchronized void forgetAllUnreadable() {
+        unreadable.clear();
+    }
+
+    /**
+     * @param name The name of a file in the baritone directory
+     * @return Whether there is such a settings file to load
+     */
+    public static boolean settingsFileExists(String name) {
+        return Files.isRegularFile(settingsByName(name));
     }
 
     private static Path settingsByName(String name) {
@@ -209,6 +268,19 @@ public class SettingsUtil {
             throw new IllegalStateException(ioMethod + " parser returned incorrect type, expected " + intendedType + " got " + parsed + " which is " + parsed.getClass());
         }
         setting.value = parsed;
+        forgetUnreadable(settingName);
+    }
+
+    private static Boolean parseBoolean(String str) {
+        switch (str.trim().toLowerCase(Locale.ROOT)) {
+            case "true":
+                return true;
+            case "false":
+                return false;
+            default:
+                // Boolean.parseBoolean says false to anything that isn't true
+                throw new IllegalArgumentException("Neither true nor false: " + str);
+        }
     }
 
     private interface ISettingParser<T> {
@@ -223,7 +295,7 @@ public class SettingsUtil {
     private enum Parser implements ISettingParser {
 
         DOUBLE(Double.class, Double::parseDouble),
-        BOOLEAN(Boolean.class, Boolean::parseBoolean),
+        BOOLEAN(Boolean.class, SettingsUtil::parseBoolean),
         INTEGER(Integer.class, Integer::parseInt),
         FLOAT(Float.class, Float::parseFloat),
         LONG(Long.class, Long::parseLong),
