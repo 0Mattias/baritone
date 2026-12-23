@@ -157,7 +157,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     logDebug("All done. At " + goal);
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
-                    if (Baritone.settings().disconnectOnArrival.value) {
+                    if (goal != null && Baritone.settings().disconnectOnArrival.value) { // without a goal we were told to stop, and didn't arrive
                         ctx.world().disconnect();
                     }
                     return;
