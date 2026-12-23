@@ -1026,7 +1026,8 @@ public final class Settings {
     public final Setting<Boolean> replantNetherWart = new Setting<>(false);
 
     /**
-     * Farming will scan for at most this many blocks.
+     * Farming will keep at most this many blocks in mind at a time. A scan puts what can be harvested or planted right
+     * now first, from the nearest chunks out, so what doesn't fit is farmed later.
      */
     public final Setting<Integer> farmMaxScanSize = new Setting<>(256);
 

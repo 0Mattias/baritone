@@ -19,6 +19,7 @@ package baritone.process;
 
 import baritone.Baritone;
 import baritone.api.BaritoneAPI;
+import baritone.api.cache.IWorldScanner;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalGetToBlock;
@@ -27,19 +28,23 @@ import baritone.api.process.IFarmProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.RayTraceUtils;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
+import baritone.cache.FasterWorldScanner;
 import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.BambooStalkBlock;
@@ -60,6 +65,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 
 public final class FarmProcess extends BaritoneProcessHelper implements IFarmProcess {
@@ -67,6 +73,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     private boolean active;
 
     private List<BlockPos> locations;
+    private CompletableFuture<List<BlockPos>> scan; // the one that is still running, if any
     private int tickCount;
 
     private int range;
@@ -119,6 +126,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         this.range = range;
         active = true;
         locations = null;
+        scan = null; // that one was for the previous range
     }
 
     private enum Harvest {
@@ -200,22 +208,97 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         return !stack.isEmpty() && stack.getItem().equals(Items.COCOA_BEANS);
     }
 
+    private boolean inRange(BlockPos pos) {
+        return range == 0 || pos.distSqr(center) <= range * range;
+    }
+
+    /**
+     * Finds up to farmMaxScanSize blocks to farm. What can be harvested or planted right now goes first, because most of a
+     * field is unripe crops and the farmland under them, and one chunk of those is enough to use up the limit
+     */
+    private List<BlockPos> scan(Level world, List<Block> blocks, BetterBlockPos feet, boolean hasPlantable, boolean hasNetherWart) {
+        IWorldScanner scanner = BaritoneAPI.getProvider().getWorldScanner();
+        BlockOptionalMetaLookup filter = new BlockOptionalMetaLookup(blocks);
+        int max = Baritone.settings().farmMaxScanSize.value < 0 ? Integer.MAX_VALUE : Baritone.settings().farmMaxScanSize.value;
+        List<BlockPos> workable = new ArrayList<>();
+        // where there can be something to do before the next scan, once the crop on it is harvested or we have seeds
+        List<BlockPos> soon = new ArrayList<>();
+        List<BlockPos> rest = new ArrayList<>();
+        boolean foundImmatureCrop = false;
+        for (ChunkPos chunk : FasterWorldScanner.getChunkRange(feet.x >> 4, feet.z >> 4, 10)) {
+            BlockPos closest = new BlockPos(Mth.clamp(center.getX(), chunk.getMinBlockX(), chunk.getMaxBlockX()), center.getY(), Mth.clamp(center.getZ(), chunk.getMinBlockZ(), chunk.getMaxBlockZ()));
+            if (!inRange(closest)) {
+                continue; // then nothing in this chunk is
+            }
+            for (BlockPos pos : scanner.scanChunk(ctx, filter, chunk, Integer.MAX_VALUE, 10)) {
+                if (!inRange(pos)) {
+                    continue;
+                }
+                BlockState state = world.getBlockState(pos);
+                if (state.getBlock() == Blocks.FARMLAND || state.getBlock() == Blocks.SOUL_SAND) {
+                    BlockState above = world.getBlockState(pos.above());
+                    if (above.getBlock() instanceof AirBlock) {
+                        boolean canPlant = state.getBlock() == Blocks.FARMLAND ? hasPlantable : hasNetherWart;
+                        (canPlant ? workable : soon).add(pos);
+                    } else if (readyForHarvest(world, pos.above(), above)) {
+                        soon.add(pos);
+                    } else if (rest.size() < max) {
+                        rest.add(pos);
+                    }
+                } else if (readyForHarvest(world, pos, state)) {
+                    workable.add(pos);
+                } else if (!foundImmatureCrop && state.getBlock() != Blocks.JUNGLE_LOG && filter.has(state)) {
+                    // farmWaitForGrowth has to know that there is one, however much else there is
+                    foundImmatureCrop = true;
+                    soon.add(0, pos);
+                } else if (rest.size() < max) {
+                    rest.add(pos);
+                }
+            }
+            if (workable.size() >= max) {
+                break;
+            }
+            // don't look for what can't get into the list anymore. a jungle can have hundreds of thousands of logs
+            if (rest.size() >= max && blocks.removeIf(block -> block == Blocks.JUNGLE_LOG || (soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart)))) {
+                filter = new BlockOptionalMetaLookup(blocks);
+            }
+        }
+        workable.addAll(soon);
+        workable.addAll(rest);
+        return workable.size() > max ? new ArrayList<>(workable.subList(0, max)) : workable;
+    }
+
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-        if (Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0) {
-            ArrayList<Block> scan = new ArrayList<>();
+        if (scan != null && scan.isDone()) {
+            List<BlockPos> found = scan.join();
+            if (found != null) {
+                locations = found;
+            }
+            scan = null;
+        }
+        // a scan can take longer than the interval, so don't start another one on top of it
+        if (Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0 && scan == null) {
+            ArrayList<Block> blocks = new ArrayList<>();
             for (Harvest harvest : Harvest.values()) {
-                scan.add(harvest.block);
+                blocks.add(harvest.block);
             }
             if (Baritone.settings().replantCrops.value) {
-                scan.add(Blocks.FARMLAND);
-                scan.add(Blocks.JUNGLE_LOG);
+                blocks.add(Blocks.FARMLAND);
+                blocks.add(Blocks.JUNGLE_LOG);
                 if (Baritone.settings().replantNetherWart.value) {
-                    scan.add(Blocks.SOUL_SAND);
+                    blocks.add(Blocks.SOUL_SAND);
                 }
             }
 
-            Baritone.getExecutor().execute(() -> locations = BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(ctx, scan, Baritone.settings().farmMaxScanSize.value, 10, 10));
+            Level world = ctx.world();
+            BetterBlockPos feet = ctx.playerFeet();
+            boolean hasPlantable = baritone.getInventoryBehavior().throwaway(false, this::isPlantable);
+            boolean hasNetherWart = baritone.getInventoryBehavior().throwaway(false, this::isNetherWart);
+            scan = CompletableFuture.supplyAsync(() -> scan(world, blocks, feet, hasPlantable, hasNetherWart), Baritone.getExecutor()).exceptionally(e -> {
+                e.printStackTrace();
+                return null; // keep what the previous scan found
+            });
         }
         if (locations == null) {
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
@@ -228,7 +311,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         boolean hasImmatureCrop = false;
         for (BlockPos pos : locations) {
             //check if the target block is out of range.
-            if (range != 0 && pos.distSqr(center) > range * range) {
+            if (!inRange(pos)) {
                 continue;
             }
 
