@@ -52,13 +52,17 @@ pub fn steer(me: Vec3, act: &Act, eye: Option<Fix>, now: i64) -> Option<Vec3> {
 /// just out of reach. Alongside it keeps coming closer until it can hit.
 pub const TURN_IN: f64 = 3.;
 
+/// Close in, how many ticks a bot aims ahead of where it sees the flyer: half as many as that place is old, within these two.
+/// Over a network places are older, and with too little lead a bot ends up behind the flyer, just out of reach.
+pub const LEAD: (f64, f64) = (0.5, 1.4);
+
 /// Straight to the place where the flyer can be met. When there is none, alongside it and not behind it, so that the net
 /// stays whole and the flyer has to turn into somebody. `turn_in` is the distance at which that ends.
 pub fn cut_off(me: Vec3, flyer: Fix, now: i64, turn_in: f64) -> Vec3 {
     let seen = sub(flyer.at, me);
     let near = len(seen);
     // Close in, aim at where it is seen: that is where a hit is judged. A little ahead of that, to stay there afterwards.
-    let d = if near > 12. { sub(flyer.on(now), me) } else { add(seen, mul(flyer.vel, 0.5)) };
+    let d = if near > 12. { sub(flyer.on(now), me) } else { add(seen, mul(flyer.vel, ((now - flyer.t) as f64 * 0.5).max(LEAD.0).min(LEAD.1))) };
     match meeting(d, flyer.vel, CRUISE) {
         Some(t) if t < 400. => unit(add(d, mul(flyer.vel, t))),
         // Come in faster while there is room, or a flyer that turns finds a gap that is still open.

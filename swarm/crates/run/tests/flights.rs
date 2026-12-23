@@ -27,13 +27,14 @@ impl Body {
 }
 
 /// `quiet`: who says nothing, and from when to when. `hurt`: the same for who has 3 points of health left.
-struct World { quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
+/// `cave`: who gets shut in when a flight ends, until somebody brings it back.
+struct World { cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
 impl World {
     fn new(set: Setup, seed: u64) -> World {
         let names = std::iter::once(set.runner.clone()).chain((0..set.bots).map(|i| format!("bot{i}")));
         let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
         let (floor, roof) = (set.floor, set.roof);
-        let mut w = World { quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
+        let mut w = World { cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
         for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
         w
     }
@@ -47,11 +48,11 @@ impl World {
         if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, _)| !now(self.quiet, *i)) {
             // What it saw comes first, as in Baritone.
             for o in self.all.iter().filter(|o| o.name != b.name) { self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says, other: o.name.clone(), p: o.was(AGE), gliding: true }).line()).unwrap(); }
-            self.show.hear(&Up::State(State { bot: b.name.clone(), t, p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: true, rockets: 640, wing: 400, order: 0 }).line()).unwrap();
+            self.show.hear(&Up::State(State { bot: b.name.clone(), t, p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i), rockets: 640, wing: 400, order: 0 }).line()).unwrap();
         } }
         for (to, l) in self.show.lines() { if let Down::Order(o) = Down::read(&l).unwrap() { self.mail.push((t + 1, to, o)); } }
         while self.mail.first().is_some_and(|m| m.0 <= t) { let (_, to, o) = self.mail.remove(0); self.all.iter_mut().find(|b| b.name == to).unwrap().order = Some(o); }
-        for i in 0..self.all.len() { self.fly(i, t); }
+        for i in 0..self.all.len() { if self.cave != Some(i) { self.fly(i, t); } }
     }
 
     fn fly(&mut self, i: usize, t: i64) {
@@ -83,7 +84,7 @@ impl World {
 }
 
 fn hello(name: &str) -> String { Up::Hello { v: VERSION, bot: name.into(), name: String::new(), can: vec![] }.line() }
-fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., styles: vec![Style::Rule; flights.len()], eyes: Eyes::All, seed: 1, wide: 180., limit: 1200, flights } }
+fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., styles: vec![Style::Rule; flights.len()], eyes: Eyes::All, seed: 1, wide: 180., limit: 1200, home: None, flights } }
 /// Touched out of 80.
 fn touched(start: Start, how: How) -> usize {
     let hands: Vec<_> = (0..8).map(|k| std::thread::spawn(move || { let mut w = World::new(set(start, vec![how; 10]), 77 + k); w.all_flights(); w.show.flown.iter().filter(|f| f.0.touched.is_some()).count() })).collect();
@@ -196,4 +197,43 @@ fn goes_on_after_a_bot_was_silent_or_hurt() {
         assert_eq!(w.show.flown.len(), 3);
         assert!(w.show.flown[1..].iter().any(|f| f.0.touched.is_some()), "{:?}", w.show.news);
     } }
+}
+
+/// The runner of the real test got lost in a cave after a flight, and was teleported back into the air five times. Three fell.
+#[test]
+fn a_player_that_is_stuck_is_brought_back_to_the_ground() {
+    for (who, name) in [(0, "Runner"), (2, "bot1")] {
+        let mut w = World::new(Setup { home: Some([4., 70., -3.5]), ..set(Start::Ring, vec![How::Net; 3]) }, 11);
+        while w.show.flown.is_empty() { w.tick(); }
+        assert!(w.show.console.is_empty());
+        w.cave = Some(who);
+        let shut = w.t;
+        while w.show.console.is_empty() { w.tick(); assert!(w.t < shut + 1000, "{:?}", w.show.news); }
+        assert_eq!(std::mem::take(&mut w.show.console), [format!("effect give {name} minecraft:resistance 10 4 true"), format!("tp {name} 4 70 -3.5")]);
+        (w.all[who].p, w.all[who].v, w.cave) = ([4., 70., -3.5], [0.; 3], None);
+        let (back, closing) = (w.t, |w: &World| w.show.news.iter().filter(|n| *n == "closing in").count());
+        let before = closing(&w);
+        // Nobody flies while that player can't be hurt.
+        while w.t < back + 380 { w.tick(); assert_eq!(closing(&w), before); }
+        w.all_flights();
+        assert!(w.show.flown.len() == 3 && w.show.console.is_empty(), "{:?}", w.show.news);
+    }
+}
+
+#[test]
+fn nobody_is_teleported_without_a_place_or_a_proper_name() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
+    while w.show.flown.is_empty() { w.tick(); }
+    w.cave = Some(1);
+    for _ in 0..1500 { w.tick(); }
+    assert!(w.show.console.is_empty() && w.show.news.iter().any(|n| n.contains("bot0 doesn't get to its place: not gliding")), "{:?}", w.show.news);
+    for name in ["", "a b", "@a", "x\nstop", "seventeen_letters"] { assert!(swarm_run::bring_back(name, [0.; 3]).is_empty(), "{name}"); }
+}
+
+#[test]
+fn says_who_holds_everybody_up() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
+    w.hurt = Some((2, 0, 4000));
+    for _ in 0..1500 { w.tick(); }
+    assert!(w.show.news.iter().any(|n| n.starts_with("still waiting: bot1 is hurt")), "{:?}", w.show.news);
 }

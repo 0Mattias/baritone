@@ -29,7 +29,8 @@ impl Bot {
     }
     pub fn knows(&self, act: &str) -> bool { self.can.is_empty() || self.can.iter().any(|c| c == act) }
     pub fn fix(&self) -> Option<Fix> { self.state.as_ref().map(|s| Fix { at: s.p, vel: s.v, t: s.t }) }
-    pub(crate) fn tired(&self, r: &Rules) -> Option<&'static str> {
+    /// Why it can't fly any more, if it can't.
+    pub fn tired(&self, r: &Rules) -> Option<&'static str> {
         let s = self.state.as_ref()?;
         if s.hp < r.hp { Some("hurt") } else if s.rockets < r.rockets { Some("out of rockets") } else if s.wing < r.wing { Some("elytra worn out") } else { None }
     }

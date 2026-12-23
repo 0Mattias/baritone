@@ -151,6 +151,7 @@ public final class SwarmBot {
     private Vec3 landingHeading;
     private double fallen;
     private int level;
+    private boolean jumped;
     private long nextFirework = Long.MIN_VALUE;
     private long nextHit = Long.MIN_VALUE;
 
@@ -270,6 +271,7 @@ public final class SwarmBot {
         }
         final Move move = new Move();
         if (this.order == null) {
+            this.jumped = false;
             move.done = true;
             return move;
         }
@@ -283,6 +285,7 @@ public final class SwarmBot {
             this.landingHeading = null;
             this.fly(body, now, move);
         }
+        this.jumped = move.jump;
         return move;
     }
 
@@ -304,8 +307,9 @@ public final class SwarmBot {
                 move.done = true;
                 return;
             }
-            // the game starts a glide when jump is pressed in the air, not when it's held from the ground up
-            move.jump = body.onGround() || body.motion().y < 0;
+            // the game starts a glide when jump is pressed in the air, not while it's held. one that is put into the air while it
+            // jumps, by a teleport for instance, would hold on to it and fall all the way down. so let go after every tick
+            move.jump = !this.jumped && (body.onGround() || body.motion().y < 0);
             return;
         }
         final SwarmSight sight = this.order.kind == SwarmOrder.Kind.MEET ? this.sights.get(this.order.other) : null;

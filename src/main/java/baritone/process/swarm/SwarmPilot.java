@@ -32,6 +32,10 @@ public final class SwarmPilot {
     public static final double CRUISE = 1.683;
     // from here on in, straight at the player. any further out, and a bot falls in behind it at equal speed, out of reach
     private static final double TURN_IN = 3;
+    // close in, a bot aims this many ticks ahead of where it sees the player: half as many as the place is old, within these
+    // two. over a network a place is older, and with too little lead a bot ends up behind the player, just out of reach
+    private static final double LEAST_LEAD_TICKS = 0.5;
+    private static final double MOST_LEAD_TICKS = 1.4;
 
     private SwarmPilot() {}
 
@@ -80,7 +84,8 @@ public final class SwarmPilot {
         final Vec3 seen = player.at.subtract(me);
         final double near = seen.length();
         // close in, aim at where it is seen: that is where a hit is judged. a little ahead of that, to stay there afterwards
-        final Vec3 d = near > 12 ? player.on(now).subtract(me) : seen.add(player.vel.scale(0.5));
+        final double lead = Math.max(LEAST_LEAD_TICKS, Math.min(MOST_LEAD_TICKS, (now - player.time) * 0.5));
+        final Vec3 d = near > 12 ? player.on(now).subtract(me) : seen.add(player.vel.scale(lead));
         final double ticks = meeting(d, player.vel);
         if (ticks < 400) { // false for NaN
             return unit(d.add(player.vel.scale(ticks)));

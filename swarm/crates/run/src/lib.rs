@@ -48,6 +48,23 @@ pub struct Setup {
     pub wide: f64,
     /// Ticks for a flight, counted from the start signal.
     pub limit: i64,
+    /// A place on the ground under open sky, for the feet of a player who has to be brought back.
+    pub home: Option<Vec3>,
+}
+
+/// Somebody who gets no nearer to its place for this many ticks doesn't get there alone. Shut in a cave, for instance.
+const LATE: i64 = 600;
+/// Seconds without damage for somebody who is brought back, and ticks until the next flight may start. No flight is flown
+/// with that protection on, or a crash wouldn't show.
+const SAFE_SECONDS: i64 = 10;
+const SAFE_TICKS: i64 = 400;
+
+/// What to type into the server's console to bring a player back. To the ground and never into the air: a player who isn't
+/// gliding falls from there. It may still arrive with speed, so nothing hurts it for a moment.
+pub fn bring_back(name: &str, home: Vec3) -> Vec<String> {
+    // The name came over a socket. Anything else than a player's name could be another command.
+    if name.is_empty() || name.len() > 16 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') { return vec![]; }
+    vec![format!("effect give {name} minecraft:resistance {SAFE_SECONDS} 4 true"), format!("tp {name} {} {} {}", home[0], home[1], home[2])]
 }
 
 /// Holds each bot at its own place until everybody is there.
@@ -92,11 +109,19 @@ pub struct Show {
     out: Vec<(String, String)>,
     pub flown: Vec<(Flight, String)>,
     pub news: Vec<String>,
+    /// Commands for the server's console, see [`bring_back`].
+    pub console: Vec<String>,
+    /// How near each player came that isn't at its place yet, and when it last got nearer.
+    behind: BTreeMap<String, (f64, i64)>,
+    /// When somebody was last brought back.
+    brought: Option<i64>,
+    /// Since when somebody is missing, or when that was last said.
+    missing: Option<i64>,
 }
 
 impl Show {
     pub fn new(set: Setup) -> Self {
-        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![] }
+        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
     }
     pub fn finished(&self) -> bool { matches!(self.phase, Phase::Finished) }
 
@@ -210,6 +235,7 @@ impl Show {
 
     fn gather(&mut self) -> JobId {
         self.gathered = self.planner.bots.keys().cloned().collect();
+        self.behind.clear();
         self.planner.add(Gather { places: self.places() })
     }
 
@@ -217,25 +243,26 @@ impl Show {
         match self.phase {
             Phase::Joining => {
                 self.planner.rest();
-                let up = self.planner.bots.values().filter(|b| b.state.is_some() && !b.spent).count();
-                if up < self.set.bots || !self.runner.here || self.runner.state.is_none() { return; }
+                let up = self.fit();
+                if up < self.set.bots || !self.runner.here || self.runner.state.is_none() { return self.miss(now); }
+                self.missing = None;
                 let job = self.gather();
                 self.phase = Phase::Gathering { job, ready: None };
             }
             Phase::Gathering { job, ready } => {
                 // Also when one came back since the places were given out: it has none.
                 let same = self.planner.bots.keys().eq(&self.gathered);
-                if !same || self.planner.bots.values().filter(|b| !b.spent).count() < self.set.bots || !self.runner.here {
+                if !same || self.fit() < self.set.bots || !self.runner.here {
                     self.planner.stop(job, "somebody is missing");
                     self.phase = Phase::Joining;
                     return;
                 }
-                let there = |s: Option<&State>, at: Vec3| s.is_some_and(|s| s.gliding && len(sub(s.p, at)) < 40.);
                 let places = self.places();
+                self.fetch(&places, now);
                 let all = there(self.runner.state.as_ref(), self.set.origin) && self.planner.bots.iter().all(|(id, b)| there(b.state.as_ref(), places[id]));
                 let ready = if all { ready.or(Some(now)) } else { None };
                 self.phase = Phase::Gathering { job, ready };
-                if ready.is_some_and(|r| now - r >= 60) { self.go(job, now); }
+                if ready.is_some_and(|r| now - r >= 60) && self.brought.is_none_or(|b| now - b >= SAFE_TICKS) { self.go(job, now); }
             }
             Phase::Flying { job, since, over, next } => {
                 let ended = self.planner.stage(job).is_some_and(Stage::over) || now - since > self.set.limit || !self.runner.here || self.runner.died;
@@ -252,6 +279,41 @@ impl Show {
                 }
             }
             Phase::Finished => {}
+        }
+    }
+
+    /// How many bots are here and can fly.
+    fn fit(&self) -> usize { self.planner.bots.values().filter(|b| b.state.is_some() && !b.spent && b.tired(&self.planner.rules).is_none()).count() }
+
+    /// Says once a minute who holds everybody up, and why.
+    fn miss(&mut self, now: i64) {
+        if now - *self.missing.get_or_insert(now) < 1200 { return; }
+        self.missing = Some(now);
+        let mut why: Vec<String> = self.planner.bots.values().filter_map(|b| Some(format!("{} is {}", b.id, b.tired(&self.planner.rules)?))).collect();
+        if !self.runner.here { why.push("the runner isn't here".into()); }
+        why.push(format!("{} of {} bots are here", self.planner.bots.len(), self.set.bots));
+        self.news.push(format!("still waiting: {}", why.join(", ")));
+    }
+
+    /// Looks who doesn't get to its place, and asks for that player to be brought back to the ground where all of them started.
+    /// From there it flies to its place by itself.
+    fn fetch(&mut self, places: &BTreeMap<String, Vec3>, now: i64) {
+        let states = self.planner.bots.values().filter_map(|b| b.state.as_ref()).chain(self.runner.state.as_ref());
+        // Somebody who is dead comes back on its own ground anyway.
+        let all: Vec<(String, State, Vec3)> = states.filter(|s| s.hp > 0.).map(|s| (s.bot.clone(), s.clone(), *places.get(&s.bot).unwrap_or(&self.set.origin))).collect();
+        for (name, s, place) in all {
+            let far = len(sub(s.p, place));
+            if there(Some(&s), place) { self.behind.remove(&name); continue; }
+            let (best, since) = self.behind.entry(name.clone()).or_insert((far, now));
+            if far < *best - 5. { (*best, *since) = (far, now); }
+            if now - *since < LATE { continue; }
+            (*best, *since) = (far, now);
+            let how = if s.gliding { "in the air" } else { "not gliding" };
+            self.news.push(format!("{name} doesn't get to its place: {how} at {:.0} {:.0} {:.0}, {far:.0} blocks away", s.p[0], s.p[1], s.p[2]));
+            let lines = self.set.home.map(|h| bring_back(&name, h)).unwrap_or_default();
+            if lines.is_empty() { self.news.push("bring it back to the ground at the start, not into the air. With --home X,Y,Z this prints the commands".into()); continue; }
+            self.console.extend(lines);
+            self.brought = Some(now);
         }
     }
 
@@ -312,6 +374,8 @@ impl Show {
         self.out.push((self.set.runner.clone(), Down::Order(Order { bot: self.set.runner.clone(), n: self.runner.n, t: now, until: now + 40, job: "run".into(), act }).line()));
     }
 }
+
+fn there(s: Option<&State>, at: Vec3) -> bool { s.is_some_and(|s| s.gliding && len(sub(s.p, at)) < 40.) }
 
 /// The newest of these places that isn't newer than `upto`, with the movement since the one before. None after two seconds.
 fn shown(places: &[(i64, Vec3)], now: i64, upto: i64) -> Option<Fix> {

@@ -89,6 +89,31 @@ public class SwarmBotTest {
         assertTrue("used " + this.sky.used, this.sky.used < 36);
     }
 
+    /**
+     * Under a low ceiling a player that jumps never rises, so in the game its motion is always down. It used to hold on to jump
+     * there, and one that a teleport put into the air like that fell all the way without a glide
+     */
+    @Test
+    public void glidesWhenItIsPutIntoTheAirWhileItJumps() {
+        for (int ticks = 1; ticks <= 4; ticks++) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, ROOF, new Vec3(0, FLOOR, 0));
+            sky.motion = new Vec3(0, -0.0784, 0);
+            bot.connected();
+            bot.hear(order(1, 1000, fly(0, 100, 0, 0)), 0);
+            for (int t = 0; t < ticks; t++) {
+                sky.jumpHeld = bot.tick(sky, t).jump;
+            }
+            sky.pos = new Vec3(0, 100, 0);
+            for (int t = ticks; t < ticks + 200; t++) {
+                sky.move(bot.tick(sky, t));
+            }
+            assertTrue("after " + ticks, sky.gliding);
+            assertEquals("after " + ticks, 20, sky.health, 0);
+            assertEquals("after " + ticks, 0, sky.falls);
+        }
+    }
+
     @Test
     public void staysWithAPointThatMovesAtItsOwnSpeed() {
         this.sky.pos = new Vec3(150, 80, 40);

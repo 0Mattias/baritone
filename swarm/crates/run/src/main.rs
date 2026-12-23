@@ -12,9 +12,11 @@ use swarm_run::{Setup, Show, Start};
 const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp|posts] [--flights 20] [--how net|rush|alone|net,alone]
           [--origin X,Y,Z] [--heading DEGREES] [--floor Y] [--roof Y] [--react 5] [--sight 128] [--wide 180] [--seconds 60]
           [--style rule,dodge,dive,stop,back,ram,weave,low,mixed,sly|all] [--eyes all|screen] [--seed 1]
-          [--listen 127.0.0.1:4747] [--out flights]
+          [--home X,Y,Z] [--listen 127.0.0.1:4747] [--out flights]
 RUNNER is the name of the player that runs. With several ways in --how or --style the flights take
-turns. The same --seed gives the same runners: flight 5 of --seed 1 is flight 1 of --seed 5.";
+turns. The same --seed gives the same runners: flight 5 of --seed 1 is flight 1 of --seed 5.
+--home is the ground at the start. With it, a line that starts with CONSOLE is a command for the server's
+console, which brings back a player who can't get to the next flight.";
 
 enum News { New(u64, Sender<String>), Line(u64, String), Gone(u64) }
 
@@ -66,6 +68,7 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
         }
         for (to, line) in show.lines() { if let Some(d) = names.iter().find(|(_, n)| **n == to).and_then(|(id, _)| doors.get(id)) { let _ = d.send(line); } }
         for n in show.news.drain(..) { println!("- {n}"); }
+        for c in show.console.drain(..) { println!("CONSOLE {c}"); }
         for (f, feed) in &show.flown[written..] {
             println!("{}", f.say());
             let t = touched.entry(format!("{:?}, {} runner", f.how, f.style.name())).or_default();
@@ -90,8 +93,13 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
 
 fn stamp() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
+fn place(v: &str) -> Option<[f64; 3]> {
+    let p: Vec<f64> = v.split(',').map(|n| n.parse().ok().filter(|n: &f64| n.is_finite())).collect::<Option<_>>()?;
+    p.try_into().ok()
+}
+
 fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
-    let mut set = Setup { runner: String::new(), bots: 3, start: Start::Ring, flights: vec![], origin: [0., 0., 0.], heading: 0., floor: 64., roof: 152., react: 5, sight: 128., styles: vec![], eyes: Eyes::All, seed: 1, wide: 180., limit: 1200 };
+    let mut set = Setup { runner: String::new(), bots: 3, start: Start::Ring, flights: vec![], origin: [0., 0., 0.], heading: 0., floor: 64., roof: 152., react: 5, sight: 128., styles: vec![], eyes: Eyes::All, seed: 1, wide: 180., limit: 1200, home: None };
     let (mut listen, mut out, mut flights, mut how, mut origin) = ("127.0.0.1:4747".to_string(), "flights".to_string(), 20usize, vec![How::Net], None);
     let mut styles = vec![Style::Rule];
     let mut it = args.into_iter();
@@ -108,7 +116,8 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
             "--style" => styles = v.split(',').map(|k| Style::read(k).ok_or(bad(()))).collect::<Result<_, _>>()?,
             "--eyes" => set.eyes = match v.as_str() { "all" => Eyes::All, "screen" => Eyes::Screen, _ => return Err(bad(())) },
             "--seed" => set.seed = v.parse().map_err(|_| bad(()))?,
-            "--origin" => { let p: Vec<f64> = v.split(',').map(str::parse).collect::<Result<_, _>>().map_err(|_| bad(()))?; origin = Some(<[f64; 3]>::try_from(p).map_err(|_| bad(()))?); }
+            "--origin" => origin = Some(place(&v).ok_or(bad(()))?),
+            "--home" => set.home = Some(place(&v).ok_or(bad(()))?),
             "--heading" => set.heading = v.parse().map_err(|_| bad(()))?,
             "--floor" => set.floor = v.parse().map_err(|_| bad(()))?,
             "--roof" => set.roof = v.parse().map_err(|_| bad(()))?,
