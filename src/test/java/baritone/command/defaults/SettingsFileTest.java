@@ -162,6 +162,23 @@ public class SettingsFileTest {
     }
 
     @Test
+    public void offInTheFileStaysOff() throws Exception {
+        gameStartsWith(StandardCharsets.UTF_8, "allowBreak no", "allowPlace 0", "allowSprint off");
+        assertFalse(settings.allowBreak.value);
+        assertFalse(settings.allowPlace.value);
+        assertFalse(settings.allowSprint.value);
+    }
+
+    @Test
+    public void aLineWithoutAValueIsKept() throws Exception {
+        gameStartsWith(StandardCharsets.UTF_8, "allowBreak", "foo=bar");
+        set("allowParkour", "true");
+        assertEquals(lines("allowbreak", "foo=bar", "allowparkour true"), saved());
+        set("allowBreak", "true");
+        assertEquals(lines("foo=bar", "allowparkour true"), saved());
+    }
+
+    @Test
     public void savingGoesThroughALinkAndLeavesNothingBehind() throws Exception {
         Path elsewhere = Files.createTempDirectory("baritone-shared").resolve("shared.txt");
         Files.write(elsewhere, "allowParkour true\n".getBytes(StandardCharsets.UTF_8));

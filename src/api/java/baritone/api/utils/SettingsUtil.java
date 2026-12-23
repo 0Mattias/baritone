@@ -95,11 +95,18 @@ public class SettingsUtil {
                 Matcher matcher = SETTING_PATTERN.matcher(line);
                 if (!matcher.matches()) {
                     Helper.HELPER.logDirect("Invalid syntax in setting file: " + line);
+                    if (!line.isBlank()) {
+                        unreadable.put(line.trim().split(" +")[0].toLowerCase(Locale.ROOT), line);
+                    }
                     return;
                 }
 
                 String settingName = matcher.group("setting").toLowerCase(Locale.ROOT);
                 String settingValue = matcher.group("value");
+                Settings.Setting<?> setting = settings.byLowerName.get(settingName);
+                if (setting != null && setting.getValueClass() == Boolean.class && settingValue.trim().toLowerCase(Locale.ROOT).matches("no|off|0")) {
+                    settingValue = "false"; // these always did turn a setting off, and allowBreak shouldn't come back on
+                }
                 // TODO remove soonish
                 if ("allowjumpat256".equals(settingName)) {
                     settingName = "allowjumpatbuildlimit";
@@ -124,7 +131,8 @@ public class SettingsUtil {
         try {
             Path file = settingsByName(SETTINGS_DEFAULT_NAME);
             if (Files.isSymbolicLink(file)) {
-                file = file.toRealPath(); // or we'd replace the link and leave the file it points to as it was
+                // or we'd replace the link and leave the file it points to as it was, if there is one yet
+                file = Files.exists(file) ? file.toRealPath() : file.resolveSibling(Files.readSymbolicLink(file));
             }
             // write it next to the old one first. writing over the old one leaves nothing if it goes wrong halfway
             Path temp = file.resolveSibling(file.getFileName() + ".tmp");
