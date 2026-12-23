@@ -19,7 +19,10 @@ package baritone.utils.schematic;
 
 import baritone.api.schematic.AbstractSchematic;
 import baritone.api.schematic.IStaticSchematic;
+import baritone.api.utils.Helper;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -42,6 +45,14 @@ public class StaticSchematic extends AbstractSchematic implements IStaticSchemat
         this.y = empty ? 0 : states[0][0].length;
     }
 
+    /**
+     * Nothing is wanted where a file has a block that this version of the game doesn't, so what is there stays
+     */
+    @Override
+    public boolean inSchematic(int x, int y, int z, BlockState currentState) {
+        return super.inSchematic(x, y, z, currentState) && this.states[x][z][y] != null;
+    }
+
     @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
         return this.states[x][z][y];
@@ -55,5 +66,15 @@ public class StaticSchematic extends AbstractSchematic implements IStaticSchemat
     @Override
     public BlockState[] getColumn(int x, int z) {
         return this.states[x][z];
+    }
+
+    /**
+     * @param unknown The names of blocks that a file has and this version of the game doesn't, and how many of each
+     */
+    public static void logUnknown(Map<String, Integer> unknown) {
+        if (!unknown.isEmpty()) {
+            Helper.HELPER.logDirect("The schematic has blocks that I don't know. I'll leave whatever is in their places: "
+                    + unknown.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).collect(Collectors.joining(", ")));
+        }
     }
 }
