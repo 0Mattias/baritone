@@ -29,6 +29,9 @@ final class PathNode {
     double combinedCost = 0;
     PathNode previous = null;
     int heapPosition = -1;
+    /** where the path goes through this node, if that is not the middle of its cube. see PathFinder.centerOfGap */
+    BlockPos center = null;
+    boolean gapChecked = false;
 
     PathNode(NodePos pos, BlockPos goal) {
         this.pos = pos;
