@@ -1,0 +1,200 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.Baritone;
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import baritone.api.schematic.CompositeSchematic;
+import baritone.api.schematic.FillSchematic;
+import baritone.api.schematic.ISchematic;
+import baritone.api.schematic.ReplaceSchematic;
+import baritone.api.schematic.SubstituteSchematic;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.BlockOptionalMeta;
+import baritone.api.utils.BlockOptionalMetaLookup;
+import baritone.pathing.movement.CalculationContext;
+import baritone.process.BuilderProcess.BuilderCalculationContext;
+import baritone.utils.BlockStateInterface;
+import baritone.utils.pathing.BetterWorldBorder;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.Vec3i;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+/**
+ * #sel replace, of a selection that reaches further than we can see.
+ */
+public class ReplaceUnseenBlocksTest {
+
+    /**
+     * A row of blocks along x at y 64, loaded up to some x. What isn't loaded reads as air, or as stone if it's cached
+     */
+    private static final class World extends BlockStateInterface {
+
+        private final Block[] row;
+        private int loadedTo;
+        private boolean cached;
+
+        private World(Block... row) {
+            super(new BetterWorldBorder(new WorldBorder()), -64, 384);
+            this.row = row;
+        }
+
+        @Override
+        protected BlockState getUncached(int x, int y, int z) {
+            if (y + minY != 64 || z != 0 || x < 0 || x >= row.length) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            if (x >= loadedTo) {
+                return (cached ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+            }
+            return row[x].defaultBlockState();
+        }
+
+        @Override
+        public boolean isLoaded(int x, int z) {
+            return cached || x < loadedTo;
+        }
+
+        @Override
+        public boolean worldContainsLoadedChunk(int blockX, int blockZ) {
+            return blockX < loadedTo;
+        }
+    }
+
+    private BuilderProcess builder;
+
+    @Before
+    public void setUp() {
+        TestSettings.get();
+        Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
+            throw new UnsupportedOperationException(method.getName());
+        }));
+        builder = new BuilderProcess(baritone);
+    }
+
+    // dirt with glass, the way SelCommand makes it
+    private static ISchematic dirtWithGlass(int length) {
+        ISchematic fill = new FillSchematic(length, 1, 1, new BlockOptionalMeta(Blocks.GLASS));
+        CompositeSchematic composite = new CompositeSchematic(0, 0, 0);
+        composite.put(new ReplaceSchematic(fill, new BlockOptionalMetaLookup(Blocks.DIRT)), 0, 0, 0);
+        return composite;
+    }
+
+    private BuilderCalculationContext start(ISchematic schematic, World world) {
+        TestBaritone.set(BuilderProcess.class, builder, "schematic", schematic);
+        TestBaritone.set(BuilderProcess.class, builder, "origin", new Vec3i(0, 64, 0));
+        TestBaritone.set(BuilderProcess.class, builder, "observedCompleted", new LongOpenHashSet());
+        TestBaritone.set(BuilderProcess.class, builder, "approxPlaceable", Collections.emptyList());
+        BuilderCalculationContext bcc = TestBaritone.allocate(BuilderCalculationContext.class);
+        TestBaritone.set(CalculationContext.class, bcc, "bsi", world);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "this$0", builder);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "schematic", schematic);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originX", 0);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", 64);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originZ", 0);
+        return bcc;
+    }
+
+    // the x of everything that is left to do
+    private Set<Integer> left(BuilderCalculationContext bcc) throws Exception {
+        Method fullRecalc = BuilderProcess.class.getDeclaredMethod("fullRecalc", BuilderCalculationContext.class);
+        fullRecalc.setAccessible(true);
+        fullRecalc.invoke(builder, bcc);
+        return leftNow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<Integer> leftNow() {
+        Set<Integer> xs = new HashSet<>();
+        for (BetterBlockPos pos : (Set<BetterBlockPos>) TestBaritone.get(BuilderProcess.class, builder, "incorrectPositions")) {
+            xs.add(pos.x);
+        }
+        return xs;
+    }
+
+    private static Set<Integer> set(Integer... xs) {
+        return new HashSet<>(Arrays.asList(xs));
+    }
+
+    private void findsTheRestOnceItIsLoaded(boolean cached) throws Exception {
+        World world = new World(Blocks.GLASS, Blocks.PODZOL, Blocks.DIRT, Blocks.PODZOL, Blocks.DIRT);
+        world.loadedTo = 2;
+        world.cached = cached;
+        BuilderCalculationContext bcc = start(dirtWithGlass(5), world);
+        assertEquals("we don't know what the rest is yet", set(2, 3, 4), left(bcc));
+        world.loadedTo = 5;
+        assertEquals("the dirt, and nothing else", set(2, 4), left(bcc));
+    }
+
+    @Test
+    public void whatWasNeverSeenIsLookedAt() throws Exception {
+        findsTheRestOnceItIsLoaded(false);
+    }
+
+    @Test
+    public void whatIsOnlyCachedIsLookedAt() throws Exception {
+        findsTheRestOnceItIsLoaded(true);
+    }
+
+    @Test
+    public void unseenBlocksHaveAStateToAimFor() throws Exception {
+        World world = new World(Blocks.DIRT, Blocks.DIRT);
+        Method getSchematic = BuilderCalculationContext.class.getDeclaredMethod("getSchematic", int.class, int.class, int.class, BlockState.class);
+        getSchematic.setAccessible(true);
+        Map<Block, List<Block>> glassOrTinted = new HashMap<>();
+        glassOrTinted.put(Blocks.GLASS, Arrays.asList(Blocks.TINTED_GLASS, Blocks.GLASS));
+        for (ISchematic schematic : new ISchematic[]{dirtWithGlass(2), new SubstituteSchematic(dirtWithGlass(2), glassOrTinted)}) {
+            BuilderCalculationContext bcc = start(schematic, world);
+            for (boolean cached : new boolean[]{false, true}) {
+                world.cached = cached;
+                assertNotNull(getSchematic.invoke(bcc, 1, 64, 0, world.get0(1, 64, 0)));
+            }
+        }
+    }
+
+    @Test
+    public void whatTurnsOutToBeSomethingElseIsLeftAlone() throws Exception {
+        World world = new World(Blocks.PODZOL, Blocks.PODZOL);
+        BuilderCalculationContext bcc = start(dirtWithGlass(2), world);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", new HashSet<>(Arrays.asList(new BetterBlockPos(0, 64, 0), new BetterBlockPos(1, 64, 0))));
+        world.loadedTo = 2;
+        Method assemble = BuilderProcess.class.getDeclaredMethod("assemble", BuilderCalculationContext.class, List.class);
+        assemble.setAccessible(true);
+        assertNull("wants to break podzol that isn't to be replaced", assemble.invoke(builder, bcc, Collections.emptyList()));
+        assertEquals(set(), leftNow());
+    }
+}
