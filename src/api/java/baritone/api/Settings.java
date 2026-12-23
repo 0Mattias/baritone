@@ -99,6 +99,8 @@ public final class Settings {
 
     /**
      * Come to a halt before doing any inventory moves. Intended for anticheat such as 2b2t
+     * <p>
+     * Doesn't apply while flying with an elytra, where there is no coming to a halt
      */
     public final Setting<Boolean> inventoryMoveOnlyIfStationary = new Setting<>(false);
 
