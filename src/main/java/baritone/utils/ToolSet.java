@@ -22,10 +22,8 @@ import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -59,20 +57,6 @@ public class ToolSet {
 
     private final LocalPlayer player;
 
-    /**
-     * Used for evaluating the material cost of a tool.
-     * see {@link #getMaterialCost(ItemStack)}
-     * Prefer tools with lower material cost (lower index in this list).
-     */
-    private static final List<TagKey<Item>> materialTagsPriorityList = List.of(
-        ItemTags.WOODEN_TOOL_MATERIALS,
-        ItemTags.STONE_TOOL_MATERIALS,
-        ItemTags.IRON_TOOL_MATERIALS,
-        ItemTags.GOLD_TOOL_MATERIALS,
-        ItemTags.DIAMOND_TOOL_MATERIALS,
-        ItemTags.NETHERITE_TOOL_MATERIALS
-    );
-
     public ToolSet(LocalPlayer player) {
         breakStrengthCache = new Object2DoubleOpenHashMap<>();
         this.player = player;
@@ -99,15 +83,14 @@ public class ToolSet {
      * Evaluate the material cost of a possible tool.
      * If all else is equal, we want to prefer the tool with the lowest material cost.
      * i.e. we want to prefer a wooden pickaxe over a stone pickaxe, if all else is equal.
+     * And something that doesn't wear out at all over any of them.
      * @param itemStack a possibly empty ItemStack
-     * @return values from 0 up
+     * @return how long it lasts, which goes up with the material, or -1 if it doesn't wear out
      */
-    private int getMaterialCost(ItemStack itemStack) {
-        for (int i = 0; i < materialTagsPriorityList.size(); i++) {
-            final TagKey<Item> tag = materialTagsPriorityList.get(i);
-            if (itemStack.is(tag)) return i;
-        }
-        return -1;
+    static int getMaterialCost(ItemStack itemStack) {
+        // not the *_TOOL_MATERIALS item tags: those are what a tool is made and repaired with, planks and diamonds. no
+        // tool is in them, so every one of them used to tie, and the first one on the hotbar won
+        return itemStack.isDamageableItem() ? itemStack.getMaxDamage() : -1;
     }
 
     public boolean hasSilkTouch(ItemStack stack) {
