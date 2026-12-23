@@ -745,7 +745,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             } else if (state.getBlock() instanceof AirBlock) {
                 // air where we want air is a block we haven't seen, not one we are missing
                 if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired)) {
-                    placeable.add(pos);
+                    if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                        placeable.add(pos);
+                    } else {
+                        // we don't know what's there, so just get to it. placing comes before breaking, and a block to
+                        // break at the edge of what we can see would be a reason to go there or not with every other step
+                        breakable.add(pos);
+                    }
                 } else {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0));
                 }

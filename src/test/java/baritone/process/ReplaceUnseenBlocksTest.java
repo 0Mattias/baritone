@@ -20,6 +20,7 @@ package baritone.process;
 import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
+import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.schematic.CompositeSchematic;
 import baritone.api.schematic.FillSchematic;
 import baritone.api.schematic.ISchematic;
@@ -51,8 +52,10 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * #sel replace, of a selection that reaches further than we can see.
@@ -218,5 +221,19 @@ public class ReplaceUnseenBlocksTest {
         ISchematic schematic = dirtWithGlass(1);
         schematic.inSchematic(0, 0, 0, Blocks.PODZOL.defaultBlockState()); // so now it isn't
         assertEquals(Blocks.GLASS, schematic.desiredState(0, 0, 0, null, Collections.emptyList()).getBlock());
+    }
+
+    @Test
+    public void whatWeSeeAndWhatWeDoNotAreOneGoal() throws Exception {
+        World world = new World(Blocks.DIRT, Blocks.DIRT);
+        world.loadedTo = 1;
+        BuilderCalculationContext bcc = start(dirtWithGlass(2), world);
+        assertEquals(set(0, 1), left(bcc));
+        Method assemble = BuilderProcess.class.getDeclaredMethod("assemble", BuilderCalculationContext.class, List.class);
+        assemble.setAccessible(true);
+        Object goal = assemble.invoke(builder, bcc, Collections.singletonList(Blocks.GLASS.defaultBlockState()));
+        // it would go for the one that isn't loaded, and turn around for the other as soon as that is
+        assertFalse(goal instanceof BuilderProcess.JankyGoalComposite);
+        assertTrue(((GoalComposite) goal).isInGoal(0, 64, 1) && ((GoalComposite) goal).isInGoal(1, 64, 1));
     }
 }
