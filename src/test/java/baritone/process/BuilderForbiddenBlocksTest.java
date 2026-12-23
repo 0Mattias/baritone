@@ -1,0 +1,349 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import baritone.api.Settings;
+import baritone.api.schematic.ISchematic;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.IPlayerController;
+import baritone.pathing.movement.CalculationContext;
+import baritone.process.BuilderProcess.BuilderCalculationContext;
+import baritone.utils.BlockStateInterface;
+import baritone.utils.pathing.BetterWorldBorder;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.Vec3i;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * A build with something in it that the bot may not or can't break, or that it has no blocks for.
+ */
+public class BuilderForbiddenBlocksTest {
+
+    private static final int LENGTH = 130; // more than incorrectSize
+
+    /**
+     * Some rows of blocks along x, one on top of the other from y 64 up. Loaded within some distance of the player
+     */
+    private final class World extends BlockStateInterface {
+
+        private final Block[][] rows;
+
+        private World(Block[]... rows) {
+            super(new BetterWorldBorder(new WorldBorder()), -64, 384);
+            this.rows = rows;
+        }
+
+        @Override
+        protected BlockState getUncached(int x, int y, int z) {
+            int row = y + minY - 64;
+            if (row < 0 || row >= rows.length || z != 0 || x < 0 || x >= LENGTH) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            return (worldContainsLoadedChunk(x, z) ? rows[row][x] : Blocks.STONE).defaultBlockState();
+        }
+
+        @Override
+        public boolean isLoaded(int x, int z) {
+            return true;
+        }
+
+        @Override
+        public boolean worldContainsLoadedChunk(int blockX, int blockZ) {
+            return Math.abs(blockX - feet.x) <= view;
+        }
+    }
+
+    private Settings settings;
+    private BuilderProcess builder;
+    private BetterBlockPos feet;
+    private int view;
+    private GameType gameType;
+
+    @Before
+    public void setUp() {
+        settings = TestSettings.get();
+        feet = new BetterBlockPos(0, 64, 1);
+        view = LENGTH;
+        gameType = GameType.SURVIVAL;
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            if (method.getName().equals("getGameType")) {
+                return gameType;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+        builder = new BuilderProcess(TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "playerFeet":
+                    return feet;
+                case "playerController":
+                    return controller;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        })));
+    }
+
+    @After
+    public void restore() {
+        settings.allowBreak.reset();
+        settings.allowBreakAnyway.reset();
+        settings.blocksToDisallowBreaking.reset();
+        settings.buildInLayers.reset();
+        settings.skipFailedLayers.reset();
+    }
+
+    private static Block[] row(Block block) {
+        Block[] row = new Block[LENGTH];
+        Arrays.fill(row, block);
+        return row;
+    }
+
+    // the rest is the last five
+    private static Block[] row(Block first, Block rest) {
+        Block[] row = row(rest);
+        Arrays.fill(row, 0, LENGTH - 5, first);
+        return row;
+    }
+
+    private BuilderCalculationContext start(World world, Block[]... rows) {
+        ISchematic schematic = new ISchematic() {
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                return rows[y][x].defaultBlockState();
+            }
+
+            @Override
+            public int widthX() {
+                return LENGTH;
+            }
+
+            @Override
+            public int heightY() {
+                return rows.length;
+            }
+
+            @Override
+            public int lengthZ() {
+                return 1;
+            }
+        };
+        TestBaritone.set(BuilderProcess.class, builder, "schematic", schematic);
+        TestBaritone.set(BuilderProcess.class, builder, "origin", new Vec3i(0, 64, 0));
+        TestBaritone.set(BuilderProcess.class, builder, "observedCompleted", new LongOpenHashSet());
+        TestBaritone.set(BuilderProcess.class, builder, "approxPlaceable", Collections.emptyList());
+        BuilderCalculationContext bcc = TestBaritone.allocate(BuilderCalculationContext.class);
+        TestBaritone.set(CalculationContext.class, bcc, "bsi", world);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "this$0", builder);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "schematic", schematic);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originX", 0);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", 64);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originZ", 0);
+        return bcc;
+    }
+
+    private BuilderCalculationContext clear(World world) {
+        Block[][] air = new Block[world.rows.length][];
+        Arrays.fill(air, row(Blocks.AIR));
+        return start(world, air);
+    }
+
+    private void carry(Block... blocks) {
+        List<BlockState> states = new ArrayList<>();
+        for (Block block : blocks) {
+            states.add(block.defaultBlockState());
+        }
+        TestBaritone.set(BuilderProcess.class, builder, "approxPlaceable", states);
+        TestBaritone.set(BuilderProcess.class, builder, "carried", new HashSet<>(Arrays.asList(blocks)));
+    }
+
+    private Object call(String name, Object... args) throws Exception {
+        for (Method method : BuilderProcess.class.getDeclaredMethods()) {
+            if (method.getName().equals(name) && method.getParameterCount() == args.length) {
+                method.setAccessible(true);
+                try {
+                    return method.invoke(builder, args);
+                } catch (InvocationTargetException e) {
+                    throw new AssertionError(name, e.getCause());
+                }
+            }
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    // whether there's anything left, whatever it is
+    private boolean isLeft(BuilderCalculationContext bcc) throws Exception {
+        return (boolean) call("recalc", bcc);
+    }
+
+    private Object goal(BuilderCalculationContext bcc) throws Exception {
+        return call("assemble", bcc, TestBaritone.get(BuilderProcess.class, builder, "approxPlaceable"));
+    }
+
+    // what it means to do something about
+    @SuppressWarnings("unchecked")
+    private Set<BetterBlockPos> toDo() {
+        return (Set<BetterBlockPos>) TestBaritone.get(BuilderProcess.class, builder, "incorrectPositions");
+    }
+
+    private void assertLeavesAlone(BuilderCalculationContext bcc) throws Exception {
+        assertTrue("it isn't done", isLeft(bcc));
+        assertEquals(Collections.emptySet(), toDo());
+        assertNull("nor has it anywhere to go", goal(bcc));
+    }
+
+    private void assertBreaks(BuilderCalculationContext bcc) throws Exception {
+        assertTrue(isLeft(bcc));
+        assertFalse(toDo().isEmpty());
+        assertNotNull(goal(bcc));
+    }
+
+    @Test
+    public void bedrockIsLeftAlone() throws Exception {
+        assertLeavesAlone(clear(new World(row(Blocks.BEDROCK))));
+    }
+
+    @Test
+    public void bedrockDoesNotKeepUsFromTheRest() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(row(Blocks.BEDROCK, Blocks.DIRT)));
+        assertBreaks(bcc);
+        for (BetterBlockPos pos : toDo()) {
+            assertTrue("at " + pos.x, pos.x >= LENGTH - 5);
+        }
+        assertEquals(5, toDo().size());
+    }
+
+    @Test
+    public void bedrockDoesNotKeepUsFromWhatIsAbove() throws Exception {
+        assertBreaks(clear(new World(row(Blocks.BEDROCK), row(Blocks.DIRT))));
+        for (BetterBlockPos pos : toDo()) {
+            assertEquals(65, pos.y);
+        }
+    }
+
+    @Test
+    public void creativeModeBreaksBedrock() throws Exception {
+        gameType = GameType.CREATIVE;
+        assertBreaks(clear(new World(row(Blocks.BEDROCK))));
+    }
+
+    @Test
+    public void allowBreakIsHeeded() throws Exception {
+        World world = new World(row(Blocks.DIRT, Blocks.OAK_PLANKS));
+        assertBreaks(clear(world));
+        settings.allowBreak.value = false;
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(clear(world));
+        settings.allowBreakAnyway.value = Collections.singletonList(Blocks.OAK_PLANKS);
+        assertBreaks(clear(world));
+        assertEquals(5, toDo().size());
+        settings.allowBreak.value = true;
+        assertBreaks(clear(world));
+    }
+
+    @Test
+    public void whatWasAllowedIsNotAnyLonger() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(row(Blocks.DIRT)));
+        assertBreaks(bcc);
+        settings.allowBreak.value = false;
+        assertNull(goal(bcc));
+        assertLeavesAlone(bcc);
+    }
+
+    @Test
+    public void blocksToDisallowBreakingAreHeeded() throws Exception {
+        settings.blocksToDisallowBreaking.value = Collections.singletonList(Blocks.OAK_PLANKS);
+        settings.allowBreakAnyway.value = Collections.singletonList(Blocks.OAK_PLANKS);
+        assertBreaks(clear(new World(row(Blocks.OAK_PLANKS, Blocks.DIRT))));
+        assertEquals(5, toDo().size());
+    }
+
+    @Test
+    public void isDoneWithoutAnythingInTheWay() throws Exception {
+        assertFalse(isLeft(clear(new World(row(Blocks.AIR)))));
+    }
+
+    @Test
+    public void doesNotGoBackToBedrockItHasSeen() throws Exception {
+        World world = new World(row(Blocks.BEDROCK));
+        view = 20;
+        BuilderCalculationContext bcc = clear(world);
+        assertBreaks(bcc); // goes to look at the rest
+        for (int x = 0; x < LENGTH; x += 10) {
+            feet = new BetterBlockPos(x, 64, 1);
+            isLeft(bcc);
+            goal(bcc);
+        }
+        assertLeavesAlone(bcc);
+        settings.allowBreak.value = false; // and still knows why
+        assertLeavesAlone(bcc);
+        gameType = GameType.CREATIVE;
+        assertLeavesAlone(bcc);
+        settings.allowBreak.value = true;
+        assertBreaks(bcc);
+    }
+
+    @Test
+    public void whatWeLackDoesNotKeepUsFromTheRest() throws Exception {
+        BuilderCalculationContext bcc = start(new World(row(Blocks.AIR)), row(Blocks.GOLD_BLOCK, Blocks.COBBLESTONE));
+        carry(Blocks.COBBLESTONE);
+        assertTrue(isLeft(bcc));
+        assertEquals("the cobblestone", 5, toDo().size());
+        carry(Blocks.GOLD_BLOCK);
+        assertNull("no cobblestone any more", goal(bcc));
+        assertTrue(isLeft(bcc));
+        assertFalse("but gold", toDo().isEmpty());
+    }
+
+    @Test
+    public void doesNotStartOnTheRoofWithoutTheWalls() throws Exception {
+        BuilderCalculationContext bcc = start(new World(row(Blocks.AIR), row(Blocks.AIR)), row(Blocks.GOLD_BLOCK), row(Blocks.COBBLESTONE));
+        feet = new BetterBlockPos(0, 64, 100); // not from anywhere near, that is
+        carry(Blocks.COBBLESTONE);
+        assertTrue(isLeft(bcc));
+        assertEquals(Collections.emptySet(), toDo());
+        settings.buildInLayers.value = true;
+        settings.skipFailedLayers.value = true;
+        assertTrue(isLeft(bcc));
+        assertFalse("we're asked to", toDo().isEmpty());
+    }
+}
