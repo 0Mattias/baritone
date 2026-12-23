@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -120,9 +121,37 @@ public class ElytraServerCopyTest {
         assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.65), new Vec3(1.5, 0, 0), 0.1, wall));
     }
 
+    @Test
+    public void aWallCloserThanTheMargin() {
+        // the front of a box widened by 0.1 is past the face of a wall 0.05 away, which used to hide the wall
+        for (final double speed : new double[]{0.4, 0.8, 1.3}) {
+            assertTrue(ElytraBehavior.stoppedSideways(at(2.65, 64.2, 0.5), new Vec3(speed, 0, 0), 0.1, solid(new int[]{3, 64, 0})));
+            assertTrue(ElytraBehavior.stoppedSideways(at(0.35, 64.2, 0.5), new Vec3(-speed, 0, 0), 0.1, solid(new int[]{-1, 64, 0})));
+            assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 2.65), new Vec3(0, 0, speed), 0.1, solid(new int[]{0, 64, 3})));
+            assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.35), new Vec3(0, 0, -speed), 0.1, solid(new int[]{0, 64, -1})));
+        }
+        // moving away from it is fine
+        assertFalse(ElytraBehavior.stoppedSideways(at(2.65, 64.2, 0.5), new Vec3(-0.8, 0, 0), 0.1, solid(new int[]{3, 64, 0})));
+    }
+
+    @Test
+    public void sinkingBesideAWall() {
+        // the box sinks past the wall 0.05 to its side and into the block ahead. a wider one stood on the wall instead
+        final ElytraBehavior.BlockTest blocks = solid(new int[]{0, 63, 1}, new int[]{2, 63, 0});
+        assertTrue(stopped(at(0.5, 64.2, 0.65), new Vec3(1.5, -1, 0), blocks));
+        assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.65), new Vec3(1.5, -1, 0), 0.1, blocks));
+    }
+
+    @Test
+    public void aRecordedHitCloserThanTheMargin() {
+        // climbing 0.02 blocks from a ledge, 2.58 damage
+        final ElytraBehavior.BlockTest ledge = solid(new int[]{-844, 102, 659});
+        assertTrue(ElytraBehavior.stoppedSideways(at(-844.32, 100.76, 659.67), new Vec3(0.49, 1.07, -0.03), 0.1, ledge));
+    }
+
     // yaw -90 is towards positive x
     private static boolean fireworkHits(final double x, final double y, final ElytraBehavior.BlockTest blocks) {
-        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
+        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 2, 0, blocks);
     }
 
     @Test
@@ -142,5 +171,32 @@ public class ElytraServerCopyTest {
         assertFalse(fireworkHits(0.5, 64.3, solid(new int[]{6, 64, 0})));
         // behind is no problem
         assertFalse(fireworkHits(0.5, 64.3, solid(new int[]{-1, 64, 0})));
+    }
+
+    @Test
+    public void aFireworkPushesTheCopyWhereThePacketLooks() {
+        // recorded with the camera at yaw -90: the flight went past this wall and away from it, and the server's copy was
+        // pushed into it, for 3.56 damage. facing the way it flew there was nothing to hit
+        final ElytraBehavior.BlockTest wall = solid(new int[]{-324, 74, -179}, new int[]{-324, 74, -178}, new int[]{-324, 74, -177}, new int[]{-324, 74, -176});
+        final AABB hitbox = at(-324.46, 74.37, -179.57);
+        final Vec3 motion = new Vec3(-0.18, -0.04, 1.18);
+        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(-90, 0), 2, 0.1, wall));
+        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(9.4f, -8.9f), 2, 0.1, wall));
+    }
+
+    @Test
+    public void aFireworkIsCheckedForLongerOnAFarServer() {
+        assertEquals(2, ElytraBehavior.fireworkCheckTicks(0));
+        assertEquals(2, ElytraBehavior.fireworkCheckTicks(5));
+        assertEquals(3, ElytraBehavior.fireworkCheckTicks(30));
+        assertEquals(4, ElytraBehavior.fireworkCheckTicks(100));
+        assertEquals(5, ElytraBehavior.fireworkCheckTicks(400));
+        // 100 ms away the player glides for two more ticks, and turns before this wall at about 1 block a tick. the copy
+        // is at 1.6 by then
+        final ElytraBehavior.BlockTest wall = solid(new int[]{6, 64, 0}, new int[]{6, 63, 0});
+        assertFalse(ElytraBehavior.fireworkHitsWall(at(0.5, 64.3, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 2, 0, wall));
+        assertTrue(ElytraBehavior.fireworkHitsWall(at(0.5, 64.3, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 4, 0, wall));
+        // and what's too far for the player stays too far
+        assertFalse(ElytraBehavior.fireworkHitsWall(at(0.5, 64.3, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 4, 0, solid(new int[]{9, 64, 0}, new int[]{9, 63, 0})));
     }
 }
