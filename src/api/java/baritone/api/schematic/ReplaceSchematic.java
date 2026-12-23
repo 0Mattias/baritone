@@ -46,6 +46,9 @@ public class ReplaceSchematic extends MaskSchematic {
     @Override
     protected boolean partOfMask(int x, int y, int z, BlockState currentState) {
         if (cache[x][y][z] == null) {
+            if (currentState == null) {
+                return true; // not seen yet. it might be one of them, so go and look, and don't remember a guess
+            }
             cache[x][y][z] = filter.has(currentState);
         }
         return cache[x][y][z];
