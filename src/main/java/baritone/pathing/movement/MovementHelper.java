@@ -773,6 +773,31 @@ public interface MovementHelper extends ActionCosts, Helper {
                 && state.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP);
     }
 
+    /**
+     * Returns whether a water bucket used on the top of a block puts the water above it, which is what breaks a fall
+     *
+     * @param state The state of the block to land on
+     * @return Whether or not the water ends up above the block
+     */
+    static boolean canPourWaterOnto(BlockState state) {
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            return false; // leaves, stairs, chests: the water goes into the block, and we land on top of it all the same
+        }
+        // these get used themselves, which opens a screen, plays a note or lights them up, and the bucket stays full
+        Block block = state.getBlock();
+        return !state.hasBlockEntity()
+                && !(block instanceof CraftingTableBlock) // and smithing tables
+                && !(block instanceof AnvilBlock)
+                && block != Blocks.REDSTONE_ORE
+                && block != Blocks.DEEPSLATE_REDSTONE_ORE
+                && block != Blocks.RESPAWN_ANCHOR
+                && block != Blocks.CARTOGRAPHY_TABLE
+                && block != Blocks.LOOM
+                && block != Blocks.GRINDSTONE
+                && block != Blocks.STONECUTTER
+                && block != Blocks.NOTE_BLOCK;
+    }
+
     static boolean isLava(BlockState state) {
         Fluid f = state.getFluidState().getType();
         return f == Fluids.LAVA || f == Fluids.FLOWING_LAVA;
