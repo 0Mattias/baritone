@@ -118,7 +118,8 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                 if (!moves.dynamicXZ && !worldBorder.entirelyContains(newX, newZ)) {
                     continue;
                 }
-                if (currentNode.y + moves.yOffset > maxY || currentNode.y + moves.yOffset < minY) {
+                // maxY is the highest block there can be, and we can stand on top of that
+                if (currentNode.y + moves.yOffset > maxY + 1 || currentNode.y + moves.yOffset < minY) {
                     continue;
                 }
                 res.reset();
