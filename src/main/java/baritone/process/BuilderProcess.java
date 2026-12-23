@@ -674,6 +674,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
     }
 
+    /**
+     * What a schematic is told is there. In a chunk that isn't loaded that's null, because what bsi says then is a
+     * guess: air, or stone for everything solid if the chunk is cached
+     */
+    private static BlockState seen(BlockStateInterface bsi, int x, int z, BlockState current) {
+        return bsi.worldContainsLoadedChunk(x, z) ? current : null;
+    }
+
     private void fullRecalc(BuilderCalculationContext bcc) {
         incorrectPositions = new HashSet<>();
         for (int y = 0; y < schematic.heightY(); y++) {
@@ -683,7 +691,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     int blockY = y + origin.getY();
                     int blockZ = z + origin.getZ();
                     BlockState current = bcc.bsi.get0(blockX, blockY, blockZ);
-                    if (!schematic.inSchematic(x, y, z, current)) {
+                    if (!schematic.inSchematic(x, y, z, seen(bcc.bsi, blockX, blockZ, current))) {
                         continue;
                     }
                     if (bcc.bsi.worldContainsLoadedChunk(blockX, blockZ)) { // check if its in render distance, not if its in cache
@@ -726,11 +734,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> outOfBounds = new ArrayList<>();
         incorrectPositions.forEach(pos -> {
             BlockState state = bcc.bsi.get0(pos);
-            if (state.getBlock() instanceof AirBlock) {
-                BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, state);
-                if (desired == null) {
-                    outOfBounds.add(pos);
-                } else if (containsBlockState(approxPlaceable, desired)) {
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, state);
+            if (desired == null) {
+                // no longer part of it, like what turned out not to be a block to replace once we could see it
+                outOfBounds.add(pos);
+            } else if (state.getBlock() instanceof AirBlock) {
+                if (containsBlockState(approxPlaceable, desired)) {
                     placeable.add(pos);
                 } else {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0));
@@ -1126,8 +1135,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         private BlockState getSchematic(int x, int y, int z, BlockState current) {
-            if (schematic.inSchematic(x - originX, y - originY, z - originZ, current)) {
-                return schematic.desiredState(x - originX, y - originY, z - originZ, current, BuilderProcess.this.approxPlaceable);
+            BlockState seen = seen(bsi, x, z, current); // the same for both, a mask can tell the difference
+            if (schematic.inSchematic(x - originX, y - originY, z - originZ, seen)) {
+                return schematic.desiredState(x - originX, y - originY, z - originZ, seen, BuilderProcess.this.approxPlaceable);
             } else {
                 return null;
             }
