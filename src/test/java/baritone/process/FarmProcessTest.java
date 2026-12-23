@@ -24,8 +24,11 @@ import baritone.api.pathing.goals.Goal;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
+import baritone.api.utils.Rotation;
 import baritone.utils.accessor.IPalettedContainer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -279,6 +282,8 @@ public class FarmProcessTest {
                     return entities;
                 case "isLookingAt":
                     return true;
+                case "playerRotations":
+                    return new Rotation(0, 0);
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -292,6 +297,7 @@ public class FarmProcessTest {
         settings.logger.value = logger;
         settings.farmWaitForGrowth.value = waitForGrowth;
         Minecraft.getInstance().player = null;
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "options", null);
         TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", null);
     }
 
@@ -434,5 +440,58 @@ public class FarmProcessTest {
         drop(40.5, 8.5);
         farm.farm();
         assertTrue(whereTo().isInGoal(40, 70, 8));
+    }
+
+    // the player looks around for real here
+    private void standThere() {
+        feet = new BetterBlockPos(8, 70, 8);
+        TestBaritone.set(Entity.class, player, "level", world);
+        TestBaritone.set(Entity.class, player, "position", new Vec3(8.5, 70, 8.5));
+        player.xo = 8.5;
+        player.yo = 70;
+        player.zo = 8.5;
+        TestBaritone.set(Entity.class, player, "eyeHeight", 1.62F);
+        OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class);
+        TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
+        Options options = TestBaritone.allocate(Options.class);
+        TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "options", options);
+        player.getInventory().setItem(0, new ItemStack(Items.WHEAT_SEEDS, 64));
+    }
+
+    // it never gets anywhere in here, as nothing ever gets planted
+    private int clicksUntilItGoesTo(int x, int y, int z) throws Exception {
+        int clicks = 0;
+        long end = System.currentTimeMillis() + 60000;
+        while (System.currentTimeMillis() < end) {
+            Goal goal = tick();
+            assertTrue("farm failed", farm.isActive());
+            if (goal != null) {
+                assertTrue(goal.isInGoal(x, y, z));
+                return clicks;
+            }
+            if (TestBaritone.get(FarmProcess.class, farm, "locations") != null && ++clicks > 500) {
+                break;
+            }
+        }
+        fail("stands there and clicks for ever");
+        return clicks;
+    }
+
+    @Test
+    public void whatNothingGrowsOnIsLeftAlone() throws Exception {
+        standThere();
+        put(10, 69, 8, Blocks.FARMLAND.defaultBlockState());
+        put(40, 69, 8, Blocks.FARMLAND.defaultBlockState());
+        wheat(40, 8, 7);
+        farm.farm();
+        int clicks = clicksUntilItGoesTo(40, 70, 8);
+        assertTrue("did it try at all? " + clicks, clicks >= 20);
+        // and it isn't tried again, unless it's told to #farm again
+        for (int i = 0; i < 50; i++) {
+            assertTrue(tick() != null);
+        }
+        farm.farm();
+        assertTrue(clicksUntilItGoesTo(40, 70, 8) >= 20);
     }
 }
