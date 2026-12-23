@@ -866,8 +866,12 @@ public interface MovementHelper extends ActionCosts, Helper {
             Direction side = pos.equals(to) || pos.equals(to.above()) ? direction : direction.getOpposite();
             BlockState door = BlockStateInterface.get(ctx, pos);
             if (DoorBlock.isWoodenDoor(door) && !isDoorPassable(door, side)) {
-                state.setTarget(new MovementState.MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.calculateBlockCenter(ctx.world(), pos), ctx.playerRotations()), true))
-                        .setInput(Input.CLICK_RIGHT, true);
+                state.setTarget(new MovementState.MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.calculateBlockCenter(ctx.world(), pos), ctx.playerRotations()), true));
+                // the click goes to whatever we're looking at this tick, and we don't turn to the door until the next one
+                // it doesn't have to be this door, with a few of them together another one can be in front of it
+                if (ctx.getSelectedBlock().filter(selected -> DoorBlock.isWoodenDoor(BlockStateInterface.get(ctx, selected))).isPresent()) {
+                    state.setInput(Input.CLICK_RIGHT, true);
+                }
                 return false;
             }
         }
