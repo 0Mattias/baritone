@@ -186,7 +186,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         FluidState fluidState = state.getFluidState();
         if (!fluidState.isEmpty()) {
-            if (fluidState.getType().getAmount(fluidState) != 8) {
+            if (fluidState.getType().getAmount(fluidState) != 8 || isWaterloggedObstacle(state)) {
                 return NO;
             } else {
                 return MAYBE;
@@ -758,6 +758,17 @@ public interface MovementHelper extends ActionCosts, Helper {
      */
     static boolean isWater(IPlayerContext ctx, BlockPos bp) {
         return isWater(BlockStateInterface.get(ctx, bp));
+    }
+
+    /**
+     * Returns whether or not the block has water in it but no room for us, such as a waterlogged fence, leaves or
+     * stairs. Those are as much in the way as dry ones, and no water to swim in or to break a fall.
+     *
+     * @param state The block state
+     * @return Whether or not the block is a waterlogged block that is in the way
+     */
+    static boolean isWaterloggedObstacle(BlockState state) {
+        return !state.getFluidState().isEmpty() && !(state.getBlock() instanceof LiquidBlock) && !state.isPathfindable(PathComputationType.LAND);
     }
 
     /**
