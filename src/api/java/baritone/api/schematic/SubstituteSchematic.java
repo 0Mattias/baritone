@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,15 @@ public class SubstituteSchematic extends AbstractSchematic {
 
     @Override
     public boolean isKept(int x, int y, int z, BlockState current) {
-        return schematic.isKept(x, y, z, current);
+        if (current == null || schematic.isKept(x, y, z, current)) {
+            return current != null;
+        }
+        if (!schematic.inSchematic(x, y, z, current)) {
+            return false;
+        }
+        // one that stands for a block that would be kept
+        BlockState desired = schematic.desiredState(x, y, z, current, Collections.emptyList());
+        return substitutions.getOrDefault(desired.getBlock(), Collections.emptyList()).contains(current.getBlock()) && schematic.isKept(x, y, z, desired);
     }
 
     @Override

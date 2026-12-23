@@ -102,7 +102,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int layer;
     private int numRepeats;
     private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
-    private int noWayAround; // how many blocks in a row there was no way to without
+    private int noWayAround; // how often that was
+    private int finished;
     private List<BlockState> approxPlaceable;
     public int stopAtHeight = 0;
 
@@ -170,6 +171,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.numRepeats = 0;
         this.mayBreakKept = false;
         this.noWayAround = 0;
+        this.finished = 0;
         this.observedCompleted = new LongOpenHashSet();
         this.incorrectPositions = null;
     }
@@ -695,13 +697,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * The next block may have a way that leaves the others alone, so look for that first again. But that's up to
-     * failureTimeoutMS of standing still for each one that hasn't, so not for ever when they are all buried
+     * The next block may have a way that leaves the others alone, so look for that first again. But finding out that it
+     * hasn't is up to failureTimeoutMS of standing still, so when most of them are buried only do that now and then
      */
     private void doneWithOne() {
-        if (!mayBreakKept) {
-            noWayAround = 0;
-        } else if (noWayAround < 3) {
+        finished++;
+        if (noWayAround <= 3 + finished / 16) {
             mayBreakKept = false;
         }
     }
@@ -1046,6 +1047,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         numRepeats = 0;
         mayBreakKept = false;
         noWayAround = 0;
+        finished = 0;
         paused = false;
         observedCompleted = null;
     }
@@ -1235,6 +1237,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // it should be a real block
                 // is it already that block?
                 if (valid(bsi.get0(x, y, z), sch, false)) {
+                    if (!mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) {
+                        return COST_INF;
+                    }
                     return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
                 } else {
                     // can break if it's wrong

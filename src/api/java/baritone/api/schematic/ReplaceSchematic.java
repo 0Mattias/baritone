@@ -20,6 +20,8 @@ package baritone.api.schematic;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.Collections;
+
 public class ReplaceSchematic extends MaskSchematic {
 
     private final BlockOptionalMetaLookup filter;
@@ -45,7 +47,12 @@ public class ReplaceSchematic extends MaskSchematic {
 
     @Override
     public boolean isKept(int x, int y, int z, BlockState current) {
-        return current != null && x >= 0 && x < widthX() && y >= 0 && y < heightY() && z >= 0 && z < lengthZ() && !partOfMask(x, y, z, current);
+        if (current == null || x < 0 || x >= widthX() || y < 0 || y >= heightY() || z < 0 || z >= lengthZ()) {
+            return false;
+        }
+        // what's done as well. if only the rest was, there would always be a way out through what's done, and it would be
+        // broken and put back behind us for ever
+        return !partOfMask(x, y, z, current) || current.equals(desiredState(x, y, z, current, Collections.emptyList()));
     }
 
     @Override

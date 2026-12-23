@@ -263,19 +263,65 @@ public class ReplaceUnseenBlocksTest {
     public void looksForAWayAroundAgainAfterEachBlock() throws Exception {
         Method done = BuilderProcess.class.getDeclaredMethod("doneWithOne");
         done.setAccessible(true);
-        for (int i = 1; i <= 2; i++) {
+        for (int i = 1; i <= 3; i++) {
             foundNoWay();
             assertTrue(mayBreakKept());
             done.invoke(builder);
             assertFalse(mayBreakKept());
+            done.invoke(builder); // from the same spot, so it says nothing about whether there is a way
         }
-        done.invoke(builder); // one that there was a way to
-        for (int i = 1; i <= 3; i++) {
-            assertFalse(mayBreakKept());
-            foundNoWay();
+        foundNoWay();
+        for (int i = 7; i < 16; i++) {
             done.invoke(builder);
+            assertTrue("too much standing still", mayBreakKept());
         }
-        assertTrue("three in a row are enough", mayBreakKept());
+        done.invoke(builder);
+        assertFalse(mayBreakKept());
+    }
+
+    @Test
+    public void whatIsDoneIsKeptToo() throws Exception {
+        World world = new World(Blocks.DIRT, Blocks.PODZOL);
+        world.loadedTo = 2;
+        BuilderCalculationContext bcc = start(dirtWithGlass(2), world);
+        TestBaritone.set(CalculationContext.class, bcc, "allowBreak", true);
+        assertEquals(set(0), left(bcc));
+        world.row[0] = Blocks.GLASS;
+        assertEquals(set(), left(bcc));
+        // or the way out would be through the glass, with new glass behind us, for ever
+        assertEquals(ActionCosts.COST_INF, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "mayBreakKept", true);
+        assertEquals(TestSettings.get().breakCorrectBlockPenaltyMultiplier.value, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0);
+    }
+
+    @Test
+    public void anOrdinaryBuildIsAsBefore() throws Exception {
+        World world = new World(Blocks.GLASS);
+        world.loadedTo = 1;
+        BuilderCalculationContext bcc = start(new FillSchematic(1, 1, 1, new BlockOptionalMeta(Blocks.GLASS)), world);
+        TestBaritone.set(CalculationContext.class, bcc, "allowBreak", true);
+        assertEquals(TestSettings.get().breakCorrectBlockPenaltyMultiplier.value, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0);
+    }
+
+    @Test
+    public void keptBlocksTurnWithTheSchematic() {
+        BlockState podzol = Blocks.PODZOL.defaultBlockState();
+        CompositeSchematic lastTwoOfFive = new CompositeSchematic(0, 0, 0);
+        lastTwoOfFive.put(new ReplaceSchematic(new FillSchematic(2, 1, 1, new BlockOptionalMeta(Blocks.GLASS)), new BlockOptionalMetaLookup(Blocks.DIRT)), 3, 0, 0);
+        ISchematic half = new RotatedSchematic(lastTwoOfFive, Rotation.CLOCKWISE_180);
+        ISchematic quarter = new RotatedSchematic(lastTwoOfFive, Rotation.CLOCKWISE_90);
+        ISchematic mirrored = new MirroredSchematic(lastTwoOfFive, Mirror.FRONT_BACK);
+        for (int i = 0; i < 5; i++) {
+            assertEquals(i >= 3, lastTwoOfFive.isKept(i, 0, 0, podzol));
+            assertEquals(i < 2, half.isKept(i, 0, 0, podzol));
+            assertEquals(i >= 3, quarter.isKept(0, 0, i, podzol));
+            assertEquals(i < 2, mirrored.isKept(i, 0, 0, podzol));
+        }
+        assertFalse("not seen", lastTwoOfFive.isKept(3, 0, 0, null));
+        ISchematic tinted = new SubstituteSchematic(dirtWithGlass(1), Collections.singletonMap(Blocks.GLASS, Collections.singletonList(Blocks.TINTED_GLASS)));
+        assertFalse(tinted.isKept(0, 0, 0, Blocks.DIRT.defaultBlockState()));
+        assertTrue("done, with something else", tinted.isKept(0, 0, 0, Blocks.TINTED_GLASS.defaultBlockState()));
+        assertFalse("to be replaced", dirtWithGlass(1).isKept(0, 0, 0, Blocks.DIRT.defaultBlockState()));
     }
 
     private void foundNoWay() {
