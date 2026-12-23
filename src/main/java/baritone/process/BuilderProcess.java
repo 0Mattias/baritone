@@ -113,10 +113,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public void build(String name, ISchematic schematic, Vec3i origin) {
+        build(name, schematic, origin, false);
+    }
+
+    private void build(String name, ISchematic schematic, Vec3i origin, boolean onlySelection) {
         this.name = name;
         this.schematic = schematic;
         this.realSchematic = null;
-        boolean buildingSelectionSchematic = schematic instanceof SelectionSchematic;
         if (!Baritone.settings().buildSubstitutes.value.isEmpty()) {
             this.schematic = new SubstituteSchematic(this.schematic, Baritone.settings().buildSubstitutes.value);
         }
@@ -126,6 +129,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (Baritone.settings().buildSchematicRotation.value != net.minecraft.world.level.block.Rotation.NONE) {
             this.schematic = new RotatedSchematic(this.schematic, Baritone.settings().buildSchematicRotation.value);
         }
+        int x = origin.getX();
+        int y = origin.getY();
+        int z = origin.getZ();
+        if (Baritone.settings().schematicOrientationX.value) {
+            x -= this.schematic.widthX() - 1;
+        }
+        if (Baritone.settings().schematicOrientationY.value) {
+            y -= this.schematic.heightY() - 1;
+        }
+        if (Baritone.settings().schematicOrientationZ.value) {
+            z -= this.schematic.lengthZ() - 1;
+        }
+        this.origin = new Vec3i(x, y, z);
+        if (onlySelection) { // once we know where everything ends up
+            this.schematic = new SelectionSchematic(this.schematic, this.origin, baritone.getSelectionManager().getSelections());
+        }
         // TODO this preserves the old behavior, but maybe we should bake the setting value right here
         this.schematic = new MaskSchematic(this.schematic) {
             @Override
@@ -134,23 +153,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return !Baritone.settings().buildSkipBlocks.value.contains(this.desiredState(x, y, z, current, Collections.emptyList()).getBlock());
             }
         };
-        int x = origin.getX();
-        int y = origin.getY();
-        int z = origin.getZ();
-        if (Baritone.settings().schematicOrientationX.value) {
-            x += schematic.widthX();
-        }
-        if (Baritone.settings().schematicOrientationY.value) {
-            y += schematic.heightY();
-        }
-        if (Baritone.settings().schematicOrientationZ.value) {
-            z += schematic.lengthZ();
-        }
-        this.origin = new Vec3i(x, y, z);
         this.paused = false;
         this.layer = Baritone.settings().startAtLayer.value;
         this.stopAtHeight = schematic.heightY();
-        if (Baritone.settings().buildOnlySelection.value && buildingSelectionSchematic) {  // currently redundant but safer maybe
+        if (onlySelection) {
             if (baritone.getSelectionManager().getSelections().length == 0) {
                 logDirect("Poor little kitten forgot to set a selection while BuildOnlySelection is true");
                 this.stopAtHeight = 0;
@@ -202,20 +208,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             e.printStackTrace();
             return false;
         }
-        ISchematic schem = applyMapArtAndSelection(origin, parsed);
-        build(name, schem, origin);
+        build(name, applyMapArt(parsed), origin, Baritone.settings().buildOnlySelection.value);
         return true;
     }
 
-    private ISchematic applyMapArtAndSelection(Vec3i origin, IStaticSchematic parsed) {
-        ISchematic schematic = parsed;
-        if (Baritone.settings().mapArtMode.value) {
-            schematic = new MapArtSchematic(parsed);
-        }
-        if (Baritone.settings().buildOnlySelection.value) {
-            schematic = new SelectionSchematic(schematic, origin, baritone.getSelectionManager().getSelections());
-        }
-        return schematic;
+    private ISchematic applyMapArt(IStaticSchematic parsed) {
+        return Baritone.settings().mapArtMode.value ? new MapArtSchematic(parsed) : parsed;
     }
 
     @Override
@@ -225,8 +223,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (schematic.isPresent()) {
                 IStaticSchematic raw = schematic.get().getA();
                 BlockPos origin = schematic.get().getB();
-                ISchematic schem = applyMapArtAndSelection(origin, raw);
-                this.build(raw.toString(), schem, origin);
+                build(raw.toString(), applyMapArt(raw), origin, Baritone.settings().buildOnlySelection.value);
             } else {
                 logDirect("No schematic currently open");
             }
@@ -242,8 +239,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (LitematicaHelper.hasLoadedSchematic(i)) {
                 Tuple<IStaticSchematic, Vec3i> schematic = LitematicaHelper.getSchematic(i);
                 Vec3i correctedOrigin = schematic.getB();
-                ISchematic schematic2 = applyMapArtAndSelection(correctedOrigin, schematic.getA());
-                build(schematic.getA().toString(), schematic2, correctedOrigin);
+                build(schematic.getA().toString(), applyMapArt(schematic.getA()), correctedOrigin, Baritone.settings().buildOnlySelection.value);
             } else {
                 logDirect(String.format("List of placements has no entry %s", i + 1));
             }
