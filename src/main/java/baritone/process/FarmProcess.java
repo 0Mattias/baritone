@@ -64,8 +64,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 public final class FarmProcess extends BaritoneProcessHelper implements IFarmProcess {
@@ -75,6 +77,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     private List<BlockPos> locations;
     private CompletableFuture<List<BlockPos>> scan; // the one that is still running, if any
     private int tickCount;
+
+    // how long we have been trying to plant on something, since it last had a crop. the scan reads it too
+    private final Map<BlockPos, Integer> plantingTicks = new ConcurrentHashMap<>();
 
     private int range;
     private BlockPos center;
@@ -127,6 +132,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         active = true;
         locations = null;
         scan = null; // that one was for the previous range
+        plantingTicks.clear();
     }
 
     private enum Harvest {
@@ -213,6 +219,13 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     }
 
     /**
+     * Wheat can't be planted in the dark, and nothing can in somebody else's claim, so give up after about five clicks
+     */
+    private boolean canPlantOn(BlockPos pos) {
+        return plantingTicks.getOrDefault(pos, 0) < Math.max(20, 5 * Baritone.settings().rightClickSpeed.value);
+    }
+
+    /**
      * Finds up to farmMaxScanSize blocks to farm. What can be harvested or planted right now goes first, because most of a
      * field is unripe crops and the farmland under them, and one chunk of those is enough to use up the limit
      */
@@ -238,6 +251,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 if (state.getBlock() == Blocks.FARMLAND || state.getBlock() == Blocks.SOUL_SAND) {
                     BlockState above = world.getBlockState(pos.above());
                     if (above.getBlock() instanceof AirBlock) {
+                        if (!canPlantOn(pos)) {
+                            continue;
+                        }
                         boolean canPlant = state.getBlock() == Blocks.FARMLAND ? hasPlantable : hasNetherWart;
                         (canPlant ? workable : soon).add(pos);
                     } else if (readyForHarvest(world, pos.above(), above)) {
@@ -318,13 +334,13 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             BlockState state = ctx.world().getBlockState(pos);
             boolean airAbove = ctx.world().getBlockState(pos.above()).getBlock() instanceof AirBlock;
             if (state.getBlock() == Blocks.FARMLAND) {
-                if (airAbove) {
+                if (airAbove && canPlantOn(pos)) {
                     openFarmland.add(pos);
                 }
                 continue;
             }
             if (state.getBlock() == Blocks.SOUL_SAND) {
-                if (airAbove) {
+                if (airAbove && canPlantOn(pos)) {
                     openSoulsand.add(pos);
                 }
                 continue;
@@ -340,6 +356,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
             if (readyForHarvest(ctx.world(), pos, state)) {
                 toBreak.add(pos);
+                plantingTicks.remove(pos.below()); // it did grow there
                 continue;
             }
             for (Harvest harvest : Harvest.values()) {
@@ -379,14 +396,18 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             if (playerPos.distSqr(pos) > blockReachDistance * blockReachDistance) {
                 continue;
             }
-            boolean soulsand = openSoulsand.contains(pos);
+            Predicate<ItemStack> plant = openSoulsand.contains(pos) ? this::isNetherWart : this::isPlantable;
             Optional<Rotation> rot = RotationUtils.reachableOffset(ctx, pos, new Vec3(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5), blockReachDistance, false);
-            if (rot.isPresent() && isSafeToCancel && baritone.getInventoryBehavior().throwaway(true, soulsand ? this::isNetherWart : this::isPlantable)) {
+            if (rot.isPresent() && isSafeToCancel && baritone.getInventoryBehavior().throwaway(true, plant)) {
                 HitResult result = RayTraceUtils.rayTraceTowards(ctx.player(), rot.get(), blockReachDistance);
                 if (result instanceof BlockHitResult && ((BlockHitResult) result).getDirection() == Direction.UP) {
                     baritone.getLookBehavior().updateTarget(rot.get(), true);
                     if (ctx.isLookingAt(pos)) {
                         baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
+                        // it can take a while to get to the hotbar
+                        if (plant.test(ctx.player().getMainHandItem()) || plant.test(ctx.player().getOffhandItem())) {
+                            plantingTicks.merge(pos, 1, Integer::sum);
+                        }
                     }
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
                 }
