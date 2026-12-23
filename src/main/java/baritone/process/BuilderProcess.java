@@ -101,6 +101,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean paused;
     private int layer;
     private int numRepeats;
+    private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
+    private int noWayAround; // how often that was
+    private int finished;
     private List<BlockState> approxPlaceable;
     public int stopAtHeight = 0;
 
@@ -166,6 +169,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         this.numRepeats = 0;
+        this.mayBreakKept = false;
+        this.noWayAround = 0;
+        this.finished = 0;
         this.observedCompleted = new LongOpenHashSet();
         this.incorrectPositions = null;
     }
@@ -452,6 +458,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        if (calcFailed && !mayBreakKept) {
+            logDebug("Found no way that leaves everything else as it is");
+            mayBreakKept = true;
+            noWayAround++;
+        }
         return onTick(calcFailed, isSafeToCancel, 0);
     }
 
@@ -494,6 +505,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 @Override
                 public boolean inSchematic(int x, int y, int z, BlockState currentState) {
                     return ISchematic.super.inSchematic(x, y, z, currentState) && y >= minYInclusive && y <= maxYInclusive && realSchematic.inSchematic(x, y, z, currentState);
+                }
+
+                @Override
+                public boolean isKept(int x, int y, int z, BlockState current) {
+                    return realSchematic.isKept(x, y, z, current);
                 }
 
                 @Override
@@ -610,6 +626,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         Goal goal = assemble(bcc, approxPlaceable.subList(0, 9));
         if (goal == null) {
+            if (incorrectPositions.isEmpty()) {
+                // nothing on the list turned out to be part of it, so look for more. that isn't being unable to do it
+                return onTick(calcFailed, isSafeToCancel, recursions + 1);
+            }
             goal = assemble(bcc, approxPlaceable, true); // we're far away, so assume that we have our whole inventory to recalculate placeable properly
             if (goal == null) {
                 if (Baritone.settings().skipFailedLayers.value && Baritone.settings().buildInLayers.value && layer * Baritone.settings().layerHeight.value < realSchematic.heightY()) {
@@ -662,7 +682,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         // we care about this position
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         if (valid(bcc.bsi.get0(x, y, z), desired, false)) {
-                            incorrectPositions.remove(pos);
+                            if (incorrectPositions.remove(pos)) {
+                                doneWithOne();
+                            }
                             observedCompleted.add(BetterBlockPos.longHash(pos));
                         } else {
                             incorrectPositions.add(pos);
@@ -674,6 +696,25 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
     }
 
+    /**
+     * The next block may have a way that leaves the others alone, so look for that first again. But finding out that it
+     * hasn't is up to failureTimeoutMS of standing still, so when most of them are buried only do that now and then
+     */
+    private void doneWithOne() {
+        finished++;
+        if (noWayAround <= 3 + finished / 16) {
+            mayBreakKept = false;
+        }
+    }
+
+    /**
+     * What a schematic is told is there. In a chunk that isn't loaded that's null, because what bsi says then is a
+     * guess: air, or stone for everything solid if the chunk is cached
+     */
+    private static BlockState seen(BlockStateInterface bsi, int x, int z, BlockState current) {
+        return bsi.worldContainsLoadedChunk(x, z) ? current : null;
+    }
+
     private void fullRecalc(BuilderCalculationContext bcc) {
         incorrectPositions = new HashSet<>();
         for (int y = 0; y < schematic.heightY(); y++) {
@@ -683,7 +724,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     int blockY = y + origin.getY();
                     int blockZ = z + origin.getZ();
                     BlockState current = bcc.bsi.get0(blockX, blockY, blockZ);
-                    if (!schematic.inSchematic(x, y, z, current)) {
+                    if (!schematic.inSchematic(x, y, z, seen(bcc.bsi, blockX, blockZ, current))) {
                         continue;
                     }
                     if (bcc.bsi.worldContainsLoadedChunk(blockX, blockZ)) { // check if its in render distance, not if its in cache
@@ -726,12 +767,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> outOfBounds = new ArrayList<>();
         incorrectPositions.forEach(pos -> {
             BlockState state = bcc.bsi.get0(pos);
-            if (state.getBlock() instanceof AirBlock) {
-                BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, state);
-                if (desired == null) {
-                    outOfBounds.add(pos);
-                } else if (containsBlockState(approxPlaceable, desired)) {
-                    placeable.add(pos);
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, state);
+            if (desired == null) {
+                // no longer part of it, like what turned out not to be a block to replace once we could see it
+                outOfBounds.add(pos);
+            } else if (state.getBlock() instanceof AirBlock) {
+                // air where we want air is a block we haven't seen, not one we are missing
+                if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired)) {
+                    if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                        placeable.add(pos);
+                    } else {
+                        // we don't know what's there, so just get to it. placing comes before breaking, and a block to
+                        // break at the edge of what we can see would be a reason to go there or not with every other step
+                        breakable.add(pos);
+                    }
                 } else {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0));
                 }
@@ -996,6 +1045,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         realSchematic = null;
         layer = Baritone.settings().startAtLayer.value;
         numRepeats = 0;
+        mayBreakKept = false;
+        noWayAround = 0;
+        finished = 0;
         paused = false;
         observedCompleted = null;
     }
@@ -1112,6 +1164,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final int originX;
         private final int originY;
         private final int originZ;
+        private final boolean mayBreakKept;
 
         public BuilderCalculationContext() {
             super(BuilderProcess.this.baritone, true); // wew lad
@@ -1120,14 +1173,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.originX = origin.getX();
             this.originY = origin.getY();
             this.originZ = origin.getZ();
+            this.mayBreakKept = BuilderProcess.this.mayBreakKept;
 
             this.jumpPenalty += 10;
             this.backtrackCostFavoringCoefficient = 1;
         }
 
         private BlockState getSchematic(int x, int y, int z, BlockState current) {
-            if (schematic.inSchematic(x - originX, y - originY, z - originZ, current)) {
-                return schematic.desiredState(x - originX, y - originY, z - originZ, current, BuilderProcess.this.approxPlaceable);
+            BlockState seen = seen(bsi, x, z, current); // the same for both, a mask can tell the difference
+            if (schematic.inSchematic(x - originX, y - originY, z - originZ, seen)) {
+                return schematic.desiredState(x - originX, y - originY, z - originZ, seen, BuilderProcess.this.approxPlaceable);
             } else {
                 return null;
             }
@@ -1182,6 +1237,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // it should be a real block
                 // is it already that block?
                 if (valid(bsi.get0(x, y, z), sch, false)) {
+                    if (!mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) {
+                        return COST_INF;
+                    }
                     return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
                 } else {
                     // can break if it's wrong
@@ -1192,6 +1250,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // TODO do blocks in render distace only?
                 // TODO allow breaking blocks that we have a tool to harvest and immediately place back?
+            } else if (!mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) {
+                return COST_INF;
             } else {
                 return 1; // why not lol
             }
