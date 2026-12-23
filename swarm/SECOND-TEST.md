@@ -7,7 +7,7 @@ every player in every stage.
 **This is not proof against a human.** The runners are ways in which a person might fly, written by the same hand as the bots. A person
 learns from one flight to the next, and none of these does.
 
-**What has been flown**, all on December 22:
+**What has been flown**, on December 22 and 23:
 
 | Version | World | Flights | Touched | Died |
 | --- | --- | --- | --- | --- |
@@ -17,12 +17,14 @@ learns from one flight to the next, and none of these does.
 | The same | mountains, from a camp | 20 | 19 | 3 bots |
 | Cliff fix with the old sight, put together by hand | flat, in place | 10 | 10 | 0 |
 | The same | mountains, from a camp | 20 | 20 | 0, and no wall was hit |
+| `320ca561` | flat, in place | 20 | 19 | 0 |
+| `320ca561` | mountains, three places, from a camp | 3 x 20 | 19, 20 and 19 | 0 |
 
-The last set shows that the cliff fix builds with the game and flies, over the same slope as the three deaths and still low. It doesn't
-show that dives are safe. With 0 deaths in 20 flights the real rate can still be 14%. If the three deaths were in three flights, going
-from that to none happens by luck about once in nine times. It says nothing about levelling off, which it didn't have.
+**`320ca561` passed A and B.** One bot hit a wall, came down and lived, and another lost half its health to the ground. Nobody died in a
+flight, so with that version the real rate is below 5%, at 95% confidence. Between flights players were teleported to the start five
+times, and three of them fell to their deaths from there. That is not the bots' flying, and it's mended below.
 
-**What comes next**, with `320ca561` or later, in this order:
+**What comes next**, with `bf0ec113`, in this order. It changes how the bots aim, so A and B start again:
 
 | | World | Runner | Bots start | Flights | Pass |
 | --- | --- | --- | --- | --- | --- |
@@ -38,14 +40,19 @@ The marks were set before anybody flew the stage. They are lower than the simula
 before. A flight in which the runner dies by itself is no touch. A bot that hits a wall and flies on is no failure, but it's counted and
 printed.
 
-**What `320ca561` still has to show.** That levelling off costs no touches in the game: that is A, and the touches in B. And that no dive is
-deadly: that is the 60 flights in B.
+**What `bf0ec113` changes.** It is for delay between a game and the server. Over a network the places of other players come unevenly,
+and from the last two alone the runner looked half as fast or twice as fast. A bot now takes the runner's speed from the last eight ticks,
+and the way it flies still from the last two places. Close in, it aims up to 1.4 ticks ahead of it instead of half a tick, and only when the
+place it sees is old. On one Mac without delay hardly any of that shows. So A and B can't show that it helps. They show that it does no harm.
+
+**What `bf0ec113` still has to show.** That it touches as often as `320ca561` in the game: that is A, and the touches in B. And that no
+dive is deadly: that is the 60 flights in B.
 
 - **Why 60:** with no death in 60 flights the real rate is below 5%, at 95% confidence. 100 flights would say below 3%, and 149 below 2%.
 - **Why three places:** 20 flights from one camp are nearly the same flight. Fly the slope where the three died, and two other
   mountainsides. The 60 flights only say something about mountains like those.
-- **What counts:** only flights of one version. The 20 that were flown with the cliff fix alone don't, and a change to how bots fly starts
-  the count again.
+- **What counts:** only flights of one version. The 60 of `320ca561` don't count for `bf0ec113`, and a change to how bots fly starts the
+  count again.
 - **If somebody dies:** stop, and read the flight's file first. If nothing is changed, it takes 93 flights with only that one death to say
   below 5%.
 - **What counting can't show:** whether levelling off is better than the cliff fix alone. In simulation that would take hundreds of
@@ -53,8 +60,10 @@ deadly: that is the 60 flights in B.
 
 **Why `sly`, `low` and `dive` first.** `sly` tries hardest to get away, so if it's caught on the flat, the other kinds are likely to be.
 `low` and `dive` pull the bots down to the ground, which is where they die. `ram`, `stop` and `back` can wait: in simulation those flights
-are over in 1 to 3 seconds. With `320ca561`, over three made-up mountains with 36 flights of each kind in place, all 360 ended in a touch
-and nobody died, so only the game can tell the kinds apart now.
+are over in 1 to 3 seconds. In simulation, with `320ca561`, over three made-up mountains with 36 flights of each kind in place, all 360
+ended in a touch and nobody died, so only the game can tell the kinds apart now.
+
+**Not in this list: a server over a network.** That needs a test of its own first, on the local server with delay added in between.
 
 ## First, the flat check
 
@@ -62,15 +71,48 @@ A new build flies 20 flights on the flat world before it goes anywhere else, wit
 It is there because a version that looked better in simulation touched only 5 of 10.
 
 ```
-cargo run --release -p swarm-run -- Runner --start ring --flights 20 --out flights-flat
+cargo run --release -p swarm-run -- Runner --start ring --flights 20 --home X,G,Z --out flights-flat
 ```
+
+`--home` is the ground where the players stand before the first flight, with nothing above it.
+
+## A player who is late
+
+A player can end a flight in a cave or under a ledge, and then it doesn't get to the start of the next one. The runner did after flight 23.
+**Never teleport it into the air.** There is one place that is safe: the ground at the start, `X G Z`.
+
+With `--home X,G,Z` the program does this by itself. When a player has come no nearer to its place for 30 seconds, it prints two lines:
+
+```
+CONSOLE effect give Runner minecraft:resistance 10 4 true
+CONSOLE tp Runner X G Z
+```
+
+What comes after `CONSOLE ` has to go into the server's console, in that order. Whatever starts the flights can pass it on, for instance
+like this, with `console` being whatever reaches the server there:
+
+```
+cargo run --release -p swarm-run -- Runner ... --home X,G,Z | tee run.txt | while IFS= read -r line; do
+  case "$line" in "CONSOLE "*) console "${line#CONSOLE }" ;; esac
+done
+```
+
+- The player can't be hurt for 10 seconds, because it may still arrive with speed. Then it takes off and flies to its place by itself.
+- The next flight waits until 20 seconds have passed, so nobody ever flies one with that protection on.
+- Flights go on where they were. There's no need to start the set again, and a death between two flights isn't counted as one in a flight.
+- Once a minute it also says who holds everybody up and why, for instance a bot without fireworks. A teleport doesn't help with that.
+
+**Why they fell.** Most likely this: a glide starts when jump is pressed, and not while it's held. In a very low cave a bot held on to jump,
+because it never rose far enough to let go. Put into the air like that, it fell all the way. A test shows it with the old code, and so does
+the made-up sky, where a runner that was teleported into the air fell to its death 3 times out of 3 with the old code and never with the
+new. No recording of the real falls was read. Bots now let go of jump after every tick, so one that does end up in the air opens its wings.
 
 ## Stage B, mountains
 
-**The world.** An ordinary generated one on the local test server, view distance 20. `/locate biome minecraft:jagged_peaks` or
-`stony_peaks` finds a place. Look for one with a valley or a meadow to start from, where four players can stand under open sky, and note
-three numbers: the y of the lowest ground around (**G**), the y of the highest peak within about 400 blocks (**P**), and the x and z of
-the start.
+**The world.** An ordinary generated one on the local test server, view distance 20. `/locate biome minecraft:jagged_peaks` or `stony_peaks`
+finds a place. The three places where `320ca561` flew are right again, with the same numbers. For a new one, look for a valley or a meadow
+to start from, where four players can stand under open sky, and note three numbers: the y of the lowest ground around (**G**), the y of the
+highest peak within about 400 blocks (**P**), and the x and z of the start.
 
 **Set up, once:**
 
@@ -89,9 +131,9 @@ effects, or a crash doesn't show.
 **The commands.** `--floor` is G + 15, `--roof` is P + 60 but at most 310, and `--origin` is the start, at the height P + 20:
 
 ```
-cargo run --release -p swarm-run -- Runner --start ring --flights 2  --origin X,Y,Z --floor F --roof R --out flights-hills-look
-cargo run --release -p swarm-run -- Runner --start ring --flights 20 --origin X,Y,Z --floor F --roof R --seconds 30 --out flights-hills-ring
-cargo run --release -p swarm-run -- Runner --start camp --flights 20 --origin X,Y,Z --floor F --roof R --out flights-hills-camp
+cargo run --release -p swarm-run -- Runner --start ring --flights 2  --origin X,Y,Z --floor F --roof R --home X,G,Z --out flights-hills-look
+cargo run --release -p swarm-run -- Runner --start ring --flights 20 --origin X,Y,Z --floor F --roof R --seconds 30 --home X,G,Z --out flights-hills-ring
+cargo run --release -p swarm-run -- Runner --start camp --flights 20 --origin X,Y,Z --floor F --roof R --home X,G,Z --out flights-hills-camp
 ```
 
 and in each game `#set swarmPlanner 127.0.0.1:4747` and `#set swarmSightDelay 0`, as before. `--heading DEGREES` turns the camp's
@@ -145,17 +187,17 @@ C, D and E go on the flat world, with the same `--origin`, `--floor` and `--roof
 along `--heading`, and takes up to two minutes a flight, and about 40 fireworks a player with the way back, so it goes in two parts. Refill in between.
 
 ```
-cargo run --release -p swarm-run -- Runner --start ring --flights 40 --style all --seed 1 --sight 320 --seconds 30 --out flights-kinds
-cargo run --release -p swarm-run -- Runner --start ring --flights 20 --style sly --seed 101 --sight 320 --seconds 30 --out flights-sly
-cargo run --release -p swarm-run -- Runner --start posts --flights 10 --style mixed --seed 201 --sight 320 --eyes screen --wide 250 --seconds 120 --out flights-posts
+cargo run --release -p swarm-run -- Runner --start ring --flights 40 --style all --seed 1 --sight 320 --seconds 30 --home X,G,Z --out flights-kinds
+cargo run --release -p swarm-run -- Runner --start ring --flights 20 --style sly --seed 101 --sight 320 --seconds 30 --home X,G,Z --out flights-sly
+cargo run --release -p swarm-run -- Runner --start posts --flights 10 --style mixed --seed 201 --sight 320 --eyes screen --wide 250 --seconds 120 --home X,G,Z --out flights-posts
 ```
 
 The last one goes twice, with `--seed` 201 and then 211. G and F go where stage B was, with B's numbers:
 
 ```
-cargo run --release -p swarm-run -- Runner --start ring --flights 10 --style low --seed 401 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --out flights-hills-low
-cargo run --release -p swarm-run -- Runner --start ring --flights 10 --style dive --seed 501 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --out flights-hills-dive
-cargo run --release -p swarm-run -- Runner --start ring --flights 30 --style all --seed 301 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --out flights-hills-kinds
+cargo run --release -p swarm-run -- Runner --start ring --flights 10 --style low --seed 401 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --home X,G,Z --out flights-hills-low
+cargo run --release -p swarm-run -- Runner --start ring --flights 10 --style dive --seed 501 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --home X,G,Z --out flights-hills-dive
+cargo run --release -p swarm-run -- Runner --start ring --flights 30 --style all --seed 301 --sight 320 --seconds 30 --origin X,Y,Z --floor F --roof R --home X,G,Z --out flights-hills-kinds
 ```
 
 At the end `swarm-run` prints how many flights ended in a touch for each kind.

@@ -15,8 +15,8 @@ Three bots and one flyer on your own server, with local accounts. No real accoun
 5. Each player gets an **unbreakable elytra** and fireworks in the off hand and the whole hotbar, and stands under open sky. A normal
    elytra lasts about 7 minutes in the air. A flight with the planner takes 7 to 15 fireworks a player, one without it 30 to 60 with
    the way back. Refill after each run, or a bot that runs out holds everything up.
-6. On a server on the same computer, `#set swarmSightDelay 0` in every game. Over a network try 1 for every 50 ms of ping, and go by
-   what `swarm-run` says.
+6. On a server on the same computer, `#set swarmSightDelay 0` in every game. Over a network 1 for every 50 ms of ping is about right,
+   and in simulation one too many or one too few makes little difference. Nobody has flown it over a real network yet.
 
 ## Flying it
 
@@ -34,6 +34,9 @@ Then in each of the four games, the runner's too:
 
 It waits until all four are there, sends them up, and flies one flight after the other. After each it prints what happened, and
 writes it to `flights`, with a file for the viewer. `#stop` in a game takes that player out. `#reset swarmPlanner` turns it off again.
+
+**If a player doesn't come to the start of the next flight,** never teleport it into the air. [SECOND-TEST.md](SECOND-TEST.md) says how
+`swarm-run` gets it back to the ground.
 
 ## The runs
 
@@ -54,4 +57,4 @@ Expect less in the real game.
 | Speed | bots as fast as the runner, about 33 blocks a second | 10% slower: no touches |
 | Age of what a bot sees, right to one tick | 0 to 4 ticks | over 5 |
 | The bots' own count of that age | off by less than 1 | else change `swarmSightDelay` in every game |
-| Turning | 15 degrees a tick or more | under 8 costs a third |
+| Turning | 18 degrees a tick or more | at 15 a fifth of the touches is gone, at 8 more than half |

@@ -12,7 +12,7 @@ elytra intercept.
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
-`cargo test` runs 43 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
+`cargo test` runs 46 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
 `link`, `camp`, `spoil`, `slow`, `lost` or `people`. Only serde and serde_json are needed.
 
 ## How the intercept works
@@ -24,7 +24,8 @@ elytra intercept.
 
 ## What the real game says
 
-First test, December 22, 2026, on one Mac: Minecraft 1.21.4, a flat empty world, view distance 20, three bots and one runner.
+December 22 and 23, 2026, on one Mac: Minecraft 1.21.4, view distance 20, three bots and one runner. The world is flat and empty
+unless it says otherwise.
 
 | | Touched |
 | --- | --- |
@@ -32,17 +33,44 @@ First test, December 22, 2026, on one Mac: Minecraft 1.21.4, a flat empty world,
 | In place, each bot on its own | 2 of 20 |
 | From one camp, planner | 20 of 20, usually after 27.5 s. The flights were nearly the same, so they count for less than 20 |
 | In place, planner, with the third steering change below | 20 of 20, on the same day |
+| `320ca561`, in place | 19 of 20 |
+| `320ca561`, three mountainsides, from a camp | 58 of 60, and nobody died in a flight |
+
+What came after `320ca561`, for delay between a game and the server, hasn't flown in the game yet. [SECOND-TEST.md](SECOND-TEST.md) says
+what comes next.
 
 **Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed
 there until the planner gave up. The third steering change below came after it, and with that the bots touched 20 of 20 on the same day.
 
 **A fix that made it worse.** `830e2066` took it that the server sends a place every second tick, and moved a sighting that came off that
 beat. It got better in simulation and worse in the game: 5 of 10 touched instead of 20 of 20. The simulation sent places every second
-tick too, so it couldn't show the harm. With places that come on nearly every tick, that correction halves the flyer's speed, and with
-real clocks for one server and four games the made-up sky shows the same drop: 88 of 90 without it, 26 of 90 with it. The recordings
-of the first test fit places on nearly every tick, but don't settle it, because they don't hold when each place came. So bots again
-go by the ticks they measure, over at least two of them, which is right for either. Before anybody corrects this again, log those ticks in
-the game.
+tick too, so it couldn't show the harm. In the recordings about six in ten places come one tick after the last, and the others two. That
+is worked out from where bots looked, because the recordings don't hold when each place came. For a place that comes after one tick that
+correction halves the flyer's speed: in 60% of the looks that tell the two apart, bots with it saw half the speed, and about 1% without it.
+With real clocks for one server and four games the made-up sky shows the same drop: 88 of 90 without it, 26 of 90 with it. So bots go by
+the ticks they measure. Before anybody corrects this again, log those ticks in the game.
+
+**Delay between a game and the server.** Nobody has flown this over a network. In a made-up sky that carries movement, hits, fireworks and
+the clock through a delayed connection, with bots in place and 32 flights each:
+
+| | `320ca561` | Now |
+| --- | --- | --- |
+| No delay | 32 | 32 |
+| 50 ms ping | 32 | 32 |
+| 100 ms | 25 | 29 |
+| 150 ms | 10 | 23 |
+| 50 ms, each packet 5 ms late on average | 18 | 30 |
+| 100 ms, 5 ms late | 24 | 31 |
+| 50 ms, 15 ms late | 10 | 31 |
+| 100 ms, 5 ms late, 1 in 100 packets lost | 19 | 21 |
+| Runner 50 ms, bots 20, 100 and 150 ms, 5 ms late | 15 | 24 |
+| **All nine, of 288** | **185** | **253** |
+
+Uneven delay did most of the harm. It moves a place across a tick, and from the last two places alone the flyer then looks half as fast or
+twice as fast. So its speed comes from the last eight ticks now, and its direction still from the last two places. And with an old place, a
+bot close in aims up to 1.4 ticks ahead of it instead of half a tick. From a camp in made-up mountains, with six kinds of delay, bots
+touched the runner in 178 of 192 flights and nobody died. Nor did anybody in 480 more there after runners that fly low, dive or
+follow the rule, half of them with uneven delay: 469 were touched.
 
 ## What the simulation says
 
@@ -51,9 +79,9 @@ Three bots under a roof 88 blocks up, unless it says otherwise. "Touched" is the
 | | Touched |
 | --- | --- |
 | The design's rules in this simulator, same random numbers | 72.4%, exactly the design's figure |
-| Bots already in place, the design's rule / with the planner (new random numbers) | 73.8% / 99.8% |
+| Bots already in place, the design's rule / with the planner | 72.4% / 99.0% |
 | **Bots start together on the route, each goes straight at it** | **0%** |
-| **Bots start together on the route, planner** | **99.6%** |
+| **Bots start together on the route, planner** | **100%** |
 | The same, 400 blocks beside the route | 94% |
 | Open sky, three bots from one camp / four | 99% / 100% |
 | Two bots | 0% |
@@ -64,9 +92,9 @@ Three bots under a roof 88 blocks up, unless it says otherwise. "Touched" is the
 - A bot judges the flyer's course from its last two sightings, not over 6 ticks. Before, it was late for every turn and dive.
 - It flies alongside until 3 blocks, not 8. From 8 it fell in behind the flyer, at equal speed and just out of reach.
 
-- While it is more than 25 blocks away, it comes in twice as fast. Before, a flyer that turned found a gap that was still open. This
-  took 96% to 99.8% in place and 90% to 99.6% from a camp. It costs a little from 400 blocks beside the route (97% to 94%) and when one
-  of four bots drops out.
+- While it is more than 25 blocks away, it comes in twice as fast. Before, a flyer that turned found a gap that was still open. At the
+  time this took 96% to 99.8% in place and 90% to 99.6% from a camp. It costs a little from 400 blocks beside the route (97% to 94%) and
+  when one of four bots drops out.
 
 The first two came from flying Baritone's new code against `swarm-run` in a made-up sky, where orders and hits arrive later than in this
 simulator. There the old rule touched the flyer in about 1 flight of 3, and the new ones in 45 of 48 with the bots in place and 44 of
@@ -96,22 +124,25 @@ screen, and looks round every few seconds.
 
 | | Touched |
 | --- | --- |
-| Flyer 2% / 5% / 10% faster than the bots | 97% / 85% / 0% |
-| Flyer reacts in 1 tick instead of 5 | 99.8% |
-| Bots see it 4 to 5 / 5 to 6 ticks late | 98% / 25% |
-| Bots see 384 / 256 / 160 blocks far | 99.6% / 99% / 34% |
+| Flyer 2% / 5% / 10% faster than the bots | 98% / 78% / 0% |
+| Flyer reacts in 1 tick instead of 5 | 98% |
+| Bots see it 4 to 5 / 5 to 6 ticks late | 97% / 59% |
+| Bots see 384 / 256 / 160 blocks far | 99.4% / 99% / 32% |
 | Flyer sees 160 / 192 blocks far instead of 128 | 96% / 0% (the places have to be further out than it sees, see `--wide`) |
-| Bots turn at most 15 / 8 degrees a tick | 96% / 64% |
+| Bots turn at most 15 / 8 degrees a tick | 77% / 39% |
+
+The last line got worse with the new lead, from 97% and 68%. Baritone has no such limit, and in the recordings bots turn 18 degrees a tick
+and more. It matters for a server that allows only slow turns.
 
 A slower flyer, from 1.6 down to 0.5 blocks a tick, is caught every time: by the net, and by one bot that just goes for it from behind.
 The planner still wants three bots for a net, also when one would do.
 
 **What it means for the fork:**
 
-- A bot has to steer by itself. With orders 4 times a second and no eyes of its own, touches fall to 8 to 19%.
-- How often the planner speaks hardly matters after that. Once a second still gives 99.6%.
-- More than one hit needs a fresher picture. At 4 to 5 ticks old there is no third hit, at 3 to 4 ticks in 65% of fights, and at 2 to
-  3 ticks in 97%.
+- A bot has to steer by itself. With orders 4 times a second and no eyes of its own, touches fall to 4% in place and 22% from a camp.
+- How often the planner speaks hardly matters after that. Once a second still gives 99%.
+- More than one hit needs a fresher picture. At 5 to 6 ticks old there is no third hit, at 4 to 5 ticks in 25 to 49% of fights, and
+  at 3 to 4 ticks in 94%.
 
 ## What is assumed
 
