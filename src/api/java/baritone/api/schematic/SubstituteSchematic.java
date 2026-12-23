@@ -46,6 +46,11 @@ public class SubstituteSchematic extends AbstractSchematic {
     }
 
     @Override
+    public boolean isKept(int x, int y, int z, BlockState current) {
+        return schematic.isKept(x, y, z, current);
+    }
+
+    @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
         BlockState desired = schematic.desiredState(x, y, z, current, approxPlaceable);
         Block desiredBlock = desired.getBlock();

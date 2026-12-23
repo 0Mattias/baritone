@@ -101,6 +101,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean paused;
     private int layer;
     private int numRepeats;
+    private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
+    private int noWayAround; // how many blocks in a row there was no way to without
     private List<BlockState> approxPlaceable;
     public int stopAtHeight = 0;
 
@@ -166,6 +168,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         this.numRepeats = 0;
+        this.mayBreakKept = false;
+        this.noWayAround = 0;
         this.observedCompleted = new LongOpenHashSet();
         this.incorrectPositions = null;
     }
@@ -452,6 +456,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        if (calcFailed && !mayBreakKept) {
+            logDebug("Found no way that leaves everything else as it is");
+            mayBreakKept = true;
+            noWayAround++;
+        }
         return onTick(calcFailed, isSafeToCancel, 0);
     }
 
@@ -494,6 +503,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 @Override
                 public boolean inSchematic(int x, int y, int z, BlockState currentState) {
                     return ISchematic.super.inSchematic(x, y, z, currentState) && y >= minYInclusive && y <= maxYInclusive && realSchematic.inSchematic(x, y, z, currentState);
+                }
+
+                @Override
+                public boolean isKept(int x, int y, int z, BlockState current) {
+                    return realSchematic.isKept(x, y, z, current);
                 }
 
                 @Override
@@ -666,7 +680,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         // we care about this position
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         if (valid(bcc.bsi.get0(x, y, z), desired, false)) {
-                            incorrectPositions.remove(pos);
+                            if (incorrectPositions.remove(pos)) {
+                                doneWithOne();
+                            }
                             observedCompleted.add(BetterBlockPos.longHash(pos));
                         } else {
                             incorrectPositions.add(pos);
@@ -675,6 +691,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * The next block may have a way that leaves the others alone, so look for that first again. But that's up to
+     * failureTimeoutMS of standing still for each one that hasn't, so not for ever when they are all buried
+     */
+    private void doneWithOne() {
+        if (!mayBreakKept) {
+            noWayAround = 0;
+        } else if (noWayAround < 3) {
+            mayBreakKept = false;
         }
     }
 
@@ -1016,6 +1044,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         realSchematic = null;
         layer = Baritone.settings().startAtLayer.value;
         numRepeats = 0;
+        mayBreakKept = false;
+        noWayAround = 0;
         paused = false;
         observedCompleted = null;
     }
@@ -1132,6 +1162,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final int originX;
         private final int originY;
         private final int originZ;
+        private final boolean mayBreakKept;
 
         public BuilderCalculationContext() {
             super(BuilderProcess.this.baritone, true); // wew lad
@@ -1140,6 +1171,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.originX = origin.getX();
             this.originY = origin.getY();
             this.originZ = origin.getZ();
+            this.mayBreakKept = BuilderProcess.this.mayBreakKept;
 
             this.jumpPenalty += 10;
             this.backtrackCostFavoringCoefficient = 1;
@@ -1213,6 +1245,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // TODO do blocks in render distace only?
                 // TODO allow breaking blocks that we have a tool to harvest and immediately place back?
+            } else if (!mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) {
+                return COST_INF;
             } else {
                 return 1; // why not lol
             }

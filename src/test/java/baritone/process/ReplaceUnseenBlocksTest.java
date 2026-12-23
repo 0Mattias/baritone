@@ -21,10 +21,13 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.pathing.goals.GoalComposite;
+import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.schematic.CompositeSchematic;
 import baritone.api.schematic.FillSchematic;
 import baritone.api.schematic.ISchematic;
+import baritone.api.schematic.MirroredSchematic;
 import baritone.api.schematic.ReplaceSchematic;
+import baritone.api.schematic.RotatedSchematic;
 import baritone.api.schematic.SubstituteSchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
@@ -37,6 +40,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import org.junit.Before;
@@ -235,5 +240,54 @@ public class ReplaceUnseenBlocksTest {
         // it would go for the one that isn't loaded, and turn around for the other as soon as that is
         assertFalse(goal instanceof BuilderProcess.JankyGoalComposite);
         assertTrue(((GoalComposite) goal).isInGoal(0, 64, 1) && ((GoalComposite) goal).isInGoal(1, 64, 1));
+    }
+
+    @Test
+    public void whatIsNotReplacedIsNotTunneledThrough() {
+        World world = new World(Blocks.DIRT, Blocks.PODZOL, Blocks.PODZOL);
+        world.loadedTo = 2;
+        for (ISchematic schematic : new ISchematic[]{dirtWithGlass(3), new RotatedSchematic(dirtWithGlass(3), Rotation.CLOCKWISE_180), new MirroredSchematic(dirtWithGlass(3), Mirror.FRONT_BACK), new SubstituteSchematic(dirtWithGlass(3), new HashMap<>())}) {
+            BuilderCalculationContext bcc = start(schematic, world);
+            TestBaritone.set(CalculationContext.class, bcc, "allowBreak", true);
+            assertEquals("dirt", 1, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0);
+            assertEquals("to stay", ActionCosts.COST_INF, bcc.breakCostMultiplierAt(1, 64, 0, world.get0(1, 64, 0)), 0);
+            assertEquals("not seen yet", 1, bcc.breakCostMultiplierAt(2, 64, 0, world.get0(2, 64, 0)), 0);
+            assertEquals("outside", 1, bcc.breakCostMultiplierAt(3, 64, 0, world.get0(1, 64, 0)), 0);
+            assertEquals("above", 1, bcc.breakCostMultiplierAt(1, 65, 0, world.get0(1, 64, 0)), 0);
+            TestBaritone.set(BuilderCalculationContext.class, bcc, "mayBreakKept", true);
+            assertEquals("no way around", 1, bcc.breakCostMultiplierAt(1, 64, 0, world.get0(1, 64, 0)), 0);
+        }
+    }
+
+    @Test
+    public void looksForAWayAroundAgainAfterEachBlock() throws Exception {
+        Method done = BuilderProcess.class.getDeclaredMethod("doneWithOne");
+        done.setAccessible(true);
+        for (int i = 1; i <= 2; i++) {
+            foundNoWay();
+            assertTrue(mayBreakKept());
+            done.invoke(builder);
+            assertFalse(mayBreakKept());
+        }
+        done.invoke(builder); // one that there was a way to
+        for (int i = 1; i <= 3; i++) {
+            assertFalse(mayBreakKept());
+            foundNoWay();
+            done.invoke(builder);
+        }
+        assertTrue("three in a row are enough", mayBreakKept());
+    }
+
+    private void foundNoWay() {
+        TestBaritone.set(BuilderProcess.class, builder, "paused", true); // which is as far as a tick gets here
+        try {
+            builder.onTick(true, true);
+        } catch (RuntimeException e) {
+            // there is no player
+        }
+    }
+
+    private boolean mayBreakKept() {
+        return (boolean) TestBaritone.get(BuilderProcess.class, builder, "mayBreakKept");
     }
 }

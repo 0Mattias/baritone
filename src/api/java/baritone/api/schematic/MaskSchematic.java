@@ -39,6 +39,11 @@ public abstract class MaskSchematic extends AbstractSchematic {
     }
 
     @Override
+    public boolean isKept(int x, int y, int z, BlockState current) {
+        return schematic.isKept(x, y, z, current);
+    }
+
+    @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
         return schematic.desiredState(x, y, z, current, approxPlaceable);
     }

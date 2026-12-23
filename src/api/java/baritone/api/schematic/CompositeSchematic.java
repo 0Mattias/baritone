@@ -63,6 +63,16 @@ public class CompositeSchematic extends AbstractSchematic {
     }
 
     @Override
+    public boolean isKept(int x, int y, int z, BlockState current) {
+        for (CompositeSchematicEntry entry : schematicArr) {
+            if (entry.schematic.isKept(x - entry.x, y - entry.y, z - entry.z, current)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
         CompositeSchematicEntry entry = getSchematic(x, y, z, current);
         if (entry == null) {

@@ -44,6 +44,11 @@ public class ReplaceSchematic extends MaskSchematic {
     }
 
     @Override
+    public boolean isKept(int x, int y, int z, BlockState current) {
+        return current != null && x >= 0 && x < widthX() && y >= 0 && y < heightY() && z >= 0 && z < lengthZ() && !partOfMask(x, y, z, current);
+    }
+
+    @Override
     protected boolean partOfMask(int x, int y, int z, BlockState currentState) {
         if (cache[x][y][z] == null) {
             if (currentState == null) {
