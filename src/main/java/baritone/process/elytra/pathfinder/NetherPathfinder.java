@@ -65,6 +65,10 @@ public final class NetherPathfinder implements AutoCloseable {
         }
     }
 
+    // How wide a way out of a closed space has to be. First one as wide as any other path is, then a little less. Not
+    // 2: simulated flights through those hit the walls more often than not
+    private static final int[] WAY_OUT_GAPS = {4, 3};
+
     private static final Entry AIR_ENTRY = new Entry(false, Chunk.AIR, 0, 0);
 
     private final ConcurrentHashMap<Long, Entry> chunks = new ConcurrentHashMap<>();
@@ -206,6 +210,15 @@ public final class NetherPathfinder implements AutoCloseable {
      * @param fakeChunkCost           the cost of a step through a chunk that was not given by the game, against 1 for one that was
      */
     public PathSegment pathFind(int x1, int y1, int z1, int x2, int y2, int z2, boolean atLeastX4, boolean refine, int failTimeoutInMillis, boolean defaultAirElseGenerate, double fakeChunkCost) {
+        return pathFind(x1, y1, z1, x2, y2, z2, atLeastX4, false, refine, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
+    }
+
+    /**
+     * @param wayOut with atLeastX4: if the search runs out of cubes without reaching the goal, so the start is in a
+     *               closed space, look for a way out of it that is not on the grid the cubes are on, or is 3 blocks
+     *               wide. The result is what it would have been without this wherever the search is not closed in
+     */
+    public PathSegment pathFind(int x1, int y1, int z1, int x2, int y2, int z2, boolean atLeastX4, boolean wayOut, boolean refine, int failTimeoutInMillis, boolean defaultAirElseGenerate, double fakeChunkCost) {
         if (!inBounds(y1) || !inBounds(y2)) {
             throw new IllegalArgumentException("Invalid y1 or y2");
         }
@@ -218,7 +231,20 @@ public final class NetherPathfinder implements AutoCloseable {
             final Size size = atLeastX4 ? Size.X4 : Size.X2;
             final NodePos start = PathFinder.findAir(this, size, x1, y1, z1, defaultAirElseGenerate);
             final NodePos goal = PathFinder.findAir(this, size, x2, y2, z2, defaultAirElseGenerate);
-            final PathFinder.Path path = PathFinder.findPathSegment(this, start, goal, atLeastX4, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
+            PathFinder.Result result = PathFinder.findPathSegment(this, start, goal, atLeastX4, 0, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
+            if (wayOut && atLeastX4 && result.enclosed) {
+                for (final int gap : WAY_OUT_GAPS) {
+                    final PathFinder.Result out = PathFinder.findPathSegment(this, start, goal, false, gap, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
+                    if (out.path != null && !out.enclosed) {
+                        result = out;
+                        break;
+                    }
+                }
+                if (isCancelled()) {
+                    return null;
+                }
+            }
+            final PathFinder.Path path = result.path;
             if (path == null) {
                 return null;
             }

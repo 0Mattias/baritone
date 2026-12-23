@@ -1600,6 +1600,15 @@ public final class Settings {
     public final Setting<Boolean> elytraAllowTightSpaces = new Setting<>(false);
 
     /**
+     * When the elytra pathfinder finds itself in a closed space, like a cave, look for a way out that its usual search
+     * can't see. That search only knows cubes of 4 blocks that start at a multiple of 4, so it takes a passage that is
+     * wide enough but lies in between for a wall. This finds it, or one that is 3 blocks wide. Wherever the usual
+     * search gets out by itself nothing changes, unlike with {@link #elytraAllowTightSpaces}, which allows gaps of
+     * 2 blocks for the whole flight and hits things on the way.
+     */
+    public final Setting<Boolean> elytraFindWayOut = new Setting<>(false);
+
+    /**
      * Allow the pathfinder to fly above y 128 in the nether.
      */
     public final Setting<Boolean> elytraAllowAboveRoof = new Setting<>(false);
