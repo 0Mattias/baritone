@@ -610,6 +610,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         Goal goal = assemble(bcc, approxPlaceable.subList(0, 9));
         if (goal == null) {
+            if (incorrectPositions.isEmpty()) {
+                // nothing on the list turned out to be part of it, so look for more. that isn't being unable to do it
+                return onTick(calcFailed, isSafeToCancel, recursions + 1);
+            }
             goal = assemble(bcc, approxPlaceable, true); // we're far away, so assume that we have our whole inventory to recalculate placeable properly
             if (goal == null) {
                 if (Baritone.settings().skipFailedLayers.value && Baritone.settings().buildInLayers.value && layer * Baritone.settings().layerHeight.value < realSchematic.heightY()) {
@@ -739,7 +743,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // no longer part of it, like what turned out not to be a block to replace once we could see it
                 outOfBounds.add(pos);
             } else if (state.getBlock() instanceof AirBlock) {
-                if (containsBlockState(approxPlaceable, desired)) {
+                // air where we want air is a block we haven't seen, not one we are missing
+                if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired)) {
                     placeable.add(pos);
                 } else {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0));

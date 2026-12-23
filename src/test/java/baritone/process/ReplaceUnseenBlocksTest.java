@@ -108,7 +108,11 @@ public class ReplaceUnseenBlocksTest {
 
     // dirt with glass, the way SelCommand makes it
     private static ISchematic dirtWithGlass(int length) {
-        ISchematic fill = new FillSchematic(length, 1, 1, new BlockOptionalMeta(Blocks.GLASS));
+        return dirtWith(Blocks.GLASS, length);
+    }
+
+    private static ISchematic dirtWith(Block block, int length) {
+        ISchematic fill = new FillSchematic(length, 1, 1, new BlockOptionalMeta(block));
         CompositeSchematic composite = new CompositeSchematic(0, 0, 0);
         composite.put(new ReplaceSchematic(fill, new BlockOptionalMetaLookup(Blocks.DIRT)), 0, 0, 0);
         return composite;
@@ -196,5 +200,23 @@ public class ReplaceUnseenBlocksTest {
         assemble.setAccessible(true);
         assertNull("wants to break podzol that isn't to be replaced", assemble.invoke(builder, bcc, Collections.emptyList()));
         assertEquals(set(), leftNow());
+    }
+
+    @Test
+    public void unseenBlocksToRemoveAreNotMissingAir() throws Exception {
+        World world = new World(Blocks.DIRT, Blocks.DIRT);
+        BuilderCalculationContext bcc = start(dirtWith(Blocks.AIR, 2), world);
+        left(bcc);
+        Method assemble = BuilderProcess.class.getDeclaredMethod("assemble", BuilderCalculationContext.class, List.class);
+        assemble.setAccessible(true);
+        // with a full inventory there is no air among what we can place
+        assertNotNull("goes to look", assemble.invoke(builder, bcc, Collections.emptyList()));
+    }
+
+    @Test
+    public void aMaskThatChangesItsMindDoesNotThrow() {
+        ISchematic schematic = dirtWithGlass(1);
+        schematic.inSchematic(0, 0, 0, Blocks.PODZOL.defaultBlockState()); // so now it isn't
+        assertEquals(Blocks.GLASS, schematic.desiredState(0, 0, 0, null, Collections.emptyList()).getBlock());
     }
 }
