@@ -36,8 +36,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.BitStorage;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
@@ -51,6 +54,7 @@ import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -187,6 +191,26 @@ public class FarmProcessTest {
         @Override
         public boolean isShiftKeyDown() {
             return false;
+        }
+    }
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class Drop extends ItemEntity {
+
+        private Drop() {
+            super(null, null);
+        }
+
+        @Override
+        public ItemStack getItem() {
+            return new ItemStack(Items.WHEAT);
+        }
+
+        @Override
+        public boolean onGround() {
+            return true;
         }
     }
 
@@ -383,5 +407,32 @@ public class FarmProcessTest {
             latch.countDown();
         }
         assertTrue(whereTo().isInGoal(1, 70, 1));
+    }
+
+    private void drop(double x, double z) {
+        Drop drop = TestBaritone.allocate(Drop.class);
+        TestBaritone.set(Entity.class, drop, "position", new Vec3(x, 70, z));
+        TestBaritone.set(Entity.class, drop, "blockPosition", BlockPos.containing(x, 70, z));
+        entities.add(drop);
+    }
+
+    @Test
+    public void whatLiesOutOfRangeIsLeftThere() throws Exception {
+        settings.farmWaitForGrowth.value = true;
+        field(0, 2);
+        drop(40.5, 8.5);
+        farm.farm(10);
+        staysAndWaits();
+        // but not what fell off a crop at the edge
+        drop(19.5, 8.5);
+        assertTrue(whereTo().isInGoal(19, 70, 8));
+    }
+
+    @Test
+    public void withoutARangeEverythingIsPickedUp() throws Exception {
+        field(0, 2);
+        drop(40.5, 8.5);
+        farm.farm();
+        assertTrue(whereTo().isInGoal(40, 70, 8));
     }
 }
