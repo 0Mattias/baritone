@@ -1,0 +1,10 @@
+[package]
+name = "swarm-planner"
+description = "Decides which bot goes where. Knows nothing about Minecraft clients, the network or the simulator."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+swarm-link.workspace = true
+swarm-pilot.workspace = true

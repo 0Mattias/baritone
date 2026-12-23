@@ -1,0 +1,12 @@
+[package]
+name = "swarm-try"
+description = "Flies the planner against a fleeing flyer, with Minecraft's elytra rules and no Minecraft."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+swarm-link.workspace = true
+swarm-pilot.workspace = true
+swarm-planner.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "swarm-run"
+description = "Connects the planner to real bots, flies the fleeing flyer of the test, and writes down what happened."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+swarm-link.workspace = true
+swarm-pilot.workspace = true
+swarm-planner.workspace = true
+serde_json.workspace = true

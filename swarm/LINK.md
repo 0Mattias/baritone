@@ -1,0 +1,57 @@
+# `swarm-link`, version 1
+
+One JSON object on each line, UTF-8, both ways over one connection per bot. Places are `[x, y, z]` in blocks, speeds in blocks per
+tick. Ticks are the server's own, 50 ms each, and **every bot has to use the same count**.
+
+A reader skips kinds, fields and orders that it does not know. Additions like that keep the version. A change that an old reader
+would get wrong raises it, and the planner refuses a bot with a higher version than its own.
+
+## Bot to planner
+
+| `k` | When | Fields |
+| --- | --- | --- |
+| `hello` | first | `v` 1, `bot` its id, `name`, `can` the orders it knows (empty means all) |
+| `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has |
+| `saw` | whenever the server sends a new place of another player | `bot`, `t`, `other` the player's name, `p`, `gliding` |
+| `touch` | its hit landed | `bot`, `t`, `other` |
+| `cannot` | it will not follow an order | `bot`, `t`, `n` the order, `why` |
+| `bye` | it stops | `bot`, `t`, `why` |
+
+`t` in `saw` is the tick on which the player **was** there, not the tick of sending. In Baritone `swarmSightDelay` says how many ticks
+that is, 2 by default, and `swarm-run` measures it. The client also smooths what it draws, so send the last place that came from the
+server.
+
+A bot that says nothing for 20 ticks is lost. When it speaks again it is taken back, without another `hello`: its game may only have stood
+still for a moment. One that said `bye` or lost its connection has to say `hello`.
+
+## Planner to bot
+
+| `k` | Fields |
+| --- | --- |
+| `welcome` | `v`, `bot` |
+| `order` | `bot`, `n` counts up, `t`, `until`, `job`, `act` |
+
+| `act.do` | Fields | What the bot does |
+| --- | --- | --- |
+| `fly` | `at`, `vel`, `from` | Be at a point that is `at` on tick `from` and moves by `vel`. With `vel` zero, wait around it |
+| `meet` | `other`, `at`, `vel`, `from`, `alone` | Cut that player off and hit it. Steer by its own sight, and by these fields only while it sees nothing. With `alone` true, turn in behind it instead of flying alongside; that is only for comparing, and may be left out |
+| `glide` | `way` | Hold this look and light no fireworks. Only a test's runner gets it, to slow down on purpose |
+| `land` | | Stop flying where it is safe |
+
+- An order with a lower `n` than the last is ignored.
+- After `until`, with nothing newer, the bot lands by itself. So nobody keeps flying when the planner dies.
+- `crates/pilot` is the exact rule for `fly` and `meet`. `pilot-cases.jsonl` holds examples: `me`, `act`, `eye` (what the bot
+  sees itself, or null) and `now` go in, and `look`, a direction one block long, has to come out. Walls are the bot's own business.
+
+```json
+{"k":"hello","v":1,"bot":"bot1","name":"Dev1","can":["fly","meet","land"]}
+{"k":"state","bot":"bot1","t":100,"p":[80.5,76,0.5],"v":[1.68,0,0],"look":[-90,0],"hp":20,"gliding":true,"rockets":64,"wing":431,"order":6}
+{"k":"saw","bot":"bot1","t":97,"other":"Runner","p":[0.5,76,0.5],"gliding":true}
+{"k":"order","bot":"bot1","n":7,"t":101,"until":141,"job":"1","act":{"do":"meet","other":"Runner","at":[0.5,76,0.5],"vel":[1.683,0,0],"from":97}}
+```
+
+## To the viewer
+
+The planner writes the viewer's own `flight-stream`, version 1, so the viewer needs no change. It uses `bot`, `t`, `end` and these
+events: `job` what the bot is doing, `target`, `touch`, `lost`, `net` the places the planner wants filled, and `say` for each
+stage. `rockets` is sent with every tick and becomes a chart.
