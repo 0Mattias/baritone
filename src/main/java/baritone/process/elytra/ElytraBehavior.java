@@ -169,6 +169,8 @@ public final class ElytraBehavior implements Helper {
         private int ticksWithoutProgress;
         private long saidRecomputeFailedAt;
         private int playerNear;
+        // see setLastPath
+        private boolean lastPath;
 
         public PathManager() {
             // lol imagine initializing fields normally
@@ -191,6 +193,10 @@ public final class ElytraBehavior implements Helper {
                 if (this.maxPlayerNear > prevMaxNear && prevMaxNear > 0) {
                     this.ticksWithoutProgress = 0;
                 }
+            }
+
+            if (this.lastPath) {
+                return;
             }
 
             int minY = ctx.world().dimensionType().minY();
@@ -313,6 +319,7 @@ public final class ElytraBehavior implements Helper {
 
         public void clear() {
             this.path = NetherPath.emptyPath();
+            this.lastPath = false;
             this.completePath = true;
             this.recalculating = false;
             this.failedSegmentStart = null;
@@ -334,10 +341,26 @@ public final class ElytraBehavior implements Helper {
                 }
             }
             this.path = new NetherPath(path);
+            this.lastPath = false;
             this.completePath = segment.isFinished();
             this.playerNear = 0;
             this.ticksNearUnchanged = 0;
             this.maxPlayerNear = 0;
+        }
+
+        /**
+         * Fly this path as it is, wherever it ends. It's for places that the pathfinder can't fly in, so it would only
+         * put its own path in the place of this one
+         */
+        public void setLastPath(final List<BetterBlockPos> path) {
+            this.clear();
+            this.path = new NetherPath(path);
+            this.lastPath = true;
+        }
+
+        /** Let the pathfinder have its way again */
+        public void dropLastPath() {
+            this.lastPath = false;
         }
 
         public NetherPath getPath() {
@@ -357,7 +380,11 @@ public final class ElytraBehavior implements Helper {
         private CompletableFuture<Void> path0(BlockPos src, BlockPos dst, UnaryOperator<UnpackedSegment> operator) {
             return ElytraBehavior.this.pathFinder.pathFindAsync(src, dst)
                     .thenApply(operator)
-                    .thenAcceptAsync(this::setPath, ctx.minecraft()::execute);
+                    .thenAcceptAsync(segment -> {
+                        if (!this.lastPath) { // may have been set while this was being looked for
+                            this.setPath(segment);
+                        }
+                    }, ctx.minecraft()::execute);
         }
 
         // required read lock to be held
