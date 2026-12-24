@@ -21,6 +21,7 @@ import baritone.Baritone;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.pathing.calc.IPathingControlManager;
+import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.process.IBaritoneProcess;
@@ -183,6 +184,11 @@ public class PathingControlManager implements IPathingControlManager {
             if (intended.isInGoal(end) && !newGoal.isInGoal(end)) {
                 // this path used to end in the goal
                 // but the goal has changed, so there's no reason to continue...
+                return true;
+            }
+            if (intended instanceof GoalRunAway && !(newGoal instanceof GoalRunAway) && !newGoal.isInGoal(end)) {
+                // this path was only exploring, and that never ends in the goal
+                // but now we know where to go, and that may well be the other way
                 return true;
             }
         }
