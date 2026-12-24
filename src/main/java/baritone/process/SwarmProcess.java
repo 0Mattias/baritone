@@ -35,6 +35,8 @@ import baritone.utils.accessor.IFireworkRocketEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -382,6 +384,24 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         final double side = GLIDING_WIDTH / 2 + CLEARANCE;
         final AABB box = new AABB(feet.x - side, feet.y - CLEARANCE, feet.z - side, feet.x + side, feet.y + GLIDING_HEIGHT + CLEARANCE, feet.z + side)
                 .expandTowards(way.x, way.y, way.z);
-        return !ctx.world().noCollision(ctx.player(), box) || ctx.world().containsAnyLiquid(box);
+        return !ctx.world().noCollision(ctx.player(), box) || ctx.world().containsAnyLiquid(box) || this.endsGlide(box);
+    }
+
+    /**
+     * Whether there is something to climb in there, such as a vine or a ladder. Since 1.21.5 a glide ends in those
+     */
+    private boolean endsGlide(final AABB box) {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = Mth.floor(box.minX); x <= Mth.floor(box.maxX); x++) {
+            for (int z = Mth.floor(box.minZ); z <= Mth.floor(box.maxZ); z++) {
+                for (int y = Mth.floor(box.minY); y <= Mth.floor(box.maxY); y++) {
+                    final BlockState state = ctx.world().getBlockState(pos.set(x, y, z));
+                    if (state.is(BlockTags.CLIMBABLE)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }
