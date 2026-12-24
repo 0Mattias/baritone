@@ -40,8 +40,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -58,7 +56,6 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
-import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -528,9 +525,9 @@ public class ElytraGearTest {
     @Test
     public void aWorldThatIsHigherThanTheUsualOneIsNoError() throws Exception {
         assertTrue(settings.elytraAllowAboveBuildLimit.value);
-        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", Holder.direct(new DimensionType(OptionalLong.empty(), true, false, false, true, 1, true,
-                false, -64, 1024, 1024, BlockTags.INFINIBURN_OVERWORLD, BuiltinDimensionTypes.OVERWORLD_EFFECTS, 0,
-                new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0))));
+        DimensionType usual = world.dimensionType();
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", Holder.direct(new DimensionType(usual.hasFixedTime(), usual.hasSkyLight(), usual.hasCeiling(), usual.coordinateScale(), -64, 1024, 1024,
+                usual.infiniburn(), usual.ambientLight(), usual.monsterSettings(), usual.skybox(), usual.cardinalLightType(), usual.attributes(), usual.timelines())));
         startFlight();
         assertTrue(process.isActive());
     }

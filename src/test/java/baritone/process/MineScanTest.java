@@ -49,6 +49,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import org.junit.After;
@@ -84,7 +85,7 @@ public class MineScanTest {
         private final BitStorage indices = new SimpleBitStorage(4, 4096);
 
         private States() {
-            super(Block.BLOCK_STATE_REGISTRY, PALETTE[0], PalettedContainer.Strategy.SECTION_STATES);
+            super(PALETTE[0], Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY));
         }
 
         @Override
