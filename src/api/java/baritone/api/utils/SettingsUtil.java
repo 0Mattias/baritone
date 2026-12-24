@@ -45,11 +45,13 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -67,6 +69,16 @@ public class SettingsUtil {
      * by the lowercase name of the setting. They're written back when saving, until the setting is set or reset
      */
     private static final Map<String, String> unreadable = new LinkedHashMap<>();
+
+    /**
+     * Those of the unreadable lines that turned their setting off
+     */
+    private static final Set<String> takenForOff = new HashSet<>();
+
+    // what the settings file can say for false, or true, with quotes or a comment and such around it
+    private static final Pattern SWITCH_PATTERN = Pattern.compile("[\"'=:\\s]*(true|false|no|off|0|n|disabled?)[\"';,.\\s]*((#|//).*)?");
+    // "yes", "treu", "true or false", "on": not good enough to turn a setting on, but not meant to turn it off either
+    private static final Pattern YES_PATTERN = Pattern.compile("[\"'=:\\s]*((true|yes|on|1)\\b.*|([ty]\\w*|enabled?)[\"';,.\\s]*((#|//).*)?)");
 
     private static boolean isComment(String line) {
         return line.startsWith("#") || line.startsWith("//");
@@ -89,7 +101,7 @@ public class SettingsUtil {
     }
 
     public static synchronized void readAndApply(Settings settings, String settingsName) {
-        unreadable.clear();
+        forgetAllUnreadable();
         try {
             forEachLine(settingsByName(settingsName), line -> {
                 Matcher matcher = SETTING_PATTERN.matcher(line);
@@ -103,18 +115,33 @@ public class SettingsUtil {
 
                 String settingName = matcher.group("setting").toLowerCase(Locale.ROOT);
                 String settingValue = matcher.group("value");
-                Settings.Setting<?> setting = settings.byLowerName.get(settingName);
-                if (setting != null && setting.getValueClass() == Boolean.class && settingValue.trim().toLowerCase(Locale.ROOT).matches("no|off|0")) {
-                    settingValue = "false"; // these always did turn a setting off, and allowBreak shouldn't come back on
-                }
                 // TODO remove soonish
                 if ("allowjumpat256".equals(settingName)) {
                     settingName = "allowjumpatbuildlimit";
                 }
+                Settings.Setting setting = settings.byLowerName.get(settingName);
+                boolean isSwitch = setting != null && setting.getValueClass() == Boolean.class;
+                if (isSwitch) {
+                    settingValue = settingValue.toLowerCase(Locale.ROOT);
+                    Matcher word = SWITCH_PATTERN.matcher(settingValue);
+                    if (word.matches()) {
+                        settingValue = word.group(1).equals("true") ? "true" : "false";
+                    }
+                }
                 try {
                     parseAndApply(settings, settingName, settingValue);
                 } catch (Exception ex) {
-                    Helper.HELPER.logDirect("Unable to parse line " + line);
+                    String result = "";
+                    if (isSwitch) {
+                        // the default isn't safe here, that has the bot break blocks after a typo in allowBreak false. only
+                        // settings that aren't at their default are saved, so a line for one that is on is there to turn it off
+                        if (!YES_PATTERN.matcher(settingValue).matches()) {
+                            setting.value = false;
+                            takenForOff.add(settingName);
+                        }
+                        result = ". It has to be true or false. " + setting.getName() + " is " + ((Boolean) setting.value ? "on" : "off");
+                    }
+                    Helper.HELPER.logDirect("Unable to parse line " + line + result);
                     unreadable.put(settingName, line);
                     ex.printStackTrace();
                 }
@@ -129,6 +156,8 @@ public class SettingsUtil {
 
     public static synchronized void save(Settings settings) {
         try {
+            // something other than #set can have turned them on since
+            takenForOff.removeIf(name -> Boolean.TRUE.equals(settings.byLowerName.get(name).value) && unreadable.remove(name) != null);
             Path file = settingsByName(SETTINGS_DEFAULT_NAME);
             if (Files.isSymbolicLink(file)) {
                 // or we'd replace the link and leave the file it points to as it was, if there is one yet
@@ -138,6 +167,9 @@ public class SettingsUtil {
             Path temp = file.resolveSibling(file.getFileName() + ".tmp");
             try (BufferedWriter out = Files.newBufferedWriter(temp)) {
                 for (Settings.Setting setting : modifiedSettings(settings)) {
+                    if (takenForOff.contains(setting.getName().toLowerCase(Locale.ROOT))) {
+                        continue; // it's still off, and its line is kept as it was
+                    }
                     forgetUnreadable(setting.getName());
                     out.write(settingToString(setting) + "\n");
                 }
@@ -163,6 +195,7 @@ public class SettingsUtil {
      * @return Whether there was one
      */
     public static synchronized boolean forgetUnreadable(String settingName) {
+        takenForOff.remove(settingName.toLowerCase(Locale.ROOT));
         return unreadable.remove(settingName.toLowerCase(Locale.ROOT)) != null;
     }
 
@@ -170,6 +203,7 @@ public class SettingsUtil {
      * The same for all of them
      */
     public static synchronized void forgetAllUnreadable() {
+        takenForOff.clear();
         unreadable.clear();
     }
 
