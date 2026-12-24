@@ -792,11 +792,11 @@ public interface MovementHelper extends ActionCosts, Helper {
      * @return Whether or not the water ends up above the block
      */
     static boolean canPourWaterOnto(BlockState state) {
-        if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+        Block block = state.getBlock();
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED) && !(block instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.DOUBLE)) {
             return false; // leaves, stairs, chests: the water goes into the block, and we land on top of it all the same
         }
         // these get used themselves, which opens a screen, plays a note or lights them up, and the bucket stays full
-        Block block = state.getBlock();
         return !state.hasBlockEntity()
                 && !(block instanceof CraftingTableBlock) // and smithing tables
                 && !(block instanceof AnvilBlock)
@@ -807,7 +807,8 @@ public interface MovementHelper extends ActionCosts, Helper {
                 && block != Blocks.LOOM
                 && block != Blocks.GRINDSTONE
                 && block != Blocks.STONECUTTER
-                && block != Blocks.NOTE_BLOCK;
+                && block != Blocks.NOTE_BLOCK
+                && block != Blocks.SPONGE; // soaks it up
     }
 
     static boolean isLava(BlockState state) {
