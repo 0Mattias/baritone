@@ -1,0 +1,525 @@
+skills.py	time set 1000
+skills.py	weather clear
+skills.py	gamemode survival Bot1
+skills.py	execute in minecraft:overworld run tp Bot1 2064 64 0 0 0
+skills.py	fill 2052 59 -12 2076 63 12 grass_block
+skills.py	fill 2052 64 -12 2076 75 12 air
+skills.py	tp Bot1 2064.5 64 0.5 0 0
+skills.py	execute at Bot1 run kill @e[type=!player,distance=..60]
+skills.py	clear Bot1
+skills.py	effect clear Bot1
+skills.py	effect give Bot1 instant_health 1 10
+skills.py	effect give Bot1 saturation 1 20
+skills.py	spawnpoint Bot1 2064 64 0
+skills.py	give Bot1 oak_log 5
+skills.py	clear Bot1 oak_planks 0
+skills.py	give Bot1 oak_planks 3
+skills.py	give Bot1 birch_planks 1
+skills.py	clear Bot1 stick 0
+skills.py	setblock 2200 64 2 crafting_table
+skills.py	give Bot1 cobblestone 10
+skills.py	give Bot1 stick 5
+skills.py	clear Bot1 stone_pickaxe 0
+skills.py	setblock 2325 64 0 furnace
+skills.py	give Bot1 raw_iron 9
+skills.py	give Bot1 coal 3
+skills.py	clear Bot1 iron_ingot 0
+skills.py	give Bot1 diamond_helmet 1
+skills.py	give Bot1 shield 1
+skills.py	item replace entity Bot1 armor.head with iron_helmet
+skills.py	give Bot1 dirt 74
+skills.py	give Bot1 stone_pickaxe 1
+skills.py	clear Bot1 dirt 0
+skills.py	effect give Bot1 hunger 5 255 true
+skills.py	give Bot1 bread 5
+skills.py	data get entity Bot1 foodLevel
+skills.py	clear Bot1 bread 0
+skills.py	give Bot1 furnace 1
+skills.py	execute if block 2643 64 1 furnace
+skills.py	fill 2708 64 -3 2708 66 3 stone
+skills.py	setblock 2711 65 0 stone
+skills.py	give Bot1 torch 1
+skills.py	execute if block 2710 65 0 wall_torch[facing=west]
+skills.py	setblock 2771 64 0 chest
+skills.py	execute if block 2771 65 0 cobblestone
+skills.py	setblock 2835 63 0 water
+skills.py	give Bot1 bucket 1
+skills.py	clear Bot1 water_bucket 0
+skills.py	execute if block 2830 64 0 water
+skills.py	fill 2900 63 3 2903 67 3 obsidian
+skills.py	give Bot1 flint_and_steel 1
+skills.py	execute if block 2901 64 3 nether_portal
+skills.py	setblock 3027 64 0 end_portal_frame
+skills.py	give Bot1 ender_eye 1
+skills.py	execute if block 3027 64 0 end_portal_frame[eye=true]
+skills.py	execute at Bot1 run locate structure minecraft:stronghold
+skills.py	setblock 3160 64 0 white_bed[part=foot,facing=east]
+skills.py	setblock 3161 64 0 white_bed[part=head,facing=east]
+skills.py	data get entity Bot1 SpawnX
+skills.py	summon cow 3290.5 64 0.5
+skills.py	give Bot1 iron_sword 1
+skills.py	execute at Bot1 if entity @e[type=cow,distance=..60]
+skills.py	summon zombie 3354.5 64 0.5
+skills.py	execute at Bot1 if entity @e[type=zombie,distance=..60]
+skills.py	data get entity Bot1 UUID
+skills.py	summon wolf 3412.5 64 0.5 {Owner:[I; 1, 2, 3, 4],Sitting:1b}
+skills.py	summon cow 3404.5 64 0.5 {CustomName:'"Berta"',NoAI:1b}
+skills.py	effect give Bot1 resistance 120 1 true
+skills.py	summon enderman 3479.5 64 0.5
+skills.py	give Bot1 diamond_sword 1
+skills.py	execute at Bot1 if entity @e[type=enderman,distance=..60]
+skills.py	kill Bot1
+skills.py	fill 3605 64 3 3606 66 3 nether_portal[axis=x]
+skills.py	fill 3732 63 -2 3736 63 2 end_portal_frame[eye=true]
+skills.py	fill 3733 63 -1 3735 63 1 end_portal
+skills.py	tp Bot1 3792.5 61 0.5
+skills.py	fill 3860 64 -3 3865 65 3 gravel
+skills.py	give Bot1 iron_shovel 1
+skills.py	clear Bot1 flint 0
+skills.py	setblock 3923 64 0 gold_block
+skills.py	give Bot1 iron_pickaxe 1
+skills.py	execute if block 3923 64 0 gold_block
+skills.py	execute if block 3930 64 0 air
+skills.py	give Bot1 diamond_pickaxe 1
+skills.py	data get entity Bot1 Health
+skills.py	summon cow 4181.5 64 0.5 {NoAI:1b}
+skills.py	summon item 4182.5 64 6.5 {Item:{id:"minecraft:diamond",count:3},PickupDelay:32767}
+skills.py	setblock 4185 64 9 end_portal_frame[eye=true]
+skills.py	difficulty easy
+skills.py	gamerule doMobSpawning false
+skills.py	gamerule doImmediateRespawn false
+skills.py	gamerule keepInventory false
+skills.py	gamerule doDaylightCycle true
+skills.py	gamerule doWeatherCycle false
+skills.py	gamerule sendCommandFeedback true
+FIXES-DEC-24.md	forceload add 0 27000 47 27047
+FIXES-DEC-24.md	setblock 10 -60 27010 cobblestone
+FIXES-DEC-24.md	setblock 10 -60 27011 oak_stairs[facing=south,half=top]
+FIXES-DEC-24.md	item replace entity @p hotbar.0 with cobblestone 64
+FIXES-DEC-24.md	item replace entity @p hotbar.1 with oak_stairs 64
+FIXES-DEC-24.md	item replace entity @p hotbar.2 with diamond_pickaxe
+FIXES-DEC-24.md	tp @p 17.5 -60 27020.5
+FIXES-DEC-24.md	fill 0 -63 27000 47 -61 27047 glass replace air
+FIXES-DEC-24.md	item replace entity @p hotbar.N with furnace 64
+FIXES-DEC-24.md	fill 30 -60 27030 35 -58 27034 stone replace furnace
+FIXES-DEC-24.md	forceload remove all
+FOURTH-BATCH.md	gamerule randomTickSpeed 0
+FOURTH-BATCH.md	gamerule doDaylightCycle false
+FOURTH-BATCH.md	gamerule doFireTick false
+FOURTH-BATCH.md	gamerule naturalRegeneration false
+FOURTH-BATCH.md	gamerule keepInventory true
+FOURTH-BATCH.md	gamerule doImmediateRespawn true
+FOURTH-BATCH.md	gamerule commandBlockOutput false
+FOURTH-BATCH.md	time set noon
+FOURTH-BATCH.md	scoreboard objectives add barrels minecraft.custom:minecraft.open_barrel
+FOURTH-BATCH.md	scoreboard objectives add smoker minecraft.custom:minecraft.interact_with_smoker
+FOURTH-BATCH.md	scoreboard objectives add mslab minecraft.mined:minecraft.oak_slab
+FOURTH-BATCH.md	scoreboard objectives add msand minecraft.mined:minecraft.sand
+FOURTH-BATCH.md	scoreboard objectives add mdeep minecraft.mined:minecraft.deepslate
+FOURTH-BATCH.md	scoreboard objectives add mcarpet minecraft.mined:minecraft.red_carpet
+FOURTH-BATCH.md	scoreboard objectives add mfurnace minecraft.mined:minecraft.furnace
+FOURTH-BATCH.md	scoreboard objectives add ufurnace minecraft.used:minecraft.furnace
+FOURTH-BATCH.md	scoreboard objectives add chests minecraft.custom:minecraft.open_chest
+FOURTH-BATCH.md	scoreboard objectives add glide minecraft.custom:minecraft.aviate_one_cm
+FOURTH-BATCH.md	scoreboard objectives add rockets minecraft.used:minecraft.firework_rocket
+FOURTH-BATCH.md	scoreboard objectives add apples minecraft.used:minecraft.golden_apple
+FOURTH-BATCH.md	execute in test:hollow run time query gametime
+FOURTH-BATCH.md	execute in test:second run time query gametime
+FOURTH-BATCH.md	execute in minecraft:overworld run forceload add 288 -16 352 16
+FOURTH-BATCH.md	execute in minecraft:the_nether run forceload add 288 -16 352 16
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with water_bucket
+FOURTH-BATCH.md	fill 396 -42 396 405 -42 405 packed_ice
+FOURTH-BATCH.md	setblock 406 -50 400 air
+FOURTH-BATCH.md	fill 4300 -60 1 4300 -53 1 scaffolding[distance=0]
+FOURTH-BATCH.md	tp @p 4300.5 -52 1.5 -90 0
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with dirt 64
+FOURTH-BATCH.md	setblock 4206 -60 0 tripwire_hook[facing=south,attached=true]
+FOURTH-BATCH.md	setblock 4206 -60 2 tripwire_hook[facing=north,attached=true]
+FOURTH-BATCH.md	setblock 4206 -60 1 tripwire[north=true,south=true,attached=true]
+FOURTH-BATCH.md	setblock 4206 -60 -2 dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:arrow",count:64}]}
+FOURTH-BATCH.md	setblock 4006 -60 1 candle
+FOURTH-BATCH.md	fill 4036 -60 -2 4036 -60 2 sculk_shrieker
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with iron_pickaxe
+FOURTH-BATCH.md	fill 518 -59 100 518 -52 100 water
+FOURTH-BATCH.md	fill 428 -61 96 438 -58 104 oak_planks
+FOURTH-BATCH.md	fill 10 -60 2610 71 -53 2671 glass
+FOURTH-BATCH.md	item replace entity @p armor.chest with elytra
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with firework_rocket 64
+FOURTH-BATCH.md	effect give @p resistance infinite 4 true
+FOURTH-BATCH.md	item replace entity @p armor.chest with elytra[unbreakable={}]
+FOURTH-BATCH.md	scoreboard players set @p glide 0
+FOURTH-BATCH.md	tick rate 12
+FOURTH-BATCH.md	execute in minecraft:overworld run fill 290 69 -5 345 69 5 stone
+FOURTH-BATCH.md	execute in minecraft:overworld run fill 301 70 -1 340 72 1 oak_planks
+FOURTH-BATCH.md	execute in minecraft:the_nether run fill 290 69 -5 345 69 5 stone
+FOURTH-BATCH.md	execute in minecraft:the_nether run fill 290 70 -5 345 75 5 air
+FOURTH-BATCH.md	execute in minecraft:the_nether run fill 301 70 -1 340 72 1 netherrack
+FOURTH-BATCH.md	execute in minecraft:overworld run spawnpoint @p 295 70 0
+FOURTH-BATCH.md	give @p diamond_pickaxe
+FOURTH-BATCH.md	give @p diamond_axe
+FOURTH-BATCH.md	execute in minecraft:the_nether run tp @p 296 70 0
+FOURTH-BATCH.md	execute in minecraft:the_nether run fill 335 70 3 337 70 3 ancient_debris
+FOURTH-BATCH.md	execute in minecraft:overworld run setblock 299 70 3 dirt
+FOURTH-BATCH.md	setblock 10 -60 1700 white_bed[facing=east,part=foot]
+FOURTH-BATCH.md	setblock 11 -60 1700 white_bed[facing=east,part=head]
+FOURTH-BATCH.md	summon item 8.5 -59.125 3000.5 {Item:{id:"minecraft:diamond",count:1},PickupDelay:32767s,Age:-32768s}
+FOURTH-BATCH.md	setblock 8 -60 3010 soul_sand
+FOURTH-BATCH.md	item replace entity @p hotbar.1 with stone_pickaxe[enchantments={levels:{"minecraft:efficiency":4}}]
+FOURTH-BATCH.md	setblock 5 -60 3100 diamond_ore
+FOURTH-BATCH.md	fill 4500 -62 0 4510 -62 10 farmland[moisture=7]
+FOURTH-BATCH.md	fill 4500 -61 0 4510 -61 10 wheat[age=7]
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with stone 64
+FOURTH-BATCH.md	clone 6 -61 3700 30 -54 3712 6 -61 3740
+FOURTH-BATCH.md	execute as @p if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}}
+FOURTH-BATCH.md	execute if blocks 6 -61 3700 30 -54 3712 6 -61 3740 all
+FOURTH-BATCH.md	gamemode creative @p
+FOURTH-BATCH.md	fill 10 -60 25200 14 -60 25200 furnace[facing=south]
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with furnace 64
+FOURTH-BATCH.md	scoreboard players set @p ufurnace 0
+FOURTH-BATCH.md	fill 4400 -60 0 4412 -57 3 bedrock
+FOURTH-BATCH.md	setblock 4405 -62 1 dispenser[facing=down]{Items:[{Slot:0b,id:"minecraft:arrow",count:64}]}
+FOURTH-BATCH.md	setblock 4405 -60 1 stone_pressure_plate
+FOURTH-BATCH.md	fill 801 -45 799 801 -45 801 weeping_vines_plant
+FOURTH-BATCH.md	fill 801 -50 799 801 -50 801 weeping_vines
+FOURTH-BATCH.md	fill 0 -61 320 3 -61 320 magma_block
+FOURTH-BATCH.md	fill 4 -60 320 5 -59 320 dirt
+FOURTH-BATCH.md	item replace entity @p weapon.offhand with torch 64
+FOURTH-BATCH.md	summon armor_stand 603.5 -51 400.5 {NoGravity:1b,Invulnerable:1b}
+FOURTH-BATCH.md	setblock 401 -60 100 oak_stairs[facing=east]
+FOURTH-BATCH.md	give @p firework_rocket 640
+FOURTH-BATCH.md	worldborder center 0.0 12000.0
+FOURTH-BATCH.md	worldborder set 1000
+FOURTH-BATCH.md	fill 10 -60 3400 10 -56 3431 jungle_log
+FOURTH-BATCH.md	fill 9 -60 3400 9 -56 3431 cocoa[age=0,facing=east]
+FOURTH-BATCH.md	fill 11 -60 3400 11 -56 3431 cocoa[age=0,facing=west]
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with cocoa_beans 64
+FOURTH-BATCH.md	fill 7 -58 3202 13 -52 3208 coal_ore
+FOURTH-BATCH.md	setblock 45 -60 3205 coal_ore
+FOURTH-BATCH.md	fill 10 -54 2200 12 -54 2202 deepslate
+FOURTH-BATCH.md	setblock 74 -56 2201 deepslate
+FOURTH-BATCH.md	give @p cobbled_deepslate 64
+FOURTH-BATCH.md	execute if block 600 -60 600 andesite
+FOURTH-BATCH.md	fill 600 -60 600 603 -60 601 stone replace oak_planks
+FOURTH-BATCH.md	fill 10 -60 2280 12 -60 2282 cobblestone
+FOURTH-BATCH.md	setblock 26 -53 2297 glass
+FOURTH-BATCH.md	setblock 26 -53 2296 wall_torch[facing=north]
+FOURTH-BATCH.md	scoreboard players set @p mslab 0
+FOURTH-BATCH.md	fill 10 -60 2180 14 -60 2184 oak_slab[type=double]
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with oak_slab 64
+FOURTH-BATCH.md	fill 10 -60 25000 18 -60 25008 red_carpet
+FOURTH-BATCH.md	setblock 12 -56 25024 oak_planks
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with red_carpet 32
+FOURTH-BATCH.md	item replace entity @p hotbar.2 with oak_planks 64
+FOURTH-BATCH.md	scoreboard players set @p mcarpet 0
+FOURTH-BATCH.md	fill 10 -60 25101 10 -59 25101 oak_log
+FOURTH-BATCH.md	fill 10 -58 25101 16 -58 25101 oak_log[axis=x]
+FOURTH-BATCH.md	fill 10 -58 25100 16 -58 25100 oak_slab[type=top]
+FOURTH-BATCH.md	fill 10 -58 25102 16 -58 25102 oak_stairs[facing=north,half=top]
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with oak_log 64
+FOURTH-BATCH.md	gamemode spectator @p
+FOURTH-BATCH.md	op Nobody1
+FOURTH-BATCH.md	deop Nobody1
+FOURTH-BATCH.md	fill A B stone replace dirt
+FOURTH-BATCH.md	clear @p diamond 0
+FOURTH-BATCH.md	gamemode survival @p
+FOURTH-BATCH.md	clear @p
+FOURTH-BATCH.md	effect clear @p
+FOURTH-BATCH.md	kill @e[type=!player]
+FOURTH-BATCH.md	effect give @p instant_health 1 4 true
+FOURTH-BATCH.md	effect give @p instant_health 1 5
+FOURTH-BATCH.md	data get entity @p Pos
+FOURTH-BATCH.md	data get entity @p Health
+FOURTH-BATCH.md	execute if items entity @p hotbar.0 water_bucket
+FOURTH-BATCH.md	tp @p X -41 Z
+FOURTH-BATCH.md	fill 4300 -60 1 4300 -53 1 air replace scaffolding
+FOURTH-BATCH.md	data get block 4206 -60 -2 Items
+FOURTH-BATCH.md	execute if block 4206 -60 1 tripwire
+FOURTH-BATCH.md	execute if block 4036 -60 0 sculk_shrieker[shrieking=true]
+FOURTH-BATCH.md	item replace entity @p inventory.10 with firework_rocket 64
+FOURTH-BATCH.md	clear @p firework_rocket 0
+FOURTH-BATCH.md	item replace entity @p weapon.offhand with firework_rocket 64
+FOURTH-BATCH.md	data get entity @p Air
+FOURTH-BATCH.md	data get entity @p FallFlying
+FOURTH-BATCH.md	scoreboard players get @p glide
+FOURTH-BATCH.md	kill @p
+FOURTH-BATCH.md	execute in minecraft:overworld run fill 301 70 -1 340 72 1 glass replace oak_planks
+FOURTH-BATCH.md	execute in minecraft:the_nether run fill 301 70 -1 340 72 1 glass replace netherrack
+FOURTH-BATCH.md	execute in minecraft:overworld run tp @p 296 70 0
+FOURTH-BATCH.md	execute in minecraft:overworld if block 299 70 3 air
+FOURTH-BATCH.md	execute if block 11 -60 1700 white_bed
+FOURTH-BATCH.md	execute if block 10 -60 1705 chest
+FOURTH-BATCH.md	kill @e[type=item]
+FOURTH-BATCH.md	execute if block 8 -60 3010 soul_sand
+FOURTH-BATCH.md	data get entity @e[type=item,limit=1,sort=nearest,x=8,y=-59,z=3000] Pos
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with stone_pickaxe
+FOURTH-BATCH.md	fill 4500 -62 0 4510 -62 10 stone replace dirt
+FOURTH-BATCH.md	tp @p 0.5 -60 Z.5
+FOURTH-BATCH.md	execute at @p run setblock ~-10 ~ ~ crafting_table
+FOURTH-BATCH.md	execute at @p run fill ~-3 ~ ~-3 ~3 ~ ~3 air replace crafting_table
+FOURTH-BATCH.md	setblock -20 -60 Z diamond_ore
+FOURTH-BATCH.md	execute if block -20 -60 Z diamond_ore
+FOURTH-BATCH.md	setworldspawn 600 -60 100
+FOURTH-BATCH.md	give @p iron_pickaxe
+FOURTH-BATCH.md	execute if block 605 -60 100 stone
+FOURTH-BATCH.md	fill 655 -60 100 655 -45 100 sand
+FOURTH-BATCH.md	clear @p sand 0
+FOURTH-BATCH.md	scoreboard players get @p ufurnace
+FOURTH-BATCH.md	execute in minecraft:the_nether run forceload remove all
+FOURTH-BATCH.md	worldborder get
+FOURTH-BATCH.md	setblock 4 -38 370 powder_snow
+FOURTH-BATCH.md	setblock 1 -60 200 netherrack
+FOURTH-BATCH.md	setblock 1 -59 200 fire
+FOURTH-BATCH.md	data get entity @p Fire
+FOURTH-BATCH.md	setblock 470 -50 100 oak_slab[type=bottom]
+FOURTH-BATCH.md	effect give @p slow_falling 60
+FOURTH-BATCH.md	setblock 700 -60 700 torch
+FOURTH-BATCH.md	execute if block 700 -60 700 torch
+FOURTH-BATCH.md	execute if items entity @p weapon.offhand torch[count=64]
+FOURTH-BATCH.md	kill @e[type=armor_stand]
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with bucket
+FOURTH-BATCH.md	execute if items entity @p hotbar.0 bucket
+FOURTH-BATCH.md	setblock 3 -61 100 seagrass
+FOURTH-BATCH.md	fill 458 -60 398 462 -60 402 repeater
+FOURTH-BATCH.md	fill 450 -60 100 453 -60 100 soul_sand
+FOURTH-BATCH.md	fill 454 -59 100 460 -59 100 oak_slab[type=bottom]
+FOURTH-BATCH.md	item replace entity @p armor.feet with iron_boots[enchantments={levels:{"minecraft:frost_walker":2}}]
+FOURTH-BATCH.md	kill @e[type=cow]
+FOURTH-BATCH.md	summon zombie 4620.5 -60 1.5 {NoAI:1b,PersistenceRequired:1b}
+FOURTH-BATCH.md	effect give @e[type=zombie] fire_resistance infinite
+FOURTH-BATCH.md	kill @e[type=zombie]
+FOURTH-BATCH.md	setblock 4620 -60 1 spawner
+FOURTH-BATCH.md	difficulty peaceful
+FOURTH-BATCH.md	fill 599 -61 -1 601 -61 1 netherrack
+FOURTH-BATCH.md	item replace entity @p armor.chest with elytra[damage=420]
+FOURTH-BATCH.md	item replace entity @p inventory.10 with elytra
+FOURTH-BATCH.md	data get entity @p Inventory
+FOURTH-BATCH.md	fill 103 99 2403 108 104 2408 stone hollow
+FOURTH-BATCH.md	spawnpoint @p 0 -60 2700
+FOURTH-BATCH.md	clear @p dirt 0
+FOURTH-BATCH.md	tp @p ~ 100 ~
+FOURTH-BATCH.md	fill 570 -61 -30 630 -61 30 crimson_nylium
+FOURTH-BATCH.md	fill 570 -61 -30 630 -61 30 basalt
+FOURTH-BATCH.md	fill 570 -61 -30 600 -61 30 blackstone
+FOURTH-BATCH.md	effect give @p fire_resistance infinite
+FOURTH-BATCH.md	execute at @p run fill ~-1 ~-1 ~-1 ~1 ~1 ~1 lava replace air
+FOURTH-BATCH.md	execute at @p run fill ~-12 ~-1 ~-1 ~-10 ~-1 ~1 farmland[moisture=7]
+FOURTH-BATCH.md	execute at @p run fill ~-12 ~ ~-1 ~-10 ~ ~1 wheat[age=7]
+FOURTH-BATCH.md	summon item -4 -60 Z {Item:{id:"minecraft:cobblestone",count:1}}
+FOURTH-BATCH.md	fill 20 -60 Z 60 -60 Z dirt replace diamond_ore
+FOURTH-BATCH.md	item replace entity @p hotbar.N with cobblestone 64
+FOURTH-BATCH.md	item replace entity @p inventory.N with cobblestone 64
+FOURTH-BATCH.md	execute if block 24 -60 3070 diamond_ore
+FOURTH-BATCH.md	clear @p cobblestone 64
+FOURTH-BATCH.md	fill 58 -60 3408 62 -60 3416 stone replace cocoa
+FOURTH-BATCH.md	fill 60 -60 3500 60 -60 3504 stripped_jungle_log
+FOURTH-BATCH.md	give @p wheat_seeds 64
+FOURTH-BATCH.md	fill 2 -60 800 7 -60 805 stone replace wheat[age=7]
+FOURTH-BATCH.md	clear @p coal 0
+FOURTH-BATCH.md	fill 7 -58 3202 13 -52 3208 stone replace coal_ore
+FOURTH-BATCH.md	setblock X -60 3300 sweet_berry_bush[age=3]
+FOURTH-BATCH.md	clear @p sweet_berries 0
+FOURTH-BATCH.md	fill 0 -60 3300 40 -60 3300 stone replace sweet_berry_bush
+FOURTH-BATCH.md	setblock 2 -20 Z chest
+FOURTH-BATCH.md	setblock 20 -60 Z crafting_table
+FOURTH-BATCH.md	setblock 2 -20 Z air
+FOURTH-BATCH.md	kill @e[tag=f]
+FOURTH-BATCH.md	summon armor_stand 100.5 -60 4000.5 {Tags:["f"],NoGravity:1b}
+FOURTH-BATCH.md	tp @e[tag=f] 0.5 -60 4060.5
+FOURTH-BATCH.md	tp @e[type=cow,limit=1] 40 -60 8900
+FOURTH-BATCH.md	fill 20 -60 9500 60 -60 9500 dirt replace diamond_ore
+FOURTH-BATCH.md	setblock 30 -60 9200 gold_ore
+FOURTH-BATCH.md	scoreboard players set @p msand 0
+FOURTH-BATCH.md	fill 10 -60 2080 12 -60 2082 sandstone
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with sand 64
+FOURTH-BATCH.md	item replace entity @p hotbar.1 with sandstone 5
+FOURTH-BATCH.md	scoreboard players get @p msand
+FOURTH-BATCH.md	give @p sandstone 4
+FOURTH-BATCH.md	fill 10 -60 2065 14 -60 2067 oak_slab
+FOURTH-BATCH.md	scoreboard players get @p mslab
+FOURTH-BATCH.md	fill 11 -61 2052 15 -61 2054 stone replace oak_slab[waterlogged=true]
+FOURTH-BATCH.md	scoreboard players set @p mdeep 0
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with deepslate 64
+FOURTH-BATCH.md	setblock 9 -60 2131 dirt
+FOURTH-BATCH.md	scoreboard players get @p mdeep
+FOURTH-BATCH.md	fill 10 -58 2131 13 -58 2133 stone replace deepslate[axis=y]
+FOURTH-BATCH.md	fill 10 -58 2131 13 -58 2133 stone replace deepslate
+FOURTH-BATCH.md	setblock x -59 2261 dirt
+FOURTH-BATCH.md	setblock x -59 2262 barrel
+FOURTH-BATCH.md	give @p cobblestone 64
+FOURTH-BATCH.md	tp @p x.5 -59 2260.5 0 41
+FOURTH-BATCH.md	scoreboard players get @p barrels
+FOURTH-BATCH.md	fill 10 -59 2261 26 -59 2261 stone replace cobblestone
+FOURTH-BATCH.md	fill 10 -54 2200 12 -54 2202 glass replace deepslate
+FOURTH-BATCH.md	setblock 10 -60 2242 oak_log[axis=z]
+FOURTH-BATCH.md	setblock 12 -60 2242 oak_slab[type=top]
+FOURTH-BATCH.md	give @p oak_log 64
+FOURTH-BATCH.md	give @p oak_slab 64
+FOURTH-BATCH.md	execute if block 10 -60 2242 oak_log[axis=z] if block 12 -60 2242 oak_slab[type=top]
+FOURTH-BATCH.md	item replace entity @p hotbar.1 with andesite 64
+FOURTH-BATCH.md	fill 300 -60 300 304 -60 304 short_grass
+FOURTH-BATCH.md	item replace entity @p hotbar.0 with diamond_sword
+FOURTH-BATCH.md	item replace entity @p hotbar.1 with dirt
+FOURTH-BATCH.md	fill 300 -60 300 304 -60 304 stone replace short_grass
+FOURTH-BATCH.md	give @p stone 64
+FOURTH-BATCH.md	execute if block 0 -60 500 water[level=8]
+FOURTH-BATCH.md	tp @e[type=item] @p
+FOURTH-BATCH.md	fill 10 -60 2280 26 -60 2296 glass replace stone
+FOURTH-BATCH.md	give @p furnace 64
+FOURTH-BATCH.md	give @p oak_stairs 64
+FOURTH-BATCH.md	fill 10 -60 2230 14 -60 2234 stone replace oak_stairs
+FOURTH-BATCH.md	fill 10 -60 2190 14 -60 2194 stone replace oak_slab[type=double]
+FOURTH-BATCH.md	summon pig 6 -60 1700 {NoAI:1b}
+FOURTH-BATCH.md	kill @e[type=pig]
+FOURTH-BATCH.md	setblock 10 -60 1720 barrel
+FOURTH-BATCH.md	setblock 10 -60 1740 smoker
+FOURTH-BATCH.md	scoreboard players get @p smoker
+FOURTH-BATCH.md	scoreboard players set @p chests 0
+FOURTH-BATCH.md	fill 4 100 20000 4 100 20004 E
+FOURTH-BATCH.md	scoreboard players get @p chests
+FOURTH-BATCH.md	fill -5 99 20096 40 99 20104 end_stone
+FOURTH-BATCH.md	effect give @p levitation 10 0
+FOURTH-BATCH.md	summon shulker 10 -60 20203
+FOURTH-BATCH.md	gamemode adventure @p
+FOURTH-BATCH.md	setblock 680 -61 80 repeating_command_block{auto:1b,Command:"execute as @a[x=685,y=-61,z=90,dx=6,dy=4,dz=20] run tp @s 684.5 -60 100.5"}
+FOURTH-BATCH.md	setblock 680 -61 80 grass_block
+FOURTH-BATCH.md	fill 720 -63 90 734 -61 110 lava
+FOURTH-BATCH.md	effect give @p fire_resistance 300
+FOURTH-BATCH.md	item replace entity @p hotbar.1 with netherrack 64
+FOURTH-BATCH.md	summon item 6.5 -60 21300.5 {Item:{id:"minecraft:diamond",count:1},Motion:[0.6d,0.0d,0.0d]}
+FOURTH-BATCH.md	scoreboard players get @p mcarpet
+FOURTH-BATCH.md	item replace entity @p hotbar.1 with iron_shovel
+FOURTH-BATCH.md	item replace entity @p inventory.10 with red_carpet 64
+FOURTH-BATCH.md	fill 10 -60 25070 17 -60 25077 glass replace red_carpet
+FOURTH-BATCH.md	fill 10 -60 25150 14 -59 25154 cobblestone hollow
+FOURTH-BATCH.md	setblock 11 -60 25151 furnace[facing=north]
+FOURTH-BATCH.md	setblock 11 -60 25171 furnace[facing=north,lit=true]
+FOURTH-BATCH.md	scoreboard players set @p mfurnace 0
+FOURTH-BATCH.md	scoreboard players get @p mfurnace
+FOURTH-BATCH.md	execute if block 11 -60 25171 furnace[lit=true]
+FOURTH-BATCH.md	execute in minecraft:the_end run tp @p 300.5 80 300.5
+FOURTH-BATCH.md	fill 5 -60 10600 25 -60 10600 stone replace diamond_ore
+FOURTH-BATCH.md	item replace entity @p hotbar.N with ender_pearl 16
+FOURTH-BATCH.md	item replace entity @p inventory.0 with dirt 64
+FOURTH-BATCH.md	execute if entity @e[type=ender_pearl]
+FOURTH-BATCH.md	clear @p ender_pearl 0
+FOURTH-BATCH.md	fill 0 -61 10800 2 -61 10800 dirt_path
+FOURTH-BATCH.md	fill 0 -61 10800 2 -61 10800 stone replace dirt_path
+FOURTH-BATCH.md	scoreboard players set @p rockets 0
+FOURTH-BATCH.md	scoreboard players get @p rockets
+FOURTH-BATCH.md	item replace entity @p hotbar.4 with golden_apple 16
+FOURTH-BATCH.md	scoreboard players set @p apples 0
+FOURTH-BATCH.md	scoreboard players get @p apples
+FOURTH-BATCH.md	execute in test:second run tp @p 0 70 0
+FOURTH-BATCH.md	execute in test:hollow run tp @p 8 60 8
+FOURTH-BATCH.md	execute in test:hollow run fill 404 60 8 406 62 10 glass replace stone
+FOURTH-BATCH.md	tp @p 0.5 -60 N00000.5
+FOURTH-BATCH.md	fill -2 -61 1098 2 -56 1102 bedrock hollow
+FOURTH-BATCH.md	tp A 0.5 -60 1760.5
+FOURTH-BATCH.md	tp B 0.5 -60 1760.5
+FOURTH-BATCH.md	data get entity A Pos
+FOURTH-BATCH.md	tp 0.5 -60 0.5
+GAPS-TEST.md	fill 4 -59 5020 8 -59 5020 snow[layers=2]
+GAPS-TEST.md	summon shulker 10.5 -49 5060.5 {NoAI:1b,PersistenceRequired:1b}
+GAPS-TEST.md	setblock 0 -60 5080 candle[candles=3]
+GAPS-TEST.md	setblock 2 -60 5080 turtle_egg[eggs=4]
+GAPS-TEST.md	setblock 4 -60 5080 pink_petals[flower_amount=3]
+GAPS-TEST.md	setblock 6 -60 5080 oak_door[half=lower,hinge=right,facing=east]
+GAPS-TEST.md	setblock 6 -59 5080 oak_door[half=upper,hinge=right,facing=east]
+GAPS-TEST.md	setblock 8 -60 5080 stone_button[face=floor]
+GAPS-TEST.md	setblock 12 -59 5080 ladder[facing=north]
+GAPS-TEST.md	setblock 14 -60 5080 chest[type=left,facing=north]
+GAPS-TEST.md	setblock 15 -60 5080 chest[type=right,facing=north]
+GAPS-TEST.md	give @p dirt 64
+GAPS-TEST.md	give @p iron_shovel
+GAPS-TEST.md	fill 5 -62 5120 10 -61 5126 air replace water
+GAPS-TEST.md	fill 9 -60 5139 11 -57 5141 iron_bars
+GAPS-TEST.md	summon item 10.5 -60 5140.5 {Item:{id:"diamond",count:1},Age:-32768}
+GAPS-TEST.md	summon item 10.5 -60 5160.5 {Item:{id:"diamond",count:1},Age:-32768,PickupDelay:32767}
+GAPS-TEST.md	effect give @p night_vision infinite 0 true
+CLIFF-TEST.md	fill -110 G-1 -150 79 G-1 -1 minecraft:lava
+CLIFF-TEST.md	fill 80 y -150 169 y -1 minecraft:stone
+CLIFF-TEST.md	clear @a minecraft:firework_rocket
+FIFTH-TEST.md	execute positioned 100 64 0 run function swarm:house
+HILLSIDE-TEST.md	fill 80 G+n -150 79+n G+n -1 minecraft:air
+HOT-TEST.md	fill -60 G-1 Z 60 G-1 Z+5 minecraft:magma_block
+HOT-TEST.md	fill -60 G-1 -60 60 G-1 60 minecraft:magma_block
+MOVES-TEST.md	effect give @a minecraft:resistance infinite 2 true
+README.md	tick too, so it couldn't show the harm. In the recordings about six in ten places come one tick after the last, and the others two. That
+README.md	time this took 96% to 99.8% in place and 90% to 99.6% from a camp. It costs a little from 400 blocks beside the route (97% to 94%) and
+SECOND-TEST.md	place it sees is old. On one Mac without delay hardly any of that shows. So A and B can't show that it helps. They show that it does no harm.
+SECOND-TEST.md	gamerule spawnRadius 0
+SECOND-TEST.md	setworldspawn X G Z
+SECOND-TEST.md	locate biome minecraft:jagged_peaks
+SIXTH-TEST.md	difficulty normal
+SIXTH-TEST.md	tick sprint
+SLOW-TEST.md	tick rate
+SLOW-TEST.md	tick freeze
+STORM-TEST.md	execute positioned 0 G 0 run function storm:pillars
+STORM-TEST.md	execute positioned 0 G 0 run function storm:clear
+STORM-TEST.md	locate biome minecraft:deep_ocean
+STORM-TEST.md	clear @a firework_rocket
+THIRD-TEST.md	clear Runner minecraft:firework_rocket
+clear.mcfunction	fill ~-90 ~ ~-90 ~-85 ~25 ~-85 minecraft:air
+pillars.mcfunction	fill ~-90 ~ ~-90 ~-85 ~25 ~-85 minecraft:stone
+THIRD-BATCH.md	forceload add 2300 2000
+THIRD-BATCH.md	fill 9 -63 4 38 -61 10 mud
+THIRD-BATCH.md	fill 0 -40 22 4 -40 22 farmland
+THIRD-BATCH.md	setblock 6 -59 40 oak_fence_gate[facing=east]
+THIRD-BATCH.md	setblock 2 -59 50 chest[facing=north]
+THIRD-BATCH.md	setblock 3 -60 48 oak_door[facing=east,half=lower]
+THIRD-BATCH.md	setblock 3 -59 48 oak_door[facing=east,half=upper]
+THIRD-BATCH.md	fill 9 -61 60 9 -61 61 oak_fence[waterlogged=true]
+THIRD-BATCH.md	setblock 3 -60 48 oak_door[facing=east,half=lower,open=false]
+THIRD-BATCH.md	setblock 3 -59 48 oak_door[facing=east,half=upper,open=false]
+THIRD-BATCH.md	fill 10 -60 1200 14 -60 1204 carrots[age=7]
+THIRD-BATCH.md	setblock 27 -57 1301 glowstone
+THIRD-BATCH.md	item replace entity @p hotbar.4 with diamond_axe
+THIRD-BATCH.md	item replace entity @p hotbar.8 with iron_sword
+THIRD-BATCH.md	item replace entity @p hotbar.0 with netherite_hoe[enchantments={levels:{"minecraft:fortune":3}}]
+THIRD-BATCH.md	item replace entity @p hotbar.1 with carrot 2
+THIRD-BATCH.md	item replace entity @p hotbar.2 with bread 3
+THIRD-BATCH.md	item replace entity @p hotbar.0 with stick
+THIRD-BATCH.md	item replace entity @p hotbar.7 with ender_pearl 16
+THIRD-BATCH.md	item replace entity @p inventory.0 with wheat_seeds 64
+THIRD-BATCH.md	setblock 12 -60 1602 bedrock
+THIRD-BATCH.md	fill 10 -60 1620 15 -60 1624 oak_fence
+THIRD-BATCH.md	fill 18 -60 1620 23 -60 1624 cobblestone_wall
+THIRD-BATCH.md	item replace entity @p hotbar.0 with oak_fence 64
+THIRD-BATCH.md	item replace entity @p hotbar.1 with cobblestone_wall 64
+THIRD-BATCH.md	item replace entity @p hotbar.0 with red_wool
+THIRD-BATCH.md	item replace entity @p hotbar.1 with spruce_planks
+THIRD-BATCH.md	item replace entity @p hotbar.2 with diorite
+THIRD-BATCH.md	item replace entity @p hotbar.3 with cobblestone_slab
+THIRD-BATCH.md	item replace entity @p hotbar.4 with stone
+THIRD-BATCH.md	execute if block 10 -60 1650 red_wool
+THIRD-BATCH.md	execute if block 11 -60 1650 spruce_planks
+THIRD-BATCH.md	execute if block 12 -60 1650 diorite
+THIRD-BATCH.md	execute if block 13 -60 1650 cobblestone_slab[type=top]
+THIRD-BATCH.md	item replace entity @p hotbar.1 with diamond_shovel
+THIRD-BATCH.md	item replace entity @p hotbar.2 with glass 64
+THIRD-BATCH.md	fill 0 -60 1800 299 -57 1801 bricks replace glass
+THIRD-BATCH.md	fill 0 -60 1800 299 -57 1801 andesite replace stone
+THIRD-BATCH.md	fill -5 -60 1790 100 -50 1811 air replace cobblestone
+THIRD-BATCH.md	fill 9 -63 4 38 -61 10 packed_mud replace mud
+THIRD-BATCH.md	execute if block 6 -59 40 oak_fence_gate[open=true]
+THIRD-BATCH.md	fill 97 -61 97 103 -61 103 oak_leaves[persistent=true,waterlogged=true]
+THIRD-BATCH.md	fill 97 -61 97 103 -61 103 oak_leaves[persistent=true]
+THIRD-BATCH.md	fill 97 -61 97 103 -61 103 redstone_ore
+THIRD-BATCH.md	fill 97 -61 97 103 -61 103 sponge
+THIRD-BATCH.md	setblock 99 -60 99 sponge
+THIRD-BATCH.md	fill 97 -60 97 103 -60 103 stone_button[face=floor]
+THIRD-BATCH.md	fill 98 -60 98 102 -60 102 tall_grass[half=lower]
+THIRD-BATCH.md	fill 98 -59 98 102 -59 102 tall_grass[half=upper]
+THIRD-BATCH.md	fill 97 -61 97 103 -61 103 smooth_stone_slab[type=double]
+THIRD-BATCH.md	execute as @p at @p rotated ~ 0 run setblock ^ ^ ^-10 gold_block
+THIRD-BATCH.md	execute at @p run fill ~-3 ~-1 ~-3 ~3 ~1 ~3 air replace gold_block
+THIRD-BATCH.md	execute as @p at @p rotated ~ 0 run setblock ^ ^ ^-10 diamond_ore
+THIRD-BATCH.md	execute if items entity @p hotbar.8 iron_sword[damage=0]
+THIRD-BATCH.md	clear @p carrot 0
+THIRD-BATCH.md	summon item 50 -60 1202 {Item:{id:"minecraft:wheat",count:1}}
+THIRD-BATCH.md	item replace entity @p hotbar.0 with wheat_seeds 16
+THIRD-BATCH.md	fill 26 -60 1300 28 -60 1302 glass replace wheat[age=7]
+THIRD-BATCH.md	fill 10 -60 1400 12 -60 1402 air replace wheat[age=0]
+THIRD-BATCH.md	execute if block 12 -60 1602 bedrock
+THIRD-BATCH.md	fill 10 -60 1660 11 -60 1661 glass replace cobblestone
+THIRD-BATCH.md	fill 10 -60 1690 14 -60 1694 air replace glass
