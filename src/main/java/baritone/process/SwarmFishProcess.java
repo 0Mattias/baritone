@@ -23,13 +23,13 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
+import baritone.pathing.movement.MovementHelper;
 import baritone.process.swarm.SwarmCast;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
@@ -227,7 +227,7 @@ public final class SwarmFishProcess extends BaritoneProcessHelper {
      * It bobs up and down, and half of the time it's above the water by a hair
      */
     private boolean isInWater(final FishingHook line) {
-        return ctx.world().getFluidState(line.blockPosition()).is(FluidTags.WATER) || ctx.world().getFluidState(line.blockPosition().below()).is(FluidTags.WATER);
+        return MovementHelper.isWater(ctx.world().getBlockState(line.blockPosition())) || MovementHelper.isWater(ctx.world().getBlockState(line.blockPosition().below()));
     }
 
     private PathingCommand end(final State state) {
