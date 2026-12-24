@@ -41,21 +41,23 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
  * One bot's part of a building: a box in the world, and what the plan wants there. As a schematic it's that box alone, for
  * {@link BuilderProcess#buildPart}, and what is right in the rest of the building is to be left as it is.
  * <p>
- * Around the plan nothing should be left of what bots stand on while they build. Everything else out there is none of our
- * business.
+ * A little around that box it also wants gone what this bot itself has put there to stand on. Everything else that isn't in the
+ * plan's own box is none of our business: dirt and stone out there are the ground, or somebody's garden.
  */
 final class SwarmPlan implements ISchematic {
 
     /**
-     * How far around the plan and above it bots may put something to stand on
+     * How far around its part a bot may put something to stand on
      */
-    static final int RIM = 2;
+    static final int AROUND = 3;
+    static final int ABOVE = 2;
 
     private final IStaticSchematic plan;
     /**
@@ -63,39 +65,55 @@ final class SwarmPlan implements ISchematic {
      */
     private final SwarmBox building;
     final SwarmBox area;
+    /**
+     * Where this bot takes away again what it stood on, and so the box of the schematic
+     */
+    final SwarmBox site;
+    /**
+     * Where it put something to stand on, see {@link BlockPos#asLong}. Others look at it on their threads
+     */
+    private final Set<Long> scaffolding;
+    /**
+     * Parts that others are at work on
+     */
+    private volatile List<SwarmBox> off = Collections.emptyList();
 
-    SwarmPlan(final IStaticSchematic plan, final int[] corner, final SwarmBox area) {
+    SwarmPlan(final IStaticSchematic plan, final int[] corner, final SwarmBox area, final Set<Long> scaffolding) {
         this.plan = plan;
         this.building = new SwarmBox(corner[0], corner[1], corner[2], corner[0] + plan.widthX() - 1, corner[1] + plan.heightY() - 1, corner[2] + plan.lengthZ() - 1);
         this.area = area;
+        this.site = new SwarmBox(area.minX - AROUND, area.minY - AROUND, area.minZ - AROUND, area.maxX + AROUND, area.maxY + ABOVE, area.maxZ + AROUND);
+        this.scaffolding = scaffolding;
+    }
+
+    void leaveAlone(final List<SwarmBox> off) {
+        this.off = off;
     }
 
     /**
-     * The box that bots may put something to stand on in: the building and a rim, and this part of it in any case
-     */
-    SwarmBox site() {
-        final SwarmBox rim = this.building.withRim(RIM, RIM);
-        return new SwarmBox(Math.min(rim.minX, this.area.minX), Math.min(rim.minY, this.area.minY), Math.min(rim.minZ, this.area.minZ),
-                Math.max(rim.maxX, this.area.maxX), Math.max(rim.maxY, this.area.maxY), Math.max(rim.maxZ, this.area.maxZ));
-    }
-
-    /**
-     * What should be somewhere in the world, or {@code null} where that doesn't matter
+     * What should be somewhere in the site, or {@code null} where that doesn't matter
      *
      * @param current what is there, or {@code null} if it isn't loaded
      */
     BlockState wanted(final int x, final int y, final int z, final BlockState current) {
+        if (this.area.has(x, y, z) && this.building.has(x, y, z)) {
+            return this.planned(x, y, z, current);
+        }
+        final boolean goes = current != null && !current.isAir() && this.scaffolding.contains(BlockPos.asLong(x, y, z))
+                && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem())
+                && this.off.stream().noneMatch(box -> box.has(x, y, z)) && !this.isRightThere(x, y, z, current);
+        return goes ? Blocks.AIR.defaultBlockState() : null;
+    }
+
+    private BlockState planned(final int x, final int y, final int z, final BlockState current) {
         final int px = x - this.building.minX;
         final int py = y - this.building.minY;
         final int pz = z - this.building.minZ;
-        if (this.building.has(x, y, z)) {
-            if (!this.plan.inSchematic(px, py, pz, current)) {
-                return null;
-            }
-            final BlockState wanted = this.plan.desiredState(px, py, pz, current, Collections.emptyList());
-            return wanted == null || Baritone.settings().buildSkipBlocks.value.contains(wanted.getBlock()) ? null : wanted;
+        if (!this.plan.inSchematic(px, py, pz, current)) {
+            return null;
         }
-        return current != null && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !current.isAir() ? Blocks.AIR.defaultBlockState() : null;
+        final BlockState wanted = this.plan.desiredState(px, py, pz, current, Collections.emptyList());
+        return wanted == null || Baritone.settings().buildSkipBlocks.value.contains(wanted.getBlock()) ? null : wanted;
     }
 
     /**
@@ -116,7 +134,7 @@ final class SwarmPlan implements ISchematic {
         if (current == null || current.isAir() || !this.building.has(x, y, z)) {
             return false;
         }
-        final BlockState wanted = this.wanted(x, y, z, current);
+        final BlockState wanted = this.planned(x, y, z, current);
         return wanted != null && !wanted.isAir() && isRight(current, wanted);
     }
 
@@ -170,7 +188,7 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
-     * What there is to do in a box, counted a few blocks at a time
+     * What there is to do, counted a few blocks at a time
      */
     static final class Count {
 
@@ -198,7 +216,7 @@ final class SwarmPlan implements ISchematic {
          * @return how many blocks it didn't use up, 0 when it isn't through yet
          */
         int go(int blocks) {
-            final SwarmBox box = this.plan.area;
+            final SwarmBox box = this.plan.site;
             while (blocks > 0 && this.next < box.volume() && !this.unseen) {
                 blocks--;
                 final int x = box.minX + (int) (this.next % box.widthX());
@@ -230,7 +248,7 @@ final class SwarmPlan implements ISchematic {
             final BlockPos half = comesWith(wanted, x, y, z);
             if (half != null) {
                 final BlockState there = this.world.get(half.getX(), half.getY(), half.getZ());
-                final BlockState other = there == null ? null : this.plan.wanted(half.getX(), half.getY(), half.getZ(), there);
+                final BlockState other = there == null || !this.plan.building.has(half.getX(), half.getY(), half.getZ()) ? null : this.plan.planned(half.getX(), half.getY(), half.getZ(), there);
                 if (other != null && other.getBlock() == wanted.getBlock() && !isRight(there, other)) {
                     return; // counted there
                 }
@@ -242,7 +260,7 @@ final class SwarmPlan implements ISchematic {
          * Through with all of it, or some of it can't be seen
          */
         boolean isOver() {
-            return this.unseen || this.next >= this.plan.area.volume();
+            return this.unseen || this.next >= this.plan.site.volume();
         }
 
         /**
@@ -265,16 +283,16 @@ final class SwarmPlan implements ISchematic {
         }
     }
 
-    // as a schematic, from the lowest corner of the area
+    // as a schematic, from the lowest corner of the site
 
     @Override
     public boolean inSchematic(final int x, final int y, final int z, final BlockState current) {
-        return ISchematic.super.inSchematic(x, y, z, current) && this.wanted(x + this.area.minX, y + this.area.minY, z + this.area.minZ, current) != null;
+        return ISchematic.super.inSchematic(x, y, z, current) && this.wanted(x + this.site.minX, y + this.site.minY, z + this.site.minZ, current) != null;
     }
 
     @Override
     public BlockState desiredState(final int x, final int y, final int z, final BlockState current, final List<BlockState> approxPlaceable) {
-        final BlockState wanted = this.wanted(x + this.area.minX, y + this.area.minY, z + this.area.minZ, current);
+        final BlockState wanted = this.wanted(x + this.site.minX, y + this.site.minY, z + this.site.minZ, current);
         return wanted == null ? Blocks.AIR.defaultBlockState() : wanted;
     }
 
@@ -283,21 +301,21 @@ final class SwarmPlan implements ISchematic {
      */
     @Override
     public boolean isKept(final int x, final int y, final int z, final BlockState current) {
-        return this.isRightThere(x + this.area.minX, y + this.area.minY, z + this.area.minZ, current);
+        return this.isRightThere(x + this.site.minX, y + this.site.minY, z + this.site.minZ, current);
     }
 
     @Override
     public int widthX() {
-        return this.area.widthX();
+        return this.site.widthX();
     }
 
     @Override
     public int heightY() {
-        return this.area.heightY();
+        return this.site.heightY();
     }
 
     @Override
     public int lengthZ() {
-        return this.area.lengthZ();
+        return this.site.lengthZ();
     }
 }

@@ -39,8 +39,10 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -59,6 +61,7 @@ public class SwarmPlanTest {
     private final Settings settings = TestSettings.get();
     private final BlockState[][][] plan = new BlockState[4][4][3];
     private final Map<BlockPos, BlockState> world = new HashMap<>();
+    private final Set<Long> scaffolding = new HashSet<>();
 
     public SwarmPlanTest() {
         for (final BlockState[][] slice : this.plan) {
@@ -69,7 +72,7 @@ public class SwarmPlanTest {
     }
 
     private SwarmPlan part(final int minX, final int minY, final int minZ, final int maxX, final int maxY, final int maxZ) {
-        return new SwarmPlan(new StaticSchematic(this.plan), new int[]{X, Y, Z}, new SwarmBox(X + minX, Y + minY, Z + minZ, X + maxX, Y + maxY, Z + maxZ));
+        return new SwarmPlan(new StaticSchematic(this.plan), new int[]{X, Y, Z}, new SwarmBox(X + minX, Y + minY, Z + minZ, X + maxX, Y + maxY, Z + maxZ), this.scaffolding);
     }
 
     private void put(final int x, final int y, final int z, final BlockState state) {
@@ -96,7 +99,7 @@ public class SwarmPlanTest {
         final SwarmPlan.Count count = new SwarmPlan.Count(part, this::get);
         int ticks = 0;
         while (!count.isOver()) {
-            count.go(7);
+            count.go(70);
             assertTrue(++ticks < 1000);
         }
         assertTrue(count.isWhole());
@@ -128,14 +131,25 @@ public class SwarmPlanTest {
     }
 
     @Test
-    public void takesAwayWhatBotsStoodOnAroundThePlanAndNothingElse() {
+    public void takesAwayWhatItStoodOnAndNothingElseOutside() {
         this.put(-1, 0, 0, Blocks.DIRT);
         this.put(-2, 1, 0, Blocks.COBBLESTONE);
-        this.put(-1, 0, 1, Blocks.OAK_LOG); // somebody's tree
-        this.put(-2, 0, 1, Blocks.CHEST);
+        this.put(-1, 0, 1, Blocks.STONE); // a slope
+        this.put(-1, 0, 2, Blocks.OAK_LOG); // this one was in the way of the dirt, or somebody planted a tree
         this.put(0, 3, 0, Blocks.DIRT); // above
-        this.assertCount("{}", 3, 3, this.part(-2, 0, -2, 5, 4, 5));
-        this.assertCount("{}", 0, 0, this.part(0, 0, 0, 3, 2, 3));
+        this.put(3, 0, 0, Blocks.DIRT); // in another part, where the plan wants air
+        this.put(3, 0, 1, Blocks.DIRT); // and where it wants dirt
+        this.want(3, 0, 1, Blocks.DIRT);
+        this.assertCount("{}", 0, 0, this.part(0, 0, 0, 1, 2, 3));
+        for (final int[] at : new int[][]{{-1, 0, 0}, {-2, 1, 0}, {-1, 0, 2}, {0, 3, 0}, {3, 0, 0}, {3, 0, 1}}) {
+            this.scaffolding.add(BlockPos.asLong(X + at[0], Y + at[1], Z + at[2]));
+        }
+        final SwarmPlan part = this.part(0, 0, 0, 1, 2, 3);
+        this.assertCount("{}", 4, 4, part);
+        // by now somebody else has that part, and does it
+        part.leaveAlone(List.of(new SwarmBox(X + 2, Y, Z, X + 3, Y + 2, Z + 3)));
+        this.assertCount("{}", 3, 3, part);
+        this.assertCount("{}", 3, 3, this.part(-2, 0, -2, -1, 4, 5));
     }
 
     @Test
@@ -205,7 +219,7 @@ public class SwarmPlanTest {
     @Test
     public void whatItCantSeeItDoesntCount() {
         final SwarmPlan.Count count = new SwarmPlan.Count(this.part(0, 0, 0, 3, 2, 3), (x, y, z) -> x == X + 3 ? null : Blocks.AIR.defaultBlockState());
-        count.go(1000);
+        count.go(10_000);
         assertTrue(count.isOver());
         assertFalse(count.isWhole());
     }
@@ -213,7 +227,7 @@ public class SwarmPlanTest {
     @Test
     public void goesOnlyAsFarAsItMayInATick() {
         final SwarmPlan.Count count = new SwarmPlan.Count(this.part(0, 0, 0, 3, 2, 3), this::get);
-        assertEquals(0, count.go(47));
+        assertEquals(0, count.go(10 * 8 * 10 - 1));
         assertFalse(count.isOver());
         assertEquals(6, count.go(7));
         assertTrue(count.isWhole());
@@ -225,24 +239,15 @@ public class SwarmPlanTest {
         this.want(0, 0, 0, planks);
         this.want(3, 0, 0, planks);
         final SwarmPlan part = this.part(2, 0, 0, 3, 2, 3);
-        assertTrue("in another part", part.isKept(-2, 0, 0, planks));
-        assertFalse(part.isKept(-2, 0, 0, Blocks.DIRT.defaultBlockState()));
-        assertFalse("air is nothing to keep", part.isKept(-1, 0, 0, Blocks.AIR.defaultBlockState()));
-        assertFalse("not even in the building", part.isKept(-5, 0, 0, planks));
+        // counted from 3 blocks before its own
+        assertTrue("in another part", part.isKept(1, 3, 3, planks));
+        assertFalse(part.isKept(1, 3, 3, Blocks.DIRT.defaultBlockState()));
+        assertFalse("air is nothing to keep", part.isKept(2, 3, 3, Blocks.AIR.defaultBlockState()));
+        assertFalse("not even in the building", part.isKept(-2, 3, 3, planks));
         // and as a schematic it's its own part alone
-        assertFalse(part.inSchematic(-2, 0, 0, planks));
-        assertTrue(part.inSchematic(1, 0, 0, planks));
-        assertEquals(planks, part.desiredState(1, 0, 0, planks, Collections.emptyList()));
+        assertFalse(part.inSchematic(1, 3, 3, planks));
+        assertTrue(part.inSchematic(4, 3, 3, planks));
+        assertEquals(planks, part.desiredState(4, 3, 3, planks, Collections.emptyList()));
         assertNull("nothing outside of the plan is wanted", this.part(-2, 0, 0, 5, 2, 3).wanted(X - 1, Y, Z, Blocks.OAK_LOG.defaultBlockState()));
-    }
-
-    @Test
-    public void botsMayStandOnThingsAroundTheBuildingOnly() {
-        final SwarmBox site = this.part(0, 0, 0, 1, 1, 1).site();
-        assertTrue(site.has(X - 2, Y, Z - 2));
-        assertTrue(site.has(X + 5, Y + 4, Z + 5));
-        assertFalse(site.has(X - 3, Y, Z));
-        assertFalse(site.has(X, Y + 5, Z));
-        assertFalse(site.has(X, Y - 1, Z));
     }
 }

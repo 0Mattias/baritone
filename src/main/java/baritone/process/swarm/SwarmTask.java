@@ -23,6 +23,7 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.zip.CRC32;
 
 /**
  * A piece of work on foot from the planner. LINK.md has the words.
@@ -66,6 +67,10 @@ public final class SwarmTask {
     public final int[] corner;
     public final SwarmBox area;
     /**
+     * What the planner's own copy of that file adds up to, see {@link #sum}, or {@code null} if it doesn't say
+     */
+    public final String sum;
+    /**
      * Parts that others are at work on
      */
     public final List<SwarmBox> off;
@@ -74,7 +79,7 @@ public final class SwarmTask {
      */
     public final String problem;
 
-    private SwarmTask(final Kind kind, final String job, final int[] to, final int near, final String file, final int[] corner, final SwarmBox area, final List<SwarmBox> off, final String problem) {
+    private SwarmTask(final Kind kind, final String job, final int[] to, final int near, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off, final String problem) {
         this.kind = kind;
         this.job = job;
         this.to = to;
@@ -82,20 +87,21 @@ public final class SwarmTask {
         this.file = file;
         this.corner = corner;
         this.area = area;
+        this.sum = sum;
         this.off = off;
         this.problem = problem;
     }
 
     public static SwarmTask halt(final String job) {
-        return new SwarmTask(Kind.HALT, job, null, 0, null, null, null, Collections.emptyList(), null);
+        return new SwarmTask(Kind.HALT, job, null, 0, null, null, null, null, Collections.emptyList(), null);
     }
 
     public static SwarmTask go(final String job, final int[] to, final int near) {
-        return new SwarmTask(Kind.GO, job, to, near, null, null, null, Collections.emptyList(), null);
+        return new SwarmTask(Kind.GO, job, to, near, null, null, null, null, Collections.emptyList(), null);
     }
 
-    public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final List<SwarmBox> off) {
-        return new SwarmTask(Kind.BUILD, job, null, 0, file, corner, area, Collections.unmodifiableList(off),
+    public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off) {
+        return new SwarmTask(Kind.BUILD, job, null, 0, file, corner, area, sum, Collections.unmodifiableList(off),
                 !isPlainName(file) ? "the plan's name has to be a file in the schematics folder" : area.volume() > MAX_VOLUME ? "that part is too large" : null);
     }
 
@@ -112,7 +118,7 @@ public final class SwarmTask {
      */
     public static SwarmTask read(final JsonObject order) {
         final JsonObject act = order.getAsJsonObject("act");
-        final String job = order.has("job") ? order.get("job").getAsString() : "";
+        final String job = order.has("job") && order.get("job").isJsonPrimitive() ? order.get("job").getAsString() : "";
         switch (act.get("do").getAsString()) {
             case "halt":
                 return halt(job);
@@ -128,10 +134,19 @@ public final class SwarmTask {
                         throw new IllegalArgumentException("too many parts of others");
                     }
                 }
-                return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), off);
+                return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off);
             default:
                 return null;
         }
+    }
+
+    /**
+     * CRC-32 of a file, as 8 hex digits. Two bots with different plans under one name would undo each other's work
+     */
+    public static String sum(final byte[] file) {
+        final CRC32 crc = new CRC32();
+        crc.update(file);
+        return String.format("%08x", crc.getValue());
     }
 
     /**

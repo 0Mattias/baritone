@@ -109,8 +109,10 @@ public class SwarmWorkTest {
         }
 
         @Override
-        public void ask(final long id, final JsonObject what) {
+        public String ask(final long id, final JsonObject what) {
             this.log.add("look " + id);
+            what.get("area").getAsJsonArray();
+            return id == 6 ? "has no plan called that" : null;
         }
 
         @Override
@@ -213,7 +215,11 @@ public class SwarmWorkTest {
         this.tick(10);
         this.game.progress = left(0, 0, Map.of());
         this.game.jump = 3;
-        this.tick(3);
+        this.tick(9);
+        this.game.progress = left(1, 0, Map.of("oak_planks", 1)); // the server says that the last one never was
+        this.tick(2);
+        this.game.progress = left(0, 0, Map.of());
+        this.tick(13);
         assertHow("w1", "{\"is\":\"going\"}"); // not before the jump is over
         this.tick(1);
         assertHow("w1", "{\"is\":\"done\"}");
@@ -341,6 +347,37 @@ public class SwarmWorkTest {
         assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
     }
 
+    /**
+     * What it stands on counts as left to do, so for a while that grows
+     */
+    @Test
+    public void scaffoldingIsNoStepBack() {
+        this.game.bag.put("glass", 9);
+        this.order("w1", 100_000, build(""));
+        for (int need = 9; need > 0; need--) {
+            this.game.progress = left(need + 3 * (9 - need), 3 * (9 - need), Map.of("glass", need));
+            this.tick(500);
+        }
+        this.game.bag.clear();
+        for (int dirt = 24; dirt > 0; dirt--) {
+            this.game.progress = left(dirt, dirt, Map.of());
+            this.tick(500);
+        }
+        assertHow("w1", "{\"is\":\"going\"}");
+        assertEquals(List.of("begin w1"), this.game.log);
+    }
+
+    @Test
+    public void saysWhatIsWrongWithItsPlan() {
+        this.game.progress = new SwarmWork.Progress();
+        this.game.progress.problem = "has another house.schem than the planner";
+        this.order("w1", 400, build(""));
+        this.tick(30);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"plan\"}");
+        assertEquals(1, this.said("cannot").size());
+        assertEquals("has another house.schem than the planner", this.said("cannot").get(0).get("why").getAsString());
+    }
+
     @Test
     public void walks() {
         this.order("g", 40, GO);
@@ -365,7 +402,7 @@ public class SwarmWorkTest {
         this.tick(5);
         this.order("w1", 40, build(""));
         this.tick(10);
-        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"plan\"}");
         assertEquals(1, this.said("cannot").size());
         assertEquals("has no plan called house.schem", this.said("cannot").get(0).get("why").getAsString());
         assertEquals(List.of("begin w1"), this.game.log);
@@ -453,11 +490,16 @@ public class SwarmWorkTest {
         this.game.progress = left(5, 1, Map.of());
         this.order("w1", 4000, build(""));
         this.tick(1);
-        assertTrue(this.bot.hear("{\"k\":\"look\",\"bot\":\"a\",\"id\":7,\"what\":{\"at\":\"build\"}}", this.now));
+        for (int id = 5; id < 8; id++) {
+            assertTrue(this.bot.hear("{\"k\":\"look\",\"bot\":\"a\",\"id\":" + id + ",\"what\":{\"at\":\"build\"" + (id == 5 ? "" : ",\"area\":[]") + "}}", this.now));
+        }
         assertTrue("for somebody else", this.bot.hear("{\"k\":\"look\",\"bot\":\"b\",\"id\":8,\"what\":{\"at\":\"build\"}}", this.now));
         assertFalse(this.bot.hear("{\"k\":\"look\",\"bot\":\"a\",\"id\":9}", this.now));
         this.tick(1);
-        assertEquals(List.of("begin w1", "look 7"), this.game.log);
+        assertEquals(List.of("begin w1", "look 5", "look 6", "look 7"), this.game.log);
+        assertEquals("{\"of\":\"nothing\",\"why\":\"can't read that\"}", this.said("seen").get(0).get("what").toString());
+        assertEquals("{\"of\":\"nothing\",\"why\":\"has no plan called that\"}", this.said("seen").get(1).get("what").toString());
+        assertEquals("the third takes a while", 2, this.said("seen").size());
     }
 
     @Test

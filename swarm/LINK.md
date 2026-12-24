@@ -78,7 +78,7 @@ area is `[lowest corner, highest corner]`, both part of it.
 | --- | --- | --- |
 | `halt` | | Stop working as soon as it is safe, let go of all keys, stand there. It must not leave the swarm. In the air: like `land` |
 | `go` | `to`, `near` | Walk to within `near` blocks, up to 6 higher or lower than `to`, because whoever sends it may not know the ground |
-| `build` | `file`, `corner`, `area`, `off` | Make `area` as the plan in `file` says, with the plan's lowest corner at `corner`. Don't dig or put scaffolding in the areas in `off`, which are other bots'. What is in `area` and not in the plan should be air. Around the plan only blocks that bots stand on while they build count as in the way |
+| `build` | `file`, `corner`, `area`, `off`, `sum` | Make `area` as the plan in `file` says, with the plan's lowest corner at `corner`. Don't dig or put scaffolding in the areas in `off`, which are other bots'. What is in `area` and not in the plan should be air. Outside of the plan it only takes away what it has put there itself to stand on. `sum` is the CRC-32 of the planner's own copy of the file, as 8 hex digits. It may be left out |
 | `farm` | `area` | Harvest what is ripe and plant what is bare, until nothing is left to do. `area` holds the soil and the crops |
 | `fish` | `stand`, `water` | Stand there and fish there |
 | `take` | `chest`, `goods` | Take these out, or as many as there are |
@@ -91,8 +91,8 @@ area is `[lowest corner, highest corner]`, both part of it.
 - After `until`, with nothing newer, or once the connection is gone, the bot halts by itself. That is 40 ticks after the last order at most.
   Only then does somebody else get its piece of work.
 - `fly` and `travel` start from the ground. An order for the ground that reaches a bot in the air waits until it has landed.
-- What a bot stands on while it builds is at most 2 blocks beside or above the plan, so an `area` with that rim finds all of it. Only when it
-  finds no way like that it may put something further away. It never does in `off`.
+- What a bot stands on while it builds is at most 3 blocks beside its `area` and 2 above, and it takes that away before it says `done`. Only
+  when it finds no way like that it may put something further away, and that stays there. It never does in `off`.
 - A bot whose player does something else, or stops it, says `bye`.
 - After a `cannot` for an order on foot it goes on getting orders. Fireworks and elytra don't matter here.
 - Orders on foot have no `dim`. A bot that changes server or dimension halts and drops its work, as in the air, and says `where`.
@@ -104,7 +104,7 @@ the newest order it has, of any kind, and `job` that of its newest order on foot
 | --- | --- |
 | `{"is":"going"}` | also before its first order |
 | `{"is":"done"}` | |
-| `{"is":"stuck","why":...}` | `out` none left of what it needs, `full` no room, `noway` can't get there, `blocked` by `who` standing at `at` |
+| `{"is":"stuck","why":...}` | `out` none left of what it needs, `full` no room, `noway` can't get there, `blocked` by `who` standing at `at`, `plan` it doesn't have that file, can't read it, or has another one under that name. `cannot` says which |
 
 An order on foot that it can't follow counts as `stuck` too, whether or not it also says `cannot`.
 
@@ -114,7 +114,8 @@ An order on foot that it can't follow counts as `stuck` too, whether or not it a
 `look.what` is `{"at":"build","file":...,"corner":...,"area":...}`, `{"at":"crops","area":...}` or `{"at":"water","area":...}`, and `seen.what`
 answers with `{"of":"build","need":...,"extra":...}`, `{"of":"crops","ripe":...,"growing":...,"bare":...}` or
 `{"of":"water","water":[...],"stands":[...]}`: water with nothing over it, and dry places beside it, at most 1500 of each because a line may
-have 65,536 characters. A bot that doesn't have all of the area loaded doesn't answer.
+have 65,536 characters. A bot that doesn't have all of the area loaded doesn't answer. One that never will, because it doesn't have the plan for
+instance, answers with `{"of":"nothing","why":...}`. A look at a building can have a `sum` too.
 
 ```json
 {"k":"order","bot":"bot1","n":8,"t":200,"until":240,"job":"w12","act":{"do":"build","file":"house.schem","corner":[0,64,0],"area":[[0,64,0],[4,68,4]],"off":[[[5,64,0],[9,68,4]]]}}

@@ -90,8 +90,10 @@ public final class SwarmWork {
 
         /**
          * Asks what is there now, for {@link #answer}
+         *
+         * @return why it will never know, or {@code null}
          */
-        void ask(long id, JsonObject what);
+        String ask(long id, JsonObject what);
 
         /**
          * The next answer that is ready, as {@code seen} has it without the bot and the time, or {@code null}
@@ -125,6 +127,10 @@ public final class SwarmWork {
          */
         public double away;
         /**
+         * It doesn't have what it's told to build, and why not
+         */
+        public String problem;
+        /**
          * There is no way there, or none that it may take
          */
         public boolean noWay;
@@ -143,6 +149,7 @@ public final class SwarmWork {
     public static final String FULL = "full";
     public static final String NO_WAY = "noway";
     public static final String BLOCKED = "blocked";
+    public static final String PLAN = "plan";
 
     private static final int REPORT_TICKS = 10;
     // the planner waits this much longer than an order is good before it gives the work to somebody else. what isn't safe to
@@ -150,6 +157,8 @@ public final class SwarmWork {
     private static final int FORCE_TICKS = 35;
     // what is carried and what is placed change on the same tick, but only as far as the client knows
     private static final int OUT_TICKS = 10;
+    // the client shows a block that the server then takes back, because somebody stood there for instance
+    private static final int DONE_TICKS = 10;
     private static final int BLOCKED_TICKS = 60;
     private static final int STUCK_TICKS = 600;
     // further away than this it is still coming
@@ -184,9 +193,11 @@ public final class SwarmWork {
     private long droppedAt;
     private Progress progress = new Progress();
     private int best;
+    private int fewest;
     private double nearest;
     private long bestAt;
     private long outSince;
+    private long doneSince;
     private String saidJob;
     private JsonObject saidHow;
     private long saidAt = Long.MIN_VALUE;
@@ -285,6 +296,7 @@ public final class SwarmWork {
         }
         if (this.phase == Phase.WORKING) {
             this.progress = this.ground.look(this.task);
+            problem = this.progress.problem;
             final JsonObject outcome = this.judge(this.progress, now);
             if (outcome != null) {
                 this.letGo(outcome);
@@ -315,7 +327,15 @@ public final class SwarmWork {
         }
         while (!this.looks.isEmpty()) {
             final JsonObject look = this.looks.poll();
-            this.ground.ask(look.get("id").getAsLong(), look.getAsJsonObject("what"));
+            String why;
+            try {
+                why = this.ground.ask(look.get("id").getAsLong(), look.getAsJsonObject("what"));
+            } catch (final RuntimeException e) {
+                why = "can't read that";
+            }
+            if (why != null) {
+                this.out.accept(this.nothing(look.get("id").getAsLong(), why));
+            }
         }
         for (JsonObject seen = this.ground.answer(); seen != null; seen = this.ground.answer()) {
             seen.addProperty("k", "seen");
@@ -325,15 +345,31 @@ public final class SwarmWork {
         return problem;
     }
 
+    /**
+     * The answer to a look that this bot will never have another one for
+     */
+    public static JsonObject nothing(final long id, final String why) {
+        final JsonObject what = new JsonObject();
+        what.addProperty("of", "nothing");
+        what.addProperty("why", why);
+        final JsonObject seen = new JsonObject();
+        seen.addProperty("k", "seen");
+        seen.addProperty("id", id);
+        seen.add("what", what);
+        return seen;
+    }
+
     private String begin(final long now) {
         this.task = this.next;
         this.until = this.nextUntil;
         this.next = null;
         this.progress = new Progress();
         this.best = Integer.MAX_VALUE;
+        this.fewest = Integer.MAX_VALUE;
         this.nearest = Double.MAX_VALUE;
         this.bestAt = now;
         this.outSince = Long.MIN_VALUE;
+        this.doneSince = Long.MIN_VALUE;
         this.how = is("going");
         if (this.task.kind == SwarmTask.Kind.HALT) {
             this.phase = Phase.OVER; // whatever there was has ended by now
@@ -343,7 +379,7 @@ public final class SwarmWork {
         final String problem = this.task.problem != null ? this.task.problem : this.ground.begin(this.task);
         if (problem != null) {
             this.phase = Phase.OVER;
-            this.how = stuck(NO_WAY);
+            this.how = stuck(this.task.problem != null ? NO_WAY : PLAN);
             return problem;
         }
         this.phase = Phase.WORKING;
@@ -355,10 +391,24 @@ public final class SwarmWork {
      */
     private JsonObject judge(final Progress p, final long now) {
         if (p.done) {
-            return is("done");
+            if (this.doneSince == Long.MIN_VALUE) {
+                this.doneSince = now;
+            }
+            return this.task.kind != SwarmTask.Kind.BUILD || now - this.doneSince >= DONE_TICKS ? is("done") : null;
+        }
+        this.doneSince = Long.MIN_VALUE;
+        if (p.problem != null) {
+            return stuck(PLAN);
         }
         // it gets on when less is left, and on the way there when it gets nearer
         if (p.counted && p.left < this.best) {
+            this.best = p.left;
+            this.bestAt = now;
+        }
+        // what it puts under its feet counts as left to do, and is taken away again. the plan gets on meanwhile
+        final int needed = p.need.values().stream().mapToInt(Integer::intValue).sum();
+        if (p.counted && needed < this.fewest) {
+            this.fewest = needed;
             this.best = p.left;
             this.bestAt = now;
         }

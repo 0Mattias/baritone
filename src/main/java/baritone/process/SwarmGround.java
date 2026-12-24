@@ -18,9 +18,9 @@
 package baritone.process;
 
 import baritone.Baritone;
+import baritone.api.process.IBaritoneProcess;
 import baritone.api.schematic.IStaticSchematic;
 import baritone.api.schematic.format.ISchematicFormat;
-import baritone.api.utils.Helper;
 import baritone.api.utils.IPlayerContext;
 import baritone.behavior.PathingBehavior;
 import baritone.process.swarm.SwarmBox;
@@ -34,10 +34,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
@@ -45,13 +45,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The game for {@link SwarmWork}: has Baritone's own processes do the work, and looks at how far it is.
  */
-final class SwarmGround implements SwarmWork.Ground, Helper {
+final class SwarmGround implements SwarmWork.Ground {
 
     // looking at a block takes well under a microsecond. a part has a few hundred
     private static final int COUNT_PER_TICK = 4096;
@@ -59,6 +61,8 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
     private static final int TICKS_BEFORE_AGAIN = 10;
     // about as far as it could place something
     private static final double REACH = 5.5;
+    // where it stood on something. nobody goes back for what is older than this many blocks
+    private static final int MAX_SCAFFOLDING = 10_000;
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
@@ -67,13 +71,16 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
     private final Deque<JsonObject> answers = new ArrayDeque<>();
     private volatile SwarmLimits limits;
     private boolean working;
-    private CompletableFuture<IStaticSchematic> file;
+    private boolean aside;
+    private CompletableFuture<Read> file;
+    private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
     private SwarmPlan plan;
     private SwarmPlan.Count count;
     private SwarmWork.Progress counted;
     private int again;
     // it found no way with what it may do as a rule, and now may do a little more
     private boolean anyWay;
+    private int fewest;
     // the building it was last at work on, and in which dimension: on its way somewhere it doesn't dig through that
     private SwarmPlan known;
     private String knownIn;
@@ -84,26 +91,43 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
      */
     private static final class Loaded {
         private final long modified;
-        private final CompletableFuture<IStaticSchematic> plan;
+        private final CompletableFuture<Read> plan;
 
-        private Loaded(final long modified, final CompletableFuture<IStaticSchematic> plan) {
+        private Loaded(final long modified, final CompletableFuture<Read> plan) {
             this.modified = modified;
             this.plan = plan;
         }
     }
 
+    private static final class Read {
+        private final IStaticSchematic plan;
+        private final String sum;
+        private final String problem;
+
+        private Read(final IStaticSchematic plan, final String sum, final String problem) {
+            this.plan = plan;
+            this.sum = sum;
+            this.problem = problem;
+        }
+
+        /**
+         * Why this can't be used where somebody wants the plan with that sum, or {@code null}
+         */
+        private String problem(final String name, final String sum) {
+            return this.problem != null || sum == null || sum.equals(this.sum) ? this.problem : "has another " + name + " than the planner";
+        }
+    }
+
     private static final class Look {
         private final long id;
-        private final CompletableFuture<IStaticSchematic> file;
-        private final int[] corner;
-        private final SwarmBox area;
+        private final SwarmTask part;
+        private final CompletableFuture<Read> file;
         private SwarmPlan.Count count;
 
-        private Look(final long id, final CompletableFuture<IStaticSchematic> file, final int[] corner, final SwarmBox area) {
+        private Look(final long id, final SwarmTask part, final CompletableFuture<Read> file) {
             this.id = id;
+            this.part = part;
             this.file = file;
-            this.corner = corner;
-            this.area = area;
         }
     }
 
@@ -116,7 +140,19 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
      * What paths have to leave alone right now, or {@code null}
      */
     SwarmLimits limits() {
-        return this.limits;
+        return this.limits == null || this.wasPushedAside() ? null : this.limits;
+    }
+
+    /**
+     * It's about to click there with a block in its hand
+     */
+    void isPlacing(final BlockPos pos, final ItemStack stack) {
+        if (this.working && Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())) {
+            if (this.scaffolding.size() >= MAX_SCAFFOLDING) {
+                this.scaffolding.clear();
+            }
+            this.scaffolding.add(pos.asLong());
+        }
     }
 
     /**
@@ -130,7 +166,7 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
      * Whether something else has taken over what this had Baritone do, like a command of the player
      */
     boolean wasPushedAside() {
-        return this.working && (baritone.getSwarmWalkProcess().state() == SwarmWalkProcess.State.PUSHED_ASIDE || this.builder().wasPushedAside());
+        return this.working && (this.aside || baritone.getSwarmWalkProcess().state() == SwarmWalkProcess.State.PUSHED_ASIDE || this.builder().wasPushedAside());
     }
 
     private BuilderProcess builder() {
@@ -147,8 +183,23 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
         return ctx.player().getHealth() > 0 && !ctx.player().isFallFlying();
     }
 
+    /**
+     * Whether its player has it do something, or Baritone does something of its own
+     */
+    private boolean isUsedOtherwise() {
+        final IBaritoneProcess process = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
+        return process != null && process.isActive() && !process.isTemporary() && process != this.builder() && process != baritone.getSwarmWalkProcess() && process != baritone.getSwarmProcess()
+                || this.builder().isActive() && !this.builder().isBuildingPart();
+    }
+
     @Override
     public String begin(final SwarmTask task) {
+        this.aside = this.isUsedOtherwise();
+        if (this.aside) {
+            this.working = true;
+            return null;
+        }
+        this.fewest = Integer.MAX_VALUE;
         this.anyWay = false;
         this.plan = null;
         this.count = null;
@@ -170,14 +221,17 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
 
     @Override
     public void update(final SwarmTask task) {
+        if (this.plan != null) {
+            this.plan.leaveAlone(task.off);
+        }
         if (this.anyWay) {
             this.limits = new SwarmLimits(task.off, null, null);
         } else if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept
-            this.limits = new SwarmLimits(task.off, this.plan == null ? null : this.plan.site(), null);
+            this.limits = new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
         } else {
             final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
-            this.limits = building == null ? null : new SwarmLimits(task.off, building.site(), building::isRightThere);
+            this.limits = building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
         }
     }
 
@@ -191,6 +245,9 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
 
     @Override
     public SwarmWork.Progress look(final SwarmTask task) {
+        if (this.aside) {
+            return new SwarmWork.Progress();
+        }
         return task.kind == SwarmTask.Kind.BUILD ? this.lookAtBuild(task) : this.lookAtWalk(task);
     }
 
@@ -217,12 +274,15 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
             if (!this.file.isDone()) {
                 return progress;
             }
-            final IStaticSchematic read = this.file.getNow(null);
-            if (read == null) {
-                progress.noWay = true; // it was said in chat
+            final Read read = this.file.getNow(null);
+            progress.problem = read.problem(task.file, task.sum);
+            if (progress.problem != null) {
                 return progress;
             }
-            this.plan = new SwarmPlan(read, task.corner, task.area);
+            if (!this.dimension().equals(this.knownIn)) {
+                this.scaffolding.clear();
+            }
+            this.plan = new SwarmPlan(read.plan, task.corner, task.area, this.scaffolding);
             this.known = this.plan;
             this.knownIn = this.dimension();
             this.update(task);
@@ -240,6 +300,13 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
                 this.counted.extra = this.count.extra();
                 this.counted.left = this.count.left();
                 this.counted.done = this.counted.left == 0;
+                if (this.counted.left < this.fewest) {
+                    this.fewest = this.counted.left;
+                    if (this.anyWay) { // that was for one place, and the next may be easier to get to
+                        this.anyWay = false;
+                        this.update(task);
+                    }
+                }
             }
             this.count = null;
         }
@@ -254,8 +321,9 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
             if (this.anyWay) {
                 progress.noWay = true;
             } else {
-                this.anyWay = true; // something to stand on may have to go outside of the building, on a slope for instance
+                this.anyWay = true; // something to stand on may have to go further away, on a slope for instance
                 this.update(task);
+                baritone.getPathingBehavior().softCancelIfSafe(); // the next search has begun already, with what was allowed before
             }
         }
         progress.gaveUp = this.builder().isBuildingPart() && this.builder().isPaused();
@@ -270,7 +338,7 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
 
     private void build(final SwarmTask task) {
         this.again = TICKS_BEFORE_AGAIN;
-        this.builder().buildPart(task.file, this.plan, new BlockPos(task.area.minX, task.area.minY, task.area.minZ));
+        this.builder().buildPart(task.file, this.plan, new BlockPos(this.plan.site.minX, this.plan.site.minY, this.plan.site.minZ));
     }
 
     /**
@@ -314,7 +382,7 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
     @Override
     public boolean quiet() {
         final PathingBehavior pathing = baritone.getPathingBehavior();
-        if (pathing.getCurrent() != null) {
+        if (pathing.getCurrent() != null || pathing.getInProgress().isPresent()) {
             return false;
         }
         this.letGoOfKeys();
@@ -339,6 +407,7 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
     void forget() {
         this.drop(); // or what pushed this aside would also end whatever comes next
         this.working = false;
+        this.aside = false;
         this.limits = null;
         this.plan = null;
         this.count = null;
@@ -371,16 +440,21 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
     }
 
     @Override
-    public void ask(final long id, final JsonObject what) {
+    public String ask(final long id, final JsonObject what) {
         if (!"build".equals(what.get("at").getAsString())) {
-            return; // nobody asks for the rest while that isn't in hello
+            return "doesn't know how to look at that";
         }
-        final SwarmTask part = SwarmTask.build("", what.get("file").getAsString(), SwarmBox.readSpot(what.getAsJsonArray("corner")), SwarmBox.read(what.getAsJsonArray("area")), Collections.emptyList());
-        final CompletableFuture<IStaticSchematic> file = part.problem == null ? this.load(part.file) : null;
+        final SwarmTask part = SwarmTask.build("", what.get("file").getAsString(), SwarmBox.readSpot(what.getAsJsonArray("corner")), SwarmBox.read(what.getAsJsonArray("area")), what.has("sum") ? what.get("sum").getAsString() : null, Collections.emptyList());
+        if (part.problem != null) {
+            return part.problem;
+        }
+        final CompletableFuture<Read> file = this.load(part.file);
+        if (file == null) {
+            return "has no plan called " + part.file;
+        }
         this.looks.removeIf(look -> look.id == id);
-        if (file != null) {
-            this.looks.add(new Look(id, file, part.corner, part.area));
-        }
+        this.looks.add(new Look(id, part, file));
+        return null;
     }
 
     /**
@@ -394,12 +468,14 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
                 if (!look.file.isDone()) {
                     return;
                 }
-                final IStaticSchematic read = look.file.getNow(null);
-                if (read == null) {
+                final Read read = look.file.getNow(null);
+                final String problem = read.problem(look.part.file, look.part.sum);
+                if (problem != null) {
                     this.looks.remove();
+                    this.answers.add(SwarmWork.nothing(look.id, problem));
                     continue;
                 }
-                look.count = new SwarmPlan.Count(new SwarmPlan(read, look.corner, look.area), this::seen);
+                look.count = new SwarmPlan.Count(new SwarmPlan(read.plan, look.part.corner, look.part.area, this.scaffolding), this::seen);
             }
             blocks = look.count.go(blocks);
             if (look.count.isOver()) {
@@ -430,9 +506,9 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
     /**
      * Reads a plan in the background, once for as long as the file stays the same
      *
-     * @return {@code null} if there is no such file. What can't be read turns out to be {@code null}
+     * @return {@code null} if there is no such file
      */
-    private CompletableFuture<IStaticSchematic> load(final String name) {
+    private CompletableFuture<Read> load(final String name) {
         final File file = new File(new File(ctx.minecraft().gameDirectory, "schematics"), name);
         final Optional<ISchematicFormat> format = SchematicSystem.INSTANCE.getByFile(file);
         if (!format.isPresent() || !file.isFile()) {
@@ -442,12 +518,12 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
         if (before != null && before.modified == file.lastModified()) {
             return before.plan;
         }
-        final CompletableFuture<IStaticSchematic> plan = CompletableFuture.supplyAsync(() -> {
-            try (InputStream in = new FileInputStream(file)) {
-                return format.get().parse(in);
+        final CompletableFuture<Read> plan = CompletableFuture.supplyAsync(() -> {
+            try {
+                final byte[] bytes = Files.readAllBytes(file.toPath());
+                return new Read(format.get().parse(new ByteArrayInputStream(bytes)), SwarmTask.sum(bytes), null);
             } catch (IOException | RuntimeException e) {
-                ctx.minecraft().execute(() -> logDirect("Can't read " + name + ": " + (e.getMessage() == null ? e : e.getMessage())));
-                return null;
+                return new Read(null, null, "can't read " + name + ": " + (e.getMessage() == null ? e : e.getMessage()));
             }
         }, Baritone.getExecutor());
         this.files.put(name, new Loaded(file.lastModified(), plan));
