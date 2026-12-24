@@ -76,6 +76,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private final Object pathPlanLock = new Object();
 
     private boolean lastAutoJump;
+    private boolean autoJumpOff; // by us, and lastAutoJump is what the player has
 
     private BetterBlockPos expectedSegmentStart;
 
@@ -264,18 +265,23 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     @Override
     public void onPlayerUpdate(PlayerUpdateEvent event) {
-        if (current != null) {
-            switch (event.getState()) {
-                case PRE:
+        switch (event.getState()) {
+            case PRE:
+                if (current != null && !autoJumpOff) {
                     lastAutoJump = ctx.minecraft().options.autoJump().get();
                     ctx.minecraft().options.autoJump().set(false);
-                    break;
-                case POST:
+                    autoJumpOff = true;
+                }
+                break;
+            case POST:
+                // not only with a path. a search can finish between the two, and nothing was saved then
+                if (autoJumpOff) {
                     ctx.minecraft().options.autoJump().set(lastAutoJump);
-                    break;
-                default:
-                    break;
-            }
+                    autoJumpOff = false;
+                }
+                break;
+            default:
+                break;
         }
     }
 
