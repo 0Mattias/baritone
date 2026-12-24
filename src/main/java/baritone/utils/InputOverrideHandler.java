@@ -90,6 +90,10 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         if (isInputForcedDown(Input.CLICK_LEFT)) {
             setInputForceState(Input.CLICK_RIGHT, false);
         }
+        if (baritone.getInventoryBehavior().pollWaitingForThrowaway()) {
+            // this would use whatever is in its place until then, and throw it if that's an ender pearl
+            setInputForceState(Input.CLICK_RIGHT, false);
+        }
         blockBreakHelper.tick(isInputForcedDown(Input.CLICK_LEFT));
         blockPlaceHelper.tick(isInputForcedDown(Input.CLICK_RIGHT));
 
