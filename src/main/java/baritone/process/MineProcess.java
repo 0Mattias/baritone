@@ -702,7 +702,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         leaveOut(this.knownOreLocations, new ArrayList<>());
     }
 
-    private void leaveOut(List<BlockPos> locs, List<BlockPos> dropped) {
+    void leaveOut(List<BlockPos> locs, List<BlockPos> dropped) {
         Predicate<BlockPos> off = this.off;
         locs.removeIf(pos -> off.test(pos) && !dropped.contains(pos));
     }

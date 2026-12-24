@@ -298,6 +298,43 @@ final class TestYard implements AutoCloseable {
     /**
      * Never made with this constructor
      */
+    private static final class Enderman extends net.minecraft.world.entity.monster.EnderMan {
+
+        private boolean creepy;
+
+        private Enderman() {
+            super(null, null);
+        }
+
+        @Override
+        public boolean isCreepy() {
+            return creepy;
+        }
+
+        @Override
+        public float getHealth() {
+            return 40;
+        }
+
+        @Override
+        public boolean isDeadOrDying() {
+            return false;
+        }
+
+        @Override
+        public boolean hasCustomName() {
+            return false;
+        }
+
+        @Override
+        public EntityType<?> getType() {
+            return EntityType.ENDERMAN;
+        }
+    }
+
+    /**
+     * Never made with this constructor
+     */
     private static final class Cow extends net.minecraft.world.entity.animal.Cow {
 
         private float health;
@@ -691,6 +728,32 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, cow, "bb", new AABB(x - 0.45, y, z - 0.45, x + 0.45, y + 1.4, z + 0.45));
         drops.add(cow);
         return cow.getId();
+    }
+
+    /**
+     * Not angry yet
+     */
+    int enderman(double x, double y, double z) {
+        Enderman enderman = TestBaritone.allocate(Enderman.class);
+        TestBaritone.set(Entity.class, enderman, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, enderman, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, enderman, "blockPosition", BlockPos.containing(x, y, z));
+        TestBaritone.set(Entity.class, enderman, "eyeHeight", 2.55F);
+        TestBaritone.set(Entity.class, enderman, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 2.9, z + 0.3));
+        drops.add(enderman);
+        return enderman.getId();
+    }
+
+    void annoy(int enderman) {
+        drops.stream().filter(e -> e.getId() == enderman).forEach(e -> ((Enderman) e).creepy = true);
+    }
+
+    /**
+     * How far down something wants it to look
+     */
+    float pitch() {
+        Object target = TestBaritone.get(baritone.getLookBehavior().getClass(), baritone.getLookBehavior(), "target");
+        return ((Rotation) TestBaritone.get(target.getClass(), target, "rotation")).getPitch();
     }
 
     int hits() {

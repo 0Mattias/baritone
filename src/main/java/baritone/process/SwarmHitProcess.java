@@ -29,6 +29,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
@@ -44,6 +45,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
 
     // further away than this the server stops telling about many of them. one that is gone was not killed then
     private static final double GONE = 24;
+    private static final float DOWN = 70;
     // without this it would hit with a sword that isn't ready, which does next to nothing
     private static final float READY = 0.95F;
     private static final double MARGIN = 0.2;
@@ -111,19 +113,23 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         }
         final Vec3 eyes = ctx.player().getEyePosition(1);
         final AABB box = target.getBoundingBox();
-        final Vec3 at = new Vec3(clamp(eyes.x, box.minX, box.maxX), clamp(eyes.y, box.minY, box.maxY), clamp(eyes.z, box.minZ, box.maxZ));
-        final boolean inReach = at.distanceTo(eyes) < ctx.player().entityInteractionRange() - MARGIN && (ctx.player().hasLineOfSight(target) || target instanceof ItemFrame);
+        final Vec3 nearest = new Vec3(clamp(eyes.x, box.minX, box.maxX), clamp(eyes.y, box.minY, box.maxY), clamp(eyes.z, box.minZ, box.maxZ));
+        final boolean inReach = nearest.distanceTo(eyes) < ctx.player().entityInteractionRange() - MARGIN && (ctx.player().hasLineOfSight(target) || target instanceof ItemFrame);
         final PathingCommand after = new PathingCommand(new GoalNear(target.blockPosition(), target instanceof ItemFrame ? 2 : 1), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
         if (!inReach && this.task.stay) {
-            if (isSafeToCancel) { // that's what makes an enderman come
-                baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(eyes, target.getEyePosition(), ctx.playerRotations()), true);
+            if (isSafeToCancel) {
+                final Rotation at = RotationUtils.calcRotationFromVec3d(eyes, target.getEyePosition(), ctx.playerRotations());
+                // that's what makes an enderman angry. but it stands still for as long as somebody looks at it, and from close by it
+                // goes somewhere else, so then this looks at the ground until it's here
+                final boolean comes = target instanceof EnderMan && ((EnderMan) target).isCreepy();
+                baritone.getLookBehavior().updateTarget(comes ? new Rotation(at.getYaw(), DOWN) : at, true);
             }
             return STAY;
         }
         if (!inReach) {
             return after;
         }
-        final Vec3 aim = at.distanceTo(eyes) < 0.1 ? box.getCenter() : at.lerp(box.getCenter(), 0.5);
+        final Vec3 aim = nearest.distanceTo(eyes) < 0.1 ? box.getCenter() : nearest.lerp(box.getCenter(), 0.5);
         final Rotation look = RotationUtils.calcRotationFromVec3d(eyes, aim, ctx.playerRotations());
         if (isSafeToCancel) {
             baritone.getLookBehavior().updateTarget(look, true);

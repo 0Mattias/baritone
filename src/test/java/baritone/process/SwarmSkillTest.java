@@ -45,10 +45,12 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.Timeout;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
@@ -506,16 +508,19 @@ public class SwarmSkillTest {
     }
 
     @Test
-    public void digsUpNobodysBed() {
-        this.yard.put(4, 64, 4, Blocks.GOLD_BLOCK);
-        this.yard.put(9, 64, 9, Blocks.GOLD_BLOCK);
-        assertNull(this.ground.begin(SwarmTask.mine("m", List.of("gold_block"), 1, null, List.of(new SwarmBox(8, 64, 8, 10, 64, 10)))));
-        assertEquals(List.of(new BlockPos(4, 64, 4)), baritone.TestBaritone.get(MineProcess.class, this.yard.baritone.getMineProcess(), "knownOreLocations"));
+    public void digsUpNobodysBed() { // nothing can look through the chunks here
+        final SwarmTask task = SwarmTask.mine("m", List.of("gold_block"), 1, null, List.of(new SwarmBox(8, 64, 8, 10, 64, 10)));
+        this.ground.update(task);
         assertFalse("nor on its way", this.ground.limits().mayBreak(9, 64, 9, Blocks.GOLD_BLOCK.defaultBlockState()));
-        this.ground.drop();
-        assertNull(this.ground.begin(SwarmTask.mine("n", List.of("gold_block"), 1, null, List.of())));
-        assertEquals(2, ((List<?>) baritone.TestBaritone.get(MineProcess.class, this.yard.baritone.getMineProcess(), "knownOreLocations")).size());
-        this.ground.drop();
+        assertTrue(this.ground.limits().mayBreak(4, 64, 4, Blocks.GOLD_BLOCK.defaultBlockState()));
+        final MineProcess miner = this.yard.baritone.getMineProcess();
+        final Predicate<BlockPos> off = pos -> !this.ground.limits().mayBreak(pos.getX(), pos.getY(), pos.getZ(), Blocks.GOLD_BLOCK.defaultBlockState());
+        baritone.TestBaritone.set(MineProcess.class, miner, "off", off);
+        final List<BlockPos> known = new ArrayList<>(List.of(new BlockPos(9, 64, 9), new BlockPos(4, 64, 4), new BlockPos(8, 64, 8)));
+        miner.leaveOut(known, List.of(new BlockPos(8, 64, 8)));
+        assertEquals("what fell there it takes", List.of(new BlockPos(4, 64, 4), new BlockPos(8, 64, 8)), known);
+        this.ground.update(SwarmTask.mine("n", List.of("gold_block"), 1, null, List.of()));
+        assertNull(this.ground.limits());
     }
 
     @Test
@@ -557,6 +562,24 @@ public class SwarmSkillTest {
         assertEquals(0, this.yard.hits());
         this.yard.stand(8, 64, 6);
         assertTrue(this.finish(task, process).done);
+    }
+
+    /**
+     * It stands still for as long as somebody looks at it
+     */
+    @Test
+    public void staresAtAnEndermanOnlyUntilItIsAngry() {
+        final int enderman = this.yard.enderman(8.5, 64, 2.5);
+        this.yard.stand(8, 64, 10);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", enderman, null, true));
+        process.onTick(false, true);
+        assertTrue("up to its eyes", this.yard.pitch() < 0);
+        this.yard.annoy(enderman);
+        process.onTick(false, true);
+        assertTrue("at the ground", this.yard.pitch() > 45);
+        this.yard.stand(8, 64, 5);
+        process.onTick(false, true);
+        assertTrue("straight at it", this.yard.pitch() > -5 && this.yard.pitch() < 45);
     }
 
     @Test

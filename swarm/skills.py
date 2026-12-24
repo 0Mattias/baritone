@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plays SIXTH-TEST.md: gives one order at a time to one bot, sets up each place for it, and asks the server how it went.
 
-    python3 skills.py PASSWORD [--rcon 127.0.0.1:25575] [--listen 4747] [--only craft,sleep] [--out skills.json]
+    python3 skills.py PASSWORD [--rcon 127.0.0.1:25575] [--listen 4747] [--only craft,sleep] [--out FILE]
 
 On a local test server only. It clears the player's bag and builds and kills whatever it likes around x 2000 and beyond. Needs nothing but
 Python. In the game: #set swarmPlanner 127.0.0.1:4747
@@ -27,6 +27,7 @@ class Rcon:
         if host not in ("127.0.0.1", "localhost", "::1"):
             sys.exit("only for a server on this computer")
         self.s = socket.create_connection((host, int(port)), 10)
+        self.s.settimeout(180)  # it may be busy with making the Nether
         self.n = 0
         if self.packet(3, password)[0] == -1:
             sys.exit("the server doesn't take that password")
@@ -163,20 +164,32 @@ class Place:
     """A fresh piece of flat ground for one trial. Its middle is where the bot stands, on y 64"""
 
     def __init__(self, rcon, bot, number):
-        self.rcon, self.bot, self.x, self.z, self.notes = rcon, bot, 2000 + 64 * number, 0, []
+        self.rcon, self.bot, self.x, self.z, self.notes, self.void = rcon, bot, 2000 + 64 * number, 0, [], None
         me = bot.name
+        if not bot.until(lambda: bot.link and bot.state, 60):
+            sys.exit(f"the bot is gone, before trial {number}. Is the game still there, and has it left the swarm?")
         if bot.state.get("hp", 20) <= 0:
             bot.do({"do": "respawn"}, 20)
         for c in ("time set 1000", "weather clear", f"gamemode survival {me}", f"execute in minecraft:overworld run tp {me} {self.x} 64 0 0 0"):
             rcon(c)
         bot.until(lambda: bot.where.get("dim") == "minecraft:overworld" and abs(bot.state.get("p", [0])[0] - self.x) < 40, 20)
         time.sleep(2)
-        self.fill(-12, 59, -12, 12, 63, 12, "grass_block")
+        for _ in range(30):
+            if "not loaded" not in self.rcon(f"fill {self.words(-12, 59, -12)} {self.words(12, 63, 12)} grass_block"):
+                break
+            time.sleep(1)
         self.fill(-12, 64, -12, 12, 75, 12, "air")
         for c in (f"tp {me} {self.x}.5 64 0.5 0 0", f"execute at {me} run kill @e[type=!player,distance=..60]", f"clear {me}", f"effect clear {me}",
                   f"effect give {me} instant_health 1 10", f"effect give {me} saturation 1 20", f"spawnpoint {me} {self.x} 64 0"):
             rcon(c)
         time.sleep(1.5)
+
+    def set_up(self, command):
+        """What the server won't do is the fault of this program and not of the bot"""
+        said = self.rcon(command)
+        if any(w in said for w in ("<--[HERE]", "not loaded", "Incorrect", "Unknown", "Unable", "Invalid")):
+            self.void = f"{command}: {said}"
+            self.notes.append(self.void)
 
     def spot(self, x, y, z):
         return [self.x + x, y, self.z + z]
@@ -185,17 +198,17 @@ class Place:
         return " ".join(map(str, self.spot(x, y, z)))
 
     def fill(self, x, y, z, a, b, c, block):
-        self.rcon(f"fill {self.words(x, y, z)} {self.words(a, b, c)} {block}")
+        self.set_up(f"fill {self.words(x, y, z)} {self.words(a, b, c)} {block}")
 
     def put(self, x, y, z, block):
-        self.rcon(f"setblock {self.words(x, y, z)} {block}")
+        self.set_up(f"setblock {self.words(x, y, z)} {block}")
 
     def stands(self, x, y, z, block):
         return "passed" in self.rcon(f"execute if block {self.words(x, y, z)} {block}")
 
     def give(self, **goods):
         for name, n in goods.items():
-            self.rcon(f"give {self.bot.name} {name} {n}")
+            self.set_up(f"give {self.bot.name} {name} {n}")
         time.sleep(0.5)
 
     def has(self, item):
@@ -208,7 +221,7 @@ class Place:
         return float(m[1]) if m else math.nan
 
     def summon(self, x, z, what, data=""):
-        self.rcon(f"summon {what} {self.x + x}.5 64 {self.z + z}.5 {data}")
+        self.set_up(f"summon {what} {self.x + x}.5 64 {self.z + z}.5 {data}".rstrip())
         time.sleep(1)
 
     def alive(self, what):
@@ -373,7 +386,7 @@ def throw(p):
     if p.do(30, do="throw", what="ender_eye") != "done" or not p.bot.eyes:
         return False
     a, b = p.bot.eyes[-1]["from"], p.bot.eyes[-1]["to"]
-    off = math.degrees(math.atan2(int(m[2]) + 8 - a[2], int(m[1]) + 8 - a[0]) - math.atan2(b[2] - a[2], b[0] - a[0]))
+    off = math.degrees(math.atan2(int(m[2]) - a[2], int(m[1]) - a[0]) - math.atan2(b[2] - a[2], b[0] - a[0]))
     off = abs((off + 180) % 360 - 180)
     p.notes.append(f"{off:.1f} degrees")
     return off <= 5
@@ -420,8 +433,9 @@ def hit_not(p):
     m = re.search(r"\[I;[^\]]*\]", p.rcon(f"data get entity {p.bot.name} UUID"))
     p.summon(4, 0, "wolf", "{Owner:%s,Sitting:1b}" % m[0])
     p.summon(-4, 0, "cow", "{CustomName:'\"Berta\"',NoAI:1b}")
-    hows = [p.do(4, do="hit", id=p.id_of(what), **{"with": "iron_sword"}) for what in ("wolf", "cow")]
-    return "done" not in hows and "late" not in hows and p.alive("wolf") and p.alive("cow")
+    ids = [p.id_of(what) for what in ("wolf", "cow")]
+    hows = [p.do(4, do="hit", id=i, **{"with": "iron_sword"}) for i in ids]
+    return min(ids) > 0 and "done" not in hows and "late" not in hows and p.alive("wolf") and p.alive("cow")
 
 
 @trial(5, 3, "Lets an enderman come and kills it, under a roof")
@@ -453,6 +467,9 @@ def elsewhere(p, dim, seconds):
 def step_to(p, spot, dim):
     end, job = time.monotonic() + 45, None
     while time.monotonic() < end and not elsewhere(p, dim, 0.5):
+        if job and p.bot.work.get("job") == job and p.bot.work["how"]["is"] == "stuck":
+            p.notes.append(p.bot.work["how"]["why"])
+            return False
         job = p.bot.order({"do": "step", "to": spot}, job)
     return elsewhere(p, dim, 1)
 
@@ -466,9 +483,9 @@ def step_nether(p):
 
 @trial(5, 5, "Into the End, over the frame of the portal")
 def step_end(p):
-    p.fill(4, 64, -2, 8, 64, 2, "end_portal_frame[eye=true]")
-    p.fill(5, 64, -1, 7, 64, 1, "end_portal")
-    return step_to(p, p.spot(6, 64, 0), "minecraft:the_end")
+    p.fill(4, 63, -2, 8, 63, 2, "end_portal_frame[eye=true]")  # level with the ground, as the side with the stairs is in a stronghold
+    p.fill(5, 63, -1, 7, 63, 1, "end_portal")
+    return step_to(p, p.spot(6, 63, 0), "minecraft:the_end")
 
 
 @trial(5, 5, "Closes itself in, 3 deep, with a tunnel to one side")
@@ -536,7 +553,8 @@ def near(p):
     p.put(9, 64, 9, "end_portal_frame[eye=true]")
     time.sleep(1.5)
     said = p.bot.look(at="near", far=24, blocks=["gold_block", "end_portal_frame[eye=false]"])
-    blocks = said.get("blocks", {})
+    # all loaded chunks, so also what is left of the place before this one
+    blocks = {name: [b for b in places if abs(b[0] - p.x) <= 20] for name, places in said.get("blocks", {}).items()}
     p.notes.append(json.dumps(blocks))
     return sum(m["what"] == "cow" for m in said.get("alive", [])) == 3 and [(m["what"], m["n"]) for m in said.get("lies", [])] == [("diamond", 3)] \
         and blocks.get("gold_block") == [p.spot(7, 64, 7)] and blocks.get("end_portal_frame[eye=false]") == [p.spot(9, 64, 7)]
@@ -548,7 +566,7 @@ def search(p):
     p.bot.gaps.clear()
     empty = 0
     for _ in range(15):
-        empty += not p.bot.look(at="near", far=24, blocks=kinds, chunks=True, most=256)
+        empty += "blocks" not in p.bot.look(at="near", far=24, blocks=kinds, chunks=True, most=256)
         time.sleep(4)
     p.notes.append(f"longest {max(p.bot.gaps) * 1000:.0f} ms, {empty} without an answer")
     return max(p.bot.gaps) < 0.25 and not empty
@@ -557,8 +575,12 @@ def search(p):
 # ---- when the line breaks
 
 def cut(p, act, after):
-    p.bot.order(act)
+    job = p.bot.order(act)
     time.sleep(after)
+    if p.bot.work.get("job") != job:
+        p.notes.append("never began")
+        return False
+    p.notes.append(p.bot.work["how"]["is"])
     p.bot.cut()
     time.sleep(6)
     return p.bot.until(lambda: p.bot.link and p.bot.state, 20)
@@ -579,7 +601,10 @@ def cut_craft(p):
 def cut_eat(p):
     hungry(p)
     p.give(bread=5)
-    return cut(p, {"do": "eat", "what": "bread"}, 0.8) and p.has("bread") >= 4
+    ok = cut(p, {"do": "eat", "what": "bread"}, 0.8)
+    left = p.has("bread")
+    time.sleep(4)  # nobody holds the key down any more
+    return ok and left >= 4 and p.has("bread") == left
 
 
 def main():
@@ -588,7 +613,7 @@ def main():
     a.add_argument("--rcon", default="127.0.0.1:25575")
     a.add_argument("--listen", type=int, default=4747)
     a.add_argument("--only", default="")
-    a.add_argument("--out", default="skills.json")
+    a.add_argument("--out", default=time.strftime("skills-%m%d-%H%M.json"))
     a = a.parse_args()
     only = [n for n in a.only.split(",") if n]
     unknown = set(only) - {t[0] for t in TRIALS}
@@ -604,11 +629,14 @@ def main():
     for c in ("difficulty easy", "gamerule doMobSpawning false", "gamerule doImmediateRespawn false", "gamerule keepInventory false", "gamerule doDaylightCycle true",
               "gamerule doWeatherCycle false", "gamerule sendCommandFeedback true"):
         rcon(c)
+    if not a.only or "throw" in only:
+        if "The nearest" not in rcon("execute in minecraft:overworld run locate structure minecraft:stronghold"):
+            sys.exit("this world has no stronghold, see SIXTH-TEST.md")
     number, rows, all_ok = 0, [], True
     for name, times, need, what, play in TRIALS:
         if only and name not in only:
             continue
-        good, notes = 0, []
+        good, notes, void = 0, [], 0
         for _ in range(times):
             number += 1
             p = Place(rcon, bot, number)
@@ -619,14 +647,15 @@ def main():
                 ok = False
                 p.notes.append(f"{type(e).__name__} {e}")
             good += ok
+            void += p.void is not None
             notes.append({"ok": ok, "seconds": round(time.monotonic() - began, 1), "notes": p.notes, "x": p.x})
             if not ok:
                 print(f"    {name} at x {p.x}: {', '.join(map(str, p.notes))}")
             bot.halt()
         passed = good >= need
         all_ok &= passed
-        rows.append({"trial": name, "what": what, "good": good, "of": times, "need": need, "passed": passed, "each": notes})
-        print(f"{'pass' if passed else 'FAIL'}  {name:<12} {good} of {times}, {need} needed. {what}", flush=True)
+        rows.append({"trial": name, "what": what, "good": good, "of": times, "need": need, "void": void, "passed": passed, "each": notes})
+        print(f"{'pass' if passed else 'FAIL'}  {name:<12} {good} of {times}, {need} needed. {what}{f'. VOID: {void} were not set up right' if void else ''}", flush=True)
         with open(a.out, "w") as f:
             json.dump({"build": bot.can, "refused": bot.refused, "trials": rows}, f, indent=1)
     print(f"{sum(r['passed'] for r in rows)} of {len(rows)} passed")
