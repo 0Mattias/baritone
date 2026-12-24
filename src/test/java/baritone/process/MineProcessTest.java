@@ -28,6 +28,7 @@ import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.IPlayerController;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.BlockStateInterface;
@@ -44,6 +45,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
@@ -60,6 +62,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -178,6 +181,12 @@ public class MineProcessTest {
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
 
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(MineProcessTest.class.getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            if (method.getName().equals("getGameType")) {
+                return GameType.SURVIVAL;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
                 case "minecraft":
@@ -186,6 +195,8 @@ public class MineProcessTest {
                     return player;
                 case "world":
                     return world;
+                case "playerController":
+                    return controller;
                 case "worldData": // there is no cache either
                     return null;
                 case "playerFeet":
