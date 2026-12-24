@@ -37,6 +37,7 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.movements.MovementFall;
 import baritone.process.elytra.*;
 import baritone.utils.BaritoneProcessHelper;
@@ -863,6 +864,25 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
+     * Whether there is something right beside the block we're landing on that would hurt. We don't always come down in
+     * the middle of it, and fire a block away is close enough to touch then. Grass or a low wall there is no harm
+     */
+    private boolean isBesideDanger(BlockPos ground) {
+        BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
+        for (int y = 1; y < LANDING_CIRCLE_MIN_HEIGHT; y++) {
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    mut.set(ground.getX() + x, ground.getY() + y, ground.getZ() + z);
+                    if (MovementHelper.avoidWalkingInto(ctx.world().getBlockState(mut))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether there is room to circle down the landing column from the air bubble at its top to the ground, as wide
      * as the bubble all the way down, but for the last {@link #LANDING_CIRCLE_MIN_HEIGHT} blocks.
      *
@@ -870,6 +890,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * @param top    The center of the air bubble at the top of the column
      */
     private boolean hasRoomToCircleDown(BlockPos ground, BlockPos top) {
+        if (this.isBesideDanger(ground)) {
+            return false;
+        }
         final int radius = LANDING_CIRCLE_RADIUS;
         final int maxY = top.getY() - radius - 1; // hasAirBubble has checked the rest
         BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
