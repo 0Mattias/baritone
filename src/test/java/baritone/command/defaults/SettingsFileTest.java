@@ -148,8 +148,6 @@ public class SettingsFileTest {
 
     @Test
     public void onlyTrueAndFalseAreTrueAndFalse() throws Exception {
-        gameStartsWith(StandardCharsets.UTF_8, "allowBreak flase");
-        assertTrue("a typo doesn't turn it off", settings.allowBreak.value);
         for (String typo : new String[]{"treu", "yes", "0"}) {
             try {
                 set("allowBreak", typo);
@@ -167,6 +165,60 @@ public class SettingsFileTest {
         assertFalse(settings.allowBreak.value);
         assertFalse(settings.allowPlace.value);
         assertFalse(settings.allowSprint.value);
+    }
+
+    @Test
+    public void aNoteBehindTrueOrFalseDoesNotMatter() throws Exception {
+        for (String off : new String[]{"false # not in my base", "false // not in my base", "false#true", "FALSE;", "\"false\"", "= false", "n", "disabled", "off."}) {
+            gameStartsWith(StandardCharsets.UTF_8, "allowBreak " + off);
+            assertFalse(off, settings.allowBreak.value);
+            settings.allowBreak.reset();
+        }
+        for (String on : new String[]{"true # for the maze", "true;", "'true'", "= true // not false"}) {
+            gameStartsWith(StandardCharsets.UTF_8, "allowParkour " + on);
+            assertTrue(on, settings.allowParkour.value);
+            settings.allowParkour.reset();
+        }
+        assertEquals("nothing to complain about", new ArrayList<>(), chat);
+    }
+
+    @Test
+    public void whatIsNotAYesIsOff() throws Exception {
+        // only what differs from the default is saved. so whoever writes a line for one that is on wants it off
+        List<Settings.Setting<?>> switches = settings.allSettings.stream().filter(s -> s.getValueClass() == Boolean.class && !s.isJavaOnly()).collect(Collectors.toList());
+        for (String no : new String[]{"flase", "never", "turned off", "false, or is it", "?"}) {
+            gameStartsWith(StandardCharsets.UTF_8, switches.stream().map(s -> s.getName() + " " + no).toArray(String[]::new));
+            for (Settings.Setting<?> setting : switches) {
+                assertEquals(setting.getName() + " " + no, false, setting.value);
+            }
+            SettingsUtil.modifiedSettings(settings).forEach(Settings.Setting::reset);
+        }
+        // and nothing gets turned on by anything but true
+        for (String yes : new String[]{"yes", "on", "1", "treu", "true or false"}) {
+            gameStartsWith(StandardCharsets.UTF_8, switches.stream().map(s -> s.getName() + " " + yes).toArray(String[]::new));
+            assertEquals(yes, new ArrayList<>(), SettingsUtil.modifiedSettings(settings));
+        }
+    }
+
+    @Test
+    public void whatItWasTakenForIsSaidAndTheLineIsKept() throws Exception {
+        gameStartsWith(StandardCharsets.UTF_8, "allowBreak flase", "allowPlace yes");
+        assertEquals(2, chat.size());
+        assertTrue(chat.get(0), chat.get(0).contains("allowBreak flase") && chat.get(0).endsWith("allowBreak is off"));
+        assertTrue(chat.get(1), chat.get(1).contains("allowPlace yes") && chat.get(1).endsWith("allowPlace is on"));
+        set("allowParkour", "true");
+        assertEquals(lines("allowbreak flase", "allowplace yes", "allowparkour true"), saved());
+        assertFalse(settings.allowBreak.value);
+        // a program that changes it doesn't go through #set
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = false;
+        set("save");
+        assertEquals(lines("allowplace false", "allowparkour true"), saved());
+        gameStartsWith(StandardCharsets.UTF_8, "allowBreak flase");
+        assertFalse(settings.allowBreak.value);
+        set("reset", "allowBreak");
+        assertTrue(settings.allowBreak.value);
+        assertEquals(lines("allowplace false", "allowparkour true"), saved());
     }
 
     @Test
