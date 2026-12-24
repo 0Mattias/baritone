@@ -254,14 +254,14 @@ def a7(lab, exe, a, _):
         for n in names: s(f"item replace entity {n} armor.chest with elytra[damage=332]")
         marks = [int(g.do("mark up").split()[1]) for g in gs]
         d.order(names, {"do": "travel", "to": [0, G + 180, 0], "land": False})
-        # the controller sends a bot down when its elytra is nearly gone: at 20 points it says so itself
+        # the controller sends a bot down with less than 60 points on its elytra, and from high up earlier (planner, Rules::wing_at)
         t, down = time.monotonic(), set()
         while time.monotonic() - t < 240 and len(down) < 4:
             for g in gs:
                 st = g.state()
                 if lab.real:  # it does that by itself
                     if st and "g" in st["flags"] and time.monotonic() - t > 40: down.add(g.name)
-                elif g.name not in down and st and st["wing"] <= 20 and "f" in st["flags"]: down.add(g.name); d.order([g.name], {"do": "land"}); lab.trace(f"{g.name} down at wing {st['wing']}, y {st['pos'][1]:.0f}")
+                elif g.name not in down and st and st["wing"] < max(60, 10 + (st["pos"][1] - 64) / 4) and "f" in st["flags"]: down.add(g.name); d.order([g.name], {"do": "land"}); lab.trace(f"{g.name} down at wing {st['wing']}, y {st['pos'][1]:.0f}")
             time.sleep(0.1)
         time.sleep(45); d.close()
         for g, m in zip(gs, marks):
