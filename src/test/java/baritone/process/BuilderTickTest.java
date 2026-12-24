@@ -589,6 +589,59 @@ public class BuilderTickTest {
         }
     }
 
+    // whether the way may go through that one, which is part of the cube and as it should be
+    private boolean mayBreak(PathingCommand command, int x, int y, int z) {
+        return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).breakCostMultiplierAt(x, y, z, Blocks.STONE.defaultBlockState()) < ActionCosts.COST_INF;
+    }
+
+    // it was right, then we got through there, and then we've placed it again
+    private PathingCommand getThroughAndClose(int x, int y, int z) {
+        put(x, y, z, Blocks.AIR);
+        builder.onTick(false, true);
+        put(x, y, z, Blocks.STONE);
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * When the way to the last block goes through one next to it, it would place the one, break the other, place that,
+     * break the first and so on for ever
+     */
+    @Test
+    public void doesNotBreakAndPlaceTheSameBlockForEver() {
+        put(0, 71, 1, Blocks.AIR); // never gets there
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(SIZE + 1, 64, 1);
+        assertTrue(mayBreak(start(), SIZE - 1, 64, 1));
+        PathingCommand command = null;
+        for (int i = 0; i < 4; i++) {
+            command = getThroughAndClose(SIZE - 1, 64, 1);
+            assertTrue("only that one", mayBreak(command, SIZE - 1, 64, 2));
+            assertEquals("after " + (i + 1), i < 3, mayBreak(command, SIZE - 1, 64, 1));
+        }
+        builder.resume();
+        assertTrue("tries again when told to", mayBreak(builder.onTick(false, true), SIZE - 1, 64, 1));
+    }
+
+    /**
+     * What it has broken on its way down it closes from below, instead of climbing up there once more
+     */
+    @Test
+    public void closesAboveItselfWhatItHasBroken() {
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(SIZE, 64, 1);
+        assertNotNull("goes up for what was never there", start().goal);
+        put(SIZE - 1, 67, 1, Blocks.STONE);
+        builder.onTick(false, true);
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        PathingCommand command = builder.onTick(false, true);
+        for (int i = 0; i < 8 && command.goal != null; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertEquals("places it from here", null, command.goal);
+        assertFalse(builder.isPaused());
+    }
+
     @Test
     public void replaceKeepsTheRest() {
         assertKeepsTheRest();

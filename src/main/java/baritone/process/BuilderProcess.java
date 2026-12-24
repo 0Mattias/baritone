@@ -165,6 +165,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_TICKS_PRETENDING = 60;
 
     private HashSet<BetterBlockPos> incorrectPositions;
+    private final Map<BetterBlockPos, Integer> undone = new HashMap<>(); // how often it was right already, and then wrong again as we had to get through there
+    private volatile LongOpenHashSet undoneTooOften = new LongOpenHashSet(); // replaced and never changed, searches read it
+    private static final int UNDONE_TOO_OFTEN = 4;
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
     private String name;
     private ISchematic realSchematic;
@@ -351,6 +354,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.leftHoles = false;
         this.forgetWater();
         this.observedCompleted = new LongOpenHashSet();
+        this.undone.clear();
+        this.undoneTooOften = new LongOpenHashSet();
         this.incorrectPositions = null;
     }
 
@@ -360,6 +365,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     public void resume() {
         attempts.clear();
+        undone.clear();
+        undoneTooOften = new LongOpenHashSet();
         mayPretend = true;
         paused = false;
     }
@@ -685,18 +692,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Optional<Placement> searchForPlacables(BuilderCalculationContext bcc, List<BlockState> desirableOnHotbar) {
         BetterBlockPos center = ctx.playerFeet();
         for (int dx = -5; dx <= 5; dx++) {
-            for (int dy = -5; dy <= 2; dy++) {
+            for (int dy = -5; dy <= 5; dy++) {
                 for (int dz = -5; dz <= 5; dz++) {
                     int x = center.x + dx;
                     int y = center.y + dy;
                     int z = center.z + dz;
+                    // up there we'd only wall ourselves in. but what we've broken on the way down we close from below, or we'd
+                    // climb up there once more, and have to get down through it again
+                    boolean wasRight = dy > 0 && undone.containsKey(new BetterBlockPos(x, y, z));
+                    if (dy > 2 && !wasRight) {
+                        continue;
+                    }
                     BlockState desired = bcc.getSchematic(x, y, z, bcc.bsi.get0(x, y, z));
                     if (desired == null) {
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired) && !bcc.isPossiblyProtected(x, y, z)) {
-                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(desired)) {
+                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(desired) && !wasRight) {
                             continue; // see GoalBeside for those
                         }
                         desirableOnHotbar.add(desired);
@@ -1303,7 +1316,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             } else {
                                 incorrectPositions.add(pos);
                             }
-                            observedCompleted.remove(BetterBlockPos.longHash(pos));
+                            if (observedCompleted.remove(BetterBlockPos.longHash(pos))) {
+                                if (undone.merge(pos, 1, Integer::sum) >= UNDONE_TOO_OFTEN) {
+                                    // the way to one block goes through another one, again and again. so look for one without it
+                                    LongOpenHashSet more = new LongOpenHashSet(undoneTooOften);
+                                    more.add(BetterBlockPos.longHash(pos));
+                                    undoneTooOften = more;
+                                }
+                            }
                         }
                     }
                 }
@@ -2415,7 +2435,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // is it already that block?
                 // or some of it, then the way through it would only undo what we've come for
                 if (valid(bsi.get0(x, y, z), sch, false) || isPartOf(bsi.get0(x, y, z), sch)) {
-                    if (!mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) {
+                    if (!mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current)) || undoneTooOften.contains(BetterBlockPos.longHash(x, y, z))) {
                         return COST_INF;
                     }
                     return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
