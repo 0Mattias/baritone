@@ -105,7 +105,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int AFLOAT_TICKS = 40; // longer than it takes to brush over the water
     private static final int AUTO_JUMP_AIR_TICKS = 200; // of 300, enough to get up again from as deep as it sinks meanwhile
     private static final int AFLOAT_AIR_TICKS = 250; // sooner, there's nothing on the bottom to go for
-    private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
+    private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(10); // a fifth of a tick
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private final RefusedLandingSpots badLandingSpots = new RefusedLandingSpots();
     private LandingSearchState landingSearchState;
