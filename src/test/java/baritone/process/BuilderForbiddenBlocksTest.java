@@ -20,6 +20,7 @@ package baritone.process;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
+import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerController;
@@ -300,6 +301,24 @@ public class BuilderForbiddenBlocksTest {
         assertBreaks(clear(world));
     }
 
+    // what it costs to put something at x 0, the first of the row
+    private double costOfPlacing(BuilderCalculationContext bcc, boolean hasThrowaway) {
+        TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", hasThrowaway);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Collections.singletonList(Blocks.OAK_PLANKS.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 40D);
+        return bcc.costOfPlacingAt(0, 64, 0, Blocks.AIR.defaultBlockState());
+    }
+
+    @Test
+    public void doesNotPlanToPillarWithNothingToPlace() {
+        World world = new World(row(Blocks.AIR));
+        assertEquals("up to the ceiling of what we clear", ActionCosts.COST_INF, costOfPlacing(clear(world), false), 0);
+        assertEquals(40, costOfPlacing(clear(world), true), 0);
+        assertEquals("a block of the build itself", 0, costOfPlacing(start(world, row(Blocks.OAK_PLANKS)), false), 0);
+        assertEquals("one that we lack", ActionCosts.COST_INF, costOfPlacing(start(world, row(Blocks.GLASS)), false), 0);
+    }
+
     @Test
     public void whatWasAllowedIsNotAnyLonger() throws Exception {
         BuilderCalculationContext bcc = clear(new World(row(Blocks.DIRT)));
@@ -414,6 +433,29 @@ public class BuilderForbiddenBlocksTest {
         toDo().clear();
         assertTrue("then the rest", isLeft(bcc));
         assertEquals(LENGTH - dug, toDo().size());
+    }
+
+    @Test
+    public void aHoleForAnotherBlockDoesNotKeepUsFromTheRest() throws Exception {
+        World world = new World(row(Blocks.STONE), row(Blocks.AIR));
+        Block[] torch = row(Blocks.AIR);
+        torch[LENGTH - 1] = Blocks.WALL_TORCH; // there is no item that is one
+        BuilderCalculationContext bcc = start(world, row(Blocks.COBBLESTONE), torch);
+        assertBreaks(bcc);
+        // dug out and filled up again with what we got from it, to the last one
+        int done = 20;
+        Arrays.fill(world.rows[0], 0, done, Blocks.COBBLESTONE);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertBreaks(bcc);
+        for (BetterBlockPos pos : toDo()) {
+            assertEquals("the torch isn't something to do", 64, pos.y);
+            assertTrue("at " + pos.x, pos.x >= done);
+        }
+        assertEquals("only the torch is missing", Collections.singletonMap(Blocks.WALL_TORCH.defaultBlockState(), 1), told("missing"));
+        // but with a hole that needs the same, we'd only be digging more of them
+        world.rows[0][LENGTH - 1] = Blocks.AIR;
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
     }
 
     @Test

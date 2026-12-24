@@ -110,6 +110,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyDirtBlock.SNOWY
             );
 
+    private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
+
     private HashSet<BetterBlockPos> incorrectPositions;
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
     private String name;
@@ -118,6 +120,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Vec3i origin;
     private ResourceKey<Level> dimension; // the one that origin is in, from the first tick on
     private int ticks;
+    private int waitedToPlace; // ticks since the last time we could, with something to place from here
     private boolean paused;
     private int layer;
     private int numRepeats;
@@ -206,6 +209,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
 
+        this.waitedToPlace = 0;
         this.numRepeats = 0;
         this.mayBreakKept = false;
         this.noWayAround = 0;
@@ -504,11 +508,37 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (!meme.canPlace()) {
                 continue;
             }
-            if (valid(wouldBePlaced, desired, true)) {
+            // of a block that may face any way, desired is only how it would face from where we look right now
+            // not into the block we click on, like the second half of a slab, that isn't the place we're asked about
+            if (valid(wouldBePlaced, desired, true)
+                    || !meme.replacingClickedOnBlock() && isAlsoRight(wouldBePlaced, desired, meme.getClickedPos())) {
                 return OptionalInt.of(i);
             }
         }
         return OptionalInt.empty();
+    }
+
+    /**
+     * Whether we can click now, or first have to finish turning. Already looking at the right side isn't enough, from
+     * there it may still become the other half of a slab, or face another way
+     */
+    boolean mayClick(Placement placement, BlockState desired) {
+        if (!ctx.player().isShiftKeyDown()) {
+            return false; // we've only just asked for it. a chest or a crafting table would open
+        }
+        if (ctx.playerRotations().isReallyCloseTo(placement.rot)) {
+            return true;
+        }
+        return ctx.isLookingAt(placement.placeAgainst) && ((BlockHitResult) ctx.objectMouseOver()).getDirection().equals(placement.side)
+                && hasAnyItemThatWouldPlace(desired, ctx.objectMouseOver(), ctx.playerRotations()).equals(OptionalInt.of(placement.hotbarSelection));
+    }
+
+    /**
+     * Whether the schematic would leave a block as it is once it's there, though it asked for another state of it
+     */
+    private boolean isAlsoRight(BlockState placed, BlockState desired, BlockPos pos) {
+        return placed.getBlock() == desired.getBlock()
+                && valid(placed, schematic.desiredState(pos.getX() - origin.getX(), pos.getY() - origin.getY(), pos.getZ() - origin.getZ(), placed, approxPlaceable), true);
     }
 
     private static Vec3[] aabbSideMultipliers(Direction side) {
@@ -676,7 +706,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             baritone.getLookBehavior().updateTarget(rot, true);
             ctx.player().getInventory().selected = toPlace.get().hotbarSelection;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
-            if ((ctx.isLookingAt(toPlace.get().placeAgainst) && ((BlockHitResult) ctx.objectMouseOver()).getDirection().equals(toPlace.get().side)) || ctx.playerRotations().isReallyCloseTo(rot)) {
+            waitedToPlace = 0;
+            if (mayClick(toPlace.get(), desirableOnHotbar.get(desirableOnHotbar.size() - 1))) { // the search ended with that one
                 baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
@@ -718,6 +749,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return onTick(calcFailed, isSafeToCancel, recursions + 1);
             }
             goal = assemble(bcc, approxPlaceable); // we're far away, so assume that we have our whole inventory to recalculate placeable properly
+            if (goal == null && toPlace.isPresent() && waitedToPlace++ < MAX_WAIT_TO_PLACE) {
+                // that's one that depends on how it's placed, so it wasn't taken for one we have. we've found a way right
+                // from here though, there's only the time after a break to wait for, or to land
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             if (goal == null) {
                 if (!onlyHopeless) {
                     fullRecalc(bcc); // before giving up, see if there's more to do than what's on the list
@@ -732,6 +768,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return onTick(calcFailed, isSafeToCancel, recursions + 1);
                 }
                 logDirect("Unable to do it. Pausing. resume to resume, cancel to cancel");
+                waitedToPlace = 0;
                 paused = true;
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
@@ -885,11 +922,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         leftHoles = !missing.isEmpty();
-        if (hadLeftHoles && leftHoles) {
-            onlyAHole.values().forEach(desired -> missing.merge(desired, 1, Integer::sum));
-        } else {
-            incorrectPositions.addAll(onlyAHole.keySet()); // what we get from it may be what we need
-        }
+        // a hole that needs another block, like a wall torch nobody can place, says nothing about these
+        Set<Block> holes = missing.keySet().stream().map(BlockState::getBlock).collect(Collectors.toSet());
+        onlyAHole.forEach((pos, desired) -> {
+            if (hadLeftHoles && holes.contains(desired.getBlock())) {
+                missing.merge(desired, 1, Integer::sum);
+            } else {
+                incorrectPositions.add(pos); // what we get from it may be what we need
+            }
+        });
     }
 
     private Goal assemble(BuilderCalculationContext bcc, List<BlockState> approxPlaceable) {
@@ -1377,7 +1418,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (sch.getBlock() instanceof AirBlock) {
                     // we want this to be air, but they're asking if they can place here
                     // this won't be a schematic block, this will be a throwaway
-                    return placeIncorrectCost; // we're going to have to break it eventually
+                    return hasThrowaway ? placeIncorrectCost : COST_INF; // we're going to have to break it eventually
                 }
                 if (placeable.contains(sch)) {
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
