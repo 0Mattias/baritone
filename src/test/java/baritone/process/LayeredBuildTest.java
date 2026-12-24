@@ -30,6 +30,7 @@ import baritone.behavior.Behavior;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.accessor.ILoadedChunks;
 import baritone.utils.schematic.StaticSchematic;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -122,8 +123,18 @@ public class LayeredBuildTest {
         }
 
         @Override
-        public ClientChunkCache createThreadSafeCopy() {
-            return this;
+        public ILoadedChunks createThreadSafeCopy() {
+            return new ILoadedChunks() {
+                @Override
+                public LevelChunk getChunk(int x, int z) {
+                    return TestChunks.this.getChunk(x, z, ChunkStatus.FULL, false);
+                }
+
+                @Override
+                public boolean hasChunk(int x, int z) {
+                    return TestChunks.this.hasChunk(x, z);
+                }
+            };
         }
 
         @Override

@@ -27,6 +27,7 @@ import baritone.api.command.helpers.TabCompleteHelper;
 import baritone.api.command.manager.ICommandManager;
 import baritone.api.event.events.ChatEvent;
 import baritone.api.event.events.TabCompleteEvent;
+import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.Helper;
 import baritone.api.utils.SettingsUtil;
 import baritone.behavior.Behavior;
@@ -50,6 +51,7 @@ import static baritone.api.command.IBaritoneChatControl.FORCE_COMMAND_PREFIX;
 public class ExampleBaritoneControl extends Behavior implements Helper {
 
     private static final Settings settings = BaritoneAPI.getSettings();
+    private static boolean lootTablesAsked;
     private final ICommandManager manager;
 
     public ExampleBaritoneControl(Baritone baritone) {
@@ -154,6 +156,11 @@ public class ExampleBaritoneControl extends Behavior implements Helper {
         String commandPrefix = settings.prefix.value;
         if (!prefix.startsWith(commandPrefix)) {
             return;
+        }
+        if (!lootTablesAsked) {
+            // somebody is typing a command. if that's going to be #mine, the game would stand still for these
+            lootTablesAsked = true;
+            Baritone.getExecutor().execute(BlockOptionalMeta::loadLootTables);
         }
         String msg = prefix.substring(commandPrefix.length());
         List<ICommandArgument> args = CommandArguments.from(msg, true);

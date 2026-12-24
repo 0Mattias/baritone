@@ -31,6 +31,7 @@ import baritone.api.utils.Rotation;
 import baritone.behavior.Behavior;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.accessor.ILoadedChunks;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -480,8 +481,8 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
-        public ClientChunkCache createThreadSafeCopy() {
-            return this;
+        public ILoadedChunks createThreadSafeCopy() {
+            return (x, z) -> getChunk(x, z, ChunkStatus.FULL, false);
         }
 
         @Override
