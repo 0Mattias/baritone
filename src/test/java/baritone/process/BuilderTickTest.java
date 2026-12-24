@@ -73,6 +73,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.entity.TransientEntitySectionManager;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
@@ -217,6 +218,9 @@ public class BuilderTickTest {
         chunks.chunk = chunk;
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
         TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
+        // nobody stands in the way of a block
+        TestBaritone.set(ClientLevel.class, world, "entityStorage", new TransientEntitySectionManager<>(Entity.class, null));
+        TestBaritone.set(ClientLevel.class, world, "dragonParts", new ArrayList<>());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));

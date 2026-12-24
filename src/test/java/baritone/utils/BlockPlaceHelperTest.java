@@ -54,13 +54,26 @@ public class BlockPlaceHelperTest {
     private Rotation usedAt;
     private Rotation placedAt;
 
+    /**
+     * Never made with this constructor
+     */
+    private static final class Hands extends LocalPlayer {
+
+        private Hands() {
+            super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public void swing(InteractionHand hand) {} // there is no server to tell
+    }
+
     @Before
     public void setUp() throws Exception {
         TestSettings.get();
         // there is no world for a player to be in. this one only needs hands
         Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
         theUnsafe.setAccessible(true);
-        player = (LocalPlayer) ((Unsafe) theUnsafe.get(null)).allocateInstance(LocalPlayer.class);
+        player = (LocalPlayer) ((Unsafe) theUnsafe.get(null)).allocateInstance(Hands.class);
         Field inventory = Player.class.getDeclaredField("inventory");
         inventory.setAccessible(true);
         inventory.set(player, new Inventory(player));
