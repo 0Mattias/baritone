@@ -467,7 +467,7 @@ impl Show {
             }
         };
         // It needs an order before it can drop that and land, like the bots.
-        let act = if act == Act::Land && astray(&s) && now % 10 < 5 { Act::Fly { at: s.p, vel: [0.; 3], from: now } } else { act };
+        let act = if act == Act::Land && astray(&s) && self.runner.n < 3 { Act::Fly { at: s.p, vel: [0.; 3], from: now } } else { act };
         if act == Act::Land && self.runner.n > 0 && now % 20 != 0 { return; }
         self.runner.n += 1;
         self.send(Order { bot: self.set.runner.clone(), n: self.runner.n, t: now, until: now + 40, job: "run".into(), act });

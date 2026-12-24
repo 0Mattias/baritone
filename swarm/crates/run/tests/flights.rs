@@ -533,6 +533,14 @@ fn whoever_comes_back_in_the_air_is_brought_down() {
 /// The same for the runner, before the first flight as well. It doesn't burn its fireworks until everybody is there.
 #[test]
 fn a_runner_that_comes_in_the_air_is_brought_down() {
+    // Whatever time it is: told to land first, it ignores that and every `land` after it.
+    for late in 1..20 {
+        let mut w = World::new(set(Start::Ring, vec![How::Net]), 11);
+        w.t += late;
+        let acts = told(&mut w, 0, &["bot1"], 100);
+        assert!(matches!(acts.first(), Some(Act::Fly { .. })), "{late}: {acts:?}");
+        assert_eq!(acts.last(), Some(&Act::Land), "{late}: {acts:?}");
+    }
     let mut w = World::new(set(Start::Ring, vec![How::Net]), 11);
     let acts = told(&mut w, 0, &["bot1"], 300);
     assert!(matches!(acts.first(), Some(Act::Fly { .. })), "{acts:?}");
