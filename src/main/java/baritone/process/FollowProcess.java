@@ -131,12 +131,14 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
 
     @Override
     public void follow(Predicate<Entity> filter) {
+        baritone.getPathingControlManager().orderGiven(this);
         this.filter = filter;
         this.into = false;
     }
 
     @Override
     public void pickup(Predicate<ItemStack> filter) {
+        baritone.getPathingControlManager().orderGiven(this);
         this.filter = e -> e instanceof ItemEntity && filter.test(((ItemEntity) e).getItem());
         this.into = true;
     }

@@ -762,6 +762,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.drops.clear();
         this.withoutTool.clear();
         if (filter != null) {
+            baritone.getPathingControlManager().orderGiven(this);
             this.dimension = ctx.world().dimension();
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }

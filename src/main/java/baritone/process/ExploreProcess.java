@@ -60,6 +60,7 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
 
     @Override
     public void explore(int centerX, int centerZ) {
+        baritone.getPathingControlManager().orderGiven(this);
         explorationOrigin = new BlockPos(centerX, 0, centerZ);
         distanceCompleted = 0;
     }

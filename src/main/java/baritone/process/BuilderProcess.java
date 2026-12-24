@@ -156,6 +156,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private void build(String name, ISchematic schematic, Vec3i origin, boolean inPlace, boolean onlySelection) {
+        baritone.getPathingControlManager().orderGiven(this);
         this.name = name;
         this.dimension = null;
         this.schematic = schematic;
