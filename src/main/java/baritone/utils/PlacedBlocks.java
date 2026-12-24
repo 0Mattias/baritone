@@ -27,8 +27,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * The client shows a block that it places right away. A server that doesn't allow it takes it back with its answer, and
  * whoever has walked onto the block by then falls. So over a drop that hurts we only step on it once the server has agreed.
  * <p>
- * That takes a ping, so not for each block: where one was accepted, the ones next to it are too. Only after one was taken
- * back do we wait for each of them for a while.
+ * That takes a ping, so not for each block: where one was accepted, the ones next to it are too. But not in the next chunk,
+ * where somebody else's land can begin: towns and factions own whole chunks. Only after one was taken back do we wait for
+ * each of them for a while, or when the answers come so quickly that it takes hardly any time.
  * <p>
  * All of this happens on the game's thread
  */
@@ -44,6 +45,12 @@ public final class PlacedBlocks {
      */
     static final int BLOCKS_IN_DOUBT = 32;
 
+    /**
+     * When an answer was there with no more than that many ticks between, so within about 100 ms, we wait for each one over
+     * a drop that hurts. That makes a bridge take a tenth longer. At twice that it would be a third
+     */
+    static final int QUICK_ANSWER = 1;
+
     private final IPlayerContext ctx;
 
     private BetterBlockPos wanted; // where a movement is about to place one
@@ -56,8 +63,15 @@ public final class PlacedBlocks {
     private BetterBlockPos accepted; // the last one that was still there after the server's answer
     private int inDoubt;
 
+    private int ticksSinceClick;
+    private int ticksToAnswer = Integer.MAX_VALUE; // for the last one
+
     public PlacedBlocks(IPlayerContext ctx) {
         this.ctx = ctx;
+    }
+
+    public void onTick() {
+        ticksSinceClick++;
     }
 
     /**
@@ -76,6 +90,7 @@ public final class PlacedBlocks {
             click = sequence;
             answered = false;
             ticksWaited = 0;
+            ticksSinceClick = 0;
             wanted = null;
         }
     }
@@ -88,6 +103,7 @@ public final class PlacedBlocks {
             return;
         }
         answered = true;
+        ticksToAnswer = ticksSinceClick;
         if (MovementHelper.canWalkOn(ctx, placed)) {
             accepted = placed;
             inDoubt = Math.max(0, inDoubt - 1);
@@ -102,8 +118,19 @@ public final class PlacedBlocks {
      * has just taken one back, a step up on solid ground counts too: with that gone we can slip over the edge beside it
      */
     public boolean isUncertain(BetterBlockPos pos) {
-        return !answered && pos.equals(placed) && ticksWaited < LONGEST_WAIT
-                && (inDoubt > 0 || (accepted == null || accepted.distSqr(pos) > 9) && hurtsToFallPast(ctx, pos));
+        return !answered && pos.equals(placed) && ticksWaited < LONGEST_WAIT && isDoubtful(pos);
+    }
+
+    /**
+     * @param pos Where we're about to place a block
+     * @return Whether we'll have to wait there until the server has answered
+     */
+    public boolean isDoubtful(BetterBlockPos pos) {
+        return inDoubt > 0 || (!isLike(accepted, pos) || ticksToAnswer <= QUICK_ANSWER) && hurtsToFallPast(ctx, pos);
+    }
+
+    private static boolean isLike(BetterBlockPos accepted, BetterBlockPos pos) {
+        return accepted != null && accepted.distSqr(pos) <= 9 && accepted.x >> 4 == pos.x >> 4 && accepted.z >> 4 == pos.z >> 4;
     }
 
     /**

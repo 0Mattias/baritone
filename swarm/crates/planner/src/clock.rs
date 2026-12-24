@@ -62,7 +62,7 @@ impl Clocks {
             Up::State(s) => s.t += self.back(&s.bot),
             // What a player saw comes before its state, so it can be the first to say that its clock was put right again.
             Up::Saw(s) => if self.back(&s.bot) > 0 { s.t = (s.t + self.back(&s.bot)).min(now + 1); },
-            Up::Touch { bot, t, .. } | Up::Cannot { bot, t, .. } | Up::Bye { bot, t, .. } => *t += self.back(bot),
+            Up::Touch { bot, t, .. } | Up::Hurt { bot, t, .. } | Up::Cannot { bot, t, .. } | Up::Bye { bot, t, .. } => *t += self.back(bot),
             _ => {}
         }
     }
@@ -70,6 +70,6 @@ impl Clocks {
         let back = self.back(&order.bot);
         order.t -= back;
         order.until -= back;
-        if let Act::Fly { from, .. } | Act::Meet { from, .. } = &mut order.act { *from -= back; }
+        if let Act::Fly { from, .. } | Act::Sweep { from, .. } | Act::Guard { from, .. } | Act::Meet { from, .. } = &mut order.act { *from -= back; }
     }
 }

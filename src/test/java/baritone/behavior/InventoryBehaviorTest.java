@@ -179,4 +179,42 @@ public class InventoryBehaviorTest {
         assertFalse(rocketsMoved(false));
         assertEquals(Collections.emptyList(), moved);
     }
+
+    /**
+     * A server with a menu item in the hotbar puts it back after each swap
+     */
+    @Test
+    public void doesNotFightTheServerForASlot() {
+        TestSettings.get().inventoryMoveOnlyIfStationary.value = false;
+        int[] clicks = {0};
+        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        player.containerMenu = player.inventoryMenu;
+        player.getInventory().setItem(20, new ItemStack(Items.COBBLESTONE, 64));
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            if (method.getName().equals("windowClick")) {
+                clicks[0]++;
+                return null;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+        IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "player":
+                    return player;
+                case "playerController":
+                    return controller;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        InventoryBehavior inventory = new InventoryBehavior(TestBaritone.with(ctx));
+        TestBaritone.set(Behavior.class, inventory, "ctx", ctx);
+        for (int tick = 0; tick < 1000; tick++) {
+            inventory.ticksSinceLastInventoryMove++;
+            inventory.throwaway(true, stack -> stack.getItem() == Items.COBBLESTONE, true);
+        }
+        assertTrue(clicks[0] + " clicks in 1000 ticks", clicks[0] >= 4 && clicks[0] < 12);
+    }
 }

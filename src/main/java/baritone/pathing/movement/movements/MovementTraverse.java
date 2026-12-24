@@ -281,6 +281,9 @@ public class MovementTraverse extends Movement {
             if (feet.getY() != dest.getY() && ladder && MovementHelper.isClimbable(destDown.getBlock())) {
                 state.setInput(Input.JUMP, true);
             }
+            if (MovementHelper.mustJumpOnto(ctx, dest)) {
+                state.setInput(Input.JUMP, true);
+            }
             MovementHelper.moveTowards(ctx, state, positionsToBreak[0]);
             return state;
         } else {
@@ -312,6 +315,9 @@ public class MovementTraverse extends Movement {
                 case READY_TO_PLACE: {
                     if (ctx.player().isCrouching() || Baritone.settings().assumeSafeWalk.value) {
                         state.setInput(Input.CLICK_RIGHT, true);
+                        if (!Baritone.settings().assumeSafeWalk.value && placedBlocks.isDoubtful(positionToPlace)) {
+                            leanBack(state);
+                        }
                     }
                     return state;
                 }
@@ -365,6 +371,18 @@ public class MovementTraverse extends Movement {
             }
             MovementHelper.moveTowardsWithSlightRotation(ctx, state, dest);
             return state;
+        }
+    }
+
+    /**
+     * From the moment that the block is there for us, there's no edge that sneaking would hold us at. If we were still on
+     * the way out we'd be too far out to stay on the last one when the server takes this one back
+     */
+    private void leanBack(MovementState state) {
+        double fromSrc = Math.max(Math.abs(ctx.player().position().x - (src.getX() + 0.5D)), Math.abs(ctx.player().position().z - (src.getZ() + 0.5D)));
+        float back = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.getBlockPosCenter(src), ctx.playerRotations()).getYaw();
+        if (fromSrc > 0.7 && Math.abs(Rotation.normalizeYaw(ctx.playerRotations().getYaw() - back)) < 30) { // only if we look at it anyway
+            state.setInput(Input.MOVE_FORWARD, true);
         }
     }
 

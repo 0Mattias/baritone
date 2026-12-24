@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * One bot of a swarm: takes the planner's lines, says what to do on this tick, and has lines to send back. It sees the game
@@ -313,10 +314,16 @@ public final class SwarmBot {
     private final String name;
     private int sightDelay;
     private final boolean soar;
+    private final boolean moves;
+    private boolean refills = true;
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
+    /**
+     * Fetching supplies, which is a flight and then work on foot. {@link #order} is only ever the flight
+     */
+    private SwarmSupplies supplies;
     private long newest;
     private long clock = Long.MIN_VALUE;
     /**
@@ -338,6 +345,7 @@ public final class SwarmBot {
     private int walked;
     private int dry = BOB_TICKS;
     private int hanging;
+    private boolean wasOnFoot;
     private double fallen;
     private int level;
     private boolean jumped;
@@ -370,9 +378,17 @@ public final class SwarmBot {
      * @param ground for work on foot, or {@code null} for a bot that only flies
      */
     public SwarmBot(final String name, final int sightDelay, final boolean soar, final SwarmWork.Ground ground) {
+        this(name, sightDelay, soar, false, ground);
+    }
+
+    /**
+     * @param moves whether it takes the orders to sweep, to guard and to fetch supplies, and says who hurts whom
+     */
+    public SwarmBot(final String name, final int sightDelay, final boolean soar, final boolean moves, final SwarmWork.Ground ground) {
         this.name = name;
         this.sightDelay = sightDelay;
         this.soar = soar;
+        this.moves = moves;
         this.work = ground == null ? null : new SwarmWork(ground, line -> {
             line.addProperty("bot", this.name);
             line.addProperty("t", this.clock);
@@ -388,6 +404,13 @@ public final class SwarmBot {
             this.sightDelay = ticks;
             this.sights.clear();
         }
+    }
+
+    /**
+     * Whether it could use what it takes out of a chest. For a bot that only reaches its hotbar most of that would be lost
+     */
+    public void refills(final boolean refills) {
+        this.refills = refills;
     }
 
     /**
@@ -408,6 +431,14 @@ public final class SwarmBot {
         can.add("travel");
         if (this.soar) {
             can.add("soar"); // not an order. it tells the planner that this one can catch up
+        }
+        if (this.moves) {
+            can.add("sweep");
+            can.add("guard");
+            can.add("hurt"); // not an order either. it says so when it hears of that
+            if (this.work != null && this.refills) {
+                can.add("refill");
+            }
         }
         if (this.work != null) {
             this.work.connected();
@@ -452,15 +483,21 @@ public final class SwarmBot {
      * What it is doing, in a few words
      */
     public String doing() {
+        if (this.supplies != null) {
+            return this.order == null ? "taking supplies" : "on its way to the supplies";
+        }
         if (this.order == null) {
             final String working = this.work == null ? null : this.work.doing();
             return working == null ? "waiting for the planner" : working;
         }
         switch (this.order.kind) {
             case FLY:
+            case SWEEP:
                 return "getting into place";
             case MEET:
                 return "going for " + this.order.other;
+            case GUARD:
+                return "staying with " + this.order.other;
             case GLIDE:
                 return "gliding";
             case TRAVEL:
@@ -496,6 +533,16 @@ public final class SwarmBot {
                 return true;
             }
             this.newest = read.n;
+            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.moves && this.refills && this.work != null) {
+                if (this.supplies == null || !this.supplies.goesOnWith(read)) {
+                    this.work.drop();
+                    this.supplies = new SwarmSupplies(read);
+                } else {
+                    this.supplies.order = read;
+                }
+                return true;
+            }
+            this.supplies = null;
             if (task != null) {
                 if (this.order != null && this.order.kind != SwarmOrder.Kind.LAND) {
                     this.order = SwarmOrder.land(read.n); // the work waits until it's down
@@ -506,7 +553,7 @@ public final class SwarmBot {
             if (this.work != null) {
                 this.work.drop(); // whatever this order is, it ends the one before
             }
-            if (read.kind == SwarmOrder.Kind.UNKNOWN) {
+            if (read.kind == SwarmOrder.Kind.UNKNOWN || read.kind == SwarmOrder.Kind.REFILL || !this.moves && (read.kind == SwarmOrder.Kind.SWEEP || read.kind == SwarmOrder.Kind.GUARD)) {
                 this.cannot(read.n, "don't know how", now);
                 return true;
             }
@@ -532,6 +579,20 @@ public final class SwarmBot {
     }
 
     /**
+     * This client heard that one player hurt another, itself included. Only the server's word tells who attacks whom
+     */
+    public void hurt(final String other, final String by, final long now) {
+        if (!this.moves) {
+            return;
+        }
+        final JsonObject hurt = this.line("hurt");
+        hurt.addProperty("t", now);
+        hurt.addProperty("other", other);
+        hurt.addProperty("by", by);
+        this.out.add(hurt.toString());
+    }
+
+    /**
      * Its player was cut off from the server in the middle of an order, and is back. It may still be in the air, and the planner
      * can have gone down with the server. So it lands, unless it hears of something better
      */
@@ -543,7 +604,9 @@ public final class SwarmBot {
      * Drops the order without landing, because the player or another process wants the controls
      */
     public void stop(final String why, final long now) {
+        this.wasOnFoot = false;
         this.order = null;
+        this.supplies = null;
         this.trip = null;
         this.landingHeading = null;
         if (this.work != null) {
@@ -578,6 +641,7 @@ public final class SwarmBot {
             this.trip = null;
             this.tripFailed = Long.MIN_VALUE;
             this.routeLandingSince = Long.MIN_VALUE;
+            this.supplies = null;
             if (this.order != null) {
                 this.order = SwarmOrder.land(this.order.n); // until the planner has a new one
             }
@@ -603,6 +667,14 @@ public final class SwarmBot {
         final Move move = new Move();
         final boolean stopped = this.glided && !body.gliding();
         this.glided = body.gliding();
+        if (this.supplies != null) {
+            this.fetch(body, now, time);
+        }
+        final boolean onFoot = this.isWantedOnFoot();
+        if (this.order == null && this.wasOnFoot && !onFoot && this.cannotStay(body)) {
+            this.order = SwarmOrder.land(this.newest); // the work is over, and doing nothing would sink or burn it
+        }
+        this.wasOnFoot = onFoot;
         if (this.order == null) {
             this.jumped = false;
             move.done = true;
@@ -662,6 +734,7 @@ public final class SwarmBot {
             if (this.place != null) {
                 this.sights.clear();
                 this.trip = null;
+                this.supplies = null;
                 this.landingHeading = null; // what it has found to land on is in the other place
                 this.placeSaid = false;
                 if (this.order != null) {
@@ -681,6 +754,50 @@ public final class SwarmBot {
             where.addProperty("dim", place.dimension);
             where.addProperty("roof", place.roof);
             this.out.add(where.toString());
+        }
+    }
+
+    /**
+     * One tick of fetching supplies: there through the air, and the rest on foot
+     */
+    private void fetch(final Body body, final long now, final long time) {
+        if (now > this.supplies.order.until) {
+            this.supplies = null; // the planner is gone. the flight and the work end by themselves
+            return;
+        }
+        // there it holds a LAND for as long as nobody wants it on foot. that's no landing to wait for
+        final boolean floats = this.cannotStay(body);
+        final boolean landing = this.order != null && (this.order.kind == SwarmOrder.Kind.TRAVEL
+                || this.order.kind == SwarmOrder.Kind.LAND && !(floats && this.supplies.isThere(body)));
+        if (!landing && !floats && !body.gliding() && !body.onGround() && !this.work.busy() && this.supplies.isThere(body) && this.supplies.waits(time)) {
+            this.order = null; // just joined, or stepping off something. it stands in a moment
+        } else if (landing || body.gliding() || !body.onGround() && !floats && !this.work.busy() || !this.supplies.isThere(body)) {
+            if (this.work.busy()) {
+                this.work.drop();
+            }
+            if (!this.supplies.mayFly(time)) {
+                // the way there failed. down first, and then it waits a while before it tries again
+                this.order = body.gliding() || this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? SwarmOrder.land(this.supplies.order.n) : null;
+            } else if (!body.gliding() && !this.supplies.canFly(body)) {
+                this.supplies.fail("can't fly to the supplies", time);
+                this.order = this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? this.order : null;
+            } else {
+                this.supplies.begin();
+                this.order = this.supplies.order.toSupplies(); // until that says that it's down, and stands
+            }
+        } else {
+            this.order = null;
+            final SwarmTask task = this.supplies.next(body, this.work.job(), this.work.end(), time);
+            if (task != null) {
+                this.work.hear(task, this.supplies.order.until);
+            }
+        }
+        if (this.order == null && !this.isWantedOnFoot() && floats) {
+            this.order = SwarmOrder.land(this.supplies.order.n);
+        }
+        final String problem = this.supplies.news();
+        if (problem != null) {
+            this.cannot(this.supplies.order.n, problem, now);
         }
     }
 
@@ -710,6 +827,9 @@ public final class SwarmBot {
             case FAILED:
                 this.tripFailed = now;
                 this.trip.stage = "failed";
+                if (this.supplies != null) {
+                    this.supplies.noWay(now);
+                }
                 this.cannot(order.n, this.trip.problem, this.clock);
                 this.giveUp(body, move);
                 return;
@@ -808,8 +928,10 @@ public final class SwarmBot {
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
         final SwarmFix eye = sight == null ? null : this.soar ? SwarmSoar.lost(sight.fix(), now) : sight.fix();
-        final SwarmSoar.Step soaring = !this.soars(body, order) ? null
-                : SwarmSoar.steer(new SwarmSoar.Me(pos, motion, body.boosted() || now < this.nextFirework, this.ground(body), room(body)), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
+        final SwarmSoar.Step soaring = order.kind == SwarmOrder.Kind.GUARD ? SwarmGuard.steer(this.me(body, now), order, this.seen(order.other), order.foes.stream().map(this::seen).collect(Collectors.toList()), now)
+                : !this.soars(body, order) ? null
+                : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
+                : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
         final Vec3 steered = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
         move.firework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast) && (!waiting
@@ -832,14 +954,23 @@ public final class SwarmBot {
             this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
         }
 
-        if (order.kind == SwarmOrder.Kind.MEET && now >= this.nextHit) {
+        if ((order.kind == SwarmOrder.Kind.MEET || order.kind == SwarmOrder.Kind.GUARD) && now >= this.nextHit) {
             for (final Other other : body.others()) {
-                if (other.inReach && other.name.equals(order.other)) {
+                if (move.hit == null && other.inReach && (order.kind == SwarmOrder.Kind.MEET ? other.name.equals(order.other) : order.foes.contains(other.name))) {
                     move.hit = other.name;
                     this.nextHit = now + MISS_COOLDOWN_TICKS;
                 }
             }
         }
+    }
+
+    private SwarmSoar.Me me(final Body body, final long now) {
+        return new SwarmSoar.Me(body.position(), body.motion(), body.boosted() || now < this.nextFirework, this.ground(body), room(body));
+    }
+
+    private SwarmFix seen(final String other) {
+        final SwarmSight sight = this.sights.get(other);
+        return sight == null ? null : sight.fix();
     }
 
     /**
@@ -862,7 +993,7 @@ public final class SwarmBot {
     }
 
     private boolean soars(final Body body, final SwarmOrder order) {
-        return this.soar && order.kind == SwarmOrder.Kind.MEET && body.elytra() >= SOAR_ELYTRA
+        return this.soar && (order.kind == SwarmOrder.Kind.MEET || order.kind == SwarmOrder.Kind.SWEEP) && body.elytra() >= SOAR_ELYTRA
                 && body.loaded(body.position()) && body.loaded(body.position().add(body.motion().scale(SOAR_AHEAD_TICKS)));
     }
 
@@ -976,6 +1107,13 @@ public final class SwarmBot {
         return this.dry < BOB_TICKS;
     }
 
+    /**
+     * Whether it is down where it has to do something all the time, or it sinks or burns
+     */
+    private boolean cannotStay(final Body body) {
+        return !body.gliding() && (this.isAfloat() || body.onGround() && body.onMagma());
+    }
+
     private boolean isWantedOnFoot() {
         return this.work != null && this.work.wanted();
     }
@@ -993,8 +1131,8 @@ public final class SwarmBot {
         }
         this.hanging = 0;
         if (body.gliding()) {
-            // the server says when a glide is over. one that doesn't answer for some seconds may put it back to where it was in
-            // the air, and it glides on from there
+            // the server ends a glide, and one that stalls does that seconds later. until then the smallest step over an edge is a
+            // flight, and it may be put back to where it was in the air
             move.sneak = true;
             return;
         }

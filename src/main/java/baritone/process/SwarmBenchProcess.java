@@ -436,7 +436,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         final SwarmClicks clicks = new SwarmClicks(menu);
         final int place = this.place(menu, what);
         this.remaining = 1;
-        if (place >= 0 && what.test(menu.getSlot(place).getItem())) {
+        if (place >= 0 && what.test(menu.getSlot(place).getItem()) && !(this.task.fresh && isBetter(menu, what, menu.getSlot(place).getItem()))) {
             this.remaining = 0;
             return this.clean(menu, State.DONE);
         }
@@ -452,6 +452,15 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         }
         final Slot best = best(menu, what, false);
         return best == null ? State.OUT : place < 0 || this.isHopeless(1) ? State.NOTHING : this.click(menu, clicks, clicks.click(best.index, 0, ClickType.PICKUP));
+    }
+
+    /**
+     * Whether it carries one that is less worn out than this
+     */
+    private static boolean isBetter(final AbstractContainerMenu menu, final Predicate<ItemStack> what, final ItemStack worn) {
+        final Slot best = best(menu, what, false);
+        return best != null && best.getItem().getDamageValue() < worn.getDamageValue()
+                || what.test(menu.getCarried()) && menu.getCarried().getDamageValue() < worn.getDamageValue();
     }
 
     /**

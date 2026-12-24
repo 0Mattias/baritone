@@ -11,6 +11,7 @@ elytra intercept.
 | `crates/sim` | Fights against a fleeing flyer. It talks to the planner in the same text lines a real bot will use |
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
 | `crates/train` | `swarm-train`: fights against runners that flee like good players, over made-up land, and the search for a better plan |
+| `crates/moves` | `swarm-moves`: the longer jobs in simulation, each beside a simple way to do the same |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
 `cargo test` runs all tests in half a minute. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
@@ -26,6 +27,48 @@ elytra intercept.
 **With `#set swarmSoar true` in every bot's game** they climb on fireworks and dive without them (`swarm_pilot::soar`), which is faster
 than fireworks alone. When the whole crew does that, the planner skips the net and sends everybody at once, and when nobody sees the
 flyer they go on to where it should be for 17 seconds. Off unless it's set, and not flown in the game yet: [SOAR-TEST.md](SOAR-TEST.md).
+
+## Longer jobs
+
+Four more things that the planner can do. All are off unless somebody starts them, and the bots need `#set swarmMoves true`. **None of it has
+been in the real game yet.** `swarm-go` starts them with real bots, and [MOVES-TEST.md](MOVES-TEST.md) is the test.
+
+| | What it does |
+| --- | --- |
+| `Search` | Looks for somebody whom nobody sees, in a square or from where somebody was last seen. It keeps 500 guesses of where that is, and each bot flies where it rules out the most of them |
+| `Escort` | Stays with a player and hits attackers. Only those count who were named, or who hurt the player or a bot, unless the player went for them first |
+| `Pack` | Several runners at once. Bots are shared out evenly, and move over when one is caught or lost |
+| `Rules::swap` | Any job for longer than one bot's fireworks last: a full bot sets out before the other one has to go home |
+
+What `swarm-moves` says about them, on kinds of land, runners and attackers that were kept apart from those they were tuned on. The marks were set before
+any of it was built:
+
+| | Simple way | This | Mark | |
+| --- | --- | --- | --- | --- |
+| Somebody lost is seen again within a minute | 48% | **82%** | 70%, and 20 points more | met |
+| Found within 4 minutes in 3,000 by 3,000 blocks | 36%, in lanes | 41% | 10 points more | missed |
+| The player lives for 90 seconds, against one to three attackers | 47%, bots beside them (16% with none) | 67% | 85%, and at most two thirds of the hits | missed: also 80% of the hits |
+| Runners hit within 90 seconds | 70%, split evenly for good | 76% | 10 points more | missed |
+| At least four bots on duty, over 40 minutes | 29% of the time. 80% when each goes home as it runs low | **99%** | 95% of the time | met |
+
+**What that says.** An escort can't stop the first blow: seven in ten hits came from somebody who hadn't been hit yet, and most of them in one
+fast pass. Bots that stay close make the attacker pay for it and drive off the second one. Against attackers who turn on the bots it costs bots, three to
+ten in a hundred in 90 seconds.
+Moving bots over pays more the longer it goes on: after 3 minutes 84% of the runners are hit against 76%.
+Lanes are nearly as good at finding somebody as anything cleverer.
+
+**How far to trust it.** Runners, attackers and bots were all written by the same hand. Everybody has 20 health, loses 5 with every blow and doesn't heal, an attacker
+gives up after three, and landing is simplified. After the marks were set, the escort's attackers were made harder for every way alike. Over
+islands the swap showed three faults in the scene, and each time it was flown again over new land with that one mended for every way alike: bots circled down into
+lava, since the simulator has no landing code; the player flew down into the void; and bots on their way to the supplies got stuck beneath an island, which
+cost 11 of 360 and 97% in place of 99%. Real bots go there by Baritone's pathfinder. A fresh reader also found 14 faults, one of them lanes that began at the
+far end of the square, and everything was flown again over new land with those mended. Last, the stress test showed that a sweep climbed up to
+680 blocks, which won it nothing, so now it climbs 100 at most, and all of it was flown again. The numbers are from that last time. Over all four times
+the escort had 55 to 67% against 43 to 50%, and `Pack` 71 to 76% against 67 to 70%.
+
+**In trouble.** The bots' real code, with this and `swarm-go`'s own, in a made-up Minecraft where servers stall and restart and games lag, hang and crash: in 1,000
+cases of seven minutes 6 of about 3,400 bots died, and 75 cases had a fault of any kind, most of them a landing that took long. With all of it off, 1,200 cases come out exactly as they did before. How to run it is in
+`storm` of the stress test, with the job `moves`.
 
 ## Journeys
 

@@ -54,6 +54,10 @@ final class DroppedItems {
         return stoodOn.getOrDefault(id, 0) >= GIVE_UP_AFTER;
     }
 
+    void giveUp(int id) {
+        stoodOn.put(id, GIVE_UP_AFTER);
+    }
+
     /**
      * To be called in every tick, for an item that we want
      *

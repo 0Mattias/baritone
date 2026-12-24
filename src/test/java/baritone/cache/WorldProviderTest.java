@@ -24,14 +24,18 @@ import baritone.TestWorld;
 import baritone.api.Settings;
 import baritone.api.cache.IWaypoint;
 import baritone.api.cache.Waypoint;
+import baritone.api.event.events.BlockChangeEvent;
 import baritone.api.event.events.ChunkEvent;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.Pair;
 import baritone.event.GameEventHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.level.ChunkPos;
@@ -52,6 +56,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -60,6 +65,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
@@ -245,5 +251,31 @@ public class WorldProviderTest {
         for (Path file : files) {
             Files.delete(file);
         }
+    }
+
+    @Test
+    public void aChestThatIsGoneIsForgotten() throws InterruptedException {
+        BlockPos chest = new BlockPos(5, -20, 9);
+        CachedWorld cache = join().cache;
+        level = (ClientLevel) new TestWorld().world(); // with nothing in it
+        TestBaritone.set(WorldProvider.class, provider, "mcWorld", level);
+        cache.tryLoadFromDisk(0, 0);
+        cache.getRegion(0, 0).updateCachedChunk(0, 0, new CachedChunk(0, 0, 384, new BitSet(), overview(), new HashMap<>(Collections.singletonMap("chest", Collections.singletonList(chest))), 1000));
+        assertTrue(cache.remembers(chest));
+
+        new GameEventHandler(baritone).onBlockChange(new BlockChangeEvent(new ChunkPos(0, 0), Collections.singletonList(new Pair<>(chest, Blocks.AIR.defaultBlockState()))));
+
+        for (int i = 0; i < 250 && cache.remembers(chest); i++) {
+            Thread.sleep(20);
+        }
+        assertFalse(cache.remembers(chest));
+    }
+
+    @Test
+    public void aWorldOnTheLanKeepsItsFolder() {
+        String first = WorldProvider.folderFor(new ServerData("Bob - Our world: 2", "192.168.1.7:51423", ServerData.Type.LAN));
+        assertEquals(first, WorldProvider.folderFor(new ServerData("Bob - Our world: 2", "192.168.1.9:62001", ServerData.Type.LAN)));
+        assertEquals("LAN Bob - Our world_ 2", first);
+        assertEquals("example.com:25566", WorldProvider.folderFor(new ServerData("My server", "example.com:25566", ServerData.Type.OTHER)));
     }
 }

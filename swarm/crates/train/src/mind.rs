@@ -47,6 +47,8 @@ pub struct Move { pub look: Vec3, pub fire: bool, pub pearl: bool }
 pub struct Mind {
     pub kind: Kind, now: Kind, eyes: Eyes, sight: f64, g: Rng, old: OldRunner, known: Vec<i64>, glance: i64, flat: Vec<Vec3>,
     climbing: bool, until: i64, next: i64, way: Vec3, side: f64, prey: Option<usize>, pearls: i64, plan: (i64, Move), head: f64, turn: i64, wander: f64, lean: [f64; 3],
+    /// The way it goes while it knows about nobody, in radians.
+    pub base: f64,
 }
 
 fn tip(way: Vec3, deg: f64) -> Vec3 { let l = way[0].hypot(way[2]).max(1e-9); let (s, c) = deg.to_radians().sin_cos(); [way[0] / l * c, s, way[2] / l * c] }
@@ -58,7 +60,7 @@ impl Mind {
         let style = if let Kind::Old(s) = kind { s } else { Style::Rule };
         let lean = [g.unit(), g.unit(), g.unit()];
         Mind { kind, now: kind, eyes, sight, old: OldRunner::new(style, eyes, seed), known: vec![], glance: 0, flat: (0..32).map(|i| { let a = i as f64 * TAU / 32.; [a.cos(), 0., a.sin()] }).collect(),
-            climbing: false, until: 0, next: 0, way: [1., 0., 0.], side: 1., prey: None, pearls: 0, plan: (i64::MIN, Move { look: [1., 0., 0.], fire: true, pearl: false }), head: 0., turn: 0, wander, lean, g }
+            climbing: false, until: 0, next: 0, way: [1., 0., 0.], side: 1., prey: None, pearls: 0, plan: (i64::MIN, Move { look: [1., 0., 0.], fire: true, pearl: false }), head: 0., turn: 0, wander, lean, base: 0., g }
     }
 
     /// Whom it knows about, with their numbers. The same rule as `swarm_pilot::runner`.
@@ -84,7 +86,7 @@ impl Mind {
             else if near.is_empty() { None } else { Some(self.flee(t, me, &near, w)) };
         let mut m = step.unwrap_or_else(|| {
             // On its way somewhere. It strays from its route now and then, as people do.
-            if self.wander > 0. && t >= self.turn { self.head = self.g.range(-1., 1.) * self.wander.to_radians(); self.turn = t + 40 + self.g.below(60) as i64; }
+            if self.wander > 0. && t >= self.turn { self.head = self.base + self.g.range(-1., 1.) * self.wander.to_radians(); self.turn = t + 40 + self.g.below(60) as i64; }
             let up = if me.p[1] < w.top(me.p[0], me.p[2]) + 30. { 0.15 } else { 0.03 };
             Move { look: [self.head.cos(), up, self.head.sin()], fire: true, pearl: false }
         });

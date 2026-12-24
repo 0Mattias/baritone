@@ -14,6 +14,7 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 | `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has, `trip` how far it is with a `travel`: `up`, `search`, `way`, `there`, `down` or `failed` |
 | `saw` | whenever the server sends a new place of another player | `bot`, `t`, `other` the player's name, `p`, `gliding` |
 | `touch` | its hit landed | `bot`, `t`, `other` |
+| `hurt` | its game was told that somebody else hurt a player, itself included. Only a bot with `hurt` in `can` says it | `bot`, `t`, `other` who was hurt, `by` whom |
 | `where` | after `hello`, and when it changes | `bot`, `t`, `server` the address its game has for the server, or empty when it doesn't know, `dim` for instance `minecraft:the_nether`, `roof` whether there is rock overhead everywhere |
 | `route` | about once a second while Baritone's pathfinder flies it, and once with nothing in it when that is over | `bot`, `t`, `at` up to 48 places of the way ahead. For showing, nobody steers by it |
 | `cannot` | it will not follow an order | `bot`, `t`, `n` the order, `why` |
@@ -53,6 +54,9 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 | `fly` | `at`, `vel`, `from` | Be at a point that is `at` on tick `from` and moves by `vel`. With `vel` zero, wait around it |
 | `meet` | `other`, `at`, `vel`, `from`, `alone` | Cut that player off and hit it. Steer by its own sight, and by these fields only while it sees nothing. With `alone` true, turn in behind it instead of flying alongside; that is only for comparing, and may be left out |
 | `glide` | `way` | Hold this look and light no fireworks. Only a test's runner gets it, to slow down on purpose |
+| `sweep` | `at`, `vel`, `from` | Like `fly`, and on the way there up on fireworks and down without them, where that is quicker. Only for a bot with `sweep` in `can` |
+| `guard` | `other`, `off`, `at`, `vel`, `from`, `foes`, `out` | Stay `off` from that player, closely, and hit any of `foes` who is in reach. Go for the first of them, or else for the one nearest to the player, as long as they are within `out` blocks of the player. Never hit anybody else. Steer by its own sight, and by `at`, `vel` and `from` only while it doesn't see the player. Only for a bot with `guard` in `can` |
+| `refill` | `at`, `rockets`, `wing`, `dim` | Fly to the chest at `at`, land near it, and take fireworks and an elytra until it has that many fireworks and an elytra with that much durability left. Then stay there. With `dim`, only while it is in that dimension. Whatever is missing there it says with `cannot`, and it looks again after a minute. When it finds no way there it lands where it is, says so, and tries again after a minute. Only for a bot with `refill` in `can` |
 | `travel` | `to`, `land`, `dim` | Go there however far it is, by Baritone's own elytra pathfinder: take off, climb clear of what is around, look for a way, fly it, and circle there. With `land` true, or under a roof, land there instead, within 150 blocks of `to`, and be done. With `dim`, only while it is in that dimension. Only for bots with `travel` in `can` |
 | `land` | | Come down on dry ground. Over lava, water, the void or land that isn't loaded it first looks where a glide without fireworks would end: on open land, on land too narrow to circle over, or on a hillside, and where nothing hurts, such as magma or powder snow, if it can. If no glide ends well it goes to the nearest dry spot that nothing stands in the way of, with fireworks also up on a cliff or over a ridge. With nothing dry in sight it flies on, for as long as it has fireworks, and over the void too. When they are gone it comes down wherever it is. In water it swims up and stays afloat until it gets another order. On ground that hurts it goes on sneaking, because magma does nothing to whoever sneaks. Under a roof Baritone's pathfinder does the landing |
 
@@ -64,6 +68,9 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 - A bot that changes server or dimension drops its order and says `where`. Nobody seen before the change is in what it sees after it.
 - `crates/pilot` is the exact rule for `fly` and `meet`. `pilot-cases.jsonl` holds examples: `me`, `act`, `eye` (what the bot
   sees itself, or null) and `now` go in, and `look`, a direction one block long, has to come out. Walls are the bot's own business.
+- `sweep`, `guard`, `refill` and `hurt` are there with `#set swarmMoves true`, and `refill` only with `#set allowInventory true` as well: without it
+  a bot can use no fireworks but those in its hotbar. The rule for the first two is in `crates/pilot` too, and
+  `src/test/resources/swarm/moves-cases.jsonl` holds 560 examples.
 
 ```json
 {"k":"hello","v":1,"bot":"bot1","name":"Dev1","can":["fly","meet","land"]}

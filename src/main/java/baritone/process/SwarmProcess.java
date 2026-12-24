@@ -282,6 +282,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             if (this.bot == null) { // else it's in the air with an order, and stays there while the planner comes back
                 this.newBot();
             }
+            this.bot.refills(Baritone.settings().allowInventory.value);
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
         }
@@ -297,7 +298,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     private void newBot() {
-        this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value, Baritone.settings().swarmSoar.value, this.ground);
+        this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value, Baritone.settings().swarmSoar.value, Baritone.settings().swarmMoves.value, this.ground);
     }
 
     private void connect() {
@@ -405,12 +406,20 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             }
             return;
         }
-        if (event.getState() != EventState.PRE || !(event.getPacket() instanceof ClientboundDamageEventPacket) || !this.isActive()) {
+        if (event.getState() != EventState.PRE || !(event.getPacket() instanceof ClientboundDamageEventPacket) || !this.isActive() && !Baritone.settings().swarmMoves.value) {
             return;
         }
         // the server says who was hurt by whom, which is the only word on whether a hit counted
         final ClientboundDamageEventPacket packet = (ClientboundDamageEventPacket) event.getPacket();
         ctx.minecraft().execute(() -> {
+            if (this.bot != null && ctx.player() != null && ctx.world() != null && packet.sourceCauseId() != ctx.player().getId()) {
+                final Entity hurt = ctx.world().getEntity(packet.entityId());
+                final Entity by = ctx.world().getEntity(packet.sourceCauseId());
+                if (hurt instanceof Player && by instanceof Player) {
+                    this.bot.hurt(((Player) hurt).getGameProfile().getName(), ((Player) by).getGameProfile().getName(), ctx.world().getGameTime());
+                }
+                return;
+            }
             if (!this.isActive() || ctx.player() == null || packet.sourceCauseId() != ctx.player().getId()) {
                 return;
             }
