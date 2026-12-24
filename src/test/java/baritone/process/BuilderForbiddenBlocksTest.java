@@ -44,8 +44,10 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
@@ -98,6 +100,9 @@ public class BuilderForbiddenBlocksTest {
     private BetterBlockPos feet;
     private int view;
     private GameType gameType;
+    private int lowest; // rows of the schematic that are part of it for now
+    private int highest;
+    private int asked; // how often it was asked for a block
 
     @Before
     public void setUp() {
@@ -105,6 +110,8 @@ public class BuilderForbiddenBlocksTest {
         feet = new BetterBlockPos(0, 64, 1);
         view = LENGTH;
         gameType = GameType.SURVIVAL;
+        lowest = 0;
+        highest = Integer.MAX_VALUE;
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             if (method.getName().equals("getGameType")) {
                 return gameType;
@@ -130,6 +137,8 @@ public class BuilderForbiddenBlocksTest {
         settings.blocksToDisallowBreaking.reset();
         settings.buildInLayers.reset();
         settings.skipFailedLayers.reset();
+        settings.layerHeight.reset();
+        settings.layerOrder.reset();
     }
 
     private static Block[] row(Block block) {
@@ -149,7 +158,13 @@ public class BuilderForbiddenBlocksTest {
         ISchematic schematic = new ISchematic() {
             @Override
             public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                asked++;
                 return rows[y][x].defaultBlockState();
+            }
+
+            @Override
+            public boolean inSchematic(int x, int y, int z, BlockState current) {
+                return ISchematic.super.inSchematic(x, y, z, current) && y >= lowest && y <= highest;
             }
 
             @Override
@@ -223,6 +238,11 @@ public class BuilderForbiddenBlocksTest {
     @SuppressWarnings("unchecked")
     private Set<BetterBlockPos> toDo() {
         return (Set<BetterBlockPos>) TestBaritone.get(BuilderProcess.class, builder, "incorrectPositions");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<BlockState, Integer> told(String field) {
+        return (Map<BlockState, Integer>) TestBaritone.get(BuilderProcess.class, builder, field);
     }
 
     private void assertLeavesAlone(BuilderCalculationContext bcc) throws Exception {
@@ -345,5 +365,86 @@ public class BuilderForbiddenBlocksTest {
         settings.skipFailedLayers.value = true;
         assertTrue(isLeft(bcc));
         assertFalse("we're asked to", toDo().isEmpty());
+    }
+
+    @Test
+    public void grassAndSnowMakeWay() throws Exception {
+        settings.allowBreak.value = false;
+        for (Block block : new Block[]{Blocks.SHORT_GRASS, Blocks.SNOW}) {
+            BuilderCalculationContext bcc = start(new World(row(block, Blocks.STONE)), row(Blocks.OAK_PLANKS));
+            TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+            carry(Blocks.OAK_PLANKS);
+            assertBreaks(bcc);
+            for (BetterBlockPos pos : toDo()) {
+                assertTrue("the stone stays", pos.x < LENGTH - 5);
+            }
+        }
+        settings.allowBreak.value = true;
+        settings.blocksToDisallowBreaking.value = Collections.singletonList(Blocks.SHORT_GRASS);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertBreaks(start(new World(row(Blocks.SHORT_GRASS)), row(Blocks.OAK_PLANKS)));
+    }
+
+    @Test
+    public void grassStaysWhereNothingOfOursGoes() throws Exception {
+        settings.allowBreak.value = false;
+        carry(Blocks.OAK_PLANKS);
+        assertLeavesAlone(clear(new World(row(Blocks.SHORT_GRASS))));
+        carry(Blocks.COBBLESTONE);
+        assertLeavesAlone(start(new World(row(Blocks.SHORT_GRASS)), row(Blocks.OAK_PLANKS)));
+        assertEquals("it's the planks we lack", Collections.singletonMap(Blocks.OAK_PLANKS.defaultBlockState(), LENGTH), told("missing"));
+        assertEquals(Collections.emptyMap(), told("inTheWay"));
+    }
+
+    @Test
+    public void doesNotDigOutWhatItCannotReplace() throws Exception {
+        World world = new World(row(Blocks.DIRT));
+        BuilderCalculationContext bcc = start(world, row(Blocks.GLASS));
+        assertBreaks(bcc); // what we get from it may be what we need
+        int dug = toDo().size();
+        assertTrue(dug < LENGTH - 10);
+        Arrays.fill(world.rows[0], 0, dug, Blocks.AIR);
+        assertNull("nothing but holes left on the list", goal(bcc));
+        assertLeavesAlone(bcc);
+        assertTrue("" + told("missing"), told("missing").get(Blocks.GLASS.defaultBlockState()) > dug);
+        carry(Blocks.GLASS);
+        assertTrue(isLeft(bcc));
+        assertFalse("there's something to put there again", toDo().isEmpty());
+        Arrays.fill(world.rows[0], 0, dug, Blocks.GLASS);
+        toDo().clear();
+        assertTrue("then the rest", isLeft(bcc));
+        assertEquals(LENGTH - dug, toDo().size());
+    }
+
+    @Test
+    public void goesOnlyOverTheNewLayer() throws Exception {
+        settings.buildInLayers.value = true;
+        settings.skipFailedLayers.value = true;
+        settings.layerHeight.value = 2;
+        Block[][] rows = new Block[7][];
+        Block[][] air = new Block[7][];
+        Arrays.setAll(rows, y -> row(y % 3 == 0 ? Blocks.GOLD_BLOCK : Blocks.GLASS, Blocks.STONE));
+        Arrays.setAll(air, y -> row(Blocks.AIR, Blocks.BEDROCK));
+        feet = new BetterBlockPos(0, 64, 100); // not near any of it
+        for (boolean topToBottom : new boolean[]{false, true}) {
+            settings.layerOrder.value = topToBottom;
+            BuilderCalculationContext bcc = start(new World(air), rows);
+            for (int layer = 1; layer <= 4; layer++) {
+                lowest = topToBottom ? rows.length - layer * 2 : 0;
+                highest = topToBottom ? rows.length - 1 : layer * 2 - 1;
+                TestBaritone.set(BuilderProcess.class, builder, "layer", layer);
+                TestBaritone.set(BuilderProcess.class, builder, "onlyNewLayer", layer > 1);
+                asked = 0;
+                assertLeavesAlone(bcc);
+                if (layer > 1) {
+                    assertEquals((layer == 4 ? 1 : 2) * LENGTH, asked);
+                }
+                Map<BlockState, Integer> missing = new HashMap<>(told("missing"));
+                int inTheWay = told("inTheWay").get(Blocks.BEDROCK.defaultBlockState());
+                call("fullRecalc", bcc);
+                assertEquals("the same as going over all of it", told("missing"), missing);
+                assertEquals(5 * Math.min(layer * 2, rows.length), inTheWay);
+            }
+        }
     }
 }
