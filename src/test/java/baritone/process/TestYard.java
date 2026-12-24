@@ -142,6 +142,9 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
+        public void handleCreativeModeItemDrop(ItemStack stack) {}
+
+        @Override
         public boolean isCreative() {
             return false;
         }
@@ -597,6 +600,13 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Baritone.class, baritone, "swarmUseProcess", new SwarmUseProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmHitProcess", new SwarmHitProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmProcess", new SwarmProcess(baritone));
+    }
+
+    /**
+     * For a test that isn't run by whoever made this
+     */
+    void isHere() {
+        TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
     }
 
     SwarmGround ground() {

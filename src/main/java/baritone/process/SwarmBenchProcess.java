@@ -408,6 +408,9 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
             return State.OUT;
         }
         final boolean cold = !menu.isLit() && menu.getSlot(FUEL).getItem().isEmpty();
+        if (cold && SwarmClicks.count(menu, fuel) == 0) { // then nobody waits for what is in there
+            return !input.isEmpty() && clicks.clear(INPUT) == SwarmClicks.Result.CLICK ? this.click(menu, clicks, SwarmClicks.Result.CLICK) : this.clean(menu, State.OUT);
+        }
         final List<SwarmClicks.Want> wants = new ArrayList<>();
         wants.add(new SwarmClicks.Want(INPUT, from, raw));
         // one after the other. it burns whether there is anything to smelt or not, so nothing goes to waste

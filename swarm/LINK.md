@@ -138,7 +138,7 @@ goes for them too. **Baritone knows no recipe, no plan and no next step.** It do
 | --- | --- | --- |
 | `mine` | `blocks`, `n`, `of`, `off` | Dig up these blocks, wherever they are in the loaded chunks, until it carries `n` of what they drop. With `of`, until it carries `n` of that alone: gravel is not always flint. None in the boxes of `off`, and nothing else there either: with `#beds` it takes the nearest, also the one that it has just put down |
 | `craft` | `make`, `n`, `grid`, `at` | Lay out `grid`, row by row, 4 fields for its own hands or 9 for the crafting table at `at`, with `""` for an empty field, and take what comes out, until it carries `n` of `make` |
-| `smelt` | `make`, `n`, `from`, `fuel`, `at` | Put `from` and `fuel` into the furnace at `at`, wait there and take out what is done, until it carries `n` of `make`. A blast furnace or a smoker will do. If it runs out of `from` or `fuel`, or gets another order, what is in the furnace stays there |
+| `smelt` | `make`, `n`, `from`, `fuel`, `at` | Put `from` and `fuel` into the furnace at `at`, wait there and take out what is done, until it carries `n` of `make`. A blast furnace or a smoker will do. If it gets another order, what is in the furnace stays there |
 | `wear` | `what`, `on` | Put that on, in place of what is there. `on` is `head`, `chest`, `legs`, `feet` or `offhand`, and may be left out for armor and shields |
 | `drop` | `goods` | Throw these away. It picks them up again if it stays there, so send it at least 8 blocks on afterwards |
 | `eat` | `what` | Eat one. `done` as well when it isn't hungry, with nothing eaten |

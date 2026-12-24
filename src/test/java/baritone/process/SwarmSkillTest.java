@@ -40,7 +40,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EndPortalFrameBlock;
 import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.Timeout;
 
 import java.util.Arrays;
 import java.util.List;
@@ -60,10 +63,19 @@ import static org.junit.Assert.assertTrue;
  */
 public class SwarmSkillTest {
 
+    // also for what comes before and after a test, so that all of it is on one thread, which the game insists on
+    @Rule
+    public final Timeout timeout = Timeout.seconds(60);
+
     private static final int[] BENCH = {8, 64, 8};
 
     private final TestYard yard = new TestYard();
     private final SwarmGround ground = this.yard.ground();
+
+    @Before
+    public void isTheGamesThread() {
+        this.yard.isHere();
+    }
 
     @After
     public void close() {
@@ -143,7 +155,7 @@ public class SwarmSkillTest {
         assertFalse("left open", this.yard.isOpen());
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void craftsInItsHands() {
         this.bag(20, Items.OAK_PLANKS, 7);
         this.recipe(new ItemStack(Items.STICK, 4), Items.OAK_PLANKS, null, Items.OAK_PLANKS, null);
@@ -157,7 +169,7 @@ public class SwarmSkillTest {
         assertEquals(clicks, this.yard.windowClicks);
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void craftsAtATable() {
         this.yard.put(8, 64, 8, Blocks.CRAFTING_TABLE);
         this.bag(0, Items.COBBLESTONE, 2);
@@ -172,7 +184,7 @@ public class SwarmSkillTest {
         this.assertTidy();
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void saysWhatItIsShortOfAndTidiesUp() {
         this.bag(0, Items.OAK_PLANKS, 6);
         this.recipe(new ItemStack(Items.CRAFTING_TABLE), Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS, Items.OAK_PLANKS);
@@ -193,7 +205,7 @@ public class SwarmSkillTest {
     /**
      * Three of one kind and one of the other are enough for two sets, but not side by side
      */
-    @Test(timeout = 60_000)
+    @Test
     public void craftsFromTwoKindsOfWood() {
         for (final Item item : new Item[]{Items.OAK_PLANKS, Items.BIRCH_PLANKS}) { // no server has said what the tags are
             baritone.TestBaritone.set(Holder.Reference.class, item.builtInRegistryHolder(), "tags", Set.of(ItemTags.PLANKS));
@@ -218,7 +230,7 @@ public class SwarmSkillTest {
         this.assertTidy();
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void putsEverythingBackWhenItIsCalledOff() {
         this.bag(0, Items.OAK_PLANKS, 6);
         final SwarmSkillProcess process = this.begin(SwarmTask.craft("c", "crafting_table", 1, List.of("oak_planks", "oak_planks", "oak_planks", "oak_planks"), null));
@@ -233,7 +245,7 @@ public class SwarmSkillTest {
         this.assertTidy();
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void aFullBagStopsNothingButTheCrafting() {
         for (int i = 0; i < 36; i++) {
             this.bag(i, Items.DIRT, 64);
@@ -245,7 +257,7 @@ public class SwarmSkillTest {
         this.assertTidy();
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void smelts() {
         this.yard.put(8, 64, 8, Blocks.FURNACE);
         this.bag(0, Items.RAW_IRON, 9);
@@ -287,10 +299,10 @@ public class SwarmSkillTest {
         this.bag(0, Items.RAW_IRON, 4);
         this.bag(1, Items.STICK, 1);
         assertTrue("nothing to burn", this.runAt(SwarmTask.smelt("t", "iron_ingot", 9, "raw_iron", "coal", BENCH), new FurnaceMenu(5, this.yard.inventory)).out);
-        assertEquals(4, this.carries(Items.RAW_IRON) + 0);
+        assertEquals("it takes them out again", 4, this.carries(Items.RAW_IRON));
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void getsDressed() {
         this.bag(12, Items.IRON_HELMET, 1);
         this.bag(13, Items.IRON_HELMET, 1);
@@ -310,7 +322,7 @@ public class SwarmSkillTest {
         this.assertTidy();
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void throwsAwayExactlyThat() {
         this.bag(0, Items.DIRT, 64);
         this.bag(9, Items.DIRT, 10);
@@ -325,7 +337,7 @@ public class SwarmSkillTest {
         this.assertTidy();
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void eats() {
         this.bag(4, Items.BREAD, 2);
         this.yard.use = hand -> {
@@ -362,7 +374,7 @@ public class SwarmSkillTest {
         assertFalse(this.yard.me().isUsingItem());
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void putsATableDown() {
         this.bag(2, Items.CRAFTING_TABLE, 1);
         final SwarmTask task = SwarmTask.use("u", "crafting_table", new int[]{8, 63, 8}, "up");
@@ -384,7 +396,7 @@ public class SwarmSkillTest {
         assertEquals(1, this.yard.uses);
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void saysThatNothingCameOfIt() {
         this.bag(2, Items.FLINT_AND_STEEL, 1);
         this.yard.stand(8, 64, 10);
@@ -395,7 +407,7 @@ public class SwarmSkillTest {
         assertTrue("it has none", this.run(SwarmTask.use("w", "bucket", new int[]{8, 63, 8}, null)).out);
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void fillsABucket() {
         this.bag(2, Items.BUCKET, 1);
         this.yard.put(8, 63, 8, Blocks.WATER);
@@ -412,7 +424,7 @@ public class SwarmSkillTest {
         assertEquals(1, this.carries(Items.WATER_BUCKET));
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void sleepsUntilMorning() {
         this.yard.put(8, 64, 8, Blocks.WHITE_BED);
         this.yard.stand(8, 64, 10);
@@ -447,7 +459,7 @@ public class SwarmSkillTest {
         assertTrue(this.run(task).noWay);
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void stepsIntoAPortalAndIntoNothingElse() {
         final SwarmTask task = SwarmTask.at(SwarmTask.Kind.STEP, "p", new int[]{8, 63, 8});
         this.yard.stand(8, 64, 9);
@@ -468,7 +480,7 @@ public class SwarmSkillTest {
     /**
      * Nobody can stand on the frames, and all that is around the portal is frames
      */
-    @Test(timeout = 60_000)
+    @Test
     public void getsIntoThePortalOfAStronghold() {
         for (int i = 7; i <= 9; i++) {
             for (int j = 7; j <= 9; j++) {
@@ -493,7 +505,7 @@ public class SwarmSkillTest {
         assertFalse(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(baritone.api.utils.input.Input.MOVE_FORWARD));
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void digsUpNobodysBed() {
         this.yard.put(4, 64, 4, Blocks.GOLD_BLOCK);
         this.yard.put(9, 64, 9, Blocks.GOLD_BLOCK);
@@ -506,7 +518,7 @@ public class SwarmSkillTest {
         this.ground.drop();
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void hitsNothingThatItShouldNot() {
         final int cow = this.yard.cow(8.5, 64, 8.5);
         this.yard.name(cow);
@@ -518,7 +530,7 @@ public class SwarmSkillTest {
         assertNotNull(this.ground.begin(SwarmTask.mine("n", List.of("no_such_block"), 1, null, List.of())));
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void hitsUntilItIsGone() {
         final int cow = this.yard.cow(8.5, 64, 8.5);
         this.bag(3, Items.IRON_SWORD, 1);
@@ -534,7 +546,7 @@ public class SwarmSkillTest {
         assertTrue("never heard of it", this.run(SwarmTask.hit("i", 5, null, false)).noWay);
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void letsItCome() {
         final SwarmTask task = SwarmTask.hit("h", this.yard.cow(8.5, 64, 4.5), null, true);
         this.yard.stand(8, 64, 10);
@@ -547,7 +559,7 @@ public class SwarmSkillTest {
         assertTrue(this.finish(task, process).done);
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void closesItselfIn() {
         this.bag(2, Items.COBBLESTONE, 20);
         for (int x = 6; x <= 10; x++) {
@@ -579,7 +591,7 @@ public class SwarmSkillTest {
         assertEquals("but walls are", 9, this.carries(Items.COBBLESTONE));
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void saysHowItIsAndWhatIsAround() {
         this.bag(0, Items.IRON_PICKAXE, 1);
         this.yard.inventory.items.get(0).setDamageValue(50);
@@ -608,7 +620,7 @@ public class SwarmSkillTest {
         assertEquals(0, this.ground.answer().getAsJsonObject("what").getAsJsonArray("alive").size());
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void findsBlocksByTheirStateToo() {
         final BlockOptionalMetaLookup empty = SwarmSenses.blocks(List.of("end_portal_frame[eye=false]"));
         assertTrue(empty.has(Blocks.END_PORTAL_FRAME.defaultBlockState().setValue(EndPortalFrameBlock.HAS_EYE, false)));
@@ -620,7 +632,7 @@ public class SwarmSkillTest {
         assertNull(SwarmSenses.blocks(List.of("no_such_thing", "not a name", "#no_such_tag")));
     }
 
-    @Test(timeout = 60_000)
+    @Test
     public void nothingOfThisGoesOnByItself() {
         assertEquals(List.of(), Arrays.asList(this.yard.baritone.getSwarmBenchProcess(), this.yard.baritone.getSwarmUseProcess(), this.yard.baritone.getSwarmHitProcess())
                 .stream().filter(SwarmSkillProcess::isActive).collect(Collectors.toList()));
