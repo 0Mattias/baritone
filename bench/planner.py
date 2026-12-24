@@ -3,7 +3,7 @@
 import base64, collections, gzip, json, re, socket, sys, threading, time, zlib
 port, out = int(sys.argv[1]), sys.argv[2]
 RADIUS, AT_ONCE = 9, 32
-NAME = re.compile(r"[a-z0-9_./-]+(\\[[a-z0-9_]+=[a-z0-9_]+(,[a-z0-9_]+=[a-z0-9_]+)*\\])?$")
+NAME = re.compile(r"[a-z0-9_./-]+(\[[a-z0-9_]+=[a-z0-9_]+(,[a-z0-9_]+=[a-z0-9_]+)*\])?$")
 def check(m, seen):
     """What is wrong with an answer by LINK.md, or nothing. Counts blocks, and cells of air that border on something unseen."""
     low, high, names = m["low"], m["high"], m["names"]
