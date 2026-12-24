@@ -283,6 +283,8 @@ public class MovementDescend extends Movement {
             return state;
         }
 
+        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
+
         if (safeMode()) {
             double destX = (src.getX() + 0.5) * 0.17 + (dest.getX() + 0.5) * 0.83;
             double destZ = (src.getZ() + 0.5) * 0.17 + (dest.getZ() + 0.5) * 0.83;
@@ -301,8 +303,6 @@ public class MovementDescend extends Movement {
         double z = ctx.player().position().z - (src.getZ() + 0.5);
         double fromStart = Math.sqrt(x * x + z * z);
 
-        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
-
         if (!playerFeet.equals(dest) || ab > 0.25) {
             if (numTicks++ < 20 && fromStart < 1.25) {
                 MovementHelper.moveTowards(ctx, state, fakeDest);
@@ -311,6 +311,32 @@ public class MovementDescend extends Movement {
             }
         }
         return state;
+    }
+
+    @Override
+    protected boolean safeToCancel(MovementState state) {
+        // with the keys let go in the air we'd slide on and over that edge
+        return state.getStatus() != MovementStatus.RUNNING || ctx.player().onGround() || MovementHelper.isLiquid(ctx, ctx.playerFeet()) || !edgeAfterDest();
+    }
+
+    /**
+     * Whether we'd fall, or walk into something bad, if we went on in the same direction after dest. One more step down
+     * or water is fine
+     */
+    public boolean edgeAfterDest() {
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        int x = dest.x * 2 - src.x;
+        int z = dest.z * 2 - src.z;
+        for (int y = dest.y - 1; y >= dest.y - 2; y--) {
+            BlockState floor = bsi.get0(x, y, z);
+            if (MovementHelper.canWalkOn(bsi, x, y, z, floor) || MovementHelper.isWater(floor)) {
+                return false;
+            }
+            if (!MovementHelper.canWalkThrough(bsi, x, y, z, floor)) {
+                return true;
+            }
+        }
+        return true;
     }
 
     public boolean safeMode() {
