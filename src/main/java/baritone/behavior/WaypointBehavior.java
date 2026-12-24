@@ -24,6 +24,7 @@ import baritone.api.cache.Waypoint;
 import baritone.api.event.events.BlockInteractEvent;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
+import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BlockStateInterface;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -53,7 +54,7 @@ public class WaypointBehavior extends Behavior {
             BetterBlockPos pos = BetterBlockPos.from(event.getPos());
             BlockState state = BlockStateInterface.get(ctx, pos);
             // a bed that blows up isn't one to come back to
-            if (state.getBlock() instanceof BedBlock && ctx.world().dimensionType().bedWorks()) {
+            if (state.getBlock() instanceof BedBlock && !MovementHelper.bedsExplode(ctx.world())) {
                 if (state.getValue(BedBlock.PART) == BedPart.FOOT) {
                     pos = pos.relative(state.getValue(BedBlock.FACING));
                 }

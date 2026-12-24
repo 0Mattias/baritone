@@ -131,7 +131,7 @@ public class CalculationContext {
                 new ToolSet(baritone.getPlayerContext().player()),
                 Baritone.settings().allowPlace.value && gameLetsUsPlace(baritone.getPlayerContext()) && ((Baritone) baritone).getInventoryBehavior().hasGenericThrowaway(),
                 Baritone.settings().allowWaterBucketFall.value && gameLetsUsPlace(baritone.getPlayerContext()) && Inventory.isHotbarSlot(baritone.getPlayerContext().player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER))
-                        && !baritone.getPlayerContext().world().dimensionType().ultraWarm(),
+                        && !MovementHelper.waterEvaporates(baritone.getPlayerContext().world()),
                 Baritone.settings().allowSprint.value && baritone.getPlayerContext().player().getFoodData().getFoodLevel() > 6,
                 frostWalkerLevel(baritone.getPlayerContext().player()),
                 waterSpeedMultiplier(baritone.getPlayerContext().player()::getItemBySlot),
