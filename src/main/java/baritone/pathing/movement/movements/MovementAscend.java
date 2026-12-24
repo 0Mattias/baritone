@@ -145,6 +145,10 @@ public class MovementAscend extends Movement {
             walk += context.jumpPenalty;
         }
 
+        if (context.getBlock(destX, y + 1, destZ) == Blocks.DAYLIGHT_DETECTOR && context.getBlock(x, y, z) != Blocks.DAYLIGHT_DETECTOR) {
+            return COST_INF; // that's 1.375 up, too high to jump
+        }
+
         double totalCost = walk + additionalPlacementCost;
         // start with srcUp2 since we already have its state
         // includeFalling isn't needed because of the falling check above -- if srcUp3 is falling we will have already exited with COST_INF if we'd actually have to break it

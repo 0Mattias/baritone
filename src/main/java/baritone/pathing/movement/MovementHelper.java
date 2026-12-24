@@ -195,11 +195,41 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block instanceof CauldronBlock) {
             return NO;
         }
+        if (block == Blocks.SCULK_SHRIEKER || block == Blocks.TURTLE_EGG) {
+            return NO; // low enough to step on, but that calls the warden, or breaks the eggs
+        }
+        if (isLowObstacle(block)) {
+            return MAYBE;
+        }
         if (state.isPathfindable(PathComputationType.LAND)) {
             return YES;
         } else {
             return NO;
         }
+    }
+
+    /**
+     * Higher than a carpet, so we step onto it instead of walking through it
+     */
+    private static boolean isLowObstacle(Block block) {
+        return block instanceof CandleBlock || block == Blocks.DAYLIGHT_DETECTOR;
+    }
+
+    /**
+     * Whether there is room to step onto a low obstacle here, which takes a ceiling three high, also where we come from
+     */
+    private static boolean canStepOver(BlockStateInterface bsi, int x, int y, int z) {
+        if (canWalkThroughBlockState(bsi.get0(x, y + 2, z)) == NO) {
+            return false;
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            int sideX = x + side.getStepX();
+            int sideZ = z + side.getStepZ();
+            if (canWalkThroughBlockState(bsi.get0(sideX, y + 1, sideZ)) != NO && canWalkThroughBlockState(bsi.get0(sideX, y + 2, sideZ)) == NO) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean canWalkThroughPosition(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
@@ -239,6 +269,10 @@ public interface MovementHelper extends ActionCosts, Helper {
                 return false;
             }
             return fluidState.getType() instanceof WaterFluid;
+        }
+
+        if (isLowObstacle(block)) {
+            return canWalkOn(bsi, x, y - 1, z) && canStepOver(bsi, x, y, z);
         }
 
         return state.isPathfindable(PathComputationType.LAND);
@@ -368,6 +402,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || block instanceof BaseFireBlock
                 || block == Blocks.END_PORTAL
                 || block == Blocks.COBWEB
+                || block == Blocks.SCULK_SHRIEKER
                 || block == Blocks.BUBBLE_COLUMN;
     }
 
@@ -647,6 +682,9 @@ public interface MovementHelper extends ActionCosts, Helper {
             double strVsBlock = context.toolSet.getStrVsBlock(state);
             if (strVsBlock <= 0) {
                 return COST_INF;
+            }
+            if (block == Blocks.TURTLE_EGG) {
+                strVsBlock *= Baritone.settings().avoidBreakingMultiplier.value; // only if there's no other way
             }
             double result = 1 / strVsBlock;
             result += context.breakBlockAdditionalCost;
