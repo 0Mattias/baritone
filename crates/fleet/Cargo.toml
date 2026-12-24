@@ -1,0 +1,18 @@
+[package]
+name = "fleet"
+description = "The controller without a window: who is there, what they are told to do, and the one place where goals come in."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+swarm-link.workspace = true
+swarm-pilot.workspace = true
+swarm-planner.workspace = true
+group-jobs.workspace = true
+flate2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]

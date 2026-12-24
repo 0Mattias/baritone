@@ -1,0 +1,9 @@
+[package]
+name = "swarm-pilot"
+description = "How one bot follows an order, 20 times a second. The reference for what the Baritone fork has to do."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+swarm-link.workspace = true

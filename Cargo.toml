@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = ["crates/link", "crates/pilot", "crates/planner", "crates/fleet", "crates/group-jobs", "crates/control"]
+default-members = ["crates/control"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace.dependencies]
+swarm-link = { path = "crates/link" }
+swarm-pilot = { path = "crates/pilot" }
+swarm-planner = { path = "crates/planner" }
+fleet = { path = "crates/fleet" }
+group-jobs = { path = "crates/group-jobs" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = "1"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+[profile.release]
+lto = "thin"
+strip = true

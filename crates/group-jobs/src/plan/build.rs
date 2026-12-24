@@ -1,0 +1,439 @@
+//! One building, many bots. The plan is cut into parts of about the same size, and each part belongs to one bot at a time.
+//!
+//! A part can start when what is under it stands, so nobody builds in the air or over somebody's head. When all parts are done
+//! somebody looks everything over, and what is missing or too much becomes new parts. The same look at the start is how a half
+//! finished building is taken up again.
+
+use super::*;
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
+pub struct Cut {
+    /// About how many blocks a part has.
+    pub blocks: usize,
+    /// How high a part is at most.
+    pub high: i32,
+    /// Whether what is beside and below has to stand too, and not only what is right under it.
+    pub wide: bool,
+    /// How much a bot minds, in blocks to walk: a part next to somebody else's, and each block of height.
+    pub apart: f64,
+    pub low: f64,
+    /// Everybody works on everything, as without a planner. Only there to compare with.
+    pub all: bool,
+}
+impl Default for Cut { fn default() -> Self { Cut { blocks: 48, high: 10, wide: false, apart: 12., low: 2., all: false } } }
+
+#[derive(Clone, Debug)]
+struct Part {
+    area: Area,
+    /// What is still to be placed. None until somebody has looked.
+    need: Option<Goods>,
+    extra: u32,
+    /// Parts that have to stand before this one can start, and those that it can hold on to: for each loose piece of it, any one
+    /// of these. An empty list means that it stands on the ground.
+    under: Vec<usize>,
+    hold: Vec<Vec<usize>>,
+    by: Option<(String, Task)>,
+    not_before: i64,
+    /// How often nobody could get there.
+    tries: u32,
+    /// The least that was left when nobody could get on, to see whether the next one got any further.
+    last: u32,
+    asked: Option<(u64, i64)>,
+}
+impl Part {
+    fn done(&self) -> bool { self.extra == 0 && self.need.as_ref().is_some_and(|n| n.is_empty()) }
+}
+
+/// What a bot of the crew is on.
+struct Hand { task: Task, act: Act, part: Option<usize>, chest: bool }
+
+pub struct Build {
+    site: Arc<Site>,
+    cut: Cut,
+    parts: Vec<Part>,
+    hands: BTreeMap<String, Hand>,
+    crew: BTreeSet<String>,
+    /// The last look round: which round this is, and none before it.
+    round: u32,
+    /// Tiles of this round that touch have been put together.
+    joined: bool,
+    /// Whether anybody had anything to do in this round.
+    worked: bool,
+    /// Everything is built that can be, and this is what for ever is missing.
+    waiting: bool,
+    /// What was missing then. When there is less of that, it's worth trying again where nobody could get on.
+    short: Goods,
+    /// Since when there has been less.
+    better: Option<i64>,
+    /// Parts hold on to each other in a circle, so somebody has to begin with what can be done.
+    loose: bool,
+    /// Bots that have run out of what comes next. Only counts when everybody works on everything.
+    out: BTreeSet<String>,
+    /// Bots that stand in the way, with the tick on which that was said.
+    way: Vec<(String, i64)>,
+    /// Who stood in the way last, where, and when.
+    blocked: Option<(String, Pos, i64)>,
+    /// Since when it waits, to try once more now and then where nobody could get on.
+    since: i64,
+    /// Gets no part now, so that it goes out of the way.
+    leaves: Option<String>,
+}
+
+/// How often it is looked over before the planner says that something keeps going wrong.
+const ROUNDS: u32 = 6;
+/// Nobody could get there this often: leave it out.
+const TRIES: u32 = 4;
+/// Blocks to climb and bridge with.
+pub const SCAFFOLD: &str = "dirt";
+const SCAFFOLD_MOST: u32 = 64;
+const SCAFFOLD_LEAST: u32 = 12;
+/// Ticks between looks into a chest that somebody may have filled.
+const LOOK_IN: i64 = 600;
+/// And between tries where nobody could get on.
+const AGAIN: i64 = 600;
+/// A part longer than this can't be seen from one place.
+const LONGEST: i32 = 48;
+/// So often nobody has said what is there.
+const NO_ANSWER: u32 = 6;
+
+impl Build {
+    pub fn new(site: Arc<Site>, cut: Cut) -> Build {
+        let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None }] } else { split(&site, &cut) };
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None }
+    }
+    pub fn part_count(&self) -> usize { self.parts.len() }
+    /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
+    fn settled(&self, i: usize, got: &Goods) -> bool { let p = &self.parts[i]; p.done() || p.tries >= TRIES || p.need.as_ref().is_some_and(|n| p.extra == 0 && both(n, got).is_empty()) }
+    fn ready(&self, i: usize, got: &Goods) -> bool {
+        let p = &self.parts[i];
+        let holds = |h: &Vec<usize>| h.is_empty() || h.iter().any(|u| self.settled(*u, got));
+        p.under.iter().all(|u| self.settled(*u, got)) && (p.hold.iter().all(holds) || self.loose)
+    }
+    fn open(&self, now: i64, got: &Goods) -> Vec<usize> { if self.round > 0 && !self.joined { return vec![]; } (0..self.parts.len()).filter(|i| { let p = &self.parts[*i]; p.need.is_some() && (self.cut.all || p.by.is_none()) && p.not_before <= now && !self.settled(*i, got) && self.ready(*i, got) }).collect() }
+    /// Everything that there is for this building: in chests, and in the bags of those who are on it or free.
+    fn got(&self, desk: &Desk) -> Goods {
+        let mut g = desk.stores.all_free();
+        for b in desk.bots.values().filter(|b| b.here() && desk.may(b) && (b.job.is_none() || self.crew.contains(&b.id))) { plus(&mut g, b.bag()); }
+        // Nobody has looked in some chest, so there may be anything.
+        if desk.stores.unknown() { for p in &self.parts { if let Some(n) = &p.need { plus(&mut g, n); } } }
+        g
+    }
+    fn need_all(&self) -> Goods { let mut g = Goods::new(); for p in &self.parts { if let Some(n) = &p.need { plus(&mut g, n); } } g }
+    /// What nobody has. That goes for something to climb with too, once there is a part that nobody can get to.
+    fn missing(&self, got: &Goods) -> Goods {
+        let mut g = without(&self.need_all(), got);
+        if have(got, SCAFFOLD) < SCAFFOLD_LEAST && self.parts.iter().any(|p| !p.done() && p.tries >= TRIES) { g.entry(SCAFFOLD.into()).or_insert(SCAFFOLD_MOST); }
+        g
+    }
+    fn drop_part(&mut self, bot: &str) { for p in self.parts.iter_mut().filter(|p| p.by.as_ref().is_some_and(|b| b.0 == bot)) { p.by = None; } }
+
+    /// Settles what a bot has just finished, or says that it goes on.
+    fn follow(&mut self, desk: &mut Desk, id: &str) -> bool {
+        let Some(h) = self.hands.get(id) else { return false };
+        let b = &desk.bots[id];
+        let on = b.on(h.task);
+        let r = b.state.as_ref().map(|s| s.report.clone()).unwrap_or_default();
+        let part = h.part;
+        // Still at it with nothing to do: it has only just heard of it and hasn't looked yet.
+        // One that couldn't even start hasn't either.
+        let blank = matches!(r.how, How::Going | How::Stuck(Why::NoWay | Why::Plan)) && r.need.is_empty() && r.extra == 0;
+        if let (Some(i), false) = (part, h.chest) && r.task == h.task && !self.cut.all && !blank { self.parts[i].need = Some(r.need.clone()); self.parts[i].extra = r.extra; }
+        if matches!(on, On::NotYet | On::Going) { return true; }
+        let (task, chest) = (h.task, h.chest);
+        self.hands.remove(id);
+        if chest {
+            desk.stores.forget(task);
+            // It keeps its part, and builds next. Unless it couldn't get to the chest.
+            if matches!(on, On::Dropped | On::Stuck(Why::NoWay)) && let Some(i) = part { self.parts[i].by = None; }
+            return false;
+        }
+        let Some(i) = part else { return false };
+        if self.cut.all {
+            if r.task == task { self.parts[i].need = Some(r.need); self.parts[i].extra = r.extra; }
+            if on == On::Stuck(Why::Out) { self.out.insert(id.into()); }
+            return false;
+        }
+        let p = &mut self.parts[i];
+        // Whoever dropped it may have an order for it on the way, so it's free only when `cold` says so.
+        if on == On::Dropped { return false; }
+        p.by = None;
+        match on {
+            On::Stuck(Why::InTheWay { who, at }) => {
+                self.blocked = Some((who.clone(), at, desk.now));
+                p.not_before = desk.now + 40 + (task % 5) as i64 * 20;
+                // Two in one place, each in the way of the other: one has to leave, or they stand there whatever part they get.
+                if self.crew.contains(&who) && self.way.iter().any(|w| w.0 == id) { self.leaves = Some(id.into()); }
+                self.way.push((who, desk.now));
+            }
+            // Some of it may only be possible once the part beside it stands. Running out counts too when nothing got better since
+            // the last time: whoever has to break glass to get out again would fetch new glass for ever.
+            On::Stuck(why) if why == Why::NoWay || why == Why::Out && !desk.stores.unknown() => {
+                if why == Why::NoWay { p.not_before = desk.now + 200; }
+                let left = total(&r.need) + r.extra;
+                if left >= p.last { p.tries += 1; }
+                p.last = p.last.min(left);
+            }
+            _ => {}
+        }
+        false
+    }
+
+    /// Work for a bot that has none.
+    fn choose(&mut self, desk: &mut Desk, id: &str, crew: usize) -> Option<Hand> {
+        let got = self.got(desk);
+        let b = &desk.bots[id];
+        if !desk.may(b) || self.fits(b, desk).is_none() || self.leaves.take_if(|l| l == id).is_some() { self.drop_part(id); return None; }
+        let (here, bag, room) = (b.at(), b.bag().clone(), b.room());
+        let open = self.open(desk.now, &got);
+        let mine = self.parts.iter().position(|p| p.by.as_ref().is_some_and(|b| b.0 == id)).filter(|i| !self.settled(*i, &got));
+        if mine.is_none() { self.drop_part(id); }
+        let free = desk.stores.all_free();
+        let held: Vec<Area> = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != id)).map(|p| p.area).collect();
+        let pick = mine.or_else(|| open.into_iter().filter(|i| {
+            // Something that this bot can do: with what it has or can fetch.
+            let p = &self.parts[*i];
+            p.extra > 0 || desk.stores.unknown() || p.need.as_ref().is_some_and(|n| !both(n, &bag).is_empty() || !both(n, &free).is_empty())
+        }).min_by(|a, b| {
+            let score = |i: usize| {
+                let p = &self.parts[i];
+                let need = p.need.clone().unwrap_or_default();
+                let close = held.iter().filter(|h| h.grow(1, 1, 1).meets(&p.area)).count() as f64;
+                let lacks = !without(&need, &bag).is_empty();
+                here.far(p.area.middle()) + self.cut.low * f64::from(p.area.min.y - self.site.area.min.y) + self.cut.apart * close + if lacks { 15. } else { 0. }
+            };
+            score(*a).total_cmp(&score(*b))
+        }));
+        let Some(i) = pick else {
+            // Nothing for it here. What it still has of the material goes back, in case somebody else can use it.
+            let ours = self.site.want.values().any(|w| have(&bag, w) > 0);
+            if ours && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
+            // Has somebody filled the chest? Only a look: what it took along would be counted twice for a moment.
+            if self.waiting && let Some((c, t)) = desk.stores.stalest() && desk.now - t > LOOK_IN { let task = desk.task(); desk.stores.book(c, task, Goods::new()); return Some(Hand { task, act: Act::Take { chest: c, goods: Goods::new() }, part: None, chest: true }); }
+            return None;
+        };
+        let need = self.parts[i].need.clone().unwrap_or_default();
+        let task = desk.task();
+        let mut lacks = without(&need, &bag);
+        // Without anything to climb with, some of it can't be reached.
+        if have(&bag, SCAFFOLD) < SCAFFOLD_LEAST && have(&free, SCAFFOLD) > 0 { lacks.insert(SCAFFOLD.into(), SCAFFOLD_MOST - have(&bag, SCAFFOLD)); }
+        let shop = if self.cut.all { self.out.remove(id) || both(&need, &bag).is_empty() } else { true };
+        if shop && !lacks.is_empty() {
+            // A bag full of other things first.
+            if room < 4 && let Some(c) = desk.stores.put(here) {
+                let mut keep = both(&self.need_all(), &bag);
+                keep.insert(super::fish::ROD.into(), MINE);
+                if without(&bag, &keep).values().sum::<u32>() > 0 { self.parts[i].by = Some((id.into(), task)); return Some(Hand { task, act: Act::Put { chest: c, keep }, part: Some(i), chest: true }); }
+            }
+            // Fetch for this part, and while it's there for the next ones too: a fair share, and no more than fits.
+            let mut want = if self.cut.all { Goods::new() } else { lacks.clone() };
+            let mut slots = i64::from(room) - 3 - want.values().map(|n| i64::from(n.div_ceil(64))).sum::<i64>();
+            let share = if self.cut.all { need.clone() } else { without(&self.need_all(), &need) };
+            for (k, n) in &share {
+                let fair = n.div_ceil(crew as u32).saturating_sub(have(&bag, k).saturating_sub(if self.cut.all { 0 } else { have(&need, k) }));
+                let n = fair.min(slots.max(0) as u32 * 64);
+                if n > 0 { *want.entry(k.clone()).or_default() += n; slots -= i64::from(n.div_ceil(64)); }
+            }
+            let dirt = SCAFFOLD_MOST.saturating_sub(have(&bag, SCAFFOLD));
+            if dirt > 16 { want.insert(SCAFFOLD.into(), dirt); }
+            if (!both(&lacks, &free).is_empty() || desk.stores.unknown()) && let Some((c, goods)) = desk.stores.find(&lacks, here).map(|(c, _)| (c, desk.stores.free(c, None).map_or(want.clone(), |f| both(&want, &f)))) {
+                desk.stores.book(c, task, goods.clone());
+                self.parts[i].by = Some((id.into(), task));
+                return Some(Hand { task, act: Act::Take { chest: c, goods }, part: Some(i), chest: true });
+            }
+        }
+        self.parts[i].by = Some((id.into(), task));
+        self.worked = true;
+        Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![] }, part: Some(i), chest: false })
+    }
+
+    /// Tiles where something is wrong become one part if they touch. Whoever climbs up to clear one of them puts scaffolding in
+    /// the next, and two bots would go on clearing away each other's for a long time.
+    fn join(&mut self) {
+        self.joined = true;
+        let mut out: Vec<Part> = vec![];
+        for mut p in std::mem::take(&mut self.parts) {
+            if p.done() { continue; }
+            while let Some(i) = out.iter().position(|q| q.area.grow(1, 0, 0).meets(&p.area)) {
+                let q = out.swap_remove(i);
+                p.area = Area::round([p.area.min, p.area.max, q.area.min, q.area.max]).expect("two boxes");
+                p.extra += q.extra;
+                if let (Some(a), Some(b)) = (&mut p.need, &q.need) { plus(a, b); }
+            }
+            out.push(p);
+        }
+        self.parts = out;
+    }
+    /// Asks for a look at every part that nobody has looked at. Says whether some are still open.
+    fn look(&mut self, desk: &mut Desk) -> bool {
+        let mut open = false;
+        let mut asked = 0;
+        for p in self.parts.iter_mut().filter(|p| p.need.is_none()) {
+            open = true;
+            if p.asked.is_none_or(|(_, t)| desk.now - t > 40) && asked < 16 { asked += 1; p.asked = desk.look(p.area.middle(), Glance::Build { site: self.site.clone(), area: p.area }, p.asked).map(|id| (id, desk.now)); }
+        }
+        open
+    }
+}
+
+impl Job for Build {
+    fn room(&self, desk: &Desk) -> usize {
+        let got = self.got(desk);
+        if self.cut.all { return if self.settled(0, &got) || self.parts[0].need.is_none() { 0 } else { 1000 }; }
+        let look_in = self.waiting && desk.stores.stalest().is_some_and(|(_, t)| desk.now - t > LOOK_IN);
+        usize::from(look_in) + self.open(desk.now, &got).len() + self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| self.hands.contains_key(&b.0))).count()
+    }
+    fn fits(&self, bot: &Bot, desk: &Desk) -> Option<f64> { let some = self.site.want.values().any(|w| have(bot.bag(), w) > 0); (some || !desk.stuffed(bot)).then(|| self.site.area.away(bot.at()) - if some { 30. } else { 0. }) }
+    fn seen(&mut self, id: u64, what: &Seen, _: i64) {
+        if let Seen::Nothing { .. } = what { for p in self.parts.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) { p.asked = None; } }
+        let Seen::Build { need, extra } = what else { return };
+        for p in self.parts.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) { p.asked = None; if p.need.is_none() { p.need = Some(need.clone()); p.extra = *extra; } }
+    }
+    fn left(&mut self, bot: &str) { self.hands.remove(bot); self.crew.remove(bot); }
+    fn parts(&self) -> Vec<(String, Area)> { self.parts.iter().filter_map(|p| Some((p.by.as_ref()?.0.clone(), p.area))).filter(|(b, _)| self.hands.contains_key(b)).collect() }
+    fn area(&self) -> Area { self.site.area }
+    fn ground(&self) -> Option<Area> { Some(self.site.area) }
+
+    fn plan(&mut self, desk: &mut Desk, crew: &[String]) -> Plan {
+        self.crew = crew.iter().cloned().collect();
+        // Parts of bots that aren't on it any more, as soon as it's certain that they have let go.
+        for i in 0..self.parts.len() { if self.parts[i].by.as_ref().is_some_and(|(b, t)| !self.hands.contains_key(b) && desk.cold(*t)) { self.parts[i].by = None; } }
+        let looking = self.look(desk);
+        if self.round > 0 && !looking && !self.joined { self.join(); }
+        let got = self.got(desk);
+        // What is just being carried counts twice or not at all for a moment, so it has to stay that way.
+        if looking || total(&self.missing(&got)) >= total(&self.short) { self.better = None; }
+        else if desk.now - *self.better.get_or_insert(desk.now) > 60 { (self.short, self.better) = (Goods::new(), None); for p in &mut self.parts { (p.tries, p.last, p.not_before) = (0, u32::MAX, 0); } }
+        if self.waiting && self.blocked.is_some() && desk.now - self.since > AGAIN { self.since = desk.now; self.blocked = None; for p in self.parts.iter_mut().filter(|p| p.tries >= TRIES) { (p.tries, p.not_before) = (TRIES - 1, 0); } }
+        self.loose = false;
+        self.loose = !looking && self.parts.iter().all(|p| p.by.is_none() && p.not_before <= desk.now) && self.open(desk.now, &got).is_empty();
+        let mut acts = BTreeMap::new();
+        for id in crew {
+            if !self.follow(desk, id) { if let Some(h) = self.choose(desk, id, crew.len()) { self.hands.insert(id.clone(), h); } }
+            if let Some(h) = self.hands.get(id) {
+                let mut act = h.act.clone();
+                if let Act::Build { off, .. } = &mut act && !self.cut.all { *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
+                acts.insert(id.clone(), (h.task, act));
+            }
+        }
+        self.way.retain(|(_, t)| desk.now - t < 100);
+        let got = self.got(desk);
+        let left: Goods = self.need_all();
+        let busy = self.parts.iter().any(|p| p.by.is_some());
+        // Somebody who only looks whether the chest has been filled doesn't change what is missing.
+        let peeks = self.hands.values().all(|h| h.part.is_none() && matches!(h.act, Act::Take { .. }));
+        let over = !looking && !busy && peeks && (0..self.parts.len()).all(|i| self.settled(i, &got));
+        let waited = std::mem::replace(&mut self.waiting, false);
+        let stage = if over {
+            // Somebody else's body is nothing that more blocks would help with.
+            let blocked = self.blocked.as_ref().filter(|b| desk.now - b.2 < 2 * AGAIN).map(|(who, at, _)| format!("{who} stands at {} {} {}, where a block goes", at.x, at.y, at.z));
+            let lost = self.parts.iter().filter(|p| !p.done() && p.tries >= TRIES).count();
+            let short = self.missing(&got);
+            if self.better.is_none() { self.short = short.clone(); }
+            let stage = if (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2) {
+                // Look at all of it once more, in tiles that reach from the ground to the top.
+                self.round += 1;
+                self.worked = false;
+                self.joined = false;
+                self.parts = tiles(&self.site, self.cut.all);
+                Stage::Going("looking it all over".into())
+            }
+            else if lost > 0 && self.better.is_some() { Stage::Going("something has been brought".into()) }
+            else if lost > 0 && let Some(b) = blocked { self.waiting = true; Stage::Waiting(b) }
+            // What nobody could get to may only hang on what is missing.
+            else if lost > 0 && !short.is_empty() { self.waiting = true; Stage::Waiting(format!("everything else that can be is built. It needs {}{}", say(&short), desk.stores.out_of_reach())) }
+            else if lost > 0 && left.is_empty() { Stage::Off(format!("built, but {} blocks have to go that nobody can get to", self.parts.iter().map(|p| p.extra).sum::<u32>())) }
+            else if lost > 0 { Stage::Off(format!("built, but for {} that nobody can get to", say(&left))) }
+            else if self.parts.iter().any(|p| p.extra > 0) { Stage::Off("built, but something keeps going wrong".into()) }
+            else if !left.is_empty() { self.waiting = true; Stage::Waiting(format!("everything else is built. It needs {}{}", say(&left), desk.stores.out_of_reach())) }
+            else { Stage::Done("built and looked over".into()) };
+            // What comes after a wait is looked over again, however often that happens.
+            if self.waiting { self.round = 1; self.worked = false; if !waited { self.since = desk.now; } }
+            stage
+        } else if looking && self.parts.iter().any(|p| p.need.is_none() && p.asked.is_some_and(|a| desk.asked(a.0) >= NO_ANSWER)) { Stage::Waiting(format!("nobody says what is there. Does every bot have {}?", self.site.name)) }
+        else if looking { Stage::Going(if self.round == 0 { "looking at what is there" } else { "looking it all over" }.into()) }
+        else {
+            // A person, or a bot that does something else. Nobody here can send them away.
+            let who = self.blocked.as_ref().filter(|b| desk.now - b.2 < 300 && !desk.bots.get(&b.0).is_some_and(|b| b.here() && desk.may(b)));
+            match who {
+                Some((who, at, _)) => Stage::Waiting(format!("{} blocks to go. {who} stands at {} {} {}, where one goes", total(&left), at.x, at.y, at.z)),
+                None if crew.is_empty() => Stage::Waiting(desk.nobody("build")),
+                None => Stage::Going(format!("{} blocks to go", total(&left))),
+            }
+        };
+        Plan { stage, acts, shoo: self.way.iter().map(|w| w.0.clone()).collect() }
+    }
+}
+
+/// Cuts the plan: first into storeys, then each storey in halves along its longer side until the parts are small enough.
+fn split(site: &Site, cut: &Cut) -> Vec<Part> {
+    let Some(whole) = Area::round(site.want.keys().copied()) else { return vec![] };
+    let mut groups: Vec<Vec<Pos>> = vec![];
+    for y in (whole.min.y..=whole.max.y).step_by(cut.high as usize) {
+        let mut todo: Vec<Vec<Pos>> = vec![site.want.keys().copied().filter(|p| (y..y + cut.high).contains(&p.y)).collect()];
+        while let Some(mut g) = todo.pop() {
+            let Some(a) = Area::round(g.iter().copied()) else { continue };
+            let [x, _, z] = a.size();
+            if g.len() <= cut.blocks && x.max(z) <= LONGEST || x.max(z) < 4 { groups.push(g); continue; }
+            let along = |p: &Pos| if x >= z { p.x } else { p.z };
+            g.sort_by_key(along);
+            let middle = along(&g[g.len() / 2]);
+            let (low, high) = if x >= z { (a.min.x, a.max.x) } else { (a.min.z, a.max.z) };
+            let middle = middle.clamp(low + 2, high - 1);
+            let (a, b) = g.into_iter().partition(|p| along(p) < middle);
+            todo.push(a);
+            todo.push(b);
+        }
+    }
+    let owner: BTreeMap<Pos, usize> = groups.iter().enumerate().flat_map(|(i, g)| g.iter().map(move |p| (*p, i))).collect();
+    let areas: Vec<Area> = groups.iter().map(|g| Area::round(g.iter().copied()).expect("not empty")).collect();
+    groups.iter().enumerate().map(|(i, g)| {
+        let under = (0..areas.len()).filter(|j| *j != i && areas[*j].max.y < areas[i].min.y && { let a = areas[*j].grow(i32::from(cut.wide), 0, 0); a.min.x <= areas[i].max.x && areas[i].min.x <= a.max.x && a.min.z <= areas[i].max.z && areas[i].min.z <= a.max.z }).collect();
+        // Pieces of it that don't touch each other each need something of their own to hold on to.
+        let mut left: BTreeSet<Pos> = g.iter().copied().collect();
+        let mut hold = vec![];
+        while let Some(first) = left.pop_first() {
+            let (mut todo, mut to, mut ground) = (vec![first], BTreeSet::new(), false);
+            while let Some(p) = todo.pop() {
+                ground |= p.y == whole.min.y;
+                for q in p.six() { if left.remove(&q) { todo.push(q); } else if let Some(j) = owner.get(&q) && *j != i { to.insert(*j); } }
+            }
+            hold.push(if ground { vec![] } else { to.into_iter().collect() });
+        }
+        Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None }
+    }).collect()
+}
+
+/// The whole site in tiles from the bottom to the top.
+fn tiles(site: &Site, one: bool) -> Vec<Part> {
+    let a = site.area;
+    let wide = if one { i32::MAX / 4 } else { 10 };
+    let part = |area| Part { area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None };
+    let steps = |from: i32, to: i32| { let n = ((to - from + 1) as f64 / f64::from(wide)).ceil().max(1.) as i32; let w = to - from + 1; (0..n).map(move |i| (from + w * i / n, from + w * (i + 1) / n - 1)).collect::<Vec<_>>() };
+    steps(a.min.z, a.max.z).into_iter().flat_map(|(z0, z1)| steps(a.min.x, a.max.x).into_iter().map(move |(x0, x1)| Area { min: Pos { x: x0, y: a.min.y, z: z0 }, max: Pos { x: x1, y: a.max.y, z: z1 } })).map(part).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::yard::designs;
+    #[test]
+    fn every_block_belongs_to_one_part() {
+        for site in [designs::cottage(crate::place::at(5, 3, 5)), designs::hall(crate::place::at(5, 3, 5)), designs::tower(crate::place::at(5, 3, 5))] {
+            for blocks in [8, 24, 36, 80] { for high in [1, 2, 3, 5] {
+                let parts = split(&site, &Cut { blocks, high, ..Cut::default() });
+                for p in site.want.keys() { assert_eq!(parts.iter().filter(|q| q.area.has(*p)).count(), 1, "{} {blocks} {high} {p:?}", site.name); }
+                for (i, a) in parts.iter().enumerate() { for b in &parts[..i] { assert!(!a.area.meets(&b.area), "{} {:?} {:?}", site.name, a.area, b.area); } }
+                // Done in some order, every part gets its turn.
+                let mut done = vec![false; parts.len()];
+                loop {
+                    let next: Vec<usize> = (0..parts.len()).filter(|i| !done[*i] && parts[*i].under.iter().all(|u| done[*u]) && parts[*i].hold.iter().all(|h| h.is_empty() || h.iter().any(|u| done[*u]))).collect();
+                    if next.is_empty() { break; }
+                    for i in next { done[i] = true; }
+                }
+                assert!(done.iter().all(|d| *d), "{} {blocks} {high}: {:?}", site.name, parts.iter().zip(&done).filter(|(_, d)| !**d).map(|(p, _)| p.area).collect::<Vec<_>>());
+            } }
+            for a in [tiles(&site, false), tiles(&site, true)] { for p in site.area.all() { assert_eq!(a.iter().filter(|q| q.area.has(p)).count(), 1); } }
+        }
+    }
+}
