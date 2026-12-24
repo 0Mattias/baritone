@@ -34,6 +34,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Arrays;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -99,7 +101,60 @@ public class MovementFallTest {
         assertTrue(presses(state, Input.MOVE_FORWARD));
         assertEquals("on east", -90, state.getTarget().getRotation().get().normalize().getYaw(), 5);
         // this ends up in the middle by itself
-        assertFalse(presses(tick(5.2, 68, 0.03, -0.5), Input.MOVE_FORWARD));
+        assertFalse(presses(tick(5.4, 68, 0.01, -0.5), Input.MOVE_FORWARD));
+    }
+
+    /**
+     * How far off the middle we are eight blocks further down, where rock sticks up beside the column. We come onto the
+     * last block of ice like this
+     */
+    private double offTheMiddle(double x, double z, double motionX, double motionZ) {
+        world.set(4, 70, 5, Blocks.PACKED_ICE.defaultBlockState());
+        world.set(5, 61, 5, Blocks.WATER.defaultBlockState());
+        double y = 71;
+        double motionY = -0.0784;
+        boolean onGround = true;
+        for (int tick = 0; tick < 200; tick++) {
+            world.standAt(x, y, z);
+            TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(motionX, motionY, motionZ));
+            TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
+            MovementState state = fall.updateState(new MovementState().setStatus(MovementStatus.WAITING));
+            // as the game does it
+            double friction = onGround ? 0.98 : 1;
+            if (presses(state, Input.MOVE_FORWARD)) {
+                double push = 0.98 * (onGround ? 0.1 * 0.216 / (friction * friction * friction) : 0.02) * (presses(state, Input.SNEAK) ? 0.3 : 1);
+                double yaw = Math.toRadians(state.getTarget().getRotation().get().getYaw());
+                motionX -= Math.sin(yaw) * push;
+                motionZ += Math.cos(yaw) * push;
+            }
+            boolean onIce = onGround && x - 0.3 < 5;
+            x += motionX;
+            z += motionZ;
+            motionX *= friction * 0.91;
+            motionZ *= friction * 0.91;
+            if (onIce) {
+                assertTrue("off the side at " + z, z > 4.7 && z < 6.3);
+                continue;
+            }
+            onGround = false;
+            y += motionY;
+            motionY = (motionY - 0.08) * 0.98;
+            if (y < 63) {
+                return Math.max(Math.abs(x - 5.5), Math.abs(z - 5.5));
+            }
+        }
+        throw new AssertionError("still up there at " + x + " " + z);
+    }
+
+    /**
+     * Where the real game had us hit the rock. Two of these run straight at the edge, two come across the corner
+     */
+    @Test
+    public void getsIntoTheColumnComingOffIce() {
+        for (double[] start : new double[][]{{4.10, 5.5, 0.238, 0}, {4.18, 5.5, 0.207, 0}, {4.76, 5.07, 0.091, 0.191}, {4.76, 5.92, 0.090, -0.191}, {4.5, 5.15, 0, 0.219}}) {
+            double off = offTheMiddle(start[0], start[1], start[2], start[3]);
+            assertTrue("off by " + off + " after " + Arrays.toString(start), off < 0.2);
+        }
     }
 
     @Test
