@@ -1,0 +1,14 @@
+{
+ "at": 0,
+ "runs": [
+  {
+   "slot": 1,
+   "bots": 4,
+   "seed": "1",
+   "bot": "81daf1a7b22ab2681f0f92556b5e8c55c6192ed1",
+   "minutes": 25,
+   "rate": 20,
+   "kit": ""
+  }
+ ]
+}

@@ -26,10 +26,10 @@ const BACK: usize = 1500;
 /// So many looks back are enough to read
 const LOOKS: u32 = 80;
 
-struct Notes {
+pub(super) struct Notes {
     dir: Option<std::path::PathBuf>,
     story: Option<File>,
-    trace: Option<File>,
+    pub(super) trace: Option<File>,
     hurts: Option<File>,
     back: VecDeque<String>,
     looks: u32,
@@ -37,7 +37,7 @@ struct Notes {
 }
 
 impl Notes {
-    fn new(dir: Option<&String>) -> std::io::Result<Notes> {
+    pub(super) fn new(dir: Option<&String>) -> std::io::Result<Notes> {
         let dir = dir.map(std::path::PathBuf::from);
         if let Some(d) = &dir {
             std::fs::create_dir_all(d)?;
@@ -46,7 +46,7 @@ impl Notes {
         Ok(Notes { story: open("story.log")?, trace: open("trace.tsv")?, hurts: open("hurt.tsv")?, dir, back: VecDeque::new(), looks: 0, looked: BTreeMap::new() })
     }
 
-    fn say(&mut self, text: &str) {
+    pub(super) fn say(&mut self, text: &str) {
         let line = format!("{} {text}", wall());
         println!("{line}");
         if let Some(f) = &mut self.story {
@@ -55,13 +55,13 @@ impl Notes {
     }
 
     /// The time, how much, what was left, where, the order, what it was doing, how fast it fell, and what was around it
-    fn hurt(&mut self, line: &str) {
+    pub(super) fn hurt(&mut self, line: &str) {
         if let Some(f) = &mut self.hurts {
             let _ = writeln!(f, "{line}");
         }
     }
 
-    fn keep(&mut self, from: char, line: &str) {
+    pub(super) fn keep(&mut self, from: char, line: &str) {
         self.back.push_back(format!("{from} {line}"));
         if self.back.len() > BACK {
             self.back.pop_front();
@@ -69,7 +69,7 @@ impl Notes {
     }
 
     /// Writes down the last lines. The same trouble a few times over is enough
-    fn look_back(&mut self, clock: &str, why: &str) {
+    pub(super) fn look_back(&mut self, clock: &str, why: &str) {
         let n = self.looked.entry(why.into()).or_default();
         *n += 1;
         if *n > 6 && !why.starts_with("died") || self.looks >= LOOKS {
@@ -84,13 +84,13 @@ impl Notes {
 }
 
 /// The time of day, as the server's log has it
-fn wall() -> String {
+pub(super) fn wall() -> String {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     format!("[{:02}:{:02}:{:02}]", s / 3600 % 24, s / 60 % 60, s % 60)
 }
 
 /// What it has got so far, as far as its bag shows it
-fn marks(s: &Sight, brain: &Brain) -> Vec<Mark> {
+pub(super) fn marks(s: &Sight, brain: &Brain) -> Vec<Mark> {
     let has = |i: Item| s.bag.has(i) || s.wears(i);
     let mut all = Vec::new();
     let mut add = |yes: bool, m: Mark| {
@@ -237,7 +237,7 @@ pub fn run(live: &Live) -> std::io::Result<bool> {
     }
 }
 
-fn clock(ticks: i64) -> String {
+pub(super) fn clock(ticks: i64) -> String {
     let s = ticks / 20;
     format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }

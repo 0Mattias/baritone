@@ -97,7 +97,7 @@ pub struct Talker {
     eye: Option<(f64, f64, f64)>,
     chest: Option<(Place, Json)>,
     /// What it has put down itself
-    own: Vec<(Dim, Item, Place)>,
+    pub own: Vec<(Dim, Item, Place)>,
     /// The lowest block of the hole in a portal, by where it was seen or built
     portals: Vec<(Dim, Place)>,
     burning_portals: Vec<(Dim, Place)>,
@@ -122,6 +122,12 @@ pub struct Talker {
     said: String,
     /// Lines that can't be right
     pub faults: Vec<String>,
+    /// Others share its chests, so its gear may go in there too
+    pub crew: bool,
+    /// Beds and furnaces of the others, which it leaves alone
+    pub theirs: Vec<(Dim, Item, Place)>,
+    /// Chests, tables and portals that it has just made, for the others
+    pub built: Vec<(Dim, Option<Item>, Place)>,
 }
 
 fn spot(p: Place) -> [f64; 3] {
@@ -130,6 +136,11 @@ fn spot(p: Place) -> [f64; 3] {
 
 fn chunk(v: f64) -> i32 {
     (v / 16.0).floor() as i32
+}
+
+/// A bed takes two blocks
+fn around(b: Place) -> Json {
+    Json::from(vec![Json::from([b[0] - 1.0, b[1], b[2] - 1.0]), Json::from([b[0] + 1.0, b[1], b[2] + 1.0])])
 }
 
 fn act(kind: &str) -> Json {
@@ -203,6 +214,9 @@ impl Talker {
             stuck: HashMap::new(),
             said: String::new(),
             faults: vec![],
+            crew: false,
+            theirs: vec![],
+            built: vec![],
         }
     }
 
@@ -483,7 +497,14 @@ impl Talker {
             _ => {
                 let Some(spot) = wanted(self.dim).iter().flat_map(|w| w.iter()).find(|w| w.0 == name).and_then(|w| w.1) else { return };
                 let mut there = HashMap::new();
-                for (at, n) in all {
+                for (at, mut n) in all {
+                    if spot == Spot::Beds && self.crew {
+                        // those that one of them put down aren't anybody's to take. each is two blocks
+                        n = n.saturating_sub(2 * self.own.iter().chain(&self.theirs).filter(|o| o.0 == self.dim && o.1 == Item::Bed && chunk(o.2[0]) == chunk(at[0]) && chunk(o.2[2]) == chunk(at[2])).count() as u32);
+                        if n == 0 {
+                            continue;
+                        }
+                    }
                     there.insert((spot, chunk(at[0]), chunk(at[2])), (n + (spot == Spot::Frames) as u32, at));
                 }
                 self.compare(spot, &there, if spot == Spot::Frames { -1 } else { SURE });
@@ -554,6 +575,15 @@ impl Talker {
     fn mine(&self, item: Item, within: f64) -> Option<Place> {
         let far = |p: &Place| self.far(*p) + 1.5 * (p[1] - self.at[1]).abs();
         self.own.iter().filter(|o| o.0 == self.dim && o.1 == item).map(|o| o.2).min_by(|a, b| far(a).total_cmp(&far(b))).filter(|p| self.far(*p) < within)
+    }
+
+    /// One of the others has built something. A portal has no item
+    pub fn told(&mut self, dim: Dim, item: Option<Item>, at: Place) {
+        match item {
+            Some(item) if !self.own.iter().any(|o| o.0 == dim && o.2 == at) => self.own.push((dim, item, at)),
+            None if !self.portals.iter().any(|p| p.0 == dim && (p.1[0] - at[0]).hypot(p.1[2] - at[2]) < 6.0) => self.portals.push((dim, at)),
+            _ => {}
+        }
     }
 
     pub fn dead(&self) -> bool {
@@ -845,10 +875,7 @@ impl Talker {
                     }
                     if what == Find::Bed {
                         // those of others, not the one it has put down
-                        let own: Vec<Json> = self.own.iter().filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(64).map(|o| {
-                            let b = o.2;
-                            Json::from(vec![Json::from([b[0] - 1.0, b[1], b[2] - 1.0]), Json::from([b[0] + 1.0, b[1], b[2] + 1.0])])
-                        }).collect();
+                        let own: Vec<Json> = self.own.iter().chain(&self.theirs).filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(64).map(|o| around(o.2)).collect();
                         if !own.is_empty() {
                             a = a.with("off", own);
                         }
@@ -865,7 +892,12 @@ impl Talker {
                 let Some(at) = self.mine(item, 48.0) else { return stuck(Why::NoneSeen) };
                 if phase == 0 {
                     let name = if item == Item::Bed { "#beds" } else { names::name(item) };
-                    return Act(act("mine").with("blocks", [name]).with("n", self.count(item) + 1));
+                    let mut a = act("mine").with("blocks", [name]).with("n", self.count(item) + 1);
+                    let off: Vec<Json> = self.theirs.iter().filter(|o| o.0 == self.dim && o.1 == item && (o.2[0] - at[0]).abs().max((o.2[2] - at[2]).abs()) > 1.0).take(64).map(|o| around(o.2)).collect();
+                    if !off.is_empty() {
+                        a = a.with("off", off);
+                    }
+                    return Act(a);
                 }
                 match last {
                     Some(Err(why)) if why == "full" => stuck(Why::Full),
@@ -889,6 +921,9 @@ impl Talker {
                 match (last, self.put.take()) {
                     (_, Some(at)) => {
                         self.own.push((self.dim, item, at));
+                        if matches!(item, Item::Chest | Item::Table) {
+                            self.built.push((self.dim, Some(item), at));
+                        }
                         End(How::Done)
                     }
                     (Some(Err(why)), _) if why == "out" => stuck(Why::Lacks),
@@ -1037,6 +1072,9 @@ impl Talker {
                                 keep = keep.with(name, n);
                             }
                         }
+                        if self.crew {
+                            keep = keep.with("*", 1);
+                        }
                         return Act(act("put").with("chest", at).with("keep", keep));
                     }
                     let mut out = Json::map();
@@ -1060,7 +1098,7 @@ impl Talker {
                     }
                     Some(Err(why)) => stuck(failed(&why)),
                     // tools and food stay with the bot whatever it is told
-                    _ if put && goods.iter().any(|g| crate::world::hands::gear(g.0)) => stuck(Why::Full),
+                    _ if put && !self.crew && goods.iter().any(|g| crate::world::hands::gear(g.0)) => stuck(Why::Full),
                     _ => End(How::Done),
                 }
             }
@@ -1126,7 +1164,9 @@ impl Talker {
                 match last {
                     Some(Err(why)) => stuck(if why == "out" { Why::Lacks } else { Why::Refused }),
                     _ => {
-                        self.portals.push((self.dim, [self.spot[0] + 1.0, self.spot[1] + 1.0, self.spot[2]]));
+                        let at = [self.spot[0] + 1.0, self.spot[1] + 1.0, self.spot[2]];
+                        self.portals.push((self.dim, at));
+                        self.built.push((self.dim, None, at));
                         End(How::Done)
                     }
                 }

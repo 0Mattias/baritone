@@ -1,6 +1,6 @@
 use baritone_brain::brain::{Brain, Policy, Route};
 use baritone_brain::crew;
-use baritone_brain::link::{joint, live, replay};
+use baritone_brain::link::{joint, live, replay, together};
 use baritone_brain::order::{Can, Order, Skill, Status};
 use baritone_brain::play::{Film, Mark, Tale, Watch, many, on_all_cores, play};
 use baritone_brain::steps::{ALWAYS, STEPS};
@@ -171,6 +171,11 @@ fn main() {
             all.iter().flat_map(|j| &j.faults).for_each(|f| *faults.entry(f).or_default() += 1);
             println!("Faults: {faults:?}");
             report(&all.into_iter().map(|j| j.tale).collect::<Vec<_>>());
+        }
+        // several bots in one real world: `together PORT HOURS OUT BOTS`. With one bot it is the same program, for comparing them
+        Some("together") => {
+            let won = together::run(&together::Setup { port: arg(1, 4747.0) as u16, hours: arg(2, 24.0), out: args[3].clone(), bots: arg(4, 4.0) as usize });
+            println!("{won:?}");
         }
         // with a real game: `live [PORT] [HOURS] [LOG]`, and there `#set swarmPlanner 127.0.0.1:PORT`
         Some("live") => {

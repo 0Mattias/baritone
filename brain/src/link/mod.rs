@@ -5,5 +5,6 @@ pub mod names;
 pub mod talker;
 pub mod joint;
 pub mod live;
+pub mod together;
 pub mod tap;
 pub mod replay;
