@@ -295,6 +295,9 @@ public class BuilderConnectionsTest {
             assertEquals(side == Direction.NORTH, rightSide.invoke(null, side, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH)));
             assertEquals(side == Direction.NORTH, rightSide.invoke(null, side, Blocks.STONE_BUTTON.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL).setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH)));
             assertEquals(side == Direction.DOWN, rightSide.invoke(null, side, Blocks.STONE_BUTTON.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR)));
+            // but a hanging sign hangs below it, or beside it with its edge to it
+            assertEquals(side == Direction.UP, rightSide.invoke(null, side, Blocks.OAK_HANGING_SIGN.defaultBlockState()));
+            assertEquals(side.getAxis() == Direction.Axis.X, rightSide.invoke(null, side, Blocks.OAK_WALL_HANGING_SIGN.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH)));
             // and a hopper leads into it
             assertEquals(side == Direction.SOUTH, rightSide.invoke(null, side, Blocks.HOPPER.defaultBlockState().setValue(BlockStateProperties.FACING_HOPPER, Direction.SOUTH)));
         }

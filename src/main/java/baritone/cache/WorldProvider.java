@@ -22,6 +22,8 @@ import baritone.api.cache.IWorldProvider;
 import baritone.api.utils.IPlayerContext;
 import baritone.utils.accessor.IBiomeManager;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.Connection;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
@@ -30,6 +32,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import org.apache.commons.lang3.SystemUtils;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,6 +51,7 @@ public class WorldProvider implements IWorldProvider {
     private final Baritone baritone;
     private final IPlayerContext ctx;
     private volatile WorldData currentWorld;
+    private WeakReference<Connection> connection = new WeakReference<>(null); // that we were last on
 
     /**
      * This lets us detect a broken load/unload hook.
@@ -135,7 +139,14 @@ public class WorldProvider implements IWorldProvider {
         if (ctx.minecraft().hasSingleplayerServer() || server == null || server.isRealm() || !(world.getBiomeManager() instanceof IBiomeManager)) {
             return directory;
         }
-        return ServerWorlds.directory(directory, ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed());
+        // a network moves us from one server to the next over the same connection
+        LocalPlayer player = ctx.minecraft().player;
+        Connection connection = player == null ? null : player.connection.getConnection();
+        boolean joined = connection != null && connection != this.connection.get();
+        if (joined) {
+            this.connection = new WeakReference<>(connection);
+        }
+        return ServerWorlds.directory(directory, ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed(), joined);
     }
 
     /**
@@ -148,6 +159,10 @@ public class WorldProvider implements IWorldProvider {
         }
         String name = server.isLan() && server.name != null ? server.name.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim() : "";
         return name.isEmpty() ? server.ip : "LAN " + name;
+    }
+
+    private static String fileName(String folder) {
+        return SystemUtils.IS_OS_WINDOWS ? folder.replace(":", "_") : folder;
     }
 
     /**
@@ -176,6 +191,9 @@ public class WorldProvider implements IWorldProvider {
             final ServerData serverData = ctx.minecraft().getCurrentServer();
             if (serverData != null) {
                 folderName = folderFor(serverData);
+                if (serverData.isLan() && Files.exists(baritone.getDirectory().resolve(fileName(serverData.ip)))) {
+                    folderName = serverData.ip; // always on the same port, so there is a map already
+                }
             } else {
                 //replaymod causes null currentServer and false singleplayer.
                 System.out.println("World seems to be a replay. Not loading Baritone cache.");
@@ -183,9 +201,7 @@ public class WorldProvider implements IWorldProvider {
                 mcWorld = ctx.world();
                 return Optional.empty();
             }
-            if (SystemUtils.IS_OS_WINDOWS) {
-                folderName = folderName.replace(":", "_");
-            }
+            folderName = fileName(folderName);
             // TODO: This should probably be in "baritone/servers"
             worldDir = baritone.getDirectory().resolve(folderName);
             // Just write the readme to the baritone directory instead of each server save in it

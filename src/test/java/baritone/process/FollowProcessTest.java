@@ -176,6 +176,17 @@ public class FollowProcessTest {
     }
 
     @Test
+    public void whatThereIsNoWayToIsLeftThere() {
+        List<Component> said = new ArrayList<>();
+        FollowProcess picking = pickingUpFromUnderUs(said, false);
+        picking.onTick(false, true);
+        assertTrue(picking.isActive());
+        picking.onTick(true, true);
+        assertFalse("looks for a way for ever", picking.isActive());
+        assertEquals(said.toString(), 1, said.size());
+    }
+
+    @Test
     public void saysThatThereIsNoRoom() {
         List<Component> said = new ArrayList<>();
         FollowProcess picking = pickingUpFromUnderUs(said, true);

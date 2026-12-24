@@ -74,7 +74,7 @@ public class PathExecutor implements IPathExecutor, Helper {
     private int ticksSinceProgress;
     private int timesPutBack;
     private int setbacksAtProgress = -1;
-    private static final int SLOWEST_DIGGING = 8; // times what we thought
+    private static final int SLOWEST_DIGGING = 30; // times what we thought
     private IMovement gaveUpOn;
     private boolean putBackForGood;
 

@@ -50,7 +50,6 @@ import baritone.utils.schematic.litematica.LitematicaHelper;
 import baritone.utils.schematic.schematica.SchematicaHelper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
@@ -71,6 +70,7 @@ import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.DoorBlock;
@@ -89,6 +89,7 @@ import net.minecraft.world.level.block.SnowyDirtBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -194,9 +195,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean leftHoles; // some of what's missing is a hole already, so breaking more would only leave more of them
     private boolean onlyNewLayer; // the ones before it have just been gone over in this same tick, all there is to say is in the two above
     private final LongOpenHashSet wet = new LongOpenHashSet(); // where there is to be air, and still water has been seen
-    private final Long2IntOpenHashMap filledIn = new Long2IntOpenHashMap(); // and how often there was a block in its place later
     private volatile LongOpenHashSet dams = new LongOpenHashSet(); // of those, what is left standing. replaced and never changed, searches read it
-    private static final int FILL_IN_AT_MOST = 2;
     private boolean part; // of what several bots build together. see buildPart
     private boolean pushedAside; // the part was dropped, and not by whoever wanted it
     private boolean noWayForPart; // not even one that breaks what is kept
@@ -569,19 +568,37 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * Where the area ends in the middle of still water, what we take out again after filling it in is full of water right
-     * away: that comes from outside, and there is no end to it. So what has come back once is filled in for good
+     * away: that comes from outside, and there is no end to it. So what we've filled in next to that stays
      */
-    void watchWater(int x, int y, int z, BlockState current) {
+    void watchWater(BuilderCalculationContext bcc, int x, int y, int z, BlockState current, BlockState desired) {
+        if (part || !(desired.getBlock() instanceof AirBlock)) {
+            return; // what's outside of our part of it may be for somebody else to fill in
+        }
+        long pos = BlockPos.asLong(x, y, z);
         if (current.getBlock() instanceof LiquidBlock) {
-            if (current.getFluidState().isSource()) {
-                wet.add(BlockPos.asLong(x, y, z));
+            if (current.getFluidState().isSource() && !valid(current, desired, false)) {
+                wet.add(pos);
             }
-        } else if (!wet.isEmpty() && !(current.getBlock() instanceof AirBlock) && wet.remove(BlockPos.asLong(x, y, z))
-                && filledIn.addTo(BlockPos.asLong(x, y, z), 1) + 1 >= FILL_IN_AT_MOST) {
+        } else if (!wet.isEmpty() && !(current.getBlock() instanceof AirBlock) && wet.remove(pos) && isHeldBack(bcc, x, y, z)) {
             LongOpenHashSet more = new LongOpenHashSet(dams);
-            more.add(BlockPos.asLong(x, y, z));
+            more.add(pos);
             dams = more;
         }
+    }
+
+    /**
+     * Whether there's still water beside or above it that nobody is going to fill in
+     */
+    private static boolean isHeldBack(BuilderCalculationContext bcc, int x, int y, int z) {
+        for (Direction side : Direction.values()) {
+            int sideX = x + side.getStepX();
+            int sideY = y + side.getStepY();
+            int sideZ = z + side.getStepZ();
+            if (side != Direction.DOWN && bcc.bsi.get0(sideX, sideY, sideZ).getFluidState().isSource() && !isToBeFilled(bcc, sideX, sideY, sideZ)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isDam(LongOpenHashSet dams, int x, int y, int z, BlockState current) {
@@ -591,7 +608,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private void forgetWater() {
         wet.clear();
-        filledIn.clear();
         dams = new LongOpenHashSet();
     }
 
@@ -600,12 +616,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      *
      * @return Whether there is more to do now
      */
-    private boolean takeOutDryDams(BlockStateInterface bsi) {
+    private boolean takeOutDryDams(BuilderCalculationContext bcc) {
         LongOpenHashSet needed = new LongOpenHashSet(dams);
         needed.removeIf((long there) -> {
             BlockPos pos = BlockPos.of(there);
-            return bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ())
-                    && Arrays.stream(Direction.values()).filter(side -> side != Direction.DOWN).noneMatch(side -> bsi.get0(pos.relative(side)).getFluidState().isSource());
+            return bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ());
         });
         boolean less = needed.size() < dams.size();
         dams = needed;
@@ -974,7 +989,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 onlyNewLayer = true;
                 return onTick(calcFailed, isSafeToCancel, recursions + 1);
             }
-            if (takeOutDryDams(bcc.bsi)) {
+            if (takeOutDryDams(bcc)) {
                 incorrectPositions = null;
                 return onTick(calcFailed, isSafeToCancel, recursions + 1);
             }
@@ -1263,9 +1278,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockState current = bcc.bsi.get0(x, y, z);
                     BlockState desired = bcc.getSchematic(x, y, z, current);
                     if (desired != null) {
-                        if (desired.getBlock() instanceof AirBlock) {
-                            watchWater(x, y, z, current);
-                        }
+                        watchWater(bcc, x, y, z, current, desired);
                         // we care about this position
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         if (valid(current, desired, false)) {
@@ -1766,6 +1779,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (desired.hasProperty(SlabBlock.TYPE)) {
             return side != (desired.getValue(SlabBlock.TYPE) == SlabType.TOP ? Direction.DOWN : Direction.UP);
         }
+        if (desired.getBlock() instanceof WallHangingSignBlock) {
+            return side.getAxis() == desired.getValue(HorizontalDirectionalBlock.FACING).getClockWise().getAxis(); // it hangs between two of them
+        }
+        if (desired.getBlock() instanceof CeilingHangingSignBlock) {
+            return side == Direction.UP;
+        }
         if (desired.getBlock().asItem() instanceof StandingAndWallBlockItem) { // torches, signs, banners and heads
             return side == (desired.hasProperty(HorizontalDirectionalBlock.FACING) ? desired.getValue(HorizontalDirectionalBlock.FACING).getOpposite() : Direction.DOWN);
         }
@@ -2184,6 +2203,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     && !(ignoreWater && prop == BlockStateProperties.WATERLOGGED)
                     && !(prop == FenceGateBlock.FACING && isTurnedAround(first, second))
                     && !(prop == LeavesBlock.PERSISTENT && onlyGrowsLikeThat(first, second))
+                    && !(prop == BlockStateProperties.ATTACHED && first.getBlock() instanceof CeilingHangingSignBlock) // only how its chains hang
                     && !(prop == ChestBlock.TYPE && isHalfOfAChest(first, second))
                     && !ignoredProps.contains(prop.getName())) {
                 return false;

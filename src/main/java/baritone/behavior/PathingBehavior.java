@@ -111,9 +111,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     // something we can't see, like a shulker in a passage, can be in the way for ever. or a cow, for a moment
     private static final int MAX_TRIES_AT_A_STEP = 8;
-    private final Map<Pair<BetterBlockPos, BetterBlockPos>, Integer> triesAtStep = new HashMap<>();
-    private long lastTryMS;
+    private static final long FORGET_TRIES_AFTER_MS = 120_000L;
+    private final Map<Pair<BetterBlockPos, BetterBlockPos>, long[]> triesAtStep = new HashMap<>(); // how many, and when the last was
 
+    private boolean hadPath; // in the last tick
     private int ticksSliding; // since the path ended on ice with an edge ahead, 0 when we don't
 
     private List<BetterBlockPos> outOfLava = Collections.emptyList(); // when there's no path, see LavaSwim
@@ -375,9 +376,11 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
             if (current == null) {
                 swimOutOfLava();
-                stopBeforeTheEdge();
+                stopBeforeTheEdge(hadPath);
+                hadPath = false;
                 return;
             }
+            hadPath = true;
             ticksSliding = 0;
             safeToCancel = current.onTick();
             if (current.failed() || current.finished()) {
@@ -390,7 +393,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     next = null;
                     return;
                 }
-                if (current.gaveUpOn() != null && triedOftenEnough(current.gaveUpOn())) {
+                if (current.gaveUpOn() != null && !ctx.player().isDeadOrDying() && triedOftenEnough(current.gaveUpOn())) {
                     logDirect("I get stuck at the same step again and again, so there's no way on");
                     failedGoal = goal;
                     failedFor = goalFrom;
@@ -401,6 +404,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 current = null;
                 if (goal == null || goal.isInGoal(ctx.playerFeet())) {
                     logDebug("All done. At " + goal);
+                    triesAtStep.clear();
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
                     if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards()) { // without a goal we were told to stop, and didn't arrive
@@ -499,11 +503,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      */
     boolean triedOftenEnough(IMovement step) {
         long time = System.currentTimeMillis();
-        if (time - lastTryMS > 60_000L) {
-            triesAtStep.clear();
-        }
-        lastTryMS = time;
-        if (triesAtStep.merge(new Pair<>(step.getSrc(), step.getDest()), 1, Integer::sum) < MAX_TRIES_AT_A_STEP) {
+        triesAtStep.values().removeIf(tries -> time - tries[1] > FORGET_TRIES_AFTER_MS);
+        long[] tries = triesAtStep.computeIfAbsent(new Pair<>(step.getSrc(), step.getDest()), s -> new long[2]);
+        tries[1] = time;
+        if (++tries[0] < MAX_TRIES_AT_A_STEP) {
             return false;
         }
         triesAtStep.clear();
@@ -513,14 +516,16 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     /**
      * On ice we slide on for two or three blocks after we've arrived. Sneaking doesn't stop that, but it keeps us from
      * going over an edge
+     *
+     * @param ended Whether a path has just ended. At any other time it's the player who walks there
      */
-    void stopBeforeTheEdge() {
+    void stopBeforeTheEdge(boolean ended) {
         LocalPlayer player = ctx.player();
         Vec3 speed = player.getDeltaMovement();
         // the game itself takes anything slower for standing
         boolean slides = player.onGround() && Math.max(Math.abs(speed.x), Math.abs(speed.z)) >= 0.003D && ticksSliding < 100
                 && !player.getAbilities().flying && !player.isPassenger() && !baritone.getElytraProcess().isActive(); // that one wants to jump off
-        if (slides && (ticksSliding > 0 || slidesOverAnEdge(speed))) {
+        if (slides && (ticksSliding > 0 || ended && slidesOverAnEdge(speed))) {
             ticksSliding++;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
         } else if (ticksSliding > 0) {
@@ -538,11 +543,11 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         double left = 1 / (1 - friction * 0.91D); // ticks at this speed until we stand
         for (double way = 0; way <= 1; way += 0.1D) {
             BetterBlockPos floor = new BetterBlockPos(ctx.player().position().x + speed.x * left * way, feet.y - 1, ctx.player().position().z + speed.z * left * way);
-            if (!MovementHelper.canWalkOn(ctx, floor) && !MovementHelper.canWalkOn(ctx, floor.below())) {
-                return true;
-            }
             if (!MovementHelper.canWalkThrough(ctx, floor.above())) {
                 return false; // that stops us
+            }
+            if (!MovementHelper.canWalkOn(ctx, floor) && !MovementHelper.canWalkOn(ctx, floor.below())) {
+                return true;
             }
         }
         return false;

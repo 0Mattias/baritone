@@ -23,9 +23,11 @@ import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementState;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.Test;
@@ -81,6 +83,9 @@ public class StepOntoSlabTest {
         assertEquals("a carpet", false, jumpsOnto(slab, 0.5, Blocks.RED_CARPET.defaultBlockState(), 5.7));
         assertEquals("nothing there", false, jumpsOnto(slab, 0.5, Blocks.AIR.defaultBlockState(), 5.7));
         assertEquals("from a full block", false, jumpsOnto(stone, 1, twoLayers, 5.7));
+        assertEquals("past an open door", false, jumpsOnto(stone, 1, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.OPEN, true), 5.7));
+        assertEquals("past an open door", false, jumpsOnto(slab, 0.5, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.OPEN, true), 5.7));
+        assertEquals("a ladder", false, jumpsOnto(stone, 1, Blocks.LADDER.defaultBlockState(), 5.7));
         assertEquals("not there yet", false, jumpsOnto(slab, 0.5, twoLayers, 5.2));
     }
 
