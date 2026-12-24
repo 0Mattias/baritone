@@ -64,6 +64,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private boolean failedWithoutOres;
     private int desiredQuantity;
     private int tickCount;
+    private volatile boolean rescanning;
 
     public MineProcess(Baritone baritone) {
         super(baritone);
@@ -111,9 +112,16 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
         List<BlockPos> curr = new ArrayList<>(knownOreLocations);
         // rescan does nothing in legit mode, so don't copy the chunk provider and spin up a thread for it to do nothing
-        if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 && !Baritone.settings().legitMine.value) { // big brain
+        if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 && !Baritone.settings().legitMine.value && !rescanning) { // big brain
             CalculationContext context = new CalculationContext(baritone, true);
-            Baritone.getExecutor().execute(() -> rescan(curr, context));
+            rescanning = true; // it can take longer than the interval, so don't start another one on top of it
+            Baritone.getExecutor().execute(() -> {
+                try {
+                    rescan(curr, context);
+                } finally {
+                    rescanning = false;
+                }
+            });
         }
         if (Baritone.settings().legitMine.value) {
             if (!addNearby()) {
@@ -234,6 +242,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
     private void rescan(List<BlockPos> already, CalculationContext context) {
+        BlockOptionalMetaLookup lookedFor = this.filter;
         BlockOptionalMetaLookup filter = filterFilter();
         if (filter == null) {
             return;
@@ -244,15 +253,20 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         List<BlockPos> dropped = droppedItemsScan();
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped);
         locs.addAll(dropped);
-        if (locs.isEmpty() && !Baritone.settings().exploreForBlocks.value) {
-            logDirect("No locations for " + filter + " known, cancelling");
-            if (Baritone.settings().notificationOnMineFail.value) {
-                logNotification("No locations for " + filter + " known, cancelling", true);
+        synchronized (this) {
+            if (this.filter != lookedFor) {
+                return; // we're mining something else now (or nothing), this answer is for the old one
+            }
+            if (!locs.isEmpty() || Baritone.settings().exploreForBlocks.value) {
+                knownOreLocations = locs;
+                return;
             }
             cancel();
-            return;
         }
-        knownOreLocations = locs;
+        logDirect("No locations for " + filter + " known, cancelling");
+        if (Baritone.settings().notificationOnMineFail.value) {
+            logNotification("No locations for " + filter + " known, cancelling", true);
+        }
     }
 
     private boolean internalMiningGoal(BlockPos pos, CalculationContext context, List<BlockPos> locs) {
@@ -649,7 +663,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
     @Override
-    public void mine(int quantity, BlockOptionalMetaLookup filter) {
+    public synchronized void mine(int quantity, BlockOptionalMetaLookup filter) {
+        if (filter != null && !filter.toString().equals(String.valueOf(this.filter))) {
+            baritone.getPathingControlManager().startOver(this);
+        }
         this.filter = filter;
         if (this.filterFilter() == null) {
             this.filter = null;
