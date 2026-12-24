@@ -102,7 +102,7 @@ def c3_7(b):
     "A torch at the feet"
     b.clean("#allowBreak false"); b.c("tp @p 700.5 -60 700.5", "(3 s)", "setblock 700 -60 700 torch", "item replace entity @p hotbar.0 with cobblestone 64"); b.t("#goto 700 -55 700", "(30 s)", "#stop"); torch, p = b.passed("block 700 -60 700 torch"), b.pos()
     b.check("3.7a", c3_7.__doc__, torch, f"torch {torch}, at {at(p)}", "the torch is still there. Higher than y -58 is wished for, not the mark")
-    b.mark(); b.c("fill 698 -60 698 702 -54 702 air", "tp @p 700.5 -60 700.5", "setblock 700 -60 700 torch"); b.t("#allowBreak true", "#goto 700 -55 700"); t = b.near(700, -55, 700, 30); n = sum(b.passed(f"block 700 {y} 700 cobblestone") for y in range(-60, -55))
+    b.mark(); b.c("fill 698 -60 698 702 -54 702 air", "tp @p 700.5 -60 700.5", "setblock 700 -60 700 torch"); b.t("#allowBreak true", "#goto 700 -55 700"); t = b.near(700, -55, 700, 30); time.sleep(1); n = sum(b.passed(f"block 700 {y} 700 cobblestone") for y in range(-60, -55))
     b.check("3.7b", "The same with breaking allowed", t is not None and n == 5, f"up in {r1(t)} s, {n} of 5 blocks of cobblestone in the torch's column", "pillars straight up from the torch")
 
 
@@ -287,6 +287,7 @@ def c4_3(b):
 
 def c4_4(b):
     "Other commands after a flight that ended early"
+    time.sleep(6)  # whoever still falls from 4.3 is down by then
     b.clean("#elytraTermsAccepted true"); b.c("spawnpoint @p 0 -60 2700", "item replace entity @p armor.chest with elytra", "item replace entity @p hotbar.0 with firework_rocket 64", "tp @p 0.5 -60 2600.5", "(3 s)")
     b.t("#goal 3000 2600", "#elytra", "(3 s)", "#goto 20 2600", "(15 s)"); p = b.pos(); b.check("4.4a", "#goto after #elytra on the ground", abs(math.floor(p[0]) - 20) <= 1 and abs(math.floor(p[2]) - 2600) <= 1, f"at {at(p)}", "at 20 2600 (1 block)")
     b.mark(); b.t("#goal 3000 2600", "#elytra", "(3 s)", "#mine 5 grass_block", "(60 s)"); n = b.count("dirt"); b.check("4.4b", "#mine after #elytra on the ground", n >= 5, f"{n} dirt", "5 or more")
