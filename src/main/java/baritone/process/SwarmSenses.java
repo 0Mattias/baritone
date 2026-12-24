@@ -38,6 +38,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -61,6 +62,8 @@ final class SwarmSenses {
 
     private static final double MAX_FAR = 64;
     private static final int MAX_ENTITIES = 64;
+    // looking further than this for walls in between is of no use to anybody
+    private static final double SIGHT = 32;
     private static final int MAX_NAMES = 8;
     private static final int MAX_PLACES = 64;
     // with one place for each chunk. a line has room for about 2500 places
@@ -208,7 +211,11 @@ final class SwarmSenses {
             } else if (entity instanceof LivingEntity && alive.size() < MAX_ENTITIES && !((LivingEntity) entity).isDeadOrDying()) {
                 one.addProperty("what", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath());
                 one.addProperty("hp", ((LivingEntity) entity).getHealth());
-                one.addProperty("angry", entity instanceof EnderMan ? ((EnderMan) entity).isCreepy() : entity instanceof Mob && ((Mob) entity).isAggressive());
+                // a creeper that is about to go off doesn't count as aggressive for the game
+                one.addProperty("angry", entity instanceof EnderMan ? ((EnderMan) entity).isCreepy() : entity instanceof Creeper && ((Creeper) entity).getSwellDir() > 0 || entity instanceof Mob && ((Mob) entity).isAggressive());
+                if (entity.distanceTo(ctx.player()) < SIGHT && ctx.player().hasLineOfSight(entity)) {
+                    one.addProperty("sees", true); // and so it sees the player too
+                }
                 if (SwarmHitProcess.isSomebodys(entity)) {
                     one.addProperty("owned", true);
                 }

@@ -19,6 +19,7 @@ package baritone.process;
 
 import baritone.Baritone;
 import baritone.api.pathing.goals.GoalNear;
+import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.Rotation;
@@ -29,9 +30,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -58,7 +61,13 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     // an enderman takes its time to come back
     private static final int QUIET_TICKS = 100;
 
+    // a creeper goes off a second and a half after it has come this near, unless somebody gets far enough away
+    private static final double CREEPER_FAR = 8;
+    private static final float SHIELD_UP = 0.4F;
+
     private double last;
+    private boolean backsOff;
+    private boolean blocks;
     private float health;
     private int hits;
     private double nearest;
@@ -75,10 +84,13 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         this.hits = 0;
         this.nearest = Double.MAX_VALUE;
         this.quiet = 0;
+        this.backsOff = false;
     }
 
     @Override
-    protected void stop() {}
+    protected void stop() {
+        this.shield(false);
+    }
 
     @Override
     boolean isGettingOn() {
@@ -132,6 +144,12 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
             this.take(what); // and with bare hands if it has none, because standing there is worse
         }
+        if (target instanceof Creeper) {
+            final PathingCommand careful = this.mind((Creeper) target, isSafeToCancel);
+            if (careful != null) {
+                return careful;
+            }
+        }
         final Vec3 eyes = ctx.player().getEyePosition(1);
         final AABB box = target.getBoundingBox();
         final Vec3 nearest = new Vec3(clamp(eyes.x, box.minX, box.maxX), clamp(eyes.y, box.minY, box.maxY), clamp(eyes.z, box.minZ, box.maxZ));
@@ -162,8 +180,57 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
                 ctx.player().swing(InteractionHand.MAIN_HAND);
             });
             this.hits++;
+            this.backsOff = target instanceof Creeper && !this.hasShield();
         }
         return isSafeToCancel || this.task.stay ? STAY : after;
+    }
+
+    /**
+     * It goes off when somebody stays close to it for long enough. Behind a shield that does nothing. Without one the only way is to
+     * hit it, get away until it has calmed down, and come back
+     *
+     * @return {@code null} when it's safe to go for it
+     */
+    private PathingCommand mind(final Creeper creeper, final boolean isSafeToCancel) {
+        final boolean shield = this.hasShield();
+        final float swelling = creeper.getSwelling(1);
+        if (shield && swelling > SHIELD_UP && this.last < CREEPER_FAR) {
+            baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(ctx.player().getEyePosition(1), creeper.getBoundingBox().getCenter(), ctx.playerRotations()), true);
+            this.shield(true);
+            this.quiet = 0;
+            return STAY;
+        }
+        this.shield(false);
+        this.backsOff |= !shield && swelling > SHIELD_UP;
+        if (this.backsOff && (this.last >= CREEPER_FAR || shield)) {
+            this.backsOff = false;
+        }
+        if (this.backsOff) {
+            this.quiet = 0;
+            return new PathingCommand(new GoalRunAway(CREEPER_FAR + 1, creeper.blockPosition()), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        }
+        return null;
+    }
+
+    private boolean hasShield() {
+        final ItemStack held = ctx.player().getOffhandItem();
+        return held.getItem() == Items.SHIELD && !ctx.player().getCooldowns().isOnCooldown(held);
+    }
+
+    /**
+     * The game lowers it as soon as nobody holds down the key for it
+     */
+    private void shield(final boolean up) {
+        if (up && !ctx.player().isUsingItem()) {
+            ctx.minecraft().gameMode.useItem(ctx.player(), InteractionHand.OFF_HAND);
+        }
+        if (up || this.blocks) {
+            ctx.minecraft().options.keyUse.setDown(up);
+        }
+        if (!up && this.blocks && ctx.player() != null && ctx.player().isUsingItem()) {
+            ctx.minecraft().gameMode.releaseUsingItem(ctx.player());
+        }
+        this.blocks = up;
     }
 
     /**

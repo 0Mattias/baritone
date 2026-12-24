@@ -182,10 +182,10 @@ After an eye of ender it says where that went, before `done`: `{"k":"eye","bot":
 `look.what` can also be:
 
 - `{"at":"me"}`. `seen.what` has `of` `me`, `hp`, `food`, `air`, `level`, `burns`, `lava`, `wet`, `ground`, `sleeps`, `day` (ticks into the day, dark from
-  13,000 to 23,000), `deep` (blocks between its feet and the sky), `open` (ways into where it stands, of 10; 0 is shut in), `worn`
+  13,000 to 23,000), `deep` (blocks up to the ground above its feet, 0 when it stands on it or under a tree), `open` (ways into where it stands, of 10; 0 is shut in), `worn`
   (by place: `what`, and `left` for how often it can be used), `bag` (**everything** in its 36 slots, unlike `bag` in `work`) and `tools` (one by one, with `left`). The dead answer too.
 - `{"at":"near","far":24,"blocks":[...],"chunks":true,"most":256}`. `seen.what` has `of` `near` and what is within `far` blocks, 64 at most, the nearest first and at most 64 of each: `alive`
-  (`id`, `what`, `p`, `hp`, `angry`, `holds`, and `owned` for one that is tame or has a name), `lies` (things on the ground: `id`, `what`, `n`, `p`) and `frames` (item frames with something
+  (`id`, `what`, `p`, `hp`, `angry`, `holds`, `sees` when nothing is in between, for up to 32 blocks, and `owned` for one that is tame or has a name), `lies` (things on the ground: `id`, `what`, `n`, `p`) and `frames` (item frames with something
   in them). With `blocks`, up to 8 names, `blocks` has the places of each in all loaded chunks, whatever `far` says: `[x,y,z]`, the nearest `most`, 64 at most. With `chunks` true
   it is one place for each chunk that has any, and how many, `[x,y,z,n]`, 256 chunks at most, and `n` stops at 64. That is a map; the other is for when it is there.
   Players are in neither, they are in `saw`.
