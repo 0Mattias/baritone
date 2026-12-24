@@ -264,7 +264,7 @@ public class BuilderConnectionsTest {
         }
         BlockState petals = Blocks.PINK_PETALS.defaultBlockState();
         assertFalse("grows on in the direction it has", BuilderProcess.isPartOf(petals.cycle(HorizontalDirectionalBlock.FACING), petals.setValue(BlockStateProperties.FLOWER_AMOUNT, 3)));
-        assertFalse(BuilderProcess.isPartOf(Blocks.CANDLE.defaultBlockState(), Blocks.RED_CANDLE.defaultBlockState().setValue(BlockStateProperties.CANDLES, 3)));
+        assertFalse(BuilderProcess.isPartOf(Blocks.CANDLE.defaultBlockState(), Blocks.DYED_CANDLE.red().defaultBlockState().setValue(BlockStateProperties.CANDLES, 3)));
     }
 
     @Test

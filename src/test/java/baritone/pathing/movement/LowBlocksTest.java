@@ -53,7 +53,7 @@ public class LowBlocksTest {
 
     @Test
     public void steppingOntoThemTakesRoom() {
-        for (Block block : new Block[]{Blocks.CANDLE, Blocks.RED_CANDLE, Blocks.DAYLIGHT_DETECTOR}) {
+        for (Block block : new Block[]{Blocks.CANDLE, Blocks.DYED_CANDLE.red(), Blocks.DAYLIGHT_DETECTOR}) {
             assertPassable(block + " in the open", true, with(block));
             assertPassable(block + " beside a wall", true, with(block).with(1, FLOOR + 1, 0, Blocks.STONE).with(1, FLOOR + 2, 0, Blocks.STONE).with(1, FLOOR + 3, 0, Blocks.STONE));
             assertPassable(block + " under a low ceiling", false, with(block).with(0, FLOOR + 3, 0, Blocks.STONE));

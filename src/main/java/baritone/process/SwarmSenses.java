@@ -114,7 +114,7 @@ final class SwarmSenses {
         seen.addProperty("wet", me.isInWater());
         seen.addProperty("ground", me.onGround());
         seen.addProperty("sleeps", me.isSleeping());
-        seen.addProperty("day", Math.floorMod(ctx.world().getDayTime(), 24_000L));
+        seen.addProperty("day", Math.floorMod(ctx.world().getOverworldClockTime(), 24_000L));
         // how many blocks there are between here and the sky, and how many ways into where it stands
         seen.addProperty("deep", Math.max(0, ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, feet.getX(), feet.getZ()) - feet.getY()));
         seen.addProperty("open", open(ctx, feet));
@@ -255,7 +255,7 @@ final class SwarmSenses {
     private static List<ChunkPos> loaded(final IPlayerContext ctx) {
         final ChunkPos here = ChunkPos.containing(ctx.playerFeet());
         return ChunkPos.rangeClosed(here, CHUNKS)
-                .filter(chunk -> ctx.world().getChunkSource().hasChunk(chunk.x, chunk.z))
+                .filter(chunk -> ctx.world().getChunkSource().hasChunk(chunk.x(), chunk.z()))
                 .sorted(Comparator.comparingInt(here::getChessboardDistance))
                 .collect(Collectors.toList());
     }

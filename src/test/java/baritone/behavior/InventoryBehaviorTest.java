@@ -132,7 +132,7 @@ public class InventoryBehaviorTest {
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.giveInventory(player);
         TestBaritone.set(Entity.class, player, "position", new Vec3(0.5, 64, 0.5));
-        player.getInventory().setItem(0, new ItemStack(Items.WHITE_CARPET, 64));
+        player.getInventory().setItem(0, new ItemStack(Blocks.CARPET.white(), 64));
         player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
         Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
