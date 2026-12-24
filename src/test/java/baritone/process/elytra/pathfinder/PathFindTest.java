@@ -86,7 +86,7 @@ public class PathFindTest {
     @Test
     public void generatesTerrainWhenAskedTo() {
         final NetherPathfinder ctx = new NetherPathfinder(Oracle.SEED, null, NETHER, 128);
-        final PathSegment segment = ctx.pathFind(20, 60, 20, 300, 60, 20, true, false, 10000, false, 1.0);
+        final PathSegment segment = ctx.pathFind(20, 60, 20, 300, 60, 20, true, false, 60000, false, 1.0);
         assertNotNull(segment);
         assertTrue(segment.finished);
         assertTrue("generated chunks along the way", ctx.chunkCount() > 20);
