@@ -4,7 +4,7 @@
 //! Some of the players can be flown by this as well, so that a test needs nobody at the keyboard: one who goes round a few
 //! places, like a runner to look for or a player to stay with, and ones who attack. They are no bots of the planner. It only
 //! knows of them what the bots see.
-use crate::{far, measure::lost};
+use crate::{Strays, astray, far, measure::lost};
 use std::collections::BTreeMap;
 use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3};
 use swarm_pilot::{CRUISE, geo::*};
@@ -62,7 +62,7 @@ impl Setup {
             _ if !self.attack.is_empty() && self.player.is_empty() => Some("--attack needs --player"),
             _ if self.supplies.is_some() && self.duty >= self.bots => Some("with --supplies there have to be more --bots than --duty, or nobody can take over"),
             _ if self.supplies.is_some() && !(64..=36 * 64).contains(&self.rockets) => Some("--rockets is what a bot carries when it's full: 64 to 2304"),
-            _ if self.supplies.is_some() && !(100..=432).contains(&self.wing) => Some("--wing is what is left of a good elytra: 100 to 432"),
+            _ if self.supplies.is_some() && !(150..=432).contains(&self.wing) => Some("--wing is what is left of a good elytra: 150 to 432"),
             _ if self.roof < self.floor + 40. => Some("--roof has to be 40 blocks over --floor, or more"),
             _ if self.rounds.values().any(|r| r.len() < 2) => Some("a round needs two places or more"),
             _ => None,
@@ -115,6 +115,8 @@ pub struct Go {
     hellos: Vec<Up>,
     flown: BTreeMap<String, Flown>,
     job: Option<(JobId, i64)>,
+    /// The job that brings down who is left over, see [`Strays`].
+    strays: Option<JobId>,
     over: Option<i64>,
     last: BTreeMap<String, State>,
     empty: BTreeMap<String, bool>,
@@ -128,7 +130,7 @@ impl Go {
     pub fn new(set: Setup) -> Go {
         let mut rules = Rules::default();
         rules.swap = set.supplies.map(|at| Swap { dim: set.dim.clone(), rockets: set.rockets, wing: set.wing, ..Swap::new(at, set.duty) });
-        Go { set, planner: Planner::new(rules), clocks: Clocks::default(), now: None, hellos: vec![], flown: BTreeMap::new(), job: None, over: None, last: BTreeMap::new(), empty: BTreeMap::new(), missing: None, out: vec![], news: vec![], result: Outcome::default() }
+        Go { set, planner: Planner::new(rules), clocks: Clocks::default(), now: None, hellos: vec![], flown: BTreeMap::new(), job: None, strays: None, over: None, last: BTreeMap::new(), empty: BTreeMap::new(), missing: None, out: vec![], news: vec![], result: Outcome::default() }
     }
     /// The job is over, and everybody had two seconds to hear that they should land.
     pub fn finished(&self) -> bool { self.over.is_some_and(|t| self.now.is_none_or(|n| n - t > 100)) }
@@ -151,7 +153,7 @@ impl Go {
                     self.news.push("the server's clock starts somewhere else, so the job begins again".into());
                     self.planner.restart(s.t - 1);
                     self.clocks.restart();
-                    (self.now, self.job, self.missing) = (Some(s.t - 1), None, None);
+                    (self.now, self.job, self.strays, self.missing) = (Some(s.t - 1), None, None, None);
                     self.result = Outcome::default();
                     self.last.clear();
                 }
@@ -238,7 +240,7 @@ impl Go {
         self.last.remove(name);
         self.hellos.retain(|h| !matches!(h, Up::Hello { bot, .. } if bot == name));
         if self.flown.remove(name).is_some() || self.planner.hear(Up::Bye { bot: name.into(), t: now, why: "connection lost".into() }, now).is_ok() { self.news.push(format!("{name} is gone")); }
-        if self.clocks.is_empty() { self.planner.restart(0); (self.now, self.job) = (None, None); }
+        if self.clocks.is_empty() { self.planner.restart(0); (self.now, self.job, self.strays) = (None, None, None); }
     }
 
     fn pending(&mut self, to: i64) {
@@ -247,7 +249,7 @@ impl Go {
             self.stage(now);
             let (orders, notes) = self.planner.tick(now);
             for d in orders { match d { Down::Order(o) => self.send(o), Down::Welcome { ref bot, .. } => self.out.push((bot.clone(), d.line())), Down::Unknown => {} } }
-            for n in notes { match n { Note::Stage { stage, .. } => self.news.push(stage.text().into()), Note::Work { bot, text } if text.starts_with("taking over") => self.news.push(format!("{bot} is {text}")), Note::Lost { bot, why } => self.news.push(format!("{bot} is out: {why}")), _ => {} } }
+            for n in notes { match n { Note::Stage { stage, .. } if stage.text().is_empty() => {} Note::Stage { stage, .. } => self.news.push(stage.text().into()), Note::Work { bot, text } if text.starts_with("taking over") => self.news.push(format!("{bot} is {text}")), Note::Lost { bot, why } => self.news.push(format!("{bot} is out: {why}")), _ => {} } }
             self.fly(now);
         }
     }
@@ -258,6 +260,9 @@ impl Go {
     }
 
     fn stage(&mut self, now: i64) {
+        // It has to be the last one, so that it gets only those whom the job doesn't want. Who is down is free again.
+        let strays = *self.strays.get_or_insert_with(|| self.planner.add(Strays::default()));
+        for b in self.planner.bots.values_mut().filter(|b| b.job == Some(strays) && b.state.as_ref().is_some_and(|s| !s.gliding)) { b.job = None; }
         if self.over.is_some() { return; }
         let Some((job, since)) = self.job else {
             let names: Vec<&String> = self.set.rounds.keys().chain(&self.set.attack).filter(|n| !self.flown.get(*n).is_some_and(|f| f.state.is_some())).collect();
@@ -266,6 +271,8 @@ impl Go {
             let fit = self.planner.bots.values().filter(|b| b.state.is_some()).count();
             if fit >= self.set.bots && names.is_empty() && late.is_empty() {
                 self.job = Some((self.set.job()(&mut self.planner), now));
+                self.planner.stop(strays, "");
+                self.strays = Some(self.planner.add(Strays::default()));
                 self.news.push("go".into());
             } else if now - *self.missing.get_or_insert(now) >= 1200 {
                 self.missing = Some(now);
@@ -293,7 +300,10 @@ impl Go {
         for (name, f) in &mut self.flown {
             let Some(s) = &f.state else { continue };
             f.died |= s.hp <= 0.;
-            let act = if f.out || f.died || self.over.is_some() { if now % 20 != 0 { continue; } Act::Land } else if let Some(round) = self.set.rounds.get(name) {
+            let act = if f.out || f.died || self.over.is_some() {
+                // Like the bots it needs an order before it can drop that and land.
+                if astray(s) && now % 10 == 0 { Act::Fly { at: s.p, vel: [0.; 3], from: now } } else if now % 20 == 5 { Act::Land } else { continue }
+            } else if let Some(round) = self.set.rounds.get(name) {
                 let to = round[f.leg % round.len()];
                 let d = sub(to, s.p);
                 if d[0].hypot(d[2]) < 25. { f.leg += 1; }

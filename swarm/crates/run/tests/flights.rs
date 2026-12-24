@@ -70,17 +70,19 @@ impl World {
     }
     fn below(&mut self, n: u64) -> i64 { self.dice ^= self.dice << 13; self.dice ^= self.dice >> 7; self.dice ^= self.dice << 17; ((self.dice.wrapping_mul(0x2545F4914F6CDD1D) >> 33) % n) as i64 }
 
-    fn tick(&mut self) {
+    fn tick(&mut self) { self.tick_without(&[]); }
+    /// These are not connected.
+    fn tick_without(&mut self, away: &[&str]) {
         self.t += 1;
         let t = self.t;
         self.clocks();
         for b in &mut self.all { b.trail.push(b.p); }
         let now = |w: Option<(usize, i64, i64)>, i| w.is_some_and(|(who, from, to)| who == i && (from..to).contains(&t));
         let down = |i| self.left == 0 && now(self.empty, i);
-        if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, _)| !now(self.quiet, *i)) {
+        if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, b)| !now(self.quiet, *i) && !away.contains(&b.name.as_str())) {
             // What it saw comes first, as in Baritone.
             for o in self.all.iter().filter(|o| o.name != b.name) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says - self.behind(i), other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
-            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: 0, trip: None }).line());
+            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: b.order.as_ref().map_or(0, |o| o.n), trip: None }).line());
             assert!(self.lenient || r.is_ok(), "{r:?}");
         } }
         for (to, l) in self.show.lines() { if let Down::Order(mut o) = Down::read(&l).unwrap() {
@@ -489,4 +491,52 @@ fn running_out_at_random_never_holds_up_the_flights_for_good() {
         w.all_flights();
         assert_eq!(w.show.flown.len(), 4, "{k} {:?}", w.show.news);
     }
+}
+
+/// Everything that this player is told while the others that are named are away, each order once.
+fn told(w: &mut World, i: usize, away: &[&str], ticks: i64) -> Vec<Act> {
+    let (mut n, mut acts) = (0, vec![]);
+    for _ in 0..ticks {
+        w.tick_without(away);
+        if let Some(o) = &w.all[i].order && o.n != n { n = o.n; acts.push(o.act.clone()); }
+    }
+    acts
+}
+
+/// A game that crashes leaves its player in the air. When it comes back it is still gliding, and has no order any more. Nobody
+/// said anything to it while others were missing, and it sank into whatever was ahead.
+#[test]
+fn whoever_comes_back_in_the_air_is_brought_down() {
+    for hurt in [false, true] {
+        let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
+        while w.show.flown.is_empty() { w.tick(); }
+        w.show.gone("bot2");
+        if hurt { w.hurt = Some((2, w.t, w.t + 2000)); }
+        // It may happen again and again before the other one is back.
+        for time in 0..4 {
+            w.show.gone("bot1");
+            told(&mut w, 2, &["bot1", "bot2"], 100);
+            w.all[2].order = None;
+            w.show.hear(&hello("bot1")).unwrap();
+            let acts = told(&mut w, 2, &["bot2"], 100);
+            // `land` alone does nothing to a bot that has no order at all.
+            assert!(matches!(acts.first(), Some(Act::Fly { .. })), "{hurt} {time}: {acts:?}");
+            assert_eq!(acts.last(), Some(&Act::Land), "{hurt} {time}: {acts:?}");
+        }
+        w.show.hear(&hello("bot2")).unwrap();
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 2);
+    }
+}
+
+/// The same for the runner, before the first flight as well. It doesn't burn its fireworks until everybody is there.
+#[test]
+fn a_runner_that_comes_in_the_air_is_brought_down() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net]), 11);
+    let acts = told(&mut w, 0, &["bot1"], 300);
+    assert!(matches!(acts.first(), Some(Act::Fly { .. })), "{acts:?}");
+    assert_eq!(acts.last(), Some(&Act::Land), "{acts:?}");
+    assert!(acts.iter().filter(|a| matches!(a, Act::Fly { .. })).count() < 10, "{acts:?}");
+    w.show.hear(&hello("bot1")).unwrap();
+    w.all_flights();
 }

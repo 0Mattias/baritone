@@ -27,7 +27,7 @@ pub struct Rules {
     pub good_for: i64,
     /// A bot that says nothing for this long is lost.
     pub silent: i64,
-    /// A bot below any of these is sent down.
+    /// A bot below any of these is sent down. For the elytra see [`Rules::wing_at`].
     pub hp: f32,
     pub rockets: u32,
     pub wing: u32,
@@ -35,13 +35,18 @@ pub struct Rules {
     pub swap: Option<swap::Swap>,
 }
 impl Default for Rules {
-    fn default() -> Self { Rules { every: 5, good_for: 40, silent: 20, hp: 6., rockets: 3, wing: 20, swap: None } }
+    fn default() -> Self { Rules { every: 5, good_for: 40, silent: 20, hp: 6., rockets: 3, wing: 60, swap: None } }
 }
 
 impl Rules {
+    /// The durability that somebody at this height needs to come down. A glide wears off one a second, and coming down takes a
+    /// second for every four blocks and up to ten more to find a place. From far up that is more than `wing`, and less never
+    /// is: whoever is down then doesn't take off again with what would last for a moment. The ground may be lower than the sea,
+    /// but hardly where somebody can land.
+    pub fn wing_at(&self, y: f64) -> u32 { self.wing.max((10. + (y - 64.) / 4.).max(0.) as u32) }
     /// Why somebody like this can't fly any more, if so.
     pub fn tired(&self, s: &State) -> Option<&'static str> {
-        if s.hp < self.hp { Some("hurt") } else if s.rockets < self.rockets { Some("out of rockets") } else if s.wing < self.wing { Some("elytra worn out") } else { None }
+        if s.hp < self.hp { Some("hurt") } else if s.rockets < self.rockets { Some("out of rockets") } else if s.wing < self.wing_at(s.p[1]) { Some("elytra worn out") } else { None }
     }
 }
 
@@ -82,6 +87,8 @@ pub trait Job: Send {
     /// Lower is better, None is unfit. Only free bots are asked about.
     fn fits(&self, bot: &Bot, others: &BTreeMap<String, Track>, now: i64) -> Option<f64>;
     fn plan(&mut self, view: &View) -> Plan;
+    /// Whether it takes those as well that can't fly any more. Only to bring them down.
+    fn takes_worn(&self) -> bool { false }
     /// A hit by one of the crew.
     fn touched(&mut self, _bot: &str, _other: &str, _now: i64) {}
     /// Somebody was hurt by somebody else, as a bot's game heard it. `ours`: it was one of the bots.
@@ -297,9 +304,9 @@ impl Planner {
         // Whoever has no job and isn't full gets supplies, also when it was sent down for running low.
         for b in self.bots.values().filter(|b| b.job.is_none() && b.knows_well("refill") && b.state.is_some() && !Swaps::full(s, b)) { self.swaps.doing.insert(b.id.clone(), Doing::Home); }
         // Whoever doesn't know that order flies on until it can't, and lands, as without this.
-        let duty: Vec<&Bot> = self.bots.values().filter(|b| b.job.is_some() && b.knows_well("refill")).collect();
+        let duty: Vec<&Bot> = self.bots.values().filter(|b| b.knows_well("refill") && self.jobs.iter().any(|r| b.job == Some(r.id) && !r.job.takes_worn())).collect();
         let ready: Vec<&Bot> = self.bots.values().filter(|b| b.job.is_none() && !b.spent && !self.swaps.doing.contains_key(&b.id) && b.knows_well("refill") && Swaps::full(s, b)).collect();
-        let (home, out) = self.swaps.plan(s, &duty, &ready, self.bots.len(), now);
+        let (home, out) = self.swaps.plan(s, &self.rules, &duty, &ready, self.bots.len(), now);
         for (r, o) in out {
             let job = self.bots.get(&o).and_then(|b| b.job);
             if let Some(b) = self.bots.get_mut(&r) { b.job = job; self.notes.push(Note::Work { bot: r, text: format!("taking over from {o}") }); }
@@ -314,7 +321,7 @@ impl Planner {
         for r in &mut self.jobs {
             let over = r.stage.over();
             for b in self.bots.values_mut().filter(|b| b.job == Some(r.id)) {
-                let tired = b.tired(&self.rules);
+                let tired = b.tired(&self.rules).filter(|_| !r.job.takes_worn());
                 if over || tired.is_some() {
                     b.job = None;
                     acts.insert(b.id.clone(), (r.id.to_string(), Act::Land));
@@ -323,9 +330,9 @@ impl Planner {
             }
             if over { continue; }
             let (_, mut most) = r.job.size();
-            if let Some(s) = &self.rules.swap { most = most.min(s.duty); }
+            if let Some(s) = self.rules.swap.as_ref().filter(|_| !r.job.takes_worn()) { most = most.min(s.duty); }
             let have = self.bots.values().filter(|b| b.job == Some(r.id)).count();
-            let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && !b.spent && !self.swaps.doing.contains_key(&b.id) && b.state.is_some() && b.tired(&self.rules).is_none()).filter_map(|b| Some((r.job.fits(b, &self.others, now)?, b.id.clone()))).collect();
+            let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && !self.swaps.doing.contains_key(&b.id) && b.state.is_some() && (r.job.takes_worn() || !b.spent && b.tired(&self.rules).is_none())).filter_map(|b| Some((r.job.fits(b, &self.others, now)?, b.id.clone()))).collect();
             free.sort_by(|a, b| a.0.total_cmp(&b.0));
             for (_, id) in free.into_iter().take(most.saturating_sub(have)) { self.bots.get_mut(&id).expect("listed above").job = Some(r.id); }
 

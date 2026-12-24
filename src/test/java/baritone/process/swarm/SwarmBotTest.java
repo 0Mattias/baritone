@@ -114,6 +114,95 @@ public class SwarmBotTest {
         }
     }
 
+    /**
+     * Somebody who was just put on the ground is not standing on it before the game has moved it once. A glide that starts right
+     * then ends on the next tick, and leaves it not standing again. With the server on the same computer that went on for ever
+     */
+    @Test
+    public void startsNoGlideOnTheGround() {
+        this.sky.motion = new Vec3(0, -0.0784, 0);
+        final boolean[] stands = {false};
+        final SwarmSky put = new SwarmSky(FLOOR, ROOF, new Vec3(0, FLOOR, 0)) {
+            @Override
+            public boolean onGround() {
+                return stands[0];
+            }
+        };
+        put.motion = this.sky.motion;
+        this.bot.hear(order(1, 1000, fly(0, 100, 0, 0)), 0);
+        assertFalse(this.bot.tick(put, 0).jump);
+        stands[0] = true;
+        assertTrue(this.bot.tick(put, 1).jump);
+        // but it does in the air, and in water it swims up, which is slower still
+        stands[0] = false;
+        long t = 2;
+        for (final double sinks : new double[]{0.0754, 0.155, 0.025}) {
+            put.motion = new Vec3(0, -sinks, 0);
+            final boolean first = this.bot.tick(put, t++).jump;
+            assertTrue("sinks " + sinks, first != this.bot.tick(put, t++).jump);
+        }
+    }
+
+    /**
+     * Between walls there is no room to glide, and a bot that came down there lost its speed and fell like a stone. It had
+     * plenty of fireworks
+     */
+    @Test
+    public void aFireworkStopsAFallBetweenWalls() {
+        for (int wide = 3; wide <= 6; wide++) {
+            for (int fall = 0; fall <= 20; fall += 5) {
+                final SwarmBot bot = new SwarmBot("a", 1);
+                final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 150, 0.5));
+                final int w = wide;
+                sky.ground = (x, z) -> Math.abs(x) <= w && Math.abs(z) <= w ? 50 : 160;
+                sky.gliding = true;
+                sky.motion = new Vec3(0.1, -fall / 10., 0);
+                bot.connected();
+                bot.hear(order(1, 1000, fly(0, 150, 0, 0)), 0);
+                bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+                for (int t = 0; t < 2000 && bot.busy(); t++) {
+                    sky.move(bot.tick(sky, t));
+                }
+                assertFalse(bot.busy());
+                assertTrue(wide + " wide, falls at " + fall / 10. + ": " + sky.health + " left", sky.health > 10);
+            }
+        }
+    }
+
+    /**
+     * It went back down the same hole after every firework, until none was left
+     */
+    @Test
+    public void looksForAnotherPlaceAfterAFall() {
+        int most = 0;
+        int dead = 0;
+        for (int seed = 0; seed < 60; seed++) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 170, 0.5));
+            final int s = seed;
+            // pillars, six blocks wide
+            sky.ground = (x, z) -> {
+                final int h = (Math.floorDiv(x, 6) * 73428767 ^ Math.floorDiv(z, 6) * 912931 ^ s * 19349663) * 0x9E3779B1;
+                return 40 + (h >>> 16) % 60;
+            };
+            sky.fireworks = 640;
+            sky.gliding = true;
+            sky.motion = new Vec3(1.5, 0, 0);
+            bot.connected();
+            bot.hear(order(1, 10_000, fly(0, 150, 0, 0)), 0);
+            bot.hear(order(2, 10_000, "{\"do\":\"land\"}"), 0);
+            int t = 0;
+            for (; t < 6000 && bot.busy(); t++) {
+                sky.move(bot.tick(sky, t));
+            }
+            assertFalse("still up after " + t + " ticks, " + seed, bot.busy());
+            most = Math.max(most, sky.used);
+            dead += sky.health <= 0 ? 1 : 0;
+        }
+        assertTrue("used " + most, most < 30);
+        assertEquals(0, dead);
+    }
+
     @Test
     public void staysWithAPointThatMovesAtItsOwnSpeed() {
         this.sky.pos = new Vec3(150, 80, 40);

@@ -4,7 +4,7 @@
 //! back, a full one has already taken its place. All of them start full, so all would run low together. That's why the first ones
 //! go long before they have to.
 
-use crate::Bot;
+use crate::{Bot, Rules};
 use std::collections::{BTreeMap, BTreeSet};
 use swarm_link::{State, Vec3};
 use swarm_pilot::{Fix, geo::*};
@@ -50,7 +50,7 @@ impl Wear {
     /// Ticks that this much lasts. Until it is known, a firework for every 26 ticks and a point of an elytra for every 20.
     pub fn lasts(&self, rockets: u32, wing: u32) -> f64 {
         let rate = |used: f64, usual: f64| (used + usual * 600.) / (self.ticks + 600.);
-        (rockets as f64 / rate(self.rockets, 1. / 26.)).min(wing.saturating_sub(5) as f64 / rate(self.wing, 1. / 20.))
+        (rockets as f64 / rate(self.rockets, 1. / 26.)).min(wing as f64 / rate(self.wing, 1. / 20.))
     }
 }
 
@@ -62,27 +62,30 @@ pub(crate) struct Swaps { pub wear: BTreeMap<String, Wear>, pub doing: BTreeMap<
 
 impl Swaps {
     fn trip(s: &Swap, from: Vec3) -> f64 { len(sub(s.at, from)) / TRIP + 60. }
-    /// Ticks until this one has to go home.
-    fn left(&self, s: &Swap, b: &Bot, now: i64) -> f64 {
+    /// Ticks until this one has to go home: while the way there still lasts, and before the planner sends it down for running low.
+    fn left(&self, s: &Swap, rules: &Rules, b: &Bot, now: i64) -> f64 {
         let (Some(x), Some(f)) = (&b.state, b.fix()) else { return 0. };
-        self.wear.get(&b.id).copied().unwrap_or_default().lasts(x.rockets, x.wing) - Self::trip(s, f.on(now)) * 1.15 - s.spare as f64
+        let wear = self.wear.get(&b.id).copied().unwrap_or_default();
+        let at = f.on(now);
+        let way = wear.lasts(x.rockets, x.wing.saturating_sub(5)) - Self::trip(s, at) * 1.15 - s.spare as f64;
+        way.min(wear.lasts(x.rockets.saturating_sub(rules.rockets), x.wing.saturating_sub(rules.wing_at(at[1]))))
     }
     fn stocked(s: &Swap, x: &State) -> bool { x.rockets * 10 >= s.rockets * 8 && x.wing * 10 >= s.wing * 8 }
     pub fn full(s: &Swap, b: &Bot) -> bool { b.state.as_ref().is_some_and(|x| Self::stocked(s, x) && x.hp >= WELL) }
     pub fn hurt(s: &Swap, b: &Bot) -> bool { b.state.as_ref().is_some_and(|x| Self::stocked(s, x) && x.hp < WELL) }
 
     /// Whom to send home, and which of the waiting ones to send out for whom. `duty` are those with a job, `ready` the full ones without.
-    pub fn plan(&mut self, s: &Swap, duty: &[&Bot], ready: &[&Bot], bots: usize, now: i64) -> (Vec<String>, Vec<(String, String)>) {
+    pub fn plan(&mut self, s: &Swap, rules: &Rules, duty: &[&Bot], ready: &[&Bot], bots: usize, now: i64) -> (Vec<String>, Vec<(String, String)>) {
         self.doing.retain(|_, d| if let Doing::Relief(o) = d { duty.iter().any(|b| b.id == *o) } else { true });
         let place = |b: &Bot| b.fix().map(|f: Fix| f.on(now));
         let relief: Vec<(String, String)> = self.doing.iter().filter_map(|(b, d)| if let Doing::Relief(o) = d { Some((b.clone(), o.clone())) } else { None }).collect();
         let mut home: Vec<String> = vec![];
         for b in duty.iter().filter(|b| !relief.iter().any(|(r, _)| *r == b.id)) {
             let here = relief.iter().filter(|(_, o)| *o == b.id).any(|(r, _)| duty.iter().find(|d| d.id == *r).and_then(|d| Some(len(sub(place(d)?, place(b)?)) < 60.)).unwrap_or(false));
-            if here || self.left(s, b, now) <= 0. { home.push(b.id.clone()); }
+            if here || self.left(s, rules, b, now) <= 0. { home.push(b.id.clone()); }
         }
         // Those who still need somebody, the one that has to go first in front.
-        let mut need: Vec<(f64, &Bot)> = duty.iter().filter(|b| !home.contains(&b.id) && !relief.iter().any(|(r, o)| *r == b.id || *o == b.id)).map(|b| (self.left(s, b, now), *b)).collect();
+        let mut need: Vec<(f64, &Bot)> = duty.iter().filter(|b| !home.contains(&b.id) && !relief.iter().any(|(r, o)| *r == b.id || *o == b.id)).map(|b| (self.left(s, rules, b, now), *b)).collect();
         need.sort_by(|a, b| a.0.total_cmp(&b.0));
         let waiting = bots.saturating_sub(s.duty).max(1);
         let mut out = vec![];
