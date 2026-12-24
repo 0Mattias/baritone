@@ -120,4 +120,13 @@ public class MovementFallTest {
         assertTrue("takes it back", presses(state, Input.CLICK_RIGHT));
         assertEquals(MovementStatus.RUNNING, state.getStatus());
     }
+
+    @Test
+    public void standingOnSomethingLowIsAlsoLanded() {
+        // two pixels high. a lily pad is one and a half
+        world.set(5, 61, 5, Blocks.REPEATER.defaultBlockState());
+        assertEquals("still falling", MovementStatus.RUNNING, tick(5.5, 61.125, 0, -0.5).getStatus());
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        assertEquals(MovementStatus.SUCCESS, tick(5.5, 61.125, 0, -0.08).getStatus());
+    }
 }
