@@ -621,6 +621,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
 
                 @Override
+                public int nextX(int x, int y, int z) {
+                    return realSchematic.nextX(x, y, z);
+                }
+
+                @Override
                 public void reset() {
                     realSchematic.reset();
                 }
@@ -861,7 +866,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         int notHad = 0;
         for (int y = fromY; y < toY && (goOnWithout || incorrectPositions.size() + notHad <= Baritone.settings().incorrectSize.value); y++) {
             for (int z = 0; z < schematic.lengthZ(); z++) {
-                for (int x = 0; x < schematic.widthX(); x++) {
+                for (int x = schematic.nextX(0, y, z); x < schematic.widthX(); x = schematic.nextX(x + 1, y, z)) {
                     int blockX = x + origin.getX();
                     int blockY = y + origin.getY();
                     int blockZ = z + origin.getZ();
