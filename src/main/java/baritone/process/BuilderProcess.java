@@ -61,6 +61,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
@@ -112,6 +113,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     PipeBlock.NORTH, PipeBlock.EAST, PipeBlock.SOUTH, PipeBlock.WEST,
                     BlockStateProperties.NORTH_WALL, BlockStateProperties.EAST_WALL, BlockStateProperties.SOUTH_WALL, BlockStateProperties.WEST_WALL, PipeBlock.UP,
                     BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyDirtBlock.SNOWY
+            );
+
+    // what a block does by itself, or while somebody uses it. nobody can place it like that, and it goes back by itself too
+    private static final Set<Property<?>> IN_USE_PROPS =
+            ImmutableSet.of(
+                    BlockStateProperties.LIT, BlockStateProperties.POWERED, BlockStateProperties.POWER, BlockStateProperties.TRIGGERED,
+                    BlockStateProperties.ENABLED, BlockStateProperties.OCCUPIED, BlockStateProperties.MOISTURE
             );
 
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
@@ -1453,10 +1461,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean ignoreDirection = Baritone.settings().buildIgnoreDirection.value;
         List<String> ignoredProps = Baritone.settings().buildIgnoreProperties.value;
         boolean ignoreConnections = connectsByItself(first);
-        boolean ignoreOpen = opensForUs(first);
+        boolean ignoreOpen = opensForUs(first) || first.getBlock() instanceof BarrelBlock; // open for as long as somebody looks into it
         boolean ignoreWater = gotWet(first, second);
-        if (!ignoreDirection && !ignoreConnections && !ignoreOpen && !ignoreWater && ignoredProps.isEmpty()) {
-            return first.equals(second); // early return if no properties are being ignored
+        if (first.equals(second)) {
+            return true;
         }
         Map<Property<?>, Comparable<?>> map1 = first.getValues();
         Map<Property<?>, Comparable<?>> map2 = second.getValues();
@@ -1465,6 +1473,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     && !(ignoreDirection && ORIENTATION_PROPS.contains(prop))
                     && !(ignoreConnections && CONNECTION_PROPS.contains(prop))
                     && !(ignoreOpen && prop == BlockStateProperties.OPEN)
+                    && !IN_USE_PROPS.contains(prop)
                     && !(ignoreWater && prop == BlockStateProperties.WATERLOGGED)
                     && !(prop == FenceGateBlock.FACING && isTurnedAround(first, second))
                     && !ignoredProps.contains(prop.getName())) {

@@ -40,7 +40,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Fences, walls and stairs take their shape from the blocks next to them, which may not have been built yet.
+ * What a block is like without anybody having placed it that way: fences, walls and stairs take their shape from the
+ * blocks next to them, which may not have been built yet, and a furnace burns.
  */
 public class BuilderConnectionsTest {
 
@@ -120,18 +121,18 @@ public class BuilderConnectionsTest {
             assertFalse(isRight(gate.setValue(FenceGateBlock.FACING, direction.getClockWise()), gate));
             assertFalse(isRight(open.setValue(FenceGateBlock.FACING, direction.getClockWise()), gate));
             assertTrue(isRight(gate.setValue(FenceGateBlock.IN_WALL, true), gate));
-            assertFalse(isRight(gate.setValue(FenceGateBlock.POWERED, true), gate));
+            assertTrue(isRight(gate.setValue(FenceGateBlock.POWERED, true), gate));
         }
         assertFalse(isRight(Blocks.BIRCH_FENCE_GATE.defaultBlockState(), shut));
     }
 
     @Test
     public void anOpenedDoorIsRight() throws Exception {
-        onlyIgnores(Blocks.OAK_DOOR, "open");
+        onlyIgnores(Blocks.OAK_DOOR, "open", "powered");
         // those we can't open, or never do
-        onlyIgnores(Blocks.IRON_DOOR);
-        onlyIgnores(Blocks.OAK_TRAPDOOR);
-        onlyIgnores(Blocks.IRON_TRAPDOOR);
+        onlyIgnores(Blocks.IRON_DOOR, "powered");
+        onlyIgnores(Blocks.OAK_TRAPDOOR, "powered");
+        onlyIgnores(Blocks.IRON_TRAPDOOR, "powered");
     }
 
     @Test
@@ -166,9 +167,25 @@ public class BuilderConnectionsTest {
         assertFalse(isRight(Blocks.OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true), Blocks.BIRCH_SLAB.defaultBlockState()));
     }
 
+    /**
+     * It burns, somebody looks into it or sleeps in it. That's no reason to tear it down
+     */
+    @Test
+    public void whatIsInUseIsRight() throws Exception {
+        onlyIgnores(Blocks.FURNACE, "lit");
+        onlyIgnores(Blocks.BARREL, "open");
+        onlyIgnores(Blocks.RED_BED, "occupied");
+        onlyIgnores(Blocks.FARMLAND, "moisture");
+        onlyIgnores(Blocks.HOPPER, "enabled");
+        onlyIgnores(Blocks.DISPENSER, "triggered");
+        onlyIgnores(Blocks.LEVER, "powered");
+        onlyIgnores(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE, "power");
+        onlyIgnores(Blocks.REDSTONE_LAMP, "lit");
+    }
+
     @Test
     public void whatIsUpToThePlayerCounts() throws Exception {
-        for (Block block : new Block[]{Blocks.VINE, Blocks.OAK_LOG, Blocks.OAK_TRAPDOOR, Blocks.OAK_SLAB, Blocks.CHEST, Blocks.BROWN_MUSHROOM_BLOCK}) {
+        for (Block block : new Block[]{Blocks.VINE, Blocks.OAK_LOG, Blocks.OAK_SLAB, Blocks.CHEST, Blocks.BROWN_MUSHROOM_BLOCK}) {
             onlyIgnores(block);
         }
     }
