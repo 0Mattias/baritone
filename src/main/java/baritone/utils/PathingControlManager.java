@@ -22,9 +22,11 @@ import baritone.api.event.events.TickEvent;
 import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.pathing.calc.IPathingControlManager;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.path.PathExecutor;
 import net.minecraft.core.BlockPos;
@@ -100,6 +102,9 @@ public class PathingControlManager implements IPathingControlManager {
         }
         switch (command.commandType) {
             case SET_GOAL_AND_PAUSE:
+                if (hasPathToOtherGoal(command.goal)) {
+                    p.cancelSegmentIfSafe();
+                }
                 p.secretInternalSetGoalAndPath(command);
             case REQUEST_PAUSE:
                 p.requestPause();
@@ -177,6 +182,21 @@ public class PathingControlManager implements IPathingControlManager {
         return false;
     }
 
+    /**
+     * Whether the path we're about to pause on goes to some other goal than the one that is asked for. That's the case
+     * if it wasn't safe to cancel it when control changed, if control changed during a pause, or if the process started
+     * over with a new goal. No path to this goal is looked for while there is one, so it would stay paused forever
+     */
+    private boolean hasPathToOtherGoal(Goal goal) {
+        PathingBehavior p = baritone.getPathingBehavior();
+        PathExecutor current = p.getCurrent();
+        if (current == null || goal == null || goal != p.getGoal()) {
+            return false; // wait until it's the same goal twice, a new one in every tick would never get a path
+        }
+        Goal other = current.getPath().getGoal();
+        // the path to a goal that's far away can have the simplified goal
+        return other != goal && !(goal instanceof IGoalRenderPos && other instanceof GoalXZ);
+    }
 
     public PathingCommand executeProcesses() {
         for (IBaritoneProcess process : processes) {
