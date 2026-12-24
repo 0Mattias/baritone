@@ -597,11 +597,12 @@ public final class Bench {
             s.add(() -> landing("landing-under", false));
         }
         if (wants("land")) {
-            for (int i = 0; i < 4; i++) {
-                overLand(s, "over", i % 2 == 1, () -> new double[]{spawn.getX() - 480, 140, spawn.getZ(), 1180 / 640.0, 420 / 640.0});
+            // the first only warms up. then in an order in which neither gets the better place
+            for (int i = 0; i < 5; i++) {
+                overLand(s, "over", i == 1 || i == 4, () -> new double[]{spawn.getX() - 480, 140, spawn.getZ(), 1180 / 640.0, 420 / 640.0});
             }
-            for (int i = 0; i < 4; i++) {
-                overLand(s, "under", i % 2 == 1, () -> new double[]{-150, 70, 0, 2, 0});
+            for (int i = 0; i < 5; i++) {
+                overLand(s, "under", i == 1 || i == 4, () -> new double[]{-150, 70, 0, 2, 0});
             }
         }
         if (wants("walk")) {
