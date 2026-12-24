@@ -512,7 +512,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * @return Whether we're jumping, and nothing else should press a key
      */
     private boolean tickHop() {
-        if (!this.hasFlown) {
+        if (!this.hasFlown || Baritone.settings().elytraAutoJump.value) { // which walks to a place to jump off instead
             return false;
         }
         final LocalPlayer player = ctx.player();
@@ -520,8 +520,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final boolean standing = player.onGround() && !wet && ctx.playerMotion().multiply(1, 0, 1).length() < 0.001;
         // looking into a chest, mining or eating, they're busy here
         final boolean busy = player.isUsingItem() || player.swinging || player.containerMenu != player.inventoryMenu;
-        final boolean wanted = !busy && !Baritone.settings().elytraAutoJump.value
-                && !this.landHere && !isForSwarm() && !this.hasNowhereToGo()
+        final boolean wanted = !busy && !this.landHere && !isForSwarm() && !this.hasNowhereToGo()
                 && !this.waitingForChunks // in the air there would be nothing to steer by
                 && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
         final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position());
