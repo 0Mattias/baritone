@@ -416,6 +416,40 @@ public class BuilderForbiddenBlocksTest {
         assertEquals(LENGTH - dug, toDo().size());
     }
 
+    private boolean waits(World world, Block block, int y) throws Exception {
+        return (boolean) call("wouldFallWrong", world, TestBaritone.get(BuilderProcess.class, builder, "schematic"), new Vec3i(0, 64, 0), 0, y, 0, block.defaultBlockState());
+    }
+
+    @Test
+    public void sandWaitsForWhatGoesBelowIt() throws Exception {
+        World world = new World(row(Blocks.AIR), row(Blocks.AIR));
+        BuilderCalculationContext bcc = start(world, row(Blocks.SANDSTONE), row(Blocks.SAND));
+        carry(Blocks.SAND);
+        assertTrue(isLeft(bcc));
+        assertNull("it would only fall", goal(bcc));
+        for (Block block : new Block[]{Blocks.AIR, Blocks.WATER, Blocks.SHORT_GRASS}) {
+            world.rows[0][0] = block;
+            assertTrue("falls through " + block, waits(world, Blocks.SAND, 65));
+            assertFalse(waits(world, Blocks.STONE, 65));
+        }
+        for (Block block : new Block[]{Blocks.SANDSTONE, Blocks.DIRT}) {
+            world.rows[0][0] = block;
+            assertFalse("lies on " + block, waits(world, Blocks.SAND, 65));
+        }
+    }
+
+    @Test
+    public void sandMayFallWhereItIsNotInTheWay() throws Exception {
+        World world = new World(row(Blocks.STONE), row(Blocks.AIR), row(Blocks.AIR), row(Blocks.AIR));
+        start(world, row(Blocks.STONE), row(Blocks.AIR), row(Blocks.SAND), row(Blocks.SAND));
+        assertTrue("there should be air below", waits(world, Blocks.SAND, 66));
+        assertFalse("there's sand wanted below", waits(new World(row(Blocks.STONE), row(Blocks.STONE), row(Blocks.AIR), row(Blocks.AIR)), Blocks.SAND, 67));
+        lowest = 2; // it doesn't matter what is below then, and some more of it reaches up from the stone
+        assertFalse(waits(world, Blocks.SAND, 66));
+        world.rows[0][0] = Blocks.AIR;
+        assertTrue("it's lost", waits(world, Blocks.SAND, 66));
+    }
+
     @Test
     public void goesOnlyOverTheNewLayer() throws Exception {
         settings.buildInLayers.value = true;

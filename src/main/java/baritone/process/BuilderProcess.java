@@ -63,6 +63,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -309,10 +310,31 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return null;
         }
         BlockState state = schematic.desiredState(x - origin.getX(), y - origin.getY(), z - origin.getZ(), current, this.approxPlaceable);
-        if (state.getBlock() instanceof AirBlock) {
+        if (state.getBlock() instanceof AirBlock || wouldFallWrong(baritone.bsi, schematic, origin, x, y, z, state)) {
             return null;
         }
         return state;
+    }
+
+    /**
+     * Whether it's sand or the like and would fall to where the build wants something else, or out of the world. It would
+     * only be dug out and dropped again, as long as there is any, so it has to wait for what goes below it
+     */
+    private boolean wouldFallWrong(BlockStateInterface bsi, ISchematic schematic, Vec3i origin, int x, int y, int z, BlockState state) {
+        if (!(state.getBlock() instanceof FallingBlock) || !bsi.worldContainsLoadedChunk(x, z)) {
+            return false;
+        }
+        for (int below = y - 1; below >= bsi.minY; below--) {
+            BlockState there = bsi.get0(x, below, z);
+            if (!(there.getBlock() instanceof AirBlock) && !there.canBeReplaced()) { // the game also asks for liquids and fire, which are replaceable
+                return false; // that's what it lands on
+            }
+            if (schematic.inSchematic(x - origin.getX(), below - origin.getY(), z - origin.getZ(), there)
+                    && !valid(state, schematic.desiredState(x - origin.getX(), below - origin.getY(), z - origin.getZ(), there, approxPlaceable), false)) {
+                return true;
+            }
+        }
+        return true;
     }
 
     private boolean mayBreak(BuilderCalculationContext bcc, BlockState state) {
@@ -415,7 +437,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if (MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) && !valid(curr, desired, false)) {
+                    if (MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) && !valid(curr, desired, false) && !bcc.wouldFallWrong(x, y, z, desired)) {
                         if (dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) {
                             continue;
                         }
@@ -899,12 +921,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> flowingLiquids = new ArrayList<>();
         Map<BlockState, Integer> missing = new HashMap<>(this.missing);
         List<BetterBlockPos> outOfBounds = new ArrayList<>();
+        Map<BlockState, Integer> wouldFall = new HashMap<>();
         incorrectPositions.forEach(pos -> {
             BlockState state = bcc.bsi.get0(pos);
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, state);
             if (desired == null || isHopeless(bcc, pos.x, pos.y, pos.z, state, desired)) {
                 // no longer part of it, like what turned out not to be a block to replace once we could see it
                 outOfBounds.add(pos);
+            } else if ((state.getBlock() instanceof AirBlock || state.getBlock() instanceof LiquidBlock) && bcc.wouldFallWrong(pos.x, pos.y, pos.z, desired)) {
+                wouldFall.merge(desired, 1, Integer::sum);
             } else if (state.getBlock() instanceof AirBlock) {
                 // air where we want air is a block we haven't seen, not one we are missing
                 if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired)) {
@@ -959,6 +984,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (logMissing && !inTheWay.isEmpty()) {
                 logDirect("Not allowed or unable to break at least:");
                 logDirect(inTheWay.entrySet().stream()
+                        .map(e -> String.format("%sx %s", e.getValue(), e.getKey()))
+                        .collect(Collectors.joining("\n")));
+            }
+            if (logMissing && !wouldFall.isEmpty()) {
+                logDirect("Would fall, as there is nothing below them yet:");
+                logDirect(wouldFall.entrySet().stream()
                         .map(e -> String.format("%sx %s", e.getValue(), e.getKey()))
                         .collect(Collectors.joining("\n")));
             }
@@ -1370,6 +1401,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
 
+        private boolean wouldFallWrong(int x, int y, int z, BlockState state) {
+            return state.getBlock() instanceof FallingBlock
+                    && BuilderProcess.this.wouldFallWrong(bsi, schematic, new Vec3i(originX, originY, originZ), x, y, z, state);
+        }
+
         @Override
         public double costOfPlacingAt(int x, int y, int z, BlockState current) {
             if (isPossiblyProtected(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
@@ -1383,7 +1419,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     // this won't be a schematic block, this will be a throwaway
                     return placeIncorrectCost; // we're going to have to break it eventually
                 }
-                if (placeable.contains(sch)) {
+                if (placeable.contains(sch) && !wouldFallWrong(x, y, z, sch)) {
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
                     // no place block penalty at all 😎
                     // i'm such an idiot that i just tried to copy and paste the epic gamer moment emoji too
