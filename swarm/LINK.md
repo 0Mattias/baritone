@@ -10,7 +10,7 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 
 | `k` | When | Fields |
 | --- | --- | --- |
-| `hello` | first | `v` 1, `bot` its id, `name`, `can` the orders it knows (empty means all) |
+| `hello` | first | `v` 1, `bot` its id, `name`, `can` the orders it knows (empty means `fly`, `meet`, `glide` and `land`) |
 | `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has, `trip` how far it is with a `travel`: `up`, `search`, `way`, `there`, `down` or `failed` |
 | `saw` | whenever the server sends a new place of another player | `bot`, `t`, `other` the player's name, `p`, `gliding` |
 | `touch` | its hit landed | `bot`, `t`, `other` |
@@ -18,6 +18,9 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 | `route` | about once a second while Baritone's pathfinder flies it, and once with nothing in it when that is over | `bot`, `t`, `at` up to 48 places of the way ahead. For showing, nobody steers by it |
 | `cannot` | it will not follow an order | `bot`, `t`, `n` the order, `why` |
 | `bye` | it stops | `bot`, `t`, `why` |
+| `work` | on foot, see below | `bot`, `t`, `n`, `job`, `how`, `need`, `extra`, `bag`, `room`, `rod` |
+| `chest` | it has a chest open, once its contents are there and after each change | `bot`, `t`, `at`, `holds`, `room` empty slots |
+| `seen` | the answer to `look` | `bot`, `t`, `id`, `what` |
 
 `t` in `saw` is the tick on which the player **was** there, not the tick of sending. In Baritone `swarmSightDelay` says how many ticks
 that is, 2 by default, and `swarm-run` measures it. The client also smooths what it draws, so send the last place that came from the
@@ -38,6 +41,7 @@ more than 200 ticks off is refused.
 | --- | --- |
 | `welcome` | `v`, `bot` |
 | `order` | `bot`, `n` counts up, `t`, `until`, `job`, `act` |
+| `look` | `bot`, `id`, `what`. A question, not an order: the bot keeps what it is doing |
 
 | `act.do` | Fields | What the bot does |
 | --- | --- | --- |
@@ -62,6 +66,59 @@ more than 200 ticks off is refused.
 {"k":"where","bot":"bot1","t":99,"server":"127.0.0.1:25565","dim":"minecraft:overworld","roof":false}
 {"k":"order","bot":"bot1","n":6,"t":60,"until":100,"job":"2","act":{"do":"travel","to":[4000,200,-3000],"dim":"minecraft:overworld"}}
 {"k":"order","bot":"bot1","n":7,"t":101,"until":141,"job":"1","act":{"do":"meet","other":"Runner","at":[0.5,76,0.5],"vel":[1.683,0,0],"from":97}}
+```
+
+## Work on foot
+
+For bots that build, farm and fish. A bot that can says so in `can`: `halt`, `go` and `look` always, and `build`, `farm`, `fish`, `take`,
+`put` as far as it knows them. Baritone knows `halt`, `go`, `build` and `look` for a building so far. All places here are whole blocks, and an
+area is `[lowest corner, highest corner]`, both part of it.
+
+| `act.do` | Fields | What the bot does |
+| --- | --- | --- |
+| `halt` | | Stop working as soon as it is safe, let go of all keys, stand there. It must not leave the swarm. In the air: like `land` |
+| `go` | `to`, `near` | Walk to within `near` blocks, up to 6 higher or lower than `to`, because whoever sends it may not know the ground |
+| `build` | `file`, `corner`, `area`, `off` | Make `area` as the plan in `file` says, with the plan's lowest corner at `corner`. Don't dig or put scaffolding in the areas in `off`, which are other bots'. What is in `area` and not in the plan should be air. Around the plan only blocks that bots stand on while they build count as in the way |
+| `farm` | `area` | Harvest what is ripe and plant what is bare, until nothing is left to do. `area` holds the soil and the crops |
+| `fish` | `stand`, `water` | Stand there and fish there |
+| `take` | `chest`, `goods` | Take these out, or as many as there are |
+| `put` | `chest`, `keep` | Put in everything but these |
+
+- `file` is a name in the bot's own `schematics` folder, without a path. Every bot needs the same file. Blocks are never sent. A name with
+  `/`, `\`, `:` or a dot in front is refused with `cannot`.
+- **`job` names the piece of work.** The same `job` in a newer order means go on with it. Another one means drop the old one and begin.
+- **A newer order ends the one before it, also when the bot then answers `cannot`.** This goes for `fly`, `travel` and `land` to a bot on foot too.
+- After `until`, with nothing newer, or once the connection is gone, the bot halts by itself. That is 40 ticks after the last order at most.
+  Only then does somebody else get its piece of work.
+- `fly` and `travel` start from the ground. An order for the ground that reaches a bot in the air waits until it has landed.
+- What a bot stands on while it builds is at most 2 blocks beside or above the plan, so an `area` with that rim finds all of it. Only when it
+  finds no way like that it may put something further away. It never does in `off`.
+- A bot whose player does something else, or stops it, says `bye`.
+- After a `cannot` for an order on foot it goes on getting orders. Fireworks and elytra don't matter here.
+- Orders on foot have no `dim`. A bot that changes server or dimension halts and drops its work, as in the air, and says `where`.
+
+`work` says how it goes, every 10 ticks, also without an order, and at once when `job` or `how` changes. All of it is from one tick. `n` is
+the newest order it has, of any kind, and `job` that of its newest order on foot. `how` is one of these:
+
+| `how` | |
+| --- | --- |
+| `{"is":"going"}` | also before its first order |
+| `{"is":"done"}` | |
+| `{"is":"stuck","why":...}` | `out` none left of what it needs, `full` no room, `noway` can't get there, `blocked` by `who` standing at `at` |
+
+An order on foot that it can't follow counts as `stuck` too, whether or not it also says `cannot`.
+
+`need` (what is still to be placed) and `extra` (blocks that have to go) are about its `area` and only for `build`. `bag` is what it carries,
+`room` its empty slots, `rod` the catches left in its best rod if it can fish. Things are counted by name, without `minecraft:`.
+
+`look.what` is `{"at":"build","file":...,"corner":...,"area":...}`, `{"at":"crops","area":...}` or `{"at":"water","area":...}`, and `seen.what`
+answers with `{"of":"build","need":...,"extra":...}`, `{"of":"crops","ripe":...,"growing":...,"bare":...}` or
+`{"of":"water","water":[...],"stands":[...]}`: water with nothing over it, and dry places beside it, at most 1500 of each because a line may
+have 65,536 characters. A bot that doesn't have all of the area loaded doesn't answer.
+
+```json
+{"k":"order","bot":"bot1","n":8,"t":200,"until":240,"job":"w12","act":{"do":"build","file":"house.schem","corner":[0,64,0],"area":[[0,64,0],[4,68,4]],"off":[[[5,64,0],[9,68,4]]]}}
+{"k":"work","bot":"bot1","t":210,"n":8,"job":"w12","how":{"is":"going"},"need":{"oak_planks":31},"extra":0,"bag":{"oak_planks":64},"room":30}
 ```
 
 ## To the viewer

@@ -1632,7 +1632,7 @@ public final class Settings {
 
     /**
      * Where a swarm planner listens, as {@code host:port}. While this is set, this player tells the planner where it and
-     * the players around it are, and flies where the planner sends it. Empty means off.
+     * the players around it are, flies where the planner sends it, and builds or walks for it on foot. Empty means off.
      * <p>
      * The planner decides where this player goes and who it hits, so only point this at one you run yourself.
      */
