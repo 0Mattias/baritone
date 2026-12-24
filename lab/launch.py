@@ -46,13 +46,14 @@ def setup(d):
         h = o["hash"]; jobs.append((f"https://resources.download.minecraft.net/{h[:2]}/{h}", d / "assets/objects" / h[:2] / h, h))
     with cf.ThreadPoolExecutor(16) as ex: list(ex.map(lambda j: fetch(*j), jobs))
     (d / "launch.json").write_text(json.dumps({"cp": cp, "main": fabric["mainClass"], "index": iid}))
+FILM = ["graphicsMode:1", "ao:true", "entityShadows:true", "renderClouds:\"fancy\"", "fov:0.0", "bobView:false", "fovEffectScale:0.0", "gamma:0.8"] if os.environ.get("LAB_FILM") else ["graphicsMode:0", "ao:false", "entityShadows:false"]
 def run(d, game, jar, jvm):
     info = json.loads((d / "launch.json").read_text())
     (game / "mods").mkdir(parents=True, exist_ok=True)
     for old in (game / "mods").glob("*.jar"): old.unlink()
     (game / "mods/baritone.jar").write_bytes(pathlib.Path(jar).read_bytes())
     (game / "options.txt").write_text("\n".join(["version:4189", "renderDistance:" + os.environ.get("LAB_VIEW", "10"), "simulationDistance:6", "pauseOnLostFocus:false", "onboardAccessibility:false", "tutorialStep:none",
-        "maxFps:30", "enableVsync:false", "inactivityFpsLimit:\"minimized\"", "skipMultiplayerWarning:true", "joinedFirstServer:true", "graphicsMode:0", "ao:false", "entityShadows:false", "soundCategory_master:0.0", "narrator:0"]) + "\n")
+        "maxFps:30", "enableVsync:false", "inactivityFpsLimit:\"minimized\"", "skipMultiplayerWarning:true", "joinedFirstServer:true", "soundCategory_master:0.0", "narrator:0"] + FILM) + "\n")
     cp = ":".join(str(d / p) for p in info["cp"])
     cmd = ["java", "-Xms2G", "-Xmx4G", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M",
            *jvm, "-cp", cp, info["main"], "--username", "Bot", "--version", VERSION, "--gameDir", str(game), "--assetsDir", str(d / "assets"), "--assetIndex", info["index"],

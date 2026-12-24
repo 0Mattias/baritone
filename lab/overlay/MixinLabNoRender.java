@@ -1,5 +1,6 @@
 package baritone.launch.mixins;
 
+import baritone.launch.lab.LabFilm;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,8 +15,15 @@ public class MixinLabNoRender {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void labSkip(CallbackInfo ci) {
         // the picture that shows while it loads also starts what comes after it
-        if (Minecraft.getInstance().level != null && !Boolean.getBoolean("lab.draw")) {
+        if (Minecraft.getInstance().level != null && LabFilm.DIR == null) {
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "render", at = @At("TAIL"))
+    private void labDrawn(CallbackInfo ci) {
+        if (LabFilm.DIR != null && LabFilm.get() != null) {
+            LabFilm.get().drawn();
         }
     }
 }

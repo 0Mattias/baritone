@@ -5,7 +5,7 @@ d=$(mktemp -d); mkdir $d/run; cd "$1"
 for f in story.log server.log machine.tsv trace.tsv brain.out; do [ -f $f ] && tail -c 40000000 $f > $d/run/$f; done
 grep -v "^\s*$" game.log 2>/dev/null | tail -c 400000 > $d/run/game.log || true
 ls back-*.log >/dev/null 2>&1 && tar cJf $d/run/back.tar.xz back-*.log
-[ -f film.mp4 ] && cp *.mp4 $d/run/
+cp *.mp4 replay.log frames.tsv $d/run/ 2>/dev/null || true
 xz -T1 $d/run/trace.tsv 2>/dev/null || true
 cd $d; git init -q; git config user.name "lab"; git config user.email "lab@users.noreply.github.com"
 echo "$LAB_NAME" > run/name; git add -A; git commit -qm "$LAB_NAME"

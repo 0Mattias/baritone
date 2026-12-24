@@ -1,5 +1,5 @@
 use baritone_brain::brain::{Brain, Policy, Route};
-use baritone_brain::link::{joint, live};
+use baritone_brain::link::{joint, live, replay};
 use baritone_brain::order::{Can, Order, Skill, Status};
 use baritone_brain::play::{Film, Mark, Tale, Watch, many, play};
 use baritone_brain::steps::{ALWAYS, STEPS};
@@ -262,6 +262,8 @@ fn main() {
                 eprintln!("{e}");
             }
         }
+        Some("replay") => replay::run(&args[1], 25566).unwrap(),
+        Some("poses") => replay::poses(&args[1], &mut std::io::BufWriter::new(std::io::stdout().lock())).unwrap(),
         _ => println!("one SEED HOURS | many N HOURS | live PORT HOURS LOG | joint CLASSES GSON SEEDS"),
     }
 }

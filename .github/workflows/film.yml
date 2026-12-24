@@ -1,0 +1,50 @@
+name: Film
+
+# Plays what was written down of a run once more, and makes pictures of it. lab/film.json says of which one and from where.
+on:
+  push:
+    branches: [claude/survival-lab]
+    paths: [lab/film.json]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      LAB_NAME: "film, lab ${{ github.sha }}"
+    steps:
+    - uses: actions/checkout@v6
+    - id: p
+      run: python3 -c "import json; p = json.load(open('lab/film.json')); print(f'run={p[\"run\"]}\nslot={p[\"slot\"]}\nbot={p[\"bot\"]}')" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin}
+    - id: jar
+      uses: actions/cache@v4
+      with:
+        path: dist
+        key: lab-jar-${{ steps.p.outputs.bot }}-${{ hashFiles('lab/overlay/**', 'lab/overlay.py') }}
+    - name: Build
+      if: steps.jar.outputs.cache-hit != 'true'
+      run: |
+        git init -q src && cd src && git fetch -q --depth 1 https://github.com/${{ github.repository }} ${{ steps.p.outputs.bot }} && git checkout -q FETCH_HEAD
+        python3 ../lab/overlay.py .
+        chmod +x gradlew
+        ./gradlew :fabric:build -x test -Pavailable_loaders=fabric -Pmod_version=1.0.0 2>&1 | tail -80
+        mkdir -p ../dist; cp dist/baritone-unoptimized-fabric-*.jar ../dist/bot.jar
+    - uses: actions/download-artifact@v7
+      with: {name: "tap-${{ steps.p.outputs.slot }}", path: tape, run-id: "${{ steps.p.outputs.run }}", github-token: "${{ github.token }}"}
+    - uses: actions/cache@v4
+      with: {path: mc, key: "lab-mc-1.21.4-1"}
+    - name: Film
+      run: |
+        sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb zstd ffmpeg python3-pil libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
+        mkdir -p mc; python3 lab/launch.py setup mc
+        (cd brain && cargo build --release 2>&1 | tail -3)
+        python3 lab/film.py mc dist/bot.jar brain/target/release/baritone-brain tape/tap.zst out
+    - if: always()
+      run: bash lab/push.sh out claude/survival-film
