@@ -41,6 +41,7 @@ public class PathingControlManager implements IPathingControlManager {
     private final List<IBaritoneProcess> active;
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
+    private IBaritoneProcess inCharge; // the last one in control that wasn't temporary. the path there is, is for that one
     private PathingCommand command;
     private boolean oldPathRemains; // it wasn't safe to cancel the path of the last process in control when that changed
 
@@ -67,6 +68,7 @@ public class PathingControlManager implements IPathingControlManager {
     public void cancelEverything() { // called by PathingBehavior on TickEvent Type OUT
         inControlLastTick = null;
         inControlThisTick = null;
+        inCharge = null;
         command = null;
         active.clear();
         for (IBaritoneProcess proc : processes) {
@@ -95,12 +97,21 @@ public class PathingControlManager implements IPathingControlManager {
         if (command == null) {
             oldPathRemains = !p.cancelSegmentIfSafe();
             p.secretInternalSetGoal(null);
+            inCharge = null;
             return;
         }
-        if (!Objects.equals(inControlThisTick, inControlLastTick) && command.commandType != PathingCommandType.REQUEST_PAUSE && inControlLastTick != null && !inControlLastTick.isTemporary()) {
-            // if control has changed from a real process to another real process, and the new process wants to do something
-            oldPathRemains = !p.cancelSegmentIfSafe();
-            // get rid of the in progress stuff from the last process
+        if (inControlThisTick.isTemporary()) {
+            if (command.commandType != PathingCommandType.REQUEST_PAUSE && inControlLastTick != null && !inControlLastTick.isTemporary()) {
+                oldPathRemains = !p.cancelSegmentIfSafe();
+            }
+        } else if (inControlThisTick != inCharge) {
+            // control has changed from one real process to another. maybe with a pause in between, or the new one starts
+            // with a pause, but the old one has lost control for good and nobody wants to go where it was going
+            if (inCharge != null) {
+                oldPathRemains = !p.cancelSegmentIfSafe();
+                // get rid of the in progress stuff from the last process
+            }
+            inCharge = inControlThisTick;
         }
         switch (command.commandType) {
             case SET_GOAL_AND_PAUSE:
