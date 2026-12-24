@@ -310,7 +310,7 @@ impl World {
             return End::Going; // the bot's code has to notice that by itself
         }
         if self.lava.is_some() {
-            return self.act(&if task.kind == "GO" { Order::GetOut } else { Order::Wait }, w).into();
+            return self.act(&if task.kind == "OUT" { Order::GetOut } else { Order::Wait }, w).into();
         }
         if !matches!(&*task.kind, "SHUT" | "EAT" | "WEAR" | "CRAFT" | "SMELT" | "TOSS" | "PUT" | "TAKE" | "USE" | "THROW") {
             self.shut_in = false;
@@ -509,6 +509,7 @@ impl World {
                     _ => End::Going,
                 }
             }
+            "OUT" => self.act(&Order::GetOut, w).into(),
             "SHUT" => {
                 let i = item(&what);
                 if !self.bag.has(i) {
@@ -521,7 +522,7 @@ impl World {
                     return End::NoWay; // nothing to hold a roof
                 }
                 // nobody can put a block where something stands
-                w.timer = if self.spared > 0.0 { (w.timer - DT).max(0.0) } else { w.timer + DT };
+                w.timer = if self.spared > 0.0 || self.crowded() { (w.timer - DT).max(0.0) } else { w.timer + DT };
                 if w.timer < 1.5 {
                     return End::Going;
                 }
@@ -1062,8 +1063,8 @@ impl World {
                 let over = self.dim == Dim::Overworld;
                 let (n, y) = match name {
                     "#logs" if over => (c.logs, 66.0),
-                    "water" if over => (c.water as u32 * 64, 62.0),
-                    "lava" if over => (c.lava, 63.0),
+                    "water" | "water[level=0]" if over => (c.water as u32 * 64, 62.0),
+                    "lava" | "lava[level=0]" if over => (c.lava, 63.0),
                     "gravel" if over => (c.gravel, 63.0),
                     "hay_block" if over => (c.hay, 65.0),
                     "#beds" if over => (c.beds, 64.0),
@@ -1117,6 +1118,7 @@ fn doing(kind: &str) -> &'static str {
         "SMELT" => "smelt",
         "HIT" => "fight",
         "USE" => "use",
+        "OUT" => "get out",
         "SHUT" => "hide",
         "EAT" => "eat",
         "BUILD" => "build",

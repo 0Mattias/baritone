@@ -26,6 +26,10 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut
     if s.burning && s.bag.has(Item::WaterBucket) && s.dim != Dim::Nether {
         return say(Order::GetOut, "on fire");
     }
+    // digging and fetching water leads into it, and nothing else is as sure to kill
+    if s.wet && (s.air < 5.0 || s.air < 10.0 && *now == Order::GetOut) {
+        return say(Order::GetOut, "out of air");
+    }
     let after_us = |r: f64| s.mobs.iter().filter(move |m| m.angry && s.far(m.x, m.z) < r);
     let near = |r: f64| after_us(r).min_by(|a, b| s.far(a.x, a.z).total_cmp(&s.far(b.x, b.z)));
     let can_hide = s.can.may(&Order::Hide) && !(s.dim == Dim::End && (s.bag.blocks() < 12 || s.x.hypot(s.z) < 1000.0 && s.x.hypot(s.z) > 110.0));
@@ -44,7 +48,7 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut
             Order::Flee { .. } if nearest > 13.0 && nearest < 40.0 && can_hide => return say(Order::Hide, "far enough ahead, close the hole"),
             Order::Flee { x, z } if s.far(*x, *z) > 6.0 && nearest < 20.0 => return Some(now.clone()),
             // half a fight is the worst of all: it takes the blows and deals none
-            Order::Fight { id } if s.hp > 4.0 && close.len() < 3 && close.iter().any(|m| m.id == *id && s.far(m.x, m.z) < 5.0) => return Some(now.clone()),
+            Order::Fight { id } if s.hp > 4.0 && (close.len() < 3 || s.deep > 4.0) && close.iter().any(|m| m.id == *id && s.far(m.x, m.z) < 5.0) => return Some(now.clone()),
             // under its roof it hits by itself
             Order::Ambush if close.iter().all(|m| m.kind == Kind::Enderman) && s.hp > 9.0 && !close.is_empty() => return Some(Order::Ambush),
             _ => {}
@@ -65,6 +69,10 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut
                 return say(Order::Fight { id: first.id }, &name);
             }
             if hide <= ways.run {
+                // nobody can close a hole while somebody stands in it
+                if ways.early && fight {
+                    return say(Order::Fight { id: first.id }, &name);
+                }
                 return say(Order::Hide, &format!("{name}, close the hole"));
             }
             return say(away(s, now, &close), &format!("{name}, run"));
@@ -129,6 +137,8 @@ struct Ways {
     fight: f64,
     hide: f64,
     run: f64,
+    /// Whether somebody gets here before the hole is closed
+    early: bool,
 }
 
 fn weigh(s: &Sight, close: &[Mob]) -> Ways {
@@ -157,14 +167,15 @@ fn weigh(s: &Sight, close: &[Mob]) -> Ways {
         fight += if kind == Kind::Creeper { if s.shield.is_some() { 1.5 } else { 7.0 * skin } } else { bite * shield * here };
     }
     let takes = if tunnel { 2.0 } else { 4.0 };
-    // every hit makes it begin again
-    let hide = all.iter().map(|&(comes, bite, ..)| if comes < takes { bite * (3.0 + 2.0 * (takes - comes)) } else { 0.0 }).sum::<f64>();
+    // those who are here before it's done have to be beaten first
+    let hide = all.iter().filter(|m| m.0 < takes).map(|&(comes, bite, kills, _, kind)| if kind == Kind::Creeper { 7.0 * skin } else { bite * (shield * kills + takes - comes) }).sum::<f64>();
+    let early = all.first().is_some_and(|m| m.0 < takes && m.4 != Kind::Creeper);
     let run = if tunnel {
         60.0
     } else {
         2.0 + 3.0 * s.dark() as u32 as f64 + all.iter().map(|&(comes, bite, _, speed, kind)| if speed > 0.9 * mine || moves(kind).1 > 4.0 { bite * 6.0 } else { bite * (1.0 - comes).max(0.0) }).sum::<f64>()
     };
-    Ways { fight, hide, run }
+    Ways { fight, hide, run, early }
 }
 
 /// Blocks a second, and from how far it can do something

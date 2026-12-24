@@ -132,6 +132,8 @@ pub struct Sight {
     /// Falling, or thrown up by something
     pub in_air: bool,
     pub wet: bool,
+    /// For how many seconds it can still hold its breath
+    pub air: f64,
     pub bag: Bag,
     pub worn: [Option<Tool>; 4],
     pub shield: Option<Tool>,

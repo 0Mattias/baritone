@@ -319,6 +319,11 @@ impl World {
         self.dim == Dim::Overworld && (650.0..1150.0).contains(&self.day)
     }
 
+    /// Nobody can put a block where somebody stands
+    fn crowded(&self) -> bool {
+        self.beasts.iter().any(|b| b.angry && b.kind != Kind::Skeleton && self.far(b.x, b.z) < 2.0)
+    }
+
     pub fn far(&self, x: f64, z: f64) -> f64 {
         (x - self.x).hypot(z - self.z)
     }
@@ -780,6 +785,7 @@ impl World {
             shut_in: self.shut_in,
             in_air: self.air > 0.0,
             wet: false,
+            air: 15.0,
             bag: self.bag.clone(),
             worn: self.worn,
             shield: self.shield,

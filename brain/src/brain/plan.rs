@@ -407,6 +407,11 @@ impl Brain {
                 }
             } else if s.bag.has(Item::Bed) {
                 self.settle = false;
+                // whoever dies in the open comes back to the same beasts, with nothing on
+                if !s.shut_in && useable(&Order::Hide) && !matches!(self.order, Order::Hide | Order::Place(Item::Bed)) {
+                    self.say("a hole to sleep in");
+                    return Some(Order::Hide);
+                }
                 self.say("put the bed down");
                 return Some(self.on_ground(s, Order::Place(Item::Bed)));
             }

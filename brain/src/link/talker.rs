@@ -90,6 +90,8 @@ pub struct Talker {
     lies: Vec<Lies>,
     frames: Vec<(u32, Place)>,
     exact: HashMap<String, Vec<Place>>,
+    /// Water and lava that it couldn't get to
+    hopeless: Vec<(Dim, Place)>,
     known: HashMap<(Dim, Spot, i32, i32), (u32, Place)>,
     fresh: Vec<Seen>,
     eye: Option<(f64, f64, f64)>,
@@ -100,7 +102,6 @@ pub struct Talker {
     portals: Vec<(Dim, Place)>,
     burning_portals: Vec<(Dim, Place)>,
     end_portal: Option<Place>,
-    dry: Vec<Place>,
     roof: Option<Place>,
     obsidian: u32,
     // the order that it is on
@@ -109,6 +110,8 @@ pub struct Talker {
     state: State,
     phase: u32,
     tries: u32,
+    /// Where it began to dig down the last time
+    shaft: Option<Place>,
     goal: u32,
     last: Option<Result<(), String>>,
     spot: Place,
@@ -175,6 +178,7 @@ impl Talker {
             lies: vec![],
             frames: vec![],
             exact: HashMap::new(),
+            hopeless: vec![],
             known: HashMap::new(),
             fresh: vec![],
             eye: None,
@@ -183,7 +187,6 @@ impl Talker {
             portals: vec![],
             burning_portals: vec![],
             end_portal: None,
-            dry: vec![],
             roof: None,
             obsidian: 0,
             order: Order::Wait,
@@ -191,6 +194,7 @@ impl Talker {
             state: State::Over,
             phase: 0,
             tries: 0,
+            shaft: None,
             goal: 0,
             last: None,
             spot: [0.0; 3],
@@ -235,7 +239,7 @@ impl Talker {
                 self.asked.clear();
                 self.sent = i64::MIN / 2;
                 let can: HashSet<&str> = line.get("can").list().iter().filter_map(|c| c.text()).collect();
-                for need in ["halt", "go", "build", "take", "put", "mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"] {
+                for need in ["halt", "go", "build", "take", "put", "mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "out", "me", "near"] {
                     if !can.contains(need) {
                         self.faults.push(format!("the bot can't {need}"));
                     }
@@ -256,7 +260,6 @@ impl Talker {
                     self.lies.clear();
                     self.frames.clear();
                     self.exact.clear();
-                    self.dry.clear();
                     self.burning_portals.clear();
                     self.end_portal = None;
                     self.obsidian = 0;
@@ -364,12 +367,6 @@ impl Talker {
                 self.me_at = self.me_at.max(asked);
                 self.hp = what.get("hp").f();
                 self.me = what;
-                if !self.me.get("lava").is() && self.dry.last().is_none_or(|d| (d[0] - self.at[0]).hypot(d[2] - self.at[2]) > 3.0) {
-                    self.dry.push(self.at);
-                    if self.dry.len() > 8 {
-                        self.dry.remove(0);
-                    }
-                }
             }
             Asked::Near if what.get("of").text() == Some("near") => {
                 self.near_at = self.near_at.max(asked);
@@ -522,8 +519,24 @@ impl Talker {
 
     // ---- what the brain sees
 
+    /// How much ground is above it. The roof of the Nether doesn't count, nobody goes up there
     fn deep(&self) -> f64 {
+        if self.dim != Dim::Overworld {
+            return 0.0;
+        }
         self.me.get("deep").f()
+    }
+
+    /// How high it was where it began to dig down
+    fn shaft(&mut self) -> f64 {
+        let at = spot(self.at);
+        match self.shaft {
+            Some(s) if (s[0] - at[0]).hypot(s[2] - at[2]) < 2.5 && at[1] <= s[1] => s[1],
+            _ => {
+                self.shaft = Some(at);
+                at[1]
+            }
+        }
     }
 
     fn holds(&self, item: Item) -> Vec<(String, u32)> {
@@ -557,6 +570,10 @@ impl Talker {
             }
         }
         bag.tools = self.me.get("tools").list().iter().filter_map(tool).filter(|t| t.item != Item::Junk).collect();
+        // one kind of junk is like another here, but not in the bag
+        let kinds = |of: &dyn Fn(Item) -> bool| -> u32 { self.me.get("bag").entries().iter().map(|(name, n)| (names::item(name), n.f() as u32)).filter(|i| i.0.lasts().is_none() && of(i.0)).map(|(i, n)| n.div_ceil(i.stack())).sum() };
+        let more = kinds(&|_| true).saturating_sub(bag.slots() - bag.tools.len() as u32) + self.me.get("tools").list().iter().filter_map(tool).filter(|t| t.item == Item::Junk).count() as u32;
+        bag.size = bag.size.saturating_sub(more);
         let worn = self.me.get("worn");
         let top = self.at[1].floor() + self.deep();
         let (dim, at) = (self.dim, self.at);
@@ -577,6 +594,7 @@ impl Talker {
             shut_in: self.me.get("open").num() == Some(0.0),
             in_air: self.me.has("ground") && !self.me.get("ground").is(),
             wet: self.me.get("wet").is(),
+            air: self.me.get("air").num().unwrap_or(300.0) / 20.0,
             worn: ["head", "chest", "legs", "feet"].map(|s| tool(worn.get(s))),
             shield: tool(worn.get("offhand")).filter(|t| t.item == Item::Shield),
             how: self.how,
@@ -667,7 +685,7 @@ impl Talker {
                     }
                     Next::Ask(names) => {
                         let names: Vec<Json> = names.iter().map(|n| (*n).into()).collect();
-                        let id = self.ask(Asked::Exact, Json::map().with("at", "near").with("far", 1).with("blocks", names).with("most", 16));
+                        let id = self.ask(Asked::Exact, Json::map().with("at", "near").with("far", 1).with("blocks", names).with("most", 64));
                         self.state = State::Exact { id, since: self.now };
                     }
                     Next::Sleep(t) => self.state = State::Sleeping { until: self.now + t },
@@ -738,10 +756,9 @@ impl Talker {
             Order::Down { deep } => once(go([me[0], top - deep, me[2]], 1, 1)),
             Order::Surface => once(go([me[0], top, me[2]], 1, 1)),
             Order::GetOut => {
-                if self.me.get("lava").is() {
+                if self.me.get("lava").is() || self.me.get("air").num().unwrap_or(300.0) < 200.0 && self.me.get("wet").is() {
                     self.phase = 0;
-                    let to = self.dry.iter().rev().find(|d| self.far(**d) > 2.0).copied().unwrap_or([me[0] + 8.0, me[1], me[2]]);
-                    return Act(go(to, 1, 6));
+                    return Act(act("out"));
                 }
                 match phase {
                     0 if self.me.get("burns").is() && self.count(Item::WaterBucket) > 0 => {
@@ -754,29 +771,42 @@ impl Talker {
             }
             Order::Hide => {
                 let block = names::SOLID.iter().map(|b| (*b, self.me.get("bag").get(b).f() as u32)).filter(|b| b.1 >= 2).max_by_key(|b| b.1).map(|b| b.0);
-                match phase {
-                    0 if self.me.get("open").num() == Some(0.0) => End(How::Done),
-                    0 if self.deep() < 2.5 => Act(go([me[0], top - 3.0, me[2]], 1, 0)),
-                    0 | 1 => {
-                        self.phase = 2;
-                        if matches!(last, Some(Err(_))) {
-                            return stuck(Why::Refused);
-                        }
-                        match block {
-                            Some(b) => Act(act("shut").with("what", b)),
-                            // there is always something around to close it with
-                            None if self.tries == 0 => {
-                                self.tries += 1;
-                                self.phase = 1;
-                                Act(act("mine").with("blocks", ["stone", "dirt", "grass_block", "deepslate", "netherrack", "end_stone", "sand", "sandstone"].map(Json::from).to_vec()).with("n", 6))
-                            }
-                            None => stuck(Why::Lacks),
-                        }
+                if phase == 0 && self.me.get("open").num() == Some(0.0) {
+                    return End(How::Done);
+                }
+                if phase > 1 {
+                    // at an edge there is nothing to put a wall against, and further down there always is
+                    if last == Some(Err("noway".into())) && self.tries < 20 {
+                        self.tries = 20;
+                        self.phase = 1;
+                        self.shaft = Some(feet);
+                        return Act(go([me[0], feet[1] - 3.0, me[2]], 1, 0));
                     }
-                    _ => match last {
+                    return match last {
                         Some(Err(why)) => stuck(if why == "out" { Why::Lacks } else { Why::Refused }),
                         _ => End(How::Done),
-                    },
+                    };
+                }
+                // straight down, the sky stays right above it. so what counts is how far it has come
+                let sky = self.shaft().max(top);
+                if sky - feet[1] < 2.5 && self.tries < 20 {
+                    // by hand that takes more than one go
+                    self.tries += 1;
+                    self.phase = 1;
+                    return if self.tries > 5 { stuck(Why::Refused) } else { Act(go([me[0], sky - 3.0, me[2]], 1, 0)) };
+                }
+                match block {
+                    Some(b) => {
+                        self.phase = 2;
+                        Act(act("shut").with("what", b))
+                    }
+                    // there is always something around to close it with
+                    None if self.tries < 10 => {
+                        self.tries = 10;
+                        self.phase = 1;
+                        Act(act("mine").with("blocks", ["stone", "dirt", "grass_block", "deepslate", "netherrack", "end_stone", "sand", "sandstone"].map(Json::from).to_vec()).with("n", 6))
+                    }
+                    None => stuck(Why::Lacks),
                 }
             }
             Order::Fetch { x, z } => {
@@ -888,7 +918,14 @@ impl Talker {
                 let (Some(from), Some(fuel)) = (from.first(), fuel.get(self.tries as usize)) else {
                     return if phase > 1 && from.is_empty() { End(How::Done) } else { stuck(Why::Lacks) };
                 };
-                let a = act("smelt").with("make", names::name(item)).with("n", self.goal).with("from", &*from.0).with("fuel", &**fuel).with("at", at);
+                // each kind of meat becomes its own kind of food, and the bot counts by name
+                let make = match &*from.0 {
+                    raw @ ("beef" | "porkchop" | "mutton") => format!("cooked_{raw}"),
+                    _ => names::name(item).into(),
+                };
+                let has = self.me.get("bag").get(&make).f() as u32;
+                let some = (self.goal - self.count(item)).min(from.1);
+                let a = act("smelt").with("make", &*make).with("n", has + some).with("from", &*from.0).with("fuel", &**fuel).with("at", at);
                 if last.is_some() {
                     self.tries += (self.tries < 6) as u32;
                 }
@@ -1032,25 +1069,31 @@ impl Talker {
                     return stuck(Why::Lacks);
                 }
                 match phase {
-                    0 => Ask(&["water"]),
-                    1 => match self.nearest("water") {
-                        Some(at) => Act(act("use").with("what", "bucket").with("on", at)),
+                    0 => Ask(&["water[level=0]"]),
+                    1 => match self.nearest("water[level=0]") {
+                        Some(at) => {
+                            self.spot = at;
+                            Act(act("use").with("what", "bucket").with("on", at))
+                        }
                         None => stuck(Why::NoneSeen),
                     },
                     _ => match last {
-                        Some(Err(why)) => stuck(failed(&why)),
+                        Some(Err(why)) => {
+                            self.hopeless.push((self.dim, self.spot));
+                            stuck(failed(&why))
+                        }
                         _ => End(How::Done),
                     },
                 }
             }
             Order::Pour { n } => match phase % 5 {
                 0 if self.tries > 15 => stuck(Why::NoWay),
-                0 => Ask(&["lava", "obsidian"]),
+                0 => Ask(&["lava[level=0]", "obsidian"]),
                 1 => {
                     self.tries += 1;
                     let made = self.exact.get("obsidian").map_or(0, |o| o.len() as u32);
                     self.obsidian = self.obsidian.max(made);
-                    let Some(at) = self.nearest("lava").filter(|_| made < n) else { return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
+                    let Some(at) = self.nearest("lava[level=0]").filter(|_| made < n) else { return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
                     if self.count(Item::WaterBucket) == 0 {
                         return stuck(Why::Lacks);
                     }
@@ -1060,7 +1103,12 @@ impl Talker {
                     Act(act("use").with("what", "water_bucket").with("on", self.spot).with("side", "up"))
                 }
                 2 => match last {
-                    Some(Err(why)) => stuck(failed(&why)),
+                    Some(Err(why)) => {
+                        if let Some(at) = self.nearest("lava[level=0]") {
+                            self.hopeless.push((self.dim, at));
+                        }
+                        stuck(failed(&why))
+                    }
                     _ => Sleep(40),
                 },
                 3 => Act(act("use").with("what", "bucket").with("on", [self.spot[0], self.spot[1] + 1.0, self.spot[2]])),
@@ -1186,7 +1234,9 @@ impl Talker {
     }
 
     fn nearest(&self, name: &str) -> Option<Place> {
-        self.exact.get(name)?.iter().copied().min_by(|a, b| self.far(*a).total_cmp(&self.far(*b)))
+        // up and down it has to dig
+        let cost = |p: &Place| self.far(*p) + 3.0 * (p[1] - self.at[1]).abs() + if self.hopeless.contains(&(self.dim, *p)) { 1e4 } else { 0.0 };
+        self.exact.get(name)?.iter().copied().filter(|p| cost(p) < 1e4).min_by(|a, b| cost(a).total_cmp(&cost(b)))
     }
 
     fn craft(&mut self, item: Item, n: u32, phase: u32, last: Option<Result<(), String>>) -> Next {

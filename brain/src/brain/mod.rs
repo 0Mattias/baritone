@@ -100,6 +100,9 @@ pub struct Brain {
     again: u32,
     mark: (f64, f64, f64, f64, u32),
     marked: f64,
+    /// Where it hung the last time, and how often in a row
+    hung_at: (f64, f64),
+    hangs: u32,
     last: Option<Sight>,
 }
 
@@ -129,6 +132,8 @@ impl Brain {
             again: 0,
             mark: (0.0, 0.0, 0.0, 0.0, 0),
             marked: 0.0,
+            hung_at: (0.0, 0.0),
+            hangs: 0,
             last: None,
         }
     }
@@ -185,6 +190,12 @@ impl Brain {
             self.marked = s.t;
             self.hung += 1;
             self.leg = None;
+            self.hangs = if s.far(self.hung_at.0, self.hung_at.1) < 4.0 { self.hangs + 1 } else { 1 };
+            self.hung_at = (s.x, s.z);
+            if self.hangs % 3 == 0 {
+                self.say("it hangs here, try somewhere else");
+                return self.elsewhere(s);
+            }
             self.say("it hangs, begin again");
             return Order::Wait;
         }
@@ -221,6 +232,11 @@ impl Brain {
 
     fn remember(&mut self, s: &Sight) {
         self.mem.learn(s.dim, &s.fresh);
+        if self.last.as_ref().is_some_and(|l| l.dim != s.dim) {
+            // what it was on its way to is in another world now
+            self.leg = None;
+            self.ashore = None;
+        }
         if !s.dead {
             let square = (s.dim, (s.x / 64.0).floor() as i32, (s.z / 64.0).floor() as i32);
             if self.last.as_ref().is_none_or(|l| (l.x / 16.0).floor() != (s.x / 16.0).floor() || (l.z / 16.0).floor() != (s.z / 16.0).floor() || l.dim != s.dim) {

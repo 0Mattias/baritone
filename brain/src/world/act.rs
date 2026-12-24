@@ -79,7 +79,7 @@ impl World {
                 }
                 if self.shut_in {
                     How::Done
-                } else if { w.timer = if self.spared > 0.0 { (w.timer - DT).max(0.0) } else { w.timer + DT }; w.timer >= if self.deep > 4.0 { 1.5 } else { 3.5 } } {
+                } else if { w.timer = if self.spared > 0.0 || self.crowded() { (w.timer - DT).max(0.0) } else { w.timer + DT }; w.timer >= if self.deep > 4.0 { 1.5 } else { 3.5 } } {
                     self.use_blocks(need);
                     self.shut_in = true;
                     How::Done
