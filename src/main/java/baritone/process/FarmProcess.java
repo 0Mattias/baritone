@@ -24,6 +24,7 @@ import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.pathing.goals.GoalComposite;
+import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.IFarmProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -35,6 +36,8 @@ import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.cache.FasterWorldScanner;
 import baritone.pathing.movement.MovementHelper;
+import baritone.process.swarm.SwarmBox;
+import baritone.process.swarm.SwarmTask;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -47,6 +50,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.BambooStalkBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -55,6 +59,7 @@ import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -63,6 +68,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -83,6 +89,16 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
     private int range;
     private BlockPos center;
+
+    private SwarmBox part; // what one of several bots farms. see farmPart
+    private Item seeds; // the only ones it plants there, or null for any
+    private boolean pushedAside; // the part was dropped, and not by whoever wanted it
+    private boolean noWayForPart;
+    private final Map<Integer, Integer> pickupTicks = new HashMap<>(); // how long it has stood at an item that it doesn't get
+
+    private static final int NEAR_PART = 8;
+    // an item can be picked up after half a second. another bot may have been faster, or the server doesn't let it
+    private static final int MAX_PICKUP_TICKS = 40;
 
     private static final List<Item> FARMLAND_PLANTABLE = Arrays.asList(
             Items.BEETROOT_SEEDS,
@@ -129,10 +145,170 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             center = pos;
         }
         this.range = range;
+        pushedAside = part != null;
+        part = null;
+        seeds = null;
+        noWayForPart = false;
+        pickupTicks.clear();
         active = true;
         locations = null;
         scan = null; // that one was for the previous range
         plantingTicks.clear();
+    }
+
+    /**
+     * One bot's plot of a field, for {@link SwarmProcess}. It never leaves for another one, uses no bone meal, waits for
+     * nothing to grow, and says nothing in chat: the planner hears of all of it. It goes on until {@link #dropPart}.
+     *
+     * @param seeds the only thing to plant, or {@code null} for whatever there is
+     */
+    void farmPart(SwarmBox area, Item seeds) {
+        farm(0, new BlockPos((area.minX + area.maxX) / 2, area.maxY, (area.minZ + area.maxZ) / 2));
+        this.part = area;
+        this.seeds = seeds;
+        this.pushedAside = false;
+        List<BlockPos> all = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(area.minX, area.minY, area.minZ, area.maxX, area.maxY, area.maxZ)) {
+            all.add(pos.immutable());
+        }
+        this.locations = all; // so few that nothing has to look for them
+    }
+
+    /**
+     * Forgets the part, if it has one
+     */
+    void dropPart() {
+        if (part != null) {
+            onLostControl();
+        }
+        pushedAside = false;
+    }
+
+    boolean isFarmingPart() {
+        return part != null;
+    }
+
+    /**
+     * Whether something else took over since the last {@link #farmPart}, like a command of the player
+     */
+    boolean wasPushedAside() {
+        return pushedAside;
+    }
+
+    /**
+     * Whether a search has found no way since the last call
+     */
+    boolean pollNoWayForPart() {
+        boolean noWay = noWayForPart;
+        noWayForPart = false;
+        return noWay;
+    }
+
+    /**
+     * What there is on a field
+     */
+    static final class Crops {
+        int ripe;
+        int growing;
+        int bare;
+        int plantable; // of those, where planting hasn't turned out to be of no use
+        Block most; // of what grows there
+    }
+
+    /**
+     * @return {@code null} if some of it isn't loaded
+     */
+    Crops look(SwarmBox area) {
+        Level world = ctx.world();
+        Crops crops = new Crops();
+        int bareSand = 0;
+        int plantableSand = 0;
+        Map<Block, Integer> kinds = new HashMap<>();
+        for (BlockPos pos : BlockPos.betweenClosed(area.minX, area.minY, area.minZ, area.maxX, area.maxY, area.maxZ)) {
+            if (!world.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+                return null;
+            }
+            BlockState state = world.getBlockState(pos);
+            if (state.getBlock() == Blocks.FARMLAND || state.getBlock() == Blocks.SOUL_SAND) {
+                if (pos.getY() < area.maxY && world.getBlockState(pos.above()).getBlock() instanceof AirBlock) {
+                    boolean sand = state.getBlock() == Blocks.SOUL_SAND;
+                    crops.bare += sand ? 0 : 1;
+                    bareSand += sand ? 1 : 0;
+                    if (canPlantOn(pos)) {
+                        crops.plantable += sand ? 0 : 1;
+                        plantableSand += sand ? 1 : 0;
+                    }
+                }
+                continue;
+            }
+            boolean grows = state.getBlock() instanceof StemBlock || state.getBlock() instanceof AttachedStemBlock;
+            for (Harvest harvest : Harvest.values()) {
+                grows |= harvest.block == state.getBlock();
+            }
+            if (!grows) {
+                continue;
+            }
+            kinds.merge(state.getBlock(), 1, Integer::sum);
+            if (readyForHarvest(world, pos, state)) {
+                crops.ripe++;
+            } else {
+                crops.growing++;
+            }
+        }
+        crops.most = kinds.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+        if (crops.most == Blocks.NETHER_WART || seeds == Items.NETHER_WART) { // else it's only sand
+            crops.bare += bareSand;
+            crops.plantable += plantableSand;
+        }
+        return crops;
+    }
+
+    boolean canPlantPart() {
+        return baritone.getInventoryBehavior().throwaway(false, this::isPlantable) || baritone.getInventoryBehavior().throwaway(false, this::isNetherWart);
+    }
+
+    /**
+     * What came off the crops of the part and lies there or is still falling
+     *
+     * @param room whether to count what there is room for, or what there is none for
+     */
+    int itemsAtPart(boolean room) {
+        int items = 0;
+        for (Entity entity : ctx.entities()) {
+            if (entity instanceof ItemEntity && isWanted((ItemEntity) entity) && hasRoomFor(((ItemEntity) entity).getItem()) == room) {
+                items++;
+            }
+        }
+        return items;
+    }
+
+    /**
+     * There's no way to those that lie there now
+     */
+    void giveUpItems() {
+        for (Entity entity : ctx.entities()) {
+            if (entity instanceof ItemEntity) {
+                pickupTicks.put(entity.getId(), MAX_PICKUP_TICKS);
+            }
+        }
+    }
+
+    private boolean hasRoomFor(ItemStack stack) {
+        return ctx.player().getInventory().getFreeSlot() != -1 || ctx.player().getInventory().getSlotWithRemainingSpace(stack) != -1;
+    }
+
+    private boolean isWanted(ItemEntity item) {
+        if (!PICKUP_DROPPED.contains(item.getItem().getItem())) {
+            return false;
+        }
+        BlockPos pos = item.blockPosition();
+        if (part != null) {
+            // + 1 because what falls off a crop at the edge can land outside. further than that it's on somebody else's
+            return part.withRim(1, 1).has(pos.getX(), Math.max(pos.getY(), part.minY), pos.getZ()) && pos.getY() >= part.minY - 1
+                    && pickupTicks.getOrDefault(item.getId(), 0) < MAX_PICKUP_TICKS;
+        }
+        // + 3 because what falls off a crop at the edge can land that far outside
+        return range == 0 || pos.distSqr(center) <= (range + 3) * (range + 3);
     }
 
     private enum Harvest {
@@ -199,23 +375,23 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     }
 
     private boolean isPlantable(ItemStack stack) {
-        return FARMLAND_PLANTABLE.contains(stack.getItem());
+        return FARMLAND_PLANTABLE.contains(stack.getItem()) && (seeds == null || seeds == stack.getItem());
     }
 
     private boolean isBoneMeal(ItemStack stack) {
-        return !stack.isEmpty() && stack.getItem().equals(Items.BONE_MEAL);
+        return !stack.isEmpty() && stack.getItem().equals(Items.BONE_MEAL) && part == null;
     }
 
     private boolean isNetherWart(ItemStack stack) {
-        return !stack.isEmpty() && stack.getItem().equals(Items.NETHER_WART);
+        return !stack.isEmpty() && stack.getItem().equals(Items.NETHER_WART) && (seeds == null || seeds == Items.NETHER_WART);
     }
 
     private boolean isCocoa(ItemStack stack) {
-        return !stack.isEmpty() && stack.getItem().equals(Items.COCOA_BEANS);
+        return !stack.isEmpty() && stack.getItem().equals(Items.COCOA_BEANS) && part == null;
     }
 
     private boolean inRange(BlockPos pos) {
-        return range == 0 || pos.distSqr(center) <= range * range;
+        return part != null ? part.has(pos.getX(), pos.getY(), pos.getZ()) : range == 0 || pos.distSqr(center) <= range * range;
     }
 
     /**
@@ -299,7 +475,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             scan = null;
         }
         // a scan can take longer than the interval, so don't start another one on top of it
-        if (Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0 && scan == null) {
+        if (part == null && Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0 && scan == null) {
             ArrayList<Block> blocks = new ArrayList<>();
             for (Harvest harvest : Harvest.values()) {
                 blocks.add(harvest.block);
@@ -347,7 +523,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 continue;
             }
             if (state.getBlock() == Blocks.SOUL_SAND) {
-                if (airAbove && canPlantOn(pos)) {
+                if (airAbove && canPlantOn(pos) && (part == null || seeds == Items.NETHER_WART || Baritone.settings().replantNetherWart.value)) {
                     openSoulsand.add(pos);
                 }
                 continue;
@@ -456,7 +632,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
         }
 
-        if (calcFailed) {
+        if (calcFailed && part != null) {
+            noWayForPart = true;
+        } else if (calcFailed) {
             logDirect("Farm failed");
             if (Baritone.settings().notificationOnFarmFail.value) {
                 logNotification("Farm failed", true);
@@ -494,14 +672,29 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
         }
         for (Entity entity : ctx.entities()) {
+            if (part != null && entity instanceof ItemEntity && isWanted((ItemEntity) entity) && hasRoomFor(((ItemEntity) entity).getItem())) {
+                // it's within reach, or still falling, and that doesn't take long either
+                if (entity.distanceToSqr(ctx.player().position()) < (entity.onGround() ? 1 : 4) || !entity.onGround() && !entity.isInWater()) {
+                    pickupTicks.merge(entity.getId(), 1, Integer::sum);
+                }
+                if (!entity.onGround() && entity.isInWater()) {
+                    goalz.add(new GoalNear(entity.blockPosition(), 1)); // it floats, and nobody has to get wet for it
+                    continue;
+                }
+            }
             if (entity instanceof ItemEntity && entity.onGround()) {
-                ItemEntity ei = (ItemEntity) entity;
-                // + 3 because what falls off a crop at the edge can land that far outside
-                if (PICKUP_DROPPED.contains(ei.getItem().getItem()) && (range == 0 || entity.blockPosition().distSqr(center) <= (range + 3) * (range + 3))) {
+                if (isWanted((ItemEntity) entity) && (part == null || hasRoomFor(((ItemEntity) entity).getItem()))) {
                     // +0.1 because of farmland's 0.9375 dummy height lol
                     goalz.add(new GoalBlock(new BetterBlockPos(entity.position().x, entity.position().y + 0.1, entity.position().z)));
                 }
             }
+        }
+        if (goalz.isEmpty() && part != null) {
+            if (part.away(ctx.player().getX(), ctx.player().getY(), ctx.player().getZ()) > NEAR_PART) {
+                // too far away to see what there is
+                return new PathingCommand(new SwarmWalkProcess.About(center.getX(), center.getY(), center.getZ(), NEAR_PART, SwarmTask.HILL), PathingCommandType.SET_GOAL_AND_PATH);
+            }
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
         if (goalz.isEmpty()) {
             if (hasImmatureCrop && Baritone.settings().farmWaitForGrowth.value) {
@@ -520,6 +713,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     @Override
     public void onLostControl() {
         active = false;
+        pushedAside |= part != null;
+        part = null;
+        seeds = null;
     }
 
     @Override

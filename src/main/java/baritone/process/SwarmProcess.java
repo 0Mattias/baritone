@@ -22,6 +22,7 @@ import baritone.api.event.events.PacketEvent;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.event.listener.AbstractGameEventListener;
+import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.IElytraProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -34,16 +35,22 @@ import baritone.process.swarm.SwarmBot;
 import baritone.process.swarm.SwarmLink;
 import baritone.process.swarm.SwarmPlace;
 import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.InputOverrideHandler;
 import baritone.utils.accessor.IFireworkRocketEntity;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.ComponentContents;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -53,6 +60,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -71,6 +80,11 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private static final double GLIDING_WIDTH = 0.6;
     private static final double GLIDING_HEIGHT = 0.6;
 
+    private static final int PAUSED_TICKS = 40;
+    private static final String BED_IS_HOME = "block.minecraft.set_spawn";
+
+    private final SwarmGround ground;
+    private int heldTicks;
     private SwarmBot bot;
     private SwarmLink link;
     private String address = "";
@@ -87,6 +101,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     public SwarmProcess(final Baritone baritone) {
         super(baritone);
+        this.ground = new SwarmGround(baritone);
         baritone.getGameEventHandler().registerEventListener(this);
     }
 
@@ -94,6 +109,53 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     public boolean isActive() {
         final SwarmBot bot = this.bot; // also asked on the network's thread, and #stop takes the bot away on the game's
         return bot != null && bot.busy();
+    }
+
+    /**
+     * Whether the bot builds or walks somewhere for the planner. That's done by other processes, this one isn't active then
+     */
+    public boolean isWorkingOnFoot() {
+        return this.ground.isWorking();
+    }
+
+    /**
+     * What a path has to leave alone because of other bots, or {@code null}
+     */
+    public SwarmLimits limits() {
+        return this.ground.limits();
+    }
+
+    /**
+     * A movement clicks on whatever is in front of it when it's in a hurry. Here is where that ends if it's somebody else's
+     */
+    public void guardClicks() {
+        final SwarmLimits limits = this.limits();
+        final InputOverrideHandler input = baritone.getInputOverrideHandler();
+        final boolean dig = input.isInputForcedDown(Input.CLICK_LEFT);
+        if (limits == null || !dig && !input.isInputForcedDown(Input.CLICK_RIGHT)) {
+            return;
+        }
+        final HitResult looking = ctx.objectMouseOver();
+        if (looking == null || looking.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+        final BlockPos on = ((BlockHitResult) looking).getBlockPos();
+        if (dig) {
+            if (limits.isOff(on.getX(), on.getY(), on.getZ())) {
+                input.setInputForceState(Input.CLICK_LEFT, false);
+            }
+            return;
+        }
+        final ItemStack stack = ctx.player().getMainHandItem();
+        if (!(stack.getItem() instanceof BlockItem)) {
+            return; // it opens a door
+        }
+        final BlockPos at = ctx.world().getBlockState(on).canBeReplaced() ? on : on.relative(((BlockHitResult) looking).getDirection());
+        if (limits.isOff(at.getX(), at.getY(), at.getZ())) {
+            input.setInputForceState(Input.CLICK_RIGHT, false);
+        } else {
+            this.ground.isPlacing(at, stack);
+        }
     }
 
     @Override
@@ -143,6 +205,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     public void onTick(final TickEvent event) {
         if (event.getType() != TickEvent.Type.IN) {
             this.disconnect();
+            this.ground.left();
             this.stopped = false;
             return;
         }
@@ -150,11 +213,35 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         if (!this.steppedThisTick) {
             this.step();
         }
+        if (!this.ground.isWorking()) {
+            this.ground.tidy();
+        }
         this.steppedThisTick = false;
+    }
+
+    /**
+     * Something like #pause has held up the work for a while. What Baritone itself waits for is over sooner
+     */
+    private boolean isPausedByPlayer() {
+        final IBaritoneProcess process = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
+        final boolean held = this.ground.isWorking() && process != null && process != this && process.isTemporary()
+                && process != baritone.getInventoryPauserProcess() && !(process instanceof BackfillProcess);
+        this.heldTicks = held ? this.heldTicks + 1 : 0;
+        return this.heldTicks > PAUSED_TICKS;
     }
 
     private SwarmBot.Move step() {
         this.steppedThisTick = true;
+        if (this.ground.wasPushedAside()) {
+            this.ground.forget(); // whoever that was has the controls now
+            this.leave("its player had something else to do"); // or the next order would take over again
+            return null;
+        }
+        if (this.isPausedByPlayer()) {
+            this.leave("paused by its player");
+            return null;
+        }
+        this.ground.tick();
         this.connect();
         if (this.link == null || !this.link.isOpen()) {
             // the last order still counts until it runs out, and then the bot lands
@@ -170,7 +257,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.greeted = true;
             this.saidTrouble = false;
             if (this.bot == null) { // else it's in the air with an order, and stays there while the planner comes back
-                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value);
+                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value, this.ground);
             }
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
@@ -220,6 +307,12 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.link.close();
             this.link = null;
         }
+        if (this.ground.isWorking()) {
+            this.ground.drop();
+            if (!this.ground.quiet()) {
+                this.ground.forget(); // it finishes its jump, and then nobody wants that path any more
+            }
+        }
         this.bot = null;
         this.hands = SwarmBot.Hands.OWN;
         this.routeAsked = false;
@@ -239,9 +332,13 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             return;
         }
         // without an order as well: the next one would take over again
+        this.leave("stopped by its player");
+    }
+
+    private void leave(final String why) {
         final boolean flying = this.isActive();
         if (this.bot != null && this.link != null) {
-            this.bot.stop("stopped by its player", ctx.world().getGameTime());
+            this.bot.stop(why, ctx.world().getGameTime());
             this.bot.lines().forEach(this.link::send);
         }
         this.disconnect();
@@ -259,6 +356,19 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     @Override
     public void onReceivePacket(final PacketEvent event) {
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ClientboundSetEntityDataPacket && baritone.getSwarmFishProcess().isActive()) {
+            // the server says when something bites, as one of the things that change about a line
+            final ClientboundSetEntityDataPacket packet = (ClientboundSetEntityDataPacket) event.getPacket();
+            ctx.minecraft().execute(() -> baritone.getSwarmFishProcess().heard(packet));
+            return;
+        }
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ClientboundSystemChatPacket && baritone.getSwarmUseProcess().isActive()) {
+            final ComponentContents said = ((ClientboundSystemChatPacket) event.getPacket()).content().getContents();
+            if (said instanceof TranslatableContents && BED_IS_HOME.equals(((TranslatableContents) said).getKey())) {
+                ctx.minecraft().execute(baritone.getSwarmUseProcess()::bedIsHome);
+            }
+            return;
+        }
         if (event.getState() != EventState.PRE || !(event.getPacket() instanceof ClientboundDamageEventPacket) || !this.isActive()) {
             return;
         }

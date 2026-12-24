@@ -44,6 +44,7 @@ import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static baritone.api.pathing.movement.ActionCosts.COST_INF;
@@ -56,12 +57,18 @@ import static baritone.api.pathing.movement.ActionCosts.COST_INF;
 public final class MineProcess extends BaritoneProcessHelper implements IMineProcess {
 
     private BlockOptionalMetaLookup filter;
+    private BlockOptionalMetaLookup lastFilter;
     private List<BlockPos> knownOreLocations;
     private List<BlockPos> blacklist; // inaccessible
     private Map<BlockPos, Long> anticipatedDrops;
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
+    // stops when there are none in the loaded chunks, whatever exploreForBlocks says
+    private boolean onlyKnown;
+    // what it leaves alone although it would do
+    private volatile Predicate<BlockPos> off = pos -> false;
+    private volatile int emptyScans;
     private int desiredQuantity;
     private int tickCount;
 
@@ -77,9 +84,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         if (desiredQuantity > 0) {
-            int curr = ctx.player().getInventory().items.stream()
-                    .filter(stack -> filter.has(stack))
-                    .mapToInt(ItemStack::getCount).sum();
+            int curr = carries();
             if (curr >= desiredQuantity) {
                 logDirect("Have " + curr + " valid items");
                 cancel();
@@ -153,6 +158,16 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
 
+    /**
+     * How much of what it digs for is in the inventory. Still knows that when it has stopped
+     */
+    int carries() {
+        BlockOptionalMetaLookup filter = this.filter == null ? lastFilter : this.filter;
+        return filter == null ? 0 : ctx.player().getInventory().items.stream()
+                .filter(filter::has)
+                .mapToInt(ItemStack::getCount).sum();
+    }
+
     private void updateLoucaSystem() {
         Map<BlockPos, Long> copy = new HashMap<>(anticipatedDrops);
         ctx.getSelectedBlock().ifPresent(pos -> {
@@ -200,6 +215,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
         // we don't know any ore locations at the moment
+        if (!legit && onlyKnown) {
+            // what is in this chunk may have come only now, and what was dug up may still be falling
+            return emptyScans < 3 ? new PathingCommand(null, PathingCommandType.REQUEST_PAUSE) : null;
+        }
         if (!legit && !Baritone.settings().exploreForBlocks.value) {
             return null;
         }
@@ -243,7 +262,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
         List<BlockPos> dropped = droppedItemsScan();
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped);
+        leaveOut(locs, dropped);
         locs.addAll(dropped);
+        emptyScans = locs.isEmpty() ? emptyScans + 1 : 0;
         if (locs.isEmpty() && !Baritone.settings().exploreForBlocks.value) {
             logDirect("No locations for " + filter + " known, cancelling");
             if (Baritone.settings().notificationOnMineFail.value) {
@@ -569,6 +590,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
         knownOreLocations = prune(new CalculationContext(baritone), knownOreLocations, filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, dropped);
+        leaveOut(knownOreLocations, dropped);
         return true;
     }
 
@@ -654,16 +676,35 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (this.filterFilter() == null) {
             this.filter = null;
         }
+        this.lastFilter = filter == null ? this.lastFilter : filter;
         this.desiredQuantity = quantity;
         this.knownOreLocations = new ArrayList<>();
         this.blacklist = new ArrayList<>();
         this.branchPoint = null;
         this.branchPointRunaway = null;
         this.failedWithoutOres = false;
+        this.onlyKnown = false;
+        this.off = pos -> false;
+        this.emptyScans = 0;
         this.anticipatedDrops = new HashMap<>();
         if (filter != null) {
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }
+    }
+
+    /**
+     * The same, but it never goes looking for some where none is loaded
+     */
+    void mineKnown(int quantity, BlockOptionalMetaLookup filter, Predicate<BlockPos> off) {
+        mine(quantity, filter);
+        this.onlyKnown = true;
+        this.off = off;
+        leaveOut(this.knownOreLocations, new ArrayList<>());
+    }
+
+    void leaveOut(List<BlockPos> locs, List<BlockPos> dropped) {
+        Predicate<BlockPos> off = this.off;
+        locs.removeIf(pos -> off.test(pos) && !dropped.contains(pos));
     }
 
     private BlockOptionalMetaLookup filterFilter() {

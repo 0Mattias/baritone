@@ -1,0 +1,150 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.Baritone;
+import baritone.api.pathing.goals.GoalNear;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.function.Predicate;
+
+/**
+ * Goes after a mob or an animal for a bot of a swarm and hits it until it's gone. An item frame counts too, because that is how
+ * one gets what is in it. A player never does: that's what the planner's {@code meet} is for.
+ */
+public final class SwarmHitProcess extends SwarmSkillProcess {
+
+    // further away than this the server stops telling about many of them. one that is gone was not killed then
+    private static final double GONE = 24;
+    private static final float DOWN = 70;
+    // without this it would hit with a sword that isn't ready, which does next to nothing
+    private static final float READY = 0.95F;
+    private static final double MARGIN = 0.2;
+    // the server says what a hit did, and until then nothing has to change
+    private static final int HITS_WITHOUT_EFFECT = 12;
+
+    private double last;
+    private float health;
+    private int hits;
+
+    public SwarmHitProcess(final Baritone baritone) {
+        super(baritone);
+    }
+
+    @Override
+    protected void start() {
+        this.last = Double.MAX_VALUE;
+        this.health = Float.MAX_VALUE;
+        this.hits = 0;
+    }
+
+    @Override
+    protected void stop() {}
+
+    /**
+     * Why it won't, or {@code null}
+     */
+    String refuses(final int id) {
+        final Entity target = ctx.world().getEntity(id);
+        return target instanceof Player ? "doesn't hit players like this" : target == null || mayHit(target) ? null : "doesn't hit that";
+    }
+
+    /**
+     * Not a player, and no animal of somebody's. A server throws out whoever hits a thing that lies on the ground
+     */
+    private static boolean mayHit(final Entity target) {
+        return target instanceof ItemFrame || target instanceof LivingEntity && !(target instanceof Player) && !isSomebodys(target);
+    }
+
+    static boolean isSomebodys(final Entity entity) {
+        return entity.hasCustomName() || entity instanceof TamableAnimal && ((TamableAnimal) entity).isTame() || entity instanceof AbstractHorse && ((AbstractHorse) entity).isTamed();
+    }
+
+    @Override
+    protected PathingCommand work(final boolean isSafeToCancel) {
+        final Entity target = ctx.world().getEntity(this.task.id);
+        if (target == null || target.isRemoved() || target instanceof LivingEntity && ((LivingEntity) target).isDeadOrDying()
+                || target instanceof ItemFrame && ((ItemFrame) target).getItem().isEmpty()) {
+            return this.end(this.last < GONE ? State.DONE : State.NO_WAY);
+        }
+        if (!mayHit(target)) {
+            return this.end(State.NO_WAY);
+        }
+        this.last = target.distanceTo(ctx.player());
+        if (target instanceof LivingEntity && ((LivingEntity) target).getHealth() < this.health) {
+            this.health = ((LivingEntity) target).getHealth();
+            this.hits = 0;
+        }
+        if (this.hits > HITS_WITHOUT_EFFECT) {
+            return this.end(State.NOTHING);
+        }
+        if (this.task.what != null) {
+            final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
+            this.take(what); // and with bare hands if it has none, because standing there is worse
+        }
+        final Vec3 eyes = ctx.player().getEyePosition(1);
+        final AABB box = target.getBoundingBox();
+        final Vec3 nearest = new Vec3(clamp(eyes.x, box.minX, box.maxX), clamp(eyes.y, box.minY, box.maxY), clamp(eyes.z, box.minZ, box.maxZ));
+        final boolean inReach = nearest.distanceTo(eyes) < ctx.player().entityInteractionRange() - MARGIN && (ctx.player().hasLineOfSight(target) || target instanceof ItemFrame);
+        final PathingCommand after = new PathingCommand(new GoalNear(target.blockPosition(), target instanceof ItemFrame ? 2 : 1), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        if (!inReach && this.task.stay) {
+            if (isSafeToCancel) {
+                final Rotation at = RotationUtils.calcRotationFromVec3d(eyes, target.getEyePosition(), ctx.playerRotations());
+                // that's what makes an enderman angry. but it stands still for as long as somebody looks at it, and from close by it
+                // goes somewhere else, so then this looks at the ground until it's here
+                final boolean comes = target instanceof EnderMan && ((EnderMan) target).isCreepy();
+                baritone.getLookBehavior().updateTarget(comes ? new Rotation(at.getYaw(), DOWN) : at, true);
+            }
+            return STAY;
+        }
+        if (!inReach) {
+            return after;
+        }
+        final Vec3 aim = nearest.distanceTo(eyes) < 0.1 ? box.getCenter() : nearest.lerp(box.getCenter(), 0.5);
+        final Rotation look = RotationUtils.calcRotationFromVec3d(eyes, aim, ctx.playerRotations());
+        if (isSafeToCancel) {
+            baritone.getLookBehavior().updateTarget(look, true);
+        }
+        if (ctx.player().getAttackStrengthScale(0) >= READY) {
+            this.looking(look, () -> {
+                ctx.minecraft().gameMode.attack(ctx.player(), target);
+                ctx.player().swing(InteractionHand.MAIN_HAND);
+            });
+            this.hits++;
+        }
+        return isSafeToCancel || this.task.stay ? STAY : after;
+    }
+
+    private static double clamp(final double v, final double min, final double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+}
