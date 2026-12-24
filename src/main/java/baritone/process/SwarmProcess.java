@@ -32,6 +32,7 @@ import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.swarm.SwarmBot;
+import baritone.process.swarm.SwarmLand;
 import baritone.process.swarm.SwarmLink;
 import baritone.process.swarm.SwarmPlace;
 import baritone.utils.BaritoneProcessHelper;
@@ -90,6 +91,8 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private int heldTicks;
     private SwarmBot bot;
     private SwarmLink link;
+    // null unless the planner may ask for the land
+    private SwarmLand land;
     private String address = "";
     // the last link's trouble is said once, and not again on every try
     private boolean saidTrouble;
@@ -283,11 +286,17 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
                 this.newBot();
             }
             this.bot.refills(Baritone.settings().allowInventory.value);
+            this.forgetLand();
+            this.land = Baritone.settings().swarmLand.value ? new SwarmLand(Baritone.getExecutor()) : null;
+            this.bot.scans(this.land != null);
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
         }
         this.bot.sightDelay(Baritone.settings().swarmSightDelay.value);
         for (String line = this.link.poll(); line != null; line = this.link.poll()) {
+            if (this.land != null && this.land.hear(line, ctx.player().getGameProfile().getName(), ctx.world(), this.link::send, this.link::hasRoom)) {
+                continue;
+            }
             if (!this.bot.hear(line, now)) {
                 logDebug("can't read what the planner said: " + line);
             }
@@ -331,7 +340,15 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         }
     }
 
+    private void forgetLand() {
+        if (this.land != null) {
+            this.land.stop();
+            this.land = null;
+        }
+    }
+
     private void disconnect() {
+        this.forgetLand();
         if (this.link != null) {
             this.link.close();
             this.link = null;

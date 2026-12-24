@@ -22,6 +22,7 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 | `work` | on foot, see below | `bot`, `t`, `n`, `job`, `how`, `need`, `extra`, `bag`, `room`, `rod` |
 | `chest` | it has a chest open, once its contents are there and after each change | `bot`, `t`, `at`, `holds`, `room` empty slots |
 | `seen` | the answer to `look` | `bot`, `t`, `id`, `what` |
+| `ground` | the answer to `scan`, one for each chunk | see [The land](#the-land) |
 
 `t` in `saw` is the tick on which the player **was** there, not the tick of sending. In Baritone `swarmSightDelay` says how many ticks
 that is, 2 by default, and `swarm-run` measures it. The client also smooths what it draws, so send the last place that came from the
@@ -48,6 +49,7 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 | `welcome` | `v`, `bot` |
 | `order` | `bot`, `n` counts up, `t`, `until`, `job`, `act` |
 | `look` | `bot`, `id`, `what`. A question, not an order: the bot keeps what it is doing |
+| `scan` | `bot`, `id`, `at`, `sky`, `deep`. What chunks look like, see [The land](#the-land). A question too |
 
 | `act.do` | Fields | What the bot does |
 | --- | --- | --- |
@@ -79,6 +81,41 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 {"k":"where","bot":"bot1","t":99,"server":"127.0.0.1:25565","dim":"minecraft:overworld","roof":false}
 {"k":"order","bot":"bot1","n":6,"t":60,"until":100,"job":"2","act":{"do":"travel","to":[4000,200,-3000],"dim":"minecraft:overworld"}}
 {"k":"order","bot":"bot1","n":7,"t":101,"until":141,"job":"1","act":{"do":"meet","other":"Runner","at":[0.5,76,0.5],"vel":[1.683,0,0],"from":97}}
+```
+
+## The land
+
+For drawing it. A bot with `scan` in `can` tells what the land around it looks like. In Baritone that takes `#set swarmLand true`, and it is
+off by default. It reads chunks that its game has loaded anyway, on a thread of its own that rests four times as long as it works, and
+nothing at all until somebody asks.
+
+`scan` names up to 256 chunks in `at`: `[x, z]`, chunk numbers and not blocks, or `[x, z, sum]` for one that the planner has already, with the
+`sum` that came with it. Two more fields say what is wanted:
+
+- `sky`, true if left out: every block that daylight gets to, up to 15 blocks into a cave or under water. Not for a dimension with a roof.
+- `deep`, `[from, to]`: every block between these heights that isn't walled in by others. For the Nether, and for a bot in a cave.
+
+The bot answers each chunk with a line of its own, in the order in which they were asked, when nothing more urgent waits to be sent:
+
+| Field of `ground` | |
+| --- | --- |
+| `bot`, `t`, `id`, `at`, `dim` | `id` and `at` are those of the question |
+| `gone` | true, and nothing else follows: that chunk isn't loaded. With `much` it is, but doesn't fit into a line. Ask for less of `deep` |
+| `edge` | true when a chunk beside it wasn't loaded. What faces that side is missing then |
+| `sum` | stands for the contents. When it is the `sum` that was asked with, nothing else follows |
+| `low`, `high` | heights in blocks, whole sections of 16. `high` is not part of it |
+| `open` | above `high` there is only air. Otherwise nothing is known of that |
+| `names` | blocks as the game writes them, like `spruce_log[axis=y]`, without `minecraft:` and without what doesn't change how they look |
+| `data` | what is where, see below |
+| `biomes`, `where` | names, and 16 digits (from 0 to f) that choose one for each 4 by 4 columns: x fastest, then z |
+
+`data` is base64 of zlib of pairs of numbers: how many blocks, and which. A number takes seven bits a byte, the lowest first, and the highest
+bit says that more follow. Which is 0 for one that isn't seen, 1 for air, and from 2 on the place in `names`. The blocks go up from `low` to
+`high` in one column, then on to the next in z, and then in x.
+
+```json
+{"k":"scan","bot":"bot1","id":3,"at":[[5,-3],[5,-2,"9f02c1aa"]]}
+{"k":"ground","bot":"bot1","t":812,"id":3,"dim":"minecraft:overworld","at":[5,-2],"sum":"9f02c1aa"}
 ```
 
 ## Work on foot
