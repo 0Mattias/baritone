@@ -60,6 +60,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private List<BlockPos> blacklist; // inaccessible
     private Map<BlockPos, Long> anticipatedDrops;
     private final DroppedItems drops = new DroppedItems();
+    private final Set<Block> withoutTool = new HashSet<>(); // those we said so about
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
@@ -156,7 +157,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
 
 
     private void checkDropsWeStandOn() {
-        if (!Baritone.settings().mineScanDroppedItems.value) {
+        BlockOptionalMetaLookup filter = this.filter;
+        if (!Baritone.settings().mineScanDroppedItems.value || filter == null) {
             return;
         }
         for (Entity entity : ((ClientLevel) ctx.world()).entitiesForRendering()) {
@@ -210,6 +212,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             knownOreLocations = locs2;
             // when that was the last of them there is nothing to path to. a search with no goals fails, and that cancels the mine
             if (!locs2.isEmpty()) {
+                checkTool(context, locs2.get(0));
                 // can't reassign locs, gotta make a new var locs2, because we use it in a lambda right here, and variables you use in a lambda must be effectively final
                 Goal goal = GoalOres.of(locs2.stream().map(loc -> coalesce(loc, locs2, context)).toArray(Goal[]::new));
                 return new PathingCommand(goal, legit ? PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH : PathingCommandType.REVALIDATE_GOAL_AND_PATH);
@@ -247,6 +250,28 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             };
         }
         return new PathingCommand(branchPointRunaway, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+    }
+
+    /**
+     * Whether this is one of the blocks that we're after
+     */
+    public boolean isMining(Block block) {
+        BlockOptionalMetaLookup filter = this.filter; // paths are calculated on other threads
+        return filter != null && filter.has(block);
+    }
+
+    // it takes longer, but every block can be broken with any tool, or with none. there's just nothing left of it then
+    private void checkTool(CalculationContext context, BlockPos nearest) {
+        BlockState state = context.bsi.get0(nearest);
+        if (!state.requiresCorrectToolForDrops() || !isMining(state.getBlock()) || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
+            return;
+        }
+        int slot = context.toolSet.getBestSlot(state.getBlock(), Baritone.settings().preferSilkTouch.value, true);
+        if (ctx.player().getInventory().getItem(slot).isCorrectToolForDrops(state)) {
+            withoutTool.remove(state.getBlock());
+        } else if (withoutTool.add(state.getBlock())) {
+            logDirect("No usable tool on the hotbar gets anything out of " + state.getBlock().getName().getString() + ", so it will only be destroyed");
+        }
     }
 
     private void rescan(List<BlockPos> already, CalculationContext context) {
@@ -678,6 +703,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.failedWithoutOres = false;
         this.anticipatedDrops = new HashMap<>();
         this.drops.clear();
+        this.withoutTool.clear();
         if (filter != null) {
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }
