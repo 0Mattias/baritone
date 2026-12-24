@@ -148,6 +148,7 @@ public class LayeredBuildTest {
         set(settings.allowWaterBucketFall, false);
         set(settings.allowSprint, false);
         set(settings.considerPotionEffects, false);
+        set(settings.distanceTrim, false); // the player has no position, only feet
         set(settings.notificationOnBuildFinished, false);
         set(settings.logger, message -> chat.add(message.getString()));
         set(settings.buildInLayers, true);
