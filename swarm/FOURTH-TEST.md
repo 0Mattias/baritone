@@ -19,9 +19,8 @@ The local test server, four games with the new build, view distance 20, `#set sw
 [FIRST-TEST.md](FIRST-TEST.md): an unbreakable elytra, 64 fireworks in the off hand and the whole hotbar. Refill before every round and not
 during one. Players start on the ground under open sky, and nobody is ever teleported into the air. All four are bots here, the runner too.
 
-Two tests come before this one, because this branch has both fixes in it: [HILLSIDE-TEST.md](HILLSIDE-TEST.md), `63e54a62`, and
-[SLOW-TEST.md](SLOW-TEST.md), `5bca6cde`. If one of them fails, this one waits as well. Older builds of this branch, `3d36c850` and before, don't
-count: they still fly into the slope.
+[LEDGE-TEST.md](LEDGE-TEST.md) comes before this one, because 4 lands by the code that it tests, `29a91b95`. If it fails, this one waits as well.
+Older builds of this branch don't count: up to `3d36c850` they fly into the slope, and `507e7331` can slide off a ledge.
 
 Keep the display awake and all four windows in sight, as in the tests before. A game that draws less than two pictures a second runs slower than
 the server, and 5 minutes aren't enough for it then. If one does that all the same, write it down, with what F3 says.
@@ -64,8 +63,8 @@ the end, so they never circle in the same spot. One that says "can't do its job"
 
 **4.** The same, with `wait 40; stop` in place of the first `wait there`, and another number each round: 30, 40, 50, 60 and 70. At least one round
 has to stop over a mountainside and one over a lake or the sea. Look where each one stands. With fireworks left a bot may also go up and land on
-top of a cliff, that's dry ground like any other. In the made-up world 1,424 stops like these took 5 seconds as a rule and 21 at most, all on dry
-ground. Four of them cost 5 to 13 points of health, all others 5 or less.
+top of a cliff, that's dry ground like any other. In the made-up world, with cliffs in half of them, 5,660 stops like these all ended on dry
+ground, after 25 seconds at most. One of them cost 5.4 points of health, all others 5 or less, and one bot slid down after its first touch.
 
 **5.** Everybody goes to the Nether on foot, or is put on solid ground there with a roof of blocks over the place, so that nobody starts in lava.
 
