@@ -35,7 +35,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -320,7 +320,7 @@ final class TestYard implements AutoCloseable {
                 for (int x = 0; x < width; x++) {
                     BlockState state = xzy[x][z][y];
                     if (!known.contains(state)) {
-                        palette.putInt(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), known.size());
+                        palette.putInt(BlockStateParser.serialize(state), known.size());
                         known.add(state);
                     }
                     data[(y * length + z) * width + x] = (byte) known.indexOf(state);

@@ -353,6 +353,7 @@ public class SwarmGroundTest {
         final BlockState[][][] one = new BlockState[1][1][1];
         one[0][0][0] = state;
         this.yard.file("one.schem", one);
+        this.yard.stand(13, 64, 13);
         this.start(SwarmTask.build("w", "one.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 64, 8), null, List.of()));
         return this.builderTick(false);
     }
