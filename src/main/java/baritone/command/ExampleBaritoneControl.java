@@ -128,7 +128,9 @@ public class ExampleBaritoneControl extends Behavior implements Helper {
                 if (setting.getName().equalsIgnoreCase(pair.getA())) {
                     logRanCommand(command, rest);
                     try {
-                        this.manager.execute(String.format("set %s %s", setting.getName(), argc.getString()));
+                        String value = argc.getString();
+                        // to give a setting that text as its value there is still "set <setting> reset"
+                        this.manager.execute(String.format(value.equalsIgnoreCase("reset") ? "set reset %s" : "set %s %s", setting.getName(), value));
                     } catch (CommandNotEnoughArgumentsException ignored) {} // The operation is safe
                     return true;
                 }
