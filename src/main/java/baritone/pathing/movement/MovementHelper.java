@@ -24,8 +24,6 @@ import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.*;
 import baritone.api.utils.Rotation;
-import baritone.api.utils.RotationUtils;
-import baritone.api.utils.VecUtils;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementState.MovementTarget;
 import baritone.pathing.precompute.Ternary;
@@ -838,12 +836,23 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (ctx.player().onGround() || !isWater(ctx, ctx.playerFeet()) && !isWater(ctx, ctx.playerFeet().below())) {
             return Optional.empty();
         }
+        VoxelShape shape = BlockStateInterface.get(ctx, pos).getShape(ctx.world(), pos);
+        if (shape.isEmpty()) {
+            return Optional.empty();
+        }
         Vec3 eyes = ctx.playerHead();
-        Vec3 middle = VecUtils.getBlockPosCenter(pos);
-        Vec3 east = new Vec3(eyes.x < middle.x ? pos.getX() : pos.getX() + 1, middle.y, middle.z);
-        Vec3 south = new Vec3(middle.x, middle.y, eyes.z < middle.z ? pos.getZ() : pos.getZ() + 1);
-        boolean eastFirst = Math.abs(eyes.x - middle.x) > Math.abs(eyes.z - middle.z);
-        for (Vec3 side : new Vec3[]{eastFirst ? east : south, eastFirst ? south : east}) {
+        double west = pos.getX() + shape.min(Direction.Axis.X), east = pos.getX() + shape.max(Direction.Axis.X);
+        double north = pos.getZ() + shape.min(Direction.Axis.Z), south = pos.getZ() + shape.max(Direction.Axis.Z);
+        double middle = pos.getY() + (shape.min(Direction.Axis.Y) + shape.max(Direction.Axis.Y)) / 2;
+        double fromX = Math.max(0, Math.max(west - eyes.x, eyes.x - east));
+        double fromZ = Math.max(0, Math.max(north - eyes.z, eyes.z - south));
+        Vec3 onX = new Vec3(eyes.x < west ? west : east, middle, (north + south) / 2);
+        Vec3 onZ = new Vec3((west + east) / 2, middle, eyes.z < north ? north : south);
+        for (boolean x : new boolean[]{fromX >= fromZ, fromX < fromZ}) {
+            if ((x ? fromX : fromZ) == 0) {
+                continue; // we're above or below it, there's no such side to be seen
+            }
+            Vec3 side = x ? onX : onZ;
             if (RotationUtils.reachableOffset(ctx, pos, side, ctx.playerController().getBlockReachDistance(), false).isPresent()) {
                 return Optional.of(RotationUtils.calcRotationFromVec3d(eyes.add(0, ctx.player().getDeltaMovement().y, 0), side, ctx.playerRotations()));
             }

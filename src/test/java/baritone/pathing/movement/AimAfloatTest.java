@@ -90,6 +90,27 @@ public class AimAfloatTest {
         assertTrue("that is what this is about", missed > 0);
     }
 
+    /**
+     * The height of the middle of the block is the very edge of a slab
+     */
+    @Test
+    public void aSlabIsLookedAtInItsOwnMiddle() {
+        world.set(6, 65, 5, Blocks.STONE_SLAB.defaultBlockState());
+        for (int i = 0; i < BOB.length - 1; i++) {
+            bob(i);
+            Rotation aim = MovementHelper.aimAfloat(world, target).get();
+            // a bit off, from the jump that we don't know of
+            world.standAt(5.462, BOB[i + 1] + 0.1, 5.5);
+            assertEquals("tick " + i, target, hit(aim));
+        }
+    }
+
+    @Test
+    public void whatIsAboveIsLookedAtAsBefore() {
+        world.set(5, 67, 5, Blocks.STONE.defaultBlockState());
+        assertFalse(MovementHelper.aimAfloat(world, new BlockPos(5, 67, 5)).isPresent());
+    }
+
     @Test
     public void onlyAfloat() {
         assertTrue(MovementHelper.aimAfloat(world, target).isPresent());

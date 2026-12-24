@@ -633,6 +633,19 @@ public class BuilderTickTest {
         assertTrue("tries again when told to", mayBreak(builder.onTick(false, true), SIZE - 1, 64, 1));
     }
 
+    @Test
+    public void saysSoWhenTheOnlyWayGoesThroughWhatIsRight() {
+        doesNotBreakAndPlaceTheSameBlockForEver();
+        for (int i = 0; i < 4; i++) {
+            getThroughAndClose(SIZE - 1, 64, 1);
+        }
+        for (int i = 0; i < 6; i++) {
+            builder.onTick(true, true);
+        }
+        assertTrue(builder.isPaused());
+        assertSays("The only way to the rest goes through what's already right");
+    }
+
     /**
      * What it has broken on its way down it closes from below, instead of climbing up there once more
      */
