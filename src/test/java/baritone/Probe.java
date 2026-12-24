@@ -16,6 +16,12 @@ public class Probe {
 
     static final String[] CODE = {"LivingEntity", "Entity", "Player", "LocalPlayer", "ClientInput", "KeyboardInput", "FireworkRocketEntity", "FireworkRocketItem", "EnderEyeItem", "EndPortalFrameBlock", "EndPortalBlock", "NetherPortalBlock", "PortalShape", "PortalProcessor", "BaseFireBlock", "FlintAndSteelItem", "BucketItem", "BlockItem", "StandingAndWallBlockItem", "ItemStack", "Item", "Tool", "MultiPlayerGameMode", "BlockBehaviour", "BlockBehaviour$BlockStateBase", "EnderMan", "EnderMan$EndermanFreezeWhenLookedAt", "FishingHook", "FishingRodItem", "BedBlock", "DoorBlock", "FenceGateBlock", "TrapDoorBlock", "LadderBlock", "VineBlock", "ScaffoldingBlock", "FarmBlock", "FarmlandBlock", "CropBlock", "FlowingFluid", "WaterFluid", "LavaFluid", "LiquidBlock", "SnowLayerBlock", "MagmaBlock", "SoulSandBlock", "HoneyBlock", "SlimeBlock", "WebBlock", "StairBlock", "SlabBlock", "CrossCollisionBlock", "FenceBlock", "WallBlock", "IronBarsBlock", "CarpetBlock", "PowderSnowBlock", "ChestBlock", "EnderChestBlock", "BarrelBlock", "ShulkerBoxBlock", "CraftingTableBlock", "TorchBlock", "Inventory", "PlayerEquipment", "InventoryMenu", "AbstractContainerMenu", "Shapes", "VoxelShape", "Mth", "ItemEntity", "FoodData", "Consumable", "EyeOfEnder", "ThrownEnderpearl", "EnderpearlItem", "ShieldItem", "BlocksAttacks", "Minecraft", "HangingSignBlock", "CeilingHangingSignBlock", "RedStoneWireBlock", "Projectile", "ProjectileUtil", "BlockPlaceContext", "UseOnContext", "Block", "FallingBlock", "PointedDripstoneBlock", "SpeleothemBlock", "BaseRailBlock", "ConcretePowderBlock", "FrostedIceBlock", "IceBlock"};
 
+    // this ASM may not know the newest class files. nothing that is read here has changed in them
+    static byte[] old(byte[] bytes) {
+        if (bytes[7] > 65) bytes[7] = 65;
+        return bytes;
+    }
+
     static String shortName(String internal) {
         return internal.substring(internal.lastIndexOf('/') + 1);
     }
@@ -63,7 +69,7 @@ public class Probe {
         System.out.println("@@ found " + found.size());
         for (Map.Entry<String, byte[]> c : found.entrySet()) {
             String name = shortName(c.getKey());
-            ClassReader reader = new ClassReader(c.getValue());
+            ClassReader reader = new ClassReader(old(c.getValue()));
             if (shown.contains(name)) {
                 System.out.println("@A " + c.getKey() + " < " + reader.getSuperName());
             }
