@@ -1,0 +1,389 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.TestBaritone;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import baritone.behavior.InventoryBehavior;
+import baritone.pathing.movement.CalculationContext;
+import baritone.process.swarm.SwarmBox;
+import baritone.process.swarm.SwarmTask;
+import baritone.process.swarm.SwarmWork;
+import baritone.utils.schematic.StaticSchematic;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.core.Vec3i;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import org.junit.After;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+
+import static baritone.api.pathing.movement.ActionCosts.COST_INF;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Work for a swarm's planner, with Baritone's own processes and a building of 4 by 4 planks, 3 high, at 0, 64, 0.
+ */
+public class SwarmGroundTest {
+
+    private static final int[] CORNER = {0, 64, 0};
+    private static final SwarmBox LEFT = new SwarmBox(0, 64, 0, 1, 66, 3);
+    private static final SwarmBox RIGHT = new SwarmBox(2, 64, 0, 3, 66, 3);
+
+    private final TestYard yard = new TestYard();
+    private final SwarmGround ground = this.yard.ground();
+    private final BuilderProcess builder = this.yard.baritone.getBuilderProcess();
+    private final SwarmWalkProcess walk = this.yard.baritone.getSwarmWalkProcess();
+
+    public SwarmGroundTest() {
+        this.yard.file("house.schem", planks());
+    }
+
+    @After
+    public void close() {
+        this.yard.close();
+    }
+
+    private static BlockState[][][] planks() {
+        final BlockState[][][] planks = new BlockState[4][4][3];
+        for (final BlockState[][] slice : planks) {
+            for (final BlockState[] column : slice) {
+                Arrays.fill(column, Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        return planks;
+    }
+
+    private void fill(final SwarmBox box) {
+        for (int x = box.minX; x <= box.maxX; x++) {
+            for (int y = box.minY; y <= box.maxY; y++) {
+                for (int z = box.minZ; z <= box.maxZ; z++) {
+                    this.yard.put(x, y, z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+    }
+
+    private static SwarmTask build(final SwarmBox area, final SwarmBox... off) {
+        return SwarmTask.build("w", "house.schem", CORNER, area, List.of(off));
+    }
+
+    /**
+     * The plan is read on another thread
+     */
+    private static void await(final BooleanSupplier what) {
+        final long until = System.nanoTime() + 20_000_000_000L;
+        while (!what.getAsBoolean()) {
+            assertTrue("takes too long", System.nanoTime() < until);
+            try {
+                Thread.sleep(1);
+            } catch (final InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    private SwarmWork.Progress start(final SwarmTask task) {
+        assertNull(this.ground.begin(task));
+        final SwarmWork.Progress[] progress = new SwarmWork.Progress[1];
+        await(() -> {
+            this.ground.tick();
+            progress[0] = this.ground.look(task);
+            return progress[0].counted;
+        });
+        return progress[0];
+    }
+
+    private PathingCommand builderTick(final boolean calcFailed) {
+        return this.builder.onTick(calcFailed, true);
+    }
+
+    @Test
+    public void buildsOnlyItsPart() {
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_PLANKS, 64));
+        final SwarmTask task = build(LEFT, RIGHT);
+        SwarmWork.Progress progress = this.start(task);
+        assertEquals(Map.of("oak_planks", 24), progress.need);
+        assertEquals(24, progress.left);
+        assertFalse(progress.done || progress.noWay || progress.gaveUp);
+        assertTrue(this.ground.isWorking());
+        assertTrue(this.builder.isActive());
+        final PathingCommand command = this.builderTick(false);
+        assertNotNull(command.goal);
+        for (int x = -2; x < 8; x++) {
+            for (int z = -2; z < 6; z++) {
+                assertFalse("nothing to do at " + x + " " + z, x > 3 && command.goal.isInGoal(x, 64, z));
+            }
+        }
+        this.fill(LEFT);
+        assertNull("done, though the rest of the house isn't there", this.builderTick(false));
+        assertFalse(this.builder.isActive());
+        this.ground.look(task);
+        progress = this.ground.look(task);
+        assertTrue(progress.done);
+        assertEquals(Map.of(), progress.need);
+        assertFalse("nobody pushed it aside", this.ground.wasPushedAside());
+        this.ground.drop();
+        assertTrue(this.ground.quiet());
+        assertFalse(this.ground.isWorking());
+        assertNull(this.ground.limits());
+        assertEquals("nobody asked it to chat", List.of(), this.yard.chat);
+    }
+
+    @Test
+    public void goesAboutAPartInItsOwnWay() {
+        this.yard.set(this.yard.settings.buildInLayers, true);
+        this.yard.set(this.yard.settings.buildRepeat, new Vec3i(4, 0, 0));
+        this.yard.set(this.yard.settings.buildRepeatCount, 2);
+        this.fill(LEFT);
+        this.yard.put(0, 66, 0, Blocks.AIR);
+        this.yard.put(1, 66, 3, Blocks.DIRT);
+        this.start(build(LEFT));
+        assertEquals(Optional.empty(), this.builder.getMinLayer());
+        assertNotNull(this.builderTick(false));
+        this.fill(LEFT);
+        assertNull("once", this.builderTick(false));
+        assertEquals(List.of(), this.yard.chat);
+        // and a player's build is what it was
+        this.builder.build("house", new StaticSchematic(planks()), new Vec3i(0, 64, 0));
+        assertTrue(this.builder.getMinLayer().isPresent());
+        assertNotNull(this.builderTick(false));
+        assertTrue(this.yard.chat.size() > 0);
+    }
+
+    /**
+     * It carries more than fits in the hotbar. With allowInventory off, it would never get to it
+     */
+    @Test
+    public void takesBlocksOutOfItsInventory() {
+        final BlockState[][][] one = new BlockState[1][1][1];
+        one[0][0][0] = Blocks.OAK_PLANKS.defaultBlockState();
+        this.yard.file("one.schem", one);
+        this.yard.put(6, 64, 6, Blocks.STONE);
+        this.yard.stand(6, 65, 6); // the block is next to that, with nothing around it to place it against yet
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_PLANKS, 1));
+        for (int slot = 0; slot < 9; slot++) {
+            this.yard.inventory.items.set(slot, new ItemStack(slot == 3 ? Items.FIREWORK_ROCKET : Items.STICK, 1));
+        }
+        for (int time = 0; time < 50; time++) { // it takes any slot
+            this.builder.dropPart();
+            this.start(SwarmTask.build("w", "one.schem", new int[]{7, 65, 7}, new SwarmBox(7, 65, 7, 7, 65, 7), List.of()));
+            assertEquals(PathingCommandType.REQUEST_PAUSE, this.builderTick(false).commandType);
+            final int[] move = (int[]) TestBaritone.get(InventoryBehavior.class, this.yard.baritone.getInventoryBehavior(), "lastTickRequestedMove");
+            assertEquals(20, move[0]);
+            assertTrue("a slot with nothing it needs, not " + move[1], move[1] != 3);
+        }
+        assertFalse(this.builder.isPaused());
+    }
+
+    @Test
+    public void leavesOthersAlone() {
+        this.fill(new SwarmBox(0, 64, 0, 3, 66, 3));
+        this.yard.put(0, 64, 0, Blocks.AIR);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        this.start(build(LEFT, new SwarmBox(8, 64, 0, 9, 66, 9)));
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        final BlockState stone = Blocks.STONE.defaultBlockState();
+        CalculationContext context = new CalculationContext(this.yard.baritone);
+        assertEquals("somebody works there", COST_INF, context.costOfPlacingAt(8, 64, 0, air), 0);
+        assertEquals(COST_INF, context.breakCostMultiplierAt(8, 64, 0, stone), 0);
+        assertTrue(context.isPossiblyProtected(8, 64, 0));
+        assertTrue("next to the house", context.costOfPlacingAt(5, 64, 0, air) < COST_INF);
+        assertEquals("nobody would take that away again", COST_INF, context.costOfPlacingAt(6, 64, 0, air), 0);
+        assertTrue(context.breakCostMultiplierAt(6, 64, 0, stone) < COST_INF);
+
+        // no way. and then no way that leaves the house alone either
+        final SwarmTask task = build(LEFT, new SwarmBox(8, 64, 0, 9, 66, 9));
+        this.builderTick(true);
+        assertFalse(this.ground.look(task).noWay);
+        this.builderTick(true);
+        assertFalse(this.ground.look(task).noWay);
+        context = new CalculationContext(this.yard.baritone);
+        assertTrue("so it may go further away", context.costOfPlacingAt(6, 64, 0, air) < COST_INF);
+        assertEquals("others are others", COST_INF, context.costOfPlacingAt(8, 64, 0, air), 0);
+        this.builderTick(true);
+        assertTrue(this.ground.look(task).noWay);
+
+        // for a walk past it, the house is nothing to dig through
+        this.ground.drop();
+        this.ground.quiet();
+        assertFalse(new CalculationContext(this.yard.baritone).isPossiblyProtected(8, 64, 0));
+        final SwarmTask go = SwarmTask.go("g", new int[]{0, 64, 12}, 2);
+        assertNull(this.ground.begin(go));
+        context = new CalculationContext(this.yard.baritone);
+        assertEquals(COST_INF, context.breakCostMultiplierAt(1, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        assertTrue("that's no part of it", context.breakCostMultiplierAt(1, 64, 1, Blocks.DIRT.defaultBlockState()) < COST_INF);
+        assertTrue(context.breakCostMultiplierAt(5, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF);
+        // unless it has walled itself in
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(go).noWay);
+        assertTrue(this.walk.isActive());
+        context = new CalculationContext(this.yard.baritone);
+        assertTrue(context.breakCostMultiplierAt(1, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF);
+        this.walk.onTick(true, true);
+        assertTrue(this.ground.look(go).noWay);
+    }
+
+    @Test
+    public void aBotInNoSwarmHasNoLimits() {
+        assertNull(this.yard.baritone.getSwarmProcess().limits());
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        final CalculationContext context = new CalculationContext(this.yard.baritone);
+        assertTrue(context.costOfPlacingAt(6, 64, 0, Blocks.AIR.defaultBlockState()) < COST_INF);
+        assertEquals(1, context.breakCostMultiplierAt(1, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+    }
+
+    @Test
+    public void walks() {
+        final SwarmTask go = SwarmTask.go("g", new int[]{5, 64, 15}, 3);
+        assertNull(this.ground.begin(go));
+        assertEquals(7, this.ground.look(go).away, 1e-9);
+        assertFalse(this.ground.look(go).done);
+        final PathingCommand command = this.walk.onTick(false, true);
+        assertTrue(command.goal.isInGoal(8, 64, 15));
+        assertTrue("on a hill", command.goal.isInGoal(5, 69, 15));
+        assertFalse(command.goal.isInGoal(5, 71, 15));
+        assertFalse(command.goal.isInGoal(9, 64, 15));
+        this.yard.stand(7, 64, 14);
+        this.walk.onTick(false, true);
+        assertFalse(this.walk.isActive());
+        assertTrue(this.ground.look(go).done);
+        assertFalse(this.ground.wasPushedAside());
+    }
+
+    @Test
+    public void itsPlayerComesFirst() {
+        this.start(build(LEFT));
+        this.builder.build("mine", new StaticSchematic(planks()), new Vec3i(8, 64, 8));
+        assertTrue(this.ground.wasPushedAside());
+        this.ground.forget();
+        assertTrue("the player's build goes on", this.builder.isActive());
+        assertFalse(this.ground.isWorking());
+        // back in the swarm
+        this.builder.onLostControl();
+        assertNull(this.ground.begin(SwarmTask.go("g", new int[]{0, 64, 12}, 2)));
+        assertFalse("that was another time", this.ground.wasPushedAside());
+        this.walk.onLostControl();
+        assertTrue(this.ground.wasPushedAside());
+        this.ground.forget();
+        this.start(build(LEFT));
+        assertFalse(this.ground.wasPushedAside());
+        this.builder.onLostControl();
+        assertTrue(this.ground.wasPushedAside());
+    }
+
+    @Test
+    public void goesOnWhenTheBuilderThoughtItWasDone() {
+        this.fill(LEFT);
+        final SwarmTask task = build(LEFT);
+        this.start(task);
+        assertNull(this.builderTick(false));
+        this.yard.put(0, 65, 0, Blocks.AIR); // the server says that this one never was
+        for (int tick = 0; tick < 30; tick++) {
+            this.ground.look(task);
+        }
+        assertTrue(this.builder.isActive());
+        assertFalse(this.ground.look(task).done);
+    }
+
+    @Test
+    public void seesWhoIsInTheWay() {
+        this.fill(LEFT);
+        this.yard.put(1, 64, 2, Blocks.AIR);
+        this.yard.put(1, 65, 2, Blocks.AIR);
+        this.yard.stand(4, 64, 2);
+        this.yard.someoneAt("Alpha", 6.5, 64, 2.5);
+        SwarmWork.Progress progress = this.start(build(LEFT));
+        assertNull(progress.inTheWay);
+        this.yard.someoneAt("Bravo", 1.5, 64, 2.5);
+        assertNull("it has nothing to put there anyway", this.ground.look(build(LEFT)).inTheWay);
+        this.yard.inventory.items.set(12, new ItemStack(Items.OAK_PLANKS, 1));
+        this.ground.tick();
+        progress = this.ground.look(build(LEFT));
+        assertEquals("Bravo", progress.inTheWay);
+        assertArrayEquals(new int[]{1, 64, 2}, progress.inTheWayAt);
+    }
+
+    @Test
+    public void saysWhatItCarries() {
+        assertEquals(36, this.ground.room());
+        assertEquals(Map.of(), this.ground.bag());
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_PLANKS, 3));
+        this.yard.inventory.items.set(30, new ItemStack(Items.OAK_PLANKS, 64));
+        this.yard.inventory.items.set(31, new ItemStack(Items.TORCH, 1));
+        this.ground.tick();
+        assertEquals(Map.of("oak_planks", 67, "torch", 1), this.ground.bag());
+        assertEquals(33, this.ground.room());
+    }
+
+    @Test
+    public void onlyTheLivingWork() {
+        assertTrue(this.ground.canWork());
+        this.yard.health(0);
+        assertFalse(this.ground.canWork());
+    }
+
+    private static JsonObject what(final String file, final String corner, final String area) {
+        return JsonParser.parseString("{\"at\":\"build\",\"file\":\"" + file + "\",\"corner\":" + corner + ",\"area\":" + area + "}").getAsJsonObject();
+    }
+
+    @Test
+    public void answersWhatIsLeftSomewhereElse() {
+        this.fill(LEFT);
+        this.yard.put(3, 64, 0, Blocks.DIRT);
+        this.ground.ask(1, what("house.schem", "[40,64,0]", "[[40,64,0],[43,66,3]]")); // it doesn't see that far
+        this.ground.ask(2, what("nothing.schem", "[0,64,0]", "[[0,64,0],[3,66,3]]"));
+        this.ground.ask(3, what("house.schem", "[0,64,0]", "[[0,64,0],[3,66,3]]"));
+        this.ground.ask(4, JsonParser.parseString("{\"at\":\"farm\"}").getAsJsonObject());
+        final List<String> answers = new ArrayList<>();
+        await(() -> {
+            this.ground.tick();
+            final JsonObject answer = this.ground.answer();
+            if (answer != null) {
+                answers.add(answer.toString());
+            }
+            return answer != null;
+        });
+        this.ground.tick();
+        assertNull(this.ground.answer());
+        assertEquals(List.of("{\"id\":3,\"what\":{\"of\":\"build\",\"need\":{\"oak_planks\":24},\"extra\":1}}"), answers);
+        assertFalse("looking is no work", this.ground.isWorking());
+    }
+
+    @Test
+    public void noPlan() {
+        assertEquals("has no plan called castle.schem", this.ground.begin(SwarmTask.build("w", "castle.schem", CORNER, LEFT, List.of())));
+        assertEquals("has no plan called house.txt", this.ground.begin(SwarmTask.build("w", "house.txt", CORNER, LEFT, List.of())));
+        assertFalse(this.ground.isWorking());
+    }
+}

@@ -1,0 +1,337 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.Baritone;
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import baritone.api.Settings;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.IPlayerController;
+import baritone.behavior.Behavior;
+import baritone.utils.accessor.IChunkArray;
+import baritone.utils.accessor.IClientChunkProvider;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * One chunk with a floor of stone at y 63, somebody who stands in a corner of it, and Baritone's own processes for work on
+ * foot. Nobody moves by themselves.
+ */
+final class TestYard implements AutoCloseable {
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class Me extends LocalPlayer {
+
+        private float health;
+
+        private Me() {
+            super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public ItemStack getItemBySlot(EquipmentSlot slot) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public float getHealth() {
+            return health;
+        }
+
+        @Override
+        public boolean isFallFlying() {
+            return false;
+        }
+    }
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class Other extends RemotePlayer {
+
+        private GameProfile profile;
+
+        private Other() {
+            super(null, null);
+        }
+
+        @Override
+        public GameProfile getGameProfile() {
+            return profile;
+        }
+
+        @Override
+        public boolean isSpectator() {
+            return false;
+        }
+    }
+
+    /**
+     * Never made with this constructor. One chunk is loaded
+     */
+    private static final class Chunks extends ClientChunkCache implements IClientChunkProvider {
+
+        private LevelChunk chunk;
+
+        private Chunks() {
+            super(null, 0);
+        }
+
+        @Override
+        public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
+            return x == 0 && z == 0 ? chunk : null;
+        }
+
+        @Override
+        public boolean hasChunk(int x, int z) {
+            return x == 0 && z == 0;
+        }
+
+        @Override
+        public ClientChunkCache createThreadSafeCopy() {
+            return this;
+        }
+
+        @Override
+        public IChunkArray extractReferenceArray() {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    final List<String> chat = new ArrayList<>();
+    final Settings settings;
+    final Baritone baritone;
+    final Inventory inventory;
+    BetterBlockPos feet;
+    private final Me me;
+    private final LevelChunk chunk;
+    private final List<AbstractClientPlayer> players = new ArrayList<>();
+    private final List<Runnable> restore = new ArrayList<>();
+    private final Minecraft mc;
+
+    TestYard() {
+        settings = TestSettings.get();
+        // what isn't there: food, effects, other programs
+        set(settings.allowWaterBucketFall, false);
+        set(settings.allowSprint, false);
+        set(settings.considerPotionEffects, false);
+        set(settings.distanceTrim, false);
+        set(settings.notificationOnBuildFinished, false);
+        set(settings.logger, message -> chat.add(message.getString()));
+        // chat goes through Minecraft.execute, which does it right away on the thread of the game
+        mc = Minecraft.getInstance();
+        TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
+        restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameThread", null));
+
+        LevelChunkSection[] sections = new LevelChunkSection[24];
+        for (int i = 0; i < sections.length; i++) {
+            sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
+        }
+        Chunks chunks = TestBaritone.allocate(Chunks.class);
+        ClientLevel world = TestBaritone.allocate(ClientLevel.class);
+        chunk = TestBaritone.allocate(LevelChunk.class);
+        chunks.chunk = chunk;
+        TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
+        TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
+        TestBaritone.set(ChunkAccess.class, chunk, "levelHeightAccessor", LevelHeightAccessor.create(-64, 384));
+        TestBaritone.set(LevelChunk.class, chunk, "level", world);
+        TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
+        TestBaritone.set(ClientLevel.class, world, "players", players);
+        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
+        TestBaritone.set(Level.class, world, "dimension", Level.OVERWORLD);
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                put(x, 63, z, Blocks.STONE);
+            }
+        }
+
+        me = TestBaritone.allocate(Me.class);
+        me.health = 20;
+        inventory = new Inventory(me);
+        TestBaritone.set(Player.class, me, "inventory", inventory);
+        TestBaritone.set(Player.class, me, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        players.add(me);
+        stand(15, 64, 15);
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getGameType":
+                    return GameType.SURVIVAL;
+                case "getBlockReachDistance":
+                    return 4.5;
+                case "setHittingBlock":
+                case "resetBlockRemoving":
+                    return null;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "minecraft":
+                    return mc;
+                case "player":
+                    return me;
+                case "playerController":
+                    return controller;
+                case "world":
+                    return world;
+                case "worldData": // there is no cache
+                    return null;
+                case "playerFeet":
+                    return feet;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        baritone = TestBaritone.with(ctx);
+        TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", ctx);
+        TestBaritone.set(Baritone.class, baritone, "builderProcess", new BuilderProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "swarmWalkProcess", new SwarmWalkProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "swarmProcess", new SwarmProcess(baritone));
+    }
+
+    SwarmGround ground() {
+        return (SwarmGround) TestBaritone.get(SwarmProcess.class, baritone.getSwarmProcess(), "ground");
+    }
+
+    <T> void set(Settings.Setting<T> setting, T value) {
+        T before = setting.value;
+        restore.add(0, () -> setting.value = before);
+        setting.value = value;
+    }
+
+    void put(int x, int y, int z, Block block) {
+        put(x, y, z, block.defaultBlockState());
+    }
+
+    void put(int x, int y, int z, BlockState state) {
+        chunk.getSections()[(y + 64) >> 4].setBlockState(x, y & 15, z, state, false);
+    }
+
+    void stand(int x, int y, int z) {
+        feet = new BetterBlockPos(x, y, z);
+        TestBaritone.set(Entity.class, me, "position", new Vec3(x + 0.5, y, z + 0.5));
+    }
+
+    void health(float health) {
+        me.health = health;
+    }
+
+    void someoneAt(String name, double x, double y, double z) {
+        Other other = TestBaritone.allocate(Other.class);
+        other.profile = new GameProfile(new UUID(0, name.hashCode()), name);
+        TestBaritone.set(Entity.class, other, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, other, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
+        players.add(other);
+    }
+
+    /**
+     * A file in the schematics folder, in the format of Sponge's second version
+     */
+    void file(String name, BlockState[][][] xzy) {
+        int width = xzy.length;
+        int length = xzy[0].length;
+        int height = xzy[0][0].length;
+        CompoundTag palette = new CompoundTag();
+        List<BlockState> known = new ArrayList<>();
+        byte[] data = new byte[width * length * height];
+        for (int y = 0; y < height; y++) {
+            for (int z = 0; z < length; z++) {
+                for (int x = 0; x < width; x++) {
+                    BlockState state = xzy[x][z][y];
+                    if (!known.contains(state)) {
+                        palette.putInt(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), known.size());
+                        known.add(state);
+                    }
+                    data[(y * length + z) * width + x] = (byte) known.indexOf(state);
+                }
+            }
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("Version", 2);
+        tag.putInt("DataVersion", 4189);
+        tag.putShort("Width", (short) width);
+        tag.putShort("Height", (short) height);
+        tag.putShort("Length", (short) length);
+        tag.put("Palette", palette);
+        tag.putByteArray("BlockData", data);
+        try {
+            File folder = new File(mc.gameDirectory, "schematics");
+            Files.createDirectories(folder.toPath());
+            File file = new File(folder, name);
+            NbtIo.writeCompressed(tag, file.toPath());
+            restore.add(() -> {
+                file.delete();
+                folder.delete();
+            });
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Override
+    public void close() {
+        restore.forEach(Runnable::run);
+    }
+}

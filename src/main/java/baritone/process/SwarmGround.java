@@ -337,6 +337,7 @@ final class SwarmGround implements SwarmWork.Ground, Helper {
      * It isn't on anything any more, and leaves the controls as they are
      */
     void forget() {
+        this.drop(); // or what pushed this aside would also end whatever comes next
         this.working = false;
         this.limits = null;
         this.plan = null;
