@@ -27,14 +27,17 @@ impl Body {
 }
 
 /// `quiet`: who says nothing, and from when to when. `hurt`: the same for who has 3 points of health left.
+/// `empty`: who has only `left` fireworks, and from when to when. With none it lands, and says so to every order.
 /// `cave`: who gets shut in when a flight ends, until somebody brings it back.
-struct World { cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
+/// `lenient`: a line that is refused doesn't fail the test.
+struct World { lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
 impl World {
-    fn new(set: Setup, seed: u64) -> World {
-        let names = std::iter::once(set.runner.clone()).chain((0..set.bots).map(|i| format!("bot{i}")));
+    fn new(set: Setup, seed: u64) -> World { let bots = set.bots; World::with(set, seed, bots) }
+    fn with(set: Setup, seed: u64, bots: usize) -> World {
+        let names = std::iter::once(set.runner.clone()).chain((0..bots).map(|i| format!("bot{i}")));
         let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
         let (floor, roof) = (set.floor, set.roof);
-        let mut w = World { cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
+        let mut w = World { lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
         for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
         w
     }
@@ -45,14 +48,20 @@ impl World {
         let t = self.t;
         for b in &mut self.all { b.trail.push(b.p); }
         let now = |w: Option<(usize, i64, i64)>, i| w.is_some_and(|(who, from, to)| who == i && (from..to).contains(&t));
+        let down = |i| self.left == 0 && now(self.empty, i);
         if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, _)| !now(self.quiet, *i)) {
             // What it saw comes first, as in Baritone.
-            for o in self.all.iter().filter(|o| o.name != b.name) { self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says, other: o.name.clone(), p: o.was(AGE), gliding: true }).line()).unwrap(); }
-            self.show.hear(&Up::State(State { bot: b.name.clone(), t, p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i), rockets: 640, wing: 400, order: 0 }).line()).unwrap();
+            for o in self.all.iter().filter(|o| o.name != b.name) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says, other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
+            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t, p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: 0 }).line());
+            assert!(self.lenient || r.is_ok(), "{r:?}");
         } }
         for (to, l) in self.show.lines() { if let Down::Order(o) = Down::read(&l).unwrap() { self.mail.push((t + 1, to, o)); } }
-        while self.mail.first().is_some_and(|m| m.0 <= t) { let (_, to, o) = self.mail.remove(0); self.all.iter_mut().find(|b| b.name == to).unwrap().order = Some(o); }
-        for i in 0..self.all.len() { if self.cave != Some(i) { self.fly(i, t); } }
+        while self.mail.first().is_some_and(|m| m.0 <= t) {
+            let (_, to, o) = self.mail.remove(0);
+            let i = self.all.iter().position(|b| b.name == to).unwrap();
+            if self.left == 0 && now(self.empty, i) && o.act != Act::Land { self.show.hear(&Up::Cannot { bot: to, t, n: o.n, why: "no fireworks".into() }.line()).unwrap(); } else { self.all[i].order = Some(o); }
+        }
+        for i in 0..self.all.len() { if self.cave != Some(i) && !(self.left == 0 && now(self.empty, i)) { self.fly(i, t); } }
     }
 
     fn fly(&mut self, i: usize, t: i64) {
@@ -80,7 +89,7 @@ impl World {
         b.p = add(b.p, b.v);
     }
 
-    fn all_flights(&mut self) { while !self.show.finished() { self.tick(); assert!(self.t < 100_000, "never done: {:?}", self.show.news); } }
+    fn all_flights(&mut self) { let end = self.t + 40_000; while !self.show.finished() { self.tick(); assert!(self.t < end, "never done: {:?}", self.show.news); } }
 }
 
 fn hello(name: &str) -> String { Up::Hello { v: VERSION, bot: name.into(), name: String::new(), can: vec![] }.line() }
@@ -236,4 +245,88 @@ fn says_who_holds_everybody_up() {
     w.hurt = Some((2, 0, 4000));
     for _ in 0..1500 { w.tick(); }
     assert!(w.show.news.iter().any(|n| n.starts_with("still waiting: bot1 is hurt")), "{:?}", w.show.news);
+}
+
+/// It used to be out for good after its first "cannot", refilled or not.
+#[test]
+fn whoever_ran_out_of_fireworks_flies_again_once_refilled() {
+    for who in [0, 2] { for from in [1, 30, 77] {
+        let mut w = World::new(set(Start::Ring, vec![How::Net; 4]), 11 + from as u64);
+        while !w.show.news.iter().any(|n| n == "closing in") { w.tick(); }
+        w.empty = Some((who, w.t + from, w.t + from + 600));
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 4);
+        assert!(w.show.flown[2..].iter().any(|f| f.0.touched.is_some()), "{who} {from} {:?}", w.show.news);
+    } }
+}
+
+/// With one bot more than it needs, everybody waited for the one that had run out, and that one waited for an order.
+#[test]
+fn one_bot_too_many_holds_nobody_up() {
+    for need in [2, 3] { for left in [0, 2] { for from in [1, 30, 77] {
+        let mut w = World::with(Setup { bots: need, ..set(Start::Ring, vec![How::Net; 6]) }, 5 + from as u64, need + 1);
+        while !w.show.news.iter().any(|n| n == "closing in") { w.tick(); }
+        (w.left, w.empty) = (left, Some((2, w.t + from, w.t + from + 200)));
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 6);
+    } } }
+}
+
+/// A clock that nobody moved on while everybody was away used to shut them all out.
+#[test]
+fn takes_everybody_back_after_a_break() {
+    for away in [150, 201, 5000, -900] { for flying in [false, true] {
+        let mut w = World::new(set(Start::Ring, vec![How::Net; 3]), 11);
+        while w.show.flown.is_empty() || flying && !w.show.news.iter().rev().take(3).any(|n| n == "closing in") { w.tick(); }
+        let names: Vec<String> = w.all.iter().map(|b| b.name.clone()).collect();
+        for n in &names { w.show.gone(n); }
+        w.t += away;
+        for b in &mut w.all { b.order = None; }
+        w.mail.clear();
+        for n in &names { w.show.hear(&hello(n)).unwrap(); }
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 3, "{away} {flying}");
+    } }
+}
+
+/// Nobody leaves, but the server's clock starts somewhere else, as when a proxy moves everybody to another world.
+#[test]
+fn goes_along_when_everybodys_clock_jumps() {
+    for jump in [-900, 5000] { for flying in [false, true] {
+        let mut w = World::new(set(Start::Ring, vec![How::Net; 3]), 11);
+        while w.show.flown.is_empty() || flying && !w.show.news.iter().rev().take(3).any(|n| n == "closing in") { w.tick(); }
+        (w.t, w.lenient) = (w.t + jump, true);
+        for b in &mut w.all { b.order = None; }
+        w.mail.clear();
+        w.all_flights();
+        assert!(w.show.flown.len() == 3 && w.show.news.iter().filter(|n| n.starts_with("the server's clock")).count() == 1, "{:?}", w.show.news);
+    } }
+}
+
+/// The first to come may be on another server. It must not shut out the others.
+#[test]
+fn one_player_on_another_server_shuts_nobody_out() {
+    let state = |b: &str, t| Up::State(State { bot: b.into(), t, p: [0., 108., 0.], hp: 20., gliding: true, rockets: 64, wing: 400, ..State::default() }).line();
+    let mut s = Show::new(set(Start::Ring, vec![How::Net]));
+    for b in ["bot0", "Runner", "bot1", "bot2"] { s.hear(&hello(b)).unwrap(); }
+    s.hear(&state("bot0", 9_000_000)).unwrap();
+    for t in 50..60 { for b in ["Runner", "bot1", "bot2"] { let r = s.hear(&state(b, t)); assert!(r.is_ok() || t == 50, "{b} {t} {r:?}"); } }
+    assert!(s.hear(&state("bot0", 9_000_010)).is_err());
+    for b in ["bot1", "Runner"] { s.hear(&state(b, 60)).unwrap(); }
+}
+
+/// Whoever runs out, whenever, and gets some more: the flights go on.
+#[test]
+fn running_out_at_random_never_holds_up_the_flights_for_good() {
+    for k in 0..60 {
+        let extra = k as usize % 2;
+        let mut w = World::with(set(Start::Ring, vec![How::Net; 4]), 100 + k, 3 + extra);
+        w.lenient = true;
+        for _ in 0..8 {
+            (w.left, w.empty) = (w.below(3) as u32, Some((w.below(4 + extra as u64) as usize, w.t + w.below(400), w.t + 400 + w.below(400))));
+            for _ in 0..800 { w.tick(); }
+        }
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 4, "{k} {:?}", w.show.news);
+    }
 }

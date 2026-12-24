@@ -12,7 +12,7 @@ elytra intercept.
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
-`cargo test` runs 46 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
+`cargo test` runs 53 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
 `link`, `camp`, `spoil`, `slow`, `lost` or `people`. Only serde and serde_json are needed.
 
 ## How the intercept works
@@ -35,9 +35,11 @@ unless it says otherwise.
 | In place, planner, with the third steering change below | 20 of 20, on the same day |
 | `320ca561`, in place | 19 of 20 |
 | `320ca561`, three mountainsides, from a camp | 58 of 60, and nobody died in a flight |
+| `bf0ec113`, flat, three mountainsides, and the runners `sly`, `low` and `dive` | 120 of 120, no wall was hit, and nobody died |
 
-What came after `320ca561`, for delay between a game and the server, hasn't flown in the game yet. [SECOND-TEST.md](SECOND-TEST.md) says
-what comes next.
+`bf0ec113` is made for delay between a game and the server. Those flights had none, so they show that it does no harm, not that it helps.
+[SECOND-TEST.md](SECOND-TEST.md) says what is left, and [THIRD-TEST.md](THIRD-TEST.md) tests what goes on around the flights: landing,
+`#stop`, running out of fireworks, and coming back.
 
 **Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed
 there until the planner gave up. The third steering change below came after it, and with that the bots touched 20 of 20 on the same day.

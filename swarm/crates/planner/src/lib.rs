@@ -11,7 +11,7 @@ pub mod intercept;
 
 pub use crew::{Bot, Track};
 use std::collections::{BTreeMap, VecDeque};
-use swarm_link::{Act, Down, Order, Up, VERSION, Vec3, feed::Feed};
+use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3, feed::Feed};
 
 #[derive(Clone, Debug)]
 pub struct Rules {
@@ -29,6 +29,16 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self { Rules { every: 5, good_for: 40, silent: 20, hp: 6., rockets: 3, wing: 20 } }
 }
+
+impl Rules {
+    /// Why somebody like this can't fly any more, if so.
+    pub fn tired(&self, s: &State) -> Option<&'static str> {
+        if s.hp < self.hp { Some("hurt") } else if s.rockets < self.rockets { Some("out of rockets") } else if s.wing < self.wing { Some("elytra worn out") } else { None }
+    }
+}
+
+/// The one refusal that new fireworks or a new elytra don't change. See LINK.md.
+pub const UNKNOWN_ORDER: &str = "don't know how";
 
 /// What a job sees when it plans.
 pub struct View<'a> { pub now: i64, pub crew: Vec<&'a Bot>, pub others: &'a BTreeMap<String, Track> }
@@ -171,7 +181,13 @@ impl Planner {
             }
             Up::Cannot { bot, n, why, .. } => {
                 // Only a refusal of the order it has now. An older one says nothing about today.
-                if self.bots.get(&bot).is_some_and(|b| b.n == n) { self.lose(&bot, &format!("could not do its order: {why}")); }
+                let Some(b) = self.bots.get_mut(&bot).filter(|b| b.n == n) else { return Ok(()) };
+                let said = format!("could not do its order: {why}");
+                if why == UNKNOWN_ORDER { self.lose(&bot, &said); return Ok(()); }
+                // It is still there, and may get new fireworks. Until `rest` it isn't asked again.
+                (b.spent, b.job, b.doing) = (true, None, "");
+                self.notes.push(Note::Lost { bot, why: said });
+                self.soon = true;
             }
             Up::Bye { bot, why, .. } => { self.quiet.remove(&bot); self.lose(&bot, if why.is_empty() { "left" } else { &why }) }
             Up::Unknown => {}
@@ -179,7 +195,17 @@ impl Planner {
         Ok(())
     }
 
-    /// Bots that were sent down for good may fly again, if they have since healed or been given new gear.
+    /// For when the server's clock starts somewhere else: forgets all that has a time to it, and every job. Whoever is
+    /// connected stays, and orders go on counting, because a bot skips one with a lower number than its last.
+    pub fn restart(&mut self, now: i64) {
+        self.bots.append(&mut self.quiet);
+        for b in self.bots.values_mut() { *b = Bot { n: b.n, ..Bot::new(b.id.clone(), b.name.clone(), std::mem::take(&mut b.can), now) }; }
+        self.others.clear();
+        self.jobs.clear();
+        (self.planned, self.soon) = (None, false);
+    }
+
+    /// Bots that were sent down or refused may fly again, if they have since healed or been given new gear.
     pub fn rest(&mut self) {
         for b in self.bots.values_mut().filter(|b| b.spent) { b.spent = b.tired(&self.rules).is_some(); }
     }

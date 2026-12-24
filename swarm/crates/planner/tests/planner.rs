@@ -112,8 +112,30 @@ fn a_refused_order_takes_the_bot_out_but_an_old_refusal_does_not() {
     let new = orders(&p.tick(5).0)["a"].n;
     p.hear(Up::Cannot { bot: "a".into(), t: 6, n: old, why: String::new() }, 6).unwrap();
     assert!(p.bots.contains_key("a"));
-    p.hear(Up::Cannot { bot: "a".into(), t: 6, n: new, why: "no elytra".into() }, 6).unwrap();
+    p.hear(Up::Cannot { bot: "a".into(), t: 6, n: new, why: "no elytra on".into() }, 6).unwrap();
+    here(&mut p, "a", 10, [0.; 3]);
+    assert!(p.bots["a"].spent && orders(&p.tick(10).0).is_empty());
+    // It may have got an elytra since.
+    p.rest();
+    here(&mut p, "a", 15, [0.; 3]);
+    let again = orders(&p.tick(15).0)["a"].n;
+    assert!(again > new);
+    // A game that doesn't know an order won't learn it.
+    p.hear(Up::Cannot { bot: "a".into(), t: 16, n: again, why: "don't know how".into() }, 16).unwrap();
     assert!(!p.bots.contains_key("a"));
+}
+
+#[test]
+fn after_a_restart_the_same_bots_go_on_with_higher_numbers() {
+    let mut p = Planner::new(Rules::default());
+    p.add(spots(1));
+    hello(&mut p, "a", 5000);
+    here(&mut p, "a", 5000, [0.; 3]);
+    let before = orders(&p.tick(5000).0)["a"].n;
+    p.restart(40);
+    p.add(spots(1));
+    here(&mut p, "a", 41, [0.; 3]);
+    assert!(orders(&p.tick(41).0)["a"].n > before);
 }
 
 #[test]
