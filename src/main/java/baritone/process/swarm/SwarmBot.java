@@ -59,6 +59,11 @@ public final class SwarmBot {
         boolean onGround();
 
         /**
+         * Whether any of it is in water
+         */
+        boolean inWater();
+
+        /**
          * Whether a firework is pushing right now
          */
         boolean boosted();
@@ -483,6 +488,14 @@ public final class SwarmBot {
     }
 
     /**
+     * Its player was cut off from the server in the middle of an order, and is back. It may still be in the air, and the planner
+     * can have gone down with the server. So it lands, unless it hears of something better
+     */
+    public void cutOff() {
+        this.order = SwarmOrder.land(this.newest);
+    }
+
+    /**
      * Drops the order without landing, because the player or another process wants the controls
      */
     public void stop(final String why, final long now) {
@@ -711,7 +724,18 @@ public final class SwarmBot {
     }
 
     private void fly(final Body body, final long now, final Move move, final SwarmOrder order) {
+        if (body.inWater()) {
+            move.jump = true; // swims up. a glide can start above the water, and a firework gets one that is on out of there
+            if (body.elytra() <= 1 || body.fireworks() == 0) {
+                this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
+                this.order = SwarmOrder.land(order.n); // which is to stay afloat
+                return;
+            }
+        }
         if (!body.gliding()) {
+            if (move.jump) {
+                return;
+            }
             // one that is worn out keeps its last point of durability, and doesn't glide
             if (body.elytra() <= 1 || body.fireworks() == 0) {
                 this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
@@ -810,6 +834,14 @@ public final class SwarmBot {
     }
 
     private void land(final Body body, final long now, final Move move) {
+        if (body.inWater()) {
+            // it would sink, and hold its breath for 15 seconds. so it stays afloat, for as long as nobody wants it elsewhere
+            this.landingPlace = null;
+            this.landingSearch = null;
+            this.down = 0;
+            move.jump = true;
+            return;
+        }
         if (body.onGround() || !body.gliding()) {
             this.stand(body, move);
             return;

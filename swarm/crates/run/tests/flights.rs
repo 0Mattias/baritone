@@ -31,13 +31,14 @@ impl Body {
 /// `cave`: who gets shut in when a flight ends, until somebody brings it back.
 /// `soar`: whether the bots climb and dive to somebody they are to meet.
 /// `lenient`: a line that is refused doesn't fail the test.
-struct World { soar: bool, server: Option<Server>, lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
+struct World { soar: bool, server: Option<Server>, lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, /** Whose elytra is nearly worn out. */ thin: Option<usize>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
 /// Its count, which every game's clock is set to every 20 of its ticks, and how fast it goes. Now and then a packet comes late.
 /// `behind` says how far each game's clock is behind the ticks that the game has really run.
 struct Server { count: f64, speed: f64, late: i64, packets: Vec<(i64, usize, i64)>, behind: Vec<i64> }
 impl World {
     /// The games count 20 ticks a second by themselves, whatever the server does.
     fn slow(&mut self, speed: f64, late: i64) { self.lenient = true; self.server = Some(Server { count: self.t as f64, speed, late, packets: vec![], behind: vec![0; self.all.len()] }); }
+    fn wing(&self, i: usize) -> u32 { if self.thin == Some(i) { 45 } else { 400 } }
     fn behind(&self, i: usize) -> i64 { self.server.as_ref().map_or(0, |s| s.behind[i]) }
     fn clocks(&mut self) {
         let Some(mut s) = self.server.take() else { return };
@@ -57,7 +58,7 @@ impl World {
         let names = std::iter::once(set.runner.clone()).chain((0..bots).map(|i| format!("bot{i}")));
         let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
         let (floor, roof) = (set.floor, set.roof);
-        let mut w = World { soar: false, server: None, lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
+        let mut w = World { soar: false, server: None, lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, thin: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
         for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
         w
     }
@@ -82,7 +83,7 @@ impl World {
         if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, b)| !now(self.quiet, *i) && !away.contains(&b.name.as_str())) {
             // What it saw comes first, as in Baritone.
             for o in self.all.iter().filter(|o| o.name != b.name) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says - self.behind(i), other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
-            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: b.order.as_ref().map_or(0, |o| o.n), trip: None }).line());
+            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: self.wing(i), order: b.order.as_ref().map_or(0, |o| o.n), trip: None }).line());
             assert!(self.lenient || r.is_ok(), "{r:?}");
         } }
         for (to, l) in self.show.lines() { if let Down::Order(mut o) = Down::read(&l).unwrap() {
@@ -539,4 +540,20 @@ fn a_runner_that_comes_in_the_air_is_brought_down() {
     assert!(acts.iter().filter(|a| matches!(a, Act::Fly { .. })).count() < 10, "{acts:?}");
     w.show.hear(&hello("bot1")).unwrap();
     w.all_flights();
+}
+
+/// The bots go down by themselves when their elytra gets thin. The runner flew on until it dropped.
+#[test]
+fn a_runner_with_a_thin_elytra_lands_and_flies_again_with_a_new_one() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
+    while !w.show.news.iter().any(|n| n == "closing in") { w.tick(); }
+    w.thin = Some(0);
+    let news = w.show.news.len();
+    told(&mut w, 0, &[], 10);
+    assert!(w.show.news[news..].iter().any(|n| n.contains("worn out")), "{:?}", w.show.news);
+    assert_eq!(told(&mut w, 0, &[], 200).last(), Some(&Act::Land), "{:?}", w.show.news);
+    assert_eq!(w.show.flown.len(), 1);
+    w.thin = None;
+    w.all_flights();
+    assert_eq!(w.show.flown.len(), 2);
 }

@@ -94,6 +94,8 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private int ticksToReconnect;
     // the player said stop. that holds until the setting changes, or the planner would take over again on the next tick
     private boolean stopped;
+    // it left the server in the middle of an order. until it's back
+    private boolean cutOff;
     private boolean steppedThisTick;
     private SwarmBot.Hands hands = SwarmBot.Hands.OWN;
     // the elytra process is flying, or about to, because the bot asked it to
@@ -207,7 +209,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     @Override
     public void onTick(final TickEvent event) {
         if (event.getType() != TickEvent.Type.IN) {
-            this.disconnect();
+            this.leftServer();
             this.ground.left();
             this.stopped = false;
             return;
@@ -246,6 +248,13 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         }
         this.ground.tick();
         this.connect();
+        if (this.cutOff && !this.address.isEmpty()) {
+            this.cutOff = false;
+            if (this.bot == null) {
+                this.newBot();
+                this.bot.cutOff(); // the planner may take a while to be back, or not know this bot any more
+            }
+        }
         if (this.link == null || !this.link.isOpen()) {
             // the last order still counts until it runs out, and then the bot lands
             if (this.bot == null) {
@@ -260,7 +269,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.greeted = true;
             this.saidTrouble = false;
             if (this.bot == null) { // else it's in the air with an order, and stays there while the planner comes back
-                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value, Baritone.settings().swarmSoar.value, this.ground);
+                this.newBot();
             }
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
@@ -276,10 +285,15 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         return move;
     }
 
+    private void newBot() {
+        this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value, Baritone.settings().swarmSoar.value, this.ground);
+    }
+
     private void connect() {
         final String wanted = Baritone.settings().swarmPlanner.value.trim();
         if (!wanted.equals(this.address)) {
             this.disconnect();
+            this.cutOff = false;
             this.address = wanted;
             this.stopped = false;
         }
@@ -331,14 +345,20 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             return;
         }
         if (ctx.player() == null || ctx.world() == null) {
-            this.disconnect(); // left the server. that is no word on the swarm
+            this.leftServer(); // that is no word on the swarm
             return;
         }
         // without an order as well: the next one would take over again
         this.leave("stopped by its player");
     }
 
+    private void leftServer() {
+        this.cutOff |= this.isActive();
+        this.disconnect();
+    }
+
     private void leave(final String why) {
+        this.cutOff = false;
         final boolean flying = this.isActive();
         if (this.bot != null && this.link != null) {
             this.bot.stop(why, ctx.world().getGameTime());
@@ -459,6 +479,11 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     @Override
     public boolean onGround() {
         return ctx.player().onGround();
+    }
+
+    @Override
+    public boolean inWater() {
+        return ctx.player().isInWater();
     }
 
     @Override
