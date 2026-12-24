@@ -1,0 +1,41 @@
+# Lines for plan.txt: the versions' TESTS.md. Copy a block over what stands in plan.txt.
+# NAME | PART | build | more
+
+# 1. a small try-out: does the lab itself fit these two? About 20 minutes each
+try-26.2 | versions | v26.2 | start 2 5
+try-1.21.10 | versions | v1.21.10 | start 2 5
+
+# 2. the whole: the 13 checks on both
+26.2-foot | versions | v26.2 | 1 2 5 6 8 9
+26.2-nether | versions | v26.2 | 3
+26.2-third | versions | v26.2 | 4
+26.2-build | versions | v26.2 | 7
+26.2-skills | versions | v26.2 | 10 11
+26.2-only | versions | v26.2 | 12
+26.2-A1 | bots | v26.2 | A1
+26.2-A2-1 | bots | v26.2 | A2a:1 A2b:1
+26.2-A2-2 | bots | v26.2 | A2a:2 A2b:2
+26.2-A2-3 | bots | v26.2 | A2a:3 A2b:3
+26.2-scaffolding | versions | v26.2 | 13c
+1.21.10-foot | versions | v1.21.10 | 1 2 5 6 8 9
+1.21.10-nether | versions | v1.21.10 | 3
+1.21.10-third | versions | v1.21.10 | 4
+1.21.10-build | versions | v1.21.10 | 7
+1.21.10-skills | versions | v1.21.10 | 10 11
+1.21.10-A1 | bots | v1.21.10 | A1
+1.21.10-A2-1 | bots | v1.21.10 | A2a:1 A2b:1
+1.21.10-A2-2 | bots | v1.21.10 | A2a:2 A2b:2
+1.21.10-A2-3 | bots | v1.21.10 | A2a:3 A2b:3
+1.21.10-vines | versions | v1.21.10 | 13c
+
+# 3. the other four: do they start and fly at all?
+start-1.21.5 | versions | v1.21.5 | start
+start-1.21.8 | versions | v1.21.8 | start
+start-1.21.11 | versions | v1.21.11 | start
+start-26.1 | versions | v26.1 | start
+
+# 4. the other four, once 26.2 and 1.21.10 have passed: checks 1, 3 and 10, as TESTS.md says
+1.21.5-short | versions | v1.21.5 | 1 3 10
+1.21.8-short | versions | v1.21.8 | 1 3 10
+1.21.11-short | versions | v1.21.11 | 1 3 10
+26.1-short | versions | v26.1 | 1 3 10

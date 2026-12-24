@@ -7,6 +7,7 @@
     lab.result("C4", "Off the ice", ok, "20 of 20", ...)
 """
 import json, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
+import mc as minecraft
 
 PASSWORD = "lab"  # of a console that only this machine can reach
 
@@ -82,7 +83,7 @@ class Server:
         return self
 
     def __call__(self, *commands):
-        """Console commands without a slash, one after the other. The answer of the last one"""
+        """Console commands without a slash, one after the other, as 1.21.4 has them: mc.fit makes them fit a newer game. The answer of the last one"""
         said = ""
         for c in commands:
             for line in c.strip().split("\n"):
@@ -90,7 +91,7 @@ class Server:
                 if not line: continue
                 m = re.fullmatch(r"\((\d+(?:\.\d+)?) s\)", line)
                 if m: time.sleep(float(m[1])); continue
-                said = self.rcon.packet(2, line)
+                line = minecraft.fit(self.lab.version, line); said = self.rcon.packet(2, line)
                 self.lab.trace(f"> {line} => {said[:300]}")
         return said
 
@@ -135,14 +136,14 @@ class Game:
     def start(self, seconds=180):
         for old in (self.dir / "mods").glob("*.jar"): old.unlink()
         shutil.copy(self.jar, self.dir / "mods/baritone.jar"); shutil.copy(self.lab.mod, self.dir / "mods/labtool.jar")
-        (self.dir / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in {**OPTIONS, "renderDistance": self.view}.items()))
+        (self.dir / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in {**OPTIONS, "renderDistance": self.view, **({"preferredGraphicsBackend": '"opengl"'} if self.lab.since(26, 2) else {})}.items()))
         self.starts += 1
         stem = f"{self.name}-{self.starts}"
         self.rec = self.lab.out / f"{stem}.rec"
         out = open(self.lab.out / f"{stem}.log", "wb"); self.log = Log(out.name)
         info = json.loads((self.lab.mc / "launch.json").read_text())
         cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", *self.jvm,
-               "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", "1.21.4", "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
+               "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
                "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT)
         end = time.monotonic() + seconds
@@ -174,7 +175,9 @@ class Game:
         time.sleep(1)
         return self
 
-    def leave(self): self.do("leave"); time.sleep(1)
+    def leave(self):
+        self.do("leave"); time.sleep(1); end = time.monotonic() + 15
+        while self.do("state") != "none" and time.monotonic() < end: time.sleep(0.25)
 
     def say(self, *lines):
         """Types into the chat, as a player would. '(3 s)' waits"""
@@ -251,8 +254,11 @@ class Lab:
     def __init__(self, out, mc, mod, jars, work="work"):
         self.out, self.mc, self.mod, self.jars, self.work = pathlib.Path(out).resolve(), pathlib.Path(mc).resolve(), pathlib.Path(mod).resolve(), jars, pathlib.Path(work).resolve()
         self.out.mkdir(parents=True, exist_ok=True); self.work.mkdir(parents=True, exist_ok=True)
+        f = self.mc / "launch.json"; self.version = json.loads(f.read_text()).get("version", minecraft.VERSION) if f.exists() else minecraft.VERSION
         self.games, self.servers, self.results, self.t0 = [], [], [], time.monotonic()
         self.tr = open(self.out / "trace.txt", "a", encoding="utf-8")
+
+    def since(self, *version): return minecraft.num(self.version) >= version
 
     def trace(self, s):
         self.tr.write(f"{time.monotonic() - self.t0:8.1f} {s}\n"); self.tr.flush()
