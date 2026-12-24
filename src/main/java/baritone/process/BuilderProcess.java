@@ -642,8 +642,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (recursions > 100) { // onTick calls itself, don't crash
             return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
         }
-        approxPlaceable = approxPlaceable(36);
-        carried = ctx.player().getInventory().items.stream()
+        int usable = Baritone.settings().allowInventory.value ? 36 : 9; // without it, nothing gets to the hotbar
+        approxPlaceable = approxPlaceable(usable);
+        carried = ctx.player().getInventory().items.stream().limit(usable)
                 .filter(stack -> stack.getItem() instanceof BlockItem)
                 .map(stack -> ((BlockItem) stack.getItem()).getBlock())
                 .collect(Collectors.toSet());
@@ -845,6 +846,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     layer++;
                     onlyNewLayer = incorrectPositions.isEmpty(); // or there's something on the list that we'd lose
                     return onTick(calcFailed, isSafeToCancel, recursions + 1);
+                }
+                if (!Baritone.settings().allowInventory.value && ctx.player().getInventory().items.stream().skip(9)
+                        .anyMatch(stack -> stack.getItem() instanceof BlockItem && missing.keySet().stream().anyMatch(state -> state.getBlock() == ((BlockItem) stack.getItem()).getBlock()))) {
+                    logDirect("Some of that is in your inventory, but only the hotbar is used. Put it there, or set allowInventory to true");
                 }
                 logDirect("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;

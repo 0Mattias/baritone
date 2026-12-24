@@ -324,9 +324,28 @@ public class BuilderTickTest {
 
     @Test
     public void whatIsNotOnTheHotbarCounts() {
+        set(settings.allowInventory, true);
         put(0, 65, 1, Blocks.AIR);
         player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
         assertNotNull(start().goal);
+        assertFalse(builder.isPaused());
+    }
+
+    /**
+     * Or it would go there and wait for a stack that nobody moves
+     */
+    @Test
+    public void whatIsNotOnTheHotbarDoesNotCountWithoutAllowInventory() {
+        put(0, 65, 1, Blocks.AIR);
+        player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
+        start();
+        assertTrue(builder.isPaused());
+        assertSays("1x " + Blocks.STONE.defaultBlockState());
+        assertSays("in your inventory");
+        // put on the hotbar, it goes on
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.resume();
+        assertNotNull(builder.onTick(false, true).goal);
         assertFalse(builder.isPaused());
     }
 
