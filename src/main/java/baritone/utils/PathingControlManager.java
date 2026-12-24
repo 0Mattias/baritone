@@ -120,6 +120,10 @@ public class PathingControlManager implements IPathingControlManager {
                 oldPathRemains = !p.cancelSegmentIfSafe();
                 // get rid of the in progress stuff from the last process
             }
+            if (inControlThisTick != baritone.getFollowProcess()) {
+                // that one is inactive while nothing it follows is in sight, and would take over as soon as something is
+                baritone.getFollowProcess().onLostControl();
+            }
             inCharge = inControlThisTick;
             startedOver = false;
         }

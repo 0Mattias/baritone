@@ -36,6 +36,7 @@ import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.path.PathExecutor;
+import baritone.process.FollowProcess;
 import baritone.process.GetToBlockProcess;
 import baritone.process.MineProcess;
 import net.minecraft.core.BlockPos;
@@ -51,6 +52,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -284,5 +286,29 @@ public class TakingOverTest {
         manager.preTick();
         inControl(process);
         assertNull("walks on to the last ore", pathing.getCurrent());
+    }
+
+    @Test
+    public void followingEndsWithTheNextJobEvenWhenNobodyIsInSight() {
+        FollowProcess follow = baritone.getFollowProcess();
+        TestBaritone.set(BaritoneProcessHelper.class, follow, "ctx", TestBaritone.context((proxy, method, args) -> {
+            if (method.getName().equals("entitiesStream")) {
+                return Collections.emptyList().stream();
+            }
+            throw new UnsupportedOperationException(method.getName());
+        }));
+        follow.follow(entity -> true);
+        manager.preTick();
+        assertNotNull("waits for someone to follow", follow.currentFilter());
+
+        Process job = process(false);
+        walk(job);
+        assertNull("would end the job as soon as there is someone", follow.currentFilter());
+
+        // but when it's told to follow after that, it's meant to
+        follow.follow(entity -> true);
+        manager.preTick();
+        inControl(job);
+        assertNotNull(follow.currentFilter());
     }
 }
