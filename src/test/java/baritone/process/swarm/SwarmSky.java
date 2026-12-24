@@ -41,6 +41,11 @@ final class SwarmSky implements SwarmBot.Body {
      * How high the ground is in a column of blocks, where that is higher than the floor
      */
     IntBinaryOperator ground = (x, z) -> Integer.MIN_VALUE;
+    /**
+     * How high lava stands in a column of blocks. It holds nobody up, and it counts as something to stay clear of
+     */
+    IntBinaryOperator lava = (x, z) -> Integer.MIN_VALUE;
+    boolean burnt;
     Vec3 pos;
     Vec3 motion = Vec3.ZERO;
     Vec3 look = new Vec3(1, 0, 0);
@@ -137,6 +142,7 @@ final class SwarmSky implements SwarmBot.Body {
             this.gliding = false;
         }
         this.pos = to;
+        this.burnt |= to.y < this.lava.applyAsInt((int) Math.floor(to.x), (int) Math.floor(to.z));
     }
 
     /**
@@ -154,10 +160,14 @@ final class SwarmSky implements SwarmBot.Body {
     }
 
     private boolean inGround(final Vec3 feet, final double clearance) {
+        return under(this.ground, feet, clearance);
+    }
+
+    private static boolean under(final IntBinaryOperator top, final Vec3 feet, final double clearance) {
         final double side = 0.3 + clearance;
         for (int x = (int) Math.floor(feet.x - side); x <= Math.floor(feet.x + side); x++) {
             for (int z = (int) Math.floor(feet.z - side); z <= Math.floor(feet.z + side); z++) {
-                if (feet.y - clearance < this.ground.applyAsInt(x, z) - 1e-6) {
+                if (feet.y - clearance < top.applyAsInt(x, z) - 1e-6) {
                     return true;
                 }
             }
@@ -173,7 +183,7 @@ final class SwarmSky implements SwarmBot.Body {
                 return true;
             }
         }
-        return feet.y < this.floor + 0.3 || feet.y + 0.9 > this.roof || feet.x + 0.6 > this.wall || this.inGround(feet, 0.3);
+        return feet.y < this.floor + 0.3 || feet.y + 0.9 > this.roof || feet.x + 0.6 > this.wall || this.inGround(feet, 0.3) || under(this.lava, feet, 0.3);
     }
 
     @Override
@@ -224,5 +234,13 @@ final class SwarmSky implements SwarmBot.Body {
     @Override
     public List<SwarmBot.Other> others() {
         return this.others;
+    }
+
+    @Override
+    public double dryGround(final Vec3 from) {
+        final int x = (int) Math.floor(from.x);
+        final int z = (int) Math.floor(from.z);
+        final double top = Math.max(this.floor, this.ground.applyAsInt(x, z));
+        return this.lava.applyAsInt(x, z) > top ? Double.NaN : top;
     }
 }

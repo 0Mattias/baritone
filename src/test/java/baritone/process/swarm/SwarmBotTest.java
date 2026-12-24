@@ -209,6 +209,77 @@ public class SwarmBotTest {
         }
     }
 
+    private void lands(final double x, final double motion, final int fireworks) {
+        final SwarmBot bot = new SwarmBot("a", 1);
+        final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(x, 110, 0));
+        // a lake of lava 300 blocks across, and dry land around it
+        sky.ground = (bx, bz) -> Math.hypot(bx, bz) < 150 ? 50 : 65;
+        sky.lava = (bx, bz) -> Math.hypot(bx, bz) < 150 ? 64 : Integer.MIN_VALUE;
+        sky.gliding = true;
+        sky.motion = new Vec3(motion, 0, 0);
+        sky.fireworks = fireworks;
+        bot.connected();
+        bot.hear(order(1, 1000, fly(x, 110, 0, 0)), 0);
+        bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        for (int t = 0; t < 2000 && bot.busy(); t++) {
+            sky.move(bot.tick(sky, t));
+        }
+        for (int t = 0; t < 40; t++) {
+            sky.move(new SwarmBot.Move());
+        }
+        assertFalse(bot.busy());
+        assertFalse("from " + x + ", " + motion, sky.burnt);
+        assertEquals(20, sky.health, 0);
+    }
+
+    /**
+     * Lava used to count as ground
+     */
+    @Test
+    public void landsBesideALakeOfLavaAndNotInIt() {
+        for (int x = -200; x <= 200; x += 20) {
+            this.lands(x, 1.5, 64);
+            this.lands(x, -0.9, 64);
+        }
+    }
+
+    @Test
+    public void landsOnAnIslandWhenThatIsAllThereIs() {
+        this.sky.ground = (x, z) -> Math.hypot(x - 90, z) < 30 ? 65 : 50;
+        this.sky.lava = (x, z) -> 64;
+        this.sky.pos = new Vec3(0, 75, 0);
+        this.sky.gliding = true;
+        this.sky.motion = new Vec3(-1.5, 0, 0);
+        this.bot.connected();
+        this.bot.hear(order(1, 0, fly(0, 80, 0, 0)), 0);
+        this.run(1, 1000);
+        assertFalse(this.bot.busy());
+        assertFalse(this.sky.burnt);
+        assertTrue(this.sky.landed && Math.hypot(this.sky.pos.x - 90, this.sky.pos.z) < 30);
+    }
+
+    /**
+     * It used to be blind, and without fireworks, until the clock was back where it had been
+     */
+    @Test
+    public void goesOnWhenTheClockStartsSomewhereElse() {
+        this.sky.pos = new Vec3(0, 80, 0);
+        this.sky.gliding = true;
+        this.bot.connected();
+        this.bot.hear(order(1, 5100, fly(500, 90, 0, 1.6)), 5000);
+        this.sky.others = Collections.singletonList(new SwarmBot.Other("runner", new Vec3(100, 80, 0), true, false));
+        this.run(5000, 5010);
+        this.lines("saw");
+        final int used = this.sky.used;
+        this.run(100, 102);
+        this.bot.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":2,\"t\":102,\"until\":1000,\"job\":\"1\",\"act\":{\"do\":\"fly\",\"at\":[500,90,0],\"vel\":[1.6,0,0],\"from\":102}}", 102);
+        this.sky.others = Collections.singletonList(new SwarmBot.Other("runner", new Vec3(101, 80, 0), true, false));
+        this.run(102, 160);
+        assertTrue(this.sky.used > used);
+        assertFalse(this.lines("saw").isEmpty());
+        assertTrue(this.sky.gliding);
+    }
+
     @Test
     public void saysHowOldASightingIs() {
         this.bot.connected();
