@@ -32,6 +32,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -70,6 +71,11 @@ public class ElytraTakeoffTest {
         return (NetherPathfinderContext) TestBaritone.get(ElytraProcess.class, process, "npfContext");
     }
 
+    // rock all around the jump, so there is no way to the goal
+    private void closeIn() {
+        ElytraTestGame.closeIn(terrain(), new BlockPos(8, 90, 8));
+    }
+
     // the search needs the lock, so it can't be over before this returns
     private void waitForTakeoffPath() {
         terrain().writeLock.lock();
@@ -105,5 +111,29 @@ public class ElytraTakeoffTest {
         game.runQueue();
         assertFalse(process.getPath().isEmpty());
         assertEquals(ElytraProcess.State.GET_TO_JUMP, process.state);
+    }
+
+    @Test
+    public void aFailedSearchEndsItOnTheThreadOfTheGame() throws Exception {
+        flyTo(200, 80, 8);
+        closeIn();
+        waitForTakeoffPath();
+        waitForTheSearch();
+        assertTrue("another thread took the flight away in the middle of a tick", process.isActive());
+        game.runQueue();
+        assertFalse(process.isActive());
+    }
+
+    @Test
+    public void theSearchOfAnOlderFlight() throws Exception {
+        flyTo(200, 80, 8);
+        closeIn();
+        waitForTakeoffPath();
+        ElytraBehavior second = flyTo(200, 80, 8); // another #elytra before it's done
+        waitForTheSearch();
+        process.state = ElytraProcess.State.LOCATE_JUMP;
+        game.runQueue();
+        assertSame("the first one's failure ended the second", second, TestBaritone.get(ElytraProcess.class, process, "behavior"));
+        assertEquals(ElytraProcess.State.LOCATE_JUMP, process.state);
     }
 }
