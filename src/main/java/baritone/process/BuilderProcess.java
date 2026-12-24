@@ -405,10 +405,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * For a part, a torch in the bag is also one for the wall. Which of the two it gets to be is up to where it's placed
+     */
+    private boolean carries(Block block) {
+        return carried.contains(block) || part && carried.contains(Block.byItem(block.asItem()));
+    }
+
+    /**
      * What makes way is still in the way of where we'd click, so where a block of ours goes it may be broken in any case
      */
     private boolean mayBreakFor(BuilderCalculationContext bcc, int x, int y, int z, BlockState state, BlockState desired) {
-        return mayBreak(bcc, state) || carried.contains(desired.getBlock()) && makesWay(bcc, x, y, z, state);
+        return mayBreak(bcc, state) || carries(desired.getBlock()) && makesWay(bcc, x, y, z, state);
     }
 
     /**
@@ -419,7 +426,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean isHopeless(BuilderCalculationContext bcc, int x, int y, int z, BlockState current, BlockState desired) {
         long hash = BetterBlockPos.longHash(x, y, z);
         BlockState there = bcc.bsi.worldContainsLoadedChunk(x, z) ? current : hopeless.get(hash);
-        if (there == null || there.getBlock() instanceof LiquidBlock || (there.getBlock() instanceof AirBlock ? carried.contains(desired.getBlock()) : mayBreakFor(bcc, x, y, z, there, desired))) {
+        if (there == null || there.getBlock() instanceof LiquidBlock || (there.getBlock() instanceof AirBlock ? carries(desired.getBlock()) : mayBreakFor(bcc, x, y, z, there, desired))) {
             hopeless.remove(hash);
             return false;
         }
@@ -1039,7 +1046,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                     if (isHopeless(bcc, blockX, blockY, blockZ, current, desired)) {
                         BlockState there = hopeless.get(BetterBlockPos.longHash(blockX, blockY, blockZ));
-                        if (!(desired.getBlock() instanceof AirBlock) && !carried.contains(desired.getBlock()) && makesWay(bcc, blockX, blockY, blockZ, there)) {
+                        if (!(desired.getBlock() instanceof AirBlock) && !carries(desired.getBlock()) && makesWay(bcc, blockX, blockY, blockZ, there)) {
                             missing.merge(desired, 1, Integer::sum);
                             notHad++;
                         } else {
@@ -1048,7 +1055,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue;
                     }
                     if (!(current.getBlock() instanceof AirBlock) && !(current.getBlock() instanceof LiquidBlock) && !(desired.getBlock() instanceof AirBlock)
-                            && !carried.contains(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(blockX, blockZ)) {
+                            && !carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(blockX, blockZ)) {
                         if (onlyAHole.size() <= Baritone.settings().incorrectSize.value) {
                             onlyAHole.put(new BetterBlockPos(blockX, blockY, blockZ), desired);
                         }
