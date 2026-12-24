@@ -63,8 +63,8 @@ It says each new order and why. It goes by the game's ticks, so `/tick sprint` m
 | B | 3 hours, if A has passed | 3 of those | 1 of 3 gets into the Nether |
 | C | 12 hours, if B has passed | 1 | No mark. How far it gets is what we want to know |
 
-**What to expect.** In the made-up world, over the same orders, it has iron in 6 minutes, is in the Nether after 45 and has the elytra after about
-6 hours, in most of the worlds. The real one has cliffs, caves, leaves, water and mobs that come round corners, so it will be slower and die
+**What to expect.** In the made-up world, over the same orders, it has iron in 7 minutes, is in the Nether after an hour, and in 23 of 40 worlds it had
+the elytra within 12 hours, usually after 8 and a half. The real one has cliffs, caves, leaves, water and mobs that come round corners, so it will be slower and die
 more. When it does the same thing for more than 5 minutes without getting anywhere, write down the order, the place and the last 200 lines of
 `live.log`, and go on with the next world. That list is worth more than the marks.
 
