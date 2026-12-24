@@ -395,6 +395,24 @@ public class FarmProcessTest {
         jungleLogWithCocoaBeansInTheHotbar(40);
     }
 
+    // logs with unripe pods all around, more than farmMaxScanSize of them
+    private void fullCocoaFarm(int chunk) {
+        for (int x = chunk * 16 + 1; x < chunk * 16 + 15; x++) {
+            for (int z = 1; z < 15; z++) {
+                boolean edge = (x & 15) == 1 || (x & 15) == 14 || z == 1 || z == 14;
+                for (int y = 65; y < 70; y++) {
+                    put(x, y, z, ((x + z) % 2 == 0 && !edge ? Blocks.JUNGLE_LOG : Blocks.COCOA).defaultBlockState());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void norDoLogsThatAreFull() throws Exception {
+        fullCocoaFarm(1);
+        jungleLogWithCocoaBeansInTheHotbar(40);
+    }
+
     @Test
     public void bareFarmlandDoesNotKeepTheBoneMealFromTheCrops() throws Exception {
         for (int x = 2; x < 6; x++) {

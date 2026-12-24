@@ -229,6 +229,18 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     }
 
     /**
+     * Most logs of a cocoa farm have a pod on every side. There's nothing to do on those until one gets harvested
+     */
+    private static boolean hasRoomForCocoa(Level world, BlockPos log) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            if (world.getBlockState(log.relative(direction)).getBlock() instanceof AirBlock) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Finds up to farmMaxScanSize blocks to farm. What can be harvested or planted right now goes first, because most of a
      * field is unripe crops and the farmland under them, and one chunk of those is enough to use up the limit
      */
@@ -272,7 +284,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                     // farmWaitForGrowth has to know that there is one, however much else there is
                     foundImmatureCrop = true;
                     useful.add(0, pos);
-                } else if (useful.size() < max && (state.getBlock() == Blocks.JUNGLE_LOG ? hasCocoa : hasBoneMeal && state.getBlock() instanceof BonemealableBlock)) {
+                } else if (useful.size() < max && (state.getBlock() == Blocks.JUNGLE_LOG ? hasCocoa && hasRoomForCocoa(world, pos) : hasBoneMeal && state.getBlock() instanceof BonemealableBlock)) {
                     useful.add(pos);
                 } else if (rest.size() < max) {
                     rest.add(pos);
@@ -356,11 +368,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 continue;
             }
             if (state.getBlock() == Blocks.JUNGLE_LOG) {
-                for (Direction direction : Direction.Plane.HORIZONTAL) {
-                    if (ctx.world().getBlockState(pos.relative(direction)).getBlock() instanceof AirBlock) {
-                        openLog.add(pos);
-                        break;
-                    }
+                if (hasRoomForCocoa(ctx.world(), pos)) {
+                    openLog.add(pos);
                 }
                 continue;
             }
