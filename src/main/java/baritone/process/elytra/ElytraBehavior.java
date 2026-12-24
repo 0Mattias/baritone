@@ -1866,11 +1866,16 @@ public final class ElytraBehavior implements Helper {
         invTransactionQueue.add(() -> ctx.playerController().windowClick(windowId, slotId, button, type, ctx.player()));
     }
 
+    // with one durability left it doesn't fly any more, and nothing is swapped once the flight is over
+    private static int minimumDurability() {
+        return Math.max(Baritone.settings().elytraMinimumDurability.value, 2);
+    }
+
     private int findGoodElytra() {
         NonNullList<ItemStack> invy = ctx.player().getInventory().items;
         for (int i = 0; i < invy.size(); i++) {
             ItemStack slot = invy.get(i);
-            if (slot.getItem() == Items.ELYTRA && (slot.getMaxDamage() - slot.getDamageValue()) > Baritone.settings().elytraMinimumDurability.value) {
+            if (slot.getItem() == Items.ELYTRA && (slot.getMaxDamage() - slot.getDamageValue()) > minimumDurability()) {
                 return i;
             }
         }
@@ -1884,7 +1889,7 @@ public final class ElytraBehavior implements Helper {
 
         ItemStack chest = ctx.player().getItemBySlot(EquipmentSlot.CHEST);
         if (chest.getItem() != Items.ELYTRA
-                || chest.getMaxDamage() - chest.getDamageValue() > Baritone.settings().elytraMinimumDurability.value) {
+                || chest.getMaxDamage() - chest.getDamageValue() > minimumDurability()) {
             return;
         }
 

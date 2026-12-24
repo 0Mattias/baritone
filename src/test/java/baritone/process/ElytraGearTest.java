@@ -37,6 +37,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -134,6 +135,7 @@ public class ElytraGearTest {
 
         player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
         player.chest = new ItemStack(Items.ELYTRA);
         player.air = 300;
         player.motion = Vec3.ZERO;
@@ -260,5 +262,23 @@ public class ElytraGearTest {
         assertFalse(swimsUp());
         player.air = 100;
         assertTrue(swimsUp());
+    }
+
+    @Test
+    public void aWornElytraIsSwappedWhileItStillFlies() throws Exception {
+        startFlight();
+        player.getInventory().items.set(20, new ItemStack(Items.ELYTRA));
+        int before = settings.elytraMinimumDurability.value;
+        try {
+            settings.elytraMinimumDurability.value = 0;
+            player.chest.setDamageValue(player.chest.getMaxDamage() - 3);
+            call(ElytraBehavior.class, behavior, "trySwapElytra");
+            assertFalse("too early", behavior.isMovingItems());
+            player.chest.setDamageValue(player.chest.getMaxDamage() - 2);
+            call(ElytraBehavior.class, behavior, "trySwapElytra");
+            assertTrue("falls with a new one in the inventory", behavior.isMovingItems());
+        } finally {
+            settings.elytraMinimumDurability.value = before;
+        }
     }
 }
