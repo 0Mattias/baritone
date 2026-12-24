@@ -156,7 +156,8 @@ public class MovementFall extends Movement {
             }
         }
         if (Math.abs(ctx.player().position().x + drift.x - destCenter.x) > 0.1 || Math.abs(ctx.player().position().z + drift.z - destCenter.z) > 0.1) {
-            if (!ctx.player().onGround() && Math.abs(ctx.player().getDeltaMovement().y) > 0.4) {
+            if (!ctx.player().onGround() && Math.abs(ctx.player().getDeltaMovement().y) > 0.4
+                    && !ctx.world().getBlockState(dest.below()).is(Blocks.SCAFFOLDING)) { // sneaking we'd sink into that
                 state.setInput(Input.SNEAK, true);
             }
             state.setInput(Input.MOVE_FORWARD, true);
