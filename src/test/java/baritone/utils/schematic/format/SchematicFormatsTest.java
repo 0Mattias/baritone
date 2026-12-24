@@ -27,6 +27,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
@@ -270,6 +271,47 @@ public class SchematicFormatsTest {
         assertTrue(line, line.contains("3x some_mod:block_99, 1x "));
         assertEquals(line, 11, line.split("some_mod:").length);
         assertTrue(line, line.endsWith(" and 90 more kinds"));
+    }
+
+    @Test
+    public void whatHasAnotherNameByNowIsStillFound() throws IOException {
+        BlockState chain = Blocks.IRON_CHAIN.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
+        int before = 4189; // 1.21.4
+        CompoundTag palette = new CompoundTag();
+        palette.putInt("minecraft:chain[axis=x,waterlogged=false]", 0);
+        CompoundTag file = size(1, 1, 1);
+        file.putInt("Version", 2);
+        file.putInt("DataVersion", before);
+        file.put("Palette", palette);
+        file.putByteArray("BlockData", new byte[]{0});
+        assertEquals(chain, read(DefaultSchematicFormats.SPONGE, file).getDirect(0, 0, 0));
+
+        CompoundTag zero = new CompoundTag();
+        CompoundTag one = new CompoundTag();
+        for (String axis : new String[]{"x", "y", "z"}) {
+            zero.putInt(axis, 0);
+            one.putInt(axis, 1);
+        }
+        CompoundTag properties = new CompoundTag();
+        properties.putString("axis", "x");
+        CompoundTag state = new CompoundTag();
+        state.putString("Name", "minecraft:chain");
+        state.put("Properties", properties);
+        ListTag states = new ListTag();
+        states.add(state);
+        CompoundTag region = new CompoundTag();
+        region.put("Position", zero);
+        region.put("Size", one);
+        region.put("BlockStatePalette", states);
+        region.putLongArray("BlockStates", new long[]{0});
+        CompoundTag regions = new CompoundTag();
+        regions.put("all", region);
+        file = new CompoundTag();
+        file.putInt("Version", 7);
+        file.putInt("MinecraftDataVersion", before);
+        file.put("Regions", regions);
+        assertEquals(chain, read(DefaultSchematicFormats.LITEMATICA, file).getDirect(0, 0, 0));
+        assertEquals(chat.toString(), 0, chat.size());
     }
 
     @Test

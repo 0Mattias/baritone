@@ -62,6 +62,7 @@ public final class SpongeSchematic extends StaticSchematic {
                 throw new IllegalArgumentException("Unable to parse palette tag " + tag);
             }
 
+            serializedState = serializedState.upgrade(nbt.getInt("DataVersion").orElse(0));
             BlockState state = serializedState.deserialize();
             if (state == null) {
                 unknownPalette.put(index, serializedState.identifier.toString());
@@ -116,6 +117,24 @@ public final class SpongeSchematic extends StaticSchematic {
         private SerializedBlockState(Identifier identifier, Map<String, String> properties) {
             this.identifier = identifier;
             this.properties = properties;
+        }
+
+        private SerializedBlockState upgrade(int dataVersion) {
+            CompoundTag state = new CompoundTag();
+            state.putString("Name", this.identifier.toString());
+            CompoundTag values = new CompoundTag();
+            this.properties.forEach(values::putString);
+            state.put("Properties", values);
+            CompoundTag upgraded = PaletteUpgrade.upgrade(state, dataVersion);
+            if (upgraded == state) {
+                return this;
+            }
+            Map<String, String> properties = new HashMap<>();
+            CompoundTag upgradedValues = upgraded.getCompoundOrEmpty("Properties");
+            for (String key : upgradedValues.keySet()) {
+                upgradedValues.getString(key).ifPresent(value -> properties.put(key, value));
+            }
+            return new SerializedBlockState(Identifier.parse(upgraded.getStringOr("Name", "")), properties);
         }
 
         /**

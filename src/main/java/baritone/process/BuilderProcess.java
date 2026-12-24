@@ -85,7 +85,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             ImmutableSet.of(
                     PipeBlock.NORTH, PipeBlock.EAST, PipeBlock.SOUTH, PipeBlock.WEST,
                     BlockStateProperties.NORTH_WALL, BlockStateProperties.EAST_WALL, BlockStateProperties.SOUTH_WALL, BlockStateProperties.WEST_WALL, PipeBlock.UP,
-                    BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyBlock.SNOWY
+                    BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyBlock.SNOWY, NoteBlock.INSTRUMENT
             );
 
     private HashSet<BetterBlockPos> incorrectPositions;
@@ -1221,6 +1221,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 || state.getBlock() instanceof FenceGateBlock
                 || state.getBlock() instanceof StairBlock
                 || state.getBlock() instanceof LeavesBlock
+                || state.getBlock() instanceof NoteBlock // plays what is below it, copper has its own sounds since 26.1
                 || state.getBlock() instanceof SnowyBlock; // grass, podzol and mycelium
     }
 

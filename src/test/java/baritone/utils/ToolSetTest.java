@@ -131,6 +131,13 @@ public class ToolSetTest {
     }
 
     @Test
+    public void aSpearBreaksNothing() {
+        assertEquals("at once", 1, slotFor(Blocks.WHEAT, Items.IRON_SPEAR, Items.CARROT));
+        assertEquals(1, slotFor(Blocks.DIRT, Items.IRON_SPEAR, Items.DIAMOND_PICKAXE, Items.IRON_SPEAR, Items.IRON_SPEAR,
+                Items.IRON_SPEAR, Items.IRON_SPEAR, Items.IRON_SPEAR, Items.IRON_SPEAR, Items.IRON_SPEAR));
+    }
+
+    @Test
     public void aSwordStillCutsBamboo() {
         for (Block block : new Block[]{Blocks.BAMBOO, Blocks.BAMBOO_SAPLING}) {
             assertEquals(block.toString(), 1, slotFor(block, Items.DIAMOND_PICKAXE, Items.IRON_SWORD, Items.DIAMOND_SHOVEL,

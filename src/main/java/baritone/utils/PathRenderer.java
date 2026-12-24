@@ -281,8 +281,11 @@ public final class PathRenderer implements IRenderer {
             y2 = 0;
             minY -= renderPosY;
             maxY -= renderPosY;
-            drawDankLitGoalBox(bufferBuilder, stack, color, minX, maxX, minZ, maxZ, minY, maxY, y1, y2, setupRender);
-            drawGoalXZBeacon(stack, ctx, (GoalXZ) goal, minY, maxY, partialTicks, color);
+            if (settings.renderGoalXZBeacon.value) {
+                drawGoalXZBeacon(stack, ctx, goalPos, minY, maxY, partialTicks, color);
+            } else {
+                drawDankLitGoalBox(bufferBuilder, stack, color, minX, maxX, minZ, maxZ, minY, maxY, y1, y2, setupRender);
+            }
         } else if (goal instanceof GoalComposite) {
             // Simple way to determine if goals can be batched, without having some sort of GoalRenderer
             boolean batch = Arrays.stream(((GoalComposite) goal).goals()).allMatch(IGoalRenderPos.class::isInstance);
@@ -348,7 +351,7 @@ public final class PathRenderer implements IRenderer {
         double height = maxY - minY;
 
         stack.pushPose();
-        stack.translate(goal.getX() - posX(), minY - posY(), goal.getZ() - posZ());
+        stack.translate(goal.getX() - posX(), minY, goal.getZ() - posZ());
         renderGoalXZBeaconLayer(stack, height, time, color.getRGB(), GOAL_BEACON_INNER_RADIUS, false);
         renderGoalXZBeaconLayer(stack, height, time, glowColor, GOAL_BEACON_GLOW_RADIUS, true);
         stack.popPose();
