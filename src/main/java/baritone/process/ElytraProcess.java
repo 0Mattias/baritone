@@ -46,8 +46,10 @@ import baritone.utils.PathingCommandContext;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -68,6 +70,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import static baritone.api.pathing.movement.ActionCosts.COST_INF;
 
@@ -129,6 +132,28 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     // flew into a wall with nowhere to go, see orbitTooTight()
     private boolean hitWallWithNowhereToGo;
+    // how long the player has stood on the ground with nowhere to go, see isStuckOnGround()
+    private int ticksOnGroundWithNowhereToGo;
+    private static final int STUCK_ON_GROUND_TICKS = 60;
+    // circling in the air with nowhere to go, see tickDeadEnd()
+    private final DeadEnd deadEnd = new DeadEnd();
+    private DeadEnd.Verdict deadEndVerdict = DeadEnd.Verdict.CIRCLE;
+    // where to come down when giving up, see tickComingDown()
+    private DryGround dryGroundSearch;
+    private boolean comingDown;
+    // whether the rest of the way down goes without fireworks. once it did, it stays that way
+    private boolean glidingDown;
+    private int ticksComingDown;
+    private boolean onlyLavaBelow;
+    private int ticksUntilDryGroundSearch;
+    private static final int DRY_GROUND_SEARCH_INTERVAL = 100;
+    private static final long DRY_GROUND_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(10);
+    // that's from anywhere in the search's range, with time to spare
+    private static final int COMING_DOWN_TIMEOUT_TICKS = 400;
+
+    // touched down on the way and stood there, see tickHop()
+    private boolean hasFlown;
+    private Hop hop = new Hop();
 
     // on the ground, waiting for the player to jump off. whatever else is asked for from then on goes first
     private boolean waitingOnGround;
@@ -149,13 +174,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSpot = null;
         this.landingSearchState = null;
         this.landingSearchRest.end();
-        this.landingSearchAnnounced = false;
-        this.healthWithNowhereToGo = -1;
-        this.hitWallWithNowhereToGo = false;
+        this.forgetDeadEnd();
         this.landingCandidate = null;
         this.landingCandidatePath = null;
         this.landingShort = false;
         this.waitingOnGround = false;
+        this.hasFlown = false;
         this.reachedGoal = false;
         this.landHere = false;
         this.goal = null;
@@ -163,6 +187,20 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (destroyNpf) {
             destroyNpfContextAsync();
         }
+    }
+
+    private void forgetDeadEnd() {
+        this.landingSearchAnnounced = false;
+        this.healthWithNowhereToGo = -1;
+        this.hitWallWithNowhereToGo = false;
+        this.ticksOnGroundWithNowhereToGo = 0;
+        this.deadEnd.reset();
+        this.deadEndVerdict = DeadEnd.Verdict.CIRCLE;
+        this.dryGroundSearch = null;
+        this.comingDown = false;
+        this.glidingDown = false;
+        this.onlyLavaBelow = false;
+        this.ticksUntilDryGroundSearch = 0;
     }
 
     private ElytraProcess(Baritone baritone) {
@@ -228,6 +266,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
         this.behavior.onTick();
         this.watchForWallHitWithNowhereToGo();
+        this.tickDeadEnd();
+        this.tickComingDown();
+
+        if (this.isStuckOnGround()) {
+            logDirect("Stuck: found no way on from here and no safe landing spot, stopping. Try again from a more open place");
+            this.onLostControl();
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
 
         if (calcFailed) {
             onLostControl();
@@ -299,6 +345,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (ctx.player().isFallFlying()) {
+            this.hasFlown = true;
+            this.hop.flying();
             if (this.state == State.PAUSE || this.state == State.GET_TO_JUMP) {
                 this.state = State.FLYING; // before it got to the jump. back on the ground it has to look for one again
             }
@@ -398,6 +446,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             baritone.getInputOverrideHandler().clearAllKeys();
             this.stayAfloat();
+            if (this.tickHop()) {
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
             if (ctx.player().getDeltaMovement().y < -0.377) {
                 baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
@@ -433,9 +484,169 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
     }
 
+    /**
+     * Brushing over a ledge closes the elytra, and then the player stands there with a good path ahead, waiting for
+     * someone to jump off something high. A jump on the spot is enough to open it again, and the firework does the
+     * rest. Only for a flight that came down by itself, and not over and over where it doesn't work.
+     *
+     * @return Whether we're jumping, and nothing else should press a key
+     */
+    private boolean tickHop() {
+        final LocalPlayer player = ctx.player();
+        final boolean wet = player.isInWater() || player.isInLava();
+        final boolean standing = player.onGround() && !wet && ctx.playerMotion().multiply(1, 0, 1).length() < 0.001;
+        final boolean wanted = this.hasFlown && !player.isUsingItem() && !Baritone.settings().elytraAutoJump.value
+                && !this.landHere && !isForSwarm() && !this.hasNowhereToGo()
+                && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
+        final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position());
+        if (action == Hop.Action.JUMP && this.hop.isFirst()) {
+            logDirect("Touched down on the way, taking off again");
+        }
+        if (action == Hop.Action.JUMP || action == Hop.Action.OPEN_ELYTRA) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        }
+        return action != Hop.Action.NOTHING;
+    }
+
+    private boolean hasNowhereToGo() {
+        return !this.goingToLandingSpot && (this.landingSearchAnnounced || this.comingDown || this.behavior.pathManager.isStalled());
+    }
+
+    /**
+     * Whether the flight has come down with nowhere to go and stayed there. It would wait on the ground for the
+     * player to take off again, into the same place with the same path. With elytraAutoJump it walks to another
+     * place to take off from instead, which can be a way out.
+     */
+    private boolean isStuckOnGround() {
+        if (ctx.player().onGround() && this.hasNowhereToGo() && !Baritone.settings().elytraAutoJump.value) {
+            this.ticksOnGroundWithNowhereToGo++;
+        } else {
+            this.ticksOnGroundWithNowhereToGo = 0;
+        }
+        return this.ticksOnGroundWithNowhereToGo >= STUCK_ON_GROUND_TICKS;
+    }
+
+    /**
+     * Circling in the air doesn't touch the ground, so isStuckOnGround() never sees it: it would go on until the
+     * fireworks run out. Come down first, then that says so and stops.
+     */
+    private void tickDeadEnd() {
+        final DeadEnd.Verdict verdict = this.deadEnd.tick(!this.goingToLandingSpot && !this.hitWallWithNowhereToGo && !this.isWaitingForChunks(), ctx.player().isFallFlying(), ctx.player().position(), () -> DeadEnd.lavaBelow(
+                ctx.playerFeet(),
+                ctx.world().dimensionType().minY(),
+                pos -> ctx.world().getBlockState(pos).getBlock() instanceof AirBlock,
+                pos -> ctx.world().getFluidState(pos).is(FluidTags.LAVA)
+        ));
+        if (verdict != this.deadEndVerdict) {
+            if (verdict == DeadEnd.Verdict.GLIDE_DOWN) {
+                logDirect("Found no way on from here and no safe landing spot, gliding down");
+            } else if (verdict == DeadEnd.Verdict.ABOVE_LAVA) {
+                logDirect("Found no way on from here and no safe landing spot, and there is lava below. Looking for dry ground");
+            }
+        }
+        this.deadEndVerdict = verdict;
+    }
+
+    /**
+     * Having given up, don't come down on whatever is below the end of the path, which can be lava. Look for dry ground
+     * nearby and circle down there. With nothing but lava around there is nowhere to come down, so keep flying.
+     */
+    private void tickComingDown() {
+        if (this.comingDown) {
+            this.tickOnTheWayDown();
+            return;
+        }
+        final boolean gaveUp = this.deadEndVerdict != DeadEnd.Verdict.CIRCLE || (this.hitWallWithNowhereToGo && this.landingSearchAnnounced);
+        if (!gaveUp || this.goingToLandingSpot) {
+            // there may be a way on, and what's below was about another place
+            this.dryGroundSearch = null;
+            this.onlyLavaBelow = false;
+            this.ticksUntilDryGroundSearch = 0;
+            return;
+        }
+        if (!ctx.player().isFallFlying() || --this.ticksUntilDryGroundSearch > 0) {
+            return;
+        }
+        if (this.dryGroundSearch == null) {
+            this.dryGroundSearch = new DryGround(ctx.playerFeet(), ctx.world().dimensionType().minY(), this::isLoadedAir, this::isHot);
+        }
+        if (!this.dryGroundSearch.advance(DRY_GROUND_SEARCH_BUDGET_NANOS)) {
+            return;
+        }
+        final List<BetterBlockPos> path = this.dryGroundSearch.getPath();
+        this.dryGroundSearch = null;
+        this.ticksUntilDryGroundSearch = DRY_GROUND_SEARCH_INTERVAL;
+        if (!path.isEmpty()) {
+            this.comingDown = true;
+            this.glidingDown = DryGround.canGlide(ctx.playerFeet(), path);
+            this.ticksComingDown = 0;
+            this.onlyLavaBelow = false;
+            this.behavior.pathManager.setLastPath(path);
+            return;
+        }
+        final boolean lava = this.isLavaBelow();
+        if (lava && !this.onlyLavaBelow) {
+            logDirect("Stuck: found no way on from here and nowhere to come down but in lava. Circling until you take over or the fireworks run out");
+        }
+        this.onlyLavaBelow = lava;
+    }
+
+    private void tickOnTheWayDown() {
+        if (ctx.player().onGround()) {
+            if (Baritone.settings().elytraAutoJump.value) {
+                // it walks to another place to take off from, and gets a new path from there
+                this.forgetDeadEnd();
+                this.behavior.pathManager.clear();
+            }
+            return;
+        }
+        if (++this.ticksComingDown > COMING_DOWN_TIMEOUT_TICKS) {
+            // something is in the way that we didn't see. look again from here
+            this.stopComingDown();
+            return;
+        }
+        final NetherPath path = this.behavior.pathManager.getPath();
+        this.glidingDown |= DryGround.canGlide(ctx.playerFeet(), path.subList(this.behavior.pathManager.getNear(), path.size()));
+    }
+
+    private void stopComingDown() {
+        this.comingDown = false;
+        this.glidingDown = false;
+        this.ticksUntilDryGroundSearch = 0;
+        this.behavior.pathManager.dropLastPath();
+    }
+
+    // unloaded blocks and those outside the world are air too, but nothing we know anything about
+    private boolean isLoadedAir(BlockPos pos) {
+        final Block block = ctx.world().getBlockState(pos).getBlock();
+        return block instanceof AirBlock && block != Blocks.VOID_AIR;
+    }
+
+    private boolean isHot(BlockPos pos) {
+        return isHot(ctx.world().getBlockState(pos).getBlock()) || ctx.world().getFluidState(pos).is(FluidTags.LAVA);
+    }
+
+    private boolean isLavaBelow() {
+        return DeadEnd.lavaBelow(ctx.playerFeet(), ctx.world().dimensionType().minY(), this::isLoadedAir, this::isHot);
+    }
+
+    private static boolean isHot(Block block) {
+        return block == Blocks.MAGMA_BLOCK || block == Blocks.FIRE || block == Blocks.SOUL_FIRE || block == Blocks.CAMPFIRE || block == Blocks.SOUL_CAMPFIRE;
+    }
+
+    // the path just ahead isn't loaded yet, so circling is waiting for the server
+    private boolean isWaitingForChunks() {
+        final NetherPath path = this.behavior.pathManager.getPath();
+        for (int i = this.behavior.pathManager.getNear(); i < path.size() && path.get(i).distanceSq(ctx.playerFeet()) < 48 * 48; i++) {
+            if (!isChunkLoaded(path.get(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void watchForWallHitWithNowhereToGo() {
-        final boolean nowhereToGo = !this.goingToLandingSpot && (this.landingSearchAnnounced || this.behavior.pathManager.isStalled());
-        if (!nowhereToGo) {
+        if (!this.hasNowhereToGo()) {
             this.healthWithNowhereToGo = -1;
             this.hitWallWithNowhereToGo = false;
             return;
@@ -446,9 +657,18 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return;
         }
         final float health = ctx.player().getHealth();
-        if (this.healthWithNowhereToGo >= 0 && health < this.healthWithNowhereToGo && !this.hitWallWithNowhereToGo && this.lastHurtByWall()) {
-            logDirect("No room to circle here, gliding down");
-            this.hitWallWithNowhereToGo = true;
+        if (this.healthWithNowhereToGo >= 0 && health < this.healthWithNowhereToGo && this.lastHurtByWall()) {
+            if (!this.hitWallWithNowhereToGo) {
+                // as long as there is still a path to follow, don't stop flying above lava. tickDeadEnd() sees to it if
+                // that goes on
+                if (this.landingSearchAnnounced || !this.isLavaBelow()) {
+                    logDirect("No room to circle here, gliding down");
+                    this.hitWallWithNowhereToGo = true;
+                }
+            } else if (this.comingDown && !this.glidingDown) {
+                // there may be a way without fireworks from here
+                this.stopComingDown();
+            }
         }
         this.healthWithNowhereToGo = health;
     }
@@ -463,11 +683,18 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * Whether the flight flew into a wall while it had nowhere to go: circling the end of its path with no landing
      * spot found yet, or getting no further along the path for five seconds. The path ends where the pathfinder could
      * get no further, which can be a closed cave a few blocks across, and circling that at firework speed is flying
-     * into its walls until the player is dead. With nowhere to go on to there is nothing to keep the speed up for, so
-     * the fireworks stop and the glide comes down on whatever is below.
+     * into its walls until the player is dead. Or it circled there for half a minute, see tickDeadEnd(). With nowhere
+     * to go on to there is nothing to keep the speed up for, so the fireworks stop and the glide comes down, on dry
+     * ground if there is any, see tickComingDown().
      */
     public boolean orbitTooTight() {
-        return this.hitWallWithNowhereToGo && !this.goingToLandingSpot;
+        if (this.goingToLandingSpot) {
+            return false;
+        }
+        if (this.comingDown) {
+            return this.glidingDown;
+        }
+        return (this.hitWallWithNowhereToGo || this.deadEndVerdict == DeadEnd.Verdict.GLIDE_DOWN) && !this.onlyLavaBelow;
     }
 
     private void tickLandingSearch(BetterBlockPos pathEnd, boolean safetyLanding) {
@@ -485,7 +712,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingCandidatePath = null;
             this.landingCandidate = null;
             if (path != null) {
-                final boolean landingShort = this.landingShort || this.landingCandidateForSafety;
+                final boolean landingShort = this.landingShort || this.landingCandidateForSafety || this.endsShort(this.behavior.pathManager.path.getLast());
                 if (this.newBehavior(spot, true)) {
                     this.landingShort = landingShort;
                     logDirect("Found potential landing spot.");
@@ -502,7 +729,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.badLandingSpots.refuse(spot, System.nanoTime());
         }
         if (!this.landingSearchAnnounced) {
-            logDirect("Path complete, searching for safe landing spot...");
+            logDirect(this.endsShort(pathEnd)
+                    ? "Found no way on from here, searching for safe landing spot..."
+                    : "Path complete, searching for safe landing spot...");
             this.landingSearchAnnounced = true;
         }
         final NetherPath path = this.behavior.pathManager.getPath();
@@ -515,6 +744,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingCandidateForSafety = safetyLanding;
         }
         this.goingToLandingSpot = false;
+    }
+
+    // a path can be as long as it will ever get and still end in a dead end far from the goal. that's no arrival
+    private boolean endsShort(final BetterBlockPos pathEnd) {
+        final BlockPos goal = this.behavior.destination;
+        final double x = pathEnd.x - goal.getX();
+        final double z = pathEnd.z - goal.getZ();
+        return x * x + z * z > LANDING_SEARCH_DISTANCE * LANDING_SEARCH_DISTANCE;
     }
 
     /**
@@ -692,6 +929,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         this.badLandingSpots.clear();
+        this.hop = new Hop();
         this.pathTo0(destination, false);
     }
 
