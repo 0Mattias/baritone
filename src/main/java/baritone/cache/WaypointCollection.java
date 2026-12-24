@@ -43,6 +43,11 @@ public class WaypointCollection implements IWaypointCollection {
     private final Path directory;
     private final Map<IWaypoint.Tag, Set<IWaypoint>> waypoints;
 
+    /**
+     * The {@link CacheFiles#version} of each file that was last loaded or saved here. None if it couldn't be loaded
+     */
+    private final Map<IWaypoint.Tag, Optional<Object>> fileVersions = new HashMap<>();
+
     WaypointCollection(Path directory) {
         this.directory = directory;
         if (!Files.exists(directory)) {
@@ -62,11 +67,23 @@ public class WaypointCollection implements IWaypointCollection {
     }
 
     private synchronized void load(Waypoint.Tag tag) {
-        this.waypoints.put(tag, new HashSet<>());
+        Set<IWaypoint> loaded = new HashSet<>();
+        this.waypoints.put(tag, loaded);
+        try {
+            this.fileVersions.put(tag, read(tag, loaded));
+        } catch (IOException ex) {
+            ex.printStackTrace();
+        }
+    }
 
-        Path fileName = this.directory.resolve(tag.name().toLowerCase() + ".mp4");
-        if (!Files.exists(fileName)) {
-            return;
+    /**
+     * @return The version of the file that was read
+     */
+    private Optional<Object> read(IWaypoint.Tag tag, Set<IWaypoint> into) throws IOException {
+        Path fileName = getFile(tag);
+        Optional<Object> version = CacheFiles.version(fileName);
+        if (!version.isPresent()) {
+            return version;
         }
 
         try (
@@ -86,14 +103,54 @@ public class WaypointCollection implements IWaypointCollection {
                 int x = in.readInt();
                 int y = in.readInt();
                 int z = in.readInt();
-                this.waypoints.get(tag).add(new Waypoint(name, tag, new BetterBlockPos(x, y, z), creationTimestamp));
+                into.add(new Waypoint(name, tag, new BetterBlockPos(x, y, z), creationTimestamp));
             }
-        } catch (IOException ignored) {}
+        }
+        return version;
+    }
+
+    private Path getFile(IWaypoint.Tag tag) {
+        return this.directory.resolve(tag.name().toLowerCase() + ".mp4");
+    }
+
+    /**
+     * Saving replaces the whole file. So before a change, get what another game that uses the same folder has saved there
+     * since, or what couldn't be loaded before.
+     *
+     * @return Whether the file can be replaced
+     */
+    private boolean refresh(IWaypoint.Tag tag) {
+        Path fileName = getFile(tag);
+        try {
+            Optional<Object> known = this.fileVersions.get(tag);
+            Optional<Object> version = CacheFiles.version(fileName);
+            if (!version.isPresent() || version.equals(known)) {
+                return true;
+            }
+            Set<IWaypoint> saved = new HashSet<>();
+            try {
+                version = read(tag, saved);
+            } catch (IOException ex) {
+                ex.printStackTrace();
+                CacheFiles.keepCopy(fileName);
+                return true;
+            }
+            if (known == null) {
+                saved.addAll(this.waypoints.get(tag));
+            }
+            this.waypoints.put(tag, saved);
+            this.fileVersions.put(tag, version);
+            return true;
+        } catch (IOException ex) {
+            ex.printStackTrace();
+            this.fileVersions.remove(tag);
+            return false;
+        }
     }
 
     private synchronized void save(Waypoint.Tag tag) {
-        Path fileName = this.directory.resolve(tag.name().toLowerCase() + ".mp4");
-        Path tempFile = fileName.resolveSibling(fileName.getFileName() + ".tmp");
+        Path fileName = getFile(tag);
+        Path tempFile = CacheFiles.ownTempFile(fileName);
         try (
                 FileOutputStream fileOut = new FileOutputStream(tempFile.toFile());
                 BufferedOutputStream bufOut = new BufferedOutputStream(fileOut);
@@ -110,26 +167,32 @@ public class WaypointCollection implements IWaypointCollection {
             }
         } catch (IOException ex) {
             ex.printStackTrace();
+            this.fileVersions.remove(tag); // what is in memory isn't in the file
             return;
         }
         try {
+            Optional<Object> version = CacheFiles.version(tempFile);
             CacheFiles.moveIntoPlace(tempFile, fileName);
+            this.fileVersions.put(tag, version);
         } catch (IOException ex) {
             ex.printStackTrace();
+            this.fileVersions.remove(tag);
         }
     }
 
     @Override
-    public void addWaypoint(IWaypoint waypoint) {
+    public synchronized void addWaypoint(IWaypoint waypoint) {
+        boolean canSave = refresh(waypoint.getTag());
         // no need to check for duplicate, because it's a Set not a List
-        if (waypoints.get(waypoint.getTag()).add(waypoint)) {
+        if (waypoints.get(waypoint.getTag()).add(waypoint) && canSave) {
             save(waypoint.getTag());
         }
     }
 
     @Override
-    public void removeWaypoint(IWaypoint waypoint) {
-        if (waypoints.get(waypoint.getTag()).remove(waypoint)) {
+    public synchronized void removeWaypoint(IWaypoint waypoint) {
+        boolean canSave = refresh(waypoint.getTag());
+        if (waypoints.get(waypoint.getTag()).remove(waypoint) && canSave) {
             save(waypoint.getTag());
         }
     }

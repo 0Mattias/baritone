@@ -71,9 +71,10 @@ public final class CachedRegion implements ICachedRegion {
     private boolean hasUnsavedChanges;
 
     /**
-     * There is a file, but the last try to load it failed. Nobody knows yet whether something is wrong with it
+     * The {@link CacheFiles#version} that was last loaded or saved here. Null if the last try to load it failed, and
+     * nobody knows yet whether something is wrong with the file
      */
-    private boolean loadFailed;
+    private Optional<Object> fileVersion;
 
     CachedRegion(int x, int z, DimensionType dimension) {
         this.x = x;
@@ -124,7 +125,14 @@ public final class CachedRegion implements ICachedRegion {
     }
 
 
-    public synchronized final void save(String directory) {
+    public final void save(String directory) {
+        save(directory, false);
+    }
+
+    /**
+     * @param locked Whether no other game can be saving to the directory now, see {@link CacheFiles#lock}
+     */
+    synchronized final void save(String directory, boolean locked) {
         if (!hasUnsavedChanges) {
             return;
         }
@@ -137,10 +145,12 @@ public final class CachedRegion implements ICachedRegion {
             }
             System.out.println("Saving region " + x + "," + z + " to disk " + path);
             Path regionFile = getRegionFile(path, this.x, this.z);
-            if (loadFailed) {
+            Optional<Object> version = CacheFiles.version(regionFile);
+            if (version.isPresent() && !version.equals(fileVersion)) {
+                // it couldn't be loaded, or another game that uses the same folder has saved it since
                 takeFromFile(path, regionFile);
             }
-            Path tempFile = regionFile.resolveSibling(regionFile.getFileName() + ".tmp");
+            Path tempFile = locked ? regionFile.resolveSibling(regionFile.getFileName() + ".tmp") : CacheFiles.ownTempFile(regionFile);
             try (
                     FileOutputStream fileOut = new FileOutputStream(tempFile.toFile());
                     GZIPOutputStream gzipOut = new GZIPOutputStream(fileOut, 16384);
@@ -196,9 +206,10 @@ public final class CachedRegion implements ICachedRegion {
                     }
                 }
             }
+            version = CacheFiles.version(tempFile);
             CacheFiles.moveIntoPlace(tempFile, regionFile);
             hasUnsavedChanges = false;
-            loadFailed = false;
+            fileVersion = version;
             System.out.println("Saved region successfully");
         } catch (Exception ex) {
             ex.printStackTrace();
@@ -213,7 +224,7 @@ public final class CachedRegion implements ICachedRegion {
     private void takeFromFile(Path path, Path regionFile) throws IOException {
         CachedRegion saved = new CachedRegion(this.x, this.z, dimension);
         saved.load(path.toString());
-        if (saved.loadFailed) {
+        if (saved.fileVersion == null) {
             CacheFiles.keepCopy(regionFile);
             return;
         }
@@ -232,7 +243,7 @@ public final class CachedRegion implements ICachedRegion {
     }
 
     public synchronized void load(String directory) {
-        loadFailed = true; // until it's done
+        fileVersion = null; // until it's done
         try {
             Path path = Paths.get(directory);
             if (!Files.exists(path)) {
@@ -240,8 +251,9 @@ public final class CachedRegion implements ICachedRegion {
             }
 
             Path regionFile = getRegionFile(path, this.x, this.z);
-            if (Files.notExists(regionFile)) {
-                loadFailed = false;
+            Optional<Object> version = CacheFiles.version(regionFile);
+            if (!version.isPresent()) {
+                fileVersion = version;
                 return;
             }
 
@@ -355,7 +367,7 @@ public final class CachedRegion implements ICachedRegion {
             }
             removeExpired();
             hasUnsavedChanges = false;
-            loadFailed = false;
+            fileVersion = version;
             long end = System.nanoTime() / 1000000L;
             System.out.println("Loaded region successfully in " + (end - start) + "ms");
         } catch (Exception ex) { // corrupted files can cause NullPointerExceptions as well as IOExceptions

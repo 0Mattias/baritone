@@ -135,6 +135,29 @@ public class CachedRegionKeepsFileTest {
     }
 
     @Test
+    public void twoGamesWithOneFolderKeepEachOthersChunks() {
+        CachedRegion one = load();
+        CachedRegion two = load();
+        see(one, 0, 1000);
+        see(one, 1, 1000);
+        see(two, 1, 2000);
+        see(two, 2, 2000);
+        save(one);
+        save(two);
+        see(one, 3, 3000);
+        save(one);
+
+        for (CachedRegion region : Arrays.asList(one, load())) {
+            for (int x = 0; x < 4; x++) {
+                assertTrue("chunk " + x, region.isCached(x << 4, 0));
+            }
+            region.updateCachedChunk(3, 0, null);
+            region.updateCachedChunk(2, 0, null);
+            assertEquals("the newer one of chunk 1", 2000, region.mostRecentlyModified().cacheTimestamp);
+        }
+    }
+
+    @Test
     public void aDamagedFileIsCopiedBeforeItIsReplaced() throws IOException {
         writeTwoChunks();
         byte[] damaged = Arrays.copyOf(Files.readAllBytes(file), 50);

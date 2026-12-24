@@ -35,8 +35,10 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +64,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
      * Held while a region is read from disk, so two threads don't load the same one. Not the lock on this.
      */
     private final Object diskLock = new Object();
+
+    /**
+     * Held while saving. The timer, leaving the world and #saveall can all save at the same time
+     */
+    private final Object saveLock = new Object();
 
     /**
      * Regions with a background load already on the way, see tryLoadFromDiskAsync
@@ -183,11 +190,16 @@ public final class CachedWorld implements ICachedWorld, Helper {
             return;
         }
         long start = System.nanoTime() / 1000000L;
-        allRegions().parallelStream().forEach(region -> {
-            if (region != null) {
-                region.save(this.directory);
+        synchronized (saveLock) {
+            List<CachedRegion> regions = allRegions();
+            // each region adds what another game has saved before it replaces a file, so they have to take turns
+            FileChannel lock = regions.stream().anyMatch(CachedRegion::hasUnsavedChanges) ? CacheFiles.lock(Paths.get(this.directory)) : null;
+            try {
+                regions.parallelStream().forEach(region -> region.save(this.directory, lock != null));
+            } finally {
+                CacheFiles.unlock(lock);
             }
-        });
+        }
         long now = System.nanoTime() / 1000000L;
         System.out.println("World save took " + (now - start) + "ms");
         prune();
