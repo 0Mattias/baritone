@@ -1,0 +1,17 @@
+name: Probe
+on: push
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+    - run: chmod +x gradlew && ./gradlew test --tests "*SweepProbe" --tests "*ElytraFlightTest" -i > out.txt 2>&1 || true
+    - run: grep '@[@AMSTX]' out.txt || true
+    - run: grep -n -A12 'java:[0-9]*:.*error\|went wrong\|Test.*FAILED\|Probe.*FAILED\|^BUILD' out.txt | head -150
