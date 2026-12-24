@@ -27,7 +27,9 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BlockStateInterface;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -35,6 +37,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -111,5 +114,54 @@ public class GetToBlockProcessTest {
             assertTrue(block.toString(), GetToBlockProcess.rightClickOnArrival(block));
         }
         assertFalse(GetToBlockProcess.rightClickOnArrival(Blocks.STONE));
+    }
+
+    private static GetToBlockProcess knowsOf(List<BlockPos> known) {
+        TestWorld world = new TestWorld();
+        world.standAt(5.5, 64, 5.5);
+        GetToBlockProcess process = new GetToBlockProcess(TestBaritone.with(world));
+        TestBaritone.set(GetToBlockProcess.class, process, "gettingTo", new BlockOptionalMeta(Blocks.CRAFTING_TABLE));
+        TestBaritone.set(GetToBlockProcess.class, process, "knownLocations", known);
+        TestBaritone.set(GetToBlockProcess.class, process, "blacklist", new ArrayList<BlockPos>());
+        TestBaritone.set(GetToBlockProcess.class, process, "start", new BetterBlockPos(0, 64, 0));
+        return process;
+    }
+
+    /**
+     * A tunnel through deepslate costs more than getting further away was worth to it
+     */
+    @Test
+    public void digsItsWayOutWhenThereIsNoOther() {
+        Settings settings = TestSettings.get();
+        settings.mineGoalUpdateInterval.value = 0;
+        settings.logger.value = message -> {};
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", Thread.currentThread());
+        try {
+            GetToBlockProcess process = knowsOf(new ArrayList<>());
+            double before = process.onTick(false, true).goal.heuristic(30, 64, 0) - process.onTick(false, true).goal.heuristic(0, 64, 0);
+            PathingCommand command = process.onTick(true, true);
+            assertTrue("gives up at the first failure", command.goal instanceof GoalRunAway);
+            double after = command.goal.heuristic(30, 64, 0) - command.goal.heuristic(0, 64, 0);
+            assertTrue("30 blocks are worth " + after + " after " + before, Math.abs(after) > 4 * Math.abs(before));
+            process.onTick(true, true);
+            assertFalse("never ends", process.isActive());
+        } finally {
+            settings.mineGoalUpdateInterval.reset();
+            settings.logger.reset();
+            TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", null);
+        }
+    }
+
+    @Test
+    public void placesInAnotherDimensionAreForgotten() {
+        TestSettings.get().mineGoalUpdateInterval.value = 0;
+        try {
+            GetToBlockProcess process = knowsOf(new ArrayList<>(Collections.singletonList(new BlockPos(100, 64, 0))));
+            assertFalse(process.onTick(false, false).goal instanceof GoalRunAway);
+            TestBaritone.set(GetToBlockProcess.class, process, "dimension", Level.NETHER);
+            assertTrue("still goes there", process.onTick(false, false).goal instanceof GoalRunAway);
+        } finally {
+            TestSettings.get().mineGoalUpdateInterval.reset();
+        }
     }
 }

@@ -18,14 +18,18 @@ package baritone.utils;
 
 import baritone.TestBaritone;
 import baritone.TestSettings;
+import baritone.TestWorld;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 /**
  * The game only tells the server that we stopped breaking a block when it thinks that we're at it. Between two ticks it
@@ -76,6 +80,54 @@ public class BlockBreakHelperTest {
         assertEquals(1, stopped);
         helper.stopBreakingBlock();
         assertEquals("only once", 1, stopped);
+    }
+
+    /**
+     * With an empty hand while floating, which is 750 ticks for stone. It never breaks
+     */
+    private static BlockBreakHelper digs(TestWorld world) {
+        world.digAt(0.2F);
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(BlockBreakHelperTest.class.getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) ->
+                method.getReturnType() == boolean.class ? false : null);
+        return new BlockBreakHelper(TestBaritone.context((proxy, method, args) ->
+                method.getName().equals("playerController") ? controller : method.invoke(world, args)));
+    }
+
+    /**
+     * Everything takes five times as long to break while we float. That's no reason to start over, being at it for longer
+     * than it can take is
+     */
+    @Test
+    public void slowIsNotStuck() {
+        TestWorld world = new TestWorld();
+        BlockPos stone = new BlockPos(6, 61, 5);
+        world.set(6, 61, 5, Blocks.STONE.defaultBlockState());
+        world.standAt(5.5, 61, 5.5);
+        BlockBreakHelper helper = digs(world);
+        assertFalse("nothing is broken yet", helper.isGettingThrough());
+        world.lookAt(stone);
+        for (int tick = 1; tick <= 740; tick++) {
+            helper.tick(true);
+            assertEquals("after " + tick, tick >= 5, helper.isGettingThrough());
+        }
+        for (int tick = 1; tick <= 400; tick++) {
+            helper.tick(true);
+        }
+        assertFalse("this one doesn't break", helper.isGettingThrough());
+    }
+
+    @Test
+    public void fromOneToTheOtherIsStuck() {
+        TestWorld world = new TestWorld();
+        world.set(6, 61, 5, Blocks.STONE.defaultBlockState());
+        world.set(6, 62, 5, Blocks.STONE.defaultBlockState());
+        world.standAt(5.5, 61, 5.5);
+        BlockBreakHelper helper = digs(world);
+        for (int tick = 0; tick < 100; tick++) {
+            world.lookAt(new BlockPos(6, 61 + tick / 3 % 2, 5));
+            helper.tick(true);
+            assertFalse(helper.isGettingThrough());
+        }
     }
 
     @Test

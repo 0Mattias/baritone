@@ -31,6 +31,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
 
@@ -167,9 +168,20 @@ public final class CachedWorld implements ICachedWorld, Helper {
 
     @Override
     public final void queueForPacking(LevelChunk chunk) {
+        if (chunk instanceof EmptyLevelChunk) {
+            return; // the game's answer for a chunk that isn't loaded. it's always the same one, and says that it's at 0, 0
+        }
         if (toPackMap.put(chunk.getPos(), chunk) == null) {
             toPackQueue.add(chunk.getPos());
         }
+    }
+
+    /**
+     * Whether one of {@link CachedChunk#BLOCKS_TO_KEEP_TRACK_OF} was at this position when its chunk was last packed
+     */
+    public final boolean remembers(BlockPos pos) {
+        CachedRegion region = getRegion(pos.getX() >> 9, pos.getZ() >> 9);
+        return region != null && region.remembers(pos);
     }
 
     @Override

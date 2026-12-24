@@ -417,7 +417,7 @@ public abstract class Movement implements IMovement, MovementHelper {
                 MovementHelper.switchToBestToolFor(ctx, BlockStateInterface.get(ctx, blockPos));
                 Optional<Rotation> reachable = RotationUtils.reachable(ctx, blockPos, ctx.playerController().getBlockReachDistance());
                 if (reachable.isPresent()) {
-                    Rotation rotTowardsBlock = reachable.get();
+                    Rotation rotTowardsBlock = MovementHelper.aimAfloat(ctx, blockPos).orElse(reachable.get());
                     state.setTarget(new MovementState.MovementTarget(rotTowardsBlock, true));
                     if (ctx.isLookingAt(blockPos) || ctx.playerRotations().isReallyCloseTo(rotTowardsBlock)) {
                         state.setInput(Input.CLICK_LEFT, true);

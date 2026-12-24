@@ -21,11 +21,21 @@ import baritone.TestSettings;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.junit.Before;
 import org.junit.Test;
@@ -142,7 +152,12 @@ public class BuilderConnectionsTest {
 
     @Test
     public void leaves() throws Exception {
-        onlyIgnores(Blocks.OAK_LEAVES, "distance");
+        BlockState placed = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+        BlockState grown = placed.setValue(LeavesBlock.PERSISTENT, false);
+        assertTrue(isRight(placed.cycle(LeavesBlock.DISTANCE), placed));
+        assertTrue("nobody can place them any other way", isRight(placed, grown));
+        assertFalse("these would be gone soon", isRight(grown, placed));
+        assertFalse(isRight(Blocks.BIRCH_LEAVES.defaultBlockState(), grown));
     }
 
     @Test
@@ -185,7 +200,7 @@ public class BuilderConnectionsTest {
 
     @Test
     public void whatIsUpToThePlayerCounts() throws Exception {
-        for (Block block : new Block[]{Blocks.VINE, Blocks.OAK_LOG, Blocks.OAK_SLAB, Blocks.CHEST, Blocks.BROWN_MUSHROOM_BLOCK}) {
+        for (Block block : new Block[]{Blocks.VINE, Blocks.OAK_LOG, Blocks.OAK_SLAB, Blocks.ENDER_CHEST, Blocks.BROWN_MUSHROOM_BLOCK}) {
             onlyIgnores(block);
         }
     }
@@ -208,6 +223,83 @@ public class BuilderConnectionsTest {
             assertTrue(isRight(wall, wall.cycle(PipeBlock.UP)));
         } finally {
             TestSettings.get().buildIgnoreDirection.value = ignoreDirection;
+        }
+    }
+
+    /**
+     * The first half stands there as a small chest until the second one comes. Not if it was meant to be a small one
+     */
+    @Test
+    public void halfOfABigChestIsRight() throws Exception {
+        BlockState small = Blocks.CHEST.defaultBlockState();
+        for (ChestType half : new ChestType[]{ChestType.LEFT, ChestType.RIGHT}) {
+            BlockState big = small.setValue(ChestBlock.TYPE, half);
+            assertTrue(isRight(small, big));
+            assertFalse(isRight(big, small));
+            assertFalse(isRight(big, big.cycle(ChestBlock.TYPE)));
+            assertFalse(isRight(small.cycle(ChestBlock.FACING), big));
+        }
+    }
+
+    @Test
+    public void redstoneConnectsByItself() throws Exception {
+        onlyIgnores(Blocks.REDSTONE_WIRE, "north", "east", "south", "west", "power");
+    }
+
+    /**
+     * Those that take more than one item get there one by one
+     */
+    @Test
+    public void anotherCandleGoesOnTheOnesThatAreThere() {
+        for (Block block : new Block[]{Blocks.CANDLE, Blocks.SEA_PICKLE, Blocks.TURTLE_EGG, Blocks.PINK_PETALS}) {
+            IntegerProperty count = (IntegerProperty) block.getStateDefinition().getProperties().stream()
+                    .filter(property -> property.getPossibleValues().size() == 4 && property.getPossibleValues().contains(4)).findFirst().get();
+            BlockState one = block.defaultBlockState().setValue(count, 1);
+            BlockState three = one.setValue(count, 3);
+            assertTrue(block.toString(), BuilderProcess.isPartOf(one, three));
+            assertTrue(block.toString(), BuilderProcess.isPartOf(one.setValue(count, 2), three));
+            assertFalse(block.toString(), BuilderProcess.isPartOf(three, three));
+            assertFalse("one too many", BuilderProcess.isPartOf(one.setValue(count, 4), three));
+            assertTrue(block.toString(), BuilderProcess.canTurnOutAs(three));
+        }
+        BlockState petals = Blocks.PINK_PETALS.defaultBlockState();
+        assertFalse("grows on in the direction it has", BuilderProcess.isPartOf(petals.cycle(HorizontalDirectionalBlock.FACING), petals.setValue(BlockStateProperties.FLOWER_AMOUNT, 3)));
+        assertFalse(BuilderProcess.isPartOf(Blocks.CANDLE.defaultBlockState(), Blocks.RED_CANDLE.defaultBlockState().setValue(BlockStateProperties.CANDLES, 3)));
+    }
+
+    @Test
+    public void whatIsUpToTheClickIsNotMissing() {
+        for (BlockState state : new BlockState[]{
+                Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HINGE, DoorHingeSide.RIGHT).setValue(HorizontalDirectionalBlock.FACING, Direction.EAST),
+                Blocks.STONE_BUTTON.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR).setValue(HorizontalDirectionalBlock.FACING, Direction.WEST),
+                Blocks.LEVER.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.CEILING),
+                Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true),
+                Blocks.HOPPER.defaultBlockState().setValue(BlockStateProperties.FACING_HOPPER, Direction.SOUTH),
+                Blocks.WALL_TORCH.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH),
+                Blocks.CHEST.defaultBlockState().setValue(ChestBlock.TYPE, ChestType.LEFT)}) {
+            assertTrue(state.toString(), BuilderProcess.canTurnOutAs(state));
+        }
+        assertFalse("the lower half brings it along", BuilderProcess.canTurnOutAs(Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)));
+    }
+
+    @Test
+    public void whatItHangsOnIsOnTheRightSide() throws Exception {
+        Method rightSide = BuilderProcess.class.getDeclaredMethod("isRightSide", Direction.class, BlockState.class);
+        rightSide.setAccessible(true);
+        for (Direction side : Direction.values()) {
+            assertEquals(side == Direction.UP, rightSide.invoke(null, side, Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true)));
+            assertEquals(side == Direction.DOWN, rightSide.invoke(null, side, Blocks.LANTERN.defaultBlockState()));
+            assertEquals(side == Direction.DOWN, rightSide.invoke(null, side, Blocks.TORCH.defaultBlockState()));
+            // it faces away from what it's on
+            assertEquals(side == Direction.NORTH, rightSide.invoke(null, side, Blocks.WALL_TORCH.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH)));
+            assertEquals(side == Direction.NORTH, rightSide.invoke(null, side, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH)));
+            assertEquals(side == Direction.NORTH, rightSide.invoke(null, side, Blocks.STONE_BUTTON.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL).setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH)));
+            assertEquals(side == Direction.DOWN, rightSide.invoke(null, side, Blocks.STONE_BUTTON.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR)));
+            // but a hanging sign hangs below it, or beside it with its edge to it
+            assertEquals(side == Direction.UP, rightSide.invoke(null, side, Blocks.OAK_HANGING_SIGN.defaultBlockState()));
+            assertEquals(side.getAxis() == Direction.Axis.X, rightSide.invoke(null, side, Blocks.OAK_WALL_HANGING_SIGN.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH)));
+            // and a hopper leads into it
+            assertEquals(side == Direction.SOUTH, rightSide.invoke(null, side, Blocks.HOPPER.defaultBlockState().setValue(BlockStateProperties.FACING_HOPPER, Direction.SOUTH)));
         }
     }
 }

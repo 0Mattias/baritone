@@ -38,7 +38,10 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import static baritone.api.command.IBaritoneChatControl.FORCE_COMMAND_PREFIX;
 import static org.junit.Assert.assertEquals;
@@ -97,5 +100,11 @@ public class FindCommandTest {
         for (Block block : new Block[]{Blocks.NETHER_PORTAL, Blocks.LADDER}) {
             assertEquals(block.toString(), new GoalBlock(FOUND), click(block));
         }
+    }
+
+    @Test
+    public void theLastWordIsTheOneThatIsCompleted() throws CommandException {
+        List<String> suggested = new FindCommand(baritone).tabComplete("find", new ArgConsumer(null, CommandArguments.from("chest ender_ch"))).collect(Collectors.toList());
+        assertEquals(Collections.singletonList("ender_chest"), suggested.stream().map(name -> name.replace("minecraft:", "")).collect(Collectors.toList()));
     }
 }

@@ -55,6 +55,7 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.*;
 import java.util.stream.Stream;
@@ -729,6 +730,23 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     /**
+     * Whether there's a bit too much to step up onto between us and what lies there, like from a slab onto two layers of
+     * snow or a repeater. We're at the same block all the while, so no movement thinks of a jump
+     */
+    static boolean mustJumpOnto(IPlayerContext ctx, BlockPos pos) {
+        if (!ctx.player().onGround() || Baritone.settings().assumeStep.value) {
+            return false;
+        }
+        Vec3 at = ctx.player().position();
+        if (Math.max(Math.abs(pos.getX() + 0.5D - at.x), Math.abs(pos.getZ() + 0.5D - at.z)) > 1.2D) {
+            return false; // we'd be down again before we're there
+        }
+        VoxelShape shape = ctx.world().getBlockState(pos).getCollisionShape(ctx.world(), pos);
+        // an open door is as high as the block, but we walk past it
+        return at.y < pos.getY() && !shape.isEmpty() && shape.max(Direction.Axis.Y) < 1 && pos.getY() + shape.max(Direction.Axis.Y) - at.y > 0.6D;
+    }
+
+    /**
      * AutoTool for a specific block
      *
      * @param ctx The player context
@@ -807,6 +825,39 @@ public interface MovementHelper extends ActionCosts, Helper {
     static boolean isWater(BlockState state) {
         Fluid f = state.getFluidState().getType();
         return f == Fluids.WATER || f == Fluids.FLOWING_WATER;
+    }
+
+    /**
+     * Afloat we go up and down by a tenth of a block and more a tick, and a look that only just hits the block is on the one
+     * above or below it on the next one. That starts the breaking over, and a slow one never gets done. So look at the middle
+     * of a side of it, from where the eyes are going to be
+     */
+    static Optional<Rotation> aimAfloat(IPlayerContext ctx, BlockPos pos) {
+        if (ctx.player().onGround() || !isWater(ctx, ctx.playerFeet()) && !isWater(ctx, ctx.playerFeet().below())) {
+            return Optional.empty();
+        }
+        VoxelShape shape = BlockStateInterface.get(ctx, pos).getShape(ctx.world(), pos);
+        if (shape.isEmpty()) {
+            return Optional.empty();
+        }
+        Vec3 eyes = ctx.playerHead();
+        double west = pos.getX() + shape.min(Direction.Axis.X), east = pos.getX() + shape.max(Direction.Axis.X);
+        double north = pos.getZ() + shape.min(Direction.Axis.Z), south = pos.getZ() + shape.max(Direction.Axis.Z);
+        double middle = pos.getY() + (shape.min(Direction.Axis.Y) + shape.max(Direction.Axis.Y)) / 2;
+        double fromX = Math.max(0, Math.max(west - eyes.x, eyes.x - east));
+        double fromZ = Math.max(0, Math.max(north - eyes.z, eyes.z - south));
+        Vec3 onX = new Vec3(eyes.x < west ? west : east, middle, (north + south) / 2);
+        Vec3 onZ = new Vec3((west + east) / 2, middle, eyes.z < north ? north : south);
+        for (boolean x : new boolean[]{fromX >= fromZ, fromX < fromZ}) {
+            if ((x ? fromX : fromZ) == 0) {
+                continue; // we're above or below it, there's no such side to be seen
+            }
+            Vec3 side = x ? onX : onZ;
+            if (RotationUtils.reachableOffset(ctx, pos, side, ctx.playerController().getBlockReachDistance(), false).isPresent()) {
+                return Optional.of(RotationUtils.calcRotationFromVec3d(eyes.add(0, ctx.player().getDeltaMovement().y, 0), side, ctx.playerRotations()));
+            }
+        }
+        return Optional.empty(); // only the top or the bottom of it to be seen, those don't get away from us
     }
 
     /**
@@ -1003,14 +1054,9 @@ public interface MovementHelper extends ActionCosts, Helper {
                     state.setStatus(MovementStatus.UNREACHABLE);
                     return PlaceResult.NO_OPTION;
                 }
-                double faceX = (placeAt.getX() + against1.getX() + 1.0D) * 0.5D;
-                double faceY = (placeAt.getY() + against1.getY() + 0.5D) * 0.5D;
-                double faceZ = (placeAt.getZ() + against1.getZ() + 1.0D) * 0.5D;
-                Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
-                Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
-                HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
-                if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against1) && ((BlockHitResult) res).getBlockPos().relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
-                    state.setTarget(new MovementTarget(place, true));
+                Optional<Rotation> place = aimToPlace(ctx, baritone, placeAt, against1, wouldSneak);
+                if (place.isPresent()) {
+                    state.setTarget(new MovementTarget(place.get(), true));
                     found = true;
 
                     if (!preferDown) {
@@ -1041,6 +1087,25 @@ public interface MovementHelper extends ActionCosts, Helper {
             return PlaceResult.ATTEMPTING;
         }
         return PlaceResult.NO_OPTION;
+    }
+
+    private static Optional<Rotation> aimToPlace(IPlayerContext ctx, IBaritone baritone, BlockPos placeAt, BlockPos against, boolean wouldSneak) {
+        // when we've only just got over the edge we look down so steeply that one more bit of a step makes us miss a low
+        // point on the side. but on the upper half a slab or stairs would turn out the wrong way
+        BlockState held = Block.byItem(ctx.player().getInventory().getItem(ctx.player().getInventory().selected).getItem()).defaultBlockState();
+        boolean low = against.getY() != placeAt.getY() || held.hasProperty(SlabBlock.TYPE) || held.hasProperty(StairBlock.HALF);
+        for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
+            double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
+            double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
+            double faceZ = (placeAt.getZ() + against.getZ() + 1.0D) * 0.5D;
+            Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
+            Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
+            HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
+            if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against) && against.relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
+                return Optional.of(place);
+            }
+        }
+        return Optional.empty();
     }
 
     enum PlaceResult {
