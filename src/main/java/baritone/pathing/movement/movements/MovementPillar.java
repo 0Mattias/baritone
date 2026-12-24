@@ -35,6 +35,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Set;
@@ -82,6 +83,10 @@ public class MovementPillar extends Movement {
         }
         double placeCost = 0;
         if (!ladder) {
+            FluidState fluid = fromState.getFluidState();
+            if (MovementHelper.isWater(fromState) && fluid.getType().getAmount(fluid) > 3) {
+                return COST_INF; // deeper than 0.4 there's no jumping off the ground, and swimming doesn't get us a block above it
+            }
             // we need to place a block where we started to jump on it
             placeCost = context.costOfPlacingAt(x, y, z, fromState);
             if (placeCost >= COST_INF) {
