@@ -149,7 +149,7 @@ public abstract class Movement implements IMovement, MovementHelper {
                     currentState.setInput(Input.SPRINT, false);
                     ctx.player().setSprinting(false);
                 }
-                if (ctx.player().position().y < dest.y + 0.6) {
+                if (shouldHopInWater(currentState.getStatus())) {
                     currentState.setInput(Input.JUMP, true);
                 }
             }
@@ -221,6 +221,20 @@ public abstract class Movement implements IMovement, MovementHelper {
     // coast distance in blocks, per block per tick of speed, at water drag 0.8: 1 / (1 - 0.8).
     // the early turn starts when the corner is closer than this
     private static final double WATER_COAST_TICKS = 5;
+
+    /**
+     * Whether to hold jump in water that we aren't swimming in, which bobs us up to where we're going.
+     * <p>
+     * Not while mining with our feet on the bottom and our head in the air: vanilla mines 5 times slower off the ground,
+     * and each hop moves the block out from under the crosshair, which starts it over
+     */
+    boolean shouldHopInWater(MovementStatus status) {
+        if (status == MovementStatus.PREPPING && ctx.playerFeet().equals(src)
+                && !MovementHelper.isLiquid(ctx, src.above()) && !MovementHelper.isLiquid(ctx, src.below())) {
+            return false;
+        }
+        return ctx.player().position().y < dest.y + 0.6;
+    }
 
     /**
      * Holding sprint is what keeps the vanilla swim state alive, so swimming is only on the table when

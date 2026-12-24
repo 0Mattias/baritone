@@ -35,6 +35,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Set;
@@ -74,7 +75,9 @@ public class MovementPillar extends Movement {
             return COST_INF;
         }
         BlockState srcUp = null;
-        if (MovementHelper.isWater(toBreak) && !MovementHelper.isWaterloggedObstacle(toBreak) && MovementHelper.isWater(fromState)) { // TODO should this also be allowed if toBreakBlock is air?
+        // the last block up to the surface has air above it. not with assumeWalkOnWater, we'd have to stand on it then
+        boolean roomToSwim = MovementHelper.isWater(toBreak) ? !MovementHelper.isWaterloggedObstacle(toBreak) : toBreakBlock instanceof AirBlock && !context.assumeWalkOnWater;
+        if (roomToSwim && MovementHelper.isWater(fromState)) {
             srcUp = context.get(x, y + 1, z);
             if (MovementHelper.isWater(srcUp) && !MovementHelper.isWaterloggedObstacle(srcUp)) {
                 return LADDER_UP_ONE_COST; // allow ascending pillars of water, but only if we're already in one
@@ -82,6 +85,10 @@ public class MovementPillar extends Movement {
         }
         double placeCost = 0;
         if (!ladder) {
+            FluidState fluid = fromState.getFluidState();
+            if (MovementHelper.isWater(fromState) && fluid.getType().getAmount(fluid) > 3) {
+                return COST_INF; // deeper than 0.4 there's no jumping off the ground, and swimming doesn't get us a block above it
+            }
             // we need to place a block where we started to jump on it
             placeCost = context.costOfPlacingAt(x, y, z, fromState);
             if (placeCost >= COST_INF) {
