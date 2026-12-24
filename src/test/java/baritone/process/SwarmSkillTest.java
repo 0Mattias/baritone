@@ -527,6 +527,11 @@ public class SwarmSkillTest {
         this.yard.stand(8, 64, 11);
         assertNull(process.onTick(false, true).goal);
         assertTrue(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(baritone.api.utils.input.Input.MOVE_FORWARD));
+        this.yard.stand(8, 64, 10);
+        assertNull("over the frame, and not down on it yet", process.onTick(false, true).goal);
+        assertTrue(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(baritone.api.utils.input.Input.MOVE_FORWARD));
+        this.yard.stand(8, 64, 9);
+        assertNull("and over the portal", process.onTick(false, true).goal);
         this.yard.stand(3, 64, 14); // something has hit it
         assertNotNull("not blindly on from there", process.onTick(false, true).goal);
         assertFalse(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(baritone.api.utils.input.Input.MOVE_FORWARD));
@@ -656,6 +661,66 @@ public class SwarmSkillTest {
         }
         this.yard.stand(8, 64, 3);
         assertEquals("walled in", 0, this.lights(8, 63, 8));
+    }
+
+    /**
+     * The frame of a portal of the Nether, whose sides hide the ground in it from most places beside it
+     */
+    @Test
+    public void looksPastTheSideOfAFrame() {
+        for (int y = 63; y <= 67; y++) {
+            this.yard.put(6, y, 8, Blocks.OBSIDIAN);
+            this.yard.put(9, y, 8, Blocks.OBSIDIAN);
+        }
+        this.bag(2, Items.FLINT_AND_STEEL, 1);
+        final SwarmTask task = SwarmTask.use("u", "flint_and_steel", new int[]{7, 63, 8}, "up");
+        this.yard.useOn = (hand, hit) -> {
+            assertEquals(new BlockPos(7, 63, 8), hit.getBlockPos());
+            assertEquals(Direction.UP, hit.getDirection());
+            this.yard.put(7, 63, 8, Blocks.OBSIDIAN); // so that something has changed
+            return InteractionResult.SUCCESS;
+        };
+        this.yard.stand(4, 64, 8);
+        final SwarmSkillProcess process = this.begin(task);
+        assertTrue("near enough", process.onTick(false, true).goal.isInGoal(4, 64, 8));
+        PathingCommand command = null;
+        for (int i = 0; i < 30; i++) {
+            command = process.onTick(false, true);
+        }
+        assertEquals(0, this.yard.uses);
+        assertFalse("behind the side of it", command.goal.isInGoal(4, 64, 8));
+        assertFalse("and nearer that's no better", command.goal.isInGoal(5, 64, 8));
+        assertTrue("in front of it", command.goal.isInGoal(7, 64, 6));
+        assertTrue("and past the corner", command.goal.isInGoal(6, 64, 7));
+        assertFalse("not in the fire", command.goal.isInGoal(7, 64, 8));
+        this.yard.stand(6, 64, 7);
+        assertTrue(this.finish(task, process).done);
+        assertEquals(1, this.yard.uses);
+    }
+
+    /**
+     * Its eyes are higher than the roof that keeps it out, and nobody under there sees them
+     */
+    @Test
+    public void hitsAnEndermanUnderARoofAndNotThroughAWall() {
+        for (int x = 7; x <= 9; x++) {
+            for (int z = 9; z <= 11; z++) {
+                this.yard.put(x, 66, z, Blocks.STONE);
+            }
+        }
+        final int enderman = this.yard.enderman(8.5, 64, 8.5);
+        this.yard.annoy(enderman);
+        this.yard.stand(8, 64, 10);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", enderman, null, true));
+        process.onTick(false, true);
+        assertEquals(1, this.yard.hits());
+        for (int y = 64; y <= 65; y++) {
+            this.yard.put(8, y, 9, Blocks.STONE);
+            this.yard.put(7, y, 9, Blocks.STONE);
+            this.yard.put(9, y, 9, Blocks.STONE);
+        }
+        process.onTick(false, true);
+        assertEquals("not through a wall", 1, this.yard.hits());
     }
 
     @Test
