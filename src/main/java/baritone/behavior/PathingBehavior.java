@@ -20,6 +20,7 @@ package baritone.behavior;
 import baritone.Baritone;
 import baritone.api.behavior.IPathingBehavior;
 import baritone.api.event.events.*;
+import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
@@ -45,6 +46,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
 
@@ -76,6 +78,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private static final int TICKS_BETWEEN_TRIES = 20;
     private int ticksWithoutChunks; // since the first of those searches, 0 if there was none. until there's a path
     private int ticksUntilNextTry;
+
+    // a server can have a bad minute and put us back a lot for no reason, so try the same way a few times
+    private static final int MAX_WAYS_PUT_BACK = 3;
+    private volatile int setbacks; // how often the server has moved us
+    private BetterBlockPos putBackAt;
+    private long putBackMS;
+    private int waysPutBack;
 
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
@@ -192,6 +201,15 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
             safeToCancel = current.onTick();
             if (current.failed() || current.finished()) {
+                if (current.wasPutBackForGood() && noWayOnFromHere()) {
+                    logDirect("I get put back here again and again, so there's no way on");
+                    // the process knows what to do when there's no way
+                    failedGoal = goal;
+                    failedFor = goalFrom;
+                    current = null;
+                    next = null;
+                    return;
+                }
                 current = null;
                 if (goal == null || goal.isInGoal(ctx.playerFeet())) {
                     logDebug("All done. At " + goal);
@@ -272,6 +290,32 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
             }
         }
+    }
+
+    private boolean noWayOnFromHere() {
+        BetterBlockPos feet = ctx.playerFeet();
+        long time = System.currentTimeMillis();
+        if (putBackAt == null || putBackAt.distSqr(feet) > 25 || time - putBackMS > 60_000L) {
+            putBackAt = feet;
+            waysPutBack = 0;
+        }
+        putBackMS = time;
+        if (++waysPutBack < MAX_WAYS_PUT_BACK) {
+            return false;
+        }
+        putBackAt = null;
+        return true;
+    }
+
+    @Override
+    public void onReceivePacket(PacketEvent event) {
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ClientboundPlayerPositionPacket) {
+            setbacks++; // only the network thread writes this
+        }
+    }
+
+    public int getSetbacks() {
+        return setbacks;
     }
 
     @Override

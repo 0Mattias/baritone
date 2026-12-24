@@ -30,11 +30,14 @@ import baritone.api.process.IElytraProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.PathingControlManager;
 import baritone.utils.pathing.BetterWorldBorder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -43,9 +46,11 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -404,5 +409,63 @@ public class FailedSearchTest {
         fail();
         tick();
         assertEquals(1, elytra.told);
+    }
+
+    /**
+     * The end of a path on which the server has put us back all the time, after a few others that ended like that
+     */
+    private void isPutBack(int waysBefore) {
+        goals.setGoalAndPath(FIRST);
+        tick();
+        fail();
+        TestBaritone.set(PathingBehavior.class, pathing, "failedGoal", null); // as if it had found the path
+        TestBaritone.set(PathingBehavior.class, pathing, "context", hole(baritone)); // and the next one waits
+        TestBaritone.set(PathingBehavior.class, pathing, "putBackAt", baritone.getPlayerContext().playerFeet());
+        TestBaritone.set(PathingBehavior.class, pathing, "putBackMS", System.currentTimeMillis());
+        TestBaritone.set(PathingBehavior.class, pathing, "waysPutBack", waysBefore);
+        TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, null) {
+            @Override
+            public boolean onTick() {
+                return true;
+            }
+
+            @Override
+            public boolean failed() {
+                return true;
+            }
+
+            @Override
+            public boolean wasPutBackForGood() {
+                return true;
+            }
+        });
+        tick();
+    }
+
+    @Test
+    public void beingPutBackAgainAndAgainIsNoWayEither() {
+        // chat goes through Minecraft.execute, which does it right away on the thread of the game
+        Consumer<Component> logger = TestSettings.get().logger.value;
+        List<Component> said = new ArrayList<>();
+        TestSettings.get().logger.value = said::add;
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", Thread.currentThread());
+        try {
+            isPutBack(2);
+            assertFalse("tries it once more", pathing.getInProgress().isPresent());
+            tick();
+            assertFalse("the process wasn't told", goals.isActive());
+            assertEquals(1, said.size());
+        } finally {
+            TestSettings.get().logger.value = logger;
+            TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", null);
+        }
+    }
+
+    @Test
+    public void theServerCanHaveABadMinute() {
+        isPutBack(1);
+        assertTrue("doesn't try it again", pathing.getInProgress().isPresent());
+        tick();
+        assertTrue(goals.isActive());
     }
 }
