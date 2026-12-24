@@ -152,7 +152,10 @@ class Director:
         return False
 
     def close(self):
-        self.on = False; self.server.close()
+        self.on = False
+        try: self.server.shutdown(socket.SHUT_RDWR)  # else accept() keeps the port
+        except OSError: pass
+        self.server.close()
         with self.lock:
             for b in self.bots.values():
                 try: b["c"].shutdown(socket.SHUT_RDWR)

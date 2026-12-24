@@ -166,9 +166,10 @@ class Game:
         return said
 
     def join(self, address=None, seconds=60):
-        self.do("join " + (address or f"127.0.0.1:{self.server.props['server-port']}"))
-        end = time.monotonic() + seconds
+        to = "join " + (address or f"127.0.0.1:{self.server.props['server-port']}"); mark = self.mark(); self.do(to)
+        end = time.monotonic() + seconds; again = 0
         while self.do("state") == "none" or self.do("screen") in ("loading", "connecting"):
+            if again < 2 and (why := re.search("Client disconnected with reason: (.*)", self.log.since(mark))): again += 1; self.lab.say(f"{self.name} was sent away while joining ({why[1].strip()}), and tries again"); time.sleep(3); mark = self.mark(); self.do(to)
             if time.monotonic() > end: raise RuntimeError(f"{self.name} didn't get in: {self.do('screen')} " + self.log.since(0)[-3000:])
             time.sleep(0.25)
         time.sleep(1)

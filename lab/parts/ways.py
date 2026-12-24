@@ -67,6 +67,14 @@ def b44(lab, a):
     lab.result("4.4", b44.__doc__, len(ok) == 4 * len(waits), f"{len(ok)} of {len(ls)} on dry ground within 2 minutes having lost 5 or less, {sum(l['dead'] for l in ls)} died, most lost {max(l['lost'] for l in ls)}", "20 of 20", [l["say"] for l in ls if l not in ok])
 
 
+def burns(g, k):
+    """Where and how it first burned, touched lava or died since its mark"""
+    r = [q for q in g.ticks() if q[0] >= k]; i = next((i for i, q in enumerate(r) if any(c in q[10] for c in "dbl")), None)
+    if i is None: return None
+    a, z = r[max(0, i - 20)], r[min(len(r) - 1, i + 100)]
+    return f"{g.name} {r[i][10]!r} {i / 20:.1f} s after the start at {tuple(round(c) for c in r[i][3])}, at {math.dist(r[i][4], (0, 0, 0)):.1f} blocks a tick, health {r[i][7]:.0f}; a second before it was at {tuple(round(c) for c in a[3])} {a[10]!r}, 5 s later health {z[7]:.0f} {z[10]!r} at {tuple(round(c) for c in z[3])}"
+
+
 def nether(lab, a):
     """A stone room with a roof in the Nether, and everybody in it"""
     s, gs = world(lab, a); N = "execute in minecraft:the_nether run "
@@ -85,7 +93,7 @@ def b45(lab, a):
         p = control(lab, s, f"wait bots 4 60; goto all {x} {z}; wait done 300; who", "--record", f"b45-{i}.jsonl"); p.end(420); time.sleep(5)
         for g, k in zip(gs, m):
             st = g.state(); d = math.dist(st["pos"][::2], (x, z)); ok = "g" in st["flags"] and st["dim"].endswith("the_nether") and d <= 150; good += ok; notes += [] if ok else [f"round {i + 1}: {g.name} {d:.0f} from the place at {st['pos']}, {st['flags']}, {st['hp']} health"]
-        burnt = [g.name for g, k in zip(gs, m) if any(r[0] >= k and ("b" in r[10] or "l" in r[10]) for r in g.ticks())]; died += dead(gs, m); lab.say(f"  round {i + 1}: {good} of {4 * (i + 1)} so far, died {died}, burned {burnt}"); died += burnt
+        burnt = [g.name for g, k in zip(gs, m) if (w := burns(g, k)) and not notes.append(w)]; died += dead(gs, m); lab.say(f"  round {i + 1}: {good} of {4 * (i + 1)} so far, died {died}, burned {burnt}"); died += burnt
         if died: break
     lab.result("4.5", b45.__doc__, good >= math.ceil(4 * n * 17 / 20) and not died, f"{good} of {4 * n} land within 150 blocks, burned or died: {died}", "17 of 20, nobody burns or dies", notes)
 
@@ -97,6 +105,7 @@ def b46(lab, a):
         s, gs = nether(lab, a); m = marks(gs); p = control(lab, s, f"wait bots 4 60; goto all 1000 300; wait {w}; stop; wait down 180; who"); p.end(420); time.sleep(3)
         for g, k in zip(gs, m):
             r = [q for q in g.ticks() if q[0] >= k]; ok = "g" in r[-1][10] and not any(c in q[10] for q in r for c in "dbl"); good += ok; notes += [] if ok else [f"after {w} s: {g.name} at {r[-1][3]} {r[-1][10]}, burned or died {any(c in q[10] for q in r for c in 'dbl')}"]
+        notes += [w for g, k in zip(gs, m) if (w := burns(g, k))]
     lab.result("4.6", b46.__doc__, good == 4 * len(waits), f"{good} of {4 * len(waits)} down, unburned", "20 of 20", notes)
 
 

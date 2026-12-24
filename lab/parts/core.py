@@ -188,9 +188,10 @@ fill 0 -60 26606 24 -50 26606 stone
 item replace entity @p armor.chest with elytra
 scoreboard players set @p glide 0
 tick rate 12""")
-    good = 0
-    for _ in range(10): b.c("tp @p 0.5 -60 26600.5", "(3 s)"); b.t("#goto 24 -60 26600"); good += b.near(24, -60, 26600, 20) is not None
-    n = b.score("glide"); b.c("tick rate 20"); b.check("1.12", c12.__doc__, good == 10 and n == 0, f"{good} of 10 there, glided {n} cm", "10 of 10, 0")
+    took = []
+    for _ in range(10): b.c("tp @p 0.5 -60 26600.5", "(3 s)"); b.t("#goto 24 -60 26600"); took.append(b.near(24, -60, 26600, 20)); took[-1] is None and b.lab.say(f"  stuck at {b.pos()}, {b.g.state()['flags']}")
+    good = sum(t is not None for t in took)
+    n = b.score("glide"); b.c("tick rate 20"); b.check("1.12", c12.__doc__, good == 10 and n == 0, f"{good} of 10 there, glided {n} cm", "10 of 10, 0", [f"seconds: {[t and round(t, 1) for t in took]}"])
 
 
 NETHER, OVER = "execute in minecraft:the_nether run ", "execute in minecraft:overworld run "
@@ -358,6 +359,6 @@ CHECKS = [(f"1.{i}", globals()[f"c{i}"]) for i in range(1, 28) if i != 26]
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(); a.add_argument("only", nargs="?", default=""); a.add_argument("--build", default="new"); a = a.parse_args(more)
+    a = argparse.ArgumentParser(); a.add_argument("only", nargs="?", default=""); a.add_argument("--build", default="new"); a.add_argument("--times", type=int, default=1); a = a.parse_args(more)
     b = Batch(lab, a.build); b.c(LOADED, "(10 s)")
-    each(b, CHECKS, [x for x in a.only.split(",") if x])
+    for _ in range(a.times): each(b, CHECKS, [x for x in a.only.split(",") if x])
