@@ -61,6 +61,10 @@ class SwarmSky implements SwarmBot.Body {
     int elytra = 400;
     int used;
     boolean landed;
+    /**
+     * A glide goes on for a moment on the ground, until the server has seen that too
+     */
+    private int groundTicks;
     int crashes;
     float health = 20;
     /**
@@ -93,17 +97,20 @@ class SwarmSky implements SwarmBot.Body {
             this.used++;
             this.burning = 25;
         }
-        if (this.gliding) {
+        final boolean glides = this.gliding;
+        if (glides) {
             if (this.motion.y > -0.5 && this.fallen > 1) {
                 this.fallen = 1;
             }
             this.motion = SwarmAir.glide(this.motion, this.look, this.burning > 0);
         } else {
-            this.motion = new Vec3(this.motion.x * 0.91, (this.motion.y - GRAVITY) * 0.98, this.motion.z * 0.91);
+            // the ground holds back what slides on it. nobody holds it back in the air, over an edge for instance
+            final double slows = this.onGround() ? 0.6 * 0.91 : 0.91;
+            this.motion = new Vec3(this.motion.x * slows, (this.motion.y - GRAVITY) * 0.98, this.motion.z * slows);
         }
         this.burning = Math.max(0, this.burning - 1);
         // as the game does it: up or down first, then along the longer of x and z, then along the other
-        final Vec3 before = this.motion;
+        final Vec3 before = move.sneak && this.motion.y <= 0 && this.holds(this.pos) ? this.keptFromTheEdge(this.motion) : this.motion;
         final Vec3 lower = this.slide(this.pos, new Vec3(0, before.y, 0));
         this.landed = lower == null && before.y < 0 || this.pos.y + before.y <= this.floor;
         if (this.landed) {
@@ -131,13 +138,16 @@ class SwarmSky implements SwarmBot.Body {
                 x = 0;
             }
         }
-        this.motion = new Vec3(x, lower == null ? 0 : before.y, z);
-        if (this.landed) {
+        // only a wall takes speed. whoever is kept from an edge still has it, until the ground has slowed it down
+        final Vec3 stopped = new Vec3(x == before.x ? this.motion.x : 0, 0, z == before.z ? this.motion.z : 0);
+        final double lost = Math.sqrt(this.motion.x * this.motion.x + this.motion.z * this.motion.z) - Math.sqrt(stopped.x * stopped.x + stopped.z * stopped.z);
+        this.motion = new Vec3(still(stopped.x), lower == null ? 0 : before.y, still(stopped.z));
+        this.groundTicks = !glides ? 0 : this.landed ? this.groundTicks + 1 : this.groundTicks > 0 ? 2 : 0;
+        if (this.groundTicks > 1) {
             this.gliding = false;
-            this.motion = this.motion.scale(0.5);
+            this.groundTicks = 0;
         }
-        final double lost = Math.sqrt(before.x * before.x + before.z * before.z) - Math.sqrt(x * x + z * z);
-        if (lost > 0) {
+        if (glides && lost > 0) {
             this.crashes++;
             this.health -= (float) Math.max(0, lost * 10 - 3);
         }
@@ -148,6 +158,43 @@ class SwarmSky implements SwarmBot.Body {
         }
         this.pos = to;
         this.burnt |= to.y < this.lava.applyAsInt((int) Math.floor(to.x), (int) Math.floor(to.z));
+    }
+
+    /**
+     * Whoever sneaks doesn't walk or slide over an edge, only up to it
+     */
+    private Vec3 keptFromTheEdge(final Vec3 way) {
+        double x = way.x;
+        double z = way.z;
+        while (x != 0 && !this.holds(this.pos.add(x, 0, 0))) {
+            x = shorter(x);
+        }
+        while (z != 0 && !this.holds(this.pos.add(0, 0, z))) {
+            z = shorter(z);
+        }
+        while (x != 0 && z != 0 && !this.holds(this.pos.add(x, 0, z))) {
+            x = shorter(x);
+            z = shorter(z);
+        }
+        return new Vec3(x, way.y, z);
+    }
+
+    /**
+     * The game takes anything this slow for standing
+     */
+    private static double still(final double speed) {
+        return Math.abs(speed) < 0.003 ? 0 : speed;
+    }
+
+    private static double shorter(final double way) {
+        return Math.abs(way) < 0.05 ? 0 : way - Math.copySign(0.05, way);
+    }
+
+    /**
+     * Whether there is ground no deeper than a step under these feet
+     */
+    private boolean holds(final Vec3 feet) {
+        return this.inGround(feet.subtract(0, 0.6, 0), 0) || feet.y - 0.6 < this.floor;
     }
 
     /**

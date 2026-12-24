@@ -40,8 +40,10 @@ unless it says otherwise.
 `bf0ec113` is made for delay between a game and the server. Those flights had none, so they show that it does no harm, not that it helps.
 [SECOND-TEST.md](SECOND-TEST.md) says what is left, and [THIRD-TEST.md](THIRD-TEST.md) tests what goes on around the flights: landing,
 `#stop`, running out of fireworks, and coming back. All eight parts met their marks on December 24, at `f4cb850a`.
-[HILLSIDE-TEST.md](HILLSIDE-TEST.md) is for a fix after that, to landing beside cliffs and hillsides, which hasn't flown yet.
-[SLOW-TEST.md](SLOW-TEST.md) is for servers that stop for a moment, and for what else came out of a check of the whole fork.
+[HILLSIDE-TEST.md](HILLSIDE-TEST.md) is for a fix after that, to landing beside cliffs and hillsides. It met every mark, at `63e54a62`.
+[SLOW-TEST.md](SLOW-TEST.md) is for servers that stop for a moment, and for what else came out of a check of the whole fork. At `5bca6cde`
+the clock was right, but a bot slid off a ledge after it had landed, and five flights ended early.
+[LEDGE-TEST.md](LEDGE-TEST.md) is for the fixes to those two, which haven't flown yet.
 [CLIFF-TEST.md](CLIFF-TEST.md) is for the version of it before.
 
 **Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed

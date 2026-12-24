@@ -18,6 +18,9 @@ Fly [HILLSIDE-TEST.md](HILLSIDE-TEST.md) first. This build has the same landing.
 | 6 | Parts 6 and 8 of THIRD-TEST, a lake and a mountainside | 2 + 2 rounds, 16 landings | 8 of 8 beside the lake on dry ground. Nobody dies, and nobody loses more than 5 points of health |
 | 7 | The flat check of a new build | 10 flights | 8 touched, nobody dies |
 
+**What came of it,** on December 24 at `5bca6cde`: part 1 showed the fault 3 of 3 times, and it never came back with the new build. Part 6 missed
+its mark, and part 3 lost 5 of its flights. [LEDGE-TEST.md](LEDGE-TEST.md) says why, and tests those two again.
+
 **A stop.** Only the test server's own process, whose number `pgrep -fl server.jar` or the like shows:
 
 `kill -STOP PID; sleep 3; kill -CONT PID`
