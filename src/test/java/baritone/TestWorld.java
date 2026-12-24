@@ -32,6 +32,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -67,7 +69,7 @@ public final class TestWorld implements IPlayerContext {
     private static final int HEIGHT = 384;
 
     private final Minecraft minecraft;
-    private final LocalPlayer player;
+    private final Body player;
     private final ClientLevel level;
     private final LevelChunkSection[] sections = new LevelChunkSection[HEIGHT / 16];
     private BlockPos lookingAt;
@@ -94,12 +96,35 @@ public final class TestWorld implements IPlayerContext {
      */
     private static final class Body extends LocalPlayer {
 
+        private boolean levitating;
+
         private Body() {
             super(null, null, null, null, null, false, false);
         }
 
         @Override
         public boolean isShiftKeyDown() {
+            return false;
+        }
+
+        // the rest would look at more of the player than there is
+        @Override
+        public boolean isFallFlying() {
+            return false;
+        }
+
+        @Override
+        public boolean hasEffect(Holder<MobEffect> effect) {
+            return levitating && effect == MobEffects.LEVITATION;
+        }
+
+        @Override
+        public boolean isInLava() {
+            return false;
+        }
+
+        @Override
+        public boolean onClimbable() {
             return false;
         }
     }
@@ -137,6 +162,10 @@ public final class TestWorld implements IPlayerContext {
 
     public void set(int x, int y, int z, BlockState state) {
         sections[(y - MIN_Y) >> 4].setBlockState(x, y & 15, z, state, false);
+    }
+
+    public void levitate(boolean levitating) {
+        player.levitating = levitating;
     }
 
     public void standAt(double x, double y, double z) {

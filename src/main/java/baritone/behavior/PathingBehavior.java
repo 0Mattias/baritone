@@ -29,6 +29,10 @@ import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
 import baritone.api.utils.PathCalculationResult;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
+import baritone.api.utils.VecUtils;
+import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.calc.AbstractNodeCostSearch;
@@ -46,9 +50,12 @@ import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.phys.Vec3;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
 
@@ -90,6 +97,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean autoJumpOff; // by us, and lastAutoJump is what the player has
 
     private BetterBlockPos expectedSegmentStart;
+
+    private boolean floating; // from when we levitate until we're down again
+    private Vec3 lastGround; // where that began
 
     private final PlacedBlocks placedBlocks = new PlacedBlocks(ctx);
 
@@ -146,7 +156,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
         expectedSegmentStart = pathStart();
         baritone.getPathingControlManager().preTick();
-        tickPath();
+        if (pauseRequestedLastTick || !floatBack()) {
+            tickPath();
+        }
         ticksElapsedSoFar++;
         dispatchEvents();
         failedInTick = failedGoal != null;
@@ -174,6 +186,46 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (isPathing()) {
             event.setState(current.isSprinting());
         }
+    }
+
+    /**
+     * When we levitate, usually because of a shulker's bullet, the movements would walk on through the air, and we'd come
+     * down wherever that is. So let go of the path, and stay above the place we were lifted from until we're down again
+     *
+     * @return true if this tick is handled
+     */
+    private boolean floatBack() {
+        LocalPlayer player = ctx.player();
+        if (goal == null || player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
+                || player.isFallFlying() || baritone.getElytraProcess().isActive()) {
+            if (floating) {
+                floating = false;
+                baritone.getInputOverrideHandler().clearAllKeys();
+            }
+            if (player.onGround() && MovementHelper.canWalkOn(ctx, expectedSegmentStart.below())) {
+                lastGround = VecUtils.getBlockPosCenter(expectedSegmentStart);
+            }
+            return false;
+        }
+        floating |= lastGround != null && player.hasEffect(MobEffects.LEVITATION) && !player.getAbilities().flying;
+        if (!floating) {
+            return false;
+        }
+        if (current != null || inProgress != null) {
+            secretInternalSegmentCancel();
+            safeToCancel = true;
+        }
+        pausedThisTick = false;
+        unpausedLastTick = true;
+        baritone.getInputOverrideHandler().clearAllKeys();
+        // where we get to if we let go now. each tick in the air takes a bit less than a tenth of the speed
+        Vec3 end = player.position().add(player.getDeltaMovement().multiply(10, 0, 10));
+        if (Math.abs(end.x - lastGround.x) > 0.15 || Math.abs(end.z - lastGround.z) > 0.15) {
+            Rotation back = RotationUtils.calcRotationFromVec3d(end, lastGround, ctx.playerRotations());
+            baritone.getLookBehavior().updateTarget(back.withPitch(ctx.playerRotations().getPitch()), false);
+            baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+        }
+        return true;
     }
 
     private void tickPath() {
@@ -252,6 +304,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     if (inProgress != null) {
                         queuePathEvent(PathEvent.PATH_FINISHED_NEXT_STILL_CALCULATING);
                         return;
+                    }
+                    if (isInTheAir()) {
+                        return; // until we've landed, then the process asks for a path
                     }
                     // we aren't calculating
                     queuePathEvent(PathEvent.CALC_STARTED);
@@ -359,6 +414,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
             synchronized (pathCalcLock) {
                 if (inProgress != null) {
+                    return false;
+                }
+                if (isInTheAir()) {
                     return false;
                 }
                 queuePathEvent(PathEvent.CALC_STARTED);
@@ -543,6 +601,21 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
         }
         return feet;
+    }
+
+    /**
+     * Whether we're falling, or levitating, with nothing under us. A path can't start there: it would lead across the drop
+     * over blocks that nothing is there to place against
+     */
+    private boolean isInTheAir() {
+        if (floating) {
+            return true;
+        }
+        LocalPlayer player = ctx.player();
+        return !player.onGround() && !MovementHelper.canWalkOn(ctx, pathStart().below())
+                && !player.isInWater() && !player.isInLava() && !player.onClimbable()
+                && !player.isPassenger() && !player.getAbilities().flying
+                && !baritone.getElytraProcess().isActive(); // that one can take off from here
     }
 
     /**
