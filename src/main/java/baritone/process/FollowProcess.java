@@ -33,6 +33,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -47,6 +48,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     private Predicate<Entity> filter;
     private List<Entity> cache;
     private boolean into; // walk straight into the target, regardless of settings
+    private final DroppedItems drops = new DroppedItems(); // for the same case, where the targets are items
 
     public FollowProcess(Baritone baritone) {
         super(baritone);
@@ -55,8 +57,31 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         scanWorld();
+        if (into) {
+            checkItemsWeStandOn();
+            if (cache.isEmpty()) {
+                onLostControl();
+                return null; // that was the last one
+            }
+        }
         Goal goal = new GoalComposite(cache.stream().map(this::towards).toArray(Goal[]::new));
         return new PathingCommand(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+    }
+
+    /**
+     * Standing on it is where the way to an item ends. When it stays there, there's no use in waiting for it
+     */
+    private void checkItemsWeStandOn() {
+        for (Entity entity : new ArrayList<>(cache)) {
+            ItemStack stack = ((ItemEntity) entity).getItem();
+            if (drops.standsOnFull(entity.getId(), DroppedItems.whereItLies(ctx.world(), entity.position()), ctx.playerFeet(), ctx.player().getInventory(), stack)) {
+                logDirect("No room in the inventory for " + stack.getHoverName().getString() + ", waiting here until there is");
+            }
+            if (drops.givenUp(entity.getId())) {
+                logDirect("I can't pick up " + stack.getHoverName().getString() + ", leaving it there");
+                cache.remove(entity);
+            }
+        }
     }
 
     private Goal towards(Entity following) {
@@ -83,6 +108,9 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
             return false;
         }
         if (entity.equals(ctx.player())) {
+            return false;
+        }
+        if (into && drops.givenUp(entity.getId())) {
             return false;
         }
         int maxDist = Baritone.settings().followTargetMaxDistance.value;
@@ -141,6 +169,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
         baritone.getPathingControlManager().orderGiven(this);
         this.filter = e -> e instanceof ItemEntity && filter.test(((ItemEntity) e).getItem());
         this.into = true;
+        this.drops.clear();
     }
 
     @Override
