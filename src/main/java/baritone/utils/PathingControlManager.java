@@ -39,6 +39,7 @@ public class PathingControlManager implements IPathingControlManager {
     private final Baritone baritone;
     private final HashSet<IBaritoneProcess> processes; // unGh
     private final List<IBaritoneProcess> active;
+    private final Set<IBaritoneProcess> ordered = new LinkedHashSet<>(); // told to do something since the last tick, the last one at the end
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
     private IBaritoneProcess inCharge; // the last one in control that wasn't temporary. the path there is, is for that one
@@ -73,6 +74,9 @@ public class PathingControlManager implements IPathingControlManager {
         inCharge = null;
         command = null;
         active.clear();
+        synchronized (ordered) {
+            ordered.clear();
+        }
         releaseKeys();
         for (IBaritoneProcess proc : processes) {
             proc.onLostControl();
@@ -97,6 +101,17 @@ public class PathingControlManager implements IPathingControlManager {
      */
     public void startOver(IBaritoneProcess process) {
         startedOver |= process == inCharge;
+    }
+
+    /**
+     * Called by a process that was told to do something. What was told last is what counts, also when the process has been
+     * active all along and only didn't get its turn, during a pause for example. Other mods call this from other threads
+     */
+    public void orderGiven(IBaritoneProcess process) {
+        synchronized (ordered) {
+            ordered.remove(process);
+            ordered.add(process);
+        }
     }
 
     public void preTick() {
@@ -269,6 +284,14 @@ public class PathingControlManager implements IPathingControlManager {
             } else {
                 active.remove(process);
             }
+        }
+        synchronized (ordered) {
+            for (IBaritoneProcess process : ordered) {
+                if (active.remove(process)) {
+                    active.add(0, process);
+                }
+            }
+            ordered.clear();
         }
         // ties are broken by which was added to the beginning of the list first
         active.sort(Comparator.comparingDouble(IBaritoneProcess::priority).reversed());

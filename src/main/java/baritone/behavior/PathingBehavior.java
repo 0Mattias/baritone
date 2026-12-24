@@ -36,6 +36,7 @@ import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
 import baritone.process.ElytraProcess;
+import baritone.utils.BlockStateInterface;
 import baritone.utils.PathRenderer;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.pathing.Favoring;
@@ -44,6 +45,7 @@ import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
@@ -76,6 +78,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private static final int TICKS_BETWEEN_TRIES = 20;
     private int ticksWithoutChunks; // since the first of those searches, 0 if there was none. until there's a path
     private int ticksUntilNextTry;
+
+    private int ticksLanding; // since we ended creative flight to have a place to start from, 0 if we didn't
 
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
@@ -197,7 +201,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     logDebug("All done. At " + goal);
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
-                    if (goal != null && Baritone.settings().disconnectOnArrival.value) { // without a goal we were told to stop, and didn't arrive
+                    if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards()) { // without a goal we were told to stop, and didn't arrive
                         ctx.world().disconnect();
                     }
                     return;
@@ -274,6 +278,14 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
     }
 
+    /**
+     * Whether where we were going was only the next ore, block or crop, or a place to jump off. Nobody arrives there
+     */
+    private boolean goesOnAfterwards() {
+        return goalFrom != null && (goalFrom == baritone.getMineProcess() || goalFrom == baritone.getBuilderProcess()
+                || goalFrom == baritone.getFarmProcess() || goalFrom == baritone.getExploreProcess() || goalFrom == baritone.getElytraProcess());
+    }
+
     @Override
     public void onPlayerUpdate(PlayerUpdateEvent event) {
         switch (event.getState()) {
@@ -335,11 +347,61 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 if (inProgress != null) {
                     return false;
                 }
+                if (landsFirst()) {
+                    return false;
+                }
                 queuePathEvent(PathEvent.CALC_STARTED);
                 findPathInNewThread(expectedSegmentStart, true, context);
                 return true;
             }
         }
+    }
+
+    /**
+     * In creative, hovering higher up than we would let ourselves fall, there's no way to go anywhere. The first movement
+     * of a path ends the flight in any case, so do that now, and look for the path from where we land
+     */
+    private boolean landsFirst() {
+        LocalPlayer player = ctx.player();
+        if (player.onGround() || player.isInWater() || baritone.getElytraProcess().isActive()) { // that one can start in the air
+            ticksLanding = 0;
+            return false;
+        }
+        if (ticksLanding > 0 && !player.getAbilities().flying) {
+            ticksLanding++;
+            // or held up by something, like a cobweb
+            if (ticksLanding < 20 || player.getDeltaMovement().y < -0.1) {
+                return true;
+            }
+        }
+        ticksLanding = 0;
+        if (!isHighAboveGround() || !player.getAbilities().flying || !ctx.playerController().getGameType().isCreative()) {
+            return false;
+        }
+        logDebug("There's no way to walk from up here. Landing first...");
+        player.getAbilities().flying = false;
+        ticksLanding = 1;
+        return true;
+    }
+
+    /**
+     * Not over the void, lava or a chunk that isn't there. And not over water, there is a path down into that
+     */
+    private boolean isHighAboveGround() {
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        BetterBlockPos feet = ctx.playerFeet();
+        if (!bsi.worldContainsLoadedChunk(feet.x, feet.z)) {
+            return false;
+        }
+        for (int y = feet.y - 1; y >= bsi.minY; y--) {
+            if (MovementHelper.isLiquid(bsi.get0(feet.x, y, feet.z))) {
+                return false;
+            }
+            if (MovementHelper.canWalkOn(bsi, feet.x, y, feet.z)) {
+                return feet.y - 1 - y > Baritone.settings().maxFallHeightNoWater.value;
+            }
+        }
+        return false;
     }
 
     @Override

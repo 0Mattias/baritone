@@ -133,6 +133,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
     @Override
     public void farm(int range, BlockPos pos) {
+        baritone.getPathingControlManager().orderGiven(this);
         if (pos == null) {
             center = baritone.getPlayerContext().playerFeet();
         } else {

@@ -116,6 +116,10 @@ public final class InventoryBehavior extends Behavior implements Helper {
 
     private boolean requestSwapWithHotBar(int inInventory, int inHotbar) {
         lastTickRequestedMove = new int[]{inInventory, inHotbar};
+        if (ctx.player().containerMenu != ctx.player().inventoryMenu) {
+            logDebug("Inventory move requested but delaying until the chest or whatever is open is closed");
+            return false; // the game ignores clicks in any other menu than the open one
+        }
         if (ticksSinceLastInventoryMove < Baritone.settings().ticksBetweenInventoryMoves.value) {
             logDebug("Inventory move requested but delaying " + ticksSinceLastInventoryMove + " " + Baritone.settings().ticksBetweenInventoryMoves.value);
             return false;

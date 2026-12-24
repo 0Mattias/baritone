@@ -93,10 +93,15 @@ public class InventoryBehaviorTest {
 
     // asks for the rockets in the inventory to be put on the hotbar
     private boolean rocketsMoved(boolean gliding) {
+        return rocketsMoved(gliding, false);
+    }
+
+    private boolean rocketsMoved(boolean gliding, boolean chestOpen) {
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
         player.gliding = gliding;
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
         TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        player.containerMenu = chestOpen ? TestBaritone.allocate(InventoryMenu.class) : player.inventoryMenu;
         player.getInventory().setItem(20, new ItemStack(Items.FIREWORK_ROCKET, 64));
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             if (method.getName().equals("windowClick")) {
@@ -160,6 +165,13 @@ public class InventoryBehaviorTest {
     public void glidingDoesNotWaitToStandStill() {
         assertTrue("waiting to stand still in the air", rocketsMoved(true));
         assertEquals(Arrays.asList(20), moved);
+    }
+
+    @Test
+    public void nothingIsMovedWhileAChestIsOpen() {
+        // the game ignores that, and nobody may think that they are on the hotbar now
+        assertFalse(rocketsMoved(true, true));
+        assertEquals(Collections.emptyList(), moved);
     }
 
     @Test

@@ -57,6 +57,7 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
 
     @Override
     public void getToBlock(BlockOptionalMeta block) {
+        baritone.getPathingControlManager().orderGiven(this);
         if (!String.valueOf(gettingTo).equals(String.valueOf(block))) {
             baritone.getPathingControlManager().startOver(this);
         }
