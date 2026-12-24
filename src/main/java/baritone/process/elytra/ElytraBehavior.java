@@ -161,6 +161,9 @@ public final class ElytraBehavior implements Helper {
         // which it floods for 300ms before giving up), so asking again every tick is just chat spam and a busy core
         private volatile BetterBlockPos failedSegmentStart;
         private volatile long retryFailedSegmentAt;
+        // set when there is no path at all because the search for the first one failed, see retryFirstPath
+        private volatile boolean firstPathFailed;
+        private volatile long retryFirstPathAt;
 
         private int maxPlayerNear;
         private int ticksNearUnchanged;
@@ -212,6 +215,8 @@ public final class ElytraBehavior implements Helper {
 
         public CompletableFuture<Void> pathToDestination(final BlockPos from) {
             final long start = System.nanoTime();
+            final boolean again = this.firstPathFailed;
+            this.firstPathFailed = false;
             return this.path0(from, destinationFixed(), UnaryOperator.identity())
                     .thenRun(() -> {
                         final double distance = this.path.get(0).distanceTo(this.path.get(this.path.size() - 1));
@@ -226,12 +231,28 @@ public final class ElytraBehavior implements Helper {
                         if (ex != null) {
                             final Throwable cause = ex.getCause();
                             if (cause instanceof PathCalculationException) {
-                                logDirect("Failed to compute path to destination");
+                                this.retryFirstPathAt = System.nanoTime() + SEGMENT_RETRY_DELAY_NANOS;
+                                this.firstPathFailed = true;
+                                if (again) {
+                                    logVerbose("Failed to compute path to destination again");
+                                } else {
+                                    logDirect("Failed to compute path to destination");
+                                }
                             } else {
                                 logUnhandledException(cause);
                             }
                         }
                     });
+        }
+
+        /**
+         * With no path, nothing else here would ever ask for one, and the player would open the elytra and glide into
+         * the ground. The first search can fail in a narrow place that they have flown or walked out of since.
+         */
+        private void retryFirstPath() {
+            if (this.firstPathFailed && ctx.player().isFallFlying() && System.nanoTime() - this.retryFirstPathAt >= 0) {
+                this.pathToDestination();
+            }
         }
 
         public CompletableFuture<Void> pathRecalcSegment(final OptionalInt upToIncl) {
@@ -375,8 +396,14 @@ public final class ElytraBehavior implements Helper {
             }
             final BetterBlockPos rangeStart = path.get(rangeStartIncl);
             if (!ElytraBehavior.this.passable(ElytraBehavior.this.npfContext.getBoi(), rangeStart.x, rangeStart.y, rangeStart.z, false)) {
-                // we're in a wall
-                return; // previous iterations of this function SHOULD have fixed this by now :rage_cat:
+                // the terrain here came after the path did, as it does for the ground under a player who types #elytra,
+                // or for a chunk that loads late. every check below starts from this node, so this has to be mended first.
+                // on the way to a jump it can wait: the path starts in mid-air, and a new one would start from here
+                if (process.state != ElytraProcess.State.GET_TO_JUMP && (ctx.player().isFallFlying() || System.nanoTime() - this.saidRecomputeFailedAt > SEGMENT_RETRY_DELAY_NANOS)) {
+                    this.pathRecalcSegment(this.rejoinMainPathAt(rangeEndExcl))
+                            .thenRun(() -> logVerbose("Recalculated segment since the nearest path point was in a block"));
+                }
+                return;
             }
 
             if (ElytraBehavior.this.process.state != ElytraProcess.State.LANDING && this.ticksNearUnchanged > 100) {
@@ -397,15 +424,7 @@ public final class ElytraBehavior implements Helper {
                     canSeeAny = true;
                 }
                 if (!ElytraBehavior.this.clearView(this.path.getVec(i), this.path.getVec(i + 1), false)) {
-                    // obstacle. where do we return to pathing?
-                    // if the end of render distance is closer to goal, then that's fine, otherwise we'd be "digging our hole deeper" and making an already bad backtrack worse
-                    OptionalInt rejoinMainPathAt;
-                    var dest = destinationFixed();
-                    if (this.path.get(rangeEndExcl - 1).distanceSq(dest) < ctx.playerFeet().distanceSq(dest)) {
-                        rejoinMainPathAt = OptionalInt.of(rangeEndExcl - 1); // rejoin after current render distance
-                    } else {
-                        rejoinMainPathAt = OptionalInt.empty(); // large backtrack detected. ignore render distance, rejoin later on
-                    }
+                    final OptionalInt rejoinMainPathAt = this.rejoinMainPathAt(rangeEndExcl); // obstacle. where do we return to pathing?
 
                     final BetterBlockPos blockage = this.path.get(i);
                     final double distance = ctx.playerFeet().distanceTo(this.path.get(rejoinMainPathAt.orElse(path.size() - 1)));
@@ -427,6 +446,15 @@ public final class ElytraBehavior implements Helper {
             if (!canSeeAny && rangeStartIncl < rangeEndExcl - 2 && process.state != ElytraProcess.State.GET_TO_JUMP) {
                 this.pathRecalcSegment(OptionalInt.of(rangeEndExcl - 1)).thenRun(() -> logVerbose("Recalculated segment since no path points were visible"));
             }
+        }
+
+        // if the end of render distance is closer to goal, then that's fine, otherwise we'd be "digging our hole deeper" and making an already bad backtrack worse
+        private OptionalInt rejoinMainPathAt(final int rangeEndExcl) {
+            final BetterBlockPos dest = destinationFixed();
+            if (this.path.get(rangeEndExcl - 1).distanceSq(dest) < ctx.playerFeet().distanceSq(dest)) {
+                return OptionalInt.of(rangeEndExcl - 1); // rejoin after current render distance
+            }
+            return OptionalInt.empty(); // large backtrack detected. ignore render distance, rejoin later on
         }
 
         private void attemptNextSegment() {
@@ -508,12 +536,13 @@ public final class ElytraBehavior implements Helper {
             }
             IRenderer.endLines(bufferBuilder, settings.renderPathIgnoreDepth.value);
         }
-        if (this.simulationLine != null && Baritone.settings().elytraRenderSimulation.value) {
+        final List<Vec3> simulationLine = this.simulationLine; // the solver's thread puts another one there at any time
+        if (simulationLine != null && Baritone.settings().elytraRenderSimulation.value) {
             BufferBuilder bufferBuilder = IRenderer.startLines(new Color(0x36CCDC), settings.pathRenderLineWidthPixels.value, settings.renderPathIgnoreDepth.value);
             final Vec3 offset = ctx.player().getPosition(event.getPartialTicks());
-            for (int i = 0; i < this.simulationLine.size() - 1; i++) {
-                final Vec3 src = this.simulationLine.get(i).add(offset);
-                final Vec3 dst = this.simulationLine.get(i + 1).add(offset);
+            for (int i = 0; i < simulationLine.size() - 1; i++) {
+                final Vec3 src = simulationLine.get(i).add(offset);
+                final Vec3 dst = simulationLine.get(i + 1).add(offset);
                 IRenderer.emitLine(bufferBuilder, event.getModelViewStack(), src, dst);
             }
             IRenderer.endLines(bufferBuilder, settings.renderPathIgnoreDepth.value);
@@ -631,6 +660,7 @@ public final class ElytraBehavior implements Helper {
 
         final List<BetterBlockPos> path = this.pathManager.getPath();
         if (path.isEmpty()) {
+            this.pathManager.retryFirstPath();
             return;
         } else if (this.destination == null) { // null check why????
             this.pathManager.clear();
@@ -658,6 +688,11 @@ public final class ElytraBehavior implements Helper {
             return;
         }
         trySwapElytra();
+
+        if (this.bsi == null) {
+            // onTick0 makes one, but the path can have come after it: the one to a landing spot is there from its first tick
+            this.bsi = new BlockStateInterface(ctx, true);
+        }
 
         if (ctx.player().horizontalCollision) {
             logVerbose("hbonk");

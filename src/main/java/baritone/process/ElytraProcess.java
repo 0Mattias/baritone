@@ -347,14 +347,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                             (fall.getSrc().y + fall.getDest().y) / 2,
                             (fall.getSrc().z + fall.getDest().z) / 2
                     );
-                    behavior.pathManager.pathToDestination(from).whenComplete((result, ex) -> {
-                        if (ex == null) {
-                            this.state = State.GET_TO_JUMP;
-                            return;
-                        }
-                        onLostControl();
-                    });
-                    this.state = State.PAUSE;
+                    this.waitForTakeoffPath(from);
                 } else {
                     onLostControl();
                     logDirect(AUTO_JUMP_FAILURE_MSG);
@@ -574,6 +567,26 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSpot = null;
         this.landingSearchState = null;
         this.state = State.FLYING;
+    }
+
+    /**
+     * Looks for the path to fly from the middle of the fall we're about to walk into, and goes there once it's found
+     */
+    void waitForTakeoffPath(final BetterBlockPos from) {
+        final ElytraBehavior asking = this.behavior;
+        // before asking, since a path above the build limit is there at once
+        this.state = State.PAUSE;
+        // a search that fails completes on the pathfinder's thread, and all of this is the game's
+        asking.pathManager.pathToDestination(from).whenCompleteAsync((result, ex) -> {
+            if (this.behavior != asking) {
+                return; // stopped, or sent somewhere else since. that flight asks for its own path
+            }
+            if (ex == null) {
+                this.state = State.GET_TO_JUMP;
+            } else {
+                onLostControl();
+            }
+        }, ctx.minecraft()::execute);
     }
 
     private void destroyBehaviorAsync() {

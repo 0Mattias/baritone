@@ -345,6 +345,8 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                 int caveAirId = -1;
                 int redMushroomId = -1;
                 int brownMushroomId = -1;
+                // the game goes on placing blocks while this reads them, and one of a kind that is new to the section gets
+                // a number past the end of this. it comes as a block update right after
                 boolean[] fluid = null;
                 for (int i = 0; i < palette.getSize(); i++) {
                     BlockState bs = palette.valueFor(i);
@@ -364,7 +366,8 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                     if (fluid != null && y0 > 0 && array != null) {
                         // nothing in this section has air under it except its bottom layer
                         for (int idx = 0; idx < 256; idx++) {
-                            if (fluid[array.get(idx)]) {
+                            final int value = array.get(idx);
+                            if (value < fluid.length && fluid[value]) {
                                 fillBelowFluid(packed, idx & 15, y0 << 4, idx >> 4);
                             }
                         }
@@ -390,7 +393,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                         if (!(value == airId | value == caveAirId) & value != redMushroomId & value != brownMushroomId) {
                             packed.setBlock(x, y, z, true);
                             // the sections go bottom up, so everything under this block is already written
-                            if (fluid != null && fluid[value]) {
+                            if (fluid != null && value < fluid.length && fluid[value]) {
                                 fillBelowFluid(packed, x, y, z);
                             }
                         }

@@ -406,7 +406,7 @@ final class PathFinder {
                 return new Result(bestPathSoFar(s.bestSoFar, startCenter, goalCenter), false);
             }
             if (!airIfFake && doneFull.add(NetherPathfinder.key(cx, cz))) {
-                generateMissingNeighbours(ctx, cx, cz);
+                timeDoingIO += generateMissingNeighbours(ctx, cx, cz);
             }
 
             for (Direction face : ALL_FACES) {
@@ -439,12 +439,20 @@ final class PathFinder {
      * four to its threads whether they existed or not, and its threads were idle workers of its own;
      * a task on the common pool costs more than the probe, and a search over terrain that is all
      * there, which is what a flight over loaded chunks runs, would pay it for every chunk it enters.
+     * <p>
+     * Baritone's file of the region goes first: it knows what the seed doesn't, and wouldn't replace a chunk that is
+     * already there. Returns the milliseconds spent on files.
      */
-    private static void generateMissingNeighbours(NetherPathfinder ctx, int cx, int cz) {
+    private static long generateMissingNeighbours(NetherPathfinder ctx, int cx, int cz) {
+        long timeDoingIO = 0;
         List<ForkJoinTask<?>> missing = null;
         for (int i = 0; i < NEIGHBOUR_OFFSETS.length; i += 2) {
             final int nx = cx + NEIGHBOUR_OFFSETS[i];
             final int nz = cz + NEIGHBOUR_OFFSETS[i + 1];
+            if (ctx.hasChunk(nx, nz)) {
+                continue;
+            }
+            timeDoingIO += ctx.tryLoadRegion(nx, nz);
             if (ctx.hasChunk(nx, nz)) {
                 continue;
             }
@@ -456,6 +464,7 @@ final class PathFinder {
         if (missing != null) {
             ForkJoinTask.invokeAll(missing); // runs the first here and forks the rest to the pool
         }
+        return timeDoingIO;
     }
 
     /** Segment after segment until the goal, generating terrain. What the native main.cpp ran. */
@@ -510,6 +519,9 @@ final class PathFinder {
             final NodePos node = queue.poll();
             final int nx = node.minX(), ny = node.minY(), nz = node.minZ();
             if (isInBounds(ctx.maxHeight, ny)) {
+                if (!airIfFake && !ctx.hasChunk(nx >> 4, nz >> 4)) {
+                    ctx.tryLoadRegion(nx >> 4, nz >> 4); // as in generateMissingNeighbours
+                }
                 final Chunk chunk = airIfFake
                         ? ctx.getChunkOrAir((nx >> 4), (nz >> 4)).chunk
                         : ctx.getOrGenChunk((nx >> 4), (nz >> 4));
