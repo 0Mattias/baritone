@@ -225,6 +225,9 @@ public class PathExecutor implements IPathExecutor, Helper {
             clearKeys();
             return true;
         }
+        if (movement instanceof MovementDescend && mustLandOnDest(path.movements(), pathPosition)) {
+            ((MovementDescend) movement).forceSafeMode();
+        }
         MovementStatus movementStatus = movement.update();
         if (movementStatus == UNREACHABLE || movementStatus == FAILED) {
             logDebug("Movement returns status " + movementStatus);
@@ -431,6 +434,9 @@ public class PathExecutor implements IPathExecutor, Helper {
                 }
                 if (canSprintFromDescendInto(ctx, current, next)) {
 
+                    if (next instanceof MovementDescend && mustLandOnDest(path.movements(), pathPosition + 1)) {
+                        return false;
+                    }
                     if (next instanceof MovementDescend && pathPosition < path.length() - 3) {
                         IMovement next_next = path.movements().get(pathPosition + 2);
                         if (next_next instanceof MovementDescend && !canSprintFromDescendInto(ctx, next, next_next)) {
@@ -709,6 +715,24 @@ public class PathExecutor implements IPathExecutor, Helper {
             return true;
         }
         return next instanceof MovementDiagonal && Baritone.settings().allowOvershootDiagonalDescend.value;
+    }
+
+    /**
+     * We walk off a step fast enough to land past the middle of its dest, or in the block after it. We can't do that if
+     * there's an edge, and the path ends or turns before it
+     */
+    static boolean mustLandOnDest(List<IMovement> movements, int position) {
+        MovementDescend current = (MovementDescend) movements.get(position);
+        if (!current.edgeAfterDest()) {
+            return false;
+        }
+        if (position + 1 >= movements.size()) {
+            return true;
+        }
+        IMovement next = movements.get(position + 1);
+        return next instanceof MovementTraverse // it has yet to place that floor
+                || Integer.signum(next.getDirection().getX()) != current.getDirection().getX()
+                || Integer.signum(next.getDirection().getZ()) != current.getDirection().getZ();
     }
 
     private void onChangeInPathPosition() {
