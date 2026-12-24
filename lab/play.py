@@ -46,11 +46,11 @@ if rate != 20: print(rcon(f"tick rate {rate}"), flush=True)
 think = start([str(brain), "live", "4747", "1000", str(out)], out / "brain.out")
 # a small machine for each: the tap writes down what goes through, to look at it again later
 tap = start(f"exec {brain} tap 25566 127.0.0.1:25565 | zstd -q -3 -T1 -f -o {out}/tap.zst", out / "tap.log", shell=True)
-port(4747, 10)
+time.sleep(1)
 def play():
     env = dict(os.environ, LAB_ARGS="--quickPlayMultiplayer 127.0.0.1:25566")
     return start(["xvfb-run", "-a", "-s", "-screen 0 854x480x24", "python3", str(here / "launch.py"), "run", str(mc), str(game), str(jar)], out / "game.log", env=env)
-client = play(); starts, away, next_look, next_push = 1, 0, time.time() + 60, time.time() + 240
+client = play(); starts, away, next_look, next_push = 1, 0, time.time() + 60, time.time() + 150
 def push():
     if not os.environ.get("LAB_PUSH"): return
     subprocess.run(["bash", str(here / "push.sh"), str(out), os.environ["LAB_PUSH"]])
@@ -68,7 +68,7 @@ while time.time() < end and think.poll() is None and srv.poll() is None:
         away = 0 if on else away + 1
         if away >= 3:
             print("the bot isn't on the server, start the game again", flush=True); os.killpg(client.pid, signal.SIGKILL); client = play(); starts += 1; away = 0
-    if time.time() > next_push: next_push += 420; push()
+    if time.time() > next_push: next_push += 300; push()
 print("over:", "the brain ended" if think.poll() is not None else "the server ended" if srv.poll() is not None else "the time is up", flush=True)
 try: rcon("save-all flush"); print(rcon("data get entity Bot Inventory")[:3000]); rcon("stop"); srv.wait(60)
 except Exception as e: print(e)

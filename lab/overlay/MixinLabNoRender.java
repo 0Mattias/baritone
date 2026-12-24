@@ -1,5 +1,6 @@
 package baritone.launch.mixins;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,7 +13,8 @@ public class MixinLabNoRender {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void labSkip(CallbackInfo ci) {
-        if (!Boolean.getBoolean("lab.draw")) {
+        // the picture that shows while it loads also starts what comes after it
+        if (Minecraft.getInstance().level != null && !Boolean.getBoolean("lab.draw")) {
             ci.cancel();
         }
     }
