@@ -154,10 +154,3 @@ javadoc {
     source = sourceSets.api.allJava
     classpath += sourceSets.api.compileClasspath
 }
-
-// for a moment, to see what fails
-test {
-    testLogging {
-        exceptionFormat = 'full'
-    }
-}

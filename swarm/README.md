@@ -35,6 +35,13 @@ The code is `SwarmTrip` and `SwarmPlace`, and `SwarmProcess` hands the controls 
 for `fly`, `meet` and `glide` is the same as before, tick for tick: 280,000 simulated ticks came out identical. **None of this has been in the
 real game yet.** [FOURTH-TEST.md](FOURTH-TEST.md) is the test for that.
 
+## From an empty bag
+
+A controller can also order what one needs to get anywhere from nothing: craft, smelt, wear, eat, sleep, hit a mob, use a thing on a block,
+throw an eye, step into a portal, come back after dying, and look at what is around. The section "Skills" in [LINK.md](LINK.md) has all of
+them. A bot does one of them, says how it went, and waits: it knows no recipe and no next step. Without an order none of it does anything.
+[SIXTH-TEST.md](SIXTH-TEST.md) is the test, and `skills.py` plays most of it. **None of this has been in the real game yet.**
+
 ## What the real game says
 
 December 22 and 23, 2026, on one Mac: Minecraft 1.21.4, view distance 20, three bots and one runner. The world is flat and empty
