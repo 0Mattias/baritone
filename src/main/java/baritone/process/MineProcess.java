@@ -650,6 +650,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
 
     @Override
     public void mine(int quantity, BlockOptionalMetaLookup filter) {
+        if (filter != null && !filter.toString().equals(String.valueOf(this.filter))) {
+            baritone.getPathingControlManager().startOver(this);
+        }
         this.filter = filter;
         if (this.filterFilter() == null) {
             this.filter = null;

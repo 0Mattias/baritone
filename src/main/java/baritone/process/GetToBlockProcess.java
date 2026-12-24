@@ -54,6 +54,9 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
 
     @Override
     public void getToBlock(BlockOptionalMeta block) {
+        if (!String.valueOf(gettingTo).equals(String.valueOf(block))) {
+            baritone.getPathingControlManager().startOver(this);
+        }
         onLostControl();
         gettingTo = block;
         start = ctx.playerFeet();

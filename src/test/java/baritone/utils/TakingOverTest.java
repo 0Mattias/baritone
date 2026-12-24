@@ -29,21 +29,31 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.BlockOptionalMeta;
+import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.path.PathExecutor;
+import baritone.process.GetToBlockProcess;
+import baritone.process.MineProcess;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Giving Baritone something else to do: it has to do that, at once, and not go on with what it was told before.
@@ -225,5 +235,54 @@ public class TakingOverTest {
         manager.preTick();
         inControl(next);
         assertNull("walks on where the last process wanted to go", pathing.getCurrent());
+    }
+
+    private void lookFor(Runnable command) {
+        try {
+            command.run();
+        } catch (Looking expected) {}
+    }
+
+    private GetToBlockProcess goingTo(Block block) {
+        GetToBlockProcess process = baritone.getGetToBlockProcess();
+        lookFor(() -> process.getToBlock(new BlockOptionalMeta(block)));
+        TestBaritone.set(GetToBlockProcess.class, process, "knownLocations", new ArrayList<>(Collections.singletonList(new BlockPos(20, 64, 0))));
+        manager.preTick();
+        inControl(process);
+        return process;
+    }
+
+    @Test
+    public void goingToAnotherBlockTurnsAround() {
+        goingTo(Blocks.CRAFTING_TABLE);
+        PathExecutor path = pathTo(new GoalXZ(1000, 0));
+        goingTo(Blocks.CRAFTING_TABLE);
+        assertSame("it's the same block, so there's no need to", path, pathing.getCurrent());
+        goingTo(Blocks.FURNACE);
+        assertNull("walks on to the last block", pathing.getCurrent());
+    }
+
+    @Test
+    public void theLastBlockBeingOutOfReachSaysNothingAboutThisOne() {
+        goingTo(Blocks.CRAFTING_TABLE);
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedLastTick", true);
+        GetToBlockProcess process = goingTo(Blocks.FURNACE);
+        assertTrue(((Collection<?>) TestBaritone.get(GetToBlockProcess.class, process, "blacklist")).isEmpty());
+    }
+
+    @Test
+    public void miningSomethingElseTurnsAround() {
+        MineProcess process = baritone.getMineProcess();
+        lookFor(() -> process.mine(0, new BlockOptionalMetaLookup(Blocks.IRON_ORE)));
+        manager.preTick();
+        inControl(process);
+        PathExecutor path = pathTo(new GoalXZ(1000, 0));
+        lookFor(() -> process.mine(0, new BlockOptionalMetaLookup(Blocks.IRON_ORE)));
+        manager.preTick();
+        assertSame("it's the same ore, so there's no need to", path, pathing.getCurrent());
+        lookFor(() -> process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE)));
+        manager.preTick();
+        inControl(process);
+        assertNull("walks on to the last ore", pathing.getCurrent());
     }
 }
