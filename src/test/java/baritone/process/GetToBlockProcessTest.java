@@ -117,10 +117,9 @@ public class GetToBlockProcessTest {
     }
 
     private static GetToBlockProcess knowsOf(List<BlockPos> known) {
-        TestSettings.get();
-        GetToBlockProcess process = new GetToBlockProcess(TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
-            throw new UnsupportedOperationException(method.getName());
-        })));
+        TestWorld world = new TestWorld();
+        world.standAt(5.5, 64, 5.5);
+        GetToBlockProcess process = new GetToBlockProcess(TestBaritone.with(world));
         TestBaritone.set(GetToBlockProcess.class, process, "gettingTo", new BlockOptionalMeta(Blocks.CRAFTING_TABLE));
         TestBaritone.set(GetToBlockProcess.class, process, "knownLocations", known);
         TestBaritone.set(GetToBlockProcess.class, process, "blacklist", new ArrayList<BlockPos>());

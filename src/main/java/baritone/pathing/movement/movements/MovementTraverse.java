@@ -281,6 +281,9 @@ public class MovementTraverse extends Movement {
             if (feet.getY() != dest.getY() && ladder && MovementHelper.isClimbable(destDown.getBlock())) {
                 state.setInput(Input.JUMP, true);
             }
+            if (MovementHelper.mustJumpOnto(ctx, dest)) {
+                state.setInput(Input.JUMP, true);
+            }
             MovementHelper.moveTowards(ctx, state, positionsToBreak[0]);
             return state;
         } else {

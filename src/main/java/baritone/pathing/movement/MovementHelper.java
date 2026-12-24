@@ -55,6 +55,7 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.*;
 import java.util.stream.Stream;
@@ -726,6 +727,22 @@ public interface MovementHelper extends ActionCosts, Helper {
     static boolean isBottomSlab(BlockState state) {
         return state.getBlock() instanceof SlabBlock
                 && state.getValue(SlabBlock.TYPE) == SlabType.BOTTOM;
+    }
+
+    /**
+     * Whether there's a bit too much to step up onto between us and what lies there, like from a slab onto two layers of
+     * snow or a repeater. We're at the same block all the while, so no movement thinks of a jump
+     */
+    static boolean mustJumpOnto(IPlayerContext ctx, BlockPos pos) {
+        if (!ctx.player().onGround() || Baritone.settings().assumeStep.value) {
+            return false;
+        }
+        Vec3 at = ctx.player().position();
+        if (Math.max(Math.abs(pos.getX() + 0.5D - at.x), Math.abs(pos.getZ() + 0.5D - at.z)) > 1.2D) {
+            return false; // we'd be down again before we're there
+        }
+        VoxelShape shape = ctx.world().getBlockState(pos).getCollisionShape(ctx.world(), pos);
+        return !shape.isEmpty() && pos.getY() + shape.max(Direction.Axis.Y) - at.y > 0.6D;
     }
 
     /**

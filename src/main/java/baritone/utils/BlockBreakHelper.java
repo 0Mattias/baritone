@@ -20,6 +20,7 @@ package baritone.utils;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.IPlayerContext;
 import baritone.utils.accessor.IPlayerControllerMP;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -36,6 +37,12 @@ public final class BlockBreakHelper {
     private boolean wasHitting;
     private int breakDelayTimer = 0;
 
+    private static final int TICKS_TO_TURN = 10; // to the next block
+    private BlockPos digging; // what we've been at without a break
+    private int ticksDigging;
+    private double dug; // how much of it, 1 is all
+    private int ticksSinceBroken = TICKS_TO_TURN;
+
     BlockBreakHelper(IPlayerContext ctx) {
         this.ctx = ctx;
     }
@@ -48,9 +55,31 @@ public final class BlockBreakHelper {
             ctx.playerController().resetBlockRemoving();
             wasHitting = false;
         }
+        digging = null;
+        ticksSinceBroken = TICKS_TO_TURN;
+    }
+
+    /**
+     * Whether what we break is on its way, however slowly. Not when it should have been broken long ago, or when we turn
+     * from one block to another and never get through any
+     */
+    public boolean isGettingThrough() {
+        return ticksSinceBroken < TICKS_TO_TURN || digging != null && ticksDigging >= 5 && dug < 1.5;
+    }
+
+    private void dig(BlockPos pos) {
+        if (!pos.equals(digging)) {
+            digging = pos;
+            ticksDigging = 0;
+            dug = 0;
+        }
+        ticksDigging++;
+        double perTick = ctx.world().getBlockState(pos).getDestroyProgress(ctx.player(), ctx.world(), pos);
+        dug += perTick > 0 ? perTick : 2; // that one never breaks
     }
 
     public void tick(boolean isLeftClick) {
+        ticksSinceBroken = Math.min(ticksSinceBroken + 1, TICKS_TO_TURN);
         if (breakDelayTimer > 0) {
             breakDelayTimer--;
             return;
@@ -59,6 +88,7 @@ public final class BlockBreakHelper {
         boolean isBlockTrace = trace != null && trace.getType() == HitResult.Type.BLOCK;
 
         if (isLeftClick && isBlockTrace) {
+            dig(((BlockHitResult) trace).getBlockPos());
             ctx.playerController().setHittingBlock(wasHitting);
             if (ctx.playerController().hasBrokenBlock()) {
                 ctx.playerController().syncHeldItem();
@@ -77,12 +107,17 @@ public final class BlockBreakHelper {
             }
             // if true, we're breaking a block. if false, we broke the block this tick
             wasHitting = !ctx.playerController().hasBrokenBlock();
+            if (!wasHitting) {
+                digging = null;
+                ticksSinceBroken = 0;
+            }
             // this value will be reset by the MC client handling mouse keys
             // since we're not spoofing the click keybind to the client, the client will stop the break if isDestroyingBlock is true
             // we store and restore this value on the next tick to determine if we're breaking a block
             ctx.playerController().setHittingBlock(false);
         } else {
             wasHitting = false;
+            digging = null;
         }
     }
 }

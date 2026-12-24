@@ -74,6 +74,8 @@ public class PathExecutor implements IPathExecutor, Helper {
     private int ticksSinceProgress;
     private int timesPutBack;
     private int setbacksAtProgress = -1;
+    private static final int SLOWEST_DIGGING = 8; // times what we thought
+    private IMovement gaveUpOn;
     private boolean putBackForGood;
 
     private boolean recalcBP = true;
@@ -269,18 +271,35 @@ public class PathExecutor implements IPathExecutor, Helper {
             }
             ticksOnCurrent++;
             ticksSinceProgress++;
-            if (ticksOnCurrent > currentMovementOriginalCostEstimate + Baritone.settings().movementTimeoutTicks.value) {
+            if (ticksOnCurrent > currentMovementOriginalCostEstimate + Baritone.settings().movementTimeoutTicks.value && !isDiggingSlowly()) {
                 // only cancel if the total time has exceeded the initial estimate
                 // as you break the blocks required, the remaining cost goes down, to the point where
                 // ticksOnCurrent is greater than recalculateCost + 100
                 // this is why we cache cost at the beginning, and don't recalculate for this comparison every tick
                 logDebug("This movement has taken too long (" + ticksOnCurrent + " ticks, expected " + currentMovementOriginalCostEstimate + "). Cancelling.");
+                gaveUpOn = movement;
                 isPutBackForGood(); // with a quick server we are back before we could notice
                 cancel();
                 return true;
             }
         }
         return canCancel && flight == null; // movement is in progress, but if it reports cancellable, PathingBehavior is good to cut onto the next path
+    }
+
+    /**
+     * Everything takes five times as long to break while we float, and as long again with the eyes under water. The cost
+     * knows nothing of that, and starting over never gets us through
+     */
+    private boolean isDiggingSlowly() {
+        return ticksOnCurrent <= SLOWEST_DIGGING * currentMovementOriginalCostEstimate + Baritone.settings().movementTimeoutTicks.value
+                && behavior.baritone.getInputOverrideHandler().getBlockBreakHelper().isGettingThrough();
+    }
+
+    /**
+     * The step that took too long, or null when that's not why this ended
+     */
+    public IMovement gaveUpOn() {
+        return gaveUpOn;
     }
 
     private boolean isPutBackForGood() {

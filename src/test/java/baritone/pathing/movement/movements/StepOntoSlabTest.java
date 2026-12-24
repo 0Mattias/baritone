@@ -23,8 +23,11 @@ import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -46,6 +49,39 @@ public class StepOntoSlabTest {
         assertEquals(floor.toString(), MovementStatus.RUNNING, state.getStatus());
         assertEquals(floor.toString(), true, state.getInputStates().get(Input.MOVE_FORWARD));
         return state.getInputStates().getOrDefault(Input.JUMP, false);
+    }
+
+    /**
+     * Whether we jump on the way from this floor to what lies on the next block, at the same height for the movement
+     */
+    private static boolean jumpsOnto(BlockState floor, double height, BlockState there, double x) {
+        TestWorld world = new TestWorld();
+        world.set(5, 60, 5, floor);
+        world.set(6, 60, 5, Blocks.STONE.defaultBlockState());
+        world.set(6, 61, 5, there);
+        world.standAt(x, 60 + height, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        BetterBlockPos src = new BetterBlockPos(5, 61, 5);
+        MovementState state = new MovementTraverse(TestBaritone.with(world), src, src.east())
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        assertEquals(true, state.getInputStates().get(Input.MOVE_FORWARD));
+        return state.getInputStates().getOrDefault(Input.JUMP, false);
+    }
+
+    @Test
+    public void jumpsOntoWhatLiesHigherThanAStep() {
+        BlockState slab = Blocks.OAK_SLAB.defaultBlockState();
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState snow = Blocks.SNOW.defaultBlockState();
+        BlockState twoLayers = snow.setValue(SnowLayerBlock.LAYERS, 2);
+        assertEquals("two layers", true, jumpsOnto(slab, 0.5, twoLayers, 5.7));
+        assertEquals("a repeater", true, jumpsOnto(slab, 0.5, Blocks.REPEATER.defaultBlockState(), 5.7));
+        assertEquals("one layer", false, jumpsOnto(slab, 0.5, snow, 5.7));
+        assertEquals("a carpet", false, jumpsOnto(slab, 0.5, Blocks.RED_CARPET.defaultBlockState(), 5.7));
+        assertEquals("nothing there", false, jumpsOnto(slab, 0.5, Blocks.AIR.defaultBlockState(), 5.7));
+        assertEquals("from a full block", false, jumpsOnto(stone, 1, twoLayers, 5.7));
+        assertEquals("not there yet", false, jumpsOnto(slab, 0.5, twoLayers, 5.2));
     }
 
     @Test
