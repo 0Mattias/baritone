@@ -135,11 +135,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     // how long the player has been in the water, up to AFLOAT_TICKS, when that was said in chat
     private int ticksInWater;
+    private boolean noJumpFromWater; // there's no way to one from in here, so stay up instead of looking for it again
 
     @Override
     public void onLostControl() {
         this.safetyLandingAnnounced = false;
         this.ticksInWater = 0;
+        this.noJumpFromWater = false;
         onLostControl(true);
     }
 
@@ -230,9 +232,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.watchForWallHitWithNowhereToGo();
 
         if (calcFailed) {
-            onLostControl();
-            logDirect(AUTO_JUMP_FAILURE_MSG);
-            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            return noSpotToJumpOff();
         }
 
         boolean safetyLanding = false;
@@ -334,7 +334,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
-            this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value
+            if (ctx.player().onGround() && !ctx.player().isInWater()) {
+                this.noJumpFromWater = false;
+            }
+            this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater
                     ? State.LOCATE_JUMP
                     : State.START_FLYING;
         }
@@ -365,9 +368,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     );
                     this.waitForTakeoffPath(from);
                 } else {
-                    onLostControl();
-                    logDirect(AUTO_JUMP_FAILURE_MSG);
-                    return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                    return noSpotToJumpOff();
                 }
             }
             return new PathingCommandContext(this.goal, PathingCommandType.SET_GOAL_AND_PAUSE, new WalkOffCalculationContext(baritone));
@@ -414,6 +415,21 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
+     * That's the end of it, unless we stand at the bottom of the water. Nobody else would press a key there and we'd drown
+     */
+    private PathingCommand noSpotToJumpOff() {
+        logDirect(AUTO_JUMP_FAILURE_MSG);
+        if (ctx.player().isInWater()) {
+            this.goal = null;
+            this.state = State.START_FLYING;
+            this.noJumpFromWater = true;
+        } else {
+            onLostControl();
+        }
+        return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
+    /**
      * Swims up when the flight has ended in the water. There is no way on through it for the pathfinder, so nothing else
      * would press a key, and the player would sink and drown. But it only comes up for air. With elytraAutoJump it can
      * walk out of shallow water and take off again once it's on the bottom. Without it the player has to get to somewhere
@@ -426,7 +442,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             return;
         }
-        if (ctx.player().getAirSupply() > (Baritone.settings().elytraAutoJump.value ? AUTO_JUMP_AIR_TICKS : AFLOAT_AIR_TICKS)) {
+        if (ctx.player().getAirSupply() > (Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater ? AUTO_JUMP_AIR_TICKS : AFLOAT_AIR_TICKS)) {
             return;
         }
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
