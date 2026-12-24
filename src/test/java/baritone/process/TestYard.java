@@ -61,6 +61,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.io.File;
 import java.io.IOException;
@@ -126,6 +127,21 @@ final class TestYard implements AutoCloseable {
     }
 
     /**
+     * Never made with this constructor. There are players, and no other entities
+     */
+    private static final class World extends ClientLevel {
+
+        private World() {
+            super(null, null, null, null, 0, 0, null, false, 0, 0);
+        }
+
+        @Override
+        public boolean isUnobstructed(Entity except, VoxelShape shape) {
+            return players().stream().noneMatch(player -> player instanceof Other && shape.bounds().intersects(player.getBoundingBox()));
+        }
+    }
+
+    /**
      * Never made with this constructor. One chunk is loaded
      */
     private static final class Chunks extends ClientChunkCache implements IClientChunkProvider {
@@ -187,7 +203,7 @@ final class TestYard implements AutoCloseable {
             sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
         }
         Chunks chunks = TestBaritone.allocate(Chunks.class);
-        ClientLevel world = TestBaritone.allocate(ClientLevel.class);
+        ClientLevel world = TestBaritone.allocate(World.class);
         chunk = TestBaritone.allocate(LevelChunk.class);
         chunks.chunk = chunk;
         TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
