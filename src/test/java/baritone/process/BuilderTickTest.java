@@ -496,7 +496,6 @@ public class BuilderTickTest {
         put(6, 64, 12, Blocks.GLASS);
         standAt(6, 64, 14);
         lookingAt = new BlockPos(5, 64, 12);
-        builder.onTick(false, false); // sees it
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }
 

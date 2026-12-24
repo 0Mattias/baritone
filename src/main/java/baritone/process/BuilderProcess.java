@@ -744,6 +744,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             logDirect("Repeating build in vector " + repeat + ", new origin is " + new BetterBlockPos(origin.getX(), origin.getY(), origin.getZ()));
             return onTick(calcFailed, isSafeToCancel, recursions + 1);
         }
+        if (bcc.mayBreakKept != mayBreakKept) {
+            bcc = new BuilderCalculationContext(); // one more is done, so the next search is to leave the others alone again
+        }
         if (Baritone.settings().distanceTrim.value) {
             trim();
         }
