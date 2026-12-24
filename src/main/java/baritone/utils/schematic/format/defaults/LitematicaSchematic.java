@@ -81,13 +81,14 @@ public final class LitematicaSchematic extends CompositeSchematic implements ISt
 
     /**
      * @param blockStatePalette List of all different block types used in the schematic.
+     * @param dataVersion       of the game that saved the file.
      * @return Array of BlockStates.
      */
-    private static BlockState[] getBlockList(ListTag blockStatePalette) {
+    private static BlockState[] getBlockList(ListTag blockStatePalette, int dataVersion) {
         BlockState[] blockList = new BlockState[blockStatePalette.size()];
 
         for (int i = 0; i < blockStatePalette.size(); i++) {
-            CompoundTag tag = (CompoundTag) blockStatePalette.get(i);
+            CompoundTag tag = PaletteUpgrade.upgrade((CompoundTag) blockStatePalette.get(i), dataVersion);
             Identifier blockKey = Identifier.tryParse(tag.getString("Name").orElse(""));
             Block block = blockKey == null
                 ? Blocks.AIR
@@ -169,7 +170,7 @@ public final class LitematicaSchematic extends CompositeSchematic implements ISt
         Vec3i offsetMinCorner = new Vec3i(getMinOfSchematic(nbt, "x"), getMinOfSchematic(nbt, "y"), getMinOfSchematic(nbt, "z"));
         for (CompoundTag subReg : getRegions(nbt)) {
             ListTag usedBlockTypes = subReg.getListOrEmpty("BlockStatePalette");
-            BlockState[] blockList = getBlockList(usedBlockTypes);
+            BlockState[] blockList = getBlockList(usedBlockTypes, nbt.getInt("MinecraftDataVersion").orElse(0));
 
             int bitsPerBlock = getBitsPerBlock(usedBlockTypes.size());
             long regionVolume = getVolume(subReg);
