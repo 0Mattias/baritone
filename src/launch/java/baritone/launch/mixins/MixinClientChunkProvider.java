@@ -17,47 +17,45 @@
 
 package baritone.launch.mixins;
 
+import baritone.utils.LoadedChunks;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
-import org.spongepowered.asm.mixin.Final;
+import baritone.utils.accessor.ILoadedChunks;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import net.minecraft.client.multiplayer.ClientChunkCache;
-import net.minecraft.client.multiplayer.ClientLevel;
 
 @Mixin(ClientChunkCache.class)
 public class MixinClientChunkProvider implements IClientChunkProvider {
 
-    @Final
-    @Shadow
-    ClientLevel level;
+    @Unique
+    private static Field baritone$referenceArray;
 
     @Override
-    public ClientChunkCache createThreadSafeCopy() {
-        IChunkArray arr = extractReferenceArray();
-        ClientChunkCache result = new ClientChunkCache(level, arr.viewDistance() - 3); // -3 because its adds 3 for no reason lmao
-        IChunkArray copyArr = ((IClientChunkProvider) result).extractReferenceArray();
-        copyArr.copyFrom(arr);
-        if (copyArr.viewDistance() != arr.viewDistance()) {
-            throw new IllegalStateException(copyArr.viewDistance() + " " + arr.viewDistance());
-        }
-        return result;
+    public ILoadedChunks createThreadSafeCopy() {
+        return new LoadedChunks(extractReferenceArray());
     }
 
     @Override
     public IChunkArray extractReferenceArray() {
-        for (Field f : ClientChunkCache.class.getDeclaredFields()) {
-            if (IChunkArray.class.isAssignableFrom(f.getType())) {
-                try {
-                    return (IChunkArray) f.get(this);
-                } catch (IllegalAccessException e) {
-                    throw new RuntimeException(e);
+        if (baritone$referenceArray == null) {
+            for (Field f : ClientChunkCache.class.getDeclaredFields()) {
+                if (IChunkArray.class.isAssignableFrom(f.getType())) {
+                    baritone$referenceArray = f;
+                    break;
                 }
             }
         }
-        throw new RuntimeException(Arrays.toString(ClientChunkCache.class.getDeclaredFields()));
+        if (baritone$referenceArray == null) {
+            throw new RuntimeException(Arrays.toString(ClientChunkCache.class.getDeclaredFields()));
+        }
+        try {
+            return (IChunkArray) baritone$referenceArray.get(this);
+        } catch (IllegalAccessException e) {
+            throw new RuntimeException(e);
+        }
     }
 }

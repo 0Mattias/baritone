@@ -51,6 +51,7 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -88,6 +89,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         return Baritone.settings().blocksToDisallowBreaking.value.contains(b)
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
+                || isArmedTripwire(state)
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason
                 || avoidAdjacentBreaking(bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(bsi, x + 1, y, z, false)
@@ -152,6 +154,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         return canWalkThroughPosition(bsi, x, y, z, state);
     }
 
+    /**
+     * if a block gets excluded here, it almost certainly needs excluding from fullyPassableBlockState too
+     */
     static Ternary canWalkThroughBlockState(BlockState state) {
         Block block = state.getBlock();
         if (block instanceof AirBlock) {
@@ -194,11 +199,41 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block instanceof CauldronBlock) {
             return NO;
         }
+        if (block == Blocks.SCULK_SHRIEKER || block == Blocks.TURTLE_EGG) {
+            return NO; // low enough to step on, but that calls the warden, or breaks the eggs
+        }
+        if (isLowObstacle(block)) {
+            return MAYBE;
+        }
         if (state.isPathfindable(PathComputationType.LAND)) {
             return YES;
         } else {
             return NO;
         }
+    }
+
+    /**
+     * Higher than a carpet, so we step onto it instead of walking through it
+     */
+    private static boolean isLowObstacle(Block block) {
+        return block instanceof CandleBlock || block == Blocks.DAYLIGHT_DETECTOR;
+    }
+
+    /**
+     * Whether there is room to step onto a low obstacle here, which takes a ceiling three high, also where we come from
+     */
+    private static boolean canStepOver(BlockStateInterface bsi, int x, int y, int z) {
+        if (canWalkThroughBlockState(bsi.get0(x, y + 2, z)) == NO) {
+            return false;
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            int sideX = x + side.getStepX();
+            int sideZ = z + side.getStepZ();
+            if (canWalkThroughBlockState(bsi.get0(sideX, y + 1, sideZ)) != NO && canWalkThroughBlockState(bsi.get0(sideX, y + 2, sideZ)) == NO) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean canWalkThroughPosition(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
@@ -240,9 +275,16 @@ public interface MovementHelper extends ActionCosts, Helper {
             return fluidState.getType() instanceof WaterFluid;
         }
 
+        if (isLowObstacle(block)) {
+            return canWalkOn(bsi, x, y - 1, z) && canStepOver(bsi, x, y, z);
+        }
+
         return state.isPathfindable(PathComputationType.LAND);
     }
 
+    /**
+     * stricter than canWalkThroughBlockState, so check there before adding or removing anything here
+     */
     static Ternary fullyPassableBlockState(BlockState state) {
         Block block = state.getBlock();
         if (block instanceof AirBlock) { // early return for most common case
@@ -252,9 +294,11 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block instanceof BaseFireBlock
                 || block == Blocks.TRIPWIRE
                 || block == Blocks.COBWEB
-                || block == Blocks.VINE
-                || block == Blocks.LADDER
+                || isClimbable(block)
+                || block == Blocks.CAVE_VINES
+                || block == Blocks.CAVE_VINES_PLANT
                 || block == Blocks.COCOA
+                || block == Blocks.SCAFFOLDING
                 || block instanceof AzaleaBlock
                 || block instanceof DoorBlock
                 || block instanceof FenceGateBlock
@@ -263,16 +307,19 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || block instanceof TrapDoorBlock
                 || block instanceof EndPortalBlock
                 || block instanceof SkullBlock
+                || block == Blocks.HONEY_BLOCK
+                || block == Blocks.SWEET_BERRY_BUSH
+                || block == Blocks.BIG_DRIPLEAF
+                || block == Blocks.POWDER_SNOW
+                || block instanceof AmethystClusterBlock
                 || block instanceof ShulkerBoxBlock) {
             return NO;
         }
         // door, fence gate, liquid, trapdoor have been accounted for, nothing else uses the world or pos parameters
         // at least in 1.12.2 vanilla, that is.....
-        if (state.isPathfindable(PathComputationType.LAND)) {
-            return YES;
-        } else {
-            return NO;
-        }
+        // and what we don't walk through, or only in some places, we don't jump through either. except carpets, those are no obstacle
+        Ternary canWalkThrough = canWalkThroughBlockState(state);
+        return canWalkThrough == YES || canWalkThrough == MAYBE && block instanceof CarpetBlock ? YES : NO;
     }
 
     /**
@@ -358,6 +405,13 @@ public interface MovementHelper extends ActionCosts, Helper {
         return state.getValue(FenceGateBlock.OPEN);
     }
 
+    /**
+     * Part of a trap: walking into it sets that off, and so does breaking it
+     */
+    static boolean isArmedTripwire(BlockState state) {
+        return state.getBlock() == Blocks.TRIPWIRE && state.getValue(TripWireBlock.ATTACHED);
+    }
+
     static boolean avoidWalkingInto(BlockState state) {
         Block block = state.getBlock();
         return !state.getFluidState().isEmpty()
@@ -367,6 +421,8 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || block instanceof BaseFireBlock
                 || block == Blocks.END_PORTAL
                 || block == Blocks.COBWEB
+                || block == Blocks.SCULK_SHRIEKER
+                || isArmedTripwire(state)
                 || block == Blocks.BUBBLE_COLUMN;
     }
 
@@ -402,6 +458,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         if (block instanceof AzaleaBlock) {
             return YES;
+        }
+        if (block == Blocks.SCAFFOLDING) {
+            return YES; // we can walk through it too, but only go down through it by sneaking
         }
         if (block == Blocks.LADDER || (isClimbable(block) && Baritone.settings().allowVines.value)) { // TODO reconsider this
             return YES;
@@ -647,6 +706,9 @@ public interface MovementHelper extends ActionCosts, Helper {
             if (strVsBlock <= 0) {
                 return COST_INF;
             }
+            if (block == Blocks.TURTLE_EGG) {
+                strVsBlock *= Baritone.settings().avoidBreakingMultiplier.value; // only if there's no other way
+            }
             double result = 1 / strVsBlock;
             result += context.breakBlockAdditionalCost;
             result *= mult;
@@ -664,6 +726,23 @@ public interface MovementHelper extends ActionCosts, Helper {
     static boolean isBottomSlab(BlockState state) {
         return state.getBlock() instanceof SlabBlock
                 && state.getValue(SlabBlock.TYPE) == SlabType.BOTTOM;
+    }
+
+    /**
+     * Whether there's a bit too much to step up onto between us and what lies there, like from a slab onto two layers of
+     * snow or a repeater. We're at the same block all the while, so no movement thinks of a jump
+     */
+    static boolean mustJumpOnto(IPlayerContext ctx, BlockPos pos) {
+        if (!ctx.player().onGround() || Baritone.settings().assumeStep.value) {
+            return false;
+        }
+        Vec3 at = ctx.player().position();
+        if (Math.max(Math.abs(pos.getX() + 0.5D - at.x), Math.abs(pos.getZ() + 0.5D - at.z)) > 1.2D) {
+            return false; // we'd be down again before we're there
+        }
+        VoxelShape shape = ctx.world().getBlockState(pos).getCollisionShape(ctx.world(), pos);
+        // an open door is as high as the block, but we walk past it
+        return at.y < pos.getY() && !shape.isEmpty() && shape.max(Direction.Axis.Y) < 1 && pos.getY() + shape.max(Direction.Axis.Y) - at.y > 0.6D;
     }
 
     /**
@@ -745,6 +824,39 @@ public interface MovementHelper extends ActionCosts, Helper {
     static boolean isWater(BlockState state) {
         Fluid f = state.getFluidState().getType();
         return f == Fluids.WATER || f == Fluids.FLOWING_WATER;
+    }
+
+    /**
+     * Afloat we go up and down by a tenth of a block and more a tick, and a look that only just hits the block is on the one
+     * above or below it on the next one. That starts the breaking over, and a slow one never gets done. So look at the middle
+     * of a side of it, from where the eyes are going to be
+     */
+    static Optional<Rotation> aimAfloat(IPlayerContext ctx, BlockPos pos) {
+        if (ctx.player().onGround() || !isWater(ctx, ctx.playerFeet()) && !isWater(ctx, ctx.playerFeet().below())) {
+            return Optional.empty();
+        }
+        VoxelShape shape = BlockStateInterface.get(ctx, pos).getShape(ctx.world(), pos);
+        if (shape.isEmpty()) {
+            return Optional.empty();
+        }
+        Vec3 eyes = ctx.playerHead();
+        double west = pos.getX() + shape.min(Direction.Axis.X), east = pos.getX() + shape.max(Direction.Axis.X);
+        double north = pos.getZ() + shape.min(Direction.Axis.Z), south = pos.getZ() + shape.max(Direction.Axis.Z);
+        double middle = pos.getY() + (shape.min(Direction.Axis.Y) + shape.max(Direction.Axis.Y)) / 2;
+        double fromX = Math.max(0, Math.max(west - eyes.x, eyes.x - east));
+        double fromZ = Math.max(0, Math.max(north - eyes.z, eyes.z - south));
+        Vec3 onX = new Vec3(eyes.x < west ? west : east, middle, (north + south) / 2);
+        Vec3 onZ = new Vec3((west + east) / 2, middle, eyes.z < north ? north : south);
+        for (boolean x : new boolean[]{fromX >= fromZ, fromX < fromZ}) {
+            if ((x ? fromX : fromZ) == 0) {
+                continue; // we're above or below it, there's no such side to be seen
+            }
+            Vec3 side = x ? onX : onZ;
+            if (RotationUtils.reachableOffset(ctx, pos, side, ctx.playerController().getBlockReachDistance(), false).isPresent()) {
+                return Optional.of(RotationUtils.calcRotationFromVec3d(eyes.add(0, ctx.player().getDeltaMovement().y, 0), side, ctx.playerRotations()));
+            }
+        }
+        return Optional.empty(); // only the top or the bottom of it to be seen, those don't get away from us
     }
 
     /**
@@ -941,14 +1053,9 @@ public interface MovementHelper extends ActionCosts, Helper {
                     state.setStatus(MovementStatus.UNREACHABLE);
                     return PlaceResult.NO_OPTION;
                 }
-                double faceX = (placeAt.getX() + against1.getX() + 1.0D) * 0.5D;
-                double faceY = (placeAt.getY() + against1.getY() + 0.5D) * 0.5D;
-                double faceZ = (placeAt.getZ() + against1.getZ() + 1.0D) * 0.5D;
-                Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
-                Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
-                HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
-                if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against1) && ((BlockHitResult) res).getBlockPos().relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
-                    state.setTarget(new MovementTarget(place, true));
+                Optional<Rotation> place = aimToPlace(ctx, baritone, placeAt, against1, wouldSneak);
+                if (place.isPresent()) {
+                    state.setTarget(new MovementTarget(place.get(), true));
                     found = true;
 
                     if (!preferDown) {
@@ -979,6 +1086,25 @@ public interface MovementHelper extends ActionCosts, Helper {
             return PlaceResult.ATTEMPTING;
         }
         return PlaceResult.NO_OPTION;
+    }
+
+    private static Optional<Rotation> aimToPlace(IPlayerContext ctx, IBaritone baritone, BlockPos placeAt, BlockPos against, boolean wouldSneak) {
+        // when we've only just got over the edge we look down so steeply that one more bit of a step makes us miss a low
+        // point on the side. but on the upper half a slab or stairs would turn out the wrong way
+        BlockState held = Block.byItem(ctx.player().getInventory().getItem(ctx.player().getInventory().getSelectedSlot()).getItem()).defaultBlockState();
+        boolean low = against.getY() != placeAt.getY() || held.hasProperty(SlabBlock.TYPE) || held.hasProperty(StairBlock.HALF);
+        for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
+            double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
+            double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
+            double faceZ = (placeAt.getZ() + against.getZ() + 1.0D) * 0.5D;
+            Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
+            Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
+            HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
+            if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against) && against.relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
+                return Optional.of(place);
+            }
+        }
+        return Optional.empty();
     }
 
     enum PlaceResult {

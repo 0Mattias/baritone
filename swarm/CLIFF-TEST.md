@@ -1,5 +1,8 @@
 # The cliff test: landing beside rock that is higher than the bot
 
+**This is for the first version of the fix, `7eba4ef7`, which isn't to be merged.** It lands beside cliffs but not always on hillsides and low
+cliffs. [HILLSIDE-TEST.md](HILLSIDE-TEST.md) tests the version after it. What this one shows about the real game still counts.
+
 [THIRD-TEST.md](THIRD-TEST.md) landed on open land. A second check of the code on December 24 found that the inside of a cliff counted as
 dry ground. A bot with no fireworks went for it, slid down the wall and burned, although there was a shore it could have reached. In the
 simulator that was 24 of 24, and none now. This tests the fix in the real game, in about 30 minutes. The marks were set before anybody flew it.

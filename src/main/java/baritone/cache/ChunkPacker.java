@@ -265,6 +265,8 @@ public final class ChunkPacker {
                 } else { // overworld, or some custom dimension
                     return Blocks.STONE.defaultBlockState();
                 }
+                // a dimension of a mod or a data pack. null would be taken for air
+                return Blocks.STONE.defaultBlockState();
             default:
                 return null;
         }

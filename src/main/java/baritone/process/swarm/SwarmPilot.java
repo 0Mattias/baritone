@@ -57,7 +57,11 @@ public final class SwarmPilot {
      * be. NaN if it never can.
      */
     static double meeting(final Vec3 d, final Vec3 vel) {
-        final double a = vel.dot(vel) - CRUISE * CRUISE;
+        return meeting(d, vel, CRUISE);
+    }
+
+    static double meeting(final Vec3 d, final Vec3 vel, final double speed) {
+        final double a = vel.dot(vel) - speed * speed;
         final double b = 2 * vel.dot(d);
         final double c = d.dot(d);
         if (Math.abs(a) < 0.05) {

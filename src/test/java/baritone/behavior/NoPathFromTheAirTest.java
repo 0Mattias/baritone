@@ -1,0 +1,191 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package baritone.behavior;
+
+import baritone.Baritone;
+import baritone.TestBaritone;
+import baritone.TestWorld;
+import baritone.api.event.events.TickEvent;
+import baritone.api.event.events.type.EventState;
+import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import baritone.api.utils.input.Input;
+import baritone.pathing.movement.CalculationContext;
+import baritone.process.CustomGoalProcess;
+import baritone.utils.BlockStateInterface;
+import baritone.utils.PathingCommandContext;
+import baritone.utils.PathingControlManager;
+import baritone.utils.pathing.BetterWorldBorder;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.phys.Vec3;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.concurrent.CountDownLatch;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * In the middle of a fall, or up in the air from a shulker's bullet, there's nothing under us that a path could start on.
+ */
+public class NoPathFromTheAirTest {
+
+    private final CountDownLatch hold = new CountDownLatch(1);
+    private final Abilities abilities = new Abilities();
+    private TestWorld world;
+    private Baritone baritone;
+    private PathingBehavior pathing;
+
+    @Before
+    public void setUp() {
+        world = new TestWorld();
+        world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
+        TestBaritone.set(Player.class, world.player(), "abilities", abilities);
+        baritone = TestBaritone.with(world);
+        pathing = baritone.getPathingBehavior();
+        TestBaritone.set(Behavior.class, pathing, "ctx", world);
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
+        CustomGoalProcess goals = new CustomGoalProcess(baritone);
+        goals.onLostControl(); // it isn't active
+        TestBaritone.set(Baritone.class, baritone, "customGoalProcess", goals);
+        PathingControlManager manager = new PathingControlManager(baritone);
+        TestBaritone.set(Baritone.class, baritone, "pathingControlManager", manager);
+        // a search in there doesn't end before the test
+        BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
+            @Override
+            protected BlockState getUncached(int x, int y, int z) {
+                try {
+                    hold.await();
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return Blocks.STONE.defaultBlockState();
+            }
+
+            @Override
+            public boolean isLoaded(int x, int z) {
+                return true;
+            }
+
+            @Override
+            public boolean worldContainsLoadedChunk(int blockX, int blockZ) {
+                return true;
+            }
+        };
+        CalculationContext context = new CalculationContext(baritone, true, null, null, bsi, null, false, false, true, 0, 0) {};
+        manager.registerProcess(new IBaritoneProcess() {
+            @Override
+            public boolean isActive() {
+                return true;
+            }
+
+            @Override
+            public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+                return new PathingCommandContext(new GoalBlock(10, 61, 5), PathingCommandType.SET_GOAL_AND_PATH, context);
+            }
+
+            @Override
+            public boolean isTemporary() {
+                return false;
+            }
+
+            @Override
+            public void onLostControl() {}
+
+            @Override
+            public String displayName0() {
+                return "Test";
+            }
+        });
+    }
+
+    @After
+    public void letItEnd() {
+        hold.countDown();
+    }
+
+    private void tick() {
+        pathing.onTick(new TickEvent(EventState.PRE, TickEvent.Type.IN, 0));
+    }
+
+    private void looksForAPath(boolean expected, double y, boolean onGround) {
+        world.standAt(5.5, y, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
+        tick();
+        assertEquals("at " + y, expected, pathing.getInProgress().isPresent());
+    }
+
+    @Test
+    public void waitsUntilWeAreDown() {
+        looksForAPath(false, 80, false);
+        looksForAPath(false, 63.5, false);
+        looksForAPath(true, 61, true);
+    }
+
+    @Test
+    public void floatsBackToWhereItWasLiftedFrom() {
+        looksForAPath(true, 61, true);
+        world.levitate(true);
+        world.standAt(7.5, 61.5, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", false);
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        // it's above that now, but fast
+        world.standAt(5.5, 62, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.1, 0.045, 0));
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, 0.045, 0));
+        tick();
+        assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        // no new search until it's down, also when the effect ends before that
+        world.levitate(false);
+        world.standAt(7.5, 62, 5.5);
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        world.standAt(5.5, 61, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        tick();
+        assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+    }
+
+    @Test
+    public void aJumpIsNoFall() {
+        looksForAPath(true, 62.2, false);
+    }
+
+    @Test
+    public void flyingInCreativeStaysAsItWas() {
+        abilities.flying = true;
+        looksForAPath(true, 80, false);
+    }
+
+    @Test
+    public void somethingElseHoldsUsUp() {
+        looksForAPath(true, 80, true);
+    }
+}

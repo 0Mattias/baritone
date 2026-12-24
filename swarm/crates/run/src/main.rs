@@ -9,7 +9,7 @@ use swarm_planner::intercept::How;
 use swarm_pilot::runner::{Eyes, Style};
 use swarm_run::{Setup, Show, Start};
 
-const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp|posts] [--flights 20] [--how net|rush|alone|net,alone]
+const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp|posts|behind] [--flights 20] [--how net|rush|alone|net,alone]
           [--origin X,Y,Z] [--heading DEGREES] [--floor Y] [--roof Y] [--react 5] [--sight 128] [--wide 180] [--seconds 60]
           [--style rule,dodge,dive,stop,back,ram,weave,low,mixed,sly|all] [--eyes all|screen] [--seed 1]
           [--home X,Y,Z] [--listen 127.0.0.1:4747] [--out flights]
@@ -110,7 +110,7 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
         match a.as_str() {
             "--bots" => set.bots = v.parse().map_err(|_| bad(()))?,
             "--flights" => flights = v.parse().map_err(|_| bad(()))?,
-            "--start" => set.start = match v.as_str() { "ring" => Start::Ring, "camp" => Start::Camp, "posts" => Start::Posts, _ => return Err(bad(())) },
+            "--start" => set.start = match v.as_str() { "ring" => Start::Ring, "camp" => Start::Camp, "posts" => Start::Posts, "behind" => Start::Behind, _ => return Err(bad(())) },
             "--how" => how = v.split(',').map(|h| match h { "net" => Ok(How::Net), "rush" => Ok(How::Rush), "alone" => Ok(How::Alone), _ => Err(bad(())) }).collect::<Result<_, _>>()?,
             "--style" if v == "all" => styles = Style::ALL.to_vec(),
             "--style" => styles = v.split(',').map(|k| Style::read(k).ok_or(bad(()))).collect::<Result<_, _>>()?,

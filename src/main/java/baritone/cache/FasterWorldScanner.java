@@ -74,20 +74,15 @@ public enum FasterWorldScanner implements IWorldScanner {
         int playerChunkX = playerPos.getX() >> 4;
         int playerChunkZ = playerPos.getZ() >> 4;
 
-        int minX = playerChunkX - range;
-        int minZ = playerChunkZ - range;
-        int maxX = playerChunkX + range;
-        int maxZ = playerChunkZ + range;
-
         int queued = 0;
-        for (int x = minX; x <= maxX; x++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                LevelChunk chunk = chunkProvider.getChunk(x, z, false);
+        // the furthest first. when there's more in the queue than chunkPackerQueueMaxSize it's the oldest ones that are left out
+        List<ChunkPos> chunks = getChunkRange(playerChunkX, playerChunkZ, range + 1);
+        for (int i = chunks.size() - 1; i >= 0; i--) {
+            LevelChunk chunk = chunkProvider.getChunk(chunks.get(i).x, chunks.get(i).z, false);
 
-                if (chunk != null && !chunk.isEmpty()) {
-                    queued++;
-                    cachedWorld.queueForPacking(chunk);
-                }
+            if (chunk != null && !chunk.isEmpty()) {
+                queued++;
+                cachedWorld.queueForPacking(chunk);
             }
         }
 
