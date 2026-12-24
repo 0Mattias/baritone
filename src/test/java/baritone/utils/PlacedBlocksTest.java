@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 import org.junit.Before;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -58,6 +59,13 @@ public class PlacedBlocksTest {
         blocks.onClick(++clicks);
     }
 
+    private void slowAnswer() {
+        for (int i = 0; i < 5; i++) {
+            blocks.onTick();
+        }
+        blocks.onAnswer(clicks);
+    }
+
     private void refuse(int x) {
         set(x, FLOOR, Blocks.AIR);
         blocks.onAnswer(clicks);
@@ -76,11 +84,11 @@ public class PlacedBlocksTest {
     @Test
     public void theOnesAfterThatDoNot() {
         place(3);
-        blocks.onAnswer(clicks);
+        slowAnswer();
         for (int x = 4; x <= 10; x++) {
             place(x);
             assertFalse("block " + x, blocks.mustWaitFor(at(x)));
-            blocks.onAnswer(clicks);
+            slowAnswer();
         }
     }
 
@@ -92,7 +100,7 @@ public class PlacedBlocksTest {
         TestBaritone.set(PlacedBlocks.class, blocks, "accepted", at(-1));
         place(0);
         assertTrue(blocks.mustWaitFor(at(0)));
-        blocks.onAnswer(clicks);
+        slowAnswer();
         place(1);
         assertFalse(blocks.mustWaitFor(at(1)));
     }
@@ -125,18 +133,39 @@ public class PlacedBlocksTest {
     @Test
     public void afterOneWasTakenBackAllOfThemWait() {
         place(3);
-        blocks.onAnswer(clicks);
+        slowAnswer();
         place(4);
         refuse(4);
         for (int i = 0; i < PlacedBlocks.BLOCKS_IN_DOUBT; i++) {
             place(4);
             assertTrue("block " + i, blocks.mustWaitFor(at(4)));
-            blocks.onAnswer(clicks);
+            slowAnswer();
             assertFalse(blocks.mustWaitFor(at(4)));
             set(4, FLOOR, Blocks.AIR);
         }
         place(4);
         assertFalse("it has behaved for long enough", blocks.mustWaitFor(at(4)));
+    }
+
+    /**
+     * Hardly any time is lost there, and the first one that's refused in the middle doesn't kill us
+     */
+    @Test
+    public void allOfThemWaitForAServerThatAnswersAtOnce() {
+        for (int ticks = 0; ticks < 5; ticks++) {
+            setUp();
+            place(3);
+            for (int i = 0; i < ticks; i++) {
+                blocks.onTick();
+            }
+            blocks.onAnswer(clicks);
+            place(4);
+            assertEquals(ticks + " ticks", ticks <= PlacedBlocks.QUICK_ANSWER, blocks.mustWaitFor(at(4)));
+            blocks.onAnswer(clicks);
+            set(5, FLOOR - 2, Blocks.STONE);
+            place(5);
+            assertFalse("no drop", blocks.mustWaitFor(at(5)));
+        }
     }
 
     @Test
@@ -161,9 +190,9 @@ public class PlacedBlocksTest {
         blocks.onClick(++clicks);
         assertFalse(blocks.mustWaitFor(at(4)));
         // nor does the answer to that mean that the server refuses blocks
-        blocks.onAnswer(clicks);
+        slowAnswer();
         place(5);
-        blocks.onAnswer(clicks);
+        slowAnswer();
         place(6);
         assertFalse(blocks.mustWaitFor(at(6)));
     }
