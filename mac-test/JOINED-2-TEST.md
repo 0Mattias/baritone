@@ -6,6 +6,7 @@ The branch is `claude/joined-2`. It is the first joined build with the stress te
 - Three longer jobs for bots, off by default: search, escort, and swapping out to fetch new gear.
 - Building no longer digs up the ground around it, and nobody slides off ice past the pool below.
 - 22 smaller gaps in walking, building, picking up and saved maps.
+- Baritone takes a quarter to a half of the time per tick that it took. The paths are the same.
 
 This list goes on where [JOINED-TEST.md](JOINED-TEST.md) stops, called "the first list" below. **The marks were set on December 24, 2026, before anybody flew it.** The rules under
 "How to use it" there hold here too: the parts stand in the order of how much they matter, each stands alone, only the local server with local accounts, no code changes, nothing
@@ -17,7 +18,7 @@ merged, nothing public, no marks changed.
 ## What still counts from `22830b26`
 
 - **Part 1:** all of it but 1f and 1g. 1f is C4 here, and 1g is C3 and C5. That the game starts gets looked at again in A1, because this build hooks into one new place in the game.
-- **Part 2, ordinary elytra flights:** all of it. Nothing that steers a flight has changed for a player without a swarm.
+- **Part 2, ordinary elytra flights:** all of it. Nothing that steers a flight has changed for a player without a swarm. How a flight looks for its landing spot has, and that is I5 here.
 - **Part 6, one skill at a time:** all of it. What changed there since is only how a bot swims, lands and fetches flying gear.
 - **The 60 mountain flights** of SECOND-TEST. The chase is the same, tick for tick.
 
@@ -33,7 +34,8 @@ A result of `22830b26` that came after this list was sent counts just as well.
 | F | The known gaps | 35 | 9:40 | Whether those 22 fixes can go in |
 | G | The rest of the bug hunt | 270 | 14:10 | Whether the hunt's other fixes can go in |
 | H | Climb and dive | 160 | 16:50 | Whether `swarmSoar` can be on by default for bots |
-| I | From an empty bag, by itself | 2.5 hours, then up to 21 more | | Whether the skills are enough for a whole game |
+| I | Less time per tick | 35 | 17:25 | Whether the speed round can go in |
+| J | From an empty bag, by itself | 2.5 hours, then up to 21 more | | Whether the skills are enough for a whole game |
 
 If a part fails, the others still count. What comes out or goes in is decided after the report, not on the Mac.
 
@@ -110,7 +112,11 @@ Part 7 of the first list as it stands there. Where one of its checks expects wha
 
 Part 8 of the first list as it stands there. It needs A1, and stops at the first death.
 
-## Part I: from an empty bag, by itself
+## Part I: less time per tick (35 minutes)
+
+[SPEED-TEST.md](SPEED-TEST.md), 1 to 5, with its marks. *New* is the commit that the message to you names, and *old* is `22830b26`. Its 6 is C3 and C5 here. If I5 misses, the speed round comes out and the rest of this list still counts, except for the elytra checks of part G.
+
+## Part J: from an empty bag, by itself
 
 Part 9 of the first list, if the ten skills of its part 6 passed.
 
