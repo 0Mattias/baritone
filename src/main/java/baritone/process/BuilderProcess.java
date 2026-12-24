@@ -66,6 +66,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SnowyDirtBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.WallBlock;
@@ -101,7 +102,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             ImmutableSet.of(
                     PipeBlock.NORTH, PipeBlock.EAST, PipeBlock.SOUTH, PipeBlock.WEST,
                     BlockStateProperties.NORTH_WALL, BlockStateProperties.EAST_WALL, BlockStateProperties.SOUTH_WALL, BlockStateProperties.WEST_WALL, PipeBlock.UP,
-                    BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE
+                    BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyDirtBlock.SNOWY
             );
 
     private HashSet<BetterBlockPos> incorrectPositions;
@@ -1118,7 +1119,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 || state.getBlock() instanceof WallBlock
                 || state.getBlock() instanceof FenceGateBlock
                 || state.getBlock() instanceof StairBlock
-                || state.getBlock() instanceof LeavesBlock;
+                || state.getBlock() instanceof LeavesBlock
+                || state.getBlock() instanceof SnowyDirtBlock; // grass, podzol and mycelium
     }
 
     private static boolean sameBlockstate(BlockState first, BlockState second) {

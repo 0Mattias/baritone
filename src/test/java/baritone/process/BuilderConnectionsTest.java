@@ -112,6 +112,14 @@ public class BuilderConnectionsTest {
     }
 
     @Test
+    public void grassUnderSnow() throws Exception {
+        for (Block block : new Block[]{Blocks.GRASS_BLOCK, Blocks.PODZOL, Blocks.MYCELIUM}) {
+            onlyIgnores(block, "snowy");
+        }
+        assertFalse(isRight(Blocks.DIRT.defaultBlockState(), Blocks.GRASS_BLOCK.defaultBlockState()));
+    }
+
+    @Test
     public void whatIsUpToThePlayerCounts() throws Exception {
         for (Block block : new Block[]{Blocks.VINE, Blocks.OAK_LOG, Blocks.OAK_TRAPDOOR, Blocks.OAK_SLAB, Blocks.CHEST, Blocks.BROWN_MUSHROOM_BLOCK}) {
             onlyIgnores(block);
