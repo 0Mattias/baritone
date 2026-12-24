@@ -536,12 +536,13 @@ public final class ElytraBehavior implements Helper {
             }
             IRenderer.endLines(bufferBuilder, settings.renderPathIgnoreDepth.value);
         }
-        if (this.simulationLine != null && Baritone.settings().elytraRenderSimulation.value) {
+        final List<Vec3> simulationLine = this.simulationLine; // the solver's thread puts another one there at any time
+        if (simulationLine != null && Baritone.settings().elytraRenderSimulation.value) {
             BufferBuilder bufferBuilder = IRenderer.startLines(new Color(0x36CCDC), settings.pathRenderLineWidthPixels.value, settings.renderPathIgnoreDepth.value);
             final Vec3 offset = ctx.player().getPosition(event.getPartialTicks());
-            for (int i = 0; i < this.simulationLine.size() - 1; i++) {
-                final Vec3 src = this.simulationLine.get(i).add(offset);
-                final Vec3 dst = this.simulationLine.get(i + 1).add(offset);
+            for (int i = 0; i < simulationLine.size() - 1; i++) {
+                final Vec3 src = simulationLine.get(i).add(offset);
+                final Vec3 dst = simulationLine.get(i + 1).add(offset);
                 IRenderer.emitLine(bufferBuilder, event.getModelViewStack(), src, dst);
             }
             IRenderer.endLines(bufferBuilder, settings.renderPathIgnoreDepth.value);
