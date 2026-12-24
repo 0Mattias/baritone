@@ -20,14 +20,18 @@ package baritone.pathing.movement;
 import baritone.Baritone;
 import baritone.api.IBaritone;
 import baritone.api.pathing.movement.ActionCosts;
+import baritone.api.utils.IPlayerContext;
 import baritone.cache.WorldData;
 import baritone.pathing.precompute.PrecomputedData;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.Refused;
 import baritone.utils.ToolSet;
 import baritone.utils.pathing.BetterWorldBorder;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -35,6 +39,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.item.enchantment.effects.EnchantmentAttributeEffect;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -64,6 +69,7 @@ public class CalculationContext {
     public final boolean hasThrowaway;
     public final boolean canSprint;
     protected final double placeBlockCost; // protected because you should call the function instead
+    public final boolean breaksNothing; // whatever the settings say, see gameLetsUsBreak
     public final boolean allowBreak;
     public final List<Block> allowBreakAnyway;
     public final boolean allowParkour;
@@ -89,6 +95,7 @@ public class CalculationContext {
     // world.dimensionType() goes through a Holder and we were calling it twice per block. per block!
     public final int minY;
     public final int maxY;
+    private final Refused.Known refused; // null when nothing was
 
     public final PrecomputedData precomputedData;
 
@@ -116,18 +123,23 @@ public class CalculationContext {
                 (WorldData) baritone.getPlayerContext().worldData(),
                 new BlockStateInterface(baritone.getPlayerContext(), forUseOnAnotherThread),
                 new ToolSet(baritone.getPlayerContext().player()),
-                Baritone.settings().allowPlace.value && ((Baritone) baritone).getInventoryBehavior().hasGenericThrowaway(),
-                Baritone.settings().allowWaterBucketFall.value && Inventory.isHotbarSlot(baritone.getPlayerContext().player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER))
+                Baritone.settings().allowPlace.value && gameLetsUsPlace(baritone.getPlayerContext()) && ((Baritone) baritone).getInventoryBehavior().hasGenericThrowaway(),
+                Baritone.settings().allowWaterBucketFall.value && gameLetsUsPlace(baritone.getPlayerContext()) && Inventory.isHotbarSlot(baritone.getPlayerContext().player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER))
                         && !baritone.getPlayerContext().world().dimensionType().ultraWarm(),
                 Baritone.settings().allowSprint.value && baritone.getPlayerContext().player().getFoodData().getFoodLevel() > 6,
                 frostWalkerLevel(baritone.getPlayerContext().player()),
-                waterSpeedMultiplier(baritone.getPlayerContext().player()::getItemBySlot)
+                waterSpeedMultiplier(baritone.getPlayerContext().player()::getItemBySlot),
+                gameLetsUsBreak(baritone.getPlayerContext())
         );
     }
 
     // everything that needs a player or a world comes in as a parameter so you can build one of these with no game running
     // all the settings get snapshotted in here so nobody can accidentally read them differently
     protected CalculationContext(IBaritone baritone, boolean forUseOnAnotherThread, Level world, WorldData worldData, BlockStateInterface bsi, ToolSet toolSet, boolean hasThrowaway, boolean hasWaterBucket, boolean canSprint, int frostWalker, float waterSpeedMultiplier) {
+        this(baritone, forUseOnAnotherThread, world, worldData, bsi, toolSet, hasThrowaway, hasWaterBucket, canSprint, frostWalker, waterSpeedMultiplier, true);
+    }
+
+    private CalculationContext(IBaritone baritone, boolean forUseOnAnotherThread, Level world, WorldData worldData, BlockStateInterface bsi, ToolSet toolSet, boolean hasThrowaway, boolean hasWaterBucket, boolean canSprint, int frostWalker, float waterSpeedMultiplier, boolean mayBreak) {
         this.precomputedData = PrecomputedData.forCurrentSettings();
         this.safeForThreadedUse = forUseOnAnotherThread;
         this.baritone = baritone;
@@ -141,8 +153,9 @@ public class CalculationContext {
         this.minY = bsi.minY;
         this.maxY = bsi.maxY;
         this.placeBlockCost = Baritone.settings().blockPlacementPenalty.value;
-        this.allowBreak = Baritone.settings().allowBreak.value;
-        this.allowBreakAnyway = new ArrayList<>(Baritone.settings().allowBreakAnyway.value);
+        this.breaksNothing = !mayBreak;
+        this.allowBreak = mayBreak && Baritone.settings().allowBreak.value;
+        this.allowBreakAnyway = mayBreak ? new ArrayList<>(Baritone.settings().allowBreakAnyway.value) : new ArrayList<>();
         this.allowParkour = Baritone.settings().allowParkour.value;
         this.allowParkourPlace = Baritone.settings().allowParkourPlace.value;
         this.allowJumpAtBuildLimit = Baritone.settings().allowJumpAtBuildLimit.value;
@@ -171,6 +184,27 @@ public class CalculationContext {
         // because if some movements are calculated one way and others are calculated another way,
         // then you get a wildly inconsistent path that isn't optimal for either scenario.
         this.worldBorder = bsi.worldBorder;
+        this.refused = baritone instanceof Baritone ? ((Baritone) baritone).getInputOverrideHandler().getRefused().known() : null;
+    }
+
+    /**
+     * In adventure mode, as in lobbies and minigames, the game doesn't even start to break a block, whatever our settings
+     * say. The exception is an item that a map maker made for certain blocks. We don't know which ones those are, so with
+     * one of them we try
+     */
+    public static boolean gameLetsUsBreak(IPlayerContext ctx) {
+        return mayChangeBlocks(ctx.playerController().getGameType(), ctx.player().getInventory().items, DataComponents.CAN_BREAK);
+    }
+
+    private static boolean gameLetsUsPlace(IPlayerContext ctx) {
+        return mayChangeBlocks(ctx.playerController().getGameType(), ctx.player().getInventory().items, DataComponents.CAN_PLACE_ON);
+    }
+
+    static boolean mayChangeBlocks(GameType mode, List<ItemStack> items, DataComponentType<?> exception) {
+        if (mode == null || !mode.isBlockPlacingRestricted()) {
+            return true;
+        }
+        return mode == GameType.ADVENTURE && items.stream().anyMatch(stack -> stack.has(exception));
     }
 
     private static int frostWalkerLevel(LocalPlayer player) {
@@ -295,7 +329,6 @@ public class CalculationContext {
     }
 
     public boolean isPossiblyProtected(int x, int y, int z) {
-        // TODO more protection logic here; see #220
-        return false;
+        return refused != null && refused.contains(x, y, z); // see #220
     }
 }

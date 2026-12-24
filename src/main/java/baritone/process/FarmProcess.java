@@ -36,6 +36,7 @@ import baritone.api.utils.input.Input;
 import baritone.cache.FasterWorldScanner;
 import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.Refused;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -356,6 +357,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         List<BlockPos> openSoulsand = new ArrayList<>();
         List<BlockPos> openLog = new ArrayList<>();
         boolean hasImmatureCrop = false;
+        Refused.Known refused = baritone.getInputOverrideHandler().getRefused().known();
         for (BlockPos pos : locations) {
             //check if the target block is out of range.
             if (!inRange(pos)) {
@@ -383,7 +385,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 continue;
             }
             if (readyForHarvest(ctx.world(), pos, state)) {
-                toBreak.add(pos);
+                if (refused == null || !refused.contains(pos.getX(), pos.getY(), pos.getZ())) {
+                    toBreak.add(pos);
+                }
                 plantingTicks.remove(pos.below()); // it did grow there
                 continue;
             }

@@ -812,6 +812,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (this.filter == null) {
             return null;
         }
+        if (!CalculationContext.gameLetsUsBreak(ctx)) {
+            logDirect("Unable to mine in " + ctx.playerController().getGameType().getName() + " mode");
+            return null;
+        }
         if (!Baritone.settings().allowBreak.value) {
             BlockOptionalMetaLookup f = new BlockOptionalMetaLookup(this.filter.blocks()
                     .stream()

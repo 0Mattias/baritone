@@ -378,7 +378,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private boolean mayBreak(BuilderCalculationContext bcc, BlockState state) {
         Block block = state.getBlock();
-        return (Baritone.settings().allowBreak.value || Baritone.settings().allowBreakAnyway.value.contains(block))
+        return !bcc.breaksNothing
+                && (Baritone.settings().allowBreak.value || Baritone.settings().allowBreakAnyway.value.contains(block))
                 && !Baritone.settings().blocksToDisallowBreaking.value.contains(block)
                 // bedrock and the like, which creative mode does break
                 && (state.getDestroySpeed(bcc.world, BlockPos.ZERO) >= 0 || ctx.playerController().getGameType().isCreative());
@@ -414,7 +415,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         long hash = BetterBlockPos.longHash(x, y, z);
         BlockState there = bcc.bsi.worldContainsLoadedChunk(x, z) ? current : hopeless.get(hash);
-        if (there == null || there.getBlock() instanceof LiquidBlock || (there.getBlock() instanceof AirBlock || isPartOf(there, desired) ? carried.contains(desired.getBlock()) : mayBreakFor(bcc, x, y, z, there, desired))) {
+        if (there == null || !bcc.isPossiblyProtected(x, y, z) && (there.getBlock() instanceof LiquidBlock || (there.getBlock() instanceof AirBlock || isPartOf(there, desired) ? carried.contains(desired.getBlock()) : mayBreakFor(bcc, x, y, z, there, desired)))) {
             hopeless.remove(hash);
             return false;
         }
@@ -471,7 +472,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && !waterFirst(bcc, x, y, z)) {
+                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && !waterFirst(bcc, x, y, z) && !bcc.isPossiblyProtected(x, y, z)) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
                         if (rot.isPresent()) {
@@ -512,7 +513,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired)) {
+                    if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired) && !bcc.isPossiblyProtected(x, y, z)) {
                         if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(desired)) {
                             continue; // see GoalBeside for those
                         }
@@ -1137,7 +1138,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             missing.merge(desired, 1, Integer::sum);
                             notHad++;
                         } else {
-                            inTheWay.merge(there, 1, Integer::sum);
+                            // a hole is only in here when the server doesn't let us fill it
+                            inTheWay.merge(there.getBlock() instanceof AirBlock ? desired : there, 1, Integer::sum);
                         }
                         continue;
                     }

@@ -38,6 +38,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
@@ -128,6 +129,11 @@ public final class TestWorld implements IPlayerContext {
 
         @Override
         public boolean onClimbable() {
+            return false;
+        }
+
+        @Override
+        public boolean isSwimming() {
             return false;
         }
     }
@@ -223,12 +229,7 @@ public final class TestWorld implements IPlayerContext {
 
     @Override
     public IPlayerController playerController() {
-        return (IPlayerController) Proxy.newProxyInstance(TestWorld.class.getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
-            if (method.getName().equals("getBlockReachDistance")) {
-                return 4.5;
-            }
-            throw new UnsupportedOperationException(method.getName());
-        });
+        return TestBaritone.controller(GameType.SURVIVAL);
     }
 
     @Override
