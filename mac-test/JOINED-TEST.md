@@ -33,8 +33,8 @@ or played it.** None of them may be changed after a run.
 The minutes are what the waits and limits add up to when things go normally. **If there are only two hours, run 1 and 2. With five, 1 to 4.**
 
 **Not in here, because the Mac has passed it and the join can't have changed it:** the 60 flights over mountains and the other chases of
-[SECOND-TEST.md](../swarm/SECOND-TEST.md). In TICKS made-up chases over hills, water and lava, each with a landing, the joined bots did the same as
-`5bca6cde`, tick for tick. That holds for `swarmSoar` off. Part 8 is for on.
+[SECOND-TEST.md](../swarm/SECOND-TEST.md). In 600 made-up flights over hills, water and lava, each with a landing, the joined bots did the same as the
+swarm's own branch (`claude/swarm-ledge-landing` at `29a91b95`), tick for tick. That holds for `swarmSoar` off. Part 8 is for on.
 
 ## Part 1: it starts, and a normal player loses nothing (60 minutes)
 
@@ -73,12 +73,14 @@ Four games and `swarm-run` from this branch, set up as in [THIRD-TEST.md](../swa
 | | What | How often | Pass |
 | --- | --- | --- | --- |
 | 3a | The flat check of a new build, part 1 of THIRD-TEST | 20 flights | 17 touched, nobody dies |
-| 3b | The hillside and the low cliff without fireworks, parts 5 and 2 of [HILLSIDE-TEST.md](../swarm/HILLSIDE-TEST.md) | 4 + 2 rounds, 24 landings | 24 of 24 on dry ground, nobody loses more than 5 points of health, also not after touching down |
-| 3c | The same hillside with full fireworks, part 6 there | 2 rounds, 8 landings | 8 of 8 on dry ground, nobody loses more than 5 points, also not after touching down |
-| 3d | Beside a lake and on a mountainside, part 6 of [SLOW-TEST.md](../swarm/SLOW-TEST.md) | 2 + 4 rounds, 24 landings | 8 of 8 beside the lake on dry ground, nobody dies, nobody loses more than 5 points, also not after touching down |
-| 3e | A server that stops for three seconds, parts 2 and 3 of SLOW-TEST | 3 stops, 5 flights | `swarm-run` says nothing about a clock. No flight starts over, nobody dies |
+| 3b | Landing on a mountainside, part 1 of [LEDGE-TEST.md](../swarm/LEDGE-TEST.md) | 2 rounds on each of three, 24 landings | Nobody dies, nobody loses more than 5 points of health, and at most 1 of 24 ends up more than 3 blocks below where it first touched the ground |
+| 3c | Beside lava without fireworks: the low cliff and the hillside, part 3 there | 1 + 2 rounds, 12 landings | 12 of 12 on dry ground, nobody loses more than 5 points |
+| 3d | The hillside with full fireworks, part 6 of [HILLSIDE-TEST.md](../swarm/HILLSIDE-TEST.md), and beside a lake, as in part 6 of [SLOW-TEST.md](../swarm/SLOW-TEST.md) | 2 + 2 rounds, 16 landings | 16 of 16 on dry ground, nobody loses more than 5 points |
+| 3e | A server that stops for three seconds, part 2 of LEDGE-TEST | Until 6 stops count, 12 flights at most | No flight starts over. `swarm-run` says nothing about a clock, and of nobody that they died unless the server's log says so too, and it doesn't |
 
-Look at each bot for five seconds after it has touched down. The last run of these landings had one that slid off a ledge there and lost 17 points. Stop at the first death.
+3b, 3c and 3e are LEDGE-TEST with its own marks. If the Mac has passed that on `29a91b95`, fly 3a, 3c and 3d only: the joined bots land the same
+in simulation, but one landing place in lava is worth a second look. For each landing, write down the health and the height at the first touch and
+three seconds after it stands. Stop at the first death or the first player in lava.
 
 ## Part 4: long ways, with the controller (120 minutes)
 

@@ -362,6 +362,26 @@ fn flies_on_a_slow_server() {
     }
 }
 
+/// A server that stood still for a few seconds puts everybody back to where it last saw them. That's as far as a death takes
+/// somebody, and it used to end the flight.
+#[test]
+fn whoever_is_put_back_is_not_dead() {
+    let mut w = World::new(set(Start::Posts, vec![How::Net; 3]), 11);
+    let mut back = 0;
+    while w.show.flown.len() < 3 {
+        while w.show.flown.len() < 3 && !w.show.news.last().is_some_and(|n| n == "closing in") { w.tick(); }
+        if w.show.flown.len() == back {
+            for _ in 0..20 { w.tick(); }
+            for b in &mut w.all { let at = b.was(50); assert!(len(sub(at, b.p)) > 48., "{at:?}"); b.p = at; }
+            back += 1;
+        }
+        let flown = w.show.flown.len();
+        while w.show.flown.len() == flown && !w.show.finished() { w.tick(); }
+    }
+    assert_eq!(back, 3);
+    for (f, _) in &w.show.flown { assert!(f.ended != "the runner died" && f.trouble.values().all(|t| !t.died), "{}", f.say()); }
+}
+
 /// Nobody leaves, but the server's clock starts somewhere else, as when a proxy moves everybody to another world.
 #[test]
 fn goes_along_when_everybodys_clock_jumps() {
