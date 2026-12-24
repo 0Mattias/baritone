@@ -175,6 +175,20 @@ public class SwarmPlanTest {
         this.assertCount("{candle=3, oak_slab=3, torch=1}", 0, 4, this.part(0, 0, 0, 3, 2, 3));
     }
 
+    /**
+     * The other half goes on top of it, nothing has to go. Or a bot that ran out in between would say that it can't get there
+     */
+    @Test
+    public void halfOfADoubleSlabIsHalfDone() {
+        this.want(0, 0, 0, Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE));
+        this.want(1, 0, 0, Blocks.SNOW.defaultBlockState().setValue(BlockStateProperties.LAYERS, 5));
+        this.put(0, 0, 0, Blocks.OAK_SLAB);
+        this.put(1, 0, 0, Blocks.SNOW.defaultBlockState().setValue(BlockStateProperties.LAYERS, 3));
+        this.assertCount("{oak_slab=1, snow=2}", 0, 2, this.part(0, 0, 0, 3, 2, 3));
+        this.put(0, 0, 0, Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        this.assertCount("{oak_slab=2, snow=2}", 1, 2, this.part(0, 0, 0, 3, 2, 3));
+    }
+
     @Test
     public void whatNoItemMakesHasTheNameOfTheBlock() {
         this.want(0, 0, 0, Blocks.NETHER_PORTAL);

@@ -925,10 +925,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (bcc.mayBreakKept != mayBreakKept) {
             bcc = new BuilderCalculationContext(); // one more is done, so the next search is to leave the others alone again
         }
-        if (noWayToAny) {
+        if (noWayToAny && !part) { // with a part, whoever gave it lets us put our footing further away first
             giveUpWhatDependsOnTheSpot(bcc);
-            noWayToAny = false;
         }
+        noWayToAny = false;
         if (Baritone.settings().distanceTrim.value) {
             trim();
         }
@@ -2060,7 +2060,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether it's the lower one of two slabs, or some of the layers of snow, that go there. No item places all of it at
      * once, but another one on top gets it closer. An upper slab is just wrong, as we may not get to the bottom of it
      */
-    private static boolean isPartOf(BlockState current, BlockState desired) {
+    static boolean isPartOf(BlockState current, BlockState desired) {
         if (current.getBlock() != desired.getBlock()) {
             return false;
         }

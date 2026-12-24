@@ -242,7 +242,8 @@ final class SwarmPlan implements ISchematic {
                 return;
             }
             this.left++;
-            if (!current.isAir() && !(current.canBeReplaced() && !wanted.isAir())) {
+            final boolean isPart = BuilderProcess.isPartOf(current, wanted); // the rest goes on top of it
+            if (!isPart && !current.isAir() && !(current.canBeReplaced() && !wanted.isAir())) {
                 this.extra++;
             }
             if (wanted.isAir()) {
@@ -256,7 +257,7 @@ final class SwarmPlan implements ISchematic {
                     return; // counted there
                 }
             }
-            this.need.merge(name(wanted), items(wanted), Integer::sum);
+            this.need.merge(name(wanted), items(wanted) - (isPart ? items(current) : 0), Integer::sum);
         }
 
         /**

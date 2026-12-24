@@ -29,6 +29,7 @@ import baritone.behavior.Behavior;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -172,7 +173,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
             return false; // something was broken here
         }
         AABB around = new AABB(pos).inflate(1);
-        return ctx.entitiesStream().anyMatch(entity -> entity != ctx.player() && entity.blocksBuilding && entity.getBoundingBox().intersects(around));
+        return ctx.entitiesStream().anyMatch(entity -> entity instanceof Player && entity != ctx.player() && entity.blocksBuilding && entity.getBoundingBox().intersects(around));
     }
 
     @Override

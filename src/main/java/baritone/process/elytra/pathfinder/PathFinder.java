@@ -379,7 +379,7 @@ final class PathFinder {
         long lastRegion = NetherPathfinder.key(start.minX() >> 9, start.minZ() >> 9);
         startNode.cost = 0;
         if (gap != 0 && start.size == Size.X2) {
-            startNode.center = centerOfGap(ctx, start, gap, fakeChunkMode);
+            startNode.center = centerOfGap(ctx, bounds, start, gap, fakeChunkMode);
         }
         startNode.combinedCost = startNode.estimatedCostToGoal;
         s.openSet.insert(startNode);

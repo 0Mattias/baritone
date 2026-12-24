@@ -398,6 +398,25 @@ public class SwarmGroundTest {
         assertFalse(command.goal.isInGoal(10, 64, 8));
     }
 
+    /**
+     * What it can't stand on it tries from one side after another, and gives up when there is no way. But what is in the way
+     * can be that it may not put its footing where it would have to
+     */
+    @Test
+    public void looksFurtherAwayBeforeItGivesUp() {
+        this.yard.inventory.items.set(0, new ItemStack(Items.WHITE_CARPET, 1));
+        assertNotNull(this.buildOne(Blocks.WHITE_CARPET.defaultBlockState()).goal);
+        final SwarmTask task = SwarmTask.build("w", "one.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 64, 8), null, List.of());
+        this.builderTick(true);
+        this.builderTick(true);
+        SwarmWork.Progress progress = this.ground.look(task);
+        assertFalse("it hasn't looked with more allowed yet", progress.noWay || progress.gaveUp);
+        assertNotNull(this.builderTick(false).goal);
+        this.builderTick(true);
+        progress = this.ground.look(task);
+        assertTrue(progress.noWay);
+    }
+
     @Test
     public void takesAwayWhatItStoodOn() {
         this.fill(LEFT);

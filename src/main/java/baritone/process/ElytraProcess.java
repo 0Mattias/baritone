@@ -265,9 +265,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             final BetterBlockPos end = this.behavior.pathManager.path.getLast();
             if (end != null && (ctx.player().position().distanceToSqr(end.getCenter()) < 1 || isInLandingColumn(ctx.player().position()))) {
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
-                    logNotification(this.landingShort ? "Emergency landing" : "Pathing complete", false);
+                    logNotification(this.landingShort && !this.landHere ? "Emergency landing" : "Pathing complete", false);
                 }
-                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal && !this.landingShort && !this.landHere) {
+                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal && !this.landingShort && !isForSwarm()) {
                     // don't be active when the user logs back in
                     this.onLostControl();
                     ctx.world().disconnect();
@@ -325,8 +325,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             logDirect("Done :)");
             baritone.getInputOverrideHandler().clearAllKeys();
-            // whoever told it to land here has something else for it to do now
-            final boolean disconnect = this.landingShort && !this.landHere && Baritone.settings().disconnectOnArrival.value;
+            final boolean disconnect = this.landingShort && !isForSwarm() && Baritone.settings().disconnectOnArrival.value;
             this.onLostControl();
             if (disconnect) {
                 ctx.world().disconnect(); // nobody may be there to look after the player, wherever this is
@@ -583,6 +582,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSpot = null;
         this.landingSearchState = null;
         this.state = State.FLYING;
+    }
+
+    /**
+     * A swarm has something else to do for a bot that has landed, or wants to know that it had to land on the way
+     */
+    private boolean isForSwarm() {
+        return this.landHere || baritone.getSwarmProcess() != null && baritone.getSwarmProcess().isActive();
     }
 
     /**
