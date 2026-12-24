@@ -150,7 +150,10 @@ public class ToolSet {
                 bestSilkTouch = silkTouch;
             } else if (speed == highestSpeed) {
                 int cost = getMaterialCost(itemStack);
-                if ((cost < lowestCost && (silkTouch || !bestSilkTouch)) ||
+                // everything is as fast at a block that breaks at once, and those don't wear out a hoe or a pickaxe.
+                // so there the first slot stays the best one, which may have fortune, or be the shears for short grass
+                boolean breaksAtOnce = speed == Double.POSITIVE_INFINITY;
+                if ((!breaksAtOnce && cost < lowestCost && (silkTouch || !bestSilkTouch)) ||
                         (preferSilkTouch && !bestSilkTouch && silkTouch)) {
                     highestSpeed = speed;
                     best = i;
