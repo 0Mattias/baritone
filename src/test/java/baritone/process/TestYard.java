@@ -24,6 +24,7 @@ import baritone.api.Settings;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
+import baritone.api.utils.Rotation;
 import baritone.behavior.Behavior;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
@@ -253,6 +254,8 @@ final class TestYard implements AutoCloseable {
                     return world;
                 case "worldData": // there is no cache
                     return null;
+                case "playerRotations":
+                    return new Rotation(0, 0);
                 case "playerFeet":
                     return feet;
                 default:

@@ -225,6 +225,9 @@ final class SwarmPlan implements ISchematic {
                 this.next++;
                 final BlockState current = this.world.get(x, y, z);
                 if (current == null) {
+                    if (!this.plan.area.has(x, y, z)) {
+                        continue; // only what it stood on would be out there
+                    }
                     this.unseen = true;
                     break;
                 }

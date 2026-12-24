@@ -154,3 +154,7 @@ javadoc {
     source = sourceSets.api.allJava
     classpath += sourceSets.api.compileClasspath
 }
+
+tasks.withType(Test).configureEach {
+    testLogging.exceptionFormat = 'full' // look into it, then take this out again
+}
