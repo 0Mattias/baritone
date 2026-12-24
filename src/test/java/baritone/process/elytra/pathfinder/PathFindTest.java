@@ -20,6 +20,7 @@ package baritone.process.elytra.pathfinder;
 import net.minecraft.core.BlockPos;
 import org.junit.Test;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
@@ -214,6 +215,52 @@ public class PathFindTest {
         final NetherPathfinder ctx = room(0, 0, 0);
         assertEquals(fromRoom(ctx, false).blocks, fromRoom(ctx, true).blocks);
         assertFalse(fromRoom(ctx, true).finished);
+    }
+
+    /**
+     * rock with a tunnel through it to the open at x 96, 4 wide but off the grid on y and z, and a closed hole of 4 on
+     * the grid with 5 blocks of rock in between. The hole is the nearest free cube of 4 to everything in the tunnel
+     */
+    private static NetherPathfinder tunnelBesideAHole(int off) {
+        final NetherPathfinder ctx = room(0, 0, 0);
+        clear(ctx, 20, 60 + off, 67, 76, 4, 4);
+        clear(ctx, 40, 60, 76, 4, 4, 4);
+        return ctx;
+    }
+
+    @Test
+    public void theWayOutStartsWhereThePlayerIs() {
+        for (int off = 1; off < 4; off++) {
+            final NetherPathfinder ctx = tunnelBesideAHole(off);
+            for (int y = 60 + off; y < 64 + off; y++) {
+                for (int z = 67; z < 71; z++) {
+                    final String from = "from 40," + y + "," + z;
+                    assertNull(from, ctx.pathFind(40, y, z, 180, 64, 30, true, false, false, 10000, true, 8.0));
+                    final PathSegment out = ctx.pathFind(40, y, z, 180, 64, 30, true, true, false, 10000, true, 8.0);
+                    assertNotNull(from, out);
+                    assertTrue(from, out.finished);
+                    assertFlyable(ctx, out, 4);
+                    final BlockPos first = out.blocks.get(0);
+                    assertNull("can't see " + first + " " + from, Raytracer.raytrace(ctx, 40.5, y + 0.5, z + 0.5, first.getX(), first.getY(), first.getZ(), NetherPathfinder.CacheMiss.SOLID));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void aWayOutBehindAWallIsNoWayOut() {
+        final NetherPathfinder ctx = tunnelBesideAHole(1);
+        // a pocket too small to fly in, one block of rock below the tunnel
+        clear(ctx, 40, 58, 68, 2, 2, 2);
+        assertNull(ctx.pathFind(40, 58, 68, 180, 64, 30, true, true, false, 10000, true, 8.0));
+        // and one in the open rock around it, where there is nothing at all
+        clear(ctx, 40, 100, 4, 1, 1, 1);
+        assertEquals(blocks(ctx.pathFind(40, 100, 4, 180, 64, 30, true, false, false, 10000, true, 8.0)),
+                blocks(ctx.pathFind(40, 100, 4, 180, 64, 30, true, true, false, 10000, true, 8.0)));
+    }
+
+    private static List<BlockPos> blocks(PathSegment segment) {
+        return segment == null ? null : segment.blocks;
     }
 
     @Test
