@@ -22,6 +22,7 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -140,6 +141,7 @@ public class MineProcessTest {
         set(settings.allowSprint, false);
         set(settings.considerPotionEffects, false);
         set(settings.mineScanDroppedItems, false);
+        set(settings.legitMine, false);
         set(settings.mineGoalUpdateInterval, 0);
         set(settings.notificationOnMineFail, false);
         set(settings.logger, message -> {});
@@ -253,6 +255,21 @@ public class MineProcessTest {
         process.onTick(false, true);
         assertNull(process.onTick(true, true));
         assertFalse(process.isActive());
+    }
+
+    /**
+     * A search gives back what it has when a block costs less than ten times what the goal is worth
+     */
+    @Test
+    public void tunnelsThroughDeepslateWhenThereIsNoOtherWay() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        Goal goal = process.onTick(false, true).goal;
+        double before = goal.heuristic(0, -59, 0) - goal.heuristic(1, -59, 0);
+        goal = process.onTick(true, true).goal;
+        double after = goal.heuristic(0, -59, 0) - goal.heuristic(1, -59, 0);
+        assertTrue("only " + after + " after " + before, after * 10 > 99); // a wooden pickaxe
+        assertSame("a new goal every time is a new search every time", goal, process.onTick(false, true).goal);
     }
 
     private static void goTo(ResourceKey<Level> dimension, MineProcess process) {

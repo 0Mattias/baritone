@@ -70,6 +70,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
+    private boolean exploreAtAnyCost;
     private int desiredQuantity;
     private ResourceKey<Level> dimension; // the one we were told to mine in
     private int tickCount;
@@ -112,6 +113,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 knownOreLocations.removeIf(blacklist::contains);
             } else if (knownOreLocations.isEmpty() && !failedWithoutOres) {
                 failedWithoutOres = true; // that search can still have been for the last ore, which is gone by now. look once more
+                exploreAtAnyCost = true; // or it was exploring, and a tunnel is too expensive for that. so ask for more this time
+                branchPointRunaway = null;
             } else {
                 logDirect("Unable to find any path to " + filter + ", canceling mine");
                 if (Baritone.settings().notificationOnMineFail.value) {
@@ -258,10 +261,19 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         // TODO shaft mode, mine 1x1 shafts to either side
         // TODO also, see if the GoalRunAway with maintain Y at 11 works even from the surface
         if (branchPointRunaway == null) {
+            // this goal is never reached. the search takes the best way that it has found, but only one where every block
+            // costs less than ten times (AbstractNodeCostSearch.COEFFICIENTS) what it gets us closer. that's 21 at first,
+            // and a tunnel through deepslate costs 39 a block with an iron pickaxe and 99 with a wooden one
+            double weight = exploreAtAnyCost ? 5 : 1;
             branchPointRunaway = new GoalRunAway(1, y, branchPoint) {
                 @Override
                 public boolean isInGoal(int x, int y, int z) {
                     return false;
+                }
+
+                @Override
+                public double heuristic(int x, int y, int z) {
+                    return super.heuristic(x, y, z) * weight;
                 }
 
                 @Override
@@ -758,6 +770,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.branchPoint = null;
         this.branchPointRunaway = null;
         this.failedWithoutOres = false;
+        this.exploreAtAnyCost = false;
         this.anticipatedDrops = new HashMap<>();
         this.drops.clear();
         this.withoutTool.clear();
