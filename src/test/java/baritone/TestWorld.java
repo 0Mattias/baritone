@@ -101,7 +101,7 @@ public final class TestWorld implements IPlayerContext {
         TestBaritone.set(ChunkAccess.class, chunks.chunk, "levelHeightAccessor", LevelHeightAccessor.create(MIN_Y, HEIGHT));
         TestBaritone.set(LevelChunk.class, chunks.chunk, "level", level);
 
-        TestBaritone.set(Level.class, level, "worldBorder", new WorldBorder());
+        TestBaritone.set(ClientLevel.class, level, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, level, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         TestBaritone.set(ClientLevel.class, level, "chunkSource", chunks);
 
