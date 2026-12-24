@@ -39,6 +39,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -92,6 +93,13 @@ public final class ElytraBehavior implements Helper {
      * Remaining cool-down ticks between firework usage
      */
     private int remainingFireworkTicks;
+
+    /**
+     * Remaining ticks to wait for the server's answer to the last firework. While it hangs or is far away nothing shows
+     * that one was used, and all that are used until then go off at once
+     */
+    private int unansweredFireworkTicks;
+    private static final int FIREWORK_ANSWER_TICKS = 60;
 
     /**
      * Remaining cool-down ticks after the player's position and rotation are reset by the server
@@ -562,6 +570,10 @@ public final class ElytraBehavior implements Helper {
     }
 
     public void onReceivePacket(PacketEvent event) {
+        if (event.getPacket() instanceof ClientboundBlockChangedAckPacket) {
+            // comes for every item that is used, right after what it did. so either the firework is there, or it won't be
+            ctx.minecraft().execute(() -> this.unansweredFireworkTicks = 0);
+        }
         if (event.getPacket() instanceof ClientboundPlayerPositionPacket) {
             ctx.minecraft().execute(() -> {
                 this.remainingSetBackTicks = Baritone.settings().elytraFireworkSetbackUseDelay.value;
@@ -645,11 +657,16 @@ public final class ElytraBehavior implements Helper {
         if (this.remainingFireworkTicks > 0) {
             this.remainingFireworkTicks--;
         }
+        if (this.unansweredFireworkTicks > 0) {
+            this.unansweredFireworkTicks--;
+        }
         if (this.remainingSetBackTicks > 0) {
             this.remainingSetBackTicks--;
         }
         if (!this.getAttachedFirework().isPresent()) {
             this.minimumBoostTicks = 0;
+        } else {
+            this.unansweredFireworkTicks = 0;
         }
 
         // Reset rendered elements
@@ -936,7 +953,7 @@ public final class ElytraBehavior implements Helper {
         ).lengthSqr();
 
         final double elytraFireworkSpeed = Baritone.settings().elytraFireworkSpeed.value;
-        if (this.remainingFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
+        if (this.remainingFireworkTicks <= 0 && this.unansweredFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
@@ -957,6 +974,7 @@ public final class ElytraBehavior implements Helper {
             this.useFirework(rotation, hand);
             this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0));
             this.remainingFireworkTicks = 10;
+            this.unansweredFireworkTicks = FIREWORK_ANSWER_TICKS;
             this.deployedFireworkLastTick = true;
         }
     }
