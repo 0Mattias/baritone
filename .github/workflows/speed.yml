@@ -10,8 +10,6 @@ jobs:
     outputs:
       builds: ${{ steps.p.outputs.builds }}
       runs: ${{ steps.p.outputs.runs }}
-      form: ${{ steps.p.outputs.form }}
-      profile: ${{ steps.p.outputs.profile }}
     steps:
     - uses: actions/checkout@v6
     - id: p
@@ -109,18 +107,18 @@ jobs:
         sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
         mkdir -p mc; python3 bench/launch.py setup mc
         lscpu | grep "Model name"
+        IFS=: read -r number builds jobs form profile <<< "${{ matrix.order }}"   # 1:upstream,fork:walk+mine:standalone:no
         n=0
-        for b in $(echo "${{ matrix.order }}" | cut -d: -f2 | tr , ' '); do
+        for b in $(echo "$builds" | tr , " "); do
           n=$((n+1)); rm -rf game; mkdir -p game/saves; tar xzf world.tgz -C game/saves
           extra=""
-          [ "${{ needs.plan.outputs.profile }}" = yes ] && extra="-XX:StartFlightRecording=settings=profile,filename=$PWD/$n-$b.jfr,maxsize=500m -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
-          xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-${{ needs.plan.outputs.form }}.jar $extra -Dbaritone.bench=run -Dbaritone.bench.jobs=$(echo "${{ matrix.order }}" | cut -d: -f3 | tr + ,) -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
+          [ "$profile" = yes ] && extra="-XX:StartFlightRecording=settings=profile,filename=$PWD/$n-$b.jfr,maxsize=500m -Dbaritone.bench.jfr=$PWD/$n-$b.jfr -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
+          xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-$form.jar $extra -Dbaritone.bench=run -Dbaritone.bench.jobs=$(echo "$jobs" | tr + ,) -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
           echo "=== RESULT $b ${{ matrix.order }} $n"; grep -v "^EACH" $n-$b.txt || tail -40 $n-$b.log
           grep -m 40 -A 6 "Exception" $n-$b.log | head -80 || true
         done
     - name: Profile
-      if: needs.plan.outputs.profile == 'yes'
-      run: for f in *.jfr; do echo "=== PROFILE $f"; python3 bench/profile.py $f; done
+      run: for f in $(ls *.jfr 2>/dev/null); do echo "=== PROFILE $f"; python3 bench/profile.py $f; done
     - uses: actions/upload-artifact@v7
       if: always()
       with: {name: "result-${{ strategy.job-index }}", path: "*-*.*", retention-days: 14}

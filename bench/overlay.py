@@ -25,4 +25,4 @@ assert n > 10, n
 t = t.replace("baritone.bench.Bench", "Bench").replace("import baritone.Baritone;", "import baritone.Baritone;\nimport baritone.bench.Bench;", 1)
 f.write_text(t)
 f = root / "scripts/proguard.pro"
-f.write_text("-keep class baritone.bench.** { *; }\n-dontwarn java.lang.management.**\n-dontwarn com.sun.management.**\n" + f.read_text())
+f.write_text("-keep class baritone.bench.** { *; }\n-dontwarn java.lang.management.**\n-dontwarn com.sun.management.**\n-dontwarn jdk.jfr.**\n" + f.read_text())

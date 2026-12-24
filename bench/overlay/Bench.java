@@ -189,6 +189,14 @@ public final class Bench {
     private static void quit(int code) {
         out.close();
         System.out.println("BENCH QUIT " + code);
+        // halt leaves the profile empty otherwise
+        for (jdk.jfr.Recording recording : jdk.jfr.FlightRecorder.isAvailable() && System.getProperty("baritone.bench.jfr") != null ? jdk.jfr.FlightRecorder.getFlightRecorder().getRecordings() : List.<jdk.jfr.Recording>of()) {
+            try {
+                recording.dump(Paths.get(System.getProperty("baritone.bench.jfr")));
+            } catch (java.io.IOException e) {
+                e.printStackTrace();
+            }
+        }
         Runtime.getRuntime().halt(code);
     }
 
@@ -551,8 +559,12 @@ public final class Bench {
         });
         if (wants("fixed")) {
             ready(s, "tp @a SX 100 SZ", "gamemode spectator @a", "tp @a SX 100 SZ");
-            s.add(() -> waitForChunks(10));
+            s.add(() -> waitForChunks(8));
             s.add(Bench::fixed);
+        }
+        if (wants("proof")) {
+            ready(s, "tp @a SX 100 SZ", "gamemode spectator @a", "tp @a SX 100 SZ");
+            s.add(Bench::proof);
         }
         if (wants("walk")) {
             ready(s, "execute positioned SX 0 SZ positioned over motion_blocking_no_leaves run tp @a ~ ~ ~");
@@ -685,8 +697,8 @@ public final class Bench {
         List<LevelChunk> chunks = new ArrayList<>();
         int cx = mc().player.blockPosition().getX() >> 4;
         int cz = mc().player.blockPosition().getZ() >> 4;
-        for (int x = -10; x <= 10; x++) {
-            for (int z = -10; z <= 10; z++) {
+        for (int x = -8; x <= 8; x++) {
+            for (int z = -8; z <= 8; z++) {
                 chunks.add(world.getChunk(cx + x, cz + z));
             }
         }
@@ -730,9 +742,9 @@ public final class Bench {
         List<BlockPos> caves = new ArrayList<>();
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         while (surface.size() < 120) {
-            int x = (cx << 4) + random.nextInt(260) - 130;
-            int z = (cz << 4) + random.nextInt(260) - 130;
-            int y = mc().level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            int x = (cx << 4) + random.nextInt(230) - 115;
+            int z = (cz << 4) + random.nextInt(230) - 115;
+            int y = mc().level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
             surface.add(new BlockPos(x, y, z));
         }
         for (int tries = 0; tries < 2_000_000 && caves.size() < 60; tries++) {
@@ -804,6 +816,182 @@ public final class Bench {
         named.time("search-caves", 7, 30, i -> search.run(caves.get(i), new GoalBlock(caves.get(i + 30))));
         named.time("search-ores", 11, 30, i -> search.run(caves.get(i + 15), oreGoal));
         time("context", 15, 50, i -> new CalculationContext(baritone, true).minY);
+    }
+
+    // ---------------------------------------------------------------- old against new
+
+    /** Hills and caves of made-up blocks, a few of them any state that the game has */
+    private static final class MadeUp extends baritone.utils.BlockStateInterface {
+
+        static final int SIZE = 96;
+        static final int BOTTOM = 40;
+        static final int HEIGHT = 56;
+        private final BlockState[] states = new BlockState[SIZE * SIZE * HEIGHT];
+        private final int[] top = new int[SIZE * SIZE];
+
+        MadeUp(long seed) {
+            super(new baritone.utils.pathing.BetterWorldBorder(mc().level.getWorldBorder()), -64, 384);
+            Random r = new Random(seed);
+            BlockState air = Blocks.AIR.defaultBlockState();
+            Block[] ground = {Blocks.STONE, Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.SAND, Blocks.GRAVEL, Blocks.NETHERRACK, Blocks.OAK_LOG, Blocks.OBSIDIAN, Blocks.SOUL_SAND, Blocks.MAGMA_BLOCK, Blocks.ICE, Blocks.BEDROCK, Blocks.FARMLAND, Blocks.MUD};
+            Block[] odd = {Blocks.WATER, Blocks.LAVA, Blocks.LADDER, Blocks.VINE, Blocks.OAK_DOOR, Blocks.OAK_FENCE, Blocks.OAK_FENCE_GATE, Blocks.STONE_SLAB, Blocks.OAK_STAIRS, Blocks.OAK_LEAVES, Blocks.COBWEB, Blocks.TALL_GRASS, Blocks.SNOW, Blocks.WHITE_CARPET, Blocks.SCAFFOLDING, Blocks.OAK_TRAPDOOR, Blocks.CHEST, Blocks.CACTUS, Blocks.LILY_PAD, Blocks.TRIPWIRE, Blocks.CANDLE, Blocks.POWDER_SNOW, Blocks.HONEY_BLOCK, Blocks.GLASS};
+            int kinds = 1 + r.nextInt(6);
+            int cell = 6 + r.nextInt(12);
+            double steep = r.nextDouble() * 16;
+            double oddness = r.nextInt(3) == 0 ? 0 : r.nextDouble() * 0.08;
+            double wildness = r.nextInt(3) == 0 ? 0 : r.nextDouble() * 0.05;
+            double holes = r.nextDouble() * 0.5;
+            double water = BOTTOM + r.nextDouble() * 24;
+            double[][] heights = new double[SIZE / cell + 2][SIZE / cell + 2];
+            double[][][] caves = new double[SIZE / cell + 2][HEIGHT / 6 + 2][SIZE / cell + 2];
+            for (double[] row : heights) {
+                Arrays.setAll(row, i -> BOTTOM + 16 + r.nextDouble() * steep);
+            }
+            for (double[][] a : caves) {
+                for (double[] b : a) {
+                    Arrays.setAll(b, i -> r.nextDouble());
+                }
+            }
+            int all = Block.BLOCK_STATE_REGISTRY.size();
+            for (int x = 0; x < SIZE; x++) {
+                for (int z = 0; z < SIZE; z++) {
+                    double fx = (double) (x % cell) / cell;
+                    double fz = (double) (z % cell) / cell;
+                    int gx = x / cell;
+                    int gz = z / cell;
+                    double h = (heights[gx][gz] * (1 - fx) + heights[gx + 1][gz] * fx) * (1 - fz) + (heights[gx][gz + 1] * (1 - fx) + heights[gx + 1][gz + 1] * fx) * fz;
+                    for (int y = BOTTOM; y < BOTTOM + HEIGHT; y++) {
+                        BlockState state = y < h ? ground[Math.floorMod(gx * 7 + gz * 3 + (y >> 3), kinds) * 5 % ground.length].defaultBlockState() : y < water ? Blocks.WATER.defaultBlockState() : air;
+                        int gy = (y - BOTTOM) / 6;
+                        double cave = (caves[gx][gy][gz] * (1 - fx) + caves[gx + 1][gy][gz] * fx) * (1 - fz) + (caves[gx][gy + 1][gz + 1] * (1 - fx) + caves[gx + 1][gy][gz + 1] * fx) * fz;
+                        if (y < h && cave < holes * 0.8) {
+                            state = air;
+                        }
+                        double dice = r.nextDouble();
+                        if (dice < oddness) {
+                            List<BlockState> of = odd[r.nextInt(odd.length)].getStateDefinition().getPossibleStates();
+                            state = of.get(r.nextInt(of.size()));
+                        } else if (dice < oddness + wildness) {
+                            state = Block.BLOCK_STATE_REGISTRY.byId(r.nextInt(all));
+                        }
+                        states[(x * SIZE + z) * HEIGHT + y - BOTTOM] = state;
+                        if (!state.isAir()) {
+                            top[x * SIZE + z] = y;
+                        }
+                    }
+                }
+            }
+        }
+
+        BetterBlockPos stand(Random r, boolean inside) {
+            for (int i = 0; i < 2000; i++) {
+                int x = 4 + r.nextInt(SIZE - 8);
+                int z = 4 + r.nextInt(SIZE - 8);
+                int y = inside ? BOTTOM + 2 + r.nextInt(HEIGHT - 8) : top[x * SIZE + z] + 1;
+                if (get0(x, y, z).isAir() && get0(x, y + 1, z).isAir() && !get0(x, y - 1, z).isAir()) {
+                    return new BetterBlockPos(x, y, z);
+                }
+            }
+            return new BetterBlockPos(SIZE / 2, BOTTOM + HEIGHT, SIZE / 2);
+        }
+
+        @Override
+        protected BlockState getUncached(int x, int y, int z) {
+            y -= 64 + BOTTOM;
+            if (x < 0 || z < 0 || x >= SIZE || z >= SIZE || y >= HEIGHT) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            return y < 0 ? Blocks.BEDROCK.defaultBlockState() : states[(x * SIZE + z) * HEIGHT + y];
+        }
+
+        @Override
+        public boolean isLoaded(int x, int z) {
+            return x >= 0 && z >= 0 && x < SIZE && z < SIZE;
+        }
+
+        @Override
+        public boolean worldContainsLoadedChunk(int x, int z) {
+            return isLoaded(x, z);
+        }
+    }
+
+    private static Goal someGoal(MadeUp world, Random r) {
+        BetterBlockPos to = world.stand(r, r.nextBoolean());
+        switch (r.nextInt(7)) {
+            case 0:
+                return new GoalXZ(to.x, to.z);
+            case 1:
+                return new baritone.api.pathing.goals.GoalGetToBlock(to);
+            case 2:
+                return new baritone.api.pathing.goals.GoalNear(to, r.nextInt(4));
+            case 3:
+                return new baritone.api.pathing.goals.GoalYLevel(to.y);
+            case 4: {
+                Goal[] goals = new Goal[1 + r.nextInt(150)];
+                for (int i = 0; i < goals.length; i++) {
+                    BlockPos at = new BlockPos(r.nextInt(MadeUp.SIZE), MadeUp.BOTTOM + r.nextInt(MadeUp.HEIGHT), r.nextInt(MadeUp.SIZE));
+                    switch (r.nextInt(8)) {
+                        case 0: goals[i] = new baritone.process.BuilderProcess.GoalBreak(at); break;
+                        case 1: goals[i] = new baritone.process.BuilderProcess.GoalPlace(at); break;
+                        case 2: goals[i] = new baritone.process.BuilderProcess.GoalAdjacent(at, at.relative(net.minecraft.core.Direction.from3DDataValue(r.nextInt(6))), r.nextBoolean()); break;
+                        case 3: goals[i] = new baritone.api.pathing.goals.GoalGetToBlock(at); break;
+                        case 4: goals[i] = new baritone.api.pathing.goals.GoalTwoBlocks(at); break;
+                        default: goals[i] = new GoalBlock(at); break;
+                    }
+                }
+                Goal one = new GoalComposite(goals);
+                return r.nextBoolean() ? one : new baritone.process.BuilderProcess.JankyGoalComposite(one, new GoalComposite(goals[0]));
+            }
+            default:
+                return new GoalBlock(to);
+        }
+    }
+
+    /** Prints a line for each made-up world, the same for two builds that find the same paths after looking at the same nodes */
+    private static void proof() {
+        int worlds = Integer.getInteger("baritone.bench.worlds", 1500);
+        long until = System.nanoTime() + 60_000_000_000L * Integer.getInteger("baritone.bench.minutes", 12);
+        int found = 0;
+        int slow = 0;
+        long nodes = 0;
+        long steps = 0;
+        int done = 0;
+        StringBuilder line = new StringBuilder();
+        for (int w = 0; w < worlds && System.nanoTime() < until; w++) {
+            Random r = new Random(w * 7919L + 13);
+            MadeUp world = new MadeUp(w);
+            for (int k = 0; k < 4; k++) {
+                BetterBlockPos from = world.stand(r, r.nextBoolean());
+                Goal goal = someGoal(world, r);
+                boolean blocks = r.nextInt(4) != 0;
+                CalculationContext context = new CalculationContext(baritone, true, mc().level, null, world, new baritone.utils.ToolSet(mc().player), blocks, r.nextInt(3) == 0, r.nextInt(5) != 0, r.nextInt(4) == 0 ? 2 : 0, r.nextInt(3) * 0.5f) {};
+                AStarPathFinder finder = new AStarPathFinder(from, from.x, from.y, from.z, goal, new Favoring(null, context), context);
+                PathCalculationResult result = finder.calculate(8000, 8000);
+                long h = result.getType().ordinal() + 1;
+                Optional<IPath> path = result.getPath();
+                if (path.isPresent()) {
+                    found++;
+                    steps += path.get().length();
+                    for (BetterBlockPos pos : path.get().positions()) {
+                        h = h * 1000003 + pos.x * 73856093L + pos.y * 19349663L + pos.z * 83492791L;
+                    }
+                    for (baritone.api.pathing.movement.IMovement m : path.get().movements()) {
+                        h = h * 31 + Double.hashCode(m.getCost());
+                    }
+                }
+                h = h * 31 + finder.numNodesConsidered;
+                h = h * 31 + finder.numMovementsConsidered;
+                nodes += finder.numNodesConsidered;
+                slow += finder.numNodesConsidered > 200000 ? 1 : 0;
+                line.append(' ').append(Long.toHexString(h & 0xffffffffL));
+            }
+            done++;
+            if (done % 25 == 0) {
+                say("PROOF " + (done - 25) + line);
+                line.setLength(0);
+            }
+        }
+        say("PROOF SUM worlds=" + done + " searches=" + done * 4 + " found=" + found + " steps=" + steps + " nodes=" + nodes + " slow=" + slow);
     }
 
     private static void packing(List<LevelChunk> chunks, DimensionType dimension) {
