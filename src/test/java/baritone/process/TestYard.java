@@ -66,6 +66,7 @@ import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeAccess;
 import net.minecraft.world.item.crafting.RecipePropertySet;
 import net.minecraft.world.level.ChunkPos;
@@ -140,8 +141,8 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
-        public Abilities getAbilities() {
-            return new Abilities();
+        public boolean isCreative() {
+            return false;
         }
 
         @Override
@@ -399,7 +400,7 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public FuelValues fuelValues() {
-            return FuelValues.vanillaBurnTimes(VanillaRegistries.createLookup(), FeatureFlags.VANILLA_SET);
+            return new FuelValues.Builder(VanillaRegistries.createLookup(), FeatureFlags.VANILLA_SET).add(Items.COAL, 1600).build(); // the rest goes by tags
         }
 
         @Override
@@ -516,6 +517,7 @@ final class TestYard implements AutoCloseable {
         ((World) world).all = drops;
         inventory = new Inventory(me);
         TestBaritone.set(Player.class, me, "inventory", inventory);
+        TestBaritone.set(Player.class, me, "abilities", new Abilities());
         TestBaritone.set(Player.class, me, "foodData", new FoodData());
         TestBaritone.set(Player.class, me, "inventoryMenu", new InventoryMenu(inventory, true, me));
         TestBaritone.set(Player.class, me, "containerMenu", me.inventoryMenu);

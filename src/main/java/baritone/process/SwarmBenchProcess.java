@@ -76,6 +76,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private int before;
     private int tries;
     private boolean settled;
+    private State outcome; // it has given up, and only puts things back
     private Map<String, Integer> toThrow;
     private int remaining;
 
@@ -91,6 +92,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         this.before = -1;
         this.tries = 0;
         this.settled = false;
+        this.outcome = null;
         this.toThrow = new TreeMap<>(this.task.goods);
         this.remaining = -1;
         this.untidy = true; // whoever was here before may have left something
@@ -232,7 +234,10 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
             return STAY;
         }
         final State over;
-        switch (this.task.kind) {
+        switch (this.outcome == null ? this.task.kind : SwarmTask.Kind.HALT) {
+            case HALT:
+                over = this.clean(menu, this.outcome);
+                break;
             case CRAFT:
                 over = this.craft(menu);
                 break;
@@ -277,6 +282,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
      * The end of something with a grid: first everything out of it
      */
     private State clean(final AbstractContainerMenu menu, final State over) {
+        this.outcome = over == State.DONE ? null : over; // or it would lay all of it out again
         final SwarmClicks.Result result = this.tidyBag(menu);
         this.settled &= result != SwarmClicks.Result.CLICK;
         return result == SwarmClicks.Result.CLICK ? null : over;
