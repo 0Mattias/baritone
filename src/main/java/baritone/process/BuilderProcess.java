@@ -1045,8 +1045,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (state.getBlock() instanceof LiquidBlock) {
                     // if the block itself is JUST a liquid (i.e. not just a waterlogged block), we CANNOT break it
                     // TODO for 1.13 make sure that this only matches pure water, not waterlogged blocks
-                    if (!MovementHelper.possiblyFlowing(state)) {
+                    if (state.getFluidState().isSource() || !MovementHelper.possiblyFlowing(state) && carried.contains(desired.getBlock())) {
                         // if it's a source block then we want to replace it with a throwaway
+                        // falling water stays for as long as its source does, which can be outside of the build. what goes
+                        // there can be placed right into it, but there's nothing to do about it where we want air
                         sourceLiquids.add(pos);
                     } else {
                         flowingLiquids.add(pos);
