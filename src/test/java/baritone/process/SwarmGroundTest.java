@@ -17,6 +17,7 @@
 
 package baritone.process;
 
+import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
@@ -640,6 +641,35 @@ public class SwarmGroundTest {
         assertEquals(Map.of("oak_planks", 131, "torch", 3), this.ground.bag());
         assertEquals(json("{\"k\":\"chest\",\"at\":[8,64,8],\"holds\":{\"dirt\":64,\"oak_planks\":43,\"torch\":37},\"room\":24}"), this.ground.answer());
         assertTrue(this.yard.windowClicks < 60);
+    }
+
+    /**
+     * Without allowInventory a flight doesn't get at any others
+     */
+    @Test
+    public void takesFireworksToWhereItCanUseThem() {
+        final boolean before = Baritone.settings().allowInventory.value;
+        try {
+            Baritone.settings().allowInventory.value = false;
+            for (int i = 0; i < 9; i++) {
+                this.yard.inventory.items.set(i, new ItemStack(i == 0 ? Items.DIAMOND_PICKAXE : i == 1 ? Items.FIREWORK_ROCKET : Items.DIRT, i == 0 ? 1 : 50));
+            }
+            this.yard.inventory.items.set(20, new ItemStack(Items.FIREWORK_ROCKET, 10));
+            final ChestMenu chest = this.chest(new ItemStack(Items.FIREWORK_ROCKET, 64), new ItemStack(Items.FIREWORK_ROCKET, 64), new ItemStack(Items.TORCH, 5));
+            assertTrue(this.atChest(SwarmTask.chest("c", false, new int[]{8, 64, 8}, Map.of("firework_rocket", 128, "torch", 5)), chest).done);
+            int inHotbar = 0;
+            int dirt = 0;
+            for (int i = 0; i < 36; i++) {
+                final ItemStack stack = this.yard.inventory.items.get(i);
+                inHotbar += i < 9 && stack.getItem() == Items.FIREWORK_ROCKET ? stack.getCount() : 0;
+                dirt += stack.getItem() == Items.DIRT ? stack.getCount() : 0;
+            }
+            assertEquals(178, inHotbar);
+            assertEquals("nothing got lost", 350, dirt);
+            assertEquals(Items.DIAMOND_PICKAXE, this.yard.inventory.items.get(0).getItem());
+        } finally {
+            Baritone.settings().allowInventory.value = before;
+        }
     }
 
     @Test

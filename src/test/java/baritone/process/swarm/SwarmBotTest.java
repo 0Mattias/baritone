@@ -591,8 +591,11 @@ public class SwarmBotTest {
             for (int t = 0; t < 1000 && bot.busy(); t++) {
                 sky.move(bot.tick(sky, t));
             }
-            assertTrue("at " + sky.pos, sky.landed && !bot.busy());
+            assertTrue("at " + sky.pos, sky.landed);
             assertEquals("at " + sky.pos, size > 60, sky.hurts(sky.pos));
+            // magma does nothing to whoever sneaks, so there it doesn't let go
+            assertEquals(size > 60, bot.busy());
+            assertEquals(size > 60, bot.tick(sky, 1000).sneak);
         }
     }
 
@@ -890,6 +893,105 @@ public class SwarmBotTest {
         assertFalse(this.bot.tick(this.sky, 0).jump);
         assertFalse(this.bot.busy());
         assertEquals("elytra worn out", this.lines("cannot").get(0).get("why").getAsString());
+    }
+
+    @Test
+    public void staysAfloatWhenThereIsOnlySea() {
+        final SwarmSky ocean = new SwarmSky(30, 320, new Vec3(0, 90, 0));
+        ocean.sea = 62.9;
+        ocean.gliding = true;
+        ocean.motion = new Vec3(1, 0, 0);
+        this.bot.hear(order(1, 1000, fly(0, 90, 0, 0)), 0);
+        this.bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        int longest = 0;
+        long t = 0;
+        for (; t < 6000; t++) {
+            ocean.move(this.bot.tick(ocean, t));
+            longest = Math.max(longest, ocean.held);
+        }
+        assertTrue("its breath lasts 300 ticks, and it held it for " + longest, longest < 100);
+        assertTrue("it is at " + ocean.pos, ocean.pos.y > 60);
+        assertFalse("a glide that goes on wears the elytra out", ocean.gliding);
+        // with fireworks it could fly on, to nowhere
+        ocean.fireworks = 64;
+        for (final long until = t + 2000; t < until; t++) {
+            ocean.move(this.bot.tick(ocean, t));
+        }
+        assertEquals(64, ocean.fireworks);
+        assertFalse(ocean.gliding);
+        // and from there it can still take off
+        ocean.fireworks = 64;
+        this.bot.hear(order(3, t + 1000, fly(ocean.pos.x, 100, 0, 0)), t);
+        for (final long until = t + 400; t < until; t++) {
+            ocean.move(this.bot.tick(ocean, t));
+        }
+        assertTrue("it is at " + ocean.pos, ocean.gliding && ocean.pos.y > 80);
+        // worn out it can't, and floats
+        ocean.elytra = 1;
+        ocean.gliding = false;
+        ocean.motion = Vec3.ZERO;
+        ocean.pos = new Vec3(0, 50, 0);
+        this.bot.hear(order(4, t + 1000, fly(0, 100, 0, 0)), t);
+        for (final long until = t + 2000; t < until; t++) {
+            ocean.move(this.bot.tick(ocean, t));
+        }
+        assertTrue("it is at " + ocean.pos, ocean.pos.y > 60 && ocean.held < 100);
+        // whenever it's told to fly, or to go somewhere it can't
+        for (int i = 0; i < 60; i++, t++) {
+            this.bot.hear(order(5 + i, t + 1000, i % 2 == 0 ? fly(0, 100, 0, 0) : "{\"do\":\"travel\",\"to\":[900,70,0],\"dim\":\"minecraft:the_end\"}"), t);
+            for (final long until = t + 60; t < until; t++) {
+                ocean.move(this.bot.tick(ocean, t));
+            }
+            assertTrue(this.bot.busy());
+        }
+        assertTrue("it is at " + ocean.pos, ocean.pos.y > 60 && ocean.held < 100);
+    }
+
+    @Test
+    public void standsInWaterThatIsShallow() {
+        final SwarmSky pond = new SwarmSky(30, 320, new Vec3(0, 40, 0));
+        pond.sea = 30.9;
+        pond.gliding = true;
+        pond.motion = new Vec3(1, 0, 0);
+        this.bot.hear(order(1, 1000, fly(0, 90, 0, 0)), 0);
+        this.bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        for (long t = 0; t < 8000 && this.bot.busy(); t++) {
+            pond.move(this.bot.tick(pond, t));
+        }
+        assertFalse(this.bot.busy());
+    }
+
+    @Test
+    public void waitsForTheLandToLoadBeforeItLands() {
+        this.sky.pos = new Vec3(0, 110, 0);
+        this.sky.motion = Vec3.ZERO;
+        this.bot.cutOff();
+        long t = 0;
+        for (; t < 200; t++) {
+            this.bot.tick(this.sky, t); // the game doesn't move it yet
+        }
+        for (; t < 4000 && this.bot.busy(); t++) {
+            this.sky.move(this.bot.tick(this.sky, t));
+        }
+        assertTrue(this.sky.landed && !this.bot.busy());
+        assertEquals(20, this.sky.health, 0);
+    }
+
+    @Test
+    public void landsWhenItIsBackAfterItWasCutOff() {
+        this.sky.gliding = true;
+        this.sky.motion = new Vec3(1, 0, 0);
+        this.bot.cutOff(); // and no word from a planner
+        for (long t = 0; t < 4000 && this.bot.busy(); t++) {
+            this.sky.move(this.bot.tick(this.sky, t));
+        }
+        assertTrue(this.sky.landed && !this.sky.gliding && !this.bot.busy());
+        assertEquals(20, this.sky.health, 0);
+        // on its feet already, it lets go
+        final SwarmBot other = new SwarmBot("a", 0);
+        other.cutOff();
+        other.tick(this.sky, 0);
+        assertFalse(other.busy());
     }
 
     @Test
