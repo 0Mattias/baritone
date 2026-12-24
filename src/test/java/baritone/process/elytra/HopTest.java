@@ -60,7 +60,8 @@ public class HopTest {
             assertEquals(Hop.Action.JUMP, stand(hop, LEDGE.add(i, 0, 0)));
             assertEquals(Hop.Action.NOTHING, hop.tick(true, true, true, false, LEDGE));
         }
-        assertEquals(Hop.Action.NOTHING, stand(hop, LEDGE));
+        assertEquals(Hop.Action.GIVE_UP, stand(hop, LEDGE));
+        assertEquals("said once", Hop.Action.NOTHING, hop.tick(true, true, true, false, LEDGE));
         assertEquals(Hop.Action.NOTHING, hop.tick(true, false, false, true, LEDGE)); // on to another place
         assertEquals("another place, another try", Hop.Action.JUMP, stand(hop, LEDGE.add(60, 0, 0)));
         assertEquals(true, hop.isFirst());

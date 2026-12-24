@@ -35,13 +35,16 @@ public final class Hop {
         JUMP,
         /** On the way up. The jump key has to be up in between, or pressing it again wouldn't open the elytra */
         WAIT,
-        OPEN_ELYTRA
+        OPEN_ELYTRA,
+        /** Said once a place: this was the last try, and somebody has to help */
+        GIVE_UP
     }
 
     private int ticksStanding;
     private Vec3 place;
     private int hops;
     private boolean inHop;
+    private boolean gaveUp;
 
     /**
      * @param wanted   Whether the player should be flying from here
@@ -68,9 +71,12 @@ public final class Hop {
         if (this.place == null || this.place.distanceToSqr(pos) > AWAY_DISTANCE * AWAY_DISTANCE) {
             this.place = pos;
             this.hops = 0;
+            this.gaveUp = false;
         }
         if (this.hops >= MAX_HOPS) {
-            return Action.NOTHING;
+            final boolean said = this.gaveUp;
+            this.gaveUp = true;
+            return said ? Action.NOTHING : Action.GIVE_UP;
         }
         this.hops++;
         this.inHop = true;
@@ -81,6 +87,10 @@ public final class Hop {
     public void flying() {
         this.inHop = false;
         this.ticksStanding = 0;
+    }
+
+    public boolean isInHop() {
+        return this.inHop;
     }
 
     /** Whether this is the first try at this place */

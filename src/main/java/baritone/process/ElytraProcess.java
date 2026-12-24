@@ -526,11 +526,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position());
         if (action == Hop.Action.JUMP && this.hop.isFirst()) {
             logDirect("Touched down on the way, taking off again");
+        } else if (action == Hop.Action.GIVE_UP) {
+            logDirect("Can't take off from here. Jump off somewhere higher and I'll fly on");
+            if (Baritone.settings().notificationOnPathComplete.value) {
+                logNotification("Can't take off from here", true);
+            }
         }
         if (action == Hop.Action.JUMP || action == Hop.Action.OPEN_ELYTRA) {
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         }
-        return action != Hop.Action.NOTHING;
+        return this.hop.isInHop();
     }
 
     private boolean hasNowhereToGo() {
