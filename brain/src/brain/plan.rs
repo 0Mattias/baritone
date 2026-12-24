@@ -785,7 +785,8 @@ impl Brain {
             (a, b) => a.map(|a| (a, "to the blazes")).or(b.map(|b| (b, "to the endermen"))),
         };
         match to {
-            Some((k, why)) if s.far(k.x, k.z) < 6.0 => {
+            // putting up the roof takes it a few steps away, and that is no reason to begin again
+            Some((k, why)) if s.far(k.x, k.z) < if self.order == Order::Ambush { 20.0 } else { 6.0 } => {
                 self.say("wait for the next one");
                 if why == "to the endermen" {
                     if s.bag.blocks() < 16 {
