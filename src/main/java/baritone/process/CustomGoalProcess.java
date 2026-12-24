@@ -136,8 +136,9 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
                     return new PathingCommand(this.goal, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
                 if (this.goal == null || (this.goal.isInGoal(ctx.playerFeet()) && this.goal.isInGoal(baritone.getPathingBehavior().pathStart()))) {
+                    final boolean arrived = this.goal != null; // or it was cleared
                     onLostControl(); // we're there xd
-                    if (Baritone.settings().disconnectOnArrival.value) {
+                    if (arrived && Baritone.settings().disconnectOnArrival.value) {
                         ctx.world().disconnect();
                     }
                     if (Baritone.settings().notificationOnPathComplete.value) {
