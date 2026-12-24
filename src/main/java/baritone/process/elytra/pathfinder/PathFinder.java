@@ -394,11 +394,12 @@ final class PathFinder {
         int fakeChunkVisits = 0; // if this gets too high we return
         while (!s.openSet.isEmpty()) {
             if ((numNodes & 63) == 0) { // only look at the clock once every 64 nodes
+                if (ctx.isCancelled()) { // even if the time is up as well
+                    return new Result(null, false);
+                }
                 final long now = System.currentTimeMillis() - timeDoingIO;
                 if (now >= failureTimeout || (!s.failing && now >= primaryTimeoutTime)) {
                     return new Result(bestPathSoFar(s.bestSoFar, startCenter, goalCenter), false);
-                } else if (ctx.isCancelled()) {
-                    return new Result(null, false);
                 }
             }
             numNodes++;

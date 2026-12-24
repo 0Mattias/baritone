@@ -153,6 +153,9 @@ public abstract class Movement implements IMovement, MovementHelper {
                 if (shouldHopInWater(currentState.getStatus())) {
                     currentState.setInput(Input.JUMP, true);
                 }
+                if (tooHighToGoIn(currentState.getStatus())) {
+                    currentState.setInput(Input.MOVE_FORWARD, false);
+                }
             }
         }
         // only while mining, once we're moving the movement does it. sneaking up to the last bit of the magma would keep us from stepping down
@@ -238,7 +241,27 @@ public abstract class Movement implements IMovement, MovementHelper {
                 && !MovementHelper.isLiquid(ctx, src.above()) && !MovementHelper.isLiquid(ctx, src.below())) {
             return false;
         }
-        return ctx.player().position().y < dest.y + 0.6;
+        double above = ctx.player().position().y - dest.y;
+        if (goesUnderLowCeiling(status)) {
+            return above < (ctx.player().onGround() ? -0.5 : 0.1);
+        }
+        return above < 0.6;
+    }
+
+    /**
+     * From where there's room over our head to where there's none. At the height that we usually bob at we'd only push
+     * against the edge of that ceiling, and vanilla hops a player who pushes against something up out of the water.
+     * Not while there's still something to dig, that can take longer than we can hold our breath down there
+     */
+    private boolean goesUnderLowCeiling(MovementStatus status) {
+        return status == MovementStatus.RUNNING && src.y == dest.y && !MovementHelper.canWalkThrough(ctx, dest.above(2)) && MovementHelper.canWalkThrough(ctx, src.above(2));
+    }
+
+    /**
+     * Whether to sink a bit before going on. We're 1.8 tall, so 0.2 is the most that there's room for
+     */
+    boolean tooHighToGoIn(MovementStatus status) {
+        return !ctx.player().onGround() && ctx.player().position().y > dest.y + 0.19 && goesUnderLowCeiling(status);
     }
 
     /**

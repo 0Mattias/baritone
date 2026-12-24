@@ -22,12 +22,14 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.IPlayerController;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.BlockStateInterface;
@@ -44,6 +46,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
@@ -60,6 +63,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -137,6 +141,8 @@ public class MineProcessTest {
         set(settings.allowSprint, false);
         set(settings.considerPotionEffects, false);
         set(settings.mineScanDroppedItems, false);
+        set(settings.legitMine, false);
+        set(settings.legitMineYLevel, settings.legitMineYLevel.defaultValue);
         set(settings.mineGoalUpdateInterval, 0);
         set(settings.notificationOnMineFail, false);
         set(settings.logger, message -> {});
@@ -158,11 +164,15 @@ public class MineProcessTest {
 
     // it knows of one diamond ore, at 5, 64, 5, where there is this now
     private static MineProcess withAnOre(Block there) {
+        return withAnOre(there, 5);
+    }
+
+    private static MineProcess withAnOre(Block there, int xz) {
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
             sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
         }
-        sections[(64 + 64) >> 4].setBlockState(5, 64 & 15, 5, there.defaultBlockState(), false);
+        sections[(64 + 64) >> 4].setBlockState(xz, 64 & 15, xz, there.defaultBlockState(), false);
         LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
         TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
         TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
@@ -178,6 +188,12 @@ public class MineProcessTest {
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
 
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(MineProcessTest.class.getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            if (method.getName().equals("getGameType")) {
+                return GameType.SURVIVAL;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
                 case "minecraft":
@@ -186,6 +202,8 @@ public class MineProcessTest {
                     return player;
                 case "world":
                     return world;
+                case "playerController":
+                    return controller;
                 case "worldData": // there is no cache either
                     return null;
                 case "playerFeet":
@@ -200,7 +218,7 @@ public class MineProcessTest {
         baritone.bsi = new BlockStateInterface(ctx);
         MineProcess process = new MineProcess(baritone);
         TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
-        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<>(Collections.singletonList(new BlockPos(5, 64, 5))));
+        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<>(Collections.singletonList(new BlockPos(xz, 64, xz))));
         TestBaritone.set(MineProcess.class, process, "blacklist", new ArrayList<BlockPos>());
         TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<BlockPos, Long>());
         return process;
@@ -244,6 +262,54 @@ public class MineProcessTest {
         assertFalse(process.isActive());
     }
 
+    /**
+     * A search gives back what it has when a block costs less than ten times what the goal is worth
+     */
+    @Test
+    public void tunnelsThroughDeepslateWhenThereIsNoOtherWay() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        Goal goal = process.onTick(false, true).goal;
+        double before = goal.heuristic(0, -59, 0) - goal.heuristic(1, -59, 0);
+        goal = process.onTick(true, true).goal;
+        double after = goal.heuristic(0, -59, 0) - goal.heuristic(1, -59, 0);
+        assertTrue("only " + after + " after " + before, after * 10 > 99); // a wooden pickaxe
+        assertSame("a new goal every time is a new search every time", goal, process.onTick(false, true).goal);
+    }
+
+    @Test
+    public void doesNotExploreBetweenTheBedrockOfTheNether() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        Goal goal = process.onTick(false, true).goal;
+        assertTrue(goal.heuristic(5, -59, 5) < goal.heuristic(5, -49, 5));
+
+        process = afterTheLastOre();
+        Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.NETHER));
+        goal = process.onTick(false, true).goal;
+        assertTrue("goes down to the bedrock", goal.heuristic(5, 15, 5) < goal.heuristic(5, 4, 5));
+        assertTrue(goal.heuristic(5, 15, 5) < goal.heuristic(5, 30, 5));
+
+        settings.legitMineYLevel.value = 40;
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        goal = process.onTick(false, true).goal;
+        assertTrue("that was asked for", goal.heuristic(5, 40, 5) < goal.heuristic(5, 39, 5));
+    }
+
+    /**
+     * That's what it's turned on for in the middle of a #mine
+     */
+    @Test
+    public void legitMineForgetsWhatWasFoundThroughTheWalls() {
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE, 12); // further away than it looks around
+        assertTrue(process.onTick(false, true).goal.isInGoal(12, 64, 12));
+        settings.legitMine.value = true;
+        PathingCommand command = process.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal instanceof GoalRunAway);
+        assertTrue(process.isActive());
+    }
+
     private static void goTo(ResourceKey<Level> dimension, MineProcess process) {
         Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
         TestBaritone.set(Level.class, world, "dimension", dimension);
@@ -276,6 +342,31 @@ public class MineProcessTest {
         assertFalse(process.isActive());
     }
 
+    private static void scan(MineProcess process, Runnable meanwhile) throws Exception {
+        List<BlockPos> already = new ArrayList<BlockPos>() {
+            @Override
+            public Object[] toArray() { // once everything else is searched, these are added
+                meanwhile.run();
+                return super.toArray();
+            }
+        };
+        Method rescan = MineProcess.class.getDeclaredMethod("rescan", List.class, CalculationContext.class);
+        rescan.setAccessible(true);
+        rescan.invoke(process, already, new CalculationContext((IBaritone) TestBaritone.get(BaritoneProcessHelper.class, process, "baritone")));
+    }
+
+    @Test
+    public void legitMineDoesNotTakeWhatAScanStillFinds() throws Exception {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        List<BlockPos> seen = new ArrayList<>();
+        scan(process, () -> {
+            settings.legitMine.value = true;
+            TestBaritone.set(MineProcess.class, process, "knownOreLocations", seen);
+        });
+        assertSame("those are from behind the walls", seen, TestBaritone.get(MineProcess.class, process, "knownOreLocations"));
+    }
+
     /**
      * Another #mine can be given while the world is still searched for the ores of the last one
      */
@@ -283,17 +374,10 @@ public class MineProcessTest {
         MineProcess process = afterTheLastOre();
         BlockOptionalMetaLookup iron = new BlockOptionalMetaLookup(Blocks.IRON_ORE);
         List<BlockPos> ironOres = Collections.singletonList(new BlockPos(7, 64, 7));
-        List<BlockPos> already = new ArrayList<BlockPos>() {
-            @Override
-            public Object[] toArray() { // once everything else is searched, these are added
-                TestBaritone.set(MineProcess.class, process, "filter", iron);
-                TestBaritone.set(MineProcess.class, process, "knownOreLocations", ironOres);
-                return super.toArray();
-            }
-        };
-        Method rescan = MineProcess.class.getDeclaredMethod("rescan", List.class, CalculationContext.class);
-        rescan.setAccessible(true);
-        rescan.invoke(process, already, new CalculationContext((IBaritone) TestBaritone.get(BaritoneProcessHelper.class, process, "baritone")));
+        scan(process, () -> {
+            TestBaritone.set(MineProcess.class, process, "filter", iron);
+            TestBaritone.set(MineProcess.class, process, "knownOreLocations", ironOres);
+        });
         assertSame("the scan for the last ores ended it", iron, TestBaritone.get(MineProcess.class, process, "filter"));
         assertSame("those are for the last one", ironOres, TestBaritone.get(MineProcess.class, process, "knownOreLocations"));
     }

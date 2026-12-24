@@ -49,6 +49,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static baritone.api.pathing.movement.ActionCosts.COST_INF;
 
@@ -70,6 +71,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
+    private boolean exploreAtAnyCost;
+    private boolean wasLegit;
     private int desiredQuantity;
     private ResourceKey<Level> dimension; // the one we were told to mine in
     private int tickCount;
@@ -112,6 +115,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 knownOreLocations.removeIf(blacklist::contains);
             } else if (knownOreLocations.isEmpty() && !failedWithoutOres) {
                 failedWithoutOres = true; // that search can still have been for the last ore, which is gone by now. look once more
+                exploreAtAnyCost = true; // or it was exploring, and a tunnel is too expensive for that. so ask for more this time
+                branchPointRunaway = null;
             } else {
                 logDirect("Unable to find any path to " + filter + ", canceling mine");
                 if (Baritone.settings().notificationOnMineFail.value) {
@@ -122,6 +127,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
 
+        if (Baritone.settings().legitMine.value != wasLegit) {
+            changedLegitMine();
+        }
         checkDropsWeStandOn();
         failedWithoutOres &= knownOreLocations.isEmpty();
         updateLoucaSystem();
@@ -176,6 +184,16 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return command;
     }
 
+
+    // synchronized as a rescan can still run, see there
+    private synchronized void changedLegitMine() {
+        wasLegit = Baritone.settings().legitMine.value;
+        if (wasLegit && !knownOreLocations.isEmpty()) {
+            // those were found through the walls, and so was the way that we're on
+            knownOreLocations = new ArrayList<>();
+            baritone.getPathingControlManager().startOver(this);
+        }
+    }
 
     private void checkDropsWeStandOn() {
         BlockOptionalMetaLookup filter = this.filter;
@@ -244,7 +262,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             return null;
         }
         // only when we should explore for blocks or are in legit mode we do this
-        int y = Baritone.settings().legitMineYLevel.value;
+        int y = exploringLevel(Baritone.settings().legitMineYLevel.value, ctx.world().dimensionType().minY());
         if (branchPoint == null) {
             /*if (!baritone.getPathingBehavior().isPathing() && playerFeet().y == y) {
                 // cool, path is over and we are at desired y
@@ -258,10 +276,19 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         // TODO shaft mode, mine 1x1 shafts to either side
         // TODO also, see if the GoalRunAway with maintain Y at 11 works even from the surface
         if (branchPointRunaway == null) {
+            // this goal is never reached. the search takes the best way that it has found, but only one where every block
+            // costs less than ten times (AbstractNodeCostSearch.COEFFICIENTS) what it gets us closer. that's 21 at first,
+            // and a tunnel through deepslate costs 39 a block with an iron pickaxe and 99 with a wooden one
+            double weight = exploreAtAnyCost ? 5 : 1;
             branchPointRunaway = new GoalRunAway(1, y, branchPoint) {
                 @Override
                 public boolean isInGoal(int x, int y, int z) {
                     return false;
+                }
+
+                @Override
+                public double heuristic(int x, int y, int z) {
+                    return super.heuristic(x, y, z) * weight;
                 }
 
                 @Override
@@ -271,6 +298,14 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             };
         }
         return new PathingCommand(branchPointRunaway, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+    }
+
+    /**
+     * The usual level is the one for diamonds in the overworld. The nether and the end stop far above that, so going for
+     * it there means digging along between the bedrock. 15 above the bottom is where the nether has its ancient debris
+     */
+    static int exploringLevel(int wanted, int bottom) {
+        return wanted < bottom ? bottom + 15 : wanted;
     }
 
     /**
@@ -310,6 +345,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         synchronized (this) {
             if (this.filter != lookedFor) {
                 return; // we're mining something else now (or nothing), this answer is for the old one
+            }
+            if (Baritone.settings().legitMine.value) {
+                return; // turned on in the meantime
             }
             if (!locs.isEmpty() || Baritone.settings().exploreForBlocks.value) {
                 knownOreLocations = locs;
@@ -740,7 +778,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
 
     @Override
     public void mineByName(int quantity, String... blocks) {
-        mine(quantity, new BlockOptionalMetaLookup(blocks));
+        mine(quantity, Stream.of(blocks).map(BlockOptionalMeta::new).toArray(BlockOptionalMeta[]::new));
     }
 
     @Override
@@ -758,11 +796,13 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.branchPoint = null;
         this.branchPointRunaway = null;
         this.failedWithoutOres = false;
+        this.exploreAtAnyCost = false;
         this.anticipatedDrops = new HashMap<>();
         this.drops.clear();
         this.withoutTool.clear();
         if (filter != null) {
             this.dimension = ctx.world().dimension();
+            this.wasLegit = Baritone.settings().legitMine.value;
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }
     }

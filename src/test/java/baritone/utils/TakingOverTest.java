@@ -39,7 +39,9 @@ import baritone.pathing.path.PathExecutor;
 import baritone.process.FollowProcess;
 import baritone.process.GetToBlockProcess;
 import baritone.process.MineProcess;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.After;
@@ -68,7 +70,7 @@ public class TakingOverTest {
     private PathingBehavior pathing;
     private PathingControlManager manager;
 
-    // looking for a block starts with asking for the world, and there is none
+    // looking for a block needs a player, and there is none. the world only knows which dimension it is
     private static final class Looking extends RuntimeException {}
 
     private static final class Process implements IBaritoneProcess {
@@ -125,8 +127,13 @@ public class TakingOverTest {
         Settings settings = TestSettings.get();
         intervalBefore = settings.mineGoalUpdateInterval.value;
         settings.mineGoalUpdateInterval.value = 0;
+        settings.mineScanDroppedItems.value = false; // nothing lies around
+        ClientLevel world = TestBaritone.allocate(ClientLevel.class);
+        TestBaritone.set(Level.class, world, "dimension", Level.OVERWORLD);
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
+                case "world":
+                    return world;
                 case "playerFeet":
                     return new BetterBlockPos(0, 64, 0);
                 case "getSelectedBlock":
@@ -149,6 +156,7 @@ public class TakingOverTest {
     @After
     public void restore() {
         TestSettings.get().mineGoalUpdateInterval.value = intervalBefore;
+        TestSettings.get().mineScanDroppedItems.reset();
     }
 
     private Process process(boolean temporary) {
@@ -276,6 +284,10 @@ public class TakingOverTest {
     @Test
     public void miningSomethingElseTurnsAround() {
         MineProcess process = baritone.getMineProcess();
+        // it explores, and how deep depends on how deep the world is
+        Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", net.minecraft.data.registries.VanillaRegistries.createLookup()
+                .lookupOrThrow(net.minecraft.core.registries.Registries.DIMENSION_TYPE).getOrThrow(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD));
         lookFor(() -> process.mine(0, new BlockOptionalMetaLookup(Blocks.IRON_ORE)));
         manager.preTick();
         inControl(process);
