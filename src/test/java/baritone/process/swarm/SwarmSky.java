@@ -240,6 +240,7 @@ class SwarmSky implements SwarmBot.Body {
         if (to.y <= this.floor) {
             to = new Vec3(to.x, this.floor, to.z);
             this.motion = new Vec3(this.motion.x * 0.5, 0, this.motion.z * 0.5);
+            this.lying |= this.gliding;
             this.gliding = false;
         }
         this.pos = to;
