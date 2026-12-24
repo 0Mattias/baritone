@@ -368,6 +368,20 @@ def light(p):
     return ok and p.stands(5, 64, 3, "nether_portal")
 
 
+def high_frame(p):
+    p.fill(4, 64, 3, 7, 68, 3, "obsidian")
+    p.fill(5, 65, 3, 6, 67, 3, "air")
+
+
+@trial(5, 5, "Lights a portal that stands on the ground, and not in it")
+def light_high(p):
+    high_frame(p)
+    p.give(flint_and_steel=1)
+    ok = p.do(20, do="use", what="flint_and_steel", on=p.spot(5, 64, 3), side="up") == "done"
+    time.sleep(0.5)
+    return ok and p.stands(5, 65, 3, "nether_portal")
+
+
 @trial(5, 5, "Fills a portal frame of the End with an eye")
 def eye_frame(p):
     p.put(3, 64, 0, "end_portal_frame")
@@ -479,6 +493,13 @@ def step_nether(p):
     frame(p)
     p.fill(5, 64, 3, 6, 66, 3, "nether_portal[axis=x]")
     return step_to(p, p.spot(5, 64, 3), "minecraft:the_nether")
+
+
+@trial(3, 3, "Into the Nether through a portal that stands on the ground, with nothing to put under its feet")
+def step_high(p):
+    high_frame(p)
+    p.fill(5, 65, 3, 6, 67, 3, "nether_portal[axis=x]")
+    return step_to(p, p.spot(5, 65, 3), "minecraft:the_nether")
 
 
 @trial(5, 5, "Into the End, over the frame of the portal")
