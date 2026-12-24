@@ -126,7 +126,7 @@ public class FasterWorldScannerTest {
         assertEquals("some twice", 11 * 11, new HashSet<>(queued).size());
         int before = 5;
         for (ChunkPos pos : queued) {
-            int distance = Math.max(Math.abs(pos.x - (-100 >> 4)), Math.abs(pos.z - (1000 >> 4)));
+            int distance = Math.max(Math.abs(pos.x() - (-100 >> 4)), Math.abs(pos.z() - (1000 >> 4)));
             assertTrue(pos + " comes after one that is nearer", distance <= before);
             before = distance;
         }

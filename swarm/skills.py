@@ -647,8 +647,8 @@ def main():
     lacks = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"} - set(bot.can)
     if lacks:
         sys.exit(f"this build can't {', '.join(sorted(lacks))}")
-    for c in ("difficulty easy", "gamerule doMobSpawning false", "gamerule doImmediateRespawn false", "gamerule keepInventory false", "gamerule doDaylightCycle true",
-              "gamerule doWeatherCycle false", "gamerule sendCommandFeedback true"):
+    for c in ("difficulty easy", "gamerule spawn_mobs false", "gamerule immediate_respawn false", "gamerule keep_inventory false", "gamerule advance_time true",
+              "gamerule advance_weather false", "gamerule send_command_feedback true"):
         rcon(c)
     if not a.only or "throw" in only:
         if "The nearest" not in rcon("execute in minecraft:overworld run locate structure minecraft:stronghold"):

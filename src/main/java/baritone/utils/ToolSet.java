@@ -29,8 +29,6 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.MaceItem;
-import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -117,8 +115,12 @@ public class ToolSet {
         return cost + (long) Integer.MAX_VALUE;
     }
 
-    private static boolean isWeapon(ItemStack stack) {
-        return stack.is(ItemTags.SWORDS) || stack.getItem() instanceof TridentItem || stack.getItem() instanceof MaceItem;
+    /**
+     * In creative, a sword, a trident and a mace don't break anything, however long we click
+     */
+    private static boolean isForFighting(ItemStack stack) {
+        Tool tool = stack.get(DataComponents.TOOL);
+        return tool != null && !tool.canDestroyBlocksInCreative();
     }
 
     public boolean hasSilkTouch(ItemStack stack) {
@@ -189,8 +191,8 @@ public class ToolSet {
             if (Baritone.settings().itemSaver.value && (itemStack.getDamageValue() + Baritone.settings().itemSaverThreshold.value) >= itemStack.getMaxDamage() && itemStack.getMaxDamage() > 1) {
                 continue;
             }
-            if (isWeapon(itemStack) && player.getAbilities().instabuild) {
-                continue; // in creative these don't break anything, however long we click
+            if (isForFighting(itemStack) && player.getAbilities().instabuild) {
+                continue;
             }
             double speed = calculateSpeedVsBlock(itemStack, blockState);
             boolean silkTouch = hasSilkTouch(itemStack);
