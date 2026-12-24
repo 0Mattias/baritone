@@ -41,6 +41,7 @@ final class PathFinder {
 
     static final double MIN_DIST_PATH = 5; // might want to increase this
     private static final double MIN_IMPROVEMENT = 0.01;
+    private static final int MAX_GAP_DISTANCE = 8; // how far findGap looks
     // The native PathFinder.cpp's order rather than Direction.values(), so the search expands
     // neighbours as it always has.
     private static final Direction[] ALL_FACES = {Direction.UP, Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
@@ -359,6 +360,9 @@ final class PathFinder {
         // (it always is). six times per node. the neighbours are nearly always in the region we just asked about
         long lastRegion = NetherPathfinder.key(start.minX() >> 9, start.minZ() >> 9);
         startNode.cost = 0;
+        if (gap != 0 && start.size == Size.X2) {
+            startNode.center = centerOfGap(ctx, start, gap, fakeChunkMode);
+        }
         startNode.combinedCost = startNode.estimatedCostToGoal;
         s.openSet.insert(startNode);
         ctx.getRealChunkFromCacheOrFakeChunkMaybeGen((start.minX() >> 4), (start.minZ() >> 4), fakeChunkMode);
@@ -526,6 +530,34 @@ final class PathFinder {
         }
         // shouldn't be possible to exit the while loop
         throw new IllegalStateException("no air anywhere around " + x + ", " + y + ", " + z);
+    }
+
+    /**
+     * The cube of 2 nearest to block (x, y, z) that {@link #centerOfGap} has room around, or null if there is none
+     * close by. Unlike findAir this only goes through air, so it never ends up on the other side of a wall. The block
+     * itself may be anything, a player's feet can be in a plant.
+     */
+    static NodePos findGap(NetherPathfinder ctx, int x, int y, int z, int gap, boolean airIfFake) {
+        final NetherPathfinder.CacheMiss fakeChunkMode = airIfFake ? NetherPathfinder.CacheMiss.AIR : NetherPathfinder.CacheMiss.GENERATE;
+        final BlockPos start = new BlockPos(x, y, z);
+        final ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        final Set<BlockPos> visited = new HashSet<>();
+        queue.add(start);
+        visited.add(start);
+        while (!queue.isEmpty()) {
+            final BlockPos pos = queue.poll();
+            final NodePos node = new NodePos(Size.X2, pos.getX(), pos.getY(), pos.getZ());
+            if (centerOfGap(ctx, node, gap, fakeChunkMode) != null) {
+                return node;
+            }
+            for (Direction face : ALL_FACES) {
+                final BlockPos next = pos.relative(face);
+                if (next.distManhattan(start) <= MAX_GAP_DISTANCE && visited.add(next) && isAir(ctx, next.getX(), next.getY(), next.getZ(), 1, fakeChunkMode)) {
+                    queue.add(next);
+                }
+            }
+        }
+        return null;
     }
 
     private static void push(ArrayDeque<NodePos> queue, Set<NodePos> visited, NodePos pos) {
