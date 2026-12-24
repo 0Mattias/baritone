@@ -164,7 +164,7 @@ impl Show {
     fn take(&mut self, msg: Up) -> Result<(), String> {
         let now = self.now.expect("set by the first state");
         let whose = match &msg {
-            Up::Hello { bot, .. } | Up::Touch { bot, .. } | Up::Cannot { bot, .. } | Up::Bye { bot, .. } => bot.clone(),
+            Up::Hello { bot, .. } | Up::Touch { bot, .. } | Up::Hurt { bot, .. } | Up::Cannot { bot, .. } | Up::Bye { bot, .. } => bot.clone(),
             Up::State(s) => s.bot.clone(),
             Up::Saw(s) => s.bot.clone(),
             Up::Where { .. } | Up::Route { .. } | Up::Unknown => return Ok(()),

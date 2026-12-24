@@ -1,12 +1,10 @@
 //! `swarm-train today|new`: how good a plan is against every runner, over every land. `last`: on runners and lands that the search
 //! never saw. `search`: the search. `dodge`: a runner tuned to get away. `judge FILE`: plans side by side. `cases`: examples for the
 //! Java side. `TRACE="kite tail peaks 3"` shows one fight in numbers, and `FILM=file.json` writes it down.
-mod body;
 mod hunt;
-mod mind;
 mod sky;
-mod world;
 
+use swarm_train::{body, mind, world};
 use mind::Kind;
 use sky::{Outcome, Plan, Setup, Start, fight};
 use swarm_pilot::{flee::ways, runner::{Eyes, Style}, soar::Soar};

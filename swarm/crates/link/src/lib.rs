@@ -21,6 +21,8 @@ pub enum Up {
     Saw(Saw),
     /// This bot's hit reached `other`.
     Touch { bot: String, t: i64, other: String },
+    /// This bot's client was told that `other` was hurt, and by whom. Only bots with `hurt` in `can` say it.
+    Hurt { bot: String, t: i64, other: String, by: String },
     /// Order `n` will not be followed.
     Cannot { bot: String, t: i64, n: u64, #[serde(default)] why: String },
     Bye { bot: String, t: i64, #[serde(default)] why: String },
@@ -150,6 +152,39 @@ pub enum Act {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dim: Option<String>,
     },
+    /// Like `Fly`, and up on fireworks and down without them where that is quicker. Only for bots with `sweep` in `can`.
+    Sweep {
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        at: Vec3,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        vel: Vec3,
+        from: i64,
+    },
+    /// Stay `off` from that player, closely, and hit any of `foes` who comes into reach. Go for one of them who comes within
+    /// `out` blocks of the player, and back as soon as he is further off. `at`, `vel` and `from` say where the
+    /// planner has the player, for a bot that doesn't see them. Only for bots with `guard` in `can`.
+    Guard {
+        other: String,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        off: Vec3,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        at: Vec3,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        vel: Vec3,
+        from: i64,
+        #[serde(default)]
+        foes: Vec<String>,
+        #[serde(default)]
+        out: f64,
+    },
+    /// Go to the supplies at `at`, come down there, and take fireworks and an elytra until there are this many fireworks and
+    /// this much durability. Then stay there. Only for bots with `refill` in `can`.
+    Refill {
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        at: Vec3,
+        rockets: u32,
+        wing: u32,
+    },
     /// Stop flying where it is safe.
     Land,
     #[serde(other)]
@@ -158,7 +193,7 @@ pub enum Act {
 
 impl Act {
     pub fn name(&self) -> &'static str {
-        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Unknown => "unknown" }
+        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Sweep { .. } => "sweep", Act::Guard { .. } => "guard", Act::Refill { .. } => "refill", Act::Land => "land", Act::Unknown => "unknown" }
     }
 }
 
@@ -185,13 +220,18 @@ mod tests {
     #[test]
     fn every_message_survives_the_trip() {
         let act = Act::Meet { other: "runner".into(), at: [1.5, 80., -3.25], vel: [1.683, 0., 0.], from: 40, alone: true };
-        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act }), Down::Order(Order { bot: "a".into(), n: 8, t: 42, until: 82, job: "run".into(), act: Act::Glide { way: [0., 0.6, -0.8] } }), Down::Order(Order { bot: "a".into(), n: 9, t: 43, until: 83, job: "2".into(), act: Act::Travel { to: [3000., 200., -5.5], land: true, dim: Some("minecraft:overworld".into()) } })];
+        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act }), Down::Order(Order { bot: "a".into(), n: 8, t: 42, until: 82, job: "run".into(), act: Act::Glide { way: [0., 0.6, -0.8] } }),
+            Down::Order(Order { bot: "a".into(), n: 12, t: 43, until: 83, job: "2".into(), act: Act::Travel { to: [3000., 200., -5.5], land: true, dim: Some("minecraft:overworld".into()) } }),
+            Down::Order(Order { bot: "a".into(), n: 9, t: 43, until: 83, job: "2".into(), act: Act::Sweep { at: [1., 80., 2.], vel: [0., 0., 1.683], from: 43 } }),
+            Down::Order(Order { bot: "a".into(), n: 11, t: 43, until: 83, job: "2".into(), act: Act::Guard { other: "friend".into(), off: [0., 1., 3.], at: [1., 80., 2.], vel: [0., 0., 1.683], from: 43, foes: vec!["runner".into()], out: 15. } }),
+            Down::Order(Order { bot: "a".into(), n: 10, t: 44, until: 84, job: "supplies".into(), act: Act::Refill { at: [1., 64., 2.], rockets: 640, wing: 400 } })];
         for d in downs { assert_eq!(Down::read(&d.line()).unwrap(), d); }
         let ups = [
             Up::Hello { v: VERSION, bot: "a".into(), name: "Dev".into(), can: vec!["fly".into()] },
             Up::State(State { bot: "a".into(), t: 3, p: [0.5, 80., 0.5], v: [1., 0., 0.], look: Some([-90., 3.5]), hp: 20., gliding: true, rockets: 64, wing: 400, order: 2, trip: Some("way".into()) }),
             Up::Saw(Saw { bot: "a".into(), t: 3, other: "runner".into(), p: [9., 80., 0.], gliding: true }),
             Up::Touch { bot: "a".into(), t: 4, other: "runner".into() },
+            Up::Hurt { bot: "a".into(), t: 4, other: "friend".into(), by: "runner".into() },
             Up::Cannot { bot: "a".into(), t: 5, n: 7, why: "no rockets".into() },
             Up::Bye { bot: "a".into(), t: 6, why: "stopping".into() },
             Up::Where { bot: "a".into(), t: 3, server: "localhost".into(), dim: "minecraft:the_nether".into(), roof: true },
