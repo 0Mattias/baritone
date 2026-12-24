@@ -43,7 +43,8 @@ unless it says otherwise.
 [HILLSIDE-TEST.md](HILLSIDE-TEST.md) is for a fix after that, to landing beside cliffs and hillsides. It met every mark, at `63e54a62`.
 [SLOW-TEST.md](SLOW-TEST.md) is for servers that stop for a moment, and for what else came out of a check of the whole fork. At `5bca6cde`
 the clock was right, but a bot slid off a ledge after it had landed, and five flights ended early.
-[LEDGE-TEST.md](LEDGE-TEST.md) is for the fixes to those two, which haven't flown yet.
+[LEDGE-TEST.md](LEDGE-TEST.md) is for the fixes to those two. At `29a91b95` neither came back, but 1 of 24 landings cost 8.3 points of health.
+[BRAKE-TEST.md](BRAKE-TEST.md) is for that one, a landing in the middle of a firework. It hasn't flown yet.
 [CLIFF-TEST.md](CLIFF-TEST.md) is for the version of it before.
 
 **Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed

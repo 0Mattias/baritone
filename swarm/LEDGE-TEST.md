@@ -13,6 +13,9 @@ and mountains, 821 slid down 2 blocks or more before and 13 do now, and 57 cost 
 This tests only what was missed, and that nothing else got worse, in about 30 minutes. The marks were set before anybody flew it. The set-up,
 `G` and "refill" are those of [THIRD-TEST.md](THIRD-TEST.md). All four games and `swarm-run` need the new build.
 
+**What came of it,** on December 24 at `29a91b95`: parts 2, 3 and 4 met their marks, and in part 1 nobody slid. One of the 24 landings there cost 8.3 points of
+health, so part 1 missed its mark. [BRAKE-TEST.md](BRAKE-TEST.md) says why, and tests it again.
+
 | | What | How often | Pass |
 | --- | --- | --- | --- |
 | 1 | Landing on a mountainside | 2 rounds on each of the three of SECOND-TEST, 24 landings | Nobody dies, nobody loses more than 5 points of health, and at most 1 of 24 ends up more than 3 blocks below where it first touched the ground |

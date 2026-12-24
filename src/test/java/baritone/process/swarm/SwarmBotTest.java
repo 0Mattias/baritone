@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
@@ -554,6 +555,54 @@ public class SwarmBotTest {
             lost += 20 - health;
         }
         assertTrue(least + " " + lost, least >= 17 && lost < 30);
+    }
+
+    /**
+     * It was told to land in the middle of a firework, in a hollow with walls close by, and at times with a low roof on it.
+     * It only used to brake once the firework was over, and that was too late
+     */
+    @Test
+    public void brakesWhileAFireworkStillBurns() {
+        float lost = 0;
+        for (int i = 0; i < 600; i++) {
+            final Random random = new Random(i);
+            final int[] wide = new int[8];
+            final int[] high = new int[8];
+            for (int side = 0; side < 8; side++) {
+                wide[side] = 3 + random.nextInt(9);
+                high[side] = random.nextInt(4) == 0 ? 0 : 1 + random.nextInt(12);
+            }
+            final double heading = random.nextDouble() * 2 * Math.PI;
+            final double speed = 0.9 + 0.7 * random.nextDouble();
+            final SwarmSky sky = new SwarmSky(FLOOR, i % 2 == 0 ? 400 : 104 + 5 * random.nextDouble(), new Vec3(0.5, 101.2 + 2 * random.nextDouble(), 0.5));
+            sky.ground = (x, z) -> {
+                final int side = Math.floorMod((int) Math.floor(Math.atan2(z, x) / (Math.PI / 4)), 8);
+                return Math.hypot(x, z) < wide[side] ? 100 : 100 + high[side];
+            };
+            sky.motion = new Vec3(speed * Math.cos(heading), -0.6 * random.nextDouble(), speed * Math.sin(heading));
+            sky.burning = 1 + random.nextInt(12);
+            if (SwarmAir.clearTicks(sky.pos, sky.motion, SwarmPilot.unit(sky.motion), true, sky) >= 3) {
+                final float health = lands(sky);
+                assertTrue(i + " has " + health, health >= 15);
+                lost += 20 - health;
+            }
+        }
+        assertTrue("" + lost, lost < 60);
+    }
+
+    /**
+     * Without speed there's no way up any more. Whoever looks up then drops like a stone, and level it floats down
+     */
+    @Test
+    public void floatsDownWhenItHasNoSpeedLeft() {
+        for (int way = 0; way < 8; way++) {
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 113, 0.5));
+            // a shaft
+            sky.ground = (x, z) -> Math.abs(x) <= 1 && Math.abs(z) <= 1 ? 90 : 130;
+            sky.motion = new Vec3(0.05 * Math.cos(way * Math.PI / 4), -0.1, 0.05 * Math.sin(way * Math.PI / 4));
+            final float health = lands(sky);
+            assertTrue("way " + way + " has " + health, health >= 17);
+        }
     }
 
     /**
