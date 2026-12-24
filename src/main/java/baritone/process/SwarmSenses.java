@@ -18,6 +18,7 @@
 package baritone.process;
 
 import baritone.api.BaritoneAPI;
+import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
 import baritone.process.swarm.SwarmWork;
@@ -39,6 +40,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -58,33 +60,41 @@ final class SwarmSenses {
     private static final int MAX_ENTITIES = 64;
     private static final int MAX_NAMES = 8;
     private static final int MAX_PLACES = 64;
+    // with one place for each chunk. a line has room for about 2500 places
+    private static final int MAX_CHUNKS = 256;
+    // whoever wants to know where to go doesn't have to know how many of them there are beyond that
+    private static final int MAX_COUNTED = 64;
     private static final int CHUNKS = 32;
     private static final EquipmentSlot[] WORN = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND, EquipmentSlot.MAINHAND};
 
     private SwarmSenses() {}
 
     /**
-     * The blocks that go by these names, or {@code null} if none does. One with a {@code #} in front is a tag
+     * The blocks that go by these names, or {@code null} if none does. One with a {@code #} in front is a tag, and one can have
+     * a state behind it, like {@code end_portal_frame[eye=false]}
+     *
+     * @throws RuntimeException if no such block has a state like that
      */
     static BlockOptionalMetaLookup blocks(final List<String> names) {
-        final List<Block> blocks = new ArrayList<>();
+        final List<BlockOptionalMeta> blocks = new ArrayList<>();
         for (final String name : names) {
-            final ResourceLocation id = ResourceLocation.tryParse(name.startsWith("#") ? name.substring(1) : name);
+            final int state = name.indexOf('[');
+            final ResourceLocation id = ResourceLocation.tryParse(name.startsWith("#") ? name.substring(1) : state < 0 ? name : name.substring(0, state));
             if (id == null) {
                 continue;
             }
             if (!name.startsWith("#")) {
-                BuiltInRegistries.BLOCK.getOptional(id).ifPresent(blocks::add);
+                BuiltInRegistries.BLOCK.getOptional(id).ifPresent(block -> blocks.add(state < 0 ? new BlockOptionalMeta(block) : new BlockOptionalMeta(name)));
                 continue;
             }
             final TagKey<Block> tag = TagKey.create(Registries.BLOCK, id);
             for (final Block block : BuiltInRegistries.BLOCK) {
                 if (block.defaultBlockState().is(tag)) {
-                    blocks.add(block);
+                    blocks.add(new BlockOptionalMeta(block));
                 }
             }
         }
-        return blocks.isEmpty() ? null : new BlockOptionalMetaLookup(blocks);
+        return blocks.isEmpty() ? null : new BlockOptionalMetaLookup(blocks.toArray(new BlockOptionalMeta[0]));
     }
 
     static JsonObject me(final IPlayerContext ctx) {
@@ -153,7 +163,8 @@ final class SwarmSenses {
     }
 
     /**
-     * @param what how far to look for what moves and lies about, and which blocks to look for in everything that's loaded
+     * @param what how far to look for what moves and lies about, and which blocks to look for in everything that's loaded,
+     *             each place or one for each chunk
      */
     static JsonObject near(final IPlayerContext ctx, final JsonObject what) {
         final double far = what.has("far") ? Math.min(MAX_FAR, what.get("far").getAsDouble()) : MAX_FAR;
@@ -193,11 +204,12 @@ final class SwarmSenses {
         seen.add("lies", lies);
         seen.add("frames", frames);
         if (what.has("blocks")) {
-            final int most = what.has("most") ? Math.max(1, Math.min(MAX_PLACES, what.get("most").getAsInt())) : 16;
+            final boolean chunks = what.has("chunks") && what.get("chunks").getAsBoolean();
+            final int most = Math.max(1, Math.min(chunks ? MAX_CHUNKS : MAX_PLACES, what.has("most") ? what.get("most").getAsInt() : 16));
             final JsonObject places = new JsonObject();
             for (final JsonElement name : what.getAsJsonArray("blocks")) {
                 if (places.size() < MAX_NAMES) {
-                    places.add(name.getAsString(), places(ctx, name.getAsString(), most));
+                    places.add(name.getAsString(), chunks ? chunks(ctx, name.getAsString(), most) : places(ctx, name.getAsString(), most));
                 }
             }
             seen.add("blocks", places);
@@ -207,23 +219,49 @@ final class SwarmSenses {
 
     private static JsonArray places(final IPlayerContext ctx, final String name, final int most) {
         final JsonArray places = new JsonArray();
+        final BlockPos feet = ctx.playerFeet();
+        // it looks through one ring of chunks after the other, so a few more than asked for have the nearest among them
+        find(ctx, name, most * 4).stream().sorted(Comparator.comparingDouble(feet::distSqr)).limit(most).forEach(pos -> places.add(place(pos)));
+        return places;
+    }
+
+    /**
+     * In each chunk that has some, the nearest that it found to the player, and how many there are, as far as it counts. All
+     * trees of a wood are of no use to whoever wants to know where the next wood is
+     */
+    private static JsonArray chunks(final IPlayerContext ctx, final String name, final int most) {
+        final JsonArray places = new JsonArray();
         final BlockOptionalMetaLookup blocks = blocks(List.of(name));
         if (blocks == null) {
             return places;
         }
-        // it looks through one ring of chunks after the other, so a few more than asked for have the nearest among them
         final BlockPos feet = ctx.playerFeet();
-        BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(ctx, blocks, most * 4, -1, CHUNKS).stream()
-                .sorted(Comparator.comparingDouble(feet::distSqr))
+        final ChunkPos here = new ChunkPos(feet);
+        ChunkPos.rangeClosed(here, CHUNKS)
+                .filter(chunk -> ctx.world().getChunkSource().hasChunk(chunk.x, chunk.z))
+                .sorted(Comparator.comparingInt(here::distanceSquared))
+                .map(chunk -> BaritoneAPI.getProvider().getWorldScanner().scanChunk(ctx, blocks, chunk, MAX_COUNTED, -1))
+                .filter(found -> !found.isEmpty())
                 .limit(most)
-                .forEach(pos -> {
-                    final JsonArray place = new JsonArray();
-                    place.add(pos.getX());
-                    place.add(pos.getY());
-                    place.add(pos.getZ());
+                .forEach(found -> {
+                    final JsonArray place = place(found.stream().min(Comparator.comparingDouble(feet::distSqr)).get());
+                    place.add(Math.min(MAX_COUNTED, found.size()));
                     places.add(place);
                 });
         return places;
+    }
+
+    private static List<BlockPos> find(final IPlayerContext ctx, final String name, final int most) {
+        final BlockOptionalMetaLookup blocks = blocks(List.of(name));
+        return blocks == null ? List.of() : BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(ctx, blocks, most, -1, CHUNKS);
+    }
+
+    private static JsonArray place(final BlockPos pos) {
+        final JsonArray place = new JsonArray();
+        place.add(pos.getX());
+        place.add(pos.getY());
+        place.add(pos.getZ());
+        return place;
     }
 
     private static JsonArray spot(final Vec3 at) {

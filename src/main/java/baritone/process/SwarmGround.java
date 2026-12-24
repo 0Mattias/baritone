@@ -300,7 +300,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.mining = true;
             this.still = 0;
             this.lastFeet = null;
-            this.miner().mine(task.count, blocks);
+            this.miner().mine(task.what == null ? task.count : 0, blocks);
         } else if (task.kind == SwarmTask.Kind.RESPAWN) {
             this.respawned = false;
         } else {
@@ -404,7 +404,7 @@ final class SwarmGround implements SwarmWork.Ground {
 
     private SwarmWork.Progress lookAtMine(final SwarmTask task) {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
-        final int count = this.miner().carries();
+        final int count = task.what == null ? this.miner().carries() : this.carries(task.what);
         if (count != this.lastCount) {
             this.still = 0;
         }
@@ -420,6 +420,10 @@ final class SwarmGround implements SwarmWork.Ground {
             progress.noWay = !this.aside;
         }
         return progress;
+    }
+
+    private int carries(final String what) {
+        return ctx.player().getInventory().items.stream().filter(stack -> !stack.isEmpty() && SwarmPlan.name(stack.getItem()).equals(what)).mapToInt(ItemStack::getCount).sum();
     }
 
     private SwarmWork.Progress lookAtRespawn() {

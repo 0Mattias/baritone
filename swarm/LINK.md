@@ -77,7 +77,7 @@ area is `[lowest corner, highest corner]`, both part of it.
 | `act.do` | Fields | What the bot does |
 | --- | --- | --- |
 | `halt` | | Stop working as soon as it is safe, let go of all keys, stand there. It must not leave the swarm. In the air: like `land` |
-| `go` | `to`, `near` | Walk to within `near` blocks, up to 6 higher or lower than `to`, because whoever sends it may not know the ground |
+| `go` | `to`, `near`, `high` | Walk to within `near` blocks, up to `high` higher or lower than `to`. Without `high` that is 6, because whoever sends it may not know the ground. For a place on a map with no height at all, 4096 is any |
 | `build` | `file`, `corner`, `area`, `off`, `sum` | Make `area` as the plan in `file` says, with the plan's lowest corner at `corner`. Don't dig or put scaffolding in the areas in `off`, which are other bots'. What is in `area` and not in the plan should be air. Outside of the plan it only takes away what it has put there itself to stand on. `sum` is the CRC-32 of the planner's own copy of the file, as 8 hex digits. It may be left out |
 | `farm` | `area`, `seeds` | Harvest what is ripe and plant what is bare, until nothing is left to do, and pick up what falls. `area` holds the soil and the crops, at most 4096 blocks. `seeds` is the only thing to plant there, by its name. It may be left out |
 | `fish` | `stand`, `water` | Stand there and fish there, until the rod is about to break, the bag is full or something else is ordered |
@@ -105,7 +105,7 @@ the newest order it has, of any kind, and `job` that of its newest order on foot
 | --- | --- |
 | `{"is":"going"}` | also before its first order |
 | `{"is":"done"}` | |
-| `{"is":"stuck","why":...}` | `out` none left of what it needs, `full` no room, `noway` can't get there, `blocked` by `who` standing at `at`, `plan` it doesn't have that file, can't read it, or has another one under that name. `cannot` says which |
+| `{"is":"stuck","why":...}` | `out` none left of what it needs, `full` no room, `noway` can't get there, `blocked` by `who` standing at `at`, `plan` it doesn't have that file, can't read it, or has another one under that name. `cannot` says which. `nothing` is for skills |
 
 An order on foot that it can't follow counts as `stuck` too, whether or not it also says `cannot`.
 
@@ -126,6 +126,61 @@ instance, answers with `{"of":"nothing","why":...}`. A look at a building can ha
 ```json
 {"k":"order","bot":"bot1","n":8,"t":200,"until":240,"job":"w12","act":{"do":"build","file":"house.schem","corner":[0,64,0],"area":[[0,64,0],[4,68,4]],"off":[[[5,64,0],[9,68,4]]]}}
 {"k":"work","bot":"bot1","t":210,"n":8,"job":"w12","how":{"is":"going"},"need":{"oak_planks":31},"extra":0,"bag":{"oak_planks":64},"room":30}
+```
+
+## Skills
+
+What a bot needs to get anywhere from an empty bag. One that has them says so in `can`, each by its name, and `me` and `near` as well.
+Baritone has all of them. They are orders on foot like the ones above: `job`, `until`, `work`, `cannot` and everything else said there
+goes for them too. **Baritone knows no recipe, no plan and no next step.** It does one of these, says how it went, and waits.
+
+| `act.do` | Fields | What the bot does |
+| --- | --- | --- |
+| `mine` | `blocks`, `n`, `of` | Dig up these blocks, wherever they are in the loaded chunks, until it carries `n` of what they drop. With `of`, until it carries `n` of that alone: gravel is not always flint |
+| `craft` | `make`, `n`, `grid`, `at` | Lay out `grid`, row by row, 4 fields for its own hands or 9 for the crafting table at `at`, with `""` for an empty field, and take what comes out, until it carries `n` of `make` |
+| `smelt` | `make`, `n`, `from`, `fuel`, `at` | Put `from` and `fuel` into the furnace at `at`, wait there and take out what is done, until it carries `n` of `make`. A blast furnace or a smoker will do |
+| `wear` | `what`, `on` | Put that on, in place of what is there. `on` is `head`, `chest`, `legs`, `feet` or `offhand`, and may be left out for armor and shields |
+| `drop` | `goods` | Throw these away. It picks them up again if it stays there, so send it at least 8 blocks on afterwards |
+| `eat` | `what` | Eat one |
+| `throw` | `what`, `look` | Use it once in the air: an ender pearl, an eye of ender, a snowball. `look` is yaw and pitch, and may be left out for wherever it looks |
+| `use` | `what`, `on`, `side` | Click on the block at `on` with it: a bucket on water, flint and steel on obsidian, an eye of ender on a portal frame, or a block, which then stands on that `side`. `side` is `up`, `down`, `north`, `south`, `west` or `east`, and may be left out. Without `what` it uses the block itself, like a lever or a door |
+| `sleep` | `at` | Lie down in the bed there until it's morning. By day it only clicks on it, so that this is where it comes back after dying |
+| `hit` | `id`, `with`, `stay` | Go after what has that number in `near` and hit it until it's gone, with `with` in its hand. With `stay` true it waits where it is, looks it in the eye, and hits it when it comes: that is for endermen, from under a roof. **It never hits a player** |
+| `respawn` | | Come back after dying. The dead do nothing else, and nobody comes back without this order |
+| `step` | `to` | Into the portal block at `to`, of the Nether or the End, and stand in it. Into nothing else |
+| `shut` | `what` | Put these blocks into every opening around it, over its head and under its feet too. It needs something to put them against, so out in the open it can't make a roof: dig down 3 first |
+
+- Names are Minecraft's without `minecraft:`. In `blocks` and `grid` one with a `#` in front is a tag, like `#logs` or `#planks`. In `blocks`
+  a block can have a state behind it, like `end_portal_frame[eye=false]`.
+- `n` is what it carries in the end, not how many more. So the same order twice, after a lost connection for instance, does it once. `eat`,
+  `drop`, `throw` and `use` have nothing to count: sent again under a new `job` they happen again.
+- **`make` is one kind of thing.** `#logs` makes the planks of whatever log lies first, so name the log that goes with the planks.
+- `use`, `hit` and the ones at a table, a furnace or a bed walk there first. They dig and place on the way if they have to, and so does `mine`.
+- `mine` digs with whatever it has. It doesn't say that its pickaxe is too poor for the block, only that it carries no more than before.
+- `step` is never `done`. When it works the bot is somewhere else, says `where`, and has dropped the order like any other.
+- Whatever it wears or holds stays when the next order comes. Nothing is put back.
+
+One more way to be stuck: `nothing`, it did what it was told and nothing came of it. The block was no place for it, it isn't hungry, or
+there are monsters near the bed. `out` is for whatever it doesn't carry, `noway` also for a table, furnace, bed or target that isn't there.
+
+After an eye of ender it says where that went, before `done`: `{"k":"eye","bot":...,"t":...,"from":[x,y,z],"to":[x,y,z]}`.
+
+`look.what` can also be:
+
+- `{"at":"me"}`. `seen.what` has `of` `me`, `hp`, `food`, `air`, `level`, `burns`, `lava`, `wet`, `ground`, `sleeps`, `day` (ticks into the day, dark from
+  13,000 to 23,000), `deep` (blocks between its feet and the sky), `open` (ways into where it stands, of 10; 0 is shut in), `worn`
+  (by place: `what`, and `left` for how often it can be used), `bag` (**everything** in its 36 slots, unlike `bag` in `work`) and `tools` (one by one, with `left`). The dead answer too.
+- `{"at":"near","far":24,"blocks":[...],"chunks":true,"most":256}`. `seen.what` has `of` `near` and what is within `far` blocks, 64 at most, the nearest first and at most 64 of each: `alive`
+  (`id`, `what`, `p`, `hp`, `angry`, `holds`), `lies` (things on the ground: `id`, `what`, `n`, `p`) and `frames` (item frames with something
+  in them). With `blocks`, up to 8 names, `blocks` has the places of each in all loaded chunks, whatever `far` says: `[x,y,z]`, the nearest `most`, 64 at most. With `chunks` true
+  it is one place for each chunk that has any, and how many, `[x,y,z,n]`, 256 chunks at most, and `n` stops at 64. That is a map; the other is for when it is there.
+  Players are in neither, they are in `saw`.
+
+Ask for `me` and `near` as often as every 5 ticks when it matters, and for blocks every few seconds: that looks through every chunk.
+
+```json
+{"k":"order","bot":"bot1","n":9,"t":300,"until":360,"job":"b7","act":{"do":"craft","make":"stone_pickaxe","n":1,"grid":["cobblestone","cobblestone","cobblestone","","stick","","","stick",""],"at":[10,64,4]}}
+{"k":"work","bot":"bot1","t":331,"n":9,"job":"b7","how":{"is":"done"},"bag":{"cobblestone":13,"stick":2},"room":31}
 ```
 
 ## To the viewer

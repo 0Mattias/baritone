@@ -131,6 +131,10 @@ public final class SwarmTask {
      * Whoever says where to go may not know the ground, so this much higher or lower will do
      */
     public static final int HILL = 6;
+    /**
+     * Any height at all, for somebody who only knows the place on a map
+     */
+    public static final int ANY = 4096;
     private static final List<String> SIDES = List.of("up", "down", "north", "south", "west", "east");
     private static final List<String> PLACES = List.of("head", "chest", "legs", "feet", "offhand");
 
@@ -191,7 +195,8 @@ public final class SwarmTask {
      */
     public final int[] water;
     /**
-     * What to make, wear, eat, throw or use, by the same names. {@code null} for using a block with whatever is in its hand
+     * What to make, wear, eat, throw, use or count, by the same names. {@code null} for using a block with whatever is in its
+     * hand
      */
     public final String what;
     /**
@@ -332,8 +337,13 @@ public final class SwarmTask {
         return new SwarmTask(Kind.FISH, job, fields);
     }
 
-    public static SwarmTask mine(final String job, final List<String> blocks, final int count) {
+    /**
+     * @param of the only thing to count, for blocks that don't always drop what is wanted. {@code null} for everything that
+     *           they drop
+     */
+    public static SwarmTask mine(final String job, final List<String> blocks, final int count, final String of) {
         final Fields fields = new Fields();
+        fields.what = of;
         fields.names = blocks;
         fields.count = count;
         fields.problem = blocks.isEmpty() || blocks.size() > MAX_NAMES || blocks.contains("") ? "nothing to look for, or too much" : problem(count);
@@ -451,7 +461,7 @@ public final class SwarmTask {
             case "halt":
                 return halt(job);
             case "go":
-                return go(job, SwarmBox.readSpot(act.getAsJsonArray("to")), Math.max(0, Math.min(64, act.get("near").getAsInt())), act.has("high") ? Math.max(0, Math.min(HILL, act.get("high").getAsInt())) : HILL);
+                return go(job, SwarmBox.readSpot(act.getAsJsonArray("to")), Math.max(0, Math.min(64, act.get("near").getAsInt())), act.has("high") ? Math.max(0, Math.min(ANY, act.get("high").getAsInt())) : HILL);
             case "build":
                 final List<SwarmBox> off = new ArrayList<>();
                 if (act.has("off")) {
@@ -472,7 +482,7 @@ public final class SwarmTask {
             case "fish":
                 return fish(job, SwarmBox.readSpot(act.getAsJsonArray("stand")), SwarmBox.readSpot(act.getAsJsonArray("water")));
             case "mine":
-                return mine(job, names(act.getAsJsonArray("blocks")), act.get("n").getAsInt());
+                return mine(job, names(act.getAsJsonArray("blocks")), act.get("n").getAsInt(), text(act, "of"));
             case "craft":
                 return craft(job, act.get("make").getAsString(), act.get("n").getAsInt(), names(act.getAsJsonArray("grid")), act.has("at") ? SwarmBox.readSpot(act.getAsJsonArray("at")) : null);
             case "smelt":

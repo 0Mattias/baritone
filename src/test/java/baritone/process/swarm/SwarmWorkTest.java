@@ -622,6 +622,8 @@ public class SwarmWorkTest {
         assertTrue(this.on("18", "{\"do\":\"hit\",\"id\":77,\"stay\":true}").stay);
         assertEquals(6, this.on("15", GO).high);
         assertEquals(0, this.on("16", "{\"do\":\"go\",\"to\":[10,64,10],\"near\":0,\"high\":0}").high);
+        assertEquals("any height", 4096, this.on("19", "{\"do\":\"go\",\"to\":[10,64,10],\"near\":0,\"high\":9999}").high);
+        assertEquals("flint", this.on("20", "{\"do\":\"mine\",\"blocks\":[\"gravel\"],\"n\":2,\"of\":\"flint\"}").what);
         assertEquals(0, this.said("cannot").size());
         this.bot.connected();
         this.tick(1);

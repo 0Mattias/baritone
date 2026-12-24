@@ -18,6 +18,7 @@
 package baritone.process;
 
 import baritone.api.process.PathingCommand;
+import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
 import com.google.gson.JsonArray;
@@ -33,6 +34,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EndPortalFrameBlock;
 import org.junit.After;
 import org.junit.Test;
 
@@ -504,6 +506,18 @@ public class SwarmSkillTest {
         assertEquals(3, near.getAsJsonArray("lies").get(0).getAsJsonObject().get("n").getAsInt());
         assertNull(this.ground.ask(3, JsonParser.parseString("{\"at\":\"near\",\"far\":2}").getAsJsonObject()));
         assertEquals(0, this.ground.answer().getAsJsonObject("what").getAsJsonArray("alive").size());
+    }
+
+    @Test
+    public void findsBlocksByTheirStateToo() {
+        final BlockOptionalMetaLookup empty = SwarmSenses.blocks(List.of("end_portal_frame[eye=false]"));
+        assertTrue(empty.has(Blocks.END_PORTAL_FRAME.defaultBlockState().setValue(EndPortalFrameBlock.HAS_EYE, false)));
+        assertFalse(empty.has(Blocks.END_PORTAL_FRAME.defaultBlockState().setValue(EndPortalFrameBlock.HAS_EYE, true)));
+        final BlockOptionalMetaLookup all = SwarmSenses.blocks(List.of("end_portal_frame", "minecraft:stone", "no_such_thing"));
+        assertTrue(all.has(Blocks.END_PORTAL_FRAME.defaultBlockState().setValue(EndPortalFrameBlock.HAS_EYE, true)));
+        assertTrue(all.has(Blocks.STONE.defaultBlockState()));
+        assertFalse(all.has(Blocks.DIRT.defaultBlockState()));
+        assertNull(SwarmSenses.blocks(List.of("no_such_thing", "not a name", "#no_such_tag")));
     }
 
     @Test
