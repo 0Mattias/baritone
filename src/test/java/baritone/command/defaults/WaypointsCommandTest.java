@@ -102,4 +102,16 @@ public class WaypointsCommandTest {
         run("goto home");
         assertEquals(new GoalGetToBlock(home), baritone.getCustomGoalProcess().getGoal());
     }
+
+    @Test
+    public void restoresAsManyAsThereAre() throws CommandException {
+        waypoints.addWaypoint(new Waypoint("camp", IWaypoint.Tag.USER, new BetterBlockPos(8, 64, 8), 1));
+        run("delete camp");
+        for (String args : new String[]{"restore -1", "restore 0"}) {
+            run(args);
+            assertEquals(args, 0, waypoints.getAllWaypoints().size());
+        }
+        run("restore 5");
+        assertEquals(1, waypoints.getAllWaypoints().size());
+    }
 }

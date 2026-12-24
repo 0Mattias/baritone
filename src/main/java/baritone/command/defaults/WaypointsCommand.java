@@ -190,7 +190,7 @@ public class WaypointsCommand extends Command {
             } else {
                 args.requireExactly(1);
                 int size = deletedWaypoints.size();
-                int amount = Math.min(size, args.getAs(Integer.class));
+                int amount = Math.max(0, Math.min(size, args.getAs(Integer.class)));
                 waypoints = new ArrayList<>(deletedWaypoints.subList(size - amount, size));
             }
             waypoints.forEach(ForWaypoints.waypoints(this.baritone)::addWaypoint);
