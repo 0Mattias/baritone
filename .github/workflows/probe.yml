@@ -12,5 +12,6 @@ jobs:
       with:
         java-version: '25'
         distribution: 'temurin'
-    - run: chmod +x gradlew && ./gradlew test --tests baritone.Probe -i > out.txt 2>&1 || true
+    - run: chmod +x gradlew && ./gradlew test --tests "*Probe" --tests "*ElytraFlightTest" -i > out.txt 2>&1 || true
     - run: grep '@[@AMSX]' out.txt || tail -150 out.txt
+    - run: grep -n "ElytraFlightTest\|FAILED\|AssertionError\|Exception" out.txt | head -60
