@@ -3,7 +3,7 @@ name: Flight lab
 # Flies Baritone's tests in real Minecraft, on GitHub's machines. A push to this branch runs what lab/plan.txt says. lab/README.md explains it.
 on:
   push:
-    branches: [claude/flight-lab]
+    branches: [claude/choices-lab]
 
 permissions:
   contents: read

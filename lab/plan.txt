@@ -1,13 +1,1 @@
-# the other four versions: do they start and fly at all?
-start-1.21.5 | versions | v1.21.5 | start
-start-1.21.8 | versions | v1.21.8 | start
-start-1.21.11 | versions | v1.21.11 | start
-start-26.1 | versions | v26.1 | start
-# and what TESTS.md asks of them once 26.2 and 1.21.10 have passed
-1.21.5-short | versions | v1.21.5 | 1 3 10
-1.21.8-short | versions | v1.21.8 | 1 3 10
-1.21.11-short | versions | v1.21.11 | 1 3 10
-26.1-short | versions | v26.1 | 1 3 10
-# what the lab's own scripts got wrong
-G-again | batch34 | second | 3.7,4.3,4.4,4.11
-A-worn-2 | bots | second | A7
+choices | choices | 043630c0f3ddf44cc51c04449ac9e6a996ec7f2a vs second |
