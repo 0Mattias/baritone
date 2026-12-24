@@ -59,9 +59,14 @@ public final class SwarmBot {
         boolean onGround();
 
         /**
-         * Whether any of it is in water
+         * Whether any of it is in water that is too deep to stand in
          */
-        boolean inWater();
+        boolean inDeepWater();
+
+        /**
+         * Whether it stands on magma, which does nothing to whoever sneaks
+         */
+        boolean onMagma();
 
         /**
          * Whether a firework is pushing right now
@@ -190,6 +195,10 @@ public final class SwarmBot {
          */
         public boolean sneak;
         /**
+         * Ends a glide that goes on in the water, where it does nothing but wear out the elytra
+         */
+        public boolean fold;
+        /**
          * The name of a player to hit
          */
         public String hit;
@@ -232,6 +241,10 @@ public final class SwarmBot {
     // once it's down it holds on until it slides no faster than this, or for this long at most. the game stops whatever is slower
     private static final double STANDING = 0.003;
     private static final int STAND_TICKS = 60;
+    // whoever swims up comes out of the water for a few ticks, again and again
+    private static final int BOB_TICKS = 10;
+    // a player that has just joined hangs in the air until the land around it is there
+    private static final int LOADING_TICKS = 600;
     // from a fall this deep it takes off again
     private static final double FALL_AGAIN = 5;
     // land that's too small to circle down on may still do for a glide from the right place. it's flown over this often, from
@@ -301,6 +314,8 @@ public final class SwarmBot {
     private Vec3 patch;
     private int patchPasses;
     private int down;
+    private int dry = BOB_TICKS;
+    private int hanging;
     private double fallen;
     private int level;
     private boolean jumped;
@@ -402,6 +417,13 @@ public final class SwarmBot {
      */
     public boolean working() {
         return this.work != null && this.work.busy();
+    }
+
+    /**
+     * The address of the server that it was on last, or {@code null}
+     */
+    public String server() {
+        return this.place == null ? null : this.place.server;
     }
 
     /**
@@ -552,6 +574,7 @@ public final class SwarmBot {
         this.where(body, now);
         this.look(body, time);
         this.fall(body);
+        this.dry = body.inDeepWater() ? 0 : body.onGround() ? BOB_TICKS : Math.min(this.dry + 1, BOB_TICKS);
         if (Math.floorMod(now, REPORT_TICKS) == 0) {
             this.report(body, now);
         }
@@ -591,6 +614,11 @@ public final class SwarmBot {
         }
         if (this.order == null || this.order.kind != SwarmOrder.Kind.LAND) {
             this.routeLandingSince = Long.MIN_VALUE;
+        }
+        if (this.order == null && this.isAfloat() && !this.isWantedOnFoot()) {
+            this.order = SwarmOrder.land(this.newest); // it can't stay where it is by doing nothing
+            move.done = false;
+            move.jump = body.inDeepWater();
         }
         this.jumped = move.jump;
         if (move.hands == Hands.ROUTE ? Math.floorMod(now, ROUTE_REPORT_TICKS) == 0 : this.routeShown) {
@@ -724,7 +752,7 @@ public final class SwarmBot {
     }
 
     private void fly(final Body body, final long now, final Move move, final SwarmOrder order) {
-        if (body.inWater()) {
+        if (body.inDeepWater()) {
             move.jump = true; // swims up. a glide can start above the water, and a firework gets one that is on out of there
             if (body.elytra() <= 1 || body.fireworks() == 0) {
                 this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
@@ -834,15 +862,17 @@ public final class SwarmBot {
     }
 
     private void land(final Body body, final long now, final Move move) {
-        if (body.inWater()) {
+        if (this.isAfloat()) {
             // it would sink, and hold its breath for 15 seconds. so it stays afloat, for as long as nobody wants it elsewhere
             this.landingPlace = null;
             this.landingSearch = null;
-            this.down = 0;
-            move.jump = true;
-            if (this.working()) {
+            move.jump = body.inDeepWater();
+            move.fold = move.jump && body.gliding();
+            this.down = this.isWantedOnFoot() ? this.down + 1 : 0;
+            if (this.down > 0 && !body.gliding() || this.down > STAND_TICKS) {
                 this.order = null; // whoever goes on foot from here can swim as well
                 this.landingHeading = null;
+                this.down = 0;
             }
             return;
         }
@@ -915,6 +945,14 @@ public final class SwarmBot {
         }
     }
 
+    private boolean isAfloat() {
+        return this.dry < BOB_TICKS;
+    }
+
+    private boolean isWantedOnFoot() {
+        return this.work != null && this.work.wanted();
+    }
+
     /**
      * It touches the ground at up to a block a tick, and slides on. Let go of there, and it goes over the edge of a ledge and
      * falls all the way down
@@ -923,9 +961,12 @@ public final class SwarmBot {
         this.landingPlace = null;
         this.landingSearch = null;
         final boolean ground = body.onGround();
-        if (ground && flat(body.motion()) < STANDING && !this.working() && body.hurts(body.position())) {
-            // magma for instance, with nothing better in reach. it does nothing to whoever sneaks
-            move.sneak = true;
+        if (!ground && body.motion().equals(Vec3.ZERO) && ++this.hanging < LOADING_TICKS) {
+            return; // it isn't falling yet, and there's nothing to see below
+        }
+        this.hanging = 0;
+        if (ground && flat(body.motion()) < STANDING && !this.isWantedOnFoot() && body.onMagma()) {
+            move.sneak = true; // nothing better was in reach
             return;
         }
         if (ground && flat(body.motion()) < STANDING || ++this.down > STAND_TICKS) {

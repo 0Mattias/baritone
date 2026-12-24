@@ -373,7 +373,7 @@ impl Show {
     fn fit(&self) -> Vec<String> { self.planner.bots.values().filter(|b| b.state.is_some() && !b.spent && b.tired(&self.planner.rules).is_none()).map(|b| b.id.clone()).collect() }
 
     /// Why the runner can't start a flight, if so. It may be hurt, and the bots wouldn't be let go like that.
-    fn worn(&self, s: &State) -> Option<&'static str> { if s.hp <= 0. { Some("dead") } else { self.planner.rules.tired(&State { hp: 20., ..s.clone() }) } }
+    fn worn(&self, s: &State) -> Option<&'static str> { if s.hp <= 0. { Some("dead") } else if s.wing < self.planner.rules.wing_at(s.p[1]) + (self.set.limit / 20).clamp(0, 200) as u32 { Some("short of elytra for a whole flight") } else { self.planner.rules.tired(&State { hp: 20., ..s.clone() }) } }
     /// Its elytra lasts for the way down and not much longer. It flies on until it drops, and nobody else says when to stop.
     fn runner_sinks(&self) -> bool { self.runner.state.as_ref().is_some_and(|s| s.wing < self.planner.rules.wing_at(s.p[1])) }
     fn runner_fit(&self) -> bool { self.runner.here && !self.runner.out && self.runner.state.as_ref().is_some_and(|s| self.worn(s).is_none()) }

@@ -247,6 +247,13 @@ public final class SwarmWork {
     }
 
     /**
+     * Whether there is something to do on foot, now or as soon as the bot is down
+     */
+    public boolean wanted() {
+        return this.next != null || this.busy();
+    }
+
+    /**
      * An order for work on foot
      */
     public void hear(final SwarmTask order, final long until) {

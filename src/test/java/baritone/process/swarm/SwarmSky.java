@@ -266,7 +266,7 @@ class SwarmSky implements SwarmBot.Body {
         final Vec3 way = this.motion.add(0, move.jump ? 0.04 : 0, 0);
         final Vec3 to = this.slide(this.pos, way);
         this.landed = to == null || to.y <= this.floor;
-        this.gliding &= !this.landed;
+        this.gliding &= !this.landed && !move.fold;
         this.pos = this.landed ? new Vec3(this.pos.x, Math.max(this.pos.y, this.floor), this.pos.z) : to;
         this.motion = this.landed ? Vec3.ZERO : way.scale(0.8).subtract(0, 0.005, 0);
         this.fallen = 0;
@@ -432,8 +432,17 @@ class SwarmSky implements SwarmBot.Body {
     }
 
     @Override
-    public boolean inWater() {
+    public boolean inDeepWater() {
+        return this.inWater() && this.sea - this.floor > 1.5;
+    }
+
+    private boolean inWater() {
         return this.pos.y < this.sea;
+    }
+
+    @Override
+    public boolean onMagma() {
+        return this.onGround() && this.hurts(this.pos);
     }
 
     @Override
