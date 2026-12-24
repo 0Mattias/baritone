@@ -171,6 +171,33 @@ public class SwarmBotTest {
     }
 
     /**
+     * With its nose level it floats down so slowly that the game doesn't count it as a fall. Over lava that's no better
+     */
+    @Test
+    public void aFireworkLiftsOneThatFloatsDownIntoLava() {
+        for (int wide = 3; wide <= 8; wide++) {
+            for (int side = 0; side < 4; side++) {
+                final SwarmBot bot = new SwarmBot("a", 1);
+                // right at a wall or in a corner, where every push against it hurts
+                final SwarmSky sky = new SwarmSky(0, 400, new Vec3((side & 1) == 0 ? 0.5 : wide + 0.69, 110, (side & 2) == 0 ? 0.5 : wide + 0.69));
+                final int w = wide;
+                sky.ground = (x, z) -> Math.abs(x) <= w && Math.abs(z) <= w ? 50 : 130;
+                sky.lava = (x, z) -> Math.abs(x) <= w && Math.abs(z) <= w ? 90 : 0;
+                sky.gliding = true;
+                sky.look = SwarmPilot.unit(new Vec3(1, 0, 1));
+                bot.connected();
+                bot.hear(order(1, 1000, fly(0, 150, 0, 0)), 0);
+                bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+                for (int t = 0; t < 2000 && bot.busy() && !sky.burnt; t++) {
+                    sky.move(bot.tick(sky, t));
+                }
+                assertFalse(wide + " wide, " + side + ": in the lava with " + sky.fireworks + " fireworks", sky.burnt);
+                assertTrue(wide + " wide, " + side + ": " + sky.health + " left", sky.health > 15);
+            }
+        }
+    }
+
+    /**
      * It went back down the same hole after every firework, until none was left
      */
     @Test

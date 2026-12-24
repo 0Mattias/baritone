@@ -267,6 +267,9 @@ public final class SwarmBot {
     private static final double FALL_SEARCH = 16;
     // over lava, water or nothing it doesn't wait for as long
     private static final double FALL_WET = 2;
+    // slower than this it doesn't get anywhere any more, only down
+    private static final double STALLED = 0.2;
+    private static final double STEEP = 0.05;
     // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
     private static final double CATCH_TICKS = 14;
     // the game pulls on somebody who stands, too, and always this much
@@ -605,7 +608,11 @@ public final class SwarmBot {
             if (!this.landUnderRoof(body, time, move)) {
                 this.land(body, time, move);
                 if (move.look != null && body.gliding()) {
-                    move.look = SwarmTouchdown.soften(body, move.look, move.firework || body.boosted(), this.fallen);
+                    final boolean boosted = move.firework || body.boosted();
+                    // held by a wall, a firework only pushes it against that, and each push hurts. straight up it slides along
+                    move.look = boosted && flat(body.motion()) < STALLED && body.touches(body.position())
+                            ? SwarmPilot.unit(new Vec3(move.look.x * STEEP, 1, move.look.z * STEEP))
+                            : SwarmTouchdown.soften(body, move.look, boosted, this.fallen);
                 }
             }
         } else {
@@ -983,14 +990,16 @@ public final class SwarmBot {
 
     /**
      * Between walls a glide can lose all its speed. Then it drops like a stone, and no look slows that down any more before the
-     * ground comes. A firework does
+     * ground comes. A firework does. With its nose level it floats down instead, which is fine over land, and over lava or water
+     * only takes longer
      */
     private void catchFall(final Body body, final long now, final Move move) {
         final Vec3 motion = body.motion();
-        final double most = Double.isNaN(body.dryGround(body.position())) ? FALL_WET : FALL_BLOCKS;
-        if (move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || this.fallen <= most
+        final boolean wet = Double.isNaN(body.dryGround(body.position()));
+        final boolean floats = wet && motion.y < 0 && flat(motion) < STALLED;
+        if (move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || !floats && this.fallen <= (wet ? FALL_WET : FALL_BLOCKS)
                 || !body.touches(body.position(), new Vec3(0, Math.min(-FALL_SEARCH, motion.y * CATCH_TICKS), 0))
-                || SwarmAir.glide(motion, SwarmAir.level(motion, move.look, false, SINK), false).y >= -SINK) {
+                || !floats && SwarmAir.glide(motion, SwarmAir.level(motion, move.look, false, SINK), false).y >= -SINK) {
             return;
         }
         final Vec3 up = SwarmPilot.unit(SwarmPilot.unit(new Vec3(move.look.x, 0, move.look.z)).add(0, 1, 0));
