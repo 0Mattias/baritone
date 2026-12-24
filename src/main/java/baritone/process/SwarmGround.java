@@ -247,7 +247,7 @@ final class SwarmGround implements SwarmWork.Ground {
     @Override
     public boolean isDead() {
         // the credits after the End come before its body does anything again, and wait for the same word
-        return ctx.player().getHealth() <= 0 || ctx.minecraft().screen instanceof WinScreen;
+        return ctx.player().getHealth() <= 0 || ctx.minecraft().gui.screen() instanceof WinScreen;
     }
 
     /**
@@ -451,8 +451,8 @@ final class SwarmGround implements SwarmWork.Ground {
         if (!progress.done && !this.respawned) {
             this.respawned = true;
             ctx.player().respawn();
-            if (ctx.minecraft().screen instanceof WinScreen) {
-                ctx.minecraft().setScreen(null);
+            if (ctx.minecraft().gui.screen() instanceof WinScreen) {
+                ctx.minecraft().gui.setScreen(null);
             }
         }
         return progress;

@@ -334,7 +334,7 @@ final class TestYard implements AutoCloseable {
     /**
      * Never made with this constructor
      */
-    private static final class Cow extends net.minecraft.world.entity.animal.Cow {
+    private static final class Cow extends net.minecraft.world.entity.animal.cow.Cow {
 
         private float health;
         private boolean named;
@@ -426,7 +426,7 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
-        public long getDayTime() {
+        public long getOverworldClockTime() {
             return 30_000;
         }
 
@@ -526,7 +526,7 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
         Options options = TestBaritone.allocate(Options.class);
         TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
-        TestBaritone.set(Options.class, options, "keyUse", new KeyMapping("test.use", 0, "test"));
+        TestBaritone.set(Options.class, options, "keyUse", new KeyMapping("test.use", 0, KeyMapping.Category.MISC));
         TestBaritone.set(Minecraft.class, mc, "options", options);
         TestBaritone.set(Minecraft.class, mc, "gameMode", TestBaritone.allocate(Hits.class));
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameMode", null));

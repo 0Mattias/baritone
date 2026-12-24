@@ -405,7 +405,7 @@ public class SwarmGroundTest {
      */
     @Test
     public void looksFurtherAwayBeforeItGivesUp() {
-        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.WHITE_CARPET, 1));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Blocks.CARPET.white(), 1));
         assertNotNull(this.buildOne(Blocks.CARPET.white().defaultBlockState()).goal);
         final SwarmTask task = SwarmTask.build("w", "one.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 64, 8), null, List.of());
         this.builderTick(true);

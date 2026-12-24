@@ -31,6 +31,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.command.argument.ArgConsumer;
 import baritone.command.argument.CommandArguments;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -76,7 +77,7 @@ public class FindCommandTest {
     }
 
     private Goal click(Block block) throws CommandException {
-        String command = FindCommand.positionToComponent(block, FOUND).getStyle().getClickEvent().getValue();
+        String command = ((ClickEvent.RunCommand) FindCommand.positionToComponent(block, FOUND).getStyle().getClickEvent()).command();
         assertEquals(FORCE_COMMAND_PREFIX, command.substring(0, FORCE_COMMAND_PREFIX.length()));
         String[] words = command.substring(FORCE_COMMAND_PREFIX.length()).split(" ", 2);
         baritone.getCustomGoalProcess().onLostControl();
