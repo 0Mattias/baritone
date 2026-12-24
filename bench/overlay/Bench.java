@@ -577,7 +577,8 @@ public final class Bench {
             settings.renderPath.value = false;
         });
         if (wants("fixed")) {
-            ready(s, "tp @a SX 100 SZ", "gamemode spectator @a", "tp @a SX 100 SZ");
+            // not as a spectator, who may not break anything. newer builds know that, and then look at a lot less
+            ready(s, "tp @a SX 100 SZ", "gamemode creative @a", "tp @a SX 100 SZ");
             s.add(() -> waitForChunks(VIEW));
             s.add(Bench::fixed);
         }
@@ -789,15 +790,19 @@ public final class Bench {
             }
         }
         List<BlockPos> ores = BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(baritone.getPlayerContext(), new BlockOptionalMetaLookup(ORES), 64, -1, 4);
+        List<BlockPos> nearOres = new ArrayList<>(caves);
+        nearOres.sort(Comparator.comparingDouble(c -> ores.stream().mapToDouble(c::distSqr).min().orElse(0)));
         Goal oreGoal = new GoalComposite(ores.stream().map(GoalBlock::new).toArray(Goal[]::new));
         long[] nodes = new long[1];
         int[] paths = new int[1];
+        int[] last = new int[1];
         StringBuilder each = new StringBuilder();
         class Search {
             long run(BlockPos from, Goal goal) {
                 CalculationContext context = new CalculationContext(baritone, true);
                 AStarPathFinder finder = new AStarPathFinder(new BetterBlockPos(from), from.getX(), from.getY(), from.getZ(), goal, new Favoring(null, context), context);
                 PathCalculationResult result = finder.calculate(4000, 4000);
+                last[0] = finder.numNodesConsidered;
                 Optional<IPath> path = result.getPath();
                 long h = result.getType().ordinal();
                 if (path.isPresent()) {
@@ -820,9 +825,8 @@ public final class Bench {
                 // a search that runs into the time limit depends on the clock, so those are left out from here on
                 List<Integer> kept = new ArrayList<>();
                 for (int i = 0; i < count; i++) {
-                    long t = System.nanoTime();
                     work.run(i);
-                    if (System.nanoTime() - t < 1_000_000_000L) {
+                    if (last[0] < 300_000) {
                         kept.add(i);
                     }
                 }
@@ -840,14 +844,14 @@ public final class Bench {
             }
         }
         Named named = new Named();
-        named.time("search-surface", 7, 40, i -> search.run(surface.get(i), new GoalBlock(surface.get(i + 40))));
-        named.time("search-short", 15, 40, i -> {
+        named.time("search-surface", 6, 40, i -> search.run(surface.get(i), new GoalBlock(surface.get(i + 40))));
+        named.time("search-short", 6, 40, i -> {
             BlockPos a = surface.get(i + 80);
             int y = mc().level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, a.getX() + 11, a.getZ() + 7);
             return search.run(a, new GoalBlock(a.getX() + 11, y, a.getZ() + 7));
         });
-        named.time("search-caves", 7, 30, i -> search.run(caves.get(i), new GoalBlock(caves.get(i + 30))));
-        named.time("search-ores", 11, 30, i -> search.run(caves.get(i + 15), oreGoal));
+        named.time("search-caves", 6, 30, i -> search.run(caves.get(i), new GoalBlock(caves.get(i + 30))));
+        named.time("search-ores", 6, 30, i -> search.run(nearOres.get(i), oreGoal));
         time("context", 15, 50, i -> new CalculationContext(baritone, true).minY);
     }
 
