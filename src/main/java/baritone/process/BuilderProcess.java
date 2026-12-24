@@ -108,6 +108,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyDirtBlock.SNOWY
             );
 
+    private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
+
     private HashSet<BetterBlockPos> incorrectPositions;
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
     private String name;
@@ -115,6 +117,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private ISchematic schematic;
     private Vec3i origin;
     private int ticks;
+    private int waitedToPlace; // ticks since the last time we could, with something to place from here
     private boolean paused;
     private int layer;
     private int numRepeats;
@@ -202,6 +205,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
 
+        this.waitedToPlace = 0;
         this.numRepeats = 0;
         this.mayBreakKept = false;
         this.noWayAround = 0;
@@ -511,6 +515,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * Whether we can click now, or first have to finish turning. Already looking at the right side isn't enough, from
+     * there it may still become the other half of a slab, or face another way
+     */
+    boolean mayClick(Placement placement, BlockState desired) {
+        if (ctx.playerRotations().isReallyCloseTo(placement.rot)) {
+            return true;
+        }
+        return ctx.isLookingAt(placement.placeAgainst) && ((BlockHitResult) ctx.objectMouseOver()).getDirection().equals(placement.side)
+                && hasAnyItemThatWouldPlace(desired, ctx.objectMouseOver(), ctx.playerRotations()).equals(OptionalInt.of(placement.hotbarSelection));
+    }
+
+    /**
      * Whether the schematic would leave a block as it is once it's there, though it asked for another state of it
      */
     private boolean isAlsoRight(BlockState placed, BlockState desired, BlockPos pos) {
@@ -676,7 +692,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             baritone.getLookBehavior().updateTarget(rot, true);
             ctx.player().getInventory().selected = toPlace.get().hotbarSelection;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
-            if ((ctx.isLookingAt(toPlace.get().placeAgainst) && ((BlockHitResult) ctx.objectMouseOver()).getDirection().equals(toPlace.get().side)) || ctx.playerRotations().isReallyCloseTo(rot)) {
+            waitedToPlace = 0;
+            if (mayClick(toPlace.get(), desirableOnHotbar.get(desirableOnHotbar.size() - 1))) { // the search ended with that one
                 baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
@@ -718,6 +735,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return onTick(calcFailed, isSafeToCancel, recursions + 1);
             }
             goal = assemble(bcc, approxPlaceable); // we're far away, so assume that we have our whole inventory to recalculate placeable properly
+            if (goal == null && toPlace.isPresent() && waitedToPlace++ < MAX_WAIT_TO_PLACE) {
+                // that's one that depends on how it's placed, so it wasn't taken for one we have. we've found a way right
+                // from here though, there's only the time after a break to wait for, or to land
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             if (goal == null) {
                 if (!onlyHopeless) {
                     fullRecalc(bcc); // before giving up, see if there's more to do than what's on the list
@@ -732,6 +754,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return onTick(calcFailed, isSafeToCancel, recursions + 1);
                 }
                 logDirect("Unable to do it. Pausing. resume to resume, cancel to cancel");
+                waitedToPlace = 0;
                 paused = true;
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }

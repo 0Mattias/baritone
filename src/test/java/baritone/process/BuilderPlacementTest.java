@@ -60,6 +60,8 @@ public class BuilderPlacementTest {
     private TestWorld world;
     private IPlayerContext ctx;
     private BuilderProcess builder;
+    private Rotation turnedTo; // so far, that is
+    private BlockHitResult crosshair;
 
     @Before
     public void setUp() {
@@ -76,6 +78,12 @@ public class BuilderPlacementTest {
                     return world.player();
                 case "world":
                     return world.world();
+                case "playerRotations":
+                    return turnedTo;
+                case "objectMouseOver":
+                    return crosshair;
+                case "isLookingAt":
+                    return crosshair.getBlockPos().equals(args[0]);
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -143,5 +151,40 @@ public class BuilderPlacementTest {
         assertFalse(places(slab, new BlockHitResult(new Vec3(5.5, 60.5, 5.5), Direction.UP, PLACE.below(), false), 0));
         world.set(5, 60, 5, slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE));
         assertTrue(places(slab, floor(), 0));
+    }
+
+    // a click on the wall south of it, that high up on it
+    private void lookAtTheWall(double y) {
+        crosshair = new BlockHitResult(new Vec3(5.5, 61 + y, 6), Direction.NORTH, PLACE.south(), false);
+    }
+
+    /**
+     * An upper slab against a wall. On the way there the crosshair is on the lower half of the wall
+     */
+    @Test
+    public void doesNotPlaceTheOtherHalfOfASlab() {
+        BlockState wanted = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+        start(file(wanted), Items.OAK_SLAB, Blocks.OAK_SLAB.defaultBlockState());
+        world.set(5, 61, 6, Blocks.STONE.defaultBlockState());
+        BuilderProcess.Placement placement = new BuilderProcess.Placement(0, PLACE.south(), Direction.NORTH, new Rotation(-60, 20));
+        turnedTo = new Rotation(-50, 40);
+        lookAtTheWall(0.3);
+        assertFalse("the lower half", builder.mayClick(placement, wanted));
+        lookAtTheWall(0.7);
+        assertTrue("the upper half, no need to turn all the way", builder.mayClick(placement, wanted));
+        crosshair = floor();
+        assertFalse("the floor", builder.mayClick(placement, wanted));
+    }
+
+    @Test
+    public void doesNotPlaceAFurnaceTheWrongWay() {
+        BlockState wanted = Blocks.FURNACE.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.WEST);
+        start(file(wanted), Items.FURNACE, wanted);
+        BuilderProcess.Placement placement = new BuilderProcess.Placement(0, PLACE.below(), Direction.UP, new Rotation(-90, 40));
+        crosshair = floor();
+        turnedTo = new Rotation(-30, 40);
+        assertFalse("it would face north", builder.mayClick(placement, wanted));
+        turnedTo = new Rotation(-60, 40);
+        assertTrue("west", builder.mayClick(placement, wanted));
     }
 }
