@@ -20,8 +20,8 @@ package baritone.cache;
 import baritone.TestSettings;
 import baritone.api.utils.BlockUtils;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,7 +45,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalLong;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -73,9 +72,7 @@ public class CachedRegionUnknownBlockTest {
     public void setUp() {
         // loading and saving look at the setting for how long chunks are kept
         TestSettings.get();
-        dimension = new DimensionType(OptionalLong.empty(), true, false, false, true, 1, true,
-                false, MIN_Y, HEIGHT, HEIGHT, BlockTags.INFINIBURN_OVERWORLD, BuiltinDimensionTypes.OVERWORLD_EFFECTS, 0,
-                new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0));
+        dimension = VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
     }
 
     private static CachedChunk chunk(int x, Block top, Block tracked) {
