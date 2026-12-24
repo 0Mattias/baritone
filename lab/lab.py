@@ -155,7 +155,7 @@ class Game:
             except (OSError, ValueError, ConnectionError): pass
             if self.p.poll() is not None or time.monotonic() > end: raise RuntimeError(f"{self.name} didn't start: " + self.log.since(0)[-4000:])
             time.sleep(0.5)
-        time.sleep(1)
+        time.sleep(3)  # the red loading screen goes away while the title is drawn. In the world nothing is, and it would swallow every click
         return self
 
     def do(self, line):
