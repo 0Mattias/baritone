@@ -24,16 +24,24 @@ def g4(b):
     if "passed" not in b.c("execute if entity @e[type=shulker]"): b.c("difficulty easy", "summon shulker 10.5 -49 5060.5 {NoAI:1b,PersistenceRequired:1b}", "(1 s)")
     there = "passed" in b.c("execute if entity @e[type=shulker]"); b.t("#goto 20 -49 5060"); w = b.wait("I get stuck at the same step again and again", 120); time.sleep(2); p = b.pos(); time.sleep(1); q = b.pos(); b.c("difficulty peaceful")
     return (None if not there else bool(w) and p == q and abs(p[1] + 49) < .1), f"says so {bool(w)}, at {p}, shulker there {there}", "says so and stands still up there"
+KINDS = [f"{b}[{p}={v}]" for b, p, vs in (("candle", "candles", (1, 2, 3, 4)), ("turtle_egg", "eggs", (1, 2, 3, 4)), ("pink_petals", "flower_amount", (1, 2, 3, 4)), ("chest", "type", ("left", "right", "single")), ("oak_door", "hinge", ("left", "right")), ("stone_button", "face", ("floor", "wall", "ceiling")), ("wall_torch", "facing", ("north", "south", "east", "west")), ("ladder", "facing", ("north", "south", "east", "west"))) for v in vs] + ["torch", "stone", "dirt", "air"]
+def kind(b, x, y, z): return next((k for k in KINDS if b.passed(f"block {x} {y} {z} {k}")), "something else")
+def tell(b, what):
+    """The whole story of a miss: each different line of the chat once with its count, and the way the player took"""
+    from collections import Counter
+    c = Counter(re.sub(r"-?\d+", "#", l) for l in b.chat()); b.lab.say(f"  {what}, the chat: " + " | ".join(f"{n} x {l[:260]}" for l, n in c.most_common(24)))
+    r = b.g.ticks()[-7000:]; b.lab.say("  where he was, every 2 s: " + " ".join("%.0f,%.0f,%.0f" % q[3] for q in r[::40])[-1500:])
 def g5(b):
     "Candles, doors, chests and the like"
     b.clean(); b.c("forceload add 0 5080 15 5096", "(3 s)", "setblock 0 -60 5080 candle[candles=3]", "setblock 2 -60 5080 turtle_egg[eggs=4]", "setblock 4 -60 5080 pink_petals[flower_amount=3]", "setblock 6 -60 5080 oak_door[half=lower,hinge=right,facing=east]", "setblock 6 -59 5080 oak_door[half=upper,hinge=right,facing=east]", "setblock 8 -60 5080 stone_button[face=floor]", "fill 10 -60 5081 12 -58 5081 stone",
                    "setblock 10 -59 5080 wall_torch[facing=north]", "setblock 12 -59 5080 ladder[facing=north]", "setblock 14 -60 5080 chest[type=left,facing=north]", "setblock 15 -60 5080 chest[type=right,facing=north]", "fill 0 -60 5095 15 -58 5096 air", *(f"give @p {x}" for x in ("candle 8", "turtle_egg 8", "pink_petals 8", "oak_door 2", "stone_button 2", "stone 16", "torch 4", "ladder 4", "chest 4")), "item replace entity @p inventory.20 with dirt 32", "tp @p 7.5 -60 5090.5", "(2 s)")
     b.t("#allowInventory true", "#sel 1 0 -60 5080", "#sel 2 15 -58 5081", "#sel copy 0 -60 5080", "#sel paste 0 -60 5095"); d = b.wait("Done building", 240); same = b.passed("blocks 0 -60 5080 15 -58 5081 0 -60 5095 all")
-    off = 0 if same else sum(not b.passed(f"blocks {x} {y} {z} {x} {y} {z} {x} {y} {z + 15} all") for x in range(16) for y in (-60, -59, -58) for z in (5080, 5081))
-    return bool(d) and off <= 1, f"done {bool(d)}, {off} blocks differ", "done, 1 differs at most"
+    off = [] if same else [(x, y, z) for x in range(16) for y in (-60, -59, -58) for z in (5080, 5081) if not b.passed(f"blocks {x} {y} {z} {x} {y} {z} {x} {y} {z + 15} all")]
+    for x, y, z in off[:6]: b.lab.say(f"  differs at {x} {y} {z}: wanted {kind(b, x, y, z)}, is {kind(b, x, y, z + 15)}")
+    return bool(d) and len(off) <= 1, f"done {bool(d)}, {len(off)} blocks differ", "done, 1 differs at most"
 def g6(b):
     "Clearing beside still water"
-    b.clean(); b.c("fill 0 -62 5120 10 -61 5126 water", "give @p dirt 64", "give @p iron_shovel", "tp @p 2.5 -60 5117.5", "(3 s)"); b.t("#sel 1 0 -62 5120", "#sel 2 4 -61 5126", "#sel cleararea"); d = b.wait("Done building", 360); left = [int(m[1]) for l in b.chat() if (m := re.search(r"Left (\d+) blocks standing", l))]; n = b.fill("fill 5 -62 5120 10 -61 5126 air replace water")
+    b.clean(); b.c("fill 0 -62 5120 10 -61 5126 water", "give @p dirt 64", "give @p iron_shovel", "tp @p 2.5 -60 5117.5", "(3 s)"); b.t("#sel 1 0 -62 5120", "#sel 2 4 -61 5126", "#sel cleararea"); d = b.wait("Done building", 360); d or tell(b, "clearing"); d or b.lab.say("  left of it: " + " / ".join("".join(next((k for k, q in (("w", "water"), ("d", "dirt"), (".", "air")) if b.passed(f"block {x} {y} {z} {q}")), "?") for x in range(11)) for y in (-61, -62) for z in range(5120, 5127))); left = [int(m[1]) for l in b.chat() if (m := re.search(r"Left (\d+) blocks standing", l))]; n = b.fill("fill 5 -62 5120 10 -61 5126 air replace water")
     return bool(d and left and 12 <= left[-1] <= 16 and n == 84), f"left {left}, done {bool(d)}, {n} water outside", "left 14 (12 to 16), done, 84"
 def g7(b):
     "#pickup, item out of reach"
@@ -71,7 +79,9 @@ def g13(b):
     n, notes = 0, []
     for _ in range(3):
         b.clean(); b.c("fill 0 -60 5300 8 -56 5308 air", "fill 0 -60 5300 8 -60 5308 red_carpet", "setblock 4 -60 5304 air", "fill 3 -56 5304 5 -56 5304 oak_planks", "fill 0 -60 5320 8 -56 5328 air", "fill 0 -60 5320 8 -60 5328 red_carpet", "setblock 4 -60 5324 air", "setblock 2 -56 5324 oak_planks", "fill 2 -60 5330 2 -56 5330 stone", "item replace entity @p hotbar.0 with cobblestone 64", "item replace entity @p hotbar.1 with oak_planks 64", "item replace entity @p hotbar.2 with red_carpet 32", "tp @p -0.5 -60 5324.5", "(2 s)")
-        b.t("#sel 1 0 -60 5300", "#sel 2 8 -56 5308", "#sel copy 0 -60 5300", "#sel paste 0 -60 5320"); d = b.wait("Done building", 60); same = b.passed("blocks 0 -60 5300 8 -56 5308 0 -60 5320 all"); n += bool(d and same); notes.append((bool(d), same)); b.t("#stop")
+        b.t("#sel 1 0 -60 5300", "#sel 2 8 -56 5308", "#sel copy 0 -60 5300", "#sel paste 0 -60 5320"); d = b.wait("Done building", 60); same = b.passed("blocks 0 -60 5300 8 -56 5308 0 -60 5320 all"); n += bool(d and same); notes.append((bool(d), same))
+        if not d and len(notes) == 1: tell(b, "planks"); b.lab.say("  wrong: " + str([(x, y, z, kind(b, x, y, z + 20) if not b.passed(f"block {x} {y} {z + 20} cobblestone") else "cobblestone") for x in range(9) for y in range(-60, -55) for z in range(5300, 5309) if not b.passed(f"blocks {x} {y} {z} {x} {y} {z} {x} {y} {z + 20} all")][:20]))
+        b.t("#stop")
     return n == 3, f"{n} of 3, {notes}", "3 of 3"
 
 
