@@ -116,7 +116,7 @@ public class MovementFall extends Movement {
             }
         }
 
-        if (!MovementHelper.openDoors(ctx, state, src, new BetterBlockPos(dest.x, src.y, dest.z))) {
+        if (!MovementHelper.openDoors(ctx, state, src, new BetterBlockPos(dest.x, src.y, dest.z)) || !MovementHelper.openGates(ctx, state, src, dest)) {
             return state;
         }
 

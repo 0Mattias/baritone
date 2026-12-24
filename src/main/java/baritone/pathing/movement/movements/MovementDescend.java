@@ -240,7 +240,7 @@ public class MovementDescend extends Movement {
             }*/
         }
 
-        if (!MovementHelper.openDoors(ctx, state, src, dest.above())) {
+        if (!MovementHelper.openDoors(ctx, state, src, dest.above()) || !MovementHelper.openGates(ctx, state, src, dest)) {
             return state;
         }
 
