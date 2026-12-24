@@ -96,6 +96,11 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
 
     @Override
     public void path() {
+        if (baritone.getElytraProcess().isActive() && !Baritone.settings().elytraAutoJump.value
+                && ctx.player().onGround() && !ctx.player().isFallFlying()) {
+            // it only waits for the player to jump off, and would keep us from walking until then
+            baritone.getElytraProcess().onLostControl();
+        }
         this.state = State.PATH_REQUESTED;
     }
 
