@@ -101,7 +101,7 @@ impl Led {
         }
         for (i, b) in bots.iter().enumerate().filter(|(_, b)| !b.gone) {
             let order = self.have[i].as_ref().map_or(0, |o| o.n);
-            self.send(t, Up::State(State { bot: name(i), t, p: b.me, v: b.v, look: None, hp: 20., gliding: true, rockets: 256u32.saturating_sub(b.rockets), wing: 432, order }));
+            self.send(t, Up::State(State { bot: name(i), t, p: b.me, v: b.v, look: None, hp: 20., gliding: true, rockets: 256u32.saturating_sub(b.rockets), wing: 432, order, trip: None }));
             if b.sees { self.send(t, Up::Saw(Saw { bot: name(i), t: flyer.0, other: RUNNER.into(), p: flyer.1, gliding: true })); }
         }
     }

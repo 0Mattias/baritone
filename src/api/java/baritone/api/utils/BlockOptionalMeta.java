@@ -65,6 +65,7 @@ import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -78,8 +79,8 @@ public final class BlockOptionalMeta {
     private final Set<BlockState> blockstates;
     private final ImmutableSet<Integer> stateHashes;
     private final ImmutableSet<Integer> stackHashes;
-    private static final Map<Block, List<Item>> normalDrops = new HashMap<>();
-    private static final Map<Block, List<Item>> dropsIncludingSilkTouch = new HashMap<>();
+    private static final Map<BlockState, List<Item>> normalDrops = new HashMap<>();
+    private static final Map<BlockState, List<Item>> dropsIncludingSilkTouch = new HashMap<>();
 
     public BlockOptionalMeta(@Nonnull Block block) {
         this(block, false);
@@ -90,7 +91,7 @@ public final class BlockOptionalMeta {
         this.propertiesDescription = "{}";
         this.blockstates = getStates(block, Collections.emptyMap());
         this.stateHashes = getStateHashes(blockstates);
-        this.stackHashes = getStackHashes(blockstates, Boolean.TRUE.equals(considerSilkTouch));
+        this.stackHashes = getStackHashes(block, blockstates, Boolean.TRUE.equals(considerSilkTouch));
     }
 
     BlockOptionalMeta(BlockOptionalMeta selector, boolean considerSilkTouch) {
@@ -98,7 +99,7 @@ public final class BlockOptionalMeta {
         this.propertiesDescription = selector.propertiesDescription;
         this.blockstates = selector.blockstates;
         this.stateHashes = selector.stateHashes;
-        this.stackHashes = getStackHashes(blockstates, considerSilkTouch);
+        this.stackHashes = getStackHashes(block, blockstates, considerSilkTouch);
     }
 
     public BlockOptionalMeta(@Nonnull String selector) {
@@ -116,7 +117,7 @@ public final class BlockOptionalMeta {
         propertiesDescription = props == null ? "{}" : "{" + props.replace("=", ":") + "}";
         blockstates = getStates(block, properties);
         stateHashes = getStateHashes(blockstates);
-        stackHashes = getStackHashes(blockstates, false);
+        stackHashes = getStackHashes(block, blockstates, false);
     }
 
     private static <C extends Comparable<C>, P extends Property<C>> P castToIProperty(Object value) {
@@ -160,13 +161,11 @@ public final class BlockOptionalMeta {
         );
     }
 
-    private static ImmutableSet<Integer> getStackHashes(Set<BlockState> blockstates, boolean considerSilkTouch) {
+    private static ImmutableSet<Integer> getStackHashes(Block block, Set<BlockState> blockstates, boolean considerSilkTouch) {
         //noinspection ConstantConditions
         return ImmutableSet.copyOf(
-                blockstates.stream()
-                        .flatMap(state -> drops(state.getBlock(), considerSilkTouch)
-                                .stream()
-                                .map(item -> new ItemStack(item, 1)))
+                drops(block.defaultBlockState(), blockstates, state -> drops(state, considerSilkTouch)).stream()
+                        .map(item -> new ItemStack(item, 1))
                         .map(stack -> ((IItemStack) (Object) stack).getBaritoneHash())
                         .toArray(Integer[]::new)
         );
@@ -217,6 +216,14 @@ public final class BlockOptionalMeta {
 
     private static Method getVanillaServerPack;
 
+    /**
+     * What blocks drop is up to the game's loot tables, and reading those takes a third of a second or more. That's when
+     * the first block is looked up, unless this was called on some other thread before
+     */
+    public static void loadLootTables() {
+        ServerLevelStub.registryAccess.join();
+    }
+
     private static VanillaPackResources getVanillaServerPack() {
         if (getVanillaServerPack == null) {
             getVanillaServerPack = Arrays.stream(ServerPacksSource.class.getDeclaredMethods()).filter(field -> field.getReturnType() == VanillaPackResources.class).findFirst().orElseThrow();
@@ -232,9 +239,31 @@ public final class BlockOptionalMeta {
         return null;
     }
 
-    private static synchronized List<Item> drops(Block block, boolean considerSilkTouch) {
-        Map<Block, List<Item>> cache = considerSilkTouch ? dropsIncludingSilkTouch : normalDrops;
-        List<Item> cached = cache.get(block);
+    /**
+     * Most blocks drop the same in every state, and some have a thousand of them, so it's the default one that counts. Unless
+     * that isn't one of those selected, or drops nothing: wheat[age=7] drops wheat, but the default age drops only seeds
+     *
+     * @param selected The states that are selected
+     * @param drops    What a state drops
+     * @return What the selected states drop
+     */
+    static Collection<Item> drops(BlockState defaultState, Set<BlockState> selected, Function<BlockState, List<Item>> drops) {
+        List<Item> byDefault = drops.apply(defaultState);
+        if (!byDefault.isEmpty() && selected.contains(defaultState)) {
+            return byDefault;
+        }
+        Set<Item> items = new HashSet<>();
+        for (BlockState state : selected) {
+            items.addAll(drops.apply(state));
+        }
+        // the upper half of a door drops nothing, but the lower one breaks with it
+        return items.isEmpty() ? byDefault : items;
+    }
+
+    private static synchronized List<Item> drops(BlockState state, boolean considerSilkTouch) {
+        Block block = state.getBlock();
+        Map<BlockState, List<Item>> cache = considerSilkTouch ? dropsIncludingSilkTouch : normalDrops;
+        List<Item> cached = cache.get(state);
         if (cached != null) {
             return cached;
         }
@@ -247,9 +276,9 @@ public final class BlockOptionalMeta {
             ServerLevel level = ServerLevelStub.fastCreate();
             LootParams.Builder params = new LootParams.Builder(level)
                     .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
-                    .withParameter(LootContextParams.BLOCK_STATE, block.defaultBlockState())
+                    .withParameter(LootContextParams.BLOCK_STATE, state)
                     .withParameter(LootContextParams.TOOL, new ItemStack(Items.NETHERITE_PICKAXE));
-            getDrops(block, params).stream().map(ItemStack::getItem).forEach(items::add);
+            getDrops(state, params).stream().map(ItemStack::getItem).forEach(items::add);
 
             if (considerSilkTouch) {
                 ItemStack silkTool = new ItemStack(Items.NETHERITE_PICKAXE);
@@ -257,21 +286,21 @@ public final class BlockOptionalMeta {
                         .get(Enchantments.SILK_TOUCH)
                         .ifPresent(holder -> silkTool.enchant(holder, 1));
                 params.withParameter(LootContextParams.TOOL, silkTool);
-                getDrops(block, params).stream().map(ItemStack::getItem).forEach(items::add);
+                getDrops(state, params).stream().map(ItemStack::getItem).forEach(items::add);
             }
-            cache.put(block, items);
+            cache.put(state, items);
         } catch (Throwable e) {
             e.printStackTrace();
         }
         return items;
     }
 
-    private static List<ItemStack> getDrops(Block state, LootParams.Builder params) {
-        Optional<ResourceKey<LootTable>> lv = state.getLootTable();
+    private static List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        Optional<ResourceKey<LootTable>> lv = state.getBlock().getLootTable();
         if (lv.isEmpty()) {
             return Collections.emptyList();
         } else {
-            LootParams lv2 = params.withParameter(LootContextParams.BLOCK_STATE, state.defaultBlockState()).create(LootContextParamSets.BLOCK);
+            LootParams lv2 = params.withParameter(LootContextParams.BLOCK_STATE, state).create(LootContextParamSets.BLOCK);
             ServerLevelStub lv3 = (ServerLevelStub) lv2.getLevel();
             LootTable lv4 = lv3.holder().getLootTable(lv.get());
             return((ILootTable) lv4).invokeGetRandomItems(new LootContext.Builder(lv2).withOptionalRandomSeed(1).create(null));

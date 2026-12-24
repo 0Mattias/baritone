@@ -1,0 +1,13 @@
+[package]
+name = "swarm-moves"
+description = "Flies the four longer jobs, searching, escorting, several runners and swapping bots out, against simple ways of doing the same."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+swarm-link.workspace = true
+swarm-pilot.workspace = true
+swarm-planner.workspace = true
+swarm-train = { path = "../train" }
+serde_json.workspace = true

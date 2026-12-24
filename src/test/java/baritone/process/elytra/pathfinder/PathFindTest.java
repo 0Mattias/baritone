@@ -20,6 +20,7 @@ package baritone.process.elytra.pathfinder;
 import net.minecraft.core.BlockPos;
 import org.junit.Test;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
@@ -86,7 +87,7 @@ public class PathFindTest {
     @Test
     public void generatesTerrainWhenAskedTo() {
         final NetherPathfinder ctx = new NetherPathfinder(Oracle.SEED, null, NETHER, 128);
-        final PathSegment segment = ctx.pathFind(20, 60, 20, 300, 60, 20, true, false, 10000, false, 1.0);
+        final PathSegment segment = ctx.pathFind(20, 60, 20, 300, 60, 20, true, false, 60000, false, 1.0);
         assertNotNull(segment);
         assertTrue(segment.finished);
         assertTrue("generated chunks along the way", ctx.chunkCount() > 20);
@@ -216,6 +217,52 @@ public class PathFindTest {
         assertFalse(fromRoom(ctx, true).finished);
     }
 
+    /**
+     * rock with a tunnel through it to the open at x 96, 4 wide but off the grid on y and z, and a closed hole of 4 on
+     * the grid with 5 blocks of rock in between. The hole is the nearest free cube of 4 to everything in the tunnel
+     */
+    private static NetherPathfinder tunnelBesideAHole(int off) {
+        final NetherPathfinder ctx = room(0, 0, 0);
+        clear(ctx, 20, 60 + off, 67, 76, 4, 4);
+        clear(ctx, 40, 60, 76, 4, 4, 4);
+        return ctx;
+    }
+
+    @Test
+    public void theWayOutStartsWhereThePlayerIs() {
+        for (int off = 1; off < 4; off++) {
+            final NetherPathfinder ctx = tunnelBesideAHole(off);
+            for (int y = 60 + off; y < 64 + off; y++) {
+                for (int z = 67; z < 71; z++) {
+                    final String from = "from 40," + y + "," + z;
+                    assertNull(from, ctx.pathFind(40, y, z, 180, 64, 30, true, false, false, 10000, true, 8.0));
+                    final PathSegment out = ctx.pathFind(40, y, z, 180, 64, 30, true, true, false, 10000, true, 8.0);
+                    assertNotNull(from, out);
+                    assertTrue(from, out.finished);
+                    assertFlyable(ctx, out, 4);
+                    final BlockPos first = out.blocks.get(0);
+                    assertNull("can't see " + first + " " + from, Raytracer.raytrace(ctx, 40.5, y + 0.5, z + 0.5, first.getX(), first.getY(), first.getZ(), NetherPathfinder.CacheMiss.SOLID));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void aWayOutBehindAWallIsNoWayOut() {
+        final NetherPathfinder ctx = tunnelBesideAHole(1);
+        // a pocket too small to fly in, one block of rock below the tunnel
+        clear(ctx, 40, 58, 68, 2, 2, 2);
+        assertNull(ctx.pathFind(40, 58, 68, 180, 64, 30, true, true, false, 10000, true, 8.0));
+        // and one in the open rock around it, where there is nothing at all
+        clear(ctx, 40, 100, 4, 1, 1, 1);
+        assertEquals(blocks(ctx.pathFind(40, 100, 4, 180, 64, 30, true, false, false, 10000, true, 8.0)),
+                blocks(ctx.pathFind(40, 100, 4, 180, 64, 30, true, true, false, 10000, true, 8.0)));
+    }
+
+    private static List<BlockPos> blocks(PathSegment segment) {
+        return segment == null ? null : segment.blocks;
+    }
+
     @Test
     public void lookingForAWayOutChangesNothingInTheOpen() {
         final NetherPathfinder ctx = Oracle.generatedWorld(24);
@@ -235,12 +282,12 @@ public class PathFindTest {
             for (int x = 16; x < 80; x += 2) {
                 for (int y = 34; y < 120; y += 2) {
                     for (int z = 16; z < 80; z += 2) {
-                        final BlockPos center = PathFinder.centerOfGap(ctx, new NodePos(Size.X2, x, y, z), gap, NetherPathfinder.CacheMiss.AIR);
+                        final BlockPos center = PathFinder.centerOfGap(ctx, null, new NodePos(Size.X2, x, y, z), gap, NetherPathfinder.CacheMiss.AIR);
                         if (center == null) {
                             continue;
                         }
                         for (final int[] d : new int[][]{{2, 0, 0}, {0, 2, 0}, {0, 0, 2}}) {
-                            final BlockPos next = PathFinder.centerOfGap(ctx, new NodePos(Size.X2, x + d[0], y + d[1], z + d[2]), gap, NetherPathfinder.CacheMiss.AIR);
+                            final BlockPos next = PathFinder.centerOfGap(ctx, null, new NodePos(Size.X2, x + d[0], y + d[1], z + d[2]), gap, NetherPathfinder.CacheMiss.AIR);
                             if (next == null || next.equals(center)) {
                                 continue;
                             }
@@ -275,5 +322,63 @@ public class PathFindTest {
         } catch (NullPointerException expected) {
             // good: the dimension is an enum, so the only bad one is a missing one
         }
+    }
+
+    // open air with a wall across it at x 160. the way round it is at z 40 and up, and there is a hole in it at z -48
+    private static NetherPathfinder walled() {
+        final NetherPathfinder ctx = new NetherPathfinder(1, null, NETHER, 128);
+        for (int cx = -1; cx <= 20; cx++) {
+            for (int cz = -5; cz <= 6; cz++) {
+                final Chunk chunk = ctx.allocateAndInsertChunk(cx, cz);
+                for (int z = cz * 16; cx == 10 && z < cz * 16 + 16 && z < 40; z++) {
+                    for (int y = 0; y < 128; y++) {
+                        chunk.setBlock(0, y, z & 15, z < -48 || z >= -40 || y < 56 || y >= 64);
+                    }
+                }
+            }
+        }
+        return ctx;
+    }
+
+    private static int highestZ(PathSegment segment) {
+        return segment.blocks.stream().mapToInt(BlockPos::getZ).max().getAsInt();
+    }
+
+    @Test
+    public void staysInsideTheWorldBorder() {
+        final NetherPathfinder ctx = walled();
+        final PathSegment around = ctx.pathFind(20, 60, 20, 300, 60, 20, true, false, 10000, true, 8.0);
+        assertTrue(around.finished);
+        assertTrue("the short way", highestZ(around) >= 40);
+
+        ctx.setBounds(new FlightBounds(-1000.5, -1000.5, 1000.5, 34.5));
+        final PathSegment inside = ctx.pathFind(20, 60, 20, 300, 60, 20, true, false, 10000, true, 8.0);
+        assertTrue(inside.finished);
+        assertTrue("through the hole", highestZ(inside) < 34);
+    }
+
+    @Test
+    public void reachesAGoalRightAtTheWorldBorder() {
+        final NetherPathfinder ctx = walled();
+        ctx.setBounds(new FlightBounds(-1000.5, -1000.5, 1000.5, 34.5));
+        final PathSegment segment = ctx.pathFind(20, 60, 33, 140, 60, 33, true, false, 10000, true, 8.0);
+        assertTrue(segment.finished);
+        assertTrue(highestZ(segment) < 34);
+    }
+
+    @Test
+    public void theWorldBorderIsNoneFromOutside() {
+        final NetherPathfinder ctx = walled();
+        ctx.setBounds(new FlightBounds(-1000, -1000, 1000, 10));
+        final PathSegment segment = ctx.pathFind(20, 60, 60, 140, 60, 0, true, false, 10000, true, 8.0);
+        assertTrue(segment.finished);
+        assertEquals(140, segment.blocks.get(segment.blocks.size() - 1).getX(), 8);
+    }
+
+    @Test(timeout = 20000)
+    public void aWorldBorderWithNoRoomInItDoesNotHangTheSearch() {
+        final NetherPathfinder ctx = walled();
+        ctx.setBounds(new FlightBounds(19, 19, 22, 22));
+        assertNull(ctx.pathFind(20, 60, 20, 21, 80, 21, true, false, 10000, true, 8.0));
     }
 }
