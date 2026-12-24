@@ -1,2 +1,22 @@
-# the newest version, a first look
-try-26.2 | versions | v26.2 | start 2 5
+# the 13 checks of the versions' list on the newest and on 1.21.10
+26.2-foot | versions | v26.2 | 1 2 5 6 8 9
+1.21.10-foot | versions | v1.21.10 | 1 2 5 6 8 9
+26.2-nether | versions | v26.2 | 3
+1.21.10-nether | versions | v1.21.10 | 3
+26.2-third | versions | v26.2 | 4
+1.21.10-third | versions | v1.21.10 | 4
+26.2-build | versions | v26.2 | 7
+1.21.10-build | versions | v1.21.10 | 7
+26.2-skills | versions | v26.2 | 10 11
+1.21.10-skills | versions | v1.21.10 | 10 11
+26.2-only | versions | v26.2 | 12
+1.21.10-A1 | bots | v1.21.10 | A1
+26.2-A1 | bots | v26.2 | A1
+1.21.10-A2-1 | bots | v1.21.10 | A2a:1 A2b:1
+26.2-A2-1 | bots | v26.2 | A2a:1 A2b:1
+1.21.10-A2-2 | bots | v1.21.10 | A2a:2 A2b:2
+26.2-A2-2 | bots | v26.2 | A2a:2 A2b:2
+1.21.10-A2-3 | bots | v1.21.10 | A2a:3 A2b:3
+26.2-A2-3 | bots | v26.2 | A2a:3 A2b:3
+1.21.10-vines | versions | v1.21.10 | 13c
+26.2-scaffolding | versions | v26.2 | 13c

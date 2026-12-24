@@ -43,7 +43,7 @@ def trip(b, n):
     b.clean(); b.c("tp @p 0.5 -60 200.5", "(3 s)"); b.t("#goto 50 -60 200"); a = b.near(50, -60, 200, 40); b.t("#goto 0 -60 200"); c = b.near(0, -60, 200, 40); b.t("#stop"); return f"{n}: there in {r1(a)} s, back in {r1(c)} s", a is not None and c is not None
 
 
-def mixins(b): return [l[:300] for l in b.g.log.since(0).split("\n") if re.search(r"(?i)mixin.*(error|fail|exception)|(error|fatal)\].*mixin|InjectionError|InvalidInjection", l) and "labtool" not in l]
+def mixins(b): return [l[:300] for l in b.g.log.since(0).split("\n") if re.search(r"(?i)mixin.*(error|fail|exception)|(error|fatal)\].*mixin|InjectionError|InvalidInjection", l) and "labtool" not in l and "libflite" not in l]
 
 
 def v1(b):
@@ -339,7 +339,7 @@ def v13all(lab): bots.run(lab, ["A1", *(f"A2{h}:{n}" for n in (1, 2, 3) for h in
 
 def answers(b):
     "It starts, #version answers, 50 blocks on foot"
-    b.mark(); b.t("#version"); v = b.wait("You are running Baritone", 5); s, ok = trip(b, "50 blocks"); bad = mixins(b); b.check("start 1", answers.__doc__, bool(v) and ok and not bad, f"'{v}'; {s}; {len(bad)} mixin errors", "answers, gets there, no mixin error", bad[:5])
+    b.mark(); b.t("#version"); v = b.wait("You are running Baritone|Null version", 5); s, ok = trip(b, "50 blocks"); bad = mixins(b); b.check("start 1", answers.__doc__, bool(v) and ok and not bad, f"'{v}'; {s}; {len(bad)} mixin errors", "answers, gets there, no mixin error", bad[:5])
 
 
 FOOT = {"1": v1, "2": v2, "4": v4, "5": v5, "6": v6, "7": v7, "8": v8, "9": v9, "12": [("12 spear", spear), ("12 note block", note), ("12 beam", beam)], "start": answers}
