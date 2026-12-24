@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Makes the two plans of FIFTH-TEST.md, and a datapack that counts how many of their blocks are right in the game.
+"""Makes the plans of FIFTH-TEST.md and of mac-test/JOINED-TEST.md, and a datapack that counts how many of their blocks are right in the game.
 
-    python3 make.py        writes house.schem, cottage.schem and datapack/ beside itself
+    python3 make.py        writes house.schem, cottage.schem, floor.schem and datapack/ beside itself
 """
 import gzip, json, pathlib, shutil
 
@@ -33,6 +33,13 @@ def cottage():
         b[x, 5, 2] = "oak_slab[type=bottom]"
     b[1, 2, 1] = b[5, 2, 1] = "wall_torch[facing=south]"
     b[3, 2, 3] = "wall_torch[facing=north]"
+    return b
+
+
+def floor():
+    """4 by 2 by 4: double slabs, which take two each, and a rim of carpet, which nobody can stand on to place the rest."""
+    b = {(x, 0, z): "oak_slab[type=double]" for x in range(4) for z in range(4)}
+    b.update({(x, 1, z): "white_carpet" for x in range(4) for z in range(4) if x in (0, 3) or z in (0, 3)})
     return b
 
 
@@ -71,13 +78,13 @@ def main():
     functions = pack / "data/swarm/function"
     functions.mkdir(parents=True)
     (pack / "pack.mcmeta").write_text(json.dumps({"pack": {"pack_format": 61, "description": "Counts what the bots have built"}}) + "\n")
-    for name, blocks in (("house", house()), ("cottage", cottage())):
+    for name, blocks in (("house", house()), ("cottage", cottage()), ("floor", floor())):
         (HERE / f"{name}.schem").write_bytes(schem(blocks))
         (functions / f"{name}.mcfunction").write_text(count(name, blocks))
         items = {}
         for b in blocks.values():
             item = b.split("[")[0].replace("wall_torch", "torch")
-            items[item] = items.get(item, 0) + 1
+            items[item] = items.get(item, 0) + (2 if "type=double" in b else 1)
         print(name, len(blocks), items)
 
 
