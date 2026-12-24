@@ -247,7 +247,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             return null;
         }
         // only when we should explore for blocks or are in legit mode we do this
-        int y = Baritone.settings().legitMineYLevel.value;
+        int y = exploringLevel(Baritone.settings().legitMineYLevel.value, ctx.world().dimensionType().minY());
         if (branchPoint == null) {
             /*if (!baritone.getPathingBehavior().isPathing() && playerFeet().y == y) {
                 // cool, path is over and we are at desired y
@@ -283,6 +283,14 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             };
         }
         return new PathingCommand(branchPointRunaway, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+    }
+
+    /**
+     * The usual level is the one for diamonds in the overworld. The nether and the end stop far above that, so going for
+     * it there means digging along between the bedrock. 15 above the bottom is where the nether has its ancient debris
+     */
+    static int exploringLevel(int wanted, int bottom) {
+        return wanted < bottom ? bottom + 15 : wanted;
     }
 
     /**

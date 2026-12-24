@@ -142,6 +142,7 @@ public class MineProcessTest {
         set(settings.considerPotionEffects, false);
         set(settings.mineScanDroppedItems, false);
         set(settings.legitMine, false);
+        set(settings.legitMineYLevel, settings.legitMineYLevel.defaultValue);
         set(settings.mineGoalUpdateInterval, 0);
         set(settings.notificationOnMineFail, false);
         set(settings.logger, message -> {});
@@ -270,6 +271,26 @@ public class MineProcessTest {
         double after = goal.heuristic(0, -59, 0) - goal.heuristic(1, -59, 0);
         assertTrue("only " + after + " after " + before, after * 10 > 99); // a wooden pickaxe
         assertSame("a new goal every time is a new search every time", goal, process.onTick(false, true).goal);
+    }
+
+    @Test
+    public void doesNotExploreBetweenTheBedrockOfTheNether() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        Goal goal = process.onTick(false, true).goal;
+        assertTrue(goal.heuristic(5, -59, 5) < goal.heuristic(5, -49, 5));
+
+        process = afterTheLastOre();
+        Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.NETHER));
+        goal = process.onTick(false, true).goal;
+        assertTrue("goes down to the bedrock", goal.heuristic(5, 15, 5) < goal.heuristic(5, 4, 5));
+        assertTrue(goal.heuristic(5, 15, 5) < goal.heuristic(5, 30, 5));
+
+        settings.legitMineYLevel.value = 40;
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        goal = process.onTick(false, true).goal;
+        assertTrue("that was asked for", goal.heuristic(5, 40, 5) < goal.heuristic(5, 39, 5));
     }
 
     private static void goTo(ResourceKey<Level> dimension, MineProcess process) {
