@@ -43,11 +43,9 @@ def b43(lab, a):
     for i in range(n):
         refill(s); home(s, *at); m = marks(gs)
         p = control(lab, s, f"wait bots 4 60; goto all {x} {z}; wait there 300; wait 20; who; goto all {at[0]} {at[2]}; wait there 300; wait 20; who; stop; wait down 120; who", "--record", f"b43-{i}.jsonl"); p.end(1000)
-        parts, k = [], 0
-        for j, l in enumerate(p.lines):
-            if re.match(r"Runner\s", l) or (re.match(r"Bot1\s", l) and not any(re.match(r"(Runner|Bot\d)\s", q) for q in p.lines[max(0, j - 3):j])): parts.append(j)
+        parts = [j for j, l in enumerate(p.lines) if re.match(r"(Runner|Bot\d)\s", l) and not (j and re.match(r"(Runner|Bot\d)\s", p.lines[j - 1]))]
         for (gx, gz), j in zip(((x, z), (at[0], at[2])), parts):
-            w = who(type("P", (), {"lines": p.lines[j:j + 6]})); there = [q for q in w if "can't" not in w[q][0] and math.dist((w[q][1][0], w[q][1][2]), (gx, gz)) <= 120]; good += len(there); all_ += 4; notes += [f"round {i + 1}: {q} {w[q]}" for q in w if q not in there]
+            w = who(type("P", (), {"lines": p.lines[j:j + 4]})); there = [q for q in w if "can't" not in w[q][0] and math.dist((w[q][1][0], w[q][1][2]), (gx, gz)) <= 120]; good += len(there); all_ += 4; notes += [f"round {i + 1}: {q} {w[q]}, wanted {gx} {gz}" for q in w if q not in there]
         late = [l for l in p.lines if l.startswith("Not so in time")]; died += dead(gs, m); lab.say(f"  round {i + 1}: {good} of {all_} so far, {len(late)} waits ran out, died {died}")
         if died: break
     lab.result("4.3", b43.__doc__, None if all_ < 8 * n and not died else good >= math.ceil(all_ * 37 / 40) and not died, f"{good} of {all_} ways arrive, {len(died)} died", "37 of 40 within 5 minutes, nobody dies", notes)

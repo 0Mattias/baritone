@@ -378,6 +378,9 @@ def a8(lab, exe, a, _):
         t = time.monotonic(); d.order(names, lambda i: {"do": "travel", "to": [to[0] + 40 * i, 130, to[2]], "land": False}); up = 0
         while time.monotonic() - t < 60 and up < 4: up = sum("f" in g.state()["flags"] and g.state()["pos"][1] > 66 for g in gs); time.sleep(0.5)
         for l in ls[-4:]: l["up"] = up
+        for g in gs:
+            q = g.state()
+            if "f" not in q["flags"] or q["pos"][1] <= 66: lab.say(f"  {g.name} isn't: at {q['pos']} {q['flags']!r}, {q['rockets']} rockets, the elytra lasts {q['wing']}, its orders' answers {d.bots.get(g.name, {}).get('cannot')}, chat {g.chat()[-5:]}")
         lab.say(f"  {up} of 4 in the air again after {time.monotonic() - t:.0f} s"); d.order(names, {"do": "land"}); d.close(); time.sleep(3)
     lab.result("A8", "Landing at sea without fireworks, with the lab's director", all(not l["dead"] and l["top"] and not l["lost"] and l["up"] == 4 for l in ls), f"{sum(not l['dead'] and l['top'] and not l['lost'] for l in ls)} of {len(ls)} at the surface after two minutes, no health lost to drowning; in the air again: {[l['up'] for l in ls[::4]]} of 4", "8 of 8, 8 of 8", [l for l in ls if l["dead"] or not l["top"] or l["lost"]])
 
