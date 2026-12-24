@@ -436,6 +436,31 @@ public class BuilderTickTest {
         assertNotNull("tries again", builder.onTick(false, true).goal);
     }
 
+    // up in the air there, to climb on. that takes a block that we don't have, as allowPlace is off
+    private double climbs(PathingCommand command) {
+        return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).costOfPlacingAt(SIZE, 65, 1, Blocks.AIR.defaultBlockState());
+    }
+
+    /**
+     * It may get us near what we want to place. When it doesn't, the first step of that way fails, and the next search
+     * finds the same way again
+     */
+    @Test
+    public void doesNotGoForEverWhereItHasNothingToClimbOn() {
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        builder.build("beam", new StaticSchematic(new BlockState[][][]{{{log(Direction.Axis.X), Blocks.AIR.defaultBlockState()}}}), new Vec3i(SIZE, 64, 1));
+        assertEquals("there may be another way", ActionCosts.COST_INF, climbs(builder.onTick(false, true)), 0);
+        assertTrue("no other way", climbs(builder.onTick(true, true)) < ActionCosts.COST_INF);
+        int ticks = 0;
+        while (climbs(builder.onTick(false, true)) < ActionCosts.COST_INF) {
+            assertTrue("never gives up", ++ticks < 200);
+        }
+        assertTrue("after only " + ticks + " ticks", ticks > 40);
+        builder.onTick(true, true);
+        assertTrue(builder.isPaused());
+        assertSays("found no way to place them");
+    }
+
     @Test
     public void triesTheOtherSides() {
         Goal goal = new BuilderProcess.GoalBeside(new BlockPos(0, 64, 0), 62, Collections.singleton(new BetterBlockPos(1, 64, 0)));
@@ -584,7 +609,7 @@ public class BuilderTickTest {
         assertTrue(mayBreakTheFirst(builder.onTick(true, true)));
         // it got through to one of them, and there's the other
         put(6, 64, 12, Blocks.GLASS);
-        standAt(6, 64, 14);
+        standAt(6, 64, 10); // and look towards it. from the other side that would be out of the only chunk
         lookingAt = new BlockPos(5, 64, 12);
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }

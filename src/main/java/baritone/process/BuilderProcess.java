@@ -133,6 +133,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
     private static final int MAX_STAND_IN_VAIN = 10;
     private static final int MAX_SPOTS = 8;
+    private static final int MAX_TICKS_PRETENDING = 60;
 
     private HashSet<BetterBlockPos> incorrectPositions;
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
@@ -159,6 +160,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int built; // since the start, not counting what's only cleared away
     private int stoodInVain; // ticks in a row in our goal, with nothing to do from there
     private boolean noWayToAny; // to any part of the goal, whatever we break. as of this tick
+    private boolean mayPretend = true; // see costOfPlacingAt. until that has got us nowhere
+    private BetterBlockPos pretendingAt; // where we've been for so many ticks since we do that
+    private int ticksPretending;
     private boolean leftHoles; // some of what's missing is a hole already, so breaking more would only leave more of them
     private boolean onlyNewLayer; // the ones before it have just been gone over in this same tick, all there is to say is in the two above
     public int stopAtHeight = 0;
@@ -246,6 +250,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.attempts.clear();
         this.built = 0;
         this.stoodInVain = 0;
+        this.mayPretend = true;
+        this.ticksPretending = 0;
         this.leftHoles = false;
         this.observedCompleted = new LongOpenHashSet();
         this.incorrectPositions = null;
@@ -257,6 +263,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     public void resume() {
         attempts.clear();
+        mayPretend = true;
         paused = false;
     }
 
@@ -918,6 +925,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             stoodInVain = 0;
             notFrom(bcc, feet);
         }
+        checkPretending(bcc, feet, toBreak.isPresent() || toPlace.isPresent() || goal.isInGoal(feet.x, feet.y, feet.z));
         return new PathingCommandContext(goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, bcc);
     }
 
@@ -986,8 +994,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private void doneWithOne() {
         finished++;
+        mayPretend = true;
         if (noWayAround <= 3 + finished / 16) {
             mayBreakKept = false;
+        }
+    }
+
+    /**
+     * A path over blocks that we don't have ends where the first of them should be. When none of what we came for is in
+     * reach from there, the next one is the same again, and so on for ever. So do without them then, and if there is no
+     * way we hear of it
+     */
+    private void checkPretending(BuilderCalculationContext bcc, BetterBlockPos feet, boolean hasWork) {
+        if (!bcc.pretends || hasWork || ticksPretending == 0 || pretendingAt.distSqr(feet) > 4) {
+            pretendingAt = feet;
+            ticksPretending = bcc.pretends && !hasWork ? 1 : 0;
+        } else if (!baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT) && ++ticksPretending > MAX_TICKS_PRETENDING) { // a tunnel takes its time
+            ticksPretending = 0;
+            mayPretend = false;
         }
     }
 
@@ -1862,6 +1886,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final int originY;
         private final int originZ;
         private final boolean mayBreakKept;
+        private final boolean pretends; // to have something to place
         private final double placeIncorrectCost;
 
         public BuilderCalculationContext() {
@@ -1872,6 +1897,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.originY = origin.getY();
             this.originZ = origin.getZ();
             this.mayBreakKept = BuilderProcess.this.mayBreakKept;
+            this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
             boolean forGood = carried.stream()
                     .filter(block -> Baritone.settings().acceptableThrowawayItems.value.contains(block.asItem()))
                     .anyMatch(block -> !mayBreak(this, block.defaultBlockState()));
@@ -1909,7 +1935,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     // this won't be a schematic block, this will be a throwaway
                     // we're going to have to break it eventually. with nothing to place it can't be done either, but when there's
                     // no other way it still gets us near what we want to place, and we place that as soon as it's in reach
-                    return hasThrowaway || mayBreakKept ? placeIncorrectCost : COST_INF;
+                    return hasThrowaway || pretends ? placeIncorrectCost : COST_INF;
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (placeable.contains(sch) && holdsUs(sch) && !wouldFallWrong(x, y, z, sch)) {
