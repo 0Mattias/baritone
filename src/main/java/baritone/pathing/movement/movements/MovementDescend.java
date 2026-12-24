@@ -151,6 +151,14 @@ public class MovementDescend extends Movement {
         if (!MovementHelper.canWalkThrough(context, destX, y - 2, destZ, below)) {
             return false;
         }
+        if (context.minFallHeight <= 3 && MovementHelper.isWater(below) && y - 3 >= context.minY && MovementHelper.isWater(context.get(destX, y - 3, destZ)) && MovementHelper.canWalkOn(context, destX, y - 3, destZ)) {
+            // the surface of deep water, that's as far as we fall. from the next block down it looks like there's no way in
+            res.x = destX;
+            res.y = y - 2;
+            res.z = destZ;
+            res.cost = WALK_OFF_BLOCK_COST + FALL_N_BLOCKS_COST[2] + frontBreak;
+            return false;
+        }
         double costSoFar = 0;
         int effectiveStartHeight = y;
         for (int fallHeight = 3; true; fallHeight++) {
