@@ -97,7 +97,7 @@ public class MovementPillar extends Movement {
             if (placeCost >= COST_INF) {
                 return COST_INF;
             }
-            if (!(from instanceof AirBlock) && !fromState.canBeReplaced()
+            if (!(from instanceof AirBlock) && !fromState.canBeReplaced() && !MovementHelper.canWalkOn(context, x, y, z, fromState) // that's the block we've just placed
                     && (context.breakCostMultiplierAt(x, y, z, fromState) >= COST_INF || context.precomputedData.neverBreak(context.bsi, fromState))) {
                 return COST_INF; // a torch or a flower where we stand has to be broken before a block fits there
             }
