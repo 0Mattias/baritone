@@ -27,6 +27,7 @@ import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
+import baritone.utils.pathing.BetterWorldBorder;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,6 +40,9 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
@@ -65,6 +69,7 @@ public class InputOverrideHandlerTest {
     private final List<Item> used = new ArrayList<>();
     private boolean allowInventory;
     private int ticksBetweenInventoryMoves;
+    private List<Item> acceptableThrowawayItems;
     private LocalPlayer player;
     private InventoryBehavior inventory;
     private InputOverrideHandler input;
@@ -74,8 +79,10 @@ public class InputOverrideHandlerTest {
         Settings settings = TestSettings.get();
         allowInventory = settings.allowInventory.value;
         ticksBetweenInventoryMoves = settings.ticksBetweenInventoryMoves.value;
+        acceptableThrowawayItems = settings.acceptableThrowawayItems.value;
         settings.allowInventory.value = true;
         settings.ticksBetweenInventoryMoves.value = WAIT;
+        settings.acceptableThrowawayItems.value = Arrays.asList(Items.DIRT, Items.COBBLESTONE, Items.NETHERRACK);
 
         player = TestBaritone.allocate(LocalPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
@@ -120,6 +127,12 @@ public class InputOverrideHandlerTest {
             }
         });
         Baritone baritone = TestBaritone.with(ctx);
+        baritone.bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
+            @Override
+            protected BlockState getUncached(int x, int y, int z) {
+                return Blocks.AIR.defaultBlockState();
+            }
+        };
         inventory = new InventoryBehavior(baritone);
         TestBaritone.set(Baritone.class, baritone, "inventoryBehavior", inventory);
         input = new InputOverrideHandler(baritone);
@@ -130,6 +143,7 @@ public class InputOverrideHandlerTest {
     public void restore() {
         TestSettings.get().allowInventory.value = allowInventory;
         TestSettings.get().ticksBetweenInventoryMoves.value = ticksBetweenInventoryMoves;
+        TestSettings.get().acceptableThrowawayItems.value = acceptableThrowawayItems;
     }
 
     // one tick of a process that right clicks, with or without selecting something to do it with
@@ -137,6 +151,16 @@ public class InputOverrideHandlerTest {
         if (withSeeds) {
             assertTrue(inventory.throwaway(true, stack -> stack.getItem() == Items.WHEAT_SEEDS));
         }
+        rightClick();
+    }
+
+    // one tick of a movement that places a block to stand on
+    private void place() {
+        assertTrue(inventory.selectThrowawayForLocation(true, 0, 0, 0));
+        rightClick();
+    }
+
+    private void rightClick() {
         input.setInputForceState(Input.SNEAK, true); // so that Baritone is the one who controls the player
         input.setInputForceState(Input.CLICK_RIGHT, true);
         endOfTick();
@@ -170,5 +194,36 @@ public class InputOverrideHandlerTest {
         rightClick(true);
         rightClick(false); // a door
         assertEquals(Arrays.asList(Items.ENDER_PEARL), used);
+    }
+
+    @Test
+    public void aBlockInTheHotbarIsPlacedRightAway() {
+        player.getInventory().setItem(3, new ItemStack(Items.COBBLESTONE, 64));
+        player.getInventory().setItem(21, new ItemStack(Items.DIRT, 64));
+        place(); // in the air, maybe
+        assertEquals("even if there's a better one in the inventory", Arrays.asList(Items.COBBLESTONE), used);
+        for (int i = 0; i < 2 * WAIT; i++) {
+            place();
+        }
+        assertEquals("which stays there", Items.DIRT, player.getInventory().getItem(21).getItem());
+    }
+
+    @Test
+    public void theirOrderDecidesInTheHotbar() {
+        player.getInventory().setItem(2, new ItemStack(Items.NETHERRACK, 64));
+        player.getInventory().setItem(5, new ItemStack(Items.COBBLESTONE, 64));
+        place();
+        assertEquals(Arrays.asList(Items.COBBLESTONE), used);
+    }
+
+    @Test
+    public void andInTheInventory() {
+        player.getInventory().setItem(21, new ItemStack(Items.NETHERRACK, 64));
+        player.getInventory().setItem(22, new ItemStack(Items.COBBLESTONE, 64));
+        for (int i = 0; i < WAIT; i++) {
+            assertEquals(Collections.emptyList(), used);
+            place();
+        }
+        assertEquals(Arrays.asList(Items.COBBLESTONE), used);
     }
 }
