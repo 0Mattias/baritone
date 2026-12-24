@@ -1,13 +1,13 @@
 {
- "at": 1798155635,
+ "at": 1798156055,
  "runs": [
   {
    "slot": 13,
-   "seed": "12",
+   "seed": "24",
    "bot": "6be24c85ca8774aae59d3dec6f6c4f3b088c3b36",
-   "minutes": 5,
+   "minutes": 4,
    "rate": 40,
-   "kit": ""
+   "kit": "nether"
   }
  ]
 }
