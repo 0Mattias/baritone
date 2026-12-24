@@ -18,8 +18,11 @@
 package baritone.process;
 
 import baritone.Baritone;
+import baritone.BaritoneProvider;
 import baritone.TestBaritone;
 import baritone.TestSettings;
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
 import baritone.api.Settings;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
@@ -642,6 +645,11 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Baritone.class, baritone, "swarmUseProcess", new SwarmUseProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmHitProcess", new SwarmHitProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmProcess", new SwarmProcess(baritone));
+        // whoever wants to know what a player looks at asks for the Baritone of that player
+        @SuppressWarnings("unchecked")
+        List<IBaritone> all = (List<IBaritone>) TestBaritone.get(BaritoneProvider.class, BaritoneAPI.getProvider(), "all");
+        all.add(baritone);
+        restore.add(() -> all.remove(baritone));
     }
 
     /**
