@@ -93,6 +93,19 @@ public class CompositeSchematic extends AbstractSchematic {
     }
 
     @Override
+    public int nextX(int x, int y, int z) {
+        int next = Math.max(x, widthX());
+        for (CompositeSchematicEntry entry : schematicArr) {
+            if (y >= entry.y && y < entry.y + entry.schematic.heightY()
+                    && z >= entry.z && z < entry.z + entry.schematic.lengthZ()
+                    && x < entry.x + entry.schematic.widthX()) {
+                next = Math.min(next, Math.max(x, entry.x));
+            }
+        }
+        return next;
+    }
+
+    @Override
     public void reset() {
         for (CompositeSchematicEntry entry : schematicArr) {
             entry.schematic.reset();

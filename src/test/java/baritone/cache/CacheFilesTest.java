@@ -27,7 +27,11 @@ import org.junit.rules.TemporaryFolder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.Assert.*;
@@ -77,6 +81,45 @@ public class CacheFilesTest {
         assertEquals(1234L, waypoint.getCreationTimestamp());
         try (Stream<Path> files = Files.list(dir)) {
             assertTrue("temporary file left behind", files.noneMatch(p -> p.toString().endsWith(".tmp")));
+        }
+    }
+
+    private static Waypoint home(String name) {
+        return new Waypoint(name, IWaypoint.Tag.HOME, new BetterBlockPos(1, 64, -2), 1234L);
+    }
+
+    private static Set<String> homes(Path dir) {
+        return new WaypointCollection(dir).getByTag(IWaypoint.Tag.HOME).stream().map(IWaypoint::getName).collect(Collectors.toSet());
+    }
+
+    @Test
+    public void twoGamesWithOneFolderKeepEachOthersWaypoints() throws Exception {
+        Path dir = folder.getRoot().toPath().resolve("waypoints");
+        WaypointCollection one = new WaypointCollection(dir);
+        WaypointCollection two = new WaypointCollection(dir);
+        one.addWaypoint(home("base"));
+        two.addWaypoint(home("farm"));
+        assertEquals(new HashSet<>(Arrays.asList("base", "farm")), homes(dir));
+
+        // and what one of them deletes doesn't come back
+        two.removeWaypoint(home("base"));
+        one.addWaypoint(home("mine"));
+        assertEquals(new HashSet<>(Arrays.asList("farm", "mine")), homes(dir));
+    }
+
+    @Test
+    public void aDamagedWaypointFileIsCopiedBeforeItIsReplaced() throws Exception {
+        Path dir = folder.getRoot().toPath().resolve("waypoints");
+        new WaypointCollection(dir).addWaypoint(home("base"));
+        Path file = dir.resolve("home.mp4");
+        byte[] damaged = Arrays.copyOf(Files.readAllBytes(file), 20);
+        Files.write(file, damaged);
+
+        new WaypointCollection(dir).addWaypoint(home("farm"));
+        assertEquals(Collections.singleton("farm"), homes(dir));
+        try (Stream<Path> files = Files.list(dir)) {
+            Path copy = files.filter(p -> p.toString().endsWith(".bad")).findFirst().get();
+            assertArrayEquals(damaged, Files.readAllBytes(copy));
         }
     }
 }

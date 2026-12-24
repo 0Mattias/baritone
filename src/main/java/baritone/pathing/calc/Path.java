@@ -128,6 +128,9 @@ class Path extends PathBase {
 
     private Movement runBackwards(BetterBlockPos src, BetterBlockPos dest, double cost) {
         for (Moves moves : Moves.values()) {
+            if (!moves.dynamicXZ && (src.x + moves.xOffset != dest.x || src.z + moves.zOffset != dest.z)) {
+                continue; // one that isn't possible here says it goes to 0 0 0, and that can be where we're going
+            }
             Movement move = moves.apply0(context, src);
             if (move.getDest().equals(dest)) {
                 // have to calculate the cost at calculation time so we can accurately judge whether a cost increase happened between cached calculation and real execution

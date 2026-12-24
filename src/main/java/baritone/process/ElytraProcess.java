@@ -37,8 +37,10 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.movements.MovementFall;
 import baritone.process.elytra.*;
+import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.PathingCommandContext;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
@@ -100,10 +102,15 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // how far above those last blocks the landing can start from, see isInLandingColumn
     private static final int LANDING_ENTRY_CLEARANCE = 2;
     private static final int LANDING_DURABILITY = 30;
-    private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
+    private static final int AFLOAT_TICKS = 40; // longer than it takes to brush over the water
+    private static final int AUTO_JUMP_AIR_TICKS = 200; // of 300, enough to get up again from as deep as it sinks meanwhile
+    private static final int AFLOAT_AIR_TICKS = 250; // sooner, there's nothing on the bottom to go for
+    private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(15); // it starts over every ten ticks or so while the player flies on, and has to get through by then
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
-    private Set<BetterBlockPos> badLandingSpots = new HashSet<>();
+    private final RefusedLandingSpots badLandingSpots = new RefusedLandingSpots();
     private LandingSearchState landingSearchState;
+    private LandingTerrain landingTerrain; // only while the search is at it
+    private final LandingSearchRest landingSearchRest = new LandingSearchRest();
     // so "searching for safe landing spot" is said once per search, not every tick the search starts over
     private boolean landingSearchAnnounced;
     // a spot the search found, and the path to it being looked for. we keep flying the path we're on until we know
@@ -111,17 +118,31 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private BetterBlockPos landingCandidate;
     private CompletableFuture<UnpackedSegment> landingCandidatePath;
     private boolean landingCandidateForSafety;
+    // where we're landing was picked in an emergency, so getting there isn't arriving at the goal
+    private boolean landingShort;
     // so the emergency landing message is said once, not every tick
     private boolean safetyLandingAnnounced;
 
     // the health on the last tick that the flight had nowhere to go, to see it being hurt. -1 before one
     private float healthWithNowhereToGo = -1;
+    // told to land now, wherever this is, see landHere()
+    private boolean landHere;
+
     // flew into a wall with nowhere to go, see orbitTooTight()
     private boolean hitWallWithNowhereToGo;
+
+    // on the ground, waiting for the player to jump off. whatever else is asked for from then on goes first
+    private boolean waitingOnGround;
+
+    // how long the player has been in the water, up to AFLOAT_TICKS, when that was said in chat
+    private int ticksInWater;
+    private boolean noJumpFromWater; // there's no way to one from in here, so stay up instead of looking for it again
 
     @Override
     public void onLostControl() {
         this.safetyLandingAnnounced = false;
+        this.ticksInWater = 0;
+        this.noJumpFromWater = false;
         onLostControl(true);
     }
 
@@ -130,12 +151,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.goingToLandingSpot = false;
         this.landingSpot = null;
         this.landingSearchState = null;
+        this.landingSearchRest.end();
         this.landingSearchAnnounced = false;
         this.healthWithNowhereToGo = -1;
         this.hitWallWithNowhereToGo = false;
         this.landingCandidate = null;
         this.landingCandidatePath = null;
+        this.landingShort = false;
+        this.waitingOnGround = false;
         this.reachedGoal = false;
+        this.landHere = false;
         this.goal = null;
         destroyBehaviorAsync();
         if (destroyNpf) {
@@ -171,6 +196,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        final boolean waitedOnGround = this.waitingOnGround;
+        this.waitingOnGround = false;
         try {
             final long seedSetting = Baritone.settings().elytraNetherSeed.value;
             if (seedSetting != this.behavior.npfContext.getSeed()) {
@@ -192,7 +219,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 allowAboveBuildLimit = Baritone.settings().elytraAllowAboveBuildLimit.value;
                 this.resetState();
             }
-            if (allowAboveRoof != Baritone.settings().elytraAllowAboveRoof.value && ctx.player().level().dimension() == Level.NETHER) {
+            if (allowAboveRoof != Baritone.settings().elytraAllowAboveRoof.value && NetherPathfinderContext.isNether(ctx.player().level())) {
                 logDirect("elytraAllowAboveRoof setting changed, recalculating path from scratch");
                 allowAboveRoof = Baritone.settings().elytraAllowAboveRoof.value;
                 this.resetState();
@@ -206,13 +233,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.watchForWallHitWithNowhereToGo();
 
         if (calcFailed) {
-            onLostControl();
-            logDirect(AUTO_JUMP_FAILURE_MSG);
-            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            return noSpotToJumpOff();
         }
 
         boolean safetyLanding = false;
-        if (ctx.player().isFallFlying() && shouldLandForSafety()) {
+        if (ctx.player().isFallFlying() && this.landHere) {
+            safetyLanding = true;
+        } else if (ctx.player().isFallFlying() && shouldLandForSafety()) {
             safetyLanding = Baritone.settings().elytraAllowEmergencyLand.value;
             if (!this.safetyLandingAnnounced) {
                 if (safetyLanding) {
@@ -220,6 +247,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 } else {
                     logDirect("almost out of elytra durability or fireworks, but I'm going to continue since elytraAllowEmergencyLand is false");
                 }
+                logFireworksOutOfReach();
                 this.safetyLandingAnnounced = true;
             }
         }
@@ -238,9 +266,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             final BetterBlockPos end = this.behavior.pathManager.path.getLast();
             if (end != null && (ctx.player().position().distanceToSqr(end.getCenter()) < 1 || isInLandingColumn(ctx.player().position()))) {
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
-                    logNotification("Pathing complete", false);
+                    logNotification(this.landingShort && !this.landHere ? "Emergency landing" : "Pathing complete", false);
                 }
-                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal) {
+                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal && !this.landingShort && !isForSwarm()) {
                     // don't be active when the user logs back in
                     this.onLostControl();
                     ctx.world().disconnect();
@@ -272,9 +300,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (ctx.player().isFallFlying()) {
+            if (this.state == State.PAUSE || this.state == State.GET_TO_JUMP) {
+                this.state = State.FLYING; // before it got to the jump. back on the ground it has to look for one again
+            }
             behavior.landingMode = this.state == State.LANDING;
             this.goal = null;
             baritone.getInputOverrideHandler().clearAllKeys();
+            this.stayAfloat();
             // while a chunk is being written into the pathfinder's copy of the world nothing can be solved against it,
             // but the tick still has to say where to look
             final boolean canSolve = this.behavior.npfContext.tryAcquireReadLock();
@@ -294,21 +326,32 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             logDirect("Done :)");
             baritone.getInputOverrideHandler().clearAllKeys();
+            final boolean disconnect = this.landingShort && !isForSwarm() && Baritone.settings().disconnectOnArrival.value;
             this.onLostControl();
+            if (disconnect) {
+                ctx.world().disconnect(); // nobody may be there to look after the player, wherever this is
+            }
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
 
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
-            this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value
+            if (this.noJumpFromWater && ctx.player().onGround() && !ctx.player().isInWater()) {
+                baritone.getInputOverrideHandler().clearAllKeys();
+                onLostControl(); // we've said that there's no way on. the player has got us out
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
+            this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater
                     ? State.LOCATE_JUMP
                     : State.START_FLYING;
         }
 
         if (this.state == State.LOCATE_JUMP) {
-            if (shouldLandForSafety()) {
-                logDirect("Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway.");
-                onLostControl();
-                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            if (hasTooLittleToTakeOff()) {
+                logDirect(Baritone.settings().elytraAllowEmergencyLand.value
+                        ? "Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway."
+                        : "Not taking off, because there is no elytra left that can fly, or no fireworks.");
+                logFireworksOutOfReach();
+                return stayDown();
             }
             if (this.goal == null) {
                 this.goal = new GoalYLevel(31);
@@ -325,18 +368,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                             (fall.getSrc().y + fall.getDest().y) / 2,
                             (fall.getSrc().z + fall.getDest().z) / 2
                     );
-                    behavior.pathManager.pathToDestination(from).whenComplete((result, ex) -> {
-                        if (ex == null) {
-                            this.state = State.GET_TO_JUMP;
-                            return;
-                        }
-                        onLostControl();
-                    });
-                    this.state = State.PAUSE;
+                    this.waitForTakeoffPath(from);
                 } else {
-                    onLostControl();
-                    logDirect(AUTO_JUMP_FAILURE_MSG);
-                    return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                    return noSpotToJumpOff();
                 }
             }
             return new PathingCommandContext(this.goal, PathingCommandType.SET_GOAL_AND_PAUSE, new WalkOffCalculationContext(baritone));
@@ -368,12 +402,59 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 baritone.getPathingBehavior().secretInternalSegmentCancel();
             }
             baritone.getInputOverrideHandler().clearAllKeys();
+            this.stayAfloat();
             // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
             if (ctx.player().getDeltaMovement().y < -0.377) {
                 baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
             }
+            this.waitingOnGround = ctx.player().onGround();
+            if (waitedOnGround && this.waitingOnGround) {
+                // anything still active was started after this, see onPostTick
+                return new PathingCommand(null, PathingCommandType.DEFER);
+            }
         }
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
+    private PathingCommand noSpotToJumpOff() {
+        logDirect(AUTO_JUMP_FAILURE_MSG);
+        return stayDown();
+    }
+
+    /**
+     * That's the end of it, unless we stand at the bottom of the water. Nobody else would press a key there and we'd drown
+     */
+    private PathingCommand stayDown() {
+        if (ctx.player().isUnderWater()) {
+            this.goal = null;
+            this.state = State.START_FLYING;
+            this.noJumpFromWater = true;
+        } else {
+            onLostControl();
+        }
+        return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
+    /**
+     * Swims up when the flight has ended in the water. There is no way on through it for the pathfinder, so nothing else
+     * would press a key, and the player would sink and drown. But it only comes up for air. With elytraAutoJump it can
+     * walk out of shallow water and take off again once it's on the bottom. Without it the player has to get to somewhere
+     * high and jump off, and the keyboard does nothing while we hold a key down.
+     */
+    private void stayAfloat() {
+        if (!ctx.player().isInWater()) {
+            if (this.ticksInWater > 0 && this.ticksInWater < AFLOAT_TICKS) {
+                this.ticksInWater--;
+            }
+            return;
+        }
+        if (ctx.player().getAirSupply() > (Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater ? AUTO_JUMP_AIR_TICKS : AFLOAT_AIR_TICKS)) {
+            return;
+        }
+        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        if (this.ticksInWater < AFLOAT_TICKS && ++this.ticksInWater == AFLOAT_TICKS) {
+            logDirect("In the water, and I can't take off from here. Coming up for air until you stop me");
+        }
     }
 
     private void watchForWallHitWithNowhereToGo() {
@@ -428,7 +509,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingCandidatePath = null;
             this.landingCandidate = null;
             if (path != null) {
+                final boolean landingShort = this.landingShort || this.landingCandidateForSafety;
                 if (this.newBehavior(spot, true)) {
+                    this.landingShort = landingShort;
                     logDirect("Found potential landing spot.");
                     this.landingSpot = spot;
                     this.goingToLandingSpot = true;
@@ -440,7 +523,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return;
             }
             // can't get there from here, keep looking
-            this.badLandingSpots.add(spot);
+            this.badLandingSpots.refuse(spot, System.nanoTime());
         }
         if (!this.landingSearchAnnounced) {
             logDirect("Path complete, searching for safe landing spot...");
@@ -518,11 +601,48 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     public void landingSpotIsBad(BetterBlockPos endPos) {
-        badLandingSpots.add(endPos);
+        badLandingSpots.refuse(endPos, System.nanoTime());
         goingToLandingSpot = false;
         this.landingSpot = null;
         this.landingSearchState = null;
         this.state = State.FLYING;
+    }
+
+    /**
+     * A swarm has something else to do for a bot that has landed, or wants to know that it had to land on the way
+     */
+    private boolean isForSwarm() {
+        return this.landHere || baritone.getSwarmProcess() != null && baritone.getSwarmProcess().isActive();
+    }
+
+    /**
+     * Lands at the nearest safe spot instead of flying on, the way it does when it's nearly out of fireworks. Has to be
+     * asked again after the path was changed, so whoever wants this asks on every tick.
+     */
+    public void landHere() {
+        this.landHere = true;
+    }
+
+    /**
+     * Looks for the path to fly from the middle of the fall we're about to walk into, and goes there once it's found
+     */
+    void waitForTakeoffPath(final BetterBlockPos from) {
+        final ElytraBehavior asking = this.behavior;
+        // before asking, since a path above the build limit is there at once
+        this.state = State.PAUSE;
+        // a search that fails completes on the pathfinder's thread, and all of this is the game's
+        asking.pathManager.pathToDestination(from).whenCompleteAsync((result, ex) -> {
+            if (this.behavior != asking) {
+                return; // stopped, or sent somewhere else since. that flight asks for its own path
+            }
+            if (ex == null) {
+                if (this.state == State.PAUSE) { // or it's in the air already
+                    this.state = State.GET_TO_JUMP;
+                }
+            } else {
+                onLostControl();
+            }
+        }, ctx.minecraft()::execute);
     }
 
     private void destroyBehaviorAsync() {
@@ -587,10 +707,15 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             throw new IllegalArgumentException("The goal must be within bounds to use elytra flight.");
         }
 
+        if (!NetherPathfinderContext.boundsOf(ctx.world().getWorldBorder()).contains(destination.getX(), destination.getZ())) {
+            throw new IllegalArgumentException("The goal is outside the world border.");
+        }
+
         if (ctx.player() != null && !isSupportedPos(ctx.playerFeet())) {
             throw new IllegalArgumentException("The player must be within bounds to use elytra flight.");
         }
 
+        this.badLandingSpots.clear();
         this.pathTo0(destination, false);
     }
 
@@ -645,12 +770,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     private boolean isSupportedPos(BlockPos pos) {
-        final boolean isNether = ctx.world().dimension() == Level.NETHER;
+        final boolean isNether = NetherPathfinderContext.isNether(ctx.world());
         final int minY = ctx.world().dimensionType().minY();
         final int maxY = (isNether && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, ctx.world().dimensionType().height() + minY);
 
         final boolean aboveRoof = Baritone.settings().elytraAllowAboveRoof.value;
-        final boolean aboveBuild = Baritone.settings().elytraAllowAboveBuildLimit.value;
+        // in a higher world the pathfinder's paths don't get up there, see BuildLimitPathFinder.reachesBuildLimit
+        final boolean aboveBuild = Baritone.settings().elytraAllowAboveBuildLimit.value && ctx.world().dimensionType().height() <= 384;
 
         final boolean enforceMaxY = isNether ? !(aboveRoof && aboveBuild) : !aboveBuild;
 
@@ -674,17 +800,46 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return true;
         }
 
-        NonNullList<ItemStack> inv = ctx.player().getInventory().getNonEquipmentItems();
-        int qty = 0;
-        for (int i = 0; i < 36; i++) {
+        return countFireworks(Baritone.settings().allowInventory.value) <= Baritone.settings().elytraMinFireworksBeforeLanding.value;
+    }
+
+    /**
+     * With elytraAllowEmergencyLand off it flies on until nothing is left, so only having nothing left is too little
+     */
+    private boolean hasTooLittleToTakeOff() {
+        if (Baritone.settings().elytraAllowEmergencyLand.value) {
+            return shouldLandForSafety();
+        }
+        final ItemStack chest = ctx.player().getItemBySlot(EquipmentSlot.CHEST);
+        if (chest.getItem() != Items.ELYTRA) {
+            return true;
+        }
+        // the last one is what's left of a broken elytra
+        return chest.getMaxDamage() - chest.getDamageValue() <= 2 && !hasSpareElytra() || countFireworks(Baritone.settings().allowInventory.value) == 0;
+    }
+
+    /**
+     * @param mainInventory whether to count the ones that aren't on the hotbar or in the off hand. Without allowInventory
+     *                      nothing gets those out
+     */
+    private int countFireworks(boolean mainInventory) {
+        final NonNullList<ItemStack> inv = ctx.player().getInventory().getNonEquipmentItems();
+        final ItemStack offhand = ctx.player().getOffhandItem();
+        int qty = ElytraBehavior.isFireworks(offhand) ? offhand.getCount() : 0;
+        for (int i = 0; i < (mainInventory ? 36 : 9); i++) {
             if (ElytraBehavior.isFireworks(inv.get(i))) {
                 qty += inv.get(i).getCount();
             }
         }
-        if (qty <= Baritone.settings().elytraMinFireworksBeforeLanding.value) {
-            return true;
+        return qty;
+    }
+
+    private void logFireworksOutOfReach() {
+        final int fireworks = countFireworks(Baritone.settings().allowInventory.value);
+        final int outOfReach = countFireworks(true) - fireworks;
+        if (outOfReach > 0 && fireworks <= Baritone.settings().elytraMinFireworksBeforeLanding.value) {
+            logDirect("There are " + outOfReach + " more fireworks in the inventory. With allowInventory on, I could use those as well");
         }
-        return false;
     }
 
     private boolean hasSpareElytra() {
@@ -712,7 +867,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public boolean isSafeToCancel() {
-        return !this.isActive() || !(this.state == State.FLYING || this.state == State.START_FLYING);
+        return !this.isActive() || this.waitingOnGround || !(this.state == State.FLYING || this.state == State.START_FLYING);
     }
 
     public enum State {
@@ -747,6 +902,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public void onChunkEvent(ChunkEvent event) {
+        if (event.isPostPopulate()) {
+            this.landingSearchRest.end();
+        }
         if (this.behavior != null) this.behavior.onChunkEvent(event);
     }
 
@@ -764,6 +922,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     public void onPostTick(TickEvent event) {
         IBaritoneProcess procThisTick = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
         if (this.behavior != null && procThisTick == this) this.behavior.onPostTick(event);
+        if (this.waitingOnGround && procThisTick != null && procThisTick != this && !procThisTick.isTemporary()) {
+            this.onLostControl(); // the player wants something else now
+        }
     }
 
     /**
@@ -797,12 +958,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static boolean isInBounds(Level dim, BlockPos pos) {
         DimensionType dimType = dim.dimensionType();
         int minY = dimType.minY();
-        int maxY = (dim.dimension() == Level.NETHER && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, dimType.height() + minY);
+        int maxY = (NetherPathfinderContext.isNether(dim) && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, dimType.height() + minY);
         return pos.getY() >= minY && pos.getY() < maxY;
     }
 
     private boolean isSafeBlock(Block block) {
+        if (block instanceof AirBlock) {
+            return false; // that's what it mostly gets asked about
+        }
         return block == Blocks.NETHERRACK || block == Blocks.GRAVEL || block == Blocks.SOUL_SAND || block == Blocks.SOUL_SOIL || (block == Blocks.NETHER_BRICKS && Baritone.settings().elytraAllowLandOnNetherFortress.value)
+                || block == Blocks.CRIMSON_NYLIUM || block == Blocks.WARPED_NYLIUM || block == Blocks.BASALT || block == Blocks.BLACKSTONE
                 || block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.GRASS_BLOCK || block == Blocks.SAND || block == Blocks.RED_SAND || block == Blocks.TERRACOTTA
                 || block == Blocks.SNOW || block == Blocks.ICE || block == Blocks.MYCELIUM || block == Blocks.PODZOL
                 || block == Blocks.DARK_OAK_LEAVES || block == Blocks.JUNGLE_LEAVES
@@ -810,8 +975,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 || block == Blocks.OBSIDIAN || block == Blocks.COBBLESTONE;
     }
 
+    private BlockState blockState(BlockPos pos) {
+        return this.landingTerrain != null ? this.landingTerrain.getBlockState(pos) : ctx.world().getBlockState(pos);
+    }
+
     private boolean isSafeBlock(BlockPos pos) {
-        return isSafeBlock(ctx.world().getBlockState(pos).getBlock());
+        return isSafeBlock(blockState(pos).getBlock());
     }
 
     private boolean isAtEdge(BlockPos pos) {
@@ -831,7 +1000,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final int maxY = mut.getY() + minHeight;
         for (int y = mut.getY() + 1; y <= maxY; y++) {
             mut.set(mut.getX(), y, mut.getZ());
-            if (!(ctx.world().getBlockState(mut).getBlock() instanceof AirBlock)) {
+            if (!(blockState(mut).getBlock() instanceof AirBlock)) {
                 return false;
             }
         }
@@ -845,7 +1014,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
                     mut.set(pos.getX() + x, pos.getY() + y, pos.getZ() + z);
-                    if (!(ctx.world().getBlockState(mut).getBlock() instanceof AirBlock)) {
+                    if (!(blockState(mut).getBlock() instanceof AirBlock)) {
                         return false;
                     }
                 }
@@ -856,6 +1025,25 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
+     * Whether there is something right beside the block we're landing on that would hurt. We don't always come down in
+     * the middle of it, and fire a block away is close enough to touch then. Grass or a low wall there is no harm
+     */
+    private boolean isBesideDanger(BlockPos ground) {
+        BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
+        for (int y = 1; y < LANDING_CIRCLE_MIN_HEIGHT; y++) {
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    mut.set(ground.getX() + x, ground.getY() + y, ground.getZ() + z);
+                    if (MovementHelper.avoidWalkingInto(blockState(mut))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether there is room to circle down the landing column from the air bubble at its top to the ground, as wide
      * as the bubble all the way down, but for the last {@link #LANDING_CIRCLE_MIN_HEIGHT} blocks.
      *
@@ -863,7 +1051,17 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * @param top    The center of the air bubble at the top of the column
      */
     private boolean hasRoomToCircleDown(BlockPos ground, BlockPos top) {
+        if (this.isBesideDanger(ground)) {
+            return false;
+        }
         final int radius = LANDING_CIRCLE_RADIUS;
+        final FlightBounds border = NetherPathfinderContext.boundsOf(ctx.world().getWorldBorder());
+        final Vec3 player = ctx.player().position();
+        // from outside there is nothing in the way
+        if (border.contains(player.x, player.z, player.x, player.z)
+                && !border.contains(ground.getX() - radius, ground.getZ() - radius, ground.getX() + radius + 1, ground.getZ() + radius + 1)) {
+            return false;
+        }
         final int maxY = top.getY() - radius - 1; // hasAirBubble has checked the rest
         BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
         // from the bottom up, as that's where the floor's bumps and the cave walls are
@@ -871,7 +1069,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             for (int x = -radius; x <= radius; x++) {
                 for (int z = -radius; z <= radius; z++) {
                     mut.set(ground.getX() + x, y, ground.getZ() + z);
-                    if (!(ctx.world().getBlockState(mut).getBlock() instanceof AirBlock)) {
+                    if (!(blockState(mut).getBlock() instanceof AirBlock)) {
                         return false;
                     }
                 }
@@ -887,7 +1085,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return null;
             }
             checkedSpots.add(mut.asLong());
-            Block block = ctx.world().getBlockState(mut).getBlock();
+            Block block = blockState(mut).getBlock();
 
             if (isSafeBlock(block)) {
                 if (!isAtEdge(mut)) {
@@ -904,6 +1102,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     private BetterBlockPos findSafeLandingSpot(BetterBlockPos start, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, boolean nearPlayer) {
         final boolean useHeightmap = ctx.player().getY() > ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, start.getX(), start.getZ());
+        if (this.landingSearchRest.isResting(useHeightmap, nearPlayer)) {
+            return null;
+        }
         if (this.landingSearchState == null || !this.landingSearchState.isCompatible(start, useHeightmap, nearPlayer)) {
             // in an emergency, land near where we are instead of near the goal
             this.landingSearchState = new LandingSearchState(start, nearestPathNode, pathEnd, nearPlayer ? start : this.behavior.destination, useHeightmap, nearPlayer);
@@ -912,9 +1113,15 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingSearchState.updateStartPosition(nearestPathNode);
         }
 
+        final long before = System.nanoTime();
         BetterBlockPos landingSpot = this.landingSearchState.advance();
+        this.landingSearchState.nanos += System.nanoTime() - before;
         // a spot we can't get to is skipped and the search goes on from where it was
         if (this.landingSearchState.exhausted) {
+            this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
+            if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
+                this.landingSearchRest.end(); // those are worth a look right away
+            }
             this.landingSearchState = null;
         }
         return landingSpot;
@@ -928,13 +1135,15 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final BetterBlockPos origin;
         private final boolean useHeightmap;
         private final boolean nearPlayer;
-        private final Queue<BetterBlockPos> queue;
-        private final Set<BetterBlockPos> visited = new HashSet<>();
+        private final LandingQueue queue;
+        private final LongOpenHashSet visited = new LongOpenHashSet();
         private final LongOpenHashSet checkedPositions = new LongOpenHashSet();
         private final Long2BooleanOpenHashMap flyable = new Long2BooleanOpenHashMap();
+        private final BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
         // the elytra pathfinder only flies through cubes this wide that are all air
         private final int cubeShift = Baritone.settings().elytraAllowTightSpaces.value ? 1 : 2;
         private boolean exhausted;
+        private long nanos; // spent on it so far
         // whether the search spreads out from where the player is, rather than from the goal
         private final boolean aroundOrigin;
         // whether it passed over a position because its chunk wasn't loaded yet
@@ -947,7 +1156,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
             final BetterBlockPos target = isChunkLoaded(dest) ? dest : origin;
             this.aroundOrigin = target.equals(origin);
-            this.queue = new PriorityQueue<>(Comparator.<BetterBlockPos>comparingInt(pos -> (pos.x - target.x) * (pos.x - target.x) + (pos.z - target.z) * (pos.z - target.z)).thenComparingInt(pos -> -pos.y));
+            this.queue = new LandingQueue(target.x, target.z);
             // the goal itself is often inside the ground (#goal x z in the nether), and the underground search only
             // spreads out from air. so also start from the path and from where we are, which are air we can fly in,
             // or the search ran out at once and started over every tick without ever finding anything. underground,
@@ -956,9 +1165,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     ? new BetterBlockPos[]{target, pathEnd, nearestPathNode, origin}
                     : new BetterBlockPos[]{pathEnd, nearestPathNode, origin};
             for (BetterBlockPos start : starts) {
-                if (this.visited.add(start)) {
-                    this.queue.add(start);
-                }
+                this.visit(start.x, start.y, start.z);
+            }
+        }
+
+        private void visit(int x, int y, int z) {
+            if (this.visited.add(BlockPos.asLong(x, y, z))) {
+                this.queue.add(x, y, z);
             }
         }
 
@@ -971,55 +1184,65 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         private void updateStartPosition(BetterBlockPos start) {
-            if (this.visited.add(start)) {
-                this.queue.add(start);
-            }
+            this.visit(start.x, start.y, start.z);
         }
 
         private BetterBlockPos advance() {
             final long deadline = System.nanoTime() + LANDING_SEARCH_BUDGET_NANOS;
-            while (!this.queue.isEmpty()) {
-                if (System.nanoTime() >= deadline) {
-                    return null;
+            landingTerrain = new LandingTerrain(ctx.world());
+            try {
+                while (!this.queue.isEmpty()) {
+                    if (System.nanoTime() >= deadline) {
+                        return null;
+                    }
+                    final long next = this.queue.poll();
+                    final int x = BlockPos.getX(next);
+                    final int z = BlockPos.getZ(next);
+                    if (!landingTerrain.isLoaded(x >> 4, z >> 4)) {
+                        this.skippedUnloaded = true;
+                        continue;
+                    }
+                    BetterBlockPos landing = this.useHeightmap ? this.advanceHeightmap(x, z) : this.advanceUnderground(x, BlockPos.getY(next), z);
+                    if (landing != null) {
+                        return landing;
+                    }
                 }
-                BetterBlockPos qPos = this.queue.poll();
-                if (!isChunkLoaded(qPos)) {
-                    this.skippedUnloaded = true;
-                    continue;
-                }
-                BetterBlockPos landing = this.useHeightmap ? this.advanceHeightmap(qPos) : this.advanceUnderground(qPos);
-                if (landing != null) {
-                    return landing;
-                }
+            } finally {
+                landingTerrain = null; // the blocks can change until we're here again
             }
             this.exhausted = true;
             return null;
         }
 
-        private BetterBlockPos advanceUnderground(BetterBlockPos pos) {
+        private BetterBlockPos advanceUnderground(int x, int y, int z) {
             // only spread through space the elytra pathfinder can fly through, starting from where it has flown, so
             // that it can get to any spot found here. a spot found by looking down a column from here could be in a
             // cave below that is only joined to ours by a gap too small to fly through, so pos itself has to be the spot
-            if (!isInBounds(ctx.world(), pos) || !this.canFlyThrough(pos)) {
+            final BlockPos.MutableBlockPos mut = this.mut.set(x, y, z);
+            if (!this.canFlyThrough(x, y, z) || !isInBounds(ctx.world(), mut)) {
                 return null;
             }
-            if (this.visited.add(pos.north())) this.queue.add(pos.north());
-            if (this.visited.add(pos.east())) this.queue.add(pos.east());
-            if (this.visited.add(pos.south())) this.queue.add(pos.south());
-            if (this.visited.add(pos.west())) this.queue.add(pos.west());
-            if (this.visited.add(pos.above())) this.queue.add(pos.above());
-            if (this.visited.add(pos.below())) this.queue.add(pos.below());
+            this.visit(x, y, z - 1);
+            this.visit(x + 1, y, z);
+            this.visit(x, y, z + 1);
+            this.visit(x - 1, y, z);
+            this.visit(x, y + 1, z);
+            this.visit(x, y - 1, z);
 
+            if (!isSafeBlock(mut.setY(y - SHORT_LANDING_COLUMN_HEIGHT))) {
+                return null; // nearly always
+            }
+            final BetterBlockPos pos = new BetterBlockPos(x, y, z);
             final BetterBlockPos ground = pos.below(SHORT_LANDING_COLUMN_HEIGHT);
-            if (isSafeBlock(ground) && !isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !badLandingSpots.contains(pos)) {
+            if (!isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !badLandingSpots.contains(pos)) {
                 landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
                 return pos;
             }
             return null;
         }
 
-        private boolean canFlyThrough(BetterBlockPos pos) {
-            final int cx = pos.x >> this.cubeShift, cy = pos.y >> this.cubeShift, cz = pos.z >> this.cubeShift;
+        private boolean canFlyThrough(int posX, int posY, int posZ) {
+            final int cx = posX >> this.cubeShift, cy = posY >> this.cubeShift, cz = posZ >> this.cubeShift;
             final long key = BetterBlockPos.longHash(cx, cy, cz);
             if (this.flyable.containsKey(key)) {
                 return this.flyable.get(key);
@@ -1031,7 +1254,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 for (int y = 0; y < width && air; y++) {
                     for (int z = 0; z < width && air; z++) {
                         mut.set((cx << this.cubeShift) + x, (cy << this.cubeShift) + y, (cz << this.cubeShift) + z);
-                        air = ctx.world().getBlockState(mut).getBlock() instanceof AirBlock;
+                        air = blockState(mut).getBlock() instanceof AirBlock;
                     }
                 }
             }
@@ -1039,14 +1262,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return air;
         }
 
-        private BetterBlockPos advanceHeightmap(BetterBlockPos qPos) {
-            int height = ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, qPos.getX(), qPos.getZ());
-            BetterBlockPos pos = new BetterBlockPos(qPos.getX(), height + 1, qPos.getZ());
-            if (isInBounds(ctx.world(), pos) && ctx.world().getBlockState(pos).getBlock() instanceof AirBlock) {
-                if (this.visited.add(pos.north())) this.queue.add(pos.north());
-                if (this.visited.add(pos.east())) this.queue.add(pos.east());
-                if (this.visited.add(pos.south())) this.queue.add(pos.south());
-                if (this.visited.add(pos.west())) this.queue.add(pos.west());
+        private BetterBlockPos advanceHeightmap(int x, int z) {
+            int height = ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+            BetterBlockPos pos = new BetterBlockPos(x, height + 1, z);
+            if (isInBounds(ctx.world(), pos) && blockState(pos).getBlock() instanceof AirBlock) {
+                this.visit(pos.x, pos.y, pos.z - 1);
+                this.visit(pos.x + 1, pos.y, pos.z);
+                this.visit(pos.x, pos.y, pos.z + 1);
+                this.visit(pos.x - 1, pos.y, pos.z);
                 BetterBlockPos actualLandingSpot = checkLandingSpot(pos, this.checkedPositions);
                 if (actualLandingSpot != null) {
                     landingColumnHeight = ctx.playerFeet().y - actualLandingSpot.y < LONG_LANDING_COLUMN_HEIGHT ? SHORT_LANDING_COLUMN_HEIGHT : LONG_LANDING_COLUMN_HEIGHT;

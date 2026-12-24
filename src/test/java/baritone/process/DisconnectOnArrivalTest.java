@@ -24,6 +24,7 @@ import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.pathing.movement.IMovement;
+import baritone.api.process.IBaritoneProcess;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.behavior.Behavior;
@@ -35,6 +36,7 @@ import org.junit.Test;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -106,9 +108,14 @@ public class DisconnectOnArrivalTest {
     }
 
     private boolean disconnectsAtTheEndOfThePath(Goal goal) throws Exception {
+        return disconnectsAtTheEndOfThePath(goal, null);
+    }
+
+    private boolean disconnectsAtTheEndOfThePath(Goal goal, IBaritoneProcess from) throws Exception {
         PathingBehavior pathing = baritone.getPathingBehavior();
         TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, new WalkedPath()));
         pathing.secretInternalSetGoal(goal);
+        TestBaritone.set(PathingBehavior.class, pathing, "goalFrom", from);
         Method tickPath = PathingBehavior.class.getDeclaredMethod("tickPath");
         tickPath.setAccessible(true);
         try {
@@ -128,6 +135,21 @@ public class DisconnectOnArrivalTest {
         // #stop can't cancel a fall, but there is no goal from then on
         assertFalse(disconnectsAtTheEndOfThePath(null));
         assertTrue(disconnectsAtTheEndOfThePath(HERE));
+    }
+
+    @Test
+    public void theNextOreIsNotWhereWeWantToArrive() throws Exception {
+        assertFalse("logs off in the middle of #mine", disconnectsAtTheEndOfThePath(HERE, baritone.getMineProcess()));
+        assertFalse(disconnectsAtTheEndOfThePath(HERE, baritone.getBuilderProcess()));
+        assertFalse(disconnectsAtTheEndOfThePath(HERE, baritone.getFarmProcess()));
+        assertFalse(disconnectsAtTheEndOfThePath(HERE, baritone.getExploreProcess()));
+        assertFalse("before the flight", disconnectsAtTheEndOfThePath(HERE, baritone.getElytraProcess()));
+        for (IBaritoneProcess swarm : Arrays.asList(baritone.getSwarmWalkProcess(), baritone.getSwarmChestProcess(), baritone.getSwarmFishProcess(),
+                baritone.getSwarmBenchProcess(), baritone.getSwarmUseProcess(), baritone.getSwarmHitProcess())) {
+            assertFalse("logs off in the middle of what a swarm does", disconnectsAtTheEndOfThePath(HERE, swarm));
+        }
+        assertTrue(disconnectsAtTheEndOfThePath(HERE, baritone.getCustomGoalProcess()));
+        assertTrue(disconnectsAtTheEndOfThePath(HERE, baritone.getGetToBlockProcess()));
     }
 
     private boolean disconnects(CustomGoalProcess process) {

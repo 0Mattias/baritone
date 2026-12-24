@@ -1,0 +1,130 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package baritone.behavior;
+
+import baritone.Baritone;
+import baritone.TestBaritone;
+import baritone.TestWorld;
+import baritone.api.pathing.movement.IMovement;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.input.Input;
+import baritone.pathing.movement.movements.MovementTraverse;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import org.junit.Before;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * What happens when a path is over: on ice we slide on, and after a step that didn't work the same one comes again.
+ */
+public class StopAtTheEdgeTest {
+
+    private TestWorld world;
+    private Baritone baritone;
+    private PathingBehavior pathing;
+
+    @Before
+    public void setUp() {
+        world = new TestWorld();
+        TestBaritone.set(Player.class, world.player(), "abilities", new Abilities());
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        baritone = TestBaritone.with(world);
+        pathing = baritone.getPathingBehavior();
+        TestBaritone.set(Behavior.class, pathing, "ctx", world);
+    }
+
+    /**
+     * On three blocks of this in a row, with nothing at either end, at the start of the last one
+     */
+    private void arrive(Block floor, double speed) {
+        for (int x = 3; x <= 5; x++) {
+            world.set(x, 60, 5, floor.defaultBlockState());
+        }
+        world.standAt(5.1, 61, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(speed, -0.0784, 0));
+    }
+
+    private boolean sneaks() {
+        return sneaks(true);
+    }
+
+    private boolean sneaks(boolean ended) {
+        pathing.stopBeforeTheEdge(ended);
+        return baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK);
+    }
+
+    @Test
+    public void sneaksUntilItStands() {
+        arrive(Blocks.PACKED_ICE, 0.2);
+        assertTrue(sneaks());
+        world.standAt(6.2, 61, 5.5); // held at the edge, with our feet on the last bit of it
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.01, -0.0784, 0));
+        assertTrue("lets go while it still slides", sneaks());
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, -0.0784, 0));
+        assertFalse(sneaks());
+    }
+
+    @Test
+    public void thePlayerCanWalkWhereTheyWant() {
+        arrive(Blocks.PACKED_ICE, 0.2);
+        assertFalse("with no path that has ended", sneaks(false));
+        assertTrue(sneaks(true));
+        assertTrue("and not only for a tick", sneaks(false));
+    }
+
+    @Test
+    public void onlyWhereThatIsNeeded() {
+        arrive(Blocks.STONE, 0.2);
+        assertFalse("on stone", sneaks());
+        arrive(Blocks.PACKED_ICE, 0.02);
+        assertFalse("too slow to get there", sneaks());
+        arrive(Blocks.PACKED_ICE, -0.1);
+        assertFalse("away from it", sneaks());
+        arrive(Blocks.PACKED_ICE, 0.2);
+        world.set(6, 61, 5, Blocks.STONE.defaultBlockState());
+        assertFalse("against a wall", sneaks());
+        arrive(Blocks.PACKED_ICE, 0.2);
+        world.set(6, 61, 5, Blocks.AIR.defaultBlockState());
+        for (int x = 6; x < 9; x++) {
+            world.set(x, 60, 5, Blocks.PACKED_ICE.defaultBlockState());
+        }
+        assertFalse("with room to slide", sneaks());
+    }
+
+    @Test
+    public void theSameStepIsNotTriedForever() {
+        BetterBlockPos at = new BetterBlockPos(5, 61, 5);
+        IMovement stuck = new MovementTraverse(baritone, at, at.east());
+        IMovement other = new MovementTraverse(baritone, at.east(), at.east(2));
+        int tries = 1;
+        while (!pathing.triedOftenEnough(new MovementTraverse(baritone, at, at.east()))) {
+            assertFalse("another one", pathing.triedOftenEnough(other) && tries < 8);
+            tries++;
+            assertTrue("never", tries < 50);
+        }
+        assertEquals(8, tries);
+        assertFalse("starts over", pathing.triedOftenEnough(stuck));
+    }
+}
