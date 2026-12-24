@@ -17,6 +17,7 @@
 
 package baritone.process.elytra;
 
+import baritone.api.utils.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
@@ -117,5 +118,68 @@ public class ElytraServerCopyTest {
         final ElytraBehavior.BlockTest wall = solid(new int[]{2, 64, 1});
         assertFalse(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.65), new Vec3(1.5, 0, 0), 0, wall));
         assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.65), new Vec3(1.5, 0, 0), 0.1, wall));
+    }
+
+    @Test
+    public void aWallCloserThanTheMargin() {
+        // the front of a box widened by 0.1 is past the face of a wall 0.05 away, which used to hide the wall
+        for (final double speed : new double[]{0.4, 0.8, 1.3}) {
+            assertTrue(ElytraBehavior.stoppedSideways(at(2.65, 64.2, 0.5), new Vec3(speed, 0, 0), 0.1, solid(new int[]{3, 64, 0})));
+            assertTrue(ElytraBehavior.stoppedSideways(at(0.35, 64.2, 0.5), new Vec3(-speed, 0, 0), 0.1, solid(new int[]{-1, 64, 0})));
+            assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 2.65), new Vec3(0, 0, speed), 0.1, solid(new int[]{0, 64, 3})));
+            assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.35), new Vec3(0, 0, -speed), 0.1, solid(new int[]{0, 64, -1})));
+        }
+        // moving away from it is fine
+        assertFalse(ElytraBehavior.stoppedSideways(at(2.65, 64.2, 0.5), new Vec3(-0.8, 0, 0), 0.1, solid(new int[]{3, 64, 0})));
+    }
+
+    @Test
+    public void sinkingBesideAWall() {
+        // the box sinks past the wall 0.05 to its side and into the block ahead. a wider one stood on the wall instead
+        final ElytraBehavior.BlockTest blocks = solid(new int[]{0, 63, 1}, new int[]{2, 63, 0});
+        assertTrue(stopped(at(0.5, 64.2, 0.65), new Vec3(1.5, -1, 0), blocks));
+        assertTrue(ElytraBehavior.stoppedSideways(at(0.5, 64.2, 0.65), new Vec3(1.5, -1, 0), 0.1, blocks));
+    }
+
+    @Test
+    public void aRecordedHitCloserThanTheMargin() {
+        // climbing 0.02 blocks from a ledge, 2.58 damage
+        final ElytraBehavior.BlockTest ledge = solid(new int[]{-844, 102, 659});
+        assertTrue(ElytraBehavior.stoppedSideways(at(-844.32, 100.76, 659.67), new Vec3(0.49, 1.07, -0.03), 0.1, ledge));
+    }
+
+    // yaw -90 is towards positive x
+    private static boolean fireworkHits(final double x, final double y, final ElytraBehavior.BlockTest blocks) {
+        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
+    }
+
+    @Test
+    public void aFireworkFliesTheCopyFurther() {
+        // the glide ends this tick at about x 1.5, and the copy goes on from there at 1.3 instead of 1. the wall is
+        // 1.2 past the front of the hitbox, which only the faster one reaches
+        final ElytraBehavior.BlockTest wall = solid(new int[]{3, 64, 0});
+        assertFalse(stopped(at(1.5, 64.2, 0.5), new Vec3(1, 0, 0), wall));
+        assertTrue(fireworkHits(0.5, 64.3, wall));
+        assertFalse(fireworkHits(0.5, 64.3, solid()));
+    }
+
+    @Test
+    public void aFireworkIsCheckedForTwoTicks() {
+        // out of reach on the tick it is lit, and not on the one after
+        assertTrue(fireworkHits(0.5, 64.3, solid(new int[]{4, 64, 0})));
+        assertFalse(fireworkHits(0.5, 64.3, solid(new int[]{6, 64, 0})));
+        // behind is no problem
+        assertFalse(fireworkHits(0.5, 64.3, solid(new int[]{-1, 64, 0})));
+    }
+
+    @Test
+    public void aFireworkPushesTheCopyWhereThePacketLooks() {
+        // recorded with the camera at yaw -90: the flight went past this wall and away from it, and the server's copy was
+        // pushed into it, for 3.56 damage. facing the way it flew there was nothing to hit
+        final ElytraBehavior.BlockTest wall = solid(new int[]{-324, 74, -179}, new int[]{-324, 74, -178}, new int[]{-324, 74, -177}, new int[]{-324, 74, -176});
+        final AABB hitbox = at(-324.46, 74.37, -179.57);
+        final Vec3 motion = new Vec3(-0.18, -0.04, 1.18);
+        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(-90, 0), 0.1, wall));
+        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(9.4f, -8.9f), 0.1, wall));
     }
 }

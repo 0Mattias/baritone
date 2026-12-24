@@ -22,6 +22,8 @@ import baritone.api.pathing.goals.Goal;
 import baritone.api.process.ICustomGoalProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.behavior.PathingBehavior;
+import baritone.pathing.calc.AbstractNodeCostSearch;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.ChatFormatting;
 
@@ -31,6 +33,12 @@ import net.minecraft.ChatFormatting;
  * @author leijurv
  */
 public final class CustomGoalProcess extends BaritoneProcessHelper implements ICustomGoalProcess {
+
+    /**
+     * How long a new goal waits before it cancels the path that the search for the last one came up with. Other mods
+     * send a goal many times a second, and if each of them did that at once we would only ever search and never walk
+     */
+    private static final int TICKS_BEFORE_REVALIDATING = 20;
 
     /**
      * The current goal
@@ -48,6 +56,20 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
      * @see State
      */
     private State state;
+
+    /**
+     * The search for another goal that was running when we were given this one, for as long as its path may be around
+     */
+    private AbstractNodeCostSearch oldSearch;
+
+    private int ticksWithOldSearch;
+    private AbstractNodeCostSearch lastSearch;
+    private int ticksOfLastSearch;
+
+    /**
+     * The command to get rid of the path to the last goal, until we know that it was carried out
+     */
+    private PathingCommand revalidation;
 
     public CustomGoalProcess(Baritone baritone) {
         super(baritone);
@@ -94,22 +116,29 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        AbstractNodeCostSearch running = baritone.getPathingBehavior().getInProgress().orElse(null);
+        if (running != null) {
+            this.ticksOfLastSearch = running == this.lastSearch ? this.ticksOfLastSearch + 1 : 0;
+        }
+        this.lastSearch = running; // not kept once it's done, it's big
         switch (this.state) {
             case GOAL_SET:
                 return new PathingCommand(this.goal, PathingCommandType.CANCEL_AND_SET_GOAL);
             case PATH_REQUESTED:
-                // return FORCE_REVALIDATE_GOAL_AND_PATH just once
-                PathingCommand ret = new PathingCommand(this.goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH);
+                this.oldSearch = baritone.getPathingBehavior().getInProgress().filter(search -> !search.getGoal().equals(this.goal)).orElse(null);
+                this.ticksWithOldSearch = 0;
+                this.revalidation = new PathingCommand(this.goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH);
                 this.state = State.EXECUTING;
-                return ret;
+                return this.revalidation;
             case EXECUTING:
-                if (calcFailed) {
+                if (calcFailed && this.oldSearch == null) {
                     onLostControl();
                     return new PathingCommand(this.goal, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
                 if (this.goal == null || (this.goal.isInGoal(ctx.playerFeet()) && this.goal.isInGoal(baritone.getPathingBehavior().pathStart()))) {
+                    final boolean arrived = this.goal != null; // or it was cleared
                     onLostControl(); // we're there xd
-                    if (Baritone.settings().disconnectOnArrival.value) {
+                    if (arrived && Baritone.settings().disconnectOnArrival.value) {
                         ctx.world().disconnect();
                     }
                     if (Baritone.settings().notificationOnPathComplete.value) {
@@ -117,16 +146,46 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
                     }
                     return new PathingCommand(this.goal, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
+                if (this.shouldRevalidate(isSafeToCancel)) {
+                    this.revalidation = new PathingCommand(this.goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH);
+                    return this.revalidation;
+                }
                 return new PathingCommand(this.goal, PathingCommandType.SET_GOAL_AND_PATH);
             default:
                 throw new IllegalStateException("Unexpected state " + this.state);
         }
     }
 
+    /**
+     * FORCE_REVALIDATE_GOAL_AND_PATH once, when we get the goal, does nothing if there is no path yet because the
+     * search is still running, or if it isn't safe to cancel the path in that tick
+     */
+    private boolean shouldRevalidate(boolean isSafeToCancel) {
+        if (this.revalidation != null && isSafeToCancel && baritone.getPathingControlManager().mostRecentCommand().orElse(null) == this.revalidation) {
+            this.revalidation = null; // it was safe after the last tick as well, so whatever had to go is gone
+        }
+        if (this.oldSearch != null) {
+            PathingBehavior pathing = baritone.getPathingBehavior();
+            this.ticksWithOldSearch++;
+            if (pathing.getInProgress().orElse(null) != this.oldSearch) {
+                if (pathing.getCurrent() == null) {
+                    this.oldSearch = null; // it didn't find a path
+                } else if (this.ticksWithOldSearch >= Math.max(TICKS_BEFORE_REVALIDATING, this.ticksOfLastSearch)) {
+                    this.oldSearch = null;
+                    return true;
+                }
+            }
+        }
+        return this.revalidation != null;
+    }
+
     @Override
     public void onLostControl() {
         this.state = State.NONE;
         this.goal = null;
+        this.oldSearch = null;
+        this.lastSearch = null;
+        this.revalidation = null;
     }
 
     @Override

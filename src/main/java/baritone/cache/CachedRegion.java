@@ -21,6 +21,8 @@ import baritone.Baritone;
 import baritone.api.cache.ICachedRegion;
 import baritone.api.utils.BlockUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 
@@ -246,7 +248,11 @@ public final class CachedRegion implements ICachedRegion {
                     for (int z = 0; z < 32; z++) {
                         if (present[x][z]) {
                             for (int i = 0; i < 256; i++) {
-                                overview[x][z][i] = BlockUtils.stringToBlockRequired(in.readUTF()).defaultBlockState();
+                                // null if this game doesn't have it: a mod that was removed, or a newer version of the game
+                                // that has the same folder. the file gets replaced the next time the region is saved, so giving
+                                // up on it here would lose all of its chunks. it's only the top block of one column
+                                Block block = BlockUtils.stringToBlockNullable(in.readUTF());
+                                overview[x][z][i] = (block == null ? Blocks.STONE : block).defaultBlockState();
                             }
                         }
                     }
@@ -261,9 +267,10 @@ public final class CachedRegion implements ICachedRegion {
                             int numSpecialBlockTypes = in.readShort() & 0xffff;
                             for (int i = 0; i < numSpecialBlockTypes; i++) {
                                 String blockName = in.readUTF();
-                                BlockUtils.stringToBlockRequired(blockName);
                                 List<BlockPos> locs = new ArrayList<>();
-                                location[x][z].put(blockName, locs);
+                                if (BlockUtils.stringToBlockNullable(blockName) != null) {
+                                    location[x][z].put(blockName, locs);
+                                } // else still read past its locations
                                 int numLocations = in.readShort() & 0xffff;
                                 if (numLocations == 0) {
                                     // an entire chunk full of air can happen in the end
@@ -286,6 +293,10 @@ public final class CachedRegion implements ICachedRegion {
                             cacheTimestamp[x][z] = in.readLong();
                         }
                     }
+                }
+                // the checksum of the file is only looked at once it has been read to its end
+                if (in.read() != -1) {
+                    throw new IOException("Malformed stream");
                 }
                 // only if the entire file was uncorrupted do we actually set the chunks
                 for (int x = 0; x < 32; x++) {

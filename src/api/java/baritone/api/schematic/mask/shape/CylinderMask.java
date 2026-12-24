@@ -37,8 +37,8 @@ public final class CylinderMask extends AbstractMask implements StaticMask {
         super(widthX, heightY, lengthZ);
         this.centerA = this.getA(widthX, heightY, alignment) / 2.0;
         this.centerB = this.getB(heightY, lengthZ, alignment) / 2.0;
-        this.radiusSqA = (this.centerA - 1) * (this.centerA - 1);
-        this.radiusSqB = (this.centerB - 1) * (this.centerB - 1);
+        this.radiusSqA = this.centerA * this.centerA;
+        this.radiusSqB = this.centerB * this.centerB;
         this.filled = filled;
         this.alignment = alignment;
     }

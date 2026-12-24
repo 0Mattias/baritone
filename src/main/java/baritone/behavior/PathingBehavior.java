@@ -23,6 +23,7 @@ import baritone.api.event.events.*;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
+import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
@@ -33,6 +34,7 @@ import baritone.pathing.calc.AbstractNodeCostSearch;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
+import baritone.process.CustomGoalProcess;
 import baritone.process.ElytraProcess;
 import baritone.utils.PathRenderer;
 import baritone.utils.PathingCommandContext;
@@ -50,6 +52,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private PathExecutor next;
 
     private Goal goal;
+    private IBaritoneProcess goalFrom; // the process that wants to go there
     private CalculationContext context;
 
     /*eta*/
@@ -62,6 +65,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean pausedThisTick;
     private boolean cancelRequested;
     private boolean calcFailedLastTick;
+    // the goal of a search that failed, until the start of the next tick. the process that wants to go there hears of it then
+    private Goal failedGoal;
+    private IBaritoneProcess failedFor; // and that's the one
+    private boolean failedInTick; // and not between two
 
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
@@ -85,7 +92,6 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private void dispatchEvents() {
         ArrayList<PathEvent> curr = new ArrayList<>();
         toDispatch.drainTo(curr);
-        calcFailedLastTick = curr.contains(PathEvent.CALC_FAILED);
         for (PathEvent event : curr) {
             baritone.getGameEventHandler().onPathEvent(event);
         }
@@ -94,10 +100,14 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     @Override
     public void onTick(TickEvent event) {
         dispatchEvents();
+        updateCalcFailed();
         if (event.getType() == TickEvent.Type.OUT) {
             secretInternalSegmentCancel();
             baritone.getPathingControlManager().cancelEverything();
             return;
+        }
+        if (failedInTick && baritone.getElytraProcess().isActive() && !ctx.player().onGround()) {
+            calcFailedLastTick = false; // it looked for a place to jump off, but someone has jumped by hand
         }
 
         expectedSegmentStart = pathStart();
@@ -105,6 +115,24 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         tickPath();
         ticksElapsedSoFar++;
         dispatchEvents();
+        failedInTick = failedGoal != null;
+    }
+
+    private void updateCalcFailed() {
+        Goal failed;
+        IBaritoneProcess askedBy;
+        synchronized (pathPlanLock) {
+            failed = failedGoal;
+            askedBy = failedFor;
+            failedGoal = null;
+            failedFor = null;
+        }
+        // that there's no way to one goal says nothing about another one that was given since, or about elytra flight,
+        // which has no goal here. nor does it concern a process that has taken over since
+        CustomGoalProcess custom = baritone.getCustomGoalProcess();
+        calcFailedLastTick = failed != null && goal != null && askedBy != null
+                && askedBy == baritone.getPathingControlManager().mostRecentInControl().orElse(null)
+                && (askedBy.isTemporary() || !custom.isActive() || failed.equals(custom.getGoal()));
     }
 
     @Override
@@ -157,7 +185,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     logDebug("All done. At " + goal);
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
-                    if (Baritone.settings().disconnectOnArrival.value) {
+                    if (goal != null && Baritone.settings().disconnectOnArrival.value) { // without a goal we were told to stop, and didn't arrive
                         ctx.world().disconnect();
                     }
                     return;
@@ -253,6 +281,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     public void secretInternalSetGoal(Goal goal) {
         this.goal = goal;
+        this.goalFrom = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
     }
 
     public boolean secretInternalSetGoalAndPath(PathingCommand command) {
@@ -271,6 +300,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         synchronized (pathPlanLock) {
             if (current != null) {
                 return false;
+            }
+            if (failedGoal != null) {
+                return false; // the process has to hear of that first, or we'd search for the same path again
             }
             synchronized (pathCalcLock) {
                 if (inProgress != null) {
@@ -484,6 +516,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             logDebug("no goal"); // TODO should this be an exception too? definitely should be checked by caller
             return;
         }
+        IBaritoneProcess askedBy = this.goalFrom;
         long primaryTimeout;
         long failureTimeout;
         if (current == null) {
@@ -519,6 +552,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                         if (calcResult.getType() != PathCalculationResult.Type.CANCELLATION && calcResult.getType() != PathCalculationResult.Type.EXCEPTION) {
                             // don't dispatch CALC_FAILED on cancellation
                             queuePathEvent(PathEvent.CALC_FAILED);
+                            failedGoal = goal;
+                            failedFor = askedBy;
                         }
                     }
                 } else {

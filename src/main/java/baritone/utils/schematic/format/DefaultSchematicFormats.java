@@ -60,13 +60,17 @@ public enum DefaultSchematicFormats implements ISchematicFormat {
         @Override
         public IStaticSchematic parse(InputStream input) throws IOException {
             CompoundTag nbt = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());
+            if (nbt.contains("Schematic")) {
+                nbt = nbt.getCompoundOrEmpty("Schematic"); // where version 3 has everything
+            }
             int version = nbt.getInt("Version").orElse(-1);
             switch (version) {
                 case 1:
                 case 2:
+                case 3:
                     return new SpongeSchematic(nbt);
                 default:
-                    throw new UnsupportedOperationException("Unsupported Version of a Sponge Schematic");
+                    throw new UnsupportedOperationException("Unsupported Version of a Sponge Schematic: " + version);
             }
         }
     },

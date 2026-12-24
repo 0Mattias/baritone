@@ -485,7 +485,7 @@ public class PathExecutor implements IPathExecutor, Helper {
                 BetterBlockPos src = current.getSrc();
                 BetterBlockPos dest = current.getDest();
                 MovementState fakeState = new MovementState();
-                if (!MovementHelper.openDoors(ctx, fakeState, src, new BetterBlockPos(dest.x, src.y, dest.z))) {
+                if (!MovementHelper.openDoors(ctx, fakeState, src, new BetterBlockPos(dest.x, src.y, dest.z)) || !MovementHelper.openGates(ctx, fakeState, src, dest)) {
                     boolean forceRotations = fakeState.getTarget().hasToForceRotations();
                     fakeState.getTarget().getRotation().ifPresent(rotation ->
                             behavior.baritone.getLookBehavior().updateTarget(rotation, forceRotations));

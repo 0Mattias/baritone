@@ -83,7 +83,7 @@ final class PathFinder {
     private static Path createPath(PathNode end, BlockPos startPos, BlockPos goal, Path.Type type) {
         final List<BlockPos> blocks = new ArrayList<>();
         for (PathNode current = end; current != null; current = current.previous) {
-            blocks.add(current.pos.absolutePosCenter());
+            blocks.add(current.center != null ? current.center : current.pos.absolutePosCenter());
         }
         Collections.reverse(blocks);
         return new Path(type, startPos, goal, blocks);
@@ -186,6 +186,79 @@ final class PathFinder {
         }
     }
 
+    // ---- narrow places ----
+
+    /**
+     * The centre of a cube of {@code gap} blocks that is all air and holds the given cube of 2, or null if there is
+     * none. The cube lies on no grid. The search's own cubes do, so a passage exactly 4 blocks high is 4 high for it
+     * only if it happens to start at a multiple of 4; at any other height it is two halves that are 2 or less.
+     * <p>
+     * Of several, the one in the middle of the free space, which keeps the path off the walls. The centres of two
+     * neighbouring cubes can always see each other: they are at most 4 apart on each axis, and halfway between them
+     * is still inside both cubes.
+     */
+    static BlockPos centerOfGap(NetherPathfinder ctx, NodePos pos, int gap, NetherPathfinder.CacheMiss fakeChunkMode) {
+        final int reach = gap - pos.size.width();
+        int sumX = 0, sumY = 0, sumZ = 0, found = 0;
+        final boolean[] free = new boolean[(reach + 1) * (reach + 1) * (reach + 1)];
+        int i = 0;
+        for (int dx = 0; dx <= reach; dx++) {
+            for (int dy = 0; dy <= reach; dy++) {
+                for (int dz = 0; dz <= reach; dz++, i++) {
+                    if (isAir(ctx, pos.minX() - dx, pos.minY() - dy, pos.minZ() - dz, gap, fakeChunkMode)) {
+                        free[i] = true;
+                        sumX += dx;
+                        sumY += dy;
+                        sumZ += dz;
+                        found++;
+                    }
+                }
+            }
+        }
+        if (found == 0) {
+            return null;
+        }
+        // the free one nearest to the average of all the free ones
+        BlockPos best = null;
+        long bestDistance = Long.MAX_VALUE;
+        i = 0;
+        for (int dx = 0; dx <= reach; dx++) {
+            for (int dy = 0; dy <= reach; dy++) {
+                for (int dz = 0; dz <= reach; dz++, i++) {
+                    if (!free[i]) {
+                        continue;
+                    }
+                    final long ex = (long) dx * found - sumX, ey = (long) dy * found - sumY, ez = (long) dz * found - sumZ;
+                    final long distance = ex * ex + ey * ey + ez * ez;
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = new BlockPos(pos.minX() - dx + gap / 2, pos.minY() - dy + gap / 2, pos.minZ() - dz + gap / 2);
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean isAir(NetherPathfinder ctx, int x0, int y0, int z0, int width, NetherPathfinder.CacheMiss fakeChunkMode) {
+        if (y0 < 0 || y0 + width > ctx.maxHeight) {
+            return false;
+        }
+        for (int x = x0; x < x0 + width; x++) {
+            for (int z = z0; z < z0 + width; z++) {
+                final Chunk chunk = fakeChunkMode == NetherPathfinder.CacheMiss.AIR
+                        ? ctx.getChunkOrAir(x >> 4, z >> 4).chunk
+                        : ctx.getOrGenChunk(x >> 4, z >> 4);
+                for (int y = y0; y < y0 + width; y++) {
+                    if (chunk.isSolid(x & 15, y, z & 15)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
     // ---- the search ----
 
     private static final class Search implements Callback {
@@ -194,12 +267,18 @@ final class PathFinder {
         final BlockPos goalCenter;
         final BlockPos startCenter;
         final double fakeChunkCost;
+        final NetherPathfinder ctx;
+        final int gap;
+        final NetherPathfinder.CacheMiss fakeChunkMode;
         PathNode currentNode;
         PathNode bestSoFar;
         double bestHeuristicSoFar;
         boolean failing = true;
 
-        Search(BlockPos goalCenter, BlockPos startCenter, double fakeChunkCost) {
+        Search(NetherPathfinder ctx, BlockPos goalCenter, BlockPos startCenter, double fakeChunkCost, int gap, NetherPathfinder.CacheMiss fakeChunkMode) {
+            this.ctx = ctx;
+            this.gap = gap;
+            this.fakeChunkMode = fakeChunkMode;
             this.goalCenter = goalCenter;
             this.startCenter = startCenter;
             this.fakeChunkCost = fakeChunkCost;
@@ -209,6 +288,15 @@ final class PathFinder {
         public void accept(NodePos neighborPos, Chunk chunk, boolean fromCaller) {
             final PathNode neighborNode = getNodeAtPosition(this.map, neighborPos, this.goalCenter);
             final double cost = fromCaller ? 1 : this.fakeChunkCost;
+            if (this.gap != 0 && neighborPos.size == Size.X2) {
+                if (!neighborNode.gapChecked) {
+                    neighborNode.gapChecked = true;
+                    neighborNode.center = centerOfGap(this.ctx, neighborPos, this.gap, this.fakeChunkMode);
+                }
+                if (neighborNode.center == null) {
+                    return;
+                }
+            }
             final double tentativeCost = this.currentNode.cost + cost;
             if (neighborNode.cost - tentativeCost > MIN_IMPROVEMENT) {
                 neighborNode.previous = this.currentNode;
@@ -239,12 +327,30 @@ final class PathFinder {
      * cancelled.
      */
     static Path findPathSegment(NetherPathfinder ctx, NodePos start, NodePos goal, boolean x4Min, int timeoutMs, boolean airIfFake, double fakeChunkCost) {
+        return findPathSegment(ctx, start, goal, x4Min, 0, timeoutMs, airIfFake, fakeChunkCost).path;
+    }
+
+    /** What a search came to. */
+    static final class Result {
+        /** as findPathSegment has it, may be null */
+        final Path path;
+        /** the search ran out of places to go, so the start is in a closed space and the goal is outside it */
+        final boolean enclosed;
+
+        Result(Path path, boolean enclosed) {
+            this.path = path;
+            this.enclosed = enclosed;
+        }
+    }
+
+    /** @param gap if not 0, cubes of 2 are only used where a cube of this many blocks around them is all air, see {@link #centerOfGap} */
+    static Result findPathSegment(NetherPathfinder ctx, NodePos start, NodePos goal, boolean x4Min, int gap, int timeoutMs, boolean airIfFake, double fakeChunkCost) {
         final NetherPathfinder.CacheMiss fakeChunkMode = airIfFake ? NetherPathfinder.CacheMiss.AIR : NetherPathfinder.CacheMiss.GENERATE;
         final Size minSize = x4Min ? Size.X4 : Size.X2;
         final BlockPos goalCenter = goal.absolutePosCenter();
         final BlockPos startCenter = start.absolutePosCenter();
 
-        final Search s = new Search(goalCenter, startCenter, fakeChunkCost);
+        final Search s = new Search(ctx, goalCenter, startCenter, fakeChunkCost, gap, fakeChunkMode);
         final LongSet doneFull = new LongOpenHashSet();
 
         final PathNode startNode = getNodeAtPosition(s.map, start, new BlockPos(goal.minX(), goal.minY(), goal.minZ()));
@@ -272,9 +378,9 @@ final class PathFinder {
             if ((numNodes & 63) == 0) { // only look at the clock once every 64 nodes
                 final long now = System.currentTimeMillis() - timeDoingIO;
                 if (now >= failureTimeout || (!s.failing && now >= primaryTimeoutTime)) {
-                    break;
+                    return new Result(bestPathSoFar(s.bestSoFar, startCenter, goalCenter), false);
                 } else if (ctx.isCancelled()) {
-                    return null;
+                    return new Result(null, false);
                 }
             }
             numNodes++;
@@ -282,7 +388,7 @@ final class PathFinder {
             final PathNode currentNode = s.openSet.removeLowest();
             s.currentNode = currentNode;
             if (inGoal(currentNode.pos, goalCenter)) {
-                return createPath(currentNode, startCenter, goalCenter, Path.Type.FINISHED);
+                return new Result(createPath(currentNode, startCenter, goalCenter, Path.Type.FINISHED), false);
             }
             final NodePos pos = currentNode.pos;
             final Size size = pos.size;
@@ -297,7 +403,7 @@ final class PathFinder {
                 fakeChunkVisits = 0;
             }
             if (fakeChunkVisits >= 100 && airIfFake) {
-                return bestPathSoFar(s.bestSoFar, startCenter, goalCenter);
+                return new Result(bestPathSoFar(s.bestSoFar, startCenter, goalCenter), false);
             }
             if (!airIfFake && doneFull.add(NetherPathfinder.key(cx, cz))) {
                 generateMissingNeighbours(ctx, cx, cz);
@@ -321,7 +427,7 @@ final class PathFinder {
                 growThenIterate(entry.chunk, entry.fromCaller, new NodePos(size, nx, ny, nz), face, minSize, s);
             }
         }
-        return bestPathSoFar(s.bestSoFar, startCenter, goalCenter);
+        return new Result(bestPathSoFar(s.bestSoFar, startCenter, goalCenter), true);
     }
 
     private static final int[] NEIGHBOUR_OFFSETS = {0, -1, 0, 1, 1, 0, -1, 0}; // north, south, east, west
