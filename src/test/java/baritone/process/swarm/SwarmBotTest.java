@@ -977,6 +977,29 @@ public class SwarmBotTest {
         assertEquals(20, this.sky.health, 0);
     }
 
+    /**
+     * The game goes on for that long, with somebody who touched the ground but still glides
+     */
+    @Test
+    public void holdsOnUntilAServerThatStallsHasEndedTheGlide() {
+        this.sky.gliding = true;
+        this.sky.landed = true;
+        this.bot.hear(order(1, 1000, fly(0, 80, 0, 0)), 0);
+        this.bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        for (long t = 0; t < 200; t++) {
+            assertTrue(this.bot.tick(this.sky, t).sneak); // nothing moves
+        }
+        // it slips off, and there is still a landing to finish
+        this.sky.landed = false;
+        this.sky.pos = new Vec3(0, 90, 0);
+        this.sky.motion = new Vec3(0.5, 0, 0);
+        for (long t = 200; t < 4000 && this.bot.busy(); t++) {
+            this.sky.move(this.bot.tick(this.sky, t));
+        }
+        assertTrue(this.sky.landed && !this.sky.gliding && !this.bot.busy());
+        assertEquals(20, this.sky.health, 0);
+    }
+
     @Test
     public void landsWhenItIsBackAfterItWasCutOff() {
         this.sky.gliding = true;

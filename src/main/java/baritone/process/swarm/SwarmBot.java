@@ -1094,7 +1094,8 @@ public final class SwarmBot {
             move.sneak = true; // nothing better was in reach
             return;
         }
-        if (ground && flat(body.motion()) < STANDING || ++this.down > STAND_TICKS) {
+        // the server ends a glide, and one that stalls does that seconds later. until then the smallest step over an edge is a flight
+        if (!body.gliding() && (ground && flat(body.motion()) < STANDING || ++this.down > STAND_TICKS)) {
             this.order = null;
             this.landingHeading = null;
             this.down = 0;
