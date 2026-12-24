@@ -50,7 +50,7 @@ def run(d, game, jar, jvm):
     (game / "mods").mkdir(parents=True, exist_ok=True)
     for old in (game / "mods").glob("*.jar"): old.unlink()
     (game / "mods/baritone.jar").write_bytes(pathlib.Path(jar).read_bytes())
-    (game / "options.txt").write_text("\n".join(["version:4189", "renderDistance:10", "simulationDistance:6", "pauseOnLostFocus:false", "onboardAccessibility:false", "tutorialStep:none",
+    (game / "options.txt").write_text("\n".join(["version:4189", "renderDistance:" + os.environ.get("BENCH_VIEW", "10"), "simulationDistance:6", "pauseOnLostFocus:false", "onboardAccessibility:false", "tutorialStep:none",
         "maxFps:30", "enableVsync:false", "inactivityFpsLimit:\"minimized\"", "skipMultiplayerWarning:true", "joinedFirstServer:true", "graphicsMode:0", "ao:false", "entityShadows:false", "soundCategory_master:0.0", "narrator:0"]) + "\n")
     cp = ":".join(str(d / p) for p in info["cp"])
     cmd = ["java", "-Xms4G", "-Xmx4G", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M",

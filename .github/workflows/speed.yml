@@ -107,7 +107,7 @@ jobs:
         sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
         mkdir -p mc; python3 bench/launch.py setup mc
         lscpu | grep "Model name"
-        IFS=: read -r number builds jobs form profile <<< "${{ matrix.order }}"   # 1:upstream,fork:walk+mine:standalone:no
+        IFS=: read -r number builds jobs form profile view <<< "${{ matrix.order }}"; [ -n "$view" ] && export BENCH_VIEW=$view   # 1:upstream,fork:walk+mine:standalone:no
         n=0
         for b in $(echo "$builds" | tr , " "); do
           n=$((n+1)); rm -rf game; mkdir -p game/saves; tar xzf world.tgz -C game/saves

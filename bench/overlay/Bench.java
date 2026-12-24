@@ -57,6 +57,7 @@ import java.util.function.Supplier;
 public final class Bench {
 
     private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    private static final int VIEW = System.getenv("BENCH_VIEW") == null ? 8 : Integer.parseInt(System.getenv("BENCH_VIEW")) - 4;
     private static final String MODE = System.getProperty("baritone.bench");
     private static final String WANTED = System.getProperty("baritone.bench.jobs", "fixed,walk,mine,build,farm,explore,elytra");
     private static final long SEED = 146008555100680L;
@@ -263,8 +264,10 @@ public final class Bench {
             j.gcCount -= gc.getCollectionCount();
         }
         skipRender = !Boolean.getBoolean("baritone.bench.render");
+        long bytes = THREADS.getThreadAllocatedBytes(gameThread.threadId());
         j.startedAt = System.nanoTime();
         start.run();
+        say(String.format(Locale.ROOT, "START %s ms=%.2f MB=%.2f", name, (System.nanoTime() - j.startedAt) / 1e6, (THREADS.getThreadAllocatedBytes(gameThread.threadId()) - bytes) / 1e6));
         spent = 0;
         spentBytes = 0;
         job = j;
@@ -388,7 +391,7 @@ public final class Bench {
 
     private static void waitForChunks(int radius) {
         waitFor = () -> chunksHere(radius);
-        waitLimit = 1200;
+        waitLimit = 1200 + 40 * (radius - 8) * (radius + 8);
     }
 
     private static List<Runnable> gen() {
@@ -523,7 +526,7 @@ public final class Bench {
             command(Arrays.stream(commands).map(c -> c.replace("SX", "" + spawn.getX()).replace("SZ", "" + spawn.getZ()).replace("FX", "" + fieldX())).toArray(String[]::new));
             waitTicks(30);
         });
-        s.add(() -> waitForChunks(8));
+        s.add(() -> waitForChunks(VIEW));
         s.add(() -> waitTicks(60));
     }
 
@@ -548,7 +551,7 @@ public final class Bench {
         s.add(() -> mc().createWorldOpenFlows().openWorld("bench", () -> {
             throw new IllegalStateException("could not open the world");
         }));
-        s.add(() -> waitForChunks(8));
+        s.add(() -> waitForChunks(VIEW));
         s.add(() -> {
             spawn = overworld().getSharedSpawnPos();
             Settings settings = BaritoneAPI.getSettings();
@@ -559,12 +562,22 @@ public final class Bench {
         });
         if (wants("fixed")) {
             ready(s, "tp @a SX 100 SZ", "gamemode spectator @a", "tp @a SX 100 SZ");
-            s.add(() -> waitForChunks(8));
+            s.add(() -> waitForChunks(VIEW));
             s.add(Bench::fixed);
         }
         if (wants("proof")) {
             ready(s, "tp @a SX 100 SZ", "gamemode spectator @a", "tp @a SX 100 SZ");
             s.add(Bench::proof);
+        }
+        if (wants("idle")) {
+            ready(s, "execute positioned SX 0 SZ positioned over motion_blocking_no_leaves run tp @a ~ ~ ~");
+            s.add(() -> startJob("idle", 600, () -> false, Bench::where, () -> {}));
+        }
+        if (wants("landing")) {
+            ready(s, "tp @a SX 200 SZ", "gamemode spectator @a", "tp @a SX 200 SZ");
+            s.add(() -> landing("landing-over", true));
+            ready(s, "execute in minecraft:the_nether run tp @a 0 70 0", "gamemode spectator @a", "execute in minecraft:the_nether run tp @a 0 70 0");
+            s.add(() -> landing("landing-under", false));
         }
         if (wants("walk")) {
             ready(s, "execute positioned SX 0 SZ positioned over motion_blocking_no_leaves run tp @a ~ ~ ~");
@@ -992,6 +1005,71 @@ public final class Bench {
             }
         }
         say("PROOF SUM worlds=" + done + " searches=" + done * 4 + " found=" + found + " steps=" + steps + " nodes=" + nodes + " slow=" + slow);
+    }
+
+    // ---------------------------------------------------------------- landing spots
+
+    /** Every spot that the search for one finds from some places in the air, one after the other. Only our fork has this search */
+    private static void landing(String name, boolean over) {
+        try {
+            Class<?> type = Class.forName("baritone.process.ElytraProcess$LandingSearchState");
+            java.lang.reflect.Constructor<?> make = type.getDeclaredConstructors()[0];
+            make.setAccessible(true);
+            java.lang.reflect.Method advance = type.getDeclaredMethod("advance");
+            advance.setAccessible(true);
+            java.lang.reflect.Field exhausted = type.getDeclaredField("exhausted");
+            exhausted.setAccessible(true);
+            java.lang.reflect.Field bad = baritone.process.ElytraProcess.class.getDeclaredField("badLandingSpots");
+            bad.setAccessible(true);
+            Object refused = bad.get(baritone.getElytraProcess());
+            java.lang.reflect.Method refuse = refused.getClass().getMethod("refuse", BetterBlockPos.class, long.class);
+            java.lang.reflect.Method clear = refused.getClass().getMethod("clear");
+            Random r = new Random(11);
+            List<BetterBlockPos> from = new ArrayList<>();
+            BlockPos here = mc().player.blockPosition();
+            for (int tries = 0; tries < 1_000_000 && from.size() < 24; tries++) {
+                int x = here.getX() + r.nextInt(160) - 80;
+                int z = here.getZ() + r.nextInt(160) - 80;
+                int y = over ? 170 : 35 + r.nextInt(80);
+                boolean air = true;
+                for (BlockPos p : BlockPos.betweenClosed(x - 4, y - 4, z - 4, x + 4, y + 4, z + 4)) {
+                    if (!mc().level.getBlockState(p).isAir()) {
+                        air = false;
+                        break;
+                    }
+                }
+                if (air) {
+                    from.add(new BetterBlockPos(x, y, z));
+                }
+            }
+            int[] found = new int[1];
+            time(name, 7, from.size(), i -> {
+                try {
+                    BetterBlockPos o = from.get(i);
+                    BetterBlockPos goal = i % 2 == 0 ? o : new BetterBlockPos(here.getX() + (i * 37) % 120 - 60, 64, here.getZ() + (i * 53) % 120 - 60);
+                    clear.invoke(refused);
+                    Object search = make.newInstance(baritone.getElytraProcess(), o, o, o, goal, over, i % 2 == 0);
+                    long h = 0;
+                    int n = 0;
+                    while (!exhausted.getBoolean(search) && n < 60) {
+                        BetterBlockPos spot = (BetterBlockPos) advance.invoke(search);
+                        if (spot != null) {
+                            h = h * 1000003 + spot.x * 73856093L + spot.y * 19349663L + spot.z * 83492791L;
+                            refuse.invoke(refused, spot, 0L);
+                            n++;
+                        }
+                    }
+                    found[0] = i == 0 ? n : found[0] + n;
+                    return h * 31 + n;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            clear.invoke(refused);
+            say("LANDING " + name + " from=" + from.size() + " found=" + found[0]);
+        } catch (ReflectiveOperationException e) {
+            say("LANDING none here " + e);
+        }
     }
 
     private static void packing(List<LevelChunk> chunks, DimensionType dimension) {
