@@ -70,6 +70,11 @@ public final class CachedRegion implements ICachedRegion {
      */
     private boolean hasUnsavedChanges;
 
+    /**
+     * There is a file, but the last try to load it failed. Nobody knows yet whether something is wrong with it
+     */
+    private boolean loadFailed;
+
     CachedRegion(int x, int z, DimensionType dimension) {
         this.x = x;
         this.z = z;
@@ -132,6 +137,9 @@ public final class CachedRegion implements ICachedRegion {
             }
             System.out.println("Saving region " + x + "," + z + " to disk " + path);
             Path regionFile = getRegionFile(path, this.x, this.z);
+            if (loadFailed) {
+                takeFromFile(path, regionFile);
+            }
             Path tempFile = regionFile.resolveSibling(regionFile.getFileName() + ".tmp");
             try (
                     FileOutputStream fileOut = new FileOutputStream(tempFile.toFile());
@@ -190,13 +198,41 @@ public final class CachedRegion implements ICachedRegion {
             }
             CacheFiles.moveIntoPlace(tempFile, regionFile);
             hasUnsavedChanges = false;
+            loadFailed = false;
             System.out.println("Saved region successfully");
         } catch (Exception ex) {
             ex.printStackTrace();
         }
     }
 
+    /**
+     * Adds the chunks that are in the file and not in here, or older in here, as the file is about to be replaced.
+     *
+     * @throws IOException if the file can't be read and can't be copied either. Then it must not be replaced
+     */
+    private void takeFromFile(Path path, Path regionFile) throws IOException {
+        CachedRegion saved = new CachedRegion(this.x, this.z, dimension);
+        saved.load(path.toString());
+        if (saved.loadFailed) {
+            CacheFiles.keepCopy(regionFile);
+            return;
+        }
+        for (int x = 0; x < 32; x++) {
+            for (int z = 0; z < 32; z++) {
+                CachedChunk theirs = saved.chunks[x][z];
+                if (theirs != null && (chunks[x][z] == null || chunks[x][z].cacheTimestamp < theirs.cacheTimestamp)) {
+                    chunks[x][z] = theirs;
+                }
+            }
+        }
+    }
+
+    final synchronized boolean hasUnsavedChanges() {
+        return hasUnsavedChanges;
+    }
+
     public synchronized void load(String directory) {
+        loadFailed = true; // until it's done
         try {
             Path path = Paths.get(directory);
             if (!Files.exists(path)) {
@@ -204,7 +240,8 @@ public final class CachedRegion implements ICachedRegion {
             }
 
             Path regionFile = getRegionFile(path, this.x, this.z);
-            if (!Files.exists(regionFile)) {
+            if (Files.notExists(regionFile)) {
+                loadFailed = false;
                 return;
             }
 
@@ -318,6 +355,7 @@ public final class CachedRegion implements ICachedRegion {
             }
             removeExpired();
             hasUnsavedChanges = false;
+            loadFailed = false;
             long end = System.nanoTime() / 1000000L;
             System.out.println("Loaded region successfully in " + (end - start) + "ms");
         } catch (Exception ex) { // corrupted files can cause NullPointerExceptions as well as IOExceptions

@@ -41,7 +41,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.stream.Stream;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -100,5 +102,51 @@ public class CachedRegionKeepsFileTest {
         region.updateCachedChunk(1, 0, chunk(1, 256, 1000)); // from the nether
         save(region);
         assertTrue(load().isCached(0, 0));
+    }
+
+    private void writeTwoChunks() {
+        CachedRegion region = load();
+        see(region, 0, 1000);
+        see(region, 1, 1000);
+        save(region);
+    }
+
+    @Test
+    public void aFileThatCouldNotBeOpenedOnceIsNotReplacedByAnEmptyRegion() throws IOException {
+        writeTwoChunks();
+        // something else has the file for a moment. a folder in its place can't be opened either
+        Path aside = folder.getRoot().toPath().resolve("aside");
+        Files.move(file, aside);
+        Files.createDirectory(file);
+        CachedRegion region = load();
+        assertFalse(region.isCached(0, 0));
+        Files.delete(file);
+        Files.move(aside, file);
+
+        see(region, 1, 3000);
+        see(region, 2, 2000);
+        save(region);
+
+        region = load();
+        assertTrue(region.isCached(0, 0));
+        assertTrue(region.isCached(16, 0));
+        assertTrue(region.isCached(32, 0));
+        assertEquals(3000, region.mostRecentlyModified().cacheTimestamp); // not the 1000 of the file
+    }
+
+    @Test
+    public void aDamagedFileIsCopiedBeforeItIsReplaced() throws IOException {
+        writeTwoChunks();
+        byte[] damaged = Arrays.copyOf(Files.readAllBytes(file), 50);
+        Files.write(file, damaged);
+        CachedRegion region = load();
+        see(region, 2, 2000);
+        save(region);
+
+        assertTrue(load().isCached(32, 0));
+        try (Stream<Path> files = Files.list(folder.getRoot().toPath())) {
+            Path copy = files.filter(p -> p.toString().endsWith(".bad")).findFirst().get();
+            assertArrayEquals(damaged, Files.readAllBytes(copy));
+        }
     }
 }

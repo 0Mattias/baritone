@@ -39,4 +39,14 @@ final class CacheFiles {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
+
+    /**
+     * Copies a file that can't be read, before it is replaced: {@code r.0.0.bcr} to {@code r.0.0.bcr.<time of its last
+     * change>.bad}. If this fails it's better not to replace the file, there may be nothing wrong with it.
+     */
+    static void keepCopy(Path file) throws IOException {
+        Path copy = file.resolveSibling(file.getFileName() + "." + Files.getLastModifiedTime(file).toMillis() + ".bad");
+        System.out.println("Could not read " + file + ", keeping a copy of it: " + copy);
+        Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+    }
 }
