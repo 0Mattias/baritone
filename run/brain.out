@@ -1,0 +1,360 @@
+[23:16:37] waiting for a bot on 127.0.0.1:4747
+[23:17:01] a bot has connected
+[23:17:01] 0:00:00 Overworld 0 0 -0 hp 20 food 20 | go to 250 0 (look for logs)
+[23:17:01] 0:00:00 MARK cooked food at 10 -4, 0 deaths
+[23:17:01] 0:00:00 MARK iron armour at 10 -4, 0 deaths
+[23:17:01] 0:00:00     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:17:02] 0:00:00 MARK the End at 10 -4, 0 deaths
+[23:17:02] 0:00:01 End 100 0 -0 hp 20 food 20 | bridge to 1100 5 (over nothing to the outer islands)
+[23:17:02] 0:00:01     {"do":"go","to":[1100,64,5],"near":2,"high":4096}
+[23:17:34] 0:01:01 End 165 2 -0 hp 13 food 19 | eat cooked meat (hungry)
+[23:17:34] 0:01:01     {"do":"eat","what":"cooked_beef"}
+[23:17:35] 0:01:03 End 165 2 -0 hp 14 food 20 | bridge to 1100 17 (over nothing to the outer islands)
+[23:17:35] 0:01:03     {"do":"go","to":[1100,64,17],"near":2,"high":4096}
+[23:23:58] 0:13:49 MARK outer islands at 1000 2, 0 deaths
+[23:23:58] 0:13:49 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:23:58] 0:13:49     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:23:59] 0:13:51 End 1000 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:23:59] 0:13:51     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:01] 0:13:55 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:24:01] 0:13:55     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:03] 0:13:59 End 997 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:03] 0:13:59     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:05] 0:14:03 End 1002 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:24:05] 0:14:03     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:07] 0:14:07 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:07] 0:14:07     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:09] 0:14:11 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:24:09] 0:14:11     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:10] 0:14:13 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:10] 0:14:13     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:12] 0:14:17 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:24:12] 0:14:17     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:14] 0:14:21 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:14] 0:14:21     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:16] 0:14:25 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:24:16] 0:14:25     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:17] 0:14:27 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:17] 0:14:27     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:19] 0:14:31 End 1003 2 -0 hp 20 food 19 | go to 250 0 (look for a city with a ship)
+[23:24:19] 0:14:31     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:21] 0:14:35 End 995 3 -0 hp 20 food 19 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:21] 0:14:35     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:23] 0:14:39 End 1000 3 -0 hp 20 food 19 | go to 250 0 (look for a city with a ship)
+[23:24:23] 0:14:39     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:24] 0:14:41 End 998 2 -0 hp 20 food 19 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:24] 0:14:41     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:26] 0:14:45 End 1003 2 -0 hp 20 food 19 | go to 250 0 (look for a city with a ship)
+[23:24:26] 0:14:45     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:28] 0:14:49 End 995 2 -0 hp 20 food 18 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:28] 0:14:49     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:30] 0:14:53 End 1000 2 -0 hp 20 food 18 | go to 250 0 (look for a city with a ship)
+[23:24:30] 0:14:53     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:31] 0:14:55 End 998 3 -0 hp 20 food 18 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:31] 0:14:55     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:33] 0:14:59 End 1003 2 -0 hp 20 food 18 | go to 250 0 (look for a city with a ship)
+[23:24:33] 0:14:59     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:35] 0:15:03 End 995 3 -0 hp 20 food 18 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:35] 0:15:03     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:37] 0:15:07 End 1000 2 -0 hp 20 food 17 | go to 250 0 (look for a city with a ship)
+[23:24:37] 0:15:07     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:38] 0:15:09 End 998 3 -0 hp 20 food 17 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:38] 0:15:09     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:40] 0:15:13 End 1003 2 -0 hp 20 food 17 | go to 250 0 (look for a city with a ship)
+[23:24:40] 0:15:13     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:42] 0:15:17 End 995 3 -0 hp 20 food 17 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:42] 0:15:17     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:44] 0:15:21 End 1000 2 -0 hp 20 food 17 | go to 250 0 (look for a city with a ship)
+[23:24:44] 0:15:21     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:45] 0:15:23 End 998 3 -0 hp 20 food 17 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:45] 0:15:23     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:47] 0:15:27 End 1003 2 -0 hp 20 food 16 | go to 250 0 (look for a city with a ship)
+[23:24:47] 0:15:27     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:49] 0:15:31 End 995 2 -0 hp 20 food 16 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:49] 0:15:31     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:51] 0:15:35 End 1000 2 -0 hp 20 food 16 | go to 250 0 (look for a city with a ship)
+[23:24:51] 0:15:35     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:52] 0:15:37 End 998 2 -0 hp 20 food 16 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:52] 0:15:37     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:54] 0:15:41 End 1003 2 -0 hp 20 food 16 | go to 250 0 (look for a city with a ship)
+[23:24:54] 0:15:41     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:56] 0:15:45 End 995 2 -0 hp 20 food 15 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:56] 0:15:45     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:24:58] 0:15:49 End 1000 3 -0 hp 20 food 15 | go to 250 0 (look for a city with a ship)
+[23:24:58] 0:15:49     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:24:59] 0:15:51 End 998 3 -0 hp 20 food 15 | bridge to 1100 3 (over nothing to the outer islands)
+[23:24:59] 0:15:51     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:01] 0:15:55 End 1003 3 -0 hp 20 food 15 | go to 250 0 (look for a city with a ship)
+[23:25:01] 0:15:55     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:03] 0:15:59 End 995 3 -0 hp 20 food 15 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:03] 0:15:59     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:05] 0:16:02 End 997 2 -0 hp 20 food 14 | eat cooked meat (hungry)
+[23:25:05] 0:16:02     {"do":"eat","what":"cooked_beef"}
+[23:25:06] 0:16:04 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:06] 0:16:04     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:08] 0:16:08 End 1004 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:08] 0:16:08     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:10] 0:16:12 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:10] 0:16:12     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:12] 0:16:16 End 1001 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:12] 0:16:16     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:13] 0:16:18 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:13] 0:16:18     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:15] 0:16:22 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:15] 0:16:22     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:17] 0:16:26 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:17] 0:16:26     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:19] 0:16:30 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:19] 0:16:30     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:20] 0:16:32 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:20] 0:16:32     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:22] 0:16:36 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:22] 0:16:36     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:24] 0:16:40 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:24] 0:16:40     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:26] 0:16:44 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:26] 0:16:44     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:27] 0:16:46 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:27] 0:16:46     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:29] 0:16:50 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:29] 0:16:50     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:31] 0:16:54 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:31] 0:16:54     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:33] 0:16:58 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:33] 0:16:58     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:34] 0:17:00 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:34] 0:17:00     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:36] 0:17:04 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:36] 0:17:04     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:38] 0:17:08 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:38] 0:17:08     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:40] 0:17:12 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:40] 0:17:12     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:41] 0:17:14 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:41] 0:17:14     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:43] 0:17:18 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:43] 0:17:18     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:45] 0:17:22 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:45] 0:17:22     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:47] 0:17:26 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:47] 0:17:26     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:48] 0:17:28 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:48] 0:17:28     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:50] 0:17:32 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:50] 0:17:32     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:52] 0:17:36 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:52] 0:17:36     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:54] 0:17:40 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:54] 0:17:40     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:55] 0:17:42 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:55] 0:17:42     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:25:57] 0:17:46 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:25:57] 0:17:46     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:25:59] 0:17:50 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:25:59] 0:17:50     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:01] 0:17:54 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:01] 0:17:54     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:02] 0:17:56 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:02] 0:17:56     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:04] 0:18:00 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:04] 0:18:00     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:06] 0:18:04 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:06] 0:18:04     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:08] 0:18:08 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:08] 0:18:08     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:09] 0:18:10 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:09] 0:18:10     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:11] 0:18:14 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:11] 0:18:14     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:13] 0:18:18 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:13] 0:18:18     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:16] 0:18:24 End 1004 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:16] 0:18:24     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:18] 0:18:28 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:18] 0:18:28     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:21] 0:18:34 End 1004 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:21] 0:18:34     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:23] 0:18:38 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:23] 0:18:38     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:26] 0:18:44 End 1004 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:26] 0:18:44     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:28] 0:18:48 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:28] 0:18:48     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:30] 0:18:52 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:30] 0:18:52     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:31] 0:18:54 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:31] 0:18:54     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:33] 0:18:58 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:33] 0:18:58     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:35] 0:19:02 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:35] 0:19:02     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:37] 0:19:06 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:37] 0:19:06     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:38] 0:19:08 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:38] 0:19:08     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:40] 0:19:12 End 1004 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:40] 0:19:12     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:42] 0:19:16 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:42] 0:19:16     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:44] 0:19:20 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:44] 0:19:20     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:45] 0:19:22 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:45] 0:19:22     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:47] 0:19:26 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:47] 0:19:26     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:49] 0:19:30 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:49] 0:19:30     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:51] 0:19:34 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:51] 0:19:34     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:52] 0:19:36 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:52] 0:19:36     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:54] 0:19:40 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:54] 0:19:40     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:56] 0:19:44 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:56] 0:19:44     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:26:58] 0:19:48 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:26:58] 0:19:48     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:26:59] 0:19:50 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:26:59] 0:19:50     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:01] 0:19:54 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:27:01] 0:19:54     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:03] 0:19:58 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:03] 0:19:58     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:05] 0:20:02 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:27:05] 0:20:02     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:06] 0:20:04 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:06] 0:20:04     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:08] 0:20:08 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:27:08] 0:20:08     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:10] 0:20:12 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:10] 0:20:12     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:12] 0:20:16 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:27:12] 0:20:16     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:13] 0:20:18 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:13] 0:20:18     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:15] 0:20:22 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:27:15] 0:20:22     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:17] 0:20:26 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:17] 0:20:26     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:19] 0:20:30 End 1000 2 -0 hp 20 food 19 | go to 250 0 (look for a city with a ship)
+[23:27:19] 0:20:30     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:20] 0:20:32 End 998 3 -0 hp 20 food 19 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:20] 0:20:32     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:22] 0:20:36 End 1004 2 -0 hp 20 food 19 | go to 250 0 (look for a city with a ship)
+[23:27:22] 0:20:36     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:24] 0:20:40 End 995 2 -0 hp 20 food 19 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:24] 0:20:40     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:27] 0:20:46 End 1005 3 -0 hp 20 food 18 | go to 250 0 (look for a city with a ship)
+[23:27:27] 0:20:46     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:29] 0:20:50 End 995 3 -0 hp 20 food 18 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:29] 0:20:50     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:31] 0:20:54 End 1000 2 -0 hp 20 food 18 | go to 250 0 (look for a city with a ship)
+[23:27:31] 0:20:54     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:32] 0:20:56 End 998 2 -0 hp 20 food 18 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:32] 0:20:56     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:34] 0:21:00 End 1003 3 -0 hp 20 food 18 | go to 250 0 (look for a city with a ship)
+[23:27:34] 0:21:00     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:36] 0:21:04 End 995 2 -0 hp 20 food 18 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:36] 0:21:04     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:39] 0:21:10 End 1005 3 -0 hp 20 food 17 | go to 250 0 (look for a city with a ship)
+[23:27:39] 0:21:10     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:41] 0:21:14 End 995 3 -0 hp 20 food 17 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:41] 0:21:14     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:43] 0:21:18 End 1000 3 -0 hp 20 food 17 | go to 250 0 (look for a city with a ship)
+[23:27:43] 0:21:18     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:44] 0:21:20 End 998 3 -0 hp 20 food 17 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:44] 0:21:20     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:46] 0:21:24 End 1004 3 -0 hp 20 food 17 | go to 250 0 (look for a city with a ship)
+[23:27:46] 0:21:24     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:48] 0:21:28 End 995 2 -0 hp 20 food 16 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:48] 0:21:28     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:50] 0:21:32 End 1000 2 -0 hp 20 food 16 | go to 250 0 (look for a city with a ship)
+[23:27:50] 0:21:32     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:51] 0:21:34 End 998 2 -0 hp 20 food 16 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:51] 0:21:34     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:53] 0:21:38 End 1003 2 -0 hp 20 food 16 | go to 250 0 (look for a city with a ship)
+[23:27:53] 0:21:38     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:55] 0:21:42 End 995 3 -0 hp 20 food 16 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:55] 0:21:42     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:27:57] 0:21:46 End 1000 2 -0 hp 20 food 15 | go to 250 0 (look for a city with a ship)
+[23:27:57] 0:21:46     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:27:58] 0:21:48 End 998 3 -0 hp 20 food 15 | bridge to 1100 3 (over nothing to the outer islands)
+[23:27:58] 0:21:48     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:00] 0:21:52 End 1003 2 -0 hp 20 food 15 | go to 250 0 (look for a city with a ship)
+[23:28:00] 0:21:52     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:02] 0:21:56 End 995 2 -0 hp 20 food 15 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:02] 0:21:56     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:05] 0:22:02 End 1004 3 -0 hp 20 food 14 | eat cooked meat (hungry)
+[23:28:05] 0:22:02     {"do":"eat","what":"cooked_beef"}
+[23:28:06] 0:22:04 End 1005 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:06] 0:22:04     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:08] 0:22:08 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:08] 0:22:08     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:10] 0:22:12 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:10] 0:22:12     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:11] 0:22:14 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:11] 0:22:14     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:13] 0:22:18 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:13] 0:22:18     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:15] 0:22:22 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:15] 0:22:22     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:18] 0:22:28 End 1004 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:18] 0:22:28     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:20] 0:22:32 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:20] 0:22:32     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:22] 0:22:36 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:22] 0:22:36     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:23] 0:22:38 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:23] 0:22:38     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:25] 0:22:42 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:25] 0:22:42     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:27] 0:22:46 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:27] 0:22:46     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:29] 0:22:50 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:29] 0:22:50     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:30] 0:22:52 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:30] 0:22:52     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:32] 0:22:56 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:32] 0:22:56     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:34] 0:23:00 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:34] 0:23:00     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:36] 0:23:04 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:36] 0:23:04     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:37] 0:23:06 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:37] 0:23:06     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:39] 0:23:10 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:39] 0:23:10     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:41] 0:23:14 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:41] 0:23:14     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:43] 0:23:18 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:43] 0:23:18     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:44] 0:23:20 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:44] 0:23:20     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:46] 0:23:24 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:46] 0:23:24     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:48] 0:23:28 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:48] 0:23:28     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:50] 0:23:32 End 1000 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:50] 0:23:32     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:51] 0:23:34 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:51] 0:23:34     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:53] 0:23:38 End 1003 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:53] 0:23:38     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:55] 0:23:42 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:55] 0:23:42     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:28:57] 0:23:46 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:28:57] 0:23:46     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:28:58] 0:23:48 End 998 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:28:58] 0:23:48     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:29:00] 0:23:52 End 1003 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:29:00] 0:23:52     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:29:02] 0:23:56 End 995 3 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:29:02] 0:23:56     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:29:04] 0:24:00 End 1000 3 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:29:04] 0:24:00     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:29:05] 0:24:02 End 998 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:29:05] 0:24:02     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
+[23:29:07] 0:24:06 End 1004 2 -0 hp 20 food 20 | go to 250 0 (look for a city with a ship)
+[23:29:07] 0:24:06     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:29:09] 0:24:10 End 995 2 -0 hp 20 food 20 | bridge to 1100 3 (over nothing to the outer islands)
+[23:29:09] 0:24:10     {"do":"go","to":[1100,64,3],"near":2,"high":4096}
