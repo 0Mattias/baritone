@@ -840,6 +840,10 @@ public final class SwarmBot {
             this.landingSearch = null;
             this.down = 0;
             move.jump = true;
+            if (this.working()) {
+                this.order = null; // whoever goes on foot from here can swim as well
+                this.landingHeading = null;
+            }
             return;
         }
         if (body.onGround() || !body.gliding()) {
@@ -919,6 +923,11 @@ public final class SwarmBot {
         this.landingPlace = null;
         this.landingSearch = null;
         final boolean ground = body.onGround();
+        if (ground && flat(body.motion()) < STANDING && !this.working() && body.hurts(body.position())) {
+            // magma for instance, with nothing better in reach. it does nothing to whoever sneaks
+            move.sneak = true;
+            return;
+        }
         if (ground && flat(body.motion()) < STANDING || ++this.down > STAND_TICKS) {
             this.order = null;
             this.landingHeading = null;

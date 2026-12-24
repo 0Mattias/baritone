@@ -563,8 +563,11 @@ public class SwarmBotTest {
             for (int t = 0; t < 1000 && bot.busy(); t++) {
                 sky.move(bot.tick(sky, t));
             }
-            assertTrue("at " + sky.pos, sky.landed && !bot.busy());
+            assertTrue("at " + sky.pos, sky.landed);
             assertEquals("at " + sky.pos, size > 60, sky.hurts(sky.pos));
+            // magma does nothing to whoever sneaks, so there it doesn't let go
+            assertEquals(size > 60, bot.busy());
+            assertEquals(size > 60, bot.tick(sky, 1000).sneak);
         }
     }
 
