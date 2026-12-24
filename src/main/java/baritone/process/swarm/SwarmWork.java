@@ -420,7 +420,7 @@ public final class SwarmWork {
         final String problem = this.task.problem != null ? this.task.problem : this.ground.begin(this.task);
         if (problem != null) {
             this.phase = Phase.OVER;
-            this.how = stuck(this.task.problem != null ? NO_WAY : PLAN);
+            this.how = stuck(this.task.problem != null || this.task.kind != SwarmTask.Kind.BUILD ? NO_WAY : PLAN);
             return problem;
         }
         this.phase = Phase.WORKING;

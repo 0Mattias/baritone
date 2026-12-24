@@ -63,6 +63,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
+    // stops when there are none in the loaded chunks, whatever exploreForBlocks says
+    private boolean onlyKnown;
+    private volatile int emptyScans;
     private int desiredQuantity;
     private int tickCount;
 
@@ -209,6 +212,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
         // we don't know any ore locations at the moment
+        if (!legit && onlyKnown) {
+            // what is in this chunk may have come only now, and what was dug up may still be falling
+            return emptyScans < 3 ? new PathingCommand(null, PathingCommandType.REQUEST_PAUSE) : null;
+        }
         if (!legit && !Baritone.settings().exploreForBlocks.value) {
             return null;
         }
@@ -253,6 +260,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         List<BlockPos> dropped = droppedItemsScan();
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped);
         locs.addAll(dropped);
+        emptyScans = locs.isEmpty() ? emptyScans + 1 : 0;
         if (locs.isEmpty() && !Baritone.settings().exploreForBlocks.value) {
             logDirect("No locations for " + filter + " known, cancelling");
             if (Baritone.settings().notificationOnMineFail.value) {
@@ -670,10 +678,20 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.branchPoint = null;
         this.branchPointRunaway = null;
         this.failedWithoutOres = false;
+        this.onlyKnown = false;
+        this.emptyScans = 0;
         this.anticipatedDrops = new HashMap<>();
         if (filter != null) {
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }
+    }
+
+    /**
+     * The same, but it never goes looking for some where none is loaded
+     */
+    void mineKnown(int quantity, BlockOptionalMetaLookup filter) {
+        mine(quantity, filter);
+        this.onlyKnown = true;
     }
 
     private BlockOptionalMetaLookup filterFilter() {

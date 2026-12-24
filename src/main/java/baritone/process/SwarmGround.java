@@ -31,6 +31,7 @@ import baritone.process.swarm.SwarmWork;
 import baritone.utils.schematic.SchematicSystem;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import net.minecraft.client.gui.screens.WinScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -76,6 +77,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final double NEAR_FIELD = 8;
     // digging has got nowhere for so long
     private static final int STILL_TICKS = 100;
+    // questions about blocks that it looks into at a time
+    private static final int MAX_SEARCHES = 8;
     private static final SwarmBox NOWHERE = new SwarmBox(0, Integer.MIN_VALUE, 0, 0, Integer.MIN_VALUE, 0);
     // where it stood on something. nobody goes back for what is older than this many blocks
     private static final int MAX_SCAFFOLDING = 10_000;
@@ -87,6 +90,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private final Map<String, Loaded> files = new HashMap<>();
     private final Deque<Look> looks = new ArrayDeque<>();
     private final Deque<JsonObject> answers = new ArrayDeque<>();
+    private final Deque<CompletableFuture<JsonObject>> searches = new ArrayDeque<>();
     private volatile SwarmLimits limits;
     private boolean working;
     private boolean aside;
@@ -242,7 +246,8 @@ final class SwarmGround implements SwarmWork.Ground {
 
     @Override
     public boolean isDead() {
-        return ctx.player().getHealth() <= 0;
+        // the credits after the End come before its body does anything again, and wait for the same word
+        return ctx.player().getHealth() <= 0 || ctx.minecraft().screen instanceof WinScreen;
     }
 
     /**
@@ -282,7 +287,14 @@ final class SwarmGround implements SwarmWork.Ground {
                 return no;
             }
         }
-        final BlockOptionalMetaLookup blocks = task.kind == SwarmTask.Kind.MINE ? SwarmSenses.blocks(task.names) : null;
+        BlockOptionalMetaLookup blocks = null;
+        if (task.kind == SwarmTask.Kind.MINE) {
+            try {
+                blocks = SwarmSenses.blocks(task.names);
+            } catch (RuntimeException e) { // a state that no such block has
+                return "can't read the names of those blocks";
+            }
+        }
         if (task.kind == SwarmTask.Kind.MINE && blocks == null) {
             return "knows none of those blocks";
         }
@@ -300,7 +312,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.mining = true;
             this.still = 0;
             this.lastFeet = null;
-            this.miner().mine(task.what == null ? task.count : 0, blocks);
+            this.miner().mineKnown(task.what == null ? task.count : 0, blocks);
         } else if (task.kind == SwarmTask.Kind.RESPAWN) {
             this.respawned = false;
         } else {
@@ -432,6 +444,9 @@ final class SwarmGround implements SwarmWork.Ground {
         if (!progress.done && !this.respawned) {
             this.respawned = true;
             ctx.player().respawn();
+            if (ctx.minecraft().screen instanceof WinScreen) {
+                ctx.minecraft().setScreen(null);
+            }
         }
         return progress;
     }
@@ -651,7 +666,8 @@ final class SwarmGround implements SwarmWork.Ground {
      */
     boolean tidy() {
         final boolean shut = baritone.getSwarmChestProcess().isShut();
-        return baritone.getSwarmFishProcess().isLineIn() && shut & baritone.getSwarmBenchProcess().isTidy();
+        final boolean up = baritone.getSwarmUseProcess().isTidy();
+        return baritone.getSwarmFishProcess().isLineIn() && shut & up & baritone.getSwarmBenchProcess().isTidy();
     }
 
     /**
@@ -781,7 +797,23 @@ final class SwarmGround implements SwarmWork.Ground {
             return null;
         }
         if ("near".equals(what.get("at").getAsString())) {
-            this.answers.add(answer(id, SwarmSenses.near(ctx, what)));
+            final JsonObject seen = SwarmSenses.near(ctx, what);
+            if (!what.has("blocks")) {
+                this.answers.add(answer(id, seen));
+                return null;
+            }
+            if (this.searches.size() >= MAX_SEARCHES) {
+                return "is still looking";
+            }
+            // that goes through every chunk, and takes longer than a tick has
+            this.searches.add(CompletableFuture.supplyAsync(() -> {
+                try {
+                    seen.add("blocks", SwarmSenses.search(ctx, what));
+                    return answer(id, seen);
+                } catch (RuntimeException e) { // it has left that world, or can't read that
+                    return SwarmWork.nothing(id, "couldn't look for those blocks");
+                }
+            }, Baritone.getExecutor()));
             return null;
         }
         if ("crops".equals(what.get("at").getAsString())) {
@@ -834,6 +866,9 @@ final class SwarmGround implements SwarmWork.Ground {
      * Goes on with what was asked. One that can't be seen from here isn't answered
      */
     private void look() {
+        while (!this.searches.isEmpty() && this.searches.peek().isDone()) {
+            this.answers.add(this.searches.poll().join());
+        }
         int blocks = COUNT_PER_TICK;
         while (blocks > 0 && !this.looks.isEmpty()) {
             final Look look = this.looks.peek();

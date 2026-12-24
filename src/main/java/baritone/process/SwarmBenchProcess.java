@@ -202,11 +202,14 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
             return STAY;
         }
         final BlockPos at = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
+        if (ctx.playerFeet().distSqr(at) < 256 && ctx.world().getBlockState(at).isAir()) {
+            return this.end(State.NO_WAY); // it isn't there any more
+        }
         final Optional<Rotation> look = isSafeToCancel && ctx.player().onGround() && ctx.playerFeet().distSqr(at) < 36 ? RotationUtils.reachable(ctx, at) : Optional.empty();
         if (!look.isPresent()) {
             return walk(new GoalGetToBlock(at));
         }
-        if (this.opens >= MAX_OPENS || ctx.world().getBlockState(at).isAir()) {
+        if (this.opens >= MAX_OPENS) {
             return this.end(State.NO_WAY);
         }
         baritone.getLookBehavior().updateTarget(look.get(), true);
@@ -309,7 +312,9 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         }
         final SwarmClicks clicks = new SwarmClicks(menu);
         final SwarmClicks.Result next = clicks.toward(wants);
-        if (next != SwarmClicks.Result.THERE) {
+        // two kinds of planks don't go into one field, so there may be enough for all of it and not lie right. then one at a time
+        final boolean some = next == SwarmClicks.Result.OUT && made.test(result) && menu.getCarried().isEmpty();
+        if (next != SwarmClicks.Result.THERE && !some) {
             this.waited = 0;
             final State over = this.click(menu, clicks, next);
             return over == null ? null : this.clean(menu, over);

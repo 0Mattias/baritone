@@ -50,6 +50,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * What a bot of a swarm knows about itself and about what is around it. It only says so when the planner asks.
@@ -65,6 +66,8 @@ final class SwarmSenses {
     // whoever wants to know where to go doesn't have to know how many of them there are beyond that
     private static final int MAX_COUNTED = 64;
     private static final int CHUNKS = 32;
+    // the blocks of one section, which are looked at from the height of the player on
+    private static final int SECTION = 16 * 16 * 16;
     private static final EquipmentSlot[] WORN = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND, EquipmentSlot.MAINHAND};
 
     private SwarmSenses() {}
@@ -163,8 +166,7 @@ final class SwarmSenses {
     }
 
     /**
-     * @param what how far to look for what moves and lies about, and which blocks to look for in everything that's loaded,
-     *             each place or one for each chunk
+     * @param what how far to look for what moves and lies about
      */
     static JsonObject near(final IPlayerContext ctx, final JsonObject what) {
         final double far = what.has("far") ? Math.min(MAX_FAR, what.get("far").getAsDouble()) : MAX_FAR;
@@ -191,6 +193,9 @@ final class SwarmSenses {
                 one.addProperty("what", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath());
                 one.addProperty("hp", ((LivingEntity) entity).getHealth());
                 one.addProperty("angry", entity instanceof EnderMan ? ((EnderMan) entity).isCreepy() : entity instanceof Mob && ((Mob) entity).isAggressive());
+                if (SwarmHitProcess.isSomebodys(entity)) {
+                    one.addProperty("owned", true);
+                }
                 final ItemStack held = ((LivingEntity) entity).getMainHandItem();
                 if (!held.isEmpty()) {
                     one.addProperty("holds", SwarmPlan.name(held.getItem()));
@@ -203,26 +208,56 @@ final class SwarmSenses {
         seen.add("alive", alive);
         seen.add("lies", lies);
         seen.add("frames", frames);
-        if (what.has("blocks")) {
-            final boolean chunks = what.has("chunks") && what.get("chunks").getAsBoolean();
-            final int most = Math.max(1, Math.min(chunks ? MAX_CHUNKS : MAX_PLACES, what.has("most") ? what.get("most").getAsInt() : 16));
-            final JsonObject places = new JsonObject();
-            for (final JsonElement name : what.getAsJsonArray("blocks")) {
-                if (places.size() < MAX_NAMES) {
-                    places.add(name.getAsString(), chunks ? chunks(ctx, name.getAsString(), most) : places(ctx, name.getAsString(), most));
-                }
-            }
-            seen.add("blocks", places);
-        }
         return seen;
+    }
+
+    /**
+     * Where the blocks are that it was asked for. Reads the chunks and nothing else, so that it needn't be on the game's thread
+     */
+    static JsonObject search(final IPlayerContext ctx, final JsonObject what) {
+        final boolean chunks = what.has("chunks") && what.get("chunks").getAsBoolean();
+        final int most = Math.max(1, Math.min(chunks ? MAX_CHUNKS : MAX_PLACES, what.has("most") ? what.get("most").getAsInt() : 16));
+        final JsonObject places = new JsonObject();
+        for (final JsonElement name : what.getAsJsonArray("blocks")) {
+            if (places.size() < MAX_NAMES) {
+                places.add(name.getAsString(), chunks ? chunks(ctx, name.getAsString(), most) : places(ctx, name.getAsString(), most));
+            }
+        }
+        return places;
     }
 
     private static JsonArray places(final IPlayerContext ctx, final String name, final int most) {
         final JsonArray places = new JsonArray();
+        final BlockOptionalMetaLookup blocks = blocks(List.of(name));
+        if (blocks == null) {
+            return places;
+        }
         final BlockPos feet = ctx.playerFeet();
-        // it looks through one ring of chunks after the other, so a few more than asked for have the nearest among them
-        find(ctx, name, most * 4).stream().sorted(Comparator.comparingDouble(feet::distSqr)).limit(most).forEach(pos -> places.add(place(pos)));
+        final List<BlockPos> found = new ArrayList<>();
+        int enough = Integer.MAX_VALUE;
+        for (final ChunkPos chunk : loaded(ctx)) {
+            final int ring = chunk.getChessboardDistance(new ChunkPos(feet));
+            if (ring > enough) {
+                break;
+            }
+            found.addAll(BaritoneAPI.getProvider().getWorldScanner().scanChunk(ctx, blocks, chunk, SECTION, -1));
+            if (found.size() >= most && enough == Integer.MAX_VALUE) {
+                enough = ring + 1; // one behind a corner of the next one can be nearer than those
+            }
+        }
+        found.stream().sorted(Comparator.comparingDouble(feet::distSqr)).limit(most).forEach(pos -> places.add(place(pos)));
         return places;
+    }
+
+    /**
+     * From the nearest on
+     */
+    private static List<ChunkPos> loaded(final IPlayerContext ctx) {
+        final ChunkPos here = new ChunkPos(ctx.playerFeet());
+        return ChunkPos.rangeClosed(here, CHUNKS)
+                .filter(chunk -> ctx.world().getChunkSource().hasChunk(chunk.x, chunk.z))
+                .sorted(Comparator.comparingInt(here::getChessboardDistance))
+                .collect(Collectors.toList());
     }
 
     /**
@@ -236,10 +271,7 @@ final class SwarmSenses {
             return places;
         }
         final BlockPos feet = ctx.playerFeet();
-        final ChunkPos here = new ChunkPos(feet);
-        ChunkPos.rangeClosed(here, CHUNKS)
-                .filter(chunk -> ctx.world().getChunkSource().hasChunk(chunk.x, chunk.z))
-                .sorted(Comparator.comparingInt(here::distanceSquared))
+        loaded(ctx).stream()
                 .map(chunk -> BaritoneAPI.getProvider().getWorldScanner().scanChunk(ctx, blocks, chunk, MAX_COUNTED, -1))
                 .filter(found -> !found.isEmpty())
                 .limit(most)
@@ -249,11 +281,6 @@ final class SwarmSenses {
                     places.add(place);
                 });
         return places;
-    }
-
-    private static List<BlockPos> find(final IPlayerContext ctx, final String name, final int most) {
-        final BlockOptionalMetaLookup blocks = blocks(List.of(name));
-        return blocks == null ? List.of() : BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(ctx, blocks, most, -1, CHUNKS);
     }
 
     private static JsonArray place(final BlockPos pos) {

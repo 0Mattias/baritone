@@ -54,6 +54,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
@@ -136,6 +137,11 @@ final class TestYard implements AutoCloseable {
         public ItemEntity drop(ItemStack stack, boolean byHand) {
             thrown.add(stack.copy());
             return null;
+        }
+
+        @Override
+        public Abilities getAbilities() {
+            return new Abilities();
         }
 
         @Override
@@ -290,6 +296,7 @@ final class TestYard implements AutoCloseable {
     private static final class Cow extends net.minecraft.world.entity.animal.Cow {
 
         private float health;
+        private boolean named;
 
         private Cow() {
             super(null, null);
@@ -303,6 +310,11 @@ final class TestYard implements AutoCloseable {
         @Override
         public boolean isDeadOrDying() {
             return health <= 0;
+        }
+
+        @Override
+        public boolean hasCustomName() {
+            return named;
         }
 
         @Override
@@ -621,13 +633,18 @@ final class TestYard implements AutoCloseable {
     /**
      * Something that lies there
      */
-    void drop(ItemStack stack, double x, double y, double z) {
+    void name(int cow) {
+        drops.stream().filter(e -> e.getId() == cow).forEach(e -> ((Cow) e).named = true);
+    }
+
+    int drop(ItemStack stack, double x, double y, double z) {
         Drop drop = TestBaritone.allocate(Drop.class);
         drop.stack = stack;
         TestBaritone.set(Entity.class, drop, "id", 1000 + drops.size());
         TestBaritone.set(Entity.class, drop, "position", new Vec3(x, y, z));
         TestBaritone.set(Entity.class, drop, "blockPosition", BlockPos.containing(x, y, z));
         drops.add(drop);
+        return drop.getId();
     }
 
     void open(AbstractContainerMenu window) {

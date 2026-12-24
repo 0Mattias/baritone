@@ -20,6 +20,7 @@ package baritone.process;
 import baritone.Baritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
@@ -53,7 +54,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -75,11 +78,17 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final int EYE_TICKS = 40;
     // waiting in a portal of the Nether takes 80
     private static final int STEP_TICKS = 200;
+    private static final int FAR = 16;
     private static final int LIE_TICKS = 40;
+    // the server wakes everybody up at once, and says what time it is once a second
+    private static final int WAKE_TICKS = 30;
     private static final double REACH = 4;
+    // where there was a wall in between
+    private static final double CLOSE = 2.6;
     private static final double OFF_CENTER = 0.18;
     private static final double EYES = 1.62;
-    private static final long NIGHT = 12_000;
+    // from here on one can go to bed, without a thunderstorm
+    private static final long NIGHT = 12_542;
     private static final long DAY = 24_000;
 
     private int aimed;
@@ -91,6 +100,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private boolean clicked;
     private boolean lay;
     private boolean heard;
+    private boolean closer;
+    private int mayLie;
+    private final Set<BlockPos> hopeless = new HashSet<>();
     private boolean holdsKey;
     private ItemStack handBefore = ItemStack.EMPTY;
     private List<BlockState> blocksBefore = new ArrayList<>();
@@ -113,6 +125,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         this.clicked = false;
         this.lay = false;
         this.heard = false;
+        this.closer = false;
+        this.hopeless.clear();
         this.eye = null;
         this.eyeFrom = null;
         this.news = null;
@@ -127,12 +141,36 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (ctx.player().isUsingItem() && this.task.kind == SwarmTask.Kind.EAT) {
             ctx.minecraft().gameMode.releaseUsingItem(ctx.player());
         }
-        if (this.lay && ctx.player().isSleeping()) {
-            ctx.player().connection.send(new ServerboundPlayerCommandPacket(ctx.player(), ServerboundPlayerCommandPacket.Action.STOP_SLEEPING));
+        if (this.task.kind == SwarmTask.Kind.SLEEP && (this.lay || this.clicked)) {
+            this.mayLie = LIE_TICKS; // also when it lies down only now
+            this.isTidy();
         }
         if (this.clicked && ctx.player().containerMenu != ctx.player().inventoryMenu) {
             ctx.player().closeContainer(); // that was no thing to use, but a chest for instance
         }
+    }
+
+    /**
+     * Out of the bed, when it was called off
+     */
+    @Override
+    boolean isTidy() {
+        if (this.mayLie <= 0 || ctx.player() == null) {
+            return true;
+        }
+        this.mayLie--;
+        if (ctx.player().isSleeping()) {
+            ctx.player().connection.send(new ServerboundPlayerCommandPacket(ctx.player(), ServerboundPlayerCommandPacket.Action.STOP_SLEEPING));
+            this.mayLie = Math.min(this.mayLie, 1);
+            return false;
+        }
+        return this.mayLie == 0;
+    }
+
+    @Override
+    void left() {
+        super.left();
+        this.mayLie = 0;
     }
 
     /**
@@ -169,13 +207,21 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                     return STAY;
                 }
                 if (this.lay) {
-                    final long time = Math.floorMod(ctx.world().getDayTime(), DAY);
-                    return this.end(time < NIGHT ? State.DONE : State.NOTHING); // or something woke it up
+                    if (this.isDay() || ++this.since > WAKE_TICKS) {
+                        this.lay = false;
+                        this.clicked = false;
+                        return this.end(this.isDay() ? State.DONE : State.NOTHING); // or something woke it up
+                    }
+                    return STAY;
                 }
                 return this.use(isSafeToCancel);
             default:
                 return this.use(isSafeToCancel);
         }
+    }
+
+    private boolean isDay() {
+        return Math.floorMod(ctx.world().getDayTime(), DAY) < NIGHT;
     }
 
     // eating
@@ -311,7 +357,10 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         }
         if (this.clicked) {
             if (this.task.kind == SwarmTask.Kind.SLEEP) {
-                this.clicked = false;
+                if (this.heard || this.isDay() && !ctx.world().isThundering()) {
+                    this.clicked = false;
+                    return this.end(State.DONE); // the server says so only when that is news
+                }
             } else if (this.heard || this.hasChanged(on)) {
                 return this.end(State.DONE);
             }
@@ -324,6 +373,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (near && ctx.world().getBlockState(on).isAir()) {
             return this.end(State.NO_WAY); // nothing there to click on
         }
+        if (this.task.kind == SwarmTask.Kind.SLEEP && !ctx.world().dimensionType().bedWorks()) {
+            return this.end(State.NO_WAY); // it would blow up
+        }
         if (this.task.kind == SwarmTask.Kind.SLEEP && near && !(ctx.world().getBlockState(on).getBlock() instanceof BedBlock)) {
             return this.end(State.NO_WAY);
         }
@@ -333,17 +385,27 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         final InteractionHand inHand = this.handWith(what);
         final boolean isBucket = this.task.what != null && inHand != null && ctx.player().getItemInHand(inHand).getItem() instanceof BucketItem;
         final boolean isBlock = this.task.what != null && inHand != null && ctx.player().getItemInHand(inHand).getItem() instanceof BlockItem;
-        final Reach goal = new Reach(on, side, isBlock && side != null ? on.relative(side) : null);
+        // a bed takes nobody who is more than three blocks away
+        final double reach = this.closer || this.task.kind == SwarmTask.Kind.SLEEP ? CLOSE : REACH;
+        final Reach goal = new Reach(on, side, isBlock && side != null ? on.relative(side) : null, reach);
         if (!isSafeToCancel || !ctx.player().onGround()) {
             return walk(goal);
         }
-        final BlockHitResult hit = near ? this.see(on, side, isBucket) : null;
+        final boolean there = this.task.kind != SwarmTask.Kind.SLEEP || goal.isInGoal(ctx.playerFeet());
+        final BlockHitResult hit = near && there ? this.see(on, side, isBucket) : null;
         if (hit == null) {
             if (!goal.isInGoal(ctx.playerFeet())) {
                 this.blind = 0;
                 return walk(goal);
             }
-            return ++this.blind > BLIND_TICKS ? this.end(State.NO_WAY) : walk(goal);
+            if (++this.blind > BLIND_TICKS) {
+                if (this.closer) {
+                    return this.end(State.NO_WAY);
+                }
+                this.closer = true; // there's a wall in between, or a corner
+                this.blind = 0;
+            }
+            return walk(goal);
         }
         this.blind = 0;
         final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
@@ -352,6 +414,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             this.take(what); // or a block in its hand would land on top of it. without a free hand it's worth a try
         }
         final InteractionHand hand = this.task.what == null ? InteractionHand.MAIN_HAND : inHand;
+        this.sneak(isBlock);
         if (hand == null || ++this.aimed <= AIM_TICKS) {
             return STAY;
         }
@@ -363,6 +426,15 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         this.waiting = this.task.kind == SwarmTask.Kind.SLEEP ? LIE_TICKS : ANSWER_TICKS;
         this.looking(look, () -> this.rightClick(hand, hit, isBucket));
         return STAY;
+    }
+
+    /**
+     * So that a block is put against a chest, and doesn't open it
+     */
+    private void sneak(final boolean isBlock) {
+        if (isBlock) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+        }
     }
 
     /**
@@ -437,7 +509,12 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private boolean hasChanged(final BlockPos on) {
         final ItemStack now = ctx.player().getMainHandItem();
         final ItemStack off = ctx.player().getOffhandItem();
-        return !this.around(on).equals(this.blocksBefore) || !ItemStack.matches(now, this.handBefore) && !ItemStack.matches(off, this.handBefore);
+        final List<BlockState> around = this.around(on);
+        if (!around.get(0).equals(this.blocksBefore.get(0)) || !ItemStack.matches(now, this.handBefore) && !ItemStack.matches(off, this.handBefore)) {
+            return true;
+        }
+        // water that runs by changes something as well. only who has everything keeps what is in the hand
+        return (this.task.what == null || ctx.player().getAbilities().instabuild) && !around.equals(this.blocksBefore);
     }
 
     /**
@@ -448,11 +525,13 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         private final BlockPos on;
         private final Direction side;
         private final BlockPos free;
+        private final double reach;
 
-        Reach(final BlockPos on, final Direction side, final BlockPos free) {
+        Reach(final BlockPos on, final Direction side, final BlockPos free, final double reach) {
             this.on = on;
             this.side = side;
             this.free = free;
+            this.reach = reach;
         }
 
         @Override
@@ -466,7 +545,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             final double dx = x - this.on.getX();
             final double dy = y + EYES - 0.5 - this.on.getY();
             final double dz = z - this.on.getZ();
-            if (dx * dx + dy * dy + dz * dz > REACH * REACH) {
+            if (dx * dx + dy * dy + dz * dz > this.reach * this.reach) {
                 return false;
             }
             return this.side == null || dx * this.side.getStepX() + dy * this.side.getStepY() + dz * this.side.getStepZ() > 0.6;
@@ -479,7 +558,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
         @Override
         public boolean equals(final Object o) {
-            return o instanceof Reach && ((Reach) o).on.equals(this.on) && ((Reach) o).side == this.side && java.util.Objects.equals(((Reach) o).free, this.free);
+            return o instanceof Reach && ((Reach) o).on.equals(this.on) && ((Reach) o).side == this.side && ((Reach) o).reach == this.reach && java.util.Objects.equals(((Reach) o).free, this.free);
         }
 
         @Override
@@ -540,32 +619,39 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             return STAY;
         }
         for (final BlockPos opening : openings) {
+            if (this.hopeless.contains(opening)) {
+                continue;
+            }
             for (final Direction side : Direction.values()) {
                 final BlockPos on = opening.relative(side);
                 final BlockState state = ctx.world().getBlockState(on);
-                if (state.getShape(ctx.world(), on).isEmpty() || state.canBeReplaced() || state.getMenuProvider(ctx.world(), on) != null) {
-                    continue; // or it would open that
+                if (state.getShape(ctx.world(), on).isEmpty() || state.canBeReplaced() || state.getBlock() instanceof BedBlock) {
+                    continue;
                 }
                 final BlockHitResult hit = this.see(on, side.getOpposite(), false);
                 if (hit == null) {
                     continue;
                 }
-                if (this.tries >= MAX_TRIES) {
-                    return this.end(State.NOTHING);
+                if (this.tries >= MAX_TRIES) { // somebody stands there. the others get closed first
+                    this.hopeless.add(opening);
+                    this.tries = 0;
+                    return STAY;
                 }
                 final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
                 baritone.getLookBehavior().updateTarget(look, true);
+                this.sneak(true);
                 if (++this.aimed <= AIM_TICKS) {
                     return STAY;
                 }
                 this.aimed = 0;
                 this.tries++;
+                this.clicked = true;
                 this.waiting = ANSWER_TICKS / 2;
                 this.looking(look, () -> this.rightClick(hand, hit, false));
                 return STAY;
             }
         }
-        return this.end(State.NO_WAY); // nothing to put a block against
+        return this.end(this.hopeless.isEmpty() ? State.NO_WAY : State.NOTHING); // nothing to put a block against, or somebody in it
     }
 
     // into a portal
@@ -578,45 +664,85 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
      * Baritone keeps out of the portal to the End, and rightly so. So it goes to the edge, and from there on by hand
      */
     private PathingCommand step(final boolean isSafeToCancel) {
-        final BlockPos to = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
-        final Vec3 feet = ctx.playerFeetAsVec();
-        final double x = to.getX() + 0.5 - feet.x;
-        final double z = to.getZ() + 0.5 - feet.z;
-        final double away = Math.hypot(x, z);
-        if (away < 16 && !isPortal(ctx.world().getBlockState(to).getBlock())) {
+        BlockPos to = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
+        if (ctx.playerFeet().distSqr(to) > FAR * FAR || !ctx.world().getChunkSource().hasChunk(to.getX() >> 4, to.getZ() >> 4)) {
+            return walk(new GoalNear(to, FAR - 4)); // from there it can see how the portal stands
+        }
+        if (!isPortal(ctx.world().getBlockState(to).getBlock())) {
             return this.end(State.NO_WAY); // into nothing else, whoever asks
         }
-        final Edge goal = new Edge(to);
-        if (!this.clicked) {
-            if (!goal.isInGoal(ctx.playerFeet()) || !isSafeToCancel) {
-                return walk(goal);
-            }
-            this.clicked = true;
+        while (isPortal(ctx.world().getBlockState(to.below()).getBlock())) {
+            to = to.below();
         }
-        if (++this.since > STEP_TICKS || away > 3) {
+        final Edge goal = Edge.of(ctx.world(), to);
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        if (goal.isInGoal(feet)) {
+            this.clicked = isSafeToCancel;
+        } else if (!isPortal(ctx.world().getBlockState(feet).getBlock()) && ctx.world().getBlockState(feet).getBlock() != Blocks.END_PORTAL_FRAME) {
+            this.clicked = false; // something has pushed it away
+        }
+        if (!this.clicked) {
+            return walk(goal);
+        }
+        if (++this.since > STEP_TICKS) {
             return this.end(State.NO_WAY);
         }
-        if (away > 0.2) {
-            baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(Vec3.ZERO, new Vec3(x, 0, z), ctx.playerRotations()), false);
+        final Vec3 me = ctx.playerFeetAsVec();
+        final BlockPos in = goal.nearest(me);
+        final Vec3 way = new Vec3(in.getX() + 0.5 - me.x, 0, in.getZ() + 0.5 - me.z);
+        if (way.length() > 0.2) {
+            baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(Vec3.ZERO, way, ctx.playerRotations()), false);
             baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
         }
         return STAY; // in another dimension this is forgotten
     }
 
     /**
-     * Right beside a block, or one higher
+     * Right beside a portal, or one higher. Around the one to the End are frames, which nobody can stand on for long: there it's
+     * right behind one
      */
     static final class Edge implements Goal {
 
         private final BlockPos at;
+        private final Set<BlockPos> portal;
+        private final Set<BlockPos> places;
 
-        Edge(final BlockPos at) {
+        private Edge(final BlockPos at, final Set<BlockPos> portal, final Set<BlockPos> places) {
             this.at = at;
+            this.portal = portal;
+            this.places = places;
+        }
+
+        static Edge of(final Level world, final BlockPos at) {
+            final Set<BlockPos> portal = new HashSet<>();
+            final Set<BlockPos> places = new HashSet<>();
+            for (final BlockPos pos : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 0, 2))) {
+                if (world.getBlockState(pos).getBlock() == world.getBlockState(at).getBlock()) {
+                    portal.add(pos.immutable());
+                }
+            }
+            for (final BlockPos in : portal) {
+                for (final Direction side : Direction.Plane.HORIZONTAL) {
+                    final BlockPos beside = in.relative(side);
+                    if (world.getBlockState(beside).getBlock() == Blocks.END_PORTAL_FRAME) {
+                        places.add(beside.relative(side).above());
+                    } else if (!isPortal(world.getBlockState(beside).getBlock())) {
+                        places.add(beside);
+                        places.add(beside.above());
+                    }
+                }
+            }
+            places.removeIf(place -> isPortal(world.getBlockState(place).getBlock()));
+            return new Edge(at, portal, places);
+        }
+
+        BlockPos nearest(final Vec3 to) {
+            return this.portal.stream().min(java.util.Comparator.comparingDouble(pos -> pos.distToCenterSqr(to))).orElse(this.at);
         }
 
         @Override
         public boolean isInGoal(final int x, final int y, final int z) {
-            return Math.abs(x - this.at.getX()) + Math.abs(z - this.at.getZ()) == 1 && (y == this.at.getY() || y == this.at.getY() + 1);
+            return this.places.contains(new BlockPos(x, y, z));
         }
 
         @Override
@@ -626,12 +752,12 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
         @Override
         public boolean equals(final Object o) {
-            return o instanceof Edge && ((Edge) o).at.equals(this.at);
+            return o instanceof Edge && ((Edge) o).places.equals(this.places);
         }
 
         @Override
         public int hashCode() {
-            return this.at.hashCode() * 7;
+            return this.places.hashCode() * 7;
         }
 
         @Override

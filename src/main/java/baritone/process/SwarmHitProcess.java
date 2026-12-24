@@ -26,6 +26,8 @@ import baritone.api.utils.RotationUtils;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -71,7 +73,18 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
      */
     String refuses(final int id) {
         final Entity target = ctx.world().getEntity(id);
-        return target instanceof Player ? "doesn't hit players like this" : null;
+        return target instanceof Player ? "doesn't hit players like this" : target == null || mayHit(target) ? null : "doesn't hit that";
+    }
+
+    /**
+     * Not a player, and no animal of somebody's. A server throws out whoever hits a thing that lies on the ground
+     */
+    private static boolean mayHit(final Entity target) {
+        return target instanceof ItemFrame || target instanceof LivingEntity && !(target instanceof Player) && !isSomebodys(target);
+    }
+
+    static boolean isSomebodys(final Entity entity) {
+        return entity.hasCustomName() || entity instanceof TamableAnimal && ((TamableAnimal) entity).isTame() || entity instanceof AbstractHorse && ((AbstractHorse) entity).isTamed();
     }
 
     @Override
@@ -81,7 +94,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
                 || target instanceof ItemFrame && ((ItemFrame) target).getItem().isEmpty()) {
             return this.end(this.last < GONE ? State.DONE : State.NO_WAY);
         }
-        if (target instanceof Player) {
+        if (!mayHit(target)) {
             return this.end(State.NO_WAY);
         }
         this.last = target.distanceTo(ctx.player());
