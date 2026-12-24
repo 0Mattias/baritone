@@ -164,6 +164,35 @@ public final class GameWorld {
         float pitch;
         int sequence;
 
+        /** Somebody who comes back, with nothing answered yet: no teleport taken, and not said to have loaded. */
+        Client(final GameProfile who) {
+            final CommonListenerCookie cookie = CommonListenerCookie.createInitial(who, false);
+            this.p = new ServerPlayer(server, level, cookie.gameProfile(), cookie.clientInformation());
+            this.wire = new Connection(PacketFlow.SERVERBOUND) {
+                @Override
+                public void send(final Packet<?> packet, final PacketSendListener listener, final boolean flush) {
+                    got.add(packet);
+                }
+            };
+            new EmbeddedChannel(this.wire);
+            server.getPlayerList().placeNewPlayer(this.wire, this.p, cookie);
+            this.net = this.p.connection;
+            this.pos = this.p.position();
+            this.yaw = this.p.getYRot();
+            this.pitch = this.p.getXRot();
+            clients.add(this);
+        }
+
+        void loaded() {
+            this.net.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+        }
+
+        /** As when the connection closes. */
+        void leave() {
+            this.net.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("Quitting")));
+            clients.remove(this);
+        }
+
         Client(final String name, final Vec3 at) {
             final CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
             this.p = new ServerPlayer(server, level, cookie.gameProfile(), cookie.clientInformation());

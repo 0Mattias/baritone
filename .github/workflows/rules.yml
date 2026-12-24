@@ -3,7 +3,7 @@ name: Combat rules
 # A scratch branch. Runs the game's own classes to measure how fights work, and prints numbers only.
 on:
   push:
-    branches: [claude/swarm-combat-rules]
+    branches: [claude/swarm-combat-rules-trap]
 
 permissions:
   contents: read
