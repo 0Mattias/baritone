@@ -109,6 +109,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private final RefusedLandingSpots badLandingSpots = new RefusedLandingSpots();
     private LandingSearchState landingSearchState;
+    private LandingTerrain landingTerrain; // only while the search is at it
     private final LandingSearchRest landingSearchRest = new LandingSearchRest();
     // so "searching for safe landing spot" is said once per search, not every tick the search starts over
     private boolean landingSearchAnnounced;
@@ -941,6 +942,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     private boolean isSafeBlock(Block block) {
+        if (block instanceof AirBlock) {
+            return false; // that's what it mostly gets asked about
+        }
         return block == Blocks.NETHERRACK || block == Blocks.GRAVEL || block == Blocks.SOUL_SAND || block == Blocks.SOUL_SOIL || (block == Blocks.NETHER_BRICKS && Baritone.settings().elytraAllowLandOnNetherFortress.value)
                 || block == Blocks.CRIMSON_NYLIUM || block == Blocks.WARPED_NYLIUM || block == Blocks.BASALT || block == Blocks.BLACKSTONE
                 || block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.GRASS_BLOCK || block == Blocks.SAND || block == Blocks.RED_SAND || block == Blocks.TERRACOTTA
@@ -950,8 +954,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 || block == Blocks.OBSIDIAN || block == Blocks.COBBLESTONE;
     }
 
+    private BlockState blockState(BlockPos pos) {
+        return this.landingTerrain != null ? this.landingTerrain.getBlockState(pos) : ctx.world().getBlockState(pos);
+    }
+
     private boolean isSafeBlock(BlockPos pos) {
-        return isSafeBlock(ctx.world().getBlockState(pos).getBlock());
+        return isSafeBlock(blockState(pos).getBlock());
     }
 
     private boolean isAtEdge(BlockPos pos) {
@@ -971,7 +979,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final int maxY = mut.getY() + minHeight;
         for (int y = mut.getY() + 1; y <= maxY; y++) {
             mut.set(mut.getX(), y, mut.getZ());
-            if (!(ctx.world().getBlockState(mut).getBlock() instanceof AirBlock)) {
+            if (!(blockState(mut).getBlock() instanceof AirBlock)) {
                 return false;
             }
         }
@@ -985,7 +993,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             for (int y = -radius; y <= radius; y++) {
                 for (int z = -radius; z <= radius; z++) {
                     mut.set(pos.getX() + x, pos.getY() + y, pos.getZ() + z);
-                    if (!(ctx.world().getBlockState(mut).getBlock() instanceof AirBlock)) {
+                    if (!(blockState(mut).getBlock() instanceof AirBlock)) {
                         return false;
                     }
                 }
@@ -1005,7 +1013,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             for (int x = -1; x <= 1; x++) {
                 for (int z = -1; z <= 1; z++) {
                     mut.set(ground.getX() + x, ground.getY() + y, ground.getZ() + z);
-                    if (MovementHelper.avoidWalkingInto(ctx.world().getBlockState(mut))) {
+                    if (MovementHelper.avoidWalkingInto(blockState(mut))) {
                         return true;
                     }
                 }
@@ -1040,7 +1048,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             for (int x = -radius; x <= radius; x++) {
                 for (int z = -radius; z <= radius; z++) {
                     mut.set(ground.getX() + x, y, ground.getZ() + z);
-                    if (!(ctx.world().getBlockState(mut).getBlock() instanceof AirBlock)) {
+                    if (!(blockState(mut).getBlock() instanceof AirBlock)) {
                         return false;
                     }
                 }
@@ -1056,7 +1064,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return null;
             }
             checkedSpots.add(mut.asLong());
-            Block block = ctx.world().getBlockState(mut).getBlock();
+            Block block = blockState(mut).getBlock();
 
             if (isSafeBlock(block)) {
                 if (!isAtEdge(mut)) {
@@ -1106,10 +1114,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final BetterBlockPos origin;
         private final boolean useHeightmap;
         private final boolean nearPlayer;
-        private final Queue<BetterBlockPos> queue;
-        private final Set<BetterBlockPos> visited = new HashSet<>();
+        private final LandingQueue queue;
+        private final LongOpenHashSet visited = new LongOpenHashSet();
         private final LongOpenHashSet checkedPositions = new LongOpenHashSet();
         private final Long2BooleanOpenHashMap flyable = new Long2BooleanOpenHashMap();
+        private final BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
         // the elytra pathfinder only flies through cubes this wide that are all air
         private final int cubeShift = Baritone.settings().elytraAllowTightSpaces.value ? 1 : 2;
         private boolean exhausted;
@@ -1126,7 +1135,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
             final BetterBlockPos target = isChunkLoaded(dest) ? dest : origin;
             this.aroundOrigin = target.equals(origin);
-            this.queue = new PriorityQueue<>(Comparator.<BetterBlockPos>comparingInt(pos -> (pos.x - target.x) * (pos.x - target.x) + (pos.z - target.z) * (pos.z - target.z)).thenComparingInt(pos -> -pos.y));
+            this.queue = new LandingQueue(target.x, target.z);
             // the goal itself is often inside the ground (#goal x z in the nether), and the underground search only
             // spreads out from air. so also start from the path and from where we are, which are air we can fly in,
             // or the search ran out at once and started over every tick without ever finding anything. underground,
@@ -1135,9 +1144,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     ? new BetterBlockPos[]{target, pathEnd, nearestPathNode, origin}
                     : new BetterBlockPos[]{pathEnd, nearestPathNode, origin};
             for (BetterBlockPos start : starts) {
-                if (this.visited.add(start)) {
-                    this.queue.add(start);
-                }
+                this.visit(start.x, start.y, start.z);
+            }
+        }
+
+        private void visit(int x, int y, int z) {
+            if (this.visited.add(BlockPos.asLong(x, y, z))) {
+                this.queue.add(x, y, z);
             }
         }
 
@@ -1150,55 +1163,65 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         private void updateStartPosition(BetterBlockPos start) {
-            if (this.visited.add(start)) {
-                this.queue.add(start);
-            }
+            this.visit(start.x, start.y, start.z);
         }
 
         private BetterBlockPos advance() {
             final long deadline = System.nanoTime() + LANDING_SEARCH_BUDGET_NANOS;
-            while (!this.queue.isEmpty()) {
-                if (System.nanoTime() >= deadline) {
-                    return null;
+            landingTerrain = new LandingTerrain(ctx.world());
+            try {
+                while (!this.queue.isEmpty()) {
+                    if (System.nanoTime() >= deadline) {
+                        return null;
+                    }
+                    final long next = this.queue.poll();
+                    final int x = BlockPos.getX(next);
+                    final int z = BlockPos.getZ(next);
+                    if (!landingTerrain.isLoaded(x >> 4, z >> 4)) {
+                        this.skippedUnloaded = true;
+                        continue;
+                    }
+                    BetterBlockPos landing = this.useHeightmap ? this.advanceHeightmap(x, z) : this.advanceUnderground(x, BlockPos.getY(next), z);
+                    if (landing != null) {
+                        return landing;
+                    }
                 }
-                BetterBlockPos qPos = this.queue.poll();
-                if (!isChunkLoaded(qPos)) {
-                    this.skippedUnloaded = true;
-                    continue;
-                }
-                BetterBlockPos landing = this.useHeightmap ? this.advanceHeightmap(qPos) : this.advanceUnderground(qPos);
-                if (landing != null) {
-                    return landing;
-                }
+            } finally {
+                landingTerrain = null; // the blocks can change until we're here again
             }
             this.exhausted = true;
             return null;
         }
 
-        private BetterBlockPos advanceUnderground(BetterBlockPos pos) {
+        private BetterBlockPos advanceUnderground(int x, int y, int z) {
             // only spread through space the elytra pathfinder can fly through, starting from where it has flown, so
             // that it can get to any spot found here. a spot found by looking down a column from here could be in a
             // cave below that is only joined to ours by a gap too small to fly through, so pos itself has to be the spot
-            if (!isInBounds(ctx.world(), pos) || !this.canFlyThrough(pos)) {
+            final BlockPos.MutableBlockPos mut = this.mut.set(x, y, z);
+            if (!this.canFlyThrough(x, y, z) || !isInBounds(ctx.world(), mut)) {
                 return null;
             }
-            if (this.visited.add(pos.north())) this.queue.add(pos.north());
-            if (this.visited.add(pos.east())) this.queue.add(pos.east());
-            if (this.visited.add(pos.south())) this.queue.add(pos.south());
-            if (this.visited.add(pos.west())) this.queue.add(pos.west());
-            if (this.visited.add(pos.above())) this.queue.add(pos.above());
-            if (this.visited.add(pos.below())) this.queue.add(pos.below());
+            this.visit(x, y, z - 1);
+            this.visit(x + 1, y, z);
+            this.visit(x, y, z + 1);
+            this.visit(x - 1, y, z);
+            this.visit(x, y + 1, z);
+            this.visit(x, y - 1, z);
 
+            if (!isSafeBlock(mut.setY(y - SHORT_LANDING_COLUMN_HEIGHT))) {
+                return null; // nearly always
+            }
+            final BetterBlockPos pos = new BetterBlockPos(x, y, z);
             final BetterBlockPos ground = pos.below(SHORT_LANDING_COLUMN_HEIGHT);
-            if (isSafeBlock(ground) && !isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !badLandingSpots.contains(pos)) {
+            if (!isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !badLandingSpots.contains(pos)) {
                 landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
                 return pos;
             }
             return null;
         }
 
-        private boolean canFlyThrough(BetterBlockPos pos) {
-            final int cx = pos.x >> this.cubeShift, cy = pos.y >> this.cubeShift, cz = pos.z >> this.cubeShift;
+        private boolean canFlyThrough(int posX, int posY, int posZ) {
+            final int cx = posX >> this.cubeShift, cy = posY >> this.cubeShift, cz = posZ >> this.cubeShift;
             final long key = BetterBlockPos.longHash(cx, cy, cz);
             if (this.flyable.containsKey(key)) {
                 return this.flyable.get(key);
@@ -1210,7 +1233,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 for (int y = 0; y < width && air; y++) {
                     for (int z = 0; z < width && air; z++) {
                         mut.set((cx << this.cubeShift) + x, (cy << this.cubeShift) + y, (cz << this.cubeShift) + z);
-                        air = ctx.world().getBlockState(mut).getBlock() instanceof AirBlock;
+                        air = blockState(mut).getBlock() instanceof AirBlock;
                     }
                 }
             }
@@ -1218,14 +1241,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return air;
         }
 
-        private BetterBlockPos advanceHeightmap(BetterBlockPos qPos) {
-            int height = ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, qPos.getX(), qPos.getZ());
-            BetterBlockPos pos = new BetterBlockPos(qPos.getX(), height + 1, qPos.getZ());
-            if (isInBounds(ctx.world(), pos) && ctx.world().getBlockState(pos).getBlock() instanceof AirBlock) {
-                if (this.visited.add(pos.north())) this.queue.add(pos.north());
-                if (this.visited.add(pos.east())) this.queue.add(pos.east());
-                if (this.visited.add(pos.south())) this.queue.add(pos.south());
-                if (this.visited.add(pos.west())) this.queue.add(pos.west());
+        private BetterBlockPos advanceHeightmap(int x, int z) {
+            int height = ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+            BetterBlockPos pos = new BetterBlockPos(x, height + 1, z);
+            if (isInBounds(ctx.world(), pos) && blockState(pos).getBlock() instanceof AirBlock) {
+                this.visit(pos.x, pos.y, pos.z - 1);
+                this.visit(pos.x + 1, pos.y, pos.z);
+                this.visit(pos.x, pos.y, pos.z + 1);
+                this.visit(pos.x - 1, pos.y, pos.z);
                 BetterBlockPos actualLandingSpot = checkLandingSpot(pos, this.checkedPositions);
                 if (actualLandingSpot != null) {
                     landingColumnHeight = ctx.playerFeet().y - actualLandingSpot.y < LONG_LANDING_COLUMN_HEIGHT ? SHORT_LANDING_COLUMN_HEIGHT : LONG_LANDING_COLUMN_HEIGHT;
