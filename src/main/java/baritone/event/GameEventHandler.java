@@ -25,6 +25,7 @@ import baritone.api.event.listener.IGameEventListener;
 import baritone.api.utils.Helper;
 import baritone.api.utils.Pair;
 import baritone.cache.CachedChunk;
+import baritone.cache.CachedWorld;
 import baritone.cache.WorldProvider;
 import baritone.utils.BlockStateInterface;
 import net.minecraft.world.level.ChunkPos;
@@ -124,13 +125,14 @@ public final class GameEventHandler implements IEventBus, Helper {
                     .map(Pair::second).map(BlockState::getBlock)
                     .anyMatch(CachedChunk.BLOCKS_TO_KEEP_TRACK_OF::contains);
 
-            if (keepingTrackOf) {
-                baritone.getWorldProvider().ifWorldLoaded(worldData -> {
+            baritone.getWorldProvider().ifWorldLoaded(worldData -> {
+                // the event only knows what's there now, and one that's gone has to be forgotten too
+                if (keepingTrackOf || event.getBlocks().stream().map(Pair::first).anyMatch(((CachedWorld) worldData.getCachedWorld())::remembers)) {
                     final Level world = baritone.getPlayerContext().world();
                     ChunkPos pos = event.getChunkPos();
                     worldData.getCachedWorld().queueForPacking(world.getChunk(pos.x, pos.z));
-                });
-            }
+                }
+            });
         }
 
         listeners.forEach(l -> l.onBlockChange(event));

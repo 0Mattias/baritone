@@ -189,4 +189,10 @@ public class ToolSetTest {
         assertEquals("the fastest of the right ones", 2, slotForDiamondOre(true, iron, stone, diamond));
         assertEquals("the fastest, if none is right", 1, slotForDiamondOre(true, ItemStack.EMPTY, stone));
     }
+
+    @Test
+    public void onlyASwordIsMeantForBamboo() {
+        assertEquals(1, slotFor(Blocks.BAMBOO, Items.TRIDENT, Items.DIAMOND_AXE, Items.MACE,
+                Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT));
+    }
 }

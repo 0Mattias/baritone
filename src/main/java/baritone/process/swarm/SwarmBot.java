@@ -326,6 +326,7 @@ public final class SwarmBot {
     private int down;
     private int dry = BOB_TICKS;
     private int hanging;
+    private boolean wasOnFoot;
     private double fallen;
     private int level;
     private boolean jumped;
@@ -584,6 +585,7 @@ public final class SwarmBot {
      * Drops the order without landing, because the player or another process wants the controls
      */
     public void stop(final String why, final long now) {
+        this.wasOnFoot = false;
         this.order = null;
         this.supplies = null;
         this.trip = null;
@@ -649,6 +651,11 @@ public final class SwarmBot {
         if (this.supplies != null) {
             this.fetch(body, now, time);
         }
+        final boolean onFoot = this.isWantedOnFoot();
+        if (this.order == null && this.wasOnFoot && !onFoot && this.cannotStay(body)) {
+            this.order = SwarmOrder.land(this.newest); // the work is over, and doing nothing would sink or burn it
+        }
+        this.wasOnFoot = onFoot;
         if (this.order == null) {
             this.jumped = false;
             move.done = true;
@@ -739,10 +746,13 @@ public final class SwarmBot {
             this.supplies = null; // the planner is gone. the flight and the work end by themselves
             return;
         }
-        final boolean landing = this.order != null && (this.order.kind == SwarmOrder.Kind.TRAVEL || this.order.kind == SwarmOrder.Kind.LAND);
-        if (!landing && !body.gliding() && !body.onGround() && !this.work.busy() && this.supplies.isThere(body) && this.supplies.waits(time)) {
+        // there it holds a LAND for as long as nobody wants it on foot. that's no landing to wait for
+        final boolean floats = this.cannotStay(body);
+        final boolean landing = this.order != null && (this.order.kind == SwarmOrder.Kind.TRAVEL
+                || this.order.kind == SwarmOrder.Kind.LAND && !(floats && this.supplies.isThere(body)));
+        if (!landing && !floats && !body.gliding() && !body.onGround() && !this.work.busy() && this.supplies.isThere(body) && this.supplies.waits(time)) {
             this.order = null; // just joined, or stepping off something. it stands in a moment
-        } else if (landing || body.gliding() || !body.onGround() && !this.work.busy() || !this.supplies.isThere(body)) {
+        } else if (landing || body.gliding() || !body.onGround() && !floats && !this.work.busy() || !this.supplies.isThere(body)) {
             if (this.work.busy()) {
                 this.work.drop();
             }
@@ -751,7 +761,7 @@ public final class SwarmBot {
                 this.order = body.gliding() || this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? SwarmOrder.land(this.supplies.order.n) : null;
             } else if (!body.gliding() && !this.supplies.canFly(body)) {
                 this.supplies.fail("can't fly to the supplies", time);
-                this.order = null;
+                this.order = this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? this.order : null;
             } else {
                 this.supplies.begin();
                 this.order = this.supplies.order.toSupplies(); // until that says that it's down, and stands
@@ -762,6 +772,9 @@ public final class SwarmBot {
             if (task != null) {
                 this.work.hear(task, this.supplies.order.until);
             }
+        }
+        if (this.order == null && !this.isWantedOnFoot() && floats) {
+            this.order = SwarmOrder.land(this.supplies.order.n);
         }
         final String problem = this.supplies.news();
         if (problem != null) {
@@ -1072,6 +1085,13 @@ public final class SwarmBot {
 
     private boolean isAfloat() {
         return this.dry < BOB_TICKS;
+    }
+
+    /**
+     * Whether it is down where it has to do something all the time, or it sinks or burns
+     */
+    private boolean cannotStay(final Body body) {
+        return !body.gliding() && (this.isAfloat() || body.onGround() && body.onMagma());
     }
 
     private boolean isWantedOnFoot() {

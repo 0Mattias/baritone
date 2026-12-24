@@ -113,7 +113,7 @@ public class ToolSet {
             return cost;
         }
         // a sword breaks these at once, but not because it's any faster at them, so calculateSpeedVsBlock doesn't know
-        if (b == Blocks.BAMBOO || b == Blocks.BAMBOO_SAPLING) {
+        if ((b == Blocks.BAMBOO || b == Blocks.BAMBOO_SAPLING) && itemStack.getItem() instanceof SwordItem) {
             return cost;
         }
         return cost + (long) Integer.MAX_VALUE;

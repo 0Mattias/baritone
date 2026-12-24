@@ -42,6 +42,8 @@ import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
 import baritone.utils.schematic.StaticSchematic;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -204,6 +206,14 @@ public class BuilderTickTest {
         Minecraft mc = Minecraft.getInstance();
         TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameThread", null));
+        // how far a rotation is off goes by how the mouse is set
+        OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class);
+        TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
+        Options options = TestBaritone.allocate(Options.class);
+        TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
+        Object optionsBefore = TestBaritone.get(Minecraft.class, mc, "options");
+        TestBaritone.set(Minecraft.class, mc, "options", options);
+        restore.add(() -> TestBaritone.set(Minecraft.class, mc, "options", optionsBefore));
 
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
@@ -276,6 +286,7 @@ public class BuilderTickTest {
         baritone = TestBaritone.with(ctx);
         TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
         TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", ctx);
+        TestBaritone.set(baritone.getLookBehavior().getAimProcessor().getClass().getSuperclass(), baritone.getLookBehavior().getAimProcessor(), "ctx", ctx);
         builder = new BuilderProcess(baritone);
         TestWorld.joinGame(player); // what can be reached is asked of the one in the game
         restore.add(TestWorld::leaveGame);
@@ -669,6 +680,73 @@ public class BuilderTickTest {
         for (int[] pos : new int[][]{{3, 64, 12}, {9, 64, 12}, {5, 63, 12}, {5, 65, 12}, {5, 64, 11}, {5, 64, 13}}) {
             assertTrue("at " + pos[0] + " " + pos[1] + " " + pos[2], bcc.breakCostMultiplierAt(pos[0], pos[1], pos[2], Blocks.STONE.defaultBlockState()) < ActionCosts.COST_INF);
         }
+    }
+
+    // whether the way may go through that one, which is part of the cube and as it should be
+    private boolean mayBreak(PathingCommand command, int x, int y, int z) {
+        return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).breakCostMultiplierAt(x, y, z, Blocks.STONE.defaultBlockState()) < ActionCosts.COST_INF;
+    }
+
+    // it was right, then we got through there, and then we've placed it again
+    private PathingCommand getThroughAndClose(int x, int y, int z) {
+        put(x, y, z, Blocks.AIR);
+        builder.onTick(false, true);
+        put(x, y, z, Blocks.STONE);
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * When the way to the last block goes through one next to it, it would place the one, break the other, place that,
+     * break the first and so on for ever
+     */
+    @Test
+    public void doesNotBreakAndPlaceTheSameBlockForEver() {
+        put(0, 71, 1, Blocks.AIR); // never gets there
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(SIZE + 1, 64, 1);
+        assertTrue(mayBreak(start(), SIZE - 1, 64, 1));
+        PathingCommand command = null;
+        for (int i = 0; i < 4; i++) {
+            command = getThroughAndClose(SIZE - 1, 64, 1);
+            assertTrue("only that one", mayBreak(command, SIZE - 1, 64, 2));
+            assertEquals("after " + (i + 1), i < 3, mayBreak(command, SIZE - 1, 64, 1));
+        }
+        builder.resume();
+        assertTrue("tries again when told to", mayBreak(builder.onTick(false, true), SIZE - 1, 64, 1));
+    }
+
+    @Test
+    public void saysSoWhenTheOnlyWayGoesThroughWhatIsRight() {
+        doesNotBreakAndPlaceTheSameBlockForEver();
+        for (int i = 0; i < 4; i++) {
+            getThroughAndClose(SIZE - 1, 64, 1);
+        }
+        for (int i = 0; i < 6; i++) {
+            builder.onTick(true, true);
+        }
+        assertTrue(builder.isPaused());
+        assertSays("The only way to the rest goes through what's already right");
+    }
+
+    /**
+     * What it has broken on its way down it closes from below, instead of climbing up there once more
+     */
+    @Test
+    public void closesAboveItselfWhatItHasBroken() {
+        put(0, 71, 1, Blocks.AIR); // or it would be done in between
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(SIZE, 64, 1);
+        assertNotNull("goes up for what was never there", start().goal);
+        put(SIZE - 1, 67, 1, Blocks.STONE);
+        builder.onTick(false, true);
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        PathingCommand command = builder.onTick(false, true);
+        for (int i = 0; i < 8 && command.goal != null; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertEquals("places it from here", null, command.goal);
+        assertFalse(builder.isPaused());
     }
 
     @Test

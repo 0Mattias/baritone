@@ -135,11 +135,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     // how long the player has been in the water, up to AFLOAT_TICKS, when that was said in chat
     private int ticksInWater;
+    private boolean noJumpFromWater; // there's no way to one from in here, so stay up instead of looking for it again
 
     @Override
     public void onLostControl() {
         this.safetyLandingAnnounced = false;
         this.ticksInWater = 0;
+        this.noJumpFromWater = false;
         onLostControl(true);
     }
 
@@ -230,9 +232,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.watchForWallHitWithNowhereToGo();
 
         if (calcFailed) {
-            onLostControl();
-            logDirect(AUTO_JUMP_FAILURE_MSG);
-            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            return noSpotToJumpOff();
         }
 
         boolean safetyLanding = false;
@@ -334,17 +334,23 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
-            this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value
+            if (this.noJumpFromWater && ctx.player().onGround() && !ctx.player().isInWater()) {
+                baritone.getInputOverrideHandler().clearAllKeys();
+                onLostControl(); // we've said that there's no way on. the player has got us out
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
+            this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater
                     ? State.LOCATE_JUMP
                     : State.START_FLYING;
         }
 
         if (this.state == State.LOCATE_JUMP) {
-            if (shouldLandForSafety()) {
-                logDirect("Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway.");
+            if (hasTooLittleToTakeOff()) {
+                logDirect(Baritone.settings().elytraAllowEmergencyLand.value
+                        ? "Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway."
+                        : "Not taking off, because there is no elytra left that can fly, or no fireworks.");
                 logFireworksOutOfReach();
-                onLostControl();
-                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                return stayDown();
             }
             if (this.goal == null) {
                 this.goal = new GoalYLevel(31);
@@ -363,9 +369,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     );
                     this.waitForTakeoffPath(from);
                 } else {
-                    onLostControl();
-                    logDirect(AUTO_JUMP_FAILURE_MSG);
-                    return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                    return noSpotToJumpOff();
                 }
             }
             return new PathingCommandContext(this.goal, PathingCommandType.SET_GOAL_AND_PAUSE, new WalkOffCalculationContext(baritone));
@@ -411,6 +415,25 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
     }
 
+    private PathingCommand noSpotToJumpOff() {
+        logDirect(AUTO_JUMP_FAILURE_MSG);
+        return stayDown();
+    }
+
+    /**
+     * That's the end of it, unless we stand at the bottom of the water. Nobody else would press a key there and we'd drown
+     */
+    private PathingCommand stayDown() {
+        if (ctx.player().isUnderWater()) {
+            this.goal = null;
+            this.state = State.START_FLYING;
+            this.noJumpFromWater = true;
+        } else {
+            onLostControl();
+        }
+        return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
     /**
      * Swims up when the flight has ended in the water. There is no way on through it for the pathfinder, so nothing else
      * would press a key, and the player would sink and drown. But it only comes up for air. With elytraAutoJump it can
@@ -424,7 +447,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             return;
         }
-        if (ctx.player().getAirSupply() > (Baritone.settings().elytraAutoJump.value ? AUTO_JUMP_AIR_TICKS : AFLOAT_AIR_TICKS)) {
+        if (ctx.player().getAirSupply() > (Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater ? AUTO_JUMP_AIR_TICKS : AFLOAT_AIR_TICKS)) {
             return;
         }
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
@@ -751,7 +774,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final int maxY = (isNether && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, ctx.world().dimensionType().height() + minY);
 
         final boolean aboveRoof = Baritone.settings().elytraAllowAboveRoof.value;
-        final boolean aboveBuild = Baritone.settings().elytraAllowAboveBuildLimit.value;
+        // in a higher world the pathfinder's paths don't get up there, see BuildLimitPathFinder.reachesBuildLimit
+        final boolean aboveBuild = Baritone.settings().elytraAllowAboveBuildLimit.value && ctx.world().dimensionType().height() <= 384;
 
         final boolean enforceMaxY = isNether ? !(aboveRoof && aboveBuild) : !aboveBuild;
 
@@ -776,6 +800,21 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         return countFireworks(Baritone.settings().allowInventory.value) <= Baritone.settings().elytraMinFireworksBeforeLanding.value;
+    }
+
+    /**
+     * With elytraAllowEmergencyLand off it flies on until nothing is left, so only having nothing left is too little
+     */
+    private boolean hasTooLittleToTakeOff() {
+        if (Baritone.settings().elytraAllowEmergencyLand.value) {
+            return shouldLandForSafety();
+        }
+        final ItemStack chest = ctx.player().getItemBySlot(EquipmentSlot.CHEST);
+        if (chest.getItem() != Items.ELYTRA) {
+            return true;
+        }
+        // the last one is what's left of a broken elytra
+        return chest.getMaxDamage() - chest.getDamageValue() <= 2 && !hasSpareElytra() || countFireworks(Baritone.settings().allowInventory.value) == 0;
     }
 
     /**
