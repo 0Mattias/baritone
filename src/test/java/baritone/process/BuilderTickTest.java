@@ -645,7 +645,18 @@ public class BuilderTickTest {
         put(SIZE - 1, 67, 1, Blocks.STONE);
         builder.onTick(false, true);
         put(SIZE - 1, 67, 1, Blocks.AIR);
-        PathingCommand command = builder.onTick(false, true);
+        PathingCommand command;
+        try {
+            command = builder.onTick(false, true);
+        } catch (NullPointerException e) { // TEMPORARY, says where
+            StringBuilder where = new StringBuilder();
+            for (int i = 0; i < 7; i++) {
+                where.append(e.getStackTrace()[i]).append(" | ");
+            }
+            AssertionError error = new AssertionError();
+            error.setStackTrace(new StackTraceElement[]{new StackTraceElement(getClass().getName(), "closesAboveItselfWhatItHasBroken", where.toString(), 1)});
+            throw error;
+        }
         for (int i = 0; i < 8 && command.goal != null; i++) {
             command = builder.onTick(false, true);
         }

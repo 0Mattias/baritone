@@ -24,6 +24,8 @@ import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.*;
 import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
+import baritone.api.utils.VecUtils;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementState.MovementTarget;
 import baritone.pathing.precompute.Ternary;
@@ -825,6 +827,28 @@ public interface MovementHelper extends ActionCosts, Helper {
     static boolean isWater(BlockState state) {
         Fluid f = state.getFluidState().getType();
         return f == Fluids.WATER || f == Fluids.FLOWING_WATER;
+    }
+
+    /**
+     * Afloat we go up and down by a tenth of a block and more a tick, and a look that only just hits the block is on the one
+     * above or below it on the next one. That starts the breaking over, and a slow one never gets done. So look at the middle
+     * of a side of it, from where the eyes are going to be
+     */
+    static Optional<Rotation> aimAfloat(IPlayerContext ctx, BlockPos pos) {
+        if (ctx.player().onGround() || !isWater(ctx, ctx.playerFeet()) && !isWater(ctx, ctx.playerFeet().below())) {
+            return Optional.empty();
+        }
+        Vec3 eyes = ctx.playerHead();
+        Vec3 middle = VecUtils.getBlockPosCenter(pos);
+        Vec3 east = new Vec3(eyes.x < middle.x ? pos.getX() : pos.getX() + 1, middle.y, middle.z);
+        Vec3 south = new Vec3(middle.x, middle.y, eyes.z < middle.z ? pos.getZ() : pos.getZ() + 1);
+        boolean eastFirst = Math.abs(eyes.x - middle.x) > Math.abs(eyes.z - middle.z);
+        for (Vec3 side : new Vec3[]{eastFirst ? east : south, eastFirst ? south : east}) {
+            if (RotationUtils.reachableOffset(ctx, pos, side, ctx.playerController().getBlockReachDistance(), false).isPresent()) {
+                return Optional.of(RotationUtils.calcRotationFromVec3d(eyes.add(0, ctx.player().getDeltaMovement().y, 0), side, ctx.playerRotations()));
+            }
+        }
+        return Optional.empty(); // only the top or the bottom of it to be seen, those don't get away from us
     }
 
     /**
