@@ -19,6 +19,8 @@ package baritone.cache;
 
 import baritone.Baritone;
 import baritone.TestBaritone;
+import baritone.TestWorld;
+import baritone.api.event.events.ChunkEvent;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.utils.IPlayerContext;
@@ -27,6 +29,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import org.junit.Before;
@@ -35,10 +41,13 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.util.OptionalLong;
+import java.util.function.Supplier;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 public class WorldProviderTest {
 
@@ -46,6 +55,7 @@ public class WorldProviderTest {
     public final TemporaryFolder folder = new TemporaryFolder();
 
     private ClientLevel level; // the one that the game is in
+    private Supplier<ClientLevel> asked; // in place of it, if not null
     private Minecraft minecraft;
     private WorldProvider provider;
     private Baritone baritone;
@@ -55,7 +65,7 @@ public class WorldProviderTest {
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
                 case "world":
-                    return level;
+                    return asked == null ? level : asked.get();
                 case "minecraft":
                     return minecraft;
                 case "player":
@@ -95,6 +105,36 @@ public class WorldProviderTest {
 
         // closing it is what saves it
         assertNull(TestBaritone.get(WorldProvider.class, provider, "currentWorld"));
+    }
+
+    @Test
+    public void aChunkOfTheOldDimensionStaysOutOfTheNewOne() throws InterruptedException {
+        ClientLevel nether = (ClientLevel) new TestWorld().world(); // has the chunk 0, 0
+        CachedWorld overworld = join().cache;
+        // the unload is on the network thread, which has asked for the world when the game's thread goes on to the next
+        TestBaritone.set(Minecraft.class, minecraft, "gameThread", new Thread());
+        ClientLevel next = level;
+        level = null;
+        asked = () -> {
+            asked = null;
+            level = next;
+            return nether;
+        };
+
+        new GameEventHandler(baritone).onChunkEvent(new ChunkEvent(EventState.PRE, ChunkEvent.Type.UNLOAD, 0, 0));
+
+        // they are packed in order, so when this one is done that one would be too
+        LevelChunk marker = TestBaritone.allocate(LevelChunk.class);
+        TestBaritone.set(ChunkAccess.class, marker, "chunkPos", new ChunkPos(5, 5));
+        TestBaritone.set(ChunkAccess.class, marker, "sections", nether.getChunk(0, 0).getSections());
+        TestBaritone.set(ChunkAccess.class, marker, "levelHeightAccessor", LevelHeightAccessor.create(-64, 384));
+        TestBaritone.set(LevelChunk.class, marker, "level", nether);
+        overworld.queueForPacking(marker);
+        for (int i = 0; i < 500 && !overworld.isCached(80, 80); i++) {
+            Thread.sleep(20);
+        }
+        assertTrue(overworld.isCached(80, 80));
+        assertFalse(overworld.isCached(0, 0));
     }
 
     @Test

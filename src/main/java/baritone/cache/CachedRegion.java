@@ -109,6 +109,11 @@ public final class CachedRegion implements ICachedRegion {
     }
 
     public final synchronized void updateCachedChunk(int chunkX, int chunkZ, CachedChunk chunk) {
+        if (chunk != null && chunk.height != dimension.height()) {
+            // from another dimension. every chunk in the file is read with the height of this one, so a single chunk with
+            // another height makes all of it unreadable
+            return;
+        }
         this.chunks[chunkX][chunkZ] = chunk;
         hasUnsavedChanges = true;
     }

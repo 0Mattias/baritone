@@ -103,6 +103,11 @@ public final class GameEventHandler implements IEventBus, Helper {
 
         if (event.isPostPopulate() || isPreUnload) {
             baritone.getWorldProvider().ifWorldLoaded(worldData -> {
+                // an unload comes on the network thread first, and the game's thread can change the dimension at any time.
+                // then worldData may be the new one's, but the chunk is still from the old one
+                if (baritone.getPlayerContext().world() != world) {
+                    return;
+                }
                 LevelChunk chunk = world.getChunk(event.getX(), event.getZ());
                 worldData.getCachedWorld().queueForPacking(chunk);
             });
