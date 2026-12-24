@@ -119,6 +119,8 @@ final class TestYard implements AutoCloseable {
      */
     private static final class Me extends LocalPlayer {
 
+        private float tired;
+
         private float health;
         private int hunger;
         private boolean using;
@@ -182,7 +184,7 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public float getAttackStrengthScale(float ticks) {
-            return 1;
+            return 1 - tired;
         }
 
         @Override
@@ -192,7 +194,7 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public boolean isInLava() {
-            return false;
+            return level().getBlockState(blockPosition()).is(Blocks.LAVA);
         }
 
         @Override
@@ -330,6 +332,41 @@ final class TestYard implements AutoCloseable {
         @Override
         public EntityType<?> getType() {
             return EntityType.ENDERMAN;
+        }
+    }
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class Undead extends net.minecraft.world.entity.monster.Zombie {
+
+        private Undead() {
+            super((net.minecraft.world.level.Level) null);
+        }
+
+        @Override
+        public float getHealth() {
+            return 20;
+        }
+
+        @Override
+        public boolean isDeadOrDying() {
+            return false;
+        }
+
+        @Override
+        public boolean isAlive() {
+            return true;
+        }
+
+        @Override
+        public boolean hasCustomName() {
+            return false;
+        }
+
+        @Override
+        public EntityType<?> getType() {
+            return EntityType.ZOMBIE;
         }
     }
 
@@ -745,7 +782,7 @@ final class TestYard implements AutoCloseable {
         return top;
     }
 
-    private Level world() {
+    Level world() {
         return me.level();
     }
 
@@ -786,6 +823,13 @@ final class TestYard implements AutoCloseable {
         return me.inventoryMenu;
     }
 
+    /**
+     * As if it had just hit something
+     */
+    void tire(float by) {
+        me.tired = by;
+    }
+
     Player me() {
         return me;
     }
@@ -819,6 +863,18 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, enderman, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 2.9, z + 0.3));
         drops.add(enderman);
         return enderman.getId();
+    }
+
+    int zombie(double x, double y, double z) {
+        Undead zombie = TestBaritone.allocate(Undead.class);
+        TestBaritone.set(Entity.class, zombie, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, zombie, "level", me.level());
+        TestBaritone.set(Entity.class, zombie, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, zombie, "blockPosition", BlockPos.containing(x, y, z));
+        TestBaritone.set(Entity.class, zombie, "eyeHeight", 1.74F);
+        TestBaritone.set(Entity.class, zombie, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.95, z + 0.3));
+        drops.add(zombie);
+        return zombie.getId();
     }
 
     void annoy(int enderman) {

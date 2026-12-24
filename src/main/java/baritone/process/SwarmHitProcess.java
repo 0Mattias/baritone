@@ -79,7 +79,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     private static final int DRAW_TICKS = 3;
     private static final double LET_COME = 6;
     private static final int WAIT_TICKS = 60;
-    private static final double SHORT_ARMS = 1.6;
+    private static final double SHORT_ARMS = 2.4;
 
     private double last;
     private int drawn;
@@ -259,8 +259,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
      * to step
      */
     private void stepBack(final Rotation look) {
-        final boolean close = !ctx.world().getEntities(ctx.player(), ctx.player().getBoundingBox().inflate(SHORT_ARMS), other -> isMelee(other) && other.isAlive()).isEmpty();
-        if (!close) {
+        if (ctx.entitiesStream().noneMatch(other -> isMelee(other) && other.isAlive() && other.distanceTo(ctx.player()) < SHORT_ARMS)) {
             return;
         }
         final Vec3 back = RotationUtils.calcLookDirectionFromRotation(new Rotation(look.getYaw(), 0)).scale(-0.8);

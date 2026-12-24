@@ -69,6 +69,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -884,7 +885,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             return this.end(State.DONE);
         }
         // where somebody comes from goes first, from the ground up
-        final List<Entity> foes = ctx.world().getEntities(ctx.player(), ctx.player().getBoundingBox().inflate(16, 6, 16), other -> other instanceof Enemy && other.isAlive());
+        final List<Entity> foes = ctx.entitiesStream().filter(other -> other instanceof Enemy && other.isAlive() && other.distanceTo(ctx.player()) < 16).collect(Collectors.toList());
         if (!foes.isEmpty()) {
             openings.sort(Comparator.comparingDouble(pos -> foes.stream().mapToDouble(foe -> foe.position().distanceToSqr(pos.getX() + 0.5, ctx.playerFeet().getY(), pos.getZ() + 0.5)).min().orElse(0)));
         }
