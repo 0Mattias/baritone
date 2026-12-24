@@ -604,8 +604,8 @@ public final class SwarmBot {
         } else if (this.order.kind == SwarmOrder.Kind.LAND) {
             if (!this.landUnderRoof(body, time, move)) {
                 this.land(body, time, move);
-                if (move.look != null && !move.firework && body.gliding() && !body.boosted()) {
-                    move.look = SwarmTouchdown.soften(body, move.look);
+                if (move.look != null && body.gliding()) {
+                    move.look = SwarmTouchdown.soften(body, move.look, move.firework || body.boosted(), this.fallen);
                 }
             }
         } else {
