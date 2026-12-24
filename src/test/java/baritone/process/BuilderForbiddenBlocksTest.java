@@ -310,7 +310,7 @@ public class BuilderForbiddenBlocksTest {
     private double costOfPlacing(BuilderCalculationContext bcc, boolean hasThrowaway) {
         TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
         TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", hasThrowaway);
-        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Collections.singletonList(Blocks.OAK_PLANKS.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Arrays.asList(Blocks.OAK_PLANKS.defaultBlockState(), Blocks.WHITE_CARPET.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState()));
         TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 40D);
         return bcc.costOfPlacingAt(0, 64, 0, Blocks.AIR.defaultBlockState());
     }
@@ -322,6 +322,18 @@ public class BuilderForbiddenBlocksTest {
         assertEquals(40, costOfPlacing(clear(world), true), 0);
         assertEquals("a block of the build itself", 0, costOfPlacing(start(world, row(Blocks.OAK_PLANKS)), false), 0);
         assertEquals("one that we lack", ActionCosts.COST_INF, costOfPlacing(start(world, row(Blocks.GLASS)), false), 0);
+    }
+
+    /**
+     * It would put one under its feet, break it as it can't stand on it, and put it there again
+     */
+    @Test
+    public void doesNotPlanToStandOnACarpet() {
+        World world = new World(row(Blocks.AIR));
+        for (Block block : new Block[]{Blocks.WHITE_CARPET, Blocks.OAK_FENCE}) {
+            assertEquals("a throwaway, then", 60, costOfPlacing(start(world, row(block)), true), 0);
+            assertEquals(ActionCosts.COST_INF, costOfPlacing(start(world, row(block)), false), 0);
+        }
     }
 
     @Test
@@ -604,5 +616,40 @@ public class BuilderForbiddenBlocksTest {
                 assertEquals(5 * Math.min(layer * 2, rows.length), inTheWay);
             }
         }
+    }
+
+    // what's to be dug out: water at x 3, with dirt beside it at 4 and 5
+    private static Block[] pond() {
+        Block[] row = row(Blocks.AIR);
+        row[3] = Blocks.WATER;
+        row[4] = Blocks.DIRT;
+        row[5] = Blocks.DIRT;
+        return row;
+    }
+
+    /**
+     * The dirt may be what we've just filled it with, and once that's gone the water beside it is back
+     */
+    @Test
+    public void digsNothingBesideWaterThatIsStillToBeFilledIn() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(pond()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue("to the water", goal.isInGoal(3, 65, 0));
+        assertFalse("not to the dirt beside it", goal.isInGoal(4, 64, 1));
+        assertTrue("the next one doesn't matter", goal.isInGoal(5, 64, 1));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", false);
+        assertTrue("with nothing to fill it, why wait", ((Goal) goal(bcc)).isInGoal(4, 64, 1));
+    }
+
+    @Test
+    public void fillsADeepPondFromTheTop() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(pond(), pond()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue(goal.isInGoal(3, 66, 0));
+        assertFalse("we'd be swimming there", goal.isInGoal(3, 65, 0));
     }
 }

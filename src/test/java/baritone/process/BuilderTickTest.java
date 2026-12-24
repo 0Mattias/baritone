@@ -20,7 +20,9 @@ package baritone.process;
 import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
+import baritone.TestWorld;
 import baritone.api.Settings;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.process.PathingCommand;
 import baritone.api.schematic.CompositeSchematic;
@@ -37,11 +39,13 @@ import baritone.behavior.Behavior;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.schematic.StaticSchematic;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
@@ -49,6 +53,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -57,7 +62,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -72,6 +80,7 @@ import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -81,8 +90,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Whole ticks of a build that was started the way a command starts it: what the bot has with it, what it clicks on when
- * it stands right next to it, and what the search for a path is told may be broken.
+ * Whole ticks of a build that was started the way a command starts it: what the bot has with it, where it goes to place
+ * it, what it clicks on when it stands right next to it, and what the search for a path is told may be broken.
  */
 public class BuilderTickTest {
 
@@ -211,6 +220,8 @@ public class BuilderTickTest {
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        TestBaritone.set(Entity.class, player, "level", world);
+        TestBaritone.set(Entity.class, player, "eyeHeight", 1.62F);
         standAt(15, 64, 15); // too far away to reach any of it
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             switch (method.getName()) {
@@ -261,6 +272,8 @@ public class BuilderTickTest {
         TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
         TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", ctx);
         builder = new BuilderProcess(baritone);
+        TestWorld.joinGame(player); // what can be reached is asked of the one in the game
+        restore.add(TestWorld::leaveGame);
     }
 
     @After
@@ -275,6 +288,9 @@ public class BuilderTickTest {
     private void standAt(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.5));
+        player.xo = x + 0.5;
+        player.yo = y;
+        player.zo = z + 0.5;
     }
 
     private PathingCommand start() {
@@ -316,9 +332,28 @@ public class BuilderTickTest {
 
     @Test
     public void whatIsNotOnTheHotbarCounts() {
+        set(settings.allowInventory, true);
         put(0, 65, 1, Blocks.AIR);
         player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
         assertNotNull(start().goal);
+        assertFalse(builder.isPaused());
+    }
+
+    /**
+     * Or it would go there and wait for a stack that nobody moves
+     */
+    @Test
+    public void whatIsNotOnTheHotbarDoesNotCountWithoutAllowInventory() {
+        put(0, 65, 1, Blocks.AIR);
+        player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
+        start();
+        assertTrue(builder.isPaused());
+        assertSays("1x " + Blocks.STONE.defaultBlockState());
+        assertSays("in your inventory");
+        // put on the hotbar, it goes on
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.resume();
+        assertNotNull(builder.onTick(false, true).goal);
         assertFalse(builder.isPaused());
     }
 
@@ -338,6 +373,79 @@ public class BuilderTickTest {
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
         assertNotNull(start().goal);
         assertFalse(builder.isPaused());
+    }
+
+    /**
+     * Something else can have the first tick, and a path that is still being followed asks where the build wants a block
+     */
+    @Test
+    public void canBeAskedBeforeItsFirstTick() {
+        assertEquals(Collections.emptyList(), builder.getApproxPlaceable());
+        builder.build("cube", new FillSchematic(SIZE, SIZE, SIZE, Blocks.STONE.defaultBlockState()), new Vec3i(0, 64, 0));
+        assertEquals(Blocks.STONE.defaultBlockState(), builder.placeAt(0, 65, 1, Blocks.AIR.defaultBlockState()));
+    }
+
+    // what has to be placed from the right side
+
+    // right next to the cube, east of it. we've got what it takes and are far away
+    private PathingCommand want(BlockState state, Item item) {
+        player.getInventory().setItem(0, new ItemStack(item, 64));
+        builder.build("beam", new StaticSchematic(new BlockState[][][]{{{state}}}), new Vec3i(SIZE, 64, 1));
+        return builder.onTick(false, true);
+    }
+
+    private static BlockState log(Direction.Axis axis) {
+        return Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, axis);
+    }
+
+    /**
+     * On the ground where we are it would stand upright, but there it can be clicked on the side of the cube
+     */
+    @Test
+    public void goesToWhereALogCanLieDown() {
+        for (BlockState state : new BlockState[]{log(Direction.Axis.X), Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)}) {
+            PathingCommand command = want(state, state.getBlock().asItem());
+            assertFalse("says " + chat, builder.isPaused());
+            assertTrue("goes to " + command.goal, command.goal.isInGoal(SIZE + 1, 64, 1));
+            assertTrue("goes to " + command.goal, command.goal.isInGoal(SIZE, 64, 2));
+            assertFalse("not into the cube", command.goal.isInGoal(SIZE, 66, 1) || command.goal.isInGoal(12, 64, 12));
+            assertFalse("nor on top, that takes one standing upright", command.goal.isInGoal(SIZE, 65, 1));
+        }
+    }
+
+    @Test
+    public void knowsWhenThereIsNothingToClickOn() {
+        want(log(Direction.Axis.Z), Items.OAK_LOG); // that takes something north or south of it
+        assertTrue(builder.isPaused());
+        assertSays("found no way to place them");
+        assertSays("1x " + log(Direction.Axis.Z));
+        put(SIZE, 64, 2, Blocks.STONE);
+        builder.resume();
+        assertNotNull(builder.onTick(false, true).goal);
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void givesUpWhereItCanNotGet() {
+        want(log(Direction.Axis.X), Items.OAK_LOG);
+        assertNotNull("may break more now", builder.onTick(true, true).goal);
+        builder.onTick(true, true);
+        assertTrue("instead of searching for ever", builder.isPaused());
+        assertSays("found no way to place them");
+        builder.resume();
+        assertNotNull("tries again", builder.onTick(false, true).goal);
+    }
+
+    @Test
+    public void triesTheOtherSides() {
+        Goal goal = new BuilderProcess.GoalBeside(new BlockPos(0, 64, 0), 62, Collections.singleton(new BetterBlockPos(1, 64, 0)));
+        assertFalse(goal.isInGoal(1, 64, 0));
+        for (int[] pos : new int[][]{{-1, 64, 0}, {0, 64, 1}, {0, 64, -1}, {1, 65, 0}, {1, 63, 0}, {1, 62, 0}, {0, 62, 0}}) {
+            assertTrue("at " + Arrays.toString(pos), goal.isInGoal(pos[0], pos[1], pos[2]));
+        }
+        for (int[] pos : new int[][]{{0, 65, 0}, {0, 64, 0}, {0, 63, 0}, {1, 61, 0}, {1, 66, 0}, {1, 64, 1}, {2, 64, 0}}) {
+            assertFalse("at " + Arrays.toString(pos), goal.isInGoal(pos[0], pos[1], pos[2]));
+        }
     }
 
     // what it clicks on
@@ -478,7 +586,6 @@ public class BuilderTickTest {
         put(6, 64, 12, Blocks.GLASS);
         standAt(6, 64, 14);
         lookingAt = new BlockPos(5, 64, 12);
-        builder.onTick(false, false); // sees it
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }
 

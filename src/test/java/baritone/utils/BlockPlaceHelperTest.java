@@ -52,6 +52,7 @@ public class BlockPlaceHelperTest {
     private LocalPlayer player;
     private Rotation aim = new Rotation(0, 0);
     private Rotation usedAt;
+    private Rotation placedAt;
 
     @Before
     public void setUp() throws Exception {
@@ -77,6 +78,7 @@ public class BlockPlaceHelperTest {
             switch (method.getName()) {
                 case "processRightClickBlock":
                     used.add((InteractionHand) args[2]);
+                    placedAt = new Rotation(player.getYRot(), player.getXRot());
                     return onTheBlock;
                 case "processRightClick":
                     usedAt = new Rotation(player.getYRot(), player.getXRot());
@@ -132,6 +134,18 @@ public class BlockPlaceHelperTest {
         assertEquals(-90, usedAt.getYaw(), 0);
         assertEquals(90, usedAt.getPitch(), 0);
         // and nobody moves their camera
+        assertEquals(40, player.getYRot(), 0);
+        assertEquals(10, player.getXRot(), 0);
+    }
+
+    @Test
+    public void aBlockIsTurnedTheWayWeAimNotTheWayTheCameraPoints() {
+        player.setYRot(40);
+        player.setXRot(10);
+        aim = new Rotation(-90, 60);
+        assertEquals(Arrays.asList(InteractionHand.MAIN_HAND), handsUsed(InteractionResult.SUCCESS, InteractionResult.PASS));
+        assertEquals(-90, placedAt.getYaw(), 0);
+        assertEquals(60, placedAt.getPitch(), 0);
         assertEquals(40, player.getYRot(), 0);
         assertEquals(10, player.getXRot(), 0);
     }
