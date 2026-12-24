@@ -17,17 +17,20 @@
 
 package baritone.process;
 
+import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
 import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.BlockStateInterface;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -37,6 +40,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -61,6 +66,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -147,10 +153,16 @@ public class MineProcessTest {
 
     // it knows of one diamond ore, and that has just been mined
     private static MineProcess afterTheLastOre() {
+        return withAnOre(Blocks.AIR);
+    }
+
+    // it knows of one diamond ore, at 5, 64, 5, where there is this now
+    private static MineProcess withAnOre(Block there) {
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
             sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
         }
+        sections[(64 + 64) >> 4].setBlockState(5, 64 & 15, 5, there.defaultBlockState(), false);
         LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
         TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
         TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
@@ -164,6 +176,7 @@ public class MineProcessTest {
         Minecraft mc = TestBaritone.allocate(Minecraft.class);
         TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
 
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
@@ -183,12 +196,26 @@ public class MineProcessTest {
                     throw new UnsupportedOperationException(method.getName());
             }
         });
-        MineProcess process = new MineProcess(TestBaritone.with(ctx));
+        Baritone baritone = TestBaritone.with(ctx);
+        baritone.bsi = new BlockStateInterface(ctx);
+        MineProcess process = new MineProcess(baritone);
         TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
         TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<>(Collections.singletonList(new BlockPos(5, 64, 5))));
         TestBaritone.set(MineProcess.class, process, "blacklist", new ArrayList<BlockPos>());
         TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<BlockPos, Long>());
         return process;
+    }
+
+    @Test
+    public void goesToTheOreThatIsStillThere() {
+        set(settings.exploreForBlocks, true); // which comes second
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        for (int i = 0; i < 2; i++) {
+            PathingCommand command = process.onTick(false, true);
+            assertTrue("goes to " + command.goal, command.goal.isInGoal(5, 64, 5) && !command.goal.isInGoal(0, 64, 0));
+            assertEquals(PathingCommandType.REVALIDATE_GOAL_AND_PATH, command.commandType);
+        }
+        assertTrue(process.isActive());
     }
 
     @Test

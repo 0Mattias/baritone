@@ -36,6 +36,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -110,6 +111,7 @@ public final class ElytraTestGame implements IPlayerContext {
         player = TestBaritone.allocate(TestPlayer.class);
         world = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(Level.class, world, "dimension", dimension);
+        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(type));
         baritone = TestBaritone.with(this);
     }

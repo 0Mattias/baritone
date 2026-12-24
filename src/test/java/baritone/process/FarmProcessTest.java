@@ -17,6 +17,7 @@
 
 package baritone.process;
 
+import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
@@ -25,6 +26,8 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.api.utils.Rotation;
+import baritone.api.utils.input.Input;
+import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.accessor.IPalettedContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -64,6 +67,7 @@ import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -537,6 +541,40 @@ public class FarmProcessTest {
         TestBaritone.set(Entity.class, entities.get(0), "position", new Vec3(40.5, 69.875, 8.5)); // it's lower than a whole block
         farm.farm();
         assertTrue(whereTo().isInGoal(40, 70, 8));
+    }
+
+    /**
+     * Every harvest shows that something does grow there, or a field would lose one spot after the other over the hours
+     */
+    @Test
+    public void whatDidGrowIsPlantedAgainAndAgain() throws Exception {
+        standThere();
+        put(10, 69, 8, Blocks.FARMLAND.defaultBlockState());
+        farm.farm();
+        TestBaritone.set(FarmProcess.class, farm, "locations", Arrays.asList(new BlockPos(10, 69, 8), new BlockPos(10, 70, 8)));
+        int interval = settings.mineGoalUpdateInterval.value;
+        boolean autoTool = settings.autoTool.value;
+        boolean considerPotionEffects = settings.considerPotionEffects.value;
+        settings.mineGoalUpdateInterval.value = 0; // so there are no scans, and these are what there is to do
+        settings.autoTool.value = false;
+        settings.considerPotionEffects.value = false; // the player has none
+        try {
+            for (int i = 0; i < 100; i++) {
+                put(10, 70, 8, Blocks.AIR.defaultBlockState());
+                assertClicks("planting " + i, Input.CLICK_RIGHT);
+                wheat(10, 8, 7);
+                assertClicks("harvest " + i, Input.CLICK_LEFT);
+            }
+        } finally {
+            settings.mineGoalUpdateInterval.value = interval;
+            settings.autoTool.value = autoTool;
+            settings.considerPotionEffects.value = considerPotionEffects;
+        }
+    }
+
+    private void assertClicks(String when, Input click) {
+        assertNull(when, farm.onTick(false, true).goal);
+        assertTrue(when, ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getInputOverrideHandler().isInputForcedDown(click));
     }
 
     @Test
