@@ -23,6 +23,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,7 +33,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
@@ -48,26 +48,31 @@ public final class SpongeSchematic extends StaticSchematic {
         this.z = nbt.getInt("Length");
         this.states = new BlockState[this.x][this.z][this.y];
 
+        // version 3 has the blocks one level further down
+        boolean nested = nbt.contains("Blocks");
+        CompoundTag blocks = nested ? nbt.getCompound("Blocks") : nbt;
+
         Int2ObjectArrayMap<BlockState> palette = new Int2ObjectArrayMap<>();
-        CompoundTag paletteTag = nbt.getCompound("Palette");
+        Int2ObjectArrayMap<String> unknownPalette = new Int2ObjectArrayMap<>();
+        CompoundTag paletteTag = blocks.getCompound("Palette");
         for (String tag : paletteTag.getAllKeys()) {
             int index = paletteTag.getInt(tag);
 
             SerializedBlockState serializedState = SerializedBlockState.getFromString(tag);
             if (serializedState == null) {
-                throw new IllegalArgumentException("Unable to parse palette tag");
+                throw new IllegalArgumentException("Unable to parse palette tag " + tag);
             }
 
             BlockState state = serializedState.deserialize();
             if (state == null) {
-                throw new IllegalArgumentException("Unable to deserialize palette tag");
+                unknownPalette.put(index, serializedState.resourceLocation.toString());
+            } else {
+                palette.put(index, state);
             }
-
-            palette.put(index, state);
         }
 
         // BlockData is stored as an NBT byte[], however, the actual data that is represented is a varint[]
-        byte[] rawBlockData = nbt.getByteArray("BlockData");
+        byte[] rawBlockData = blocks.getByteArray(nested ? "Data" : "BlockData");
         int[] blockData = new int[this.x * this.y * this.z];
         int offset = 0;
         for (int i = 0; i < blockData.length; i++) {
@@ -80,19 +85,25 @@ public final class SpongeSchematic extends StaticSchematic {
             offset += varInt.getSize();
         }
 
+        Map<String, Integer> unknown = new TreeMap<>();
         for (int y = 0; y < this.y; y++) {
             for (int z = 0; z < this.z; z++) {
                 for (int x = 0; x < this.x; x++) {
                     int index = (y * this.z + z) * this.x + x;
                     BlockState state = palette.get(blockData[index]);
                     if (state == null) {
-                        throw new IllegalArgumentException("Invalid Palette Index " + index);
+                        String name = unknownPalette.get(blockData[index]);
+                        if (name == null) {
+                            throw new IllegalArgumentException("Invalid Palette Index " + index);
+                        }
+                        unknown.merge(name, 1, Integer::sum);
                     }
 
                     this.states[x][z][y] = state;
                 }
             }
         }
+        logUnknown(unknown);
     }
 
     private static final class SerializedBlockState {
@@ -108,11 +119,17 @@ public final class SpongeSchematic extends StaticSchematic {
             this.properties = properties;
         }
 
+        /**
+         * @return null if there is no such block
+         */
         private BlockState deserialize() {
             if (this.blockState == null) {
                 Block block = BuiltInRegistries.BLOCK.get(this.resourceLocation)
                     .map(Holder.Reference::value)
-                    .orElse(Blocks.AIR);
+                    .orElse(null);
+                if (block == null) {
+                    return null;
+                }
                 this.blockState = block.defaultBlockState();
 
                 this.properties.keySet().stream().sorted(String::compareTo).forEachOrdered(key -> {

@@ -19,7 +19,11 @@ package baritone.utils.schematic;
 
 import baritone.api.schematic.AbstractSchematic;
 import baritone.api.schematic.IStaticSchematic;
+import baritone.api.utils.Helper;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -29,6 +33,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * @since 12/23/2019
  */
 public class StaticSchematic extends AbstractSchematic implements IStaticSchematic {
+
+    private static final int MAX_UNKNOWN_LOGGED = 10;
 
     protected BlockState[][][] states;
 
@@ -40,6 +46,14 @@ public class StaticSchematic extends AbstractSchematic implements IStaticSchemat
         this.x = empty ? 0 : states.length;
         this.z = empty ? 0 : states[0].length;
         this.y = empty ? 0 : states[0][0].length;
+    }
+
+    /**
+     * Nothing is wanted where a file has a block that this version of the game doesn't, so what is there stays
+     */
+    @Override
+    public boolean inSchematic(int x, int y, int z, BlockState currentState) {
+        return super.inSchematic(x, y, z, currentState) && this.states[x][z][y] != null;
     }
 
     @Override
@@ -55,5 +69,21 @@ public class StaticSchematic extends AbstractSchematic implements IStaticSchemat
     @Override
     public BlockState[] getColumn(int x, int z) {
         return this.states[x][z];
+    }
+
+    /**
+     * @param unknown The names of blocks that a file has and this version of the game doesn't, and how many of each
+     */
+    public static void logUnknown(Map<String, Integer> unknown) {
+        if (!unknown.isEmpty()) {
+            int more = unknown.size() - MAX_UNKNOWN_LOGGED; // from a modded world it can be hundreds
+            Helper.HELPER.logDirect("The schematic has blocks that I don't know. I'll leave whatever is in their places: "
+                    + unknown.entrySet().stream()
+                    .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
+                    .limit(MAX_UNKNOWN_LOGGED)
+                    .map(e -> e.getValue() + "x " + e.getKey())
+                    .collect(Collectors.joining(", "))
+                    + (more > 0 ? " and " + more + " more kinds" : ""));
+        }
     }
 }
