@@ -20,6 +20,8 @@ package baritone.process;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
+import baritone.api.pathing.goals.Goal;
+import baritone.api.schematic.AbstractSchematic;
 import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerController;
@@ -32,7 +34,10 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
 import org.junit.After;
 import org.junit.Before;
@@ -448,6 +453,50 @@ public class BuilderForbiddenBlocksTest {
         assertFalse(waits(world, Blocks.SAND, 66));
         world.rows[0][0] = Blocks.AIR;
         assertTrue("it's lost", waits(world, Blocks.SAND, 66));
+    }
+
+    @Test
+    public void halfOfADoubleSlabGetsTheOther() throws Exception {
+        BlockState half = Blocks.OAK_SLAB.defaultBlockState();
+        BlockState both = half.setValue(SlabBlock.TYPE, SlabType.DOUBLE);
+        BuilderCalculationContext bcc = start(new World(row(Blocks.OAK_SLAB)), row(Blocks.OAK_SLAB));
+        ISchematic schematic = new AbstractSchematic(LENGTH, 1, 1) {
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                return both;
+            }
+        };
+        TestBaritone.set(BuilderProcess.class, builder, "schematic", schematic);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "schematic", schematic);
+        carry(Blocks.OAK_SLAB);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue("beside it", goal.isInGoal(0, 64, 1) && goal.isInGoal(0, 65, 1));
+        assertFalse("from below it could only be broken", goal.isInGoal(0, 63, 1));
+        carry();
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+        assertTrue("" + told("missing"), told("missing").containsKey(both));
+        assertEquals(Collections.emptyMap(), told("inTheWay"));
+    }
+
+    private boolean canBeMadeOf(BlockState wanted, BlockState placeable) throws Exception {
+        return (boolean) call("containsBlockState", Collections.singletonList(placeable), wanted);
+    }
+
+    @Test
+    public void slabsAndSnowAreStacked() throws Exception {
+        BlockState slab = Blocks.OAK_SLAB.defaultBlockState();
+        BlockState both = slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE);
+        assertTrue(canBeMadeOf(both, slab));
+        assertTrue(canBeMadeOf(slab, slab));
+        assertFalse(canBeMadeOf(slab, both));
+        assertFalse(canBeMadeOf(both, slab.setValue(SlabBlock.TYPE, SlabType.TOP)));
+        assertFalse(canBeMadeOf(slab.setValue(SlabBlock.TYPE, SlabType.TOP), slab));
+        assertFalse(canBeMadeOf(both, Blocks.BIRCH_SLAB.defaultBlockState()));
+        BlockState snow = Blocks.SNOW.defaultBlockState();
+        assertTrue(canBeMadeOf(snow.setValue(SnowLayerBlock.LAYERS, 5), snow));
+        assertFalse(canBeMadeOf(snow, snow.setValue(SnowLayerBlock.LAYERS, 2)));
     }
 
     @Test
