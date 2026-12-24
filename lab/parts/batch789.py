@@ -189,8 +189,8 @@ def c9_8(b):
         b.mark(); b.t("#stop", "#chatDebug true", "#goto 0 -60 0"); b.near(0, -60, 0, 60); b.t("#goto 200 -60 0", "(3 s)"); one = menu(b, 15); b.g.do("close"); t = b.near(200, -60, 0, 90)
         b.t("#goto 0 -60 0", "(3 s)"); two_ = menu(b, 15); n = late(b); b.g.leave(); stuck = alone(b); x = 0 if stuck else b.g.state()["pos"][0]; b.t("#chatDebug true", "#goto 0 -60 0"); u = None if stuck else b.near(0, -60, 0, 90); n = max(n, late(b)); b.t("#stop"); paused = one <= 2 and two_ <= 2
         b.check("9.8a", c9_8.__doc__, None if not paused or stuck else bool(t and u and x > 5 and not n), f"walks on and arrives after the first pause in {sec(t)}, after joining again from x {x:.0f} in {sec(u)}, {n} times 'taken too long'" + ("" if paused else f". The menu didn't stop the game: {one} and {two_} ticks went by") + (f". Stuck at {stuck}" if stuck else ""), "both, never", ["with the advancements screen in place of Escape"])
-    begin(b); x = b.g.state()["pos"][0]; b.t("#goto ~100 ~"); b.g.do("click advancements"); time.sleep(5); open_ = b.g.do("screen").startswith("other"); d = b.g.state()["pos"][0] - x; b.g.do("close"); b.t("#stop")
-    b.check("9.8b", "A menu on the server (nothing got worse)", d > 10 if open_ else None, f"{d:.0f} blocks in 5 s with the menu open {open_}", "he walks on (over 10 blocks is the lab's own number)")
+    begin(b); b.hands(); b.mark(); x = b.g.state()["pos"][0]; b.t("#goto ~100 ~"); b.g.do("click advancements"); time.sleep(.3); at, x1 = b.g.do("screen"), b.g.state()["pos"][0]; time.sleep(4.7); then = b.g.do("screen"); open_ = at.startswith("other") and then.startswith("other"); d = b.g.state()["pos"][0] - x; b.g.do("close"); b.t("#stop")
+    b.check("9.8b", "A menu on the server (nothing got worse)", d > 10 if open_ else None, f"{d:.0f} blocks in 5 s, {x1 - x:.1f} of them before the menu was up. The screen at first: {at}, and after 5 s: {then}", "he walks on (over 10 blocks is the lab's own number)")
 
 
 class Gear:
@@ -248,7 +248,7 @@ def c8_1(b):
     b.walk(); b.c("tp @p 0.5 -60 1200.5", "(3 s)", "worldborder center 0.0 1200.0", "worldborder set 40", "effect give @p resistance infinite 4 true", "tp @p 30.5 -60 1225.5", "(3 s)")
     try:
         k = tick(b); b.t("#goto 0 1200"); t = b.near(0, -60, 1200, 30); b.t("#stop", "(1.2 s)"); r = rows(b, k); x, z = max(q[3][0] for q in r), max(q[3][2] for q in r)
-        b.check("8.1a", c8_1.__doc__, bool(t and x <= 31 and z <= 1226), f"there in {sec(t)}, at most x {x:.1f} and z {z:.1f}", "within 30 s, never past x 31 or z 1226")
+        b.check("8.1a", c8_1.__doc__, bool(t and x <= 31 and z <= 1226), f"there in {sec(t)}, at most x {x:.1f} and z {z:.1f}, {late(b)} times 'taken too long', ends at {b.pos()}", "within 30 s, never past x 31 or z 1226")
         b.c("tp @p 0.5 -60 1200.5", "worldborder center 0.3 1200.3", "worldborder set 20"); good, notes = 0, []
         for x, z in ((10, 1200), (-10, 1200), (0, 1210), (0, 1190)): b.t(f"#goto {x} {z}", "(15 s)"); p = b.pos(); good += (math.floor(p[0]), math.floor(p[2])) == (x, z); notes.append(f"{x} {z}: at {p}")
         b.t("#stop"); b.check("8.1b", "The block that the border cuts (nothing got worse)", good == 4, f"{good} of 4 end in that column", "4 of 4", notes)
@@ -277,17 +277,17 @@ def c8_3(b):
 
 def c7_1(b):
     "A bed is saved on a right click"
-    b.clean(); b.c("setblock 10 -60 1700 white_bed[facing=east,part=foot]", "setblock 11 -60 1700 white_bed[facing=east,part=head]"); b.t("#wp clear bed"); b.c("tp @p 9.5 -60 1700.5 -90 50", "(3 s)")
+    b.clean(); b.c("setblock 10 -60 1700 white_bed[facing=east,part=foot]", "setblock 11 -60 1700 white_bed[facing=east,part=head]"); b.t("#wp clear bed"); b.hands(); b.c("tp @p 9.5 -60 1700.5 -90 50", "(3 s)"); st, bed = b.g.state(), b.differ((10, -60, 1700, 11, -60, 1700), "white_bed")
     for _ in range(2): b.g.do("click use"); time.sleep(.5)
-    hit = bool(b.said("Respawn point set")); b.t("#wp list bed", "(0.5 s)"); n = len(b.said(r"BED .*@ ")); b.c("fill 10 -60 1700 11 -60 1700 air", "spawnpoint @p 0 -60 0"); b.check("7.1", c7_1.__doc__, n == 1 if hit or n else None, f"{n} BED in the list, the click hit the bed {hit}", "exactly one")
+    hit = bool(b.said("Respawn point set")); b.t("#wp list bed", "(0.5 s)"); n = len(b.said(r"BED .*@ ")); b.c("fill 10 -60 1700 11 -60 1700 air", "spawnpoint @p 0 -60 0"); b.check("7.1", c7_1.__doc__, n == 1 if hit or n else None, f"{n} BED in the list, the click hit the bed {hit}", "exactly one", [f"stands at {st['pos']}, looks {st['yaw']} {st['pitch']}, blocks there that are no bed: {bed}"])
 
 
 def c7_2(b):
     "Odd values"
     b.clean(); b.c("tp @p 0.5 -60 1700.5", "(3 s)", "summon pig 6 -60 1700 {NoAI:1b}")
     try:
-        b.t("#pathingMapLoadFactor 1", "#smoothLookTicks -1", "#followTargetMaxDistance 50000", "#goto 0 -60 1710"); t = full(b, 10, lambda s: abs(s["pos"][0] - .5) < .99 and abs(s["pos"][2] - 1710.5) < .99); b.t("#follow entities", "(10 s)"); p, pig = b.pos(), b.s.pos("@e[type=pig,limit=1]"); b.t("#stop"); d = math.dist(p, pig)
-        b.check("7.2", c7_2.__doc__, t is not None and d <= 3, f"the game is open, there in {sec(t)}, then {d:.1f} from the pig", "open, there, within 3")
+        b.t("#pathingMapLoadFactor 1", "#smoothLookTicks -1", "#followTargetMaxDistance 50000", "#goto 0 -60 1710"); t = full(b, 10, lambda s: abs(s["pos"][0] - .5) < .99 and abs(s["pos"][2] - 1710.5) < .99); b.t("#follow entities", "(10 s)"); p, pig = b.pos(), b.s.pos("@e[type=pig,limit=1]"); b.t("#stop"); d = math.dist(*(tuple(map(math.floor, q)) for q in (p, pig)))  # from block to block, as followRadius counts its 3 blocks (GoalNear)
+        b.check("7.2", c7_2.__doc__, t is not None and d <= 3, f"the game is open, there in {sec(t)}, then {d:.1f} from the pig's block, {math.dist(p, pig):.1f} from the middle of the pig", "open, there, within 3 blocks")
     except OSError as e:
         b.check("7.2", c7_2.__doc__, False, f"the game closed: {e}", "stays open"); b.g.stop(); f = b.g.dir / "baritone/settings.txt"
         f.write_text("".join(l for l in f.read_text().splitlines(True) if not re.match(r"(?i)(pathingMapLoadFactor|smoothLookTicks|followTargetMaxDistance)\b", l))); b.g.start().join()
@@ -301,8 +301,13 @@ def c7_3(b):
 
 def c7_4(b):
     "#surface"
-    b.clean(); b.c("fill 92 -60 1692 108 39 1708 stone", "fill 99 -20 1699 101 -18 1701 air", "item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64", "tp @p 100.5 -20 1700.5", "(3 s)"); b.t("#surface"); t = b.near(100, 40, 1700, 90); time.sleep(1); early = len(b.said("Already at surface")); b.mark(); b.t("#surface", "(0.5 s)"); two_ = len(b.said("Already at surface"))
-    b.t("#stop"); b.c("fill 92 -60 1692 108 39 1708 air"); b.check("7.4", c7_4.__doc__, bool(t and two_), f"up in {sec(t)}, 'Already at surface' {early} times at the first and {two_} at the second", "within 90 s, and the second says so")
+    b.clean(); b.c("fill 92 -60 1692 108 39 1708 stone", "fill 99 -20 1699 101 -18 1701 air", "item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64")
+    # #surface asks for the daylight (SurfaceCommand), and the client works its light out only while it draws, which the lab leaves out: without this it's noon in the cave
+    b.g.do("render on")
+    try: b.c("tp @p 100.5 -20 1700.5", "(3 s)", "(8 s)"); y = b.pos()[1]; b.t("#surface", "(1 s)")
+    finally: b.g.do("render off")
+    first = [l for l in b.chat() if re.search("Going to|Already at surface|No higher", l)][:1]; t = b.near(100, 40, 1700, 89); time.sleep(1); early = len(b.said("Already at surface")); b.t("#surface", "(0.5 s)"); two_ = len(b.said("Already at surface")) - early
+    b.t("#stop"); b.c("fill 92 -60 1692 108 39 1708 air"); b.check("7.4", c7_4.__doc__, bool(t and two_), f"from y {y:.0f}, the first says {first}, up in {sec(t)}, 'Already at surface' {early} times at the first and {two_} at the second", "within 90 s, and the second says so")
 
 
 def c7_5(b):
@@ -312,8 +317,16 @@ def c7_5(b):
 
 def c7_6(b):
     "#goto a block that can't be mined"
-    b.clean(); b.c("setblock 10 -60 1720 barrel", "setblock 10 -59 1720 water", "tp @p 0.5 -60 1720.5", "(5 s)"); k = tick(b); off = lambda p: math.hypot(p[0] - 10.5, p[2] - 1720.5); b.t("#goto barrel"); t = full(b, 15, lambda s: max(abs(s["pos"][0] - 10.5), abs(s["pos"][2] - 1720.5)) <= 1.8); b.g.do("close"); time.sleep(1.2); far = max(off(r[3]) for r in rows(b, k))
-    b.t("#stop"); b.c("fill 0 -60 1711 20 -59 1729 air"); b.check("7.6", c7_6.__doc__, t is not None and far <= 15, f"beside it after {sec(t)}, {far:.1f} blocks away at most", "within 15 s, never more than 15")
+    # in the 5 s the list's water runs down on all sides and 7 blocks further, and no build walks through flowing water (MovementHelper.canWalkThroughPosition). So the world's clock stands
+    # still, players aside, and the water stays on the barrel, where it forbids to mine it
+    b.clean(); b.c("tick freeze")
+    try: c7_6still(b)
+    finally: b.c("tick unfreeze")
+
+
+def c7_6still(b):
+    b.c("setblock 10 -60 1720 barrel", "setblock 10 -59 1720 water", "tp @p 0.5 -60 1720.5", "(5 s)"); still = b.passed("block 10 -59 1720 water") and b.passed("block 9 -60 1720 air") and b.passed("block 10 -60 1720 barrel"); k = tick(b); off = lambda p: math.hypot(p[0] - 10.5, p[2] - 1720.5); b.t("#goto barrel"); t = full(b, 15, lambda s: max(abs(s["pos"][0] - 10.5), abs(s["pos"][2] - 1720.5)) <= 1.8); b.g.do("close"); time.sleep(1.2); far = max(off(r[3]) for r in rows(b, k))
+    b.t("#stop"); b.c("fill 0 -60 1711 20 -59 1729 air"); b.check("7.6", c7_6.__doc__, t is not None and far <= 15 if still else None, f"beside it after {sec(t)}, {far:.1f} blocks away at most, the water kept from flowing {still}", "within 15 s, never more than 15")
 
 
 def c7_7(b):
@@ -334,8 +347,9 @@ def c7_9(b):
 
 def c7_10(b):
     "One waypoint twice"
-    b.clean(); b.t("#wp clear user", "#wp save user base 10 -60 600", "(3 s)", "#wp save user base 10 -60 600", "(0.5 s)"); word = r"USER base @ (.+)"; saved = [re.search(word, l)[1] for l in b.said("Waypoint added: " + word)]; b.mark(); b.t("#wp list user", "(0.5 s)"); there = [re.search(word, l)[1] for l in b.said(word)]; b.t("#wp info base", "(0.5 s)"); one = not b.said("Multiple waypoints")
-    b.check("7.10", c7_10.__doc__, len(saved) == 2 and there == saved[1:] and saved[0] != saved[1] and one, f"saved at {saved}, in the list {there}, #wp info finds one {one}", "one entry, with the time of the second")
+    b.clean(); b.t("#wp clear user", "#wp save user base 10 -60 600", "(3 s)", "#wp save user base 10 -60 600", "(0.5 s)"); word = r"USER base @ (.+)"; saved = [re.search(word, l)[1] for l in b.said("Waypoint added: " + word)]; b.mark(); b.t("#wp list user", "(0.5 s)"); there = [re.search(word, l)[1] for l in b.said(word)]; b.mark(); b.t("#wp info base", "(0.5 s)"); base = b.chat()[1:4]; b.mark(); b.t("#wp info user", "(0.5 s)"); one = bool(b.said(word)) and not b.said("Multiple waypoints")
+    # "base" is the other name of the tag home (IWaypoint.Tag), so the list's #wp info base shows the homes of 7.8. The one that was saved here is the only one of the tag user
+    b.check("7.10", c7_10.__doc__, len(saved) == 2 and there == saved[1:] and saved[0] != saved[1] and one, f"saved at {saved}, in the list {there}, #wp info user finds one {one}, and #wp info base, which means the homes: {base}", "one entry, with the time of the second")
 
 
 def c7_11(b):

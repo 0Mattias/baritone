@@ -1,5 +1,5 @@
 """The world and the words of FOURTH-BATCH.md: CLEAN, WALK, console, client. Checks written with it read like the list."""
-import re, subprocess, sys, time
+import math, re, subprocess, sys, time
 
 SETUP = """gamerule randomTickSpeed 0
 gamerule doDaylightCycle false
@@ -36,7 +36,7 @@ class Batch:
         # its dimensions are written for 1.21.4, and a newer server may not start with them. Nothing in parts/versions.py goes there
         if files.exists() and not lab.since(1, 21, 5): subprocess.run([sys.executable, "-I", str(files), str(self.s.world), str(self.g.dir)], check=True)
         self.s.start(); self.s(SETUP); self.g.start().join()
-        self.marked = 0
+        self.marked, self.since = 0, time.monotonic()
 
     # ---- the list's words
     def c(self, *lines): return self.s(*lines)
@@ -45,7 +45,10 @@ class Batch:
         self.t("#stop", "#sel clear", "#set reset all", "#chatDebug true")
         self.c("gamemode survival @p", "clear @p", "effect clear @p", "kill @e[type=!player]", "effect give @p instant_health 1 4 true", "effect give @p saturation 1 10 true"); self.t(*client); self.mark()
     def walk(self, *client): self.clean("#allowBreak false", "#allowPlace false", *client)
-    def mark(self): self.marked = self.g.mark(); return self.marked
+    def mark(self): self.marked, self.since = self.g.mark(), time.monotonic(); return self.marked
+    def hands(self):
+        """Draws for 3 s. The game's red loading screen stays for 2 s after the title and only goes away while something is drawn, and until then the game takes no key and no click in the world"""
+        self.g.do("render on"); time.sleep(3); self.g.do("render off")
 
     # ---- looking
     def pos(self): return self.s.pos("@p")
@@ -60,11 +63,41 @@ class Batch:
     def near(self, x, y, z, seconds, far=0.99, high=0.6):
         """Waits until the player is in that block, more or less. Seconds it took, or None"""
         return self.g.until(lambda s: abs(s["pos"][0] - x - 0.5) <= far and abs(s["pos"][2] - z - 0.5) <= far and abs(s["pos"][1] - y) <= high, seconds)
+    def cells(self, x1, y1, z1, x2, y2, z2):
+        """What the client itself has there: {(x, y, z): 'oak_slab[type=bottom,waterlogged=true]'}, '?' where nothing is loaded"""
+        f = self.g.dir / "cells.txt"; f.unlink(missing_ok=True); self.g.do(f"dump {x1} {y1} {z1} {x2} {y2} {z2} {f}"); names = [n for l in f.read_text().splitlines() for c, n in [l.split(" ", 1)] for _ in range(int(c))]
+        return dict(zip(((x, y, z) for y in range(y1, y2 + 1) for z in range(z1, z2 + 1) for x in range(x1, x2 + 1)), names))
+    def sees(self, box, what, n=1, seconds=5):
+        """Waits until the client has n blocks there whose name starts like that. The console answers before the client has heard of the change, and a command in that moment works with the old blocks"""
+        end = time.monotonic() + seconds
+        while sum(bool(re.match(what, c)) for c in self.cells(*box).values()) < n:
+            if time.monotonic() > end: return False
+            time.sleep(.02)
+        return True
+    def differ(self, box, what):
+        """The blocks there that aren't like that, for a note"""
+        return " | ".join(f"{x} {y} {z} {c}" for (x, y, z), c in self.cells(*box).items() if not re.match(what, c))[:600] or "none"
     def highest(self): return max(r[3][1] for r in self.g.ticks()[-100:])
 
+    def tell(self):
+        """What happened since the mark: every chat line once, numbers aside, with how often it came, and where the player was, a point a second while he moved"""
+        lines = {}
+        for l in self.chat(): lines.setdefault(re.sub(r"-?\d+(\.\d+)?", "#", l), []).append(l)
+        said = " | ".join((f"{len(v)}x " if len(v) > 1 else "") + v[0].replace("[Baritone] ", "")[:170] for v in lines.values()); rows, way, last = self.g.ticks(), [], None
+        if rows:
+            try: now = self.g.state()["tick"]
+            except Exception: now = rows[-1][0]  # the game is gone, or he's in no world
+            first = now - (time.monotonic() - self.since) * 20
+            for r in rows:
+                if r[0] >= first and (last is None or r[0] >= last[0] + 20 and math.dist(r[3], last[3]) > .5): way.append(f"{(r[0] - first) / 20:.0f} s " + " ".join(f"{v:.1f}" for v in r[3])); last = r
+            way = way[::len(way) // 40 + 1] + [f"at the end {' '.join(f'{v:.1f}' for v in rows[-1][3])}"]
+        return ["chat: " + (said if len(said) < 2600 else said[:1700] + " ... " + said[-900:]), "way: " + " | ".join(way)]
+
     def check(self, number, what, ok, counted, mark="", notes=()):
-        """With a miss the last lines of the chat go along"""
-        if ok is False: notes = [*notes, "chat: " + " | ".join(self.chat()[-8:])[:900]]
+        """With a miss, or when it can't say, the chat and the way go along"""
+        if ok is not True:
+            try: notes = [*notes, *self.tell()]
+            except Exception as e: notes = [*notes, f"no chat and way: {type(e).__name__} {e}"]
         return self.lab.result(number, what, ok, counted, mark, notes)
 
 
