@@ -201,7 +201,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     logDebug("All done. At " + goal);
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
-                    if (goal != null && Baritone.settings().disconnectOnArrival.value) { // without a goal we were told to stop, and didn't arrive
+                    if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards()) { // without a goal we were told to stop, and didn't arrive
                         ctx.world().disconnect();
                     }
                     return;
@@ -276,6 +276,14 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
             }
         }
+    }
+
+    /**
+     * Whether where we were going was only the next ore, block or crop, or a place to jump off. Nobody arrives there
+     */
+    private boolean goesOnAfterwards() {
+        return goalFrom != null && (goalFrom == baritone.getMineProcess() || goalFrom == baritone.getBuilderProcess()
+                || goalFrom == baritone.getFarmProcess() || goalFrom == baritone.getExploreProcess() || goalFrom == baritone.getElytraProcess());
     }
 
     @Override
