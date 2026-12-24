@@ -55,10 +55,14 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     private static final double MARGIN = 0.2;
     // the server says what a hit did, and until then nothing has to change
     private static final int HITS_WITHOUT_EFFECT = 12;
+    // an enderman takes its time to come back
+    private static final int QUIET_TICKS = 100;
 
     private double last;
     private float health;
     private int hits;
+    private double nearest;
+    private int quiet;
 
     public SwarmHitProcess(final Baritone baritone) {
         super(baritone);
@@ -69,10 +73,17 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         this.last = Double.MAX_VALUE;
         this.health = Float.MAX_VALUE;
         this.hits = 0;
+        this.nearest = Double.MAX_VALUE;
+        this.quiet = 0;
     }
 
     @Override
     protected void stop() {}
+
+    @Override
+    boolean isGettingOn() {
+        return this.isActive() && this.quiet < QUIET_TICKS;
+    }
 
     /**
      * Why it won't, or {@code null}
@@ -104,9 +115,15 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             return this.end(State.NO_WAY);
         }
         this.last = target.distanceTo(ctx.player());
+        this.quiet++;
+        if (this.last < this.nearest - 1) {
+            this.nearest = this.last;
+            this.quiet = 0;
+        }
         if (target instanceof LivingEntity && ((LivingEntity) target).getHealth() < this.health) {
             this.health = ((LivingEntity) target).getHealth();
             this.hits = 0;
+            this.quiet = 0;
         }
         if (this.hits > HITS_WITHOUT_EFFECT) {
             return this.end(State.NOTHING);

@@ -41,6 +41,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EndPortalFrameBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
@@ -606,6 +607,7 @@ public class SwarmSkillTest {
         this.yard.useOn = (hand, hit) -> {
             assertEquals(new BlockPos(x, y, z), hit.getBlockPos());
             assertEquals(Direction.UP, hit.getDirection());
+            assertFalse("in its own fire", this.yard.feet.z == z && Math.abs(this.yard.feet.x - x) <= 1 && this.yard.feet.y > y);
             clicks[0]++;
             this.yard.inventory.getSelected().setDamageValue(1);
             return InteractionResult.SUCCESS;
@@ -616,7 +618,6 @@ public class SwarmSkillTest {
             final PathingCommand command = process.onTick(false, true);
             if (command.goal != null && !command.goal.isInGoal(this.yard.feet.x, this.yard.feet.y, this.yard.feet.z)) {
                 this.yard.go(command.goal);
-                assertFalse("in its own fire", this.yard.feet.x == x && this.yard.feet.z == z);
             }
         }
         assertFalse("never ends", process.isActive());
@@ -631,7 +632,7 @@ public class SwarmSkillTest {
     public void lightsAPortalFromTheSide() {
         for (final int bottom : new int[]{63, 64}) {
             this.frame(bottom);
-            for (final int[] from : new int[][]{{2, 5}, {2, 11}, {13, 5}, {13, 11}, {5, 7}, {12, 9}, {2, 8}}) {
+            for (final int[] from : new int[][]{{2, 5}, {2, 11}, {13, 5}, {13, 11}, {5, 7}, {12, 9}, {2, 8}, {8, 8}, {9, 8}}) {
                 this.yard.stand(from[0], 64, from[1]);
                 assertEquals("from " + Arrays.toString(from), 1, this.lights(8, bottom, 8));
             }
@@ -752,6 +753,41 @@ public class SwarmSkillTest {
             assertEquals("at " + Arrays.toString(at), hits + 1, this.yard.hits());
             assertTrue("not at its eyes", this.yard.pitch() > -5);
         }
+    }
+
+    /**
+     * It may take longer than anything else it does without moving
+     */
+    @Test
+    public void waitsForAsLongAsSomethingComesOfIt() {
+        final SwarmTask task = SwarmTask.hit("h", this.yard.enderman(8.5, 64, 2.5), null, true);
+        this.yard.stand(8, 64, 12);
+        final SwarmSkillProcess process = this.begin(task);
+        process.onTick(false, true);
+        assertTrue(this.ground.look(task).busy);
+        for (int i = 0; i < 300; i++) {
+            process.onTick(false, true);
+            this.ground.look(task);
+        }
+        assertFalse("nothing happens", this.ground.look(task).busy);
+        this.yard.stand(8, 64, 8);
+        process.onTick(false, true);
+        assertTrue("it's closer", process.isGettingOn());
+    }
+
+    /**
+     * Beside a chest, and there's no way to click on it
+     */
+    @Test
+    public void saysSoWhenSomethingIsInFrontOfATable() {
+        this.yard.put(8, 64, 8, Blocks.CRAFTING_TABLE);
+        this.yard.put(8, 65, 8, Blocks.STONE);
+        this.yard.put(8, 64, 9, Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true).setValue(TrapDoorBlock.FACING, Direction.SOUTH));
+        this.bag(0, Items.COBBLESTONE, 3);
+        this.bag(1, Items.STICK, 2);
+        this.yard.stand(8, 64, 9);
+        final SwarmTask task = SwarmTask.craft("c", "stone_pickaxe", 1, List.of("cobblestone", "cobblestone", "cobblestone", "", "stick", "", "", "stick", ""), BENCH);
+        assertTrue(this.run(task).noWay);
     }
 
     @Test

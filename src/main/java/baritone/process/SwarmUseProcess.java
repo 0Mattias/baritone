@@ -22,6 +22,7 @@ import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.PathingCommand;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
@@ -87,6 +88,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final double CLOSE = 2.6;
     private static final double OFF_CENTER = 0.18;
     private static final double EYES = 1.62;
+    private static final double SNEAKING_EYES = 1.27;
     // of a side, in both directions from its middle
     private static final double[][] POINTS = {{0, 0}, {0.35, 0.35}, {-0.35, -0.35}, {0.35, -0.35}, {-0.35, 0.35}, {0.35, 0}, {-0.35, 0}, {0, 0.35}, {0, -0.35}};
     // from here on one can go to bed, without a thunderstorm
@@ -394,13 +396,15 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         // a bed takes nobody who is more than three blocks away
         final double reach = this.closer || this.task.kind == SwarmTask.Kind.SLEEP ? CLOSE : REACH;
         // nor does it stand where a fire or lava is about to be
-        final boolean isTaken = isBlock || this.task.what != null && inHand != null && burns(ctx.player().getItemInHand(inHand));
-        final Reach goal = new Reach(on, side, isTaken && side != null ? on.relative(side) : null, reach, this.sees);
+        final boolean burns = this.task.what != null && inHand != null && burns(ctx.player().getItemInHand(inHand));
+        final Reach goal = new Reach(on, side, side != null && burns ? this.fire(on, on.relative(side)) : side != null && isBlock ? Set.of(on.relative(side)) : Set.of(), reach, this.sees);
         if (!isSafeToCancel || !ctx.player().onGround()) {
             return walk(goal);
         }
-        final boolean there = this.task.kind != SwarmTask.Kind.SLEEP || goal.isInGoal(ctx.playerFeet());
-        final BlockHitResult hit = near && there ? this.see(on, side, isBucket) : null;
+        final BetterBlockPos feet = ctx.playerFeet();
+        final boolean there = this.task.kind == SwarmTask.Kind.SLEEP ? goal.isInGoal(feet) : !goal.isTaken(feet.x, feet.y, feet.z);
+        // it sneaks to put a block somewhere, and from down there it sees less
+        final BlockHitResult hit = near && there ? this.see(on, side, isBucket, isBlock ? ctx.playerFeetAsVec().add(0, SNEAKING_EYES, 0) : ctx.player().getEyePosition(1)) : null;
         if (hit == null) {
             if (!goal.isInGoal(ctx.playerFeet())) {
                 this.blind = 0;
@@ -409,7 +413,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             if (++this.blind > BLIND_TICKS) {
                 this.blind = 0;
                 // there's a wall in between, or a corner, like the side of the frame that it wants to light
-                final Set<BlockPos> sees = this.sees == null ? this.placesToSee(on, side, isBucket, goal) : new HashSet<>(this.sees);
+                final Set<BlockPos> sees = this.sees == null ? this.placesToSee(on, side, isBucket, goal, isBlock ? SNEAKING_EYES : EYES) : new HashSet<>(this.sees);
                 sees.remove(new BlockPos(ctx.playerFeet()));
                 if (!sees.isEmpty() && this.misled++ < MAX_TRIES) {
                     this.sees = sees;
@@ -497,7 +501,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     /**
      * All that a goal takes from where it would see what to click on, standing in the middle of it
      */
-    private Set<BlockPos> placesToSee(final BlockPos on, final Direction side, final boolean isBucket, final Reach goal) {
+    private Set<BlockPos> placesToSee(final BlockPos on, final Direction side, final boolean isBucket, final Reach goal, final double eyes) {
         final Set<BlockPos> places = new HashSet<>();
         final int far = (int) Math.ceil(goal.reach + EYES);
         for (final BlockPos feet : BlockPos.betweenClosed(on.offset(-far, -far, -far), on.offset(far, far, far))) {
@@ -505,7 +509,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                 continue;
             }
             final double floor = this.floor(feet);
-            if (!Double.isNaN(floor) && this.see(on, side, isBucket, new Vec3(feet.getX() + 0.5, floor + EYES, feet.getZ() + 0.5)) != null) {
+            if (!Double.isNaN(floor) && this.see(on, side, isBucket, new Vec3(feet.getX() + 0.5, floor + eyes, feet.getZ() + 0.5)) != null) {
                 places.add(feet.immutable());
             }
         }
@@ -524,7 +528,33 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             return in.max(Direction.Axis.Y) > 0.6 ? Double.NaN : feet.getY() + in.max(Direction.Axis.Y);
         }
         final VoxelShape below = ctx.world().getBlockState(feet.below()).getCollisionShape(ctx.world(), feet.below());
-        return below.isEmpty() ? feet.getY() : feet.getY() - 1 + Math.min(1, below.max(Direction.Axis.Y));
+        return below.isEmpty() ? Double.NaN : feet.getY() - 1 + Math.min(1, below.max(Direction.Axis.Y));
+    }
+
+    /**
+     * Where the fire goes. In the frame of a portal that's all of it
+     */
+    private Set<BlockPos> fire(final BlockPos on, final BlockPos at) {
+        final Set<BlockPos> taken = new HashSet<>();
+        taken.add(at);
+        if (ctx.world().getBlockState(on).getBlock() == Blocks.OBSIDIAN) {
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                if (ctx.world().getBlockState(at.relative(side).below()).getBlock() == Blocks.OBSIDIAN) {
+                    taken.add(at.relative(side));
+                }
+            }
+        }
+        return taken;
+    }
+
+    @Override
+    boolean triesOtherwise() {
+        if (this.sees == null || this.closer) {
+            return false;
+        }
+        this.sees = null; // all of those are walled in
+        this.closer = true;
+        return true;
     }
 
     private static boolean burns(final ItemStack stack) {
@@ -582,19 +612,23 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
         private final BlockPos on;
         private final Direction side;
-        private final BlockPos free;
+        private final Set<BlockPos> taken;
         private final double reach;
         private final Set<BlockPos> only;
 
         /**
          * @param only the places that count, or {@code null} for all of them. Nobody changes it any more
          */
-        Reach(final BlockPos on, final Direction side, final BlockPos free, final double reach, final Set<BlockPos> only) {
+        Reach(final BlockPos on, final Direction side, final Set<BlockPos> taken, final double reach, final Set<BlockPos> only) {
             this.on = on;
             this.side = side;
-            this.free = free;
+            this.taken = taken;
             this.reach = reach;
             this.only = only;
+        }
+
+        boolean isTaken(final int x, final int y, final int z) {
+            return !this.taken.isEmpty() && (this.taken.contains(new BlockPos(x, y, z)) || this.taken.contains(new BlockPos(x, y + 1, z)));
         }
 
         @Override
@@ -605,7 +639,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             if (x == this.on.getX() && z == this.on.getZ() && (y == this.on.getY() || y + 1 == this.on.getY())) {
                 return false;
             }
-            if (this.free != null && x == this.free.getX() && z == this.free.getZ() && (y == this.free.getY() || y + 1 == this.free.getY())) {
+            if (this.isTaken(x, y, z)) {
                 return false;
             }
             final double dx = x - this.on.getX();
@@ -624,12 +658,12 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
         @Override
         public boolean equals(final Object o) {
-            return o instanceof Reach && ((Reach) o).on.equals(this.on) && ((Reach) o).side == this.side && ((Reach) o).reach == this.reach && java.util.Objects.equals(((Reach) o).free, this.free) && java.util.Objects.equals(((Reach) o).only, this.only);
+            return o instanceof Reach && ((Reach) o).on.equals(this.on) && ((Reach) o).side == this.side && ((Reach) o).reach == this.reach && ((Reach) o).taken.equals(this.taken) && java.util.Objects.equals(((Reach) o).only, this.only);
         }
 
         @Override
         public int hashCode() {
-            return this.on.hashCode() * 31 + java.util.Objects.hash(this.side, this.free);
+            return this.on.hashCode() * 31 + java.util.Objects.hash(this.side, this.taken);
         }
 
         @Override

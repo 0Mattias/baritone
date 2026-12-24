@@ -400,7 +400,7 @@ final class SwarmGround implements SwarmWork.Ground {
         progress.noWay = state == SwarmSkillProcess.State.NO_WAY || this.skill.pollNoWay();
         progress.counted = this.skill.remaining() >= 0;
         progress.left = Math.max(0, this.skill.remaining());
-        progress.busy = task.kind == SwarmTask.Kind.HIT && this.isMoving() || task.kind == SwarmTask.Kind.SLEEP && ctx.player().isSleeping();
+        progress.busy = task.kind == SwarmTask.Kind.HIT && this.isMoving() || this.skill.isGettingOn() || task.kind == SwarmTask.Kind.SLEEP && ctx.player().isSleeping();
         if (task.to != null) {
             progress.away = Math.sqrt(ctx.playerFeet().distToCenterSqr(task.to[0] + 0.5, task.to[1] + 0.5, task.to[2] + 0.5));
         }

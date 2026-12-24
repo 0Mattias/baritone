@@ -131,6 +131,22 @@ abstract class SwarmSkillProcess extends BaritoneProcessHelper {
     }
 
     /**
+     * When there's no way to where it wanted to go
+     *
+     * @return whether it knows of somewhere else
+     */
+    boolean triesOtherwise() {
+        return false;
+    }
+
+    /**
+     * Whether something has come of it lately, although it may only stand there
+     */
+    boolean isGettingOn() {
+        return false;
+    }
+
+    /**
      * How many are still to be made, or -1 if there is nothing to count
      */
     int remaining() {
@@ -145,7 +161,7 @@ abstract class SwarmSkillProcess extends BaritoneProcessHelper {
     @Override
     public final PathingCommand onTick(final boolean calcFailed, final boolean isSafeToCancel) {
         baritone.getInputOverrideHandler().clearAllKeys();
-        this.noWay |= calcFailed;
+        this.noWay |= calcFailed && !this.triesOtherwise();
         return this.work(isSafeToCancel);
     }
 
