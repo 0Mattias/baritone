@@ -60,6 +60,11 @@ class SwarmSky implements SwarmBot.Body {
     BiPredicate<Integer, Integer> hot = (x, z) -> false;
     boolean burnt;
     /**
+     * Whether that is magma, which does nothing to whoever sneaks
+     */
+    boolean magma = true;
+    int scorched;
+    /**
      * Nothing from this x on is loaded
      */
     double edge = Double.POSITIVE_INFINITY;
@@ -82,6 +87,10 @@ class SwarmSky implements SwarmBot.Body {
      * A glide goes on for a moment on the ground, until the server has seen that too
      */
     private int groundTicks;
+    /**
+     * The server says nothing, so a glide that has come to the ground goes on there
+     */
+    boolean silent;
     int crashes;
     float health = 20;
     double highest;
@@ -191,6 +200,10 @@ class SwarmSky implements SwarmBot.Body {
             this.used++;
             this.burning = 25;
         }
+        if (move.walk && this.onGround()) {
+            // at three tenths of the speed for whoever sneaks
+            this.motion = this.motion.add(SwarmPilot.unit(new Vec3(this.look.x, 0, this.look.z)).scale(move.sneak ? 0.0294 : 0.098));
+        }
         final boolean glides = this.gliding;
         if (glides) {
             if (this.motion.y > -0.5 && this.fallen > 1) {
@@ -241,7 +254,7 @@ class SwarmSky implements SwarmBot.Body {
         final double lost = Math.sqrt(this.motion.x * this.motion.x + this.motion.z * this.motion.z) - Math.sqrt(stopped.x * stopped.x + stopped.z * stopped.z);
         this.motion = new Vec3(still(stopped.x), lower == null ? 0 : before.y, still(stopped.z));
         this.groundTicks = !glides ? 0 : this.landed ? this.groundTicks + 1 : this.groundTicks > 0 ? 2 : 0;
-        if (this.groundTicks > 1) {
+        if (this.groundTicks > 1 && !this.silent) {
             this.lying = this.gliding;
             this.gliding = false;
             this.groundTicks = 0;
@@ -257,6 +270,7 @@ class SwarmSky implements SwarmBot.Body {
             this.gliding = false;
         }
         this.pos = to;
+        this.scorched += this.onGround() && this.hurts(this.pos) && !(this.magma && move.sneak) ? 1 : 0;
         this.burnt |= to.y < this.lava.applyAsInt((int) Math.floor(to.x), (int) Math.floor(to.z));
     }
 
@@ -442,7 +456,7 @@ class SwarmSky implements SwarmBot.Body {
 
     @Override
     public boolean onMagma() {
-        return this.onGround() && this.hurts(this.pos);
+        return this.magma && this.onGround() && this.hurts(this.pos);
     }
 
     @Override
