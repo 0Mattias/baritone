@@ -373,10 +373,20 @@ impl Brain {
     fn hand_in(&mut self, s: &Sight) -> Option<Order> {
         let t = self.team.as_ref()?;
         let c = self.mem.stash?;
-        if t.me == t.keeper || self.mem.end_open {
+        let keeper = t.me == t.keeper;
+        if self.mem.end_open {
             return None;
         }
-        let goods: Vec<(Item, u32)> = [Item::Pearl, Item::BlazeRod, Item::BlazePowder, Item::Eye].into_iter().map(|i| (i, s.bag.count(i))).filter(|g| g.1 > 0).collect();
+        // what it can make by itself it makes, and carries to the portal itself
+        let pairs = s.bag.count(Item::Pearl).min(s.bag.count(Item::BlazePowder) + 2 * s.bag.count(Item::BlazeRod));
+        if pairs > 0 {
+            let n = s.bag.count(Item::Eye) + pairs;
+            return self.want(s, Item::Eye, n);
+        }
+        if keeper {
+            return None;
+        }
+        let goods: Vec<(Item, u32)> = [Item::Pearl, Item::BlazeRod, Item::BlazePowder].into_iter().map(|i| (i, s.bag.count(i))).filter(|g| g.1 > 0).collect();
         if goods.is_empty() || s.how == How::Stuck(Why::Full) {
             return None;
         }
@@ -627,6 +637,22 @@ impl Brain {
         Order::Enter(Gate::Nether)
     }
 
+    /// Packed and ready, so it stays near the one who looks for the stronghold
+    fn follow_keeper(&mut self, s: &Sight) -> Order {
+        let k = self.team.as_ref().map(|t| &t.mates[t.keeper]).filter(|k| k.up && k.dim == s.dim && s.far(k.x, k.z) > 150.0 && k.bag.has(Item::Eye)).map(|k| (k.x.round(), k.z.round()));
+        match k {
+            Some((x, z)) if !s.dark() => {
+                self.say("after the one with the eyes");
+                // it moves on. a place that it was at is good enough
+                match self.order {
+                    Order::Go { x: a, z: b } if (a - x).hypot(b - z) < 120.0 && s.far(a, b) > 20.0 => Order::Go { x: a, z: b },
+                    _ => Order::Go { x, z },
+                }
+            }
+            _ => self.idle(s),
+        }
+    }
+
     /// Nothing left to do but to wait for the others. Blocks and coal are always good for something
     fn idle(&mut self, s: &Sight) -> Order {
         if s.bag.free() > 6 && s.bag.count(Item::Cobble) < 640 {
@@ -852,7 +878,11 @@ impl Brain {
         let bridges = |m: &super::team::Mate| m.up && (m.dim == Dim::End || m.bag.blocks() >= 900);
         let blocks = if self.team.as_ref().is_some_and(|t| t.others().any(bridges)) && s.bag.blocks() < 900 { 448 } else { blocks };
         self.keep.blocks = blocks + 64;
-        if !there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0 {
+        // the one with the eyes goes ahead and opens the way, while the others pack
+        let ahead = self.team.is_some() && s.bag.has(Item::Eye) && missing > 0 && (keeper || self.mem.stronghold.is_some()) && s.armour() >= 10.0 && s.bag.food() >= 40.0;
+        if ahead {
+            // packs when that is done
+        } else if !there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0 {
             if let Some(order) = self.ready(s, blocks) {
                 return order;
             }
@@ -869,7 +899,7 @@ impl Brain {
             self.say("take the bed along");
             return if s.far(b.0, b.1) > 40.0 { Order::Go { x: b.0, z: b.1 } } else { Order::PickUp(Item::Bed) };
         }
-        let Some((x, z)) = self.mem.stronghold else { return if keeper { self.follow_eyes(s) } else { self.idle(s) } };
+        let Some((x, z)) = self.mem.stronghold else { return if keeper { self.follow_eyes(s) } else { self.follow_keeper(s) } };
         if s.far(x, z) > 60.0 {
             self.say("to the stronghold");
             return if s.deep > 4.0 { Order::Surface } else { Order::Go { x, z } };

@@ -123,6 +123,15 @@ fn report(all: &[Tale]) {
     );
 }
 
+fn row(name: &str, won: &[Option<f64>], deaths: f64, bots: usize) {
+    let mut t: Vec<f64> = won.iter().flatten().copied().collect();
+    t.sort_by(f64::total_cmp);
+    // those that never got there come last
+    let at = |p: f64| t.get((won.len() as f64 * p) as usize).map_or("never".into(), |t| clock(*t));
+    let hours: f64 = won.iter().map(|w| w.unwrap_or(43_200.0) / 3600.0).sum::<f64>() / won.len() as f64;
+    println!("| {name} | {:.0}% | {} | {} | {deaths:.1} | {:.2} |", 100.0 * t.len() as f64 / won.len() as f64, at(0.5), at(0.9), deaths / hours / bots as f64);
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |i: usize, or: f64| args.get(i).and_then(|a| a.parse().ok()).unwrap_or(or);
@@ -232,6 +241,32 @@ fn main() {
                 return;
             }
             report(&on_all_cores(from..from + arg(2, 100.0) as u64, |seed| crew::play(seed, Rules::default(), Policy::default(), arg(3, 12.0), &setup, &mut ())));
+        }
+        // the count: bots in one world against one, on worlds it wasn't tuned on. `against WORLDS [FROM]`
+        Some("against") => {
+            let (n, from) = (arg(1, 100.0) as u64, arg(2, 10_000.0) as u64);
+            let line = |name: &str, bots: usize, strangers: bool, rules: Rules| -> Vec<Tale> {
+                let setup = crew::Setup { bots, home: 0, strangers };
+                let all = on_all_cores(from..from + n, |seed| crew::play(seed, rules, Policy::default(), 12.0, &setup, &mut ()));
+                row(name, &all.iter().map(Tale::won).collect::<Vec<_>>(), all.iter().map(|t| t.deaths.len()).sum::<usize>() as f64 / n as f64, bots);
+                all
+            };
+            let r = Rules::default();
+            println!("| | Got there | Half within | Nine of ten within | Deaths | Deaths per bot and hour |\n| --- | --- | --- | --- | --- | --- |");
+            let one = line("one bot", 1, false, r);
+            // luck alone: four of them, each in a world of its own, and whoever is first counts
+            let more = on_all_cores(from + 1_000_000..from + 1_000_000 + 4 * n, |seed| crew::play(seed, r, Policy::default(), 12.0, &crew::Setup { bots: 1, home: 0, strangers: false }, &mut ()));
+            let best: Vec<Option<f64>> = more.chunks(4).map(|c| c.iter().filter_map(Tale::won).min_by(f64::total_cmp)).collect();
+            row("the best of four, each alone in its own world", &best, more.iter().map(|t| t.deaths.len()).sum::<usize>() as f64 / n as f64, 4);
+            line("four in one world that know nothing of each other", 4, true, r);
+            for bots in [2, 3, 4, 6, 8] {
+                line(&format!("{bots} together"), bots, false, r);
+            }
+            drop(one);
+            for (name, r) in [("twice as many mobs", Rules { crowd: 2.0, ..r }), ("orders hang five times as often", Rules { hangs: 5.0, ..r }), ("everything twice as far apart", Rules { lands: Lands { far: 2.0, ..r.lands }, ..r }), ("it fights worse, by a third", Rules { fencing: 0.67, ..r })] {
+                line(&format!("{name}: one"), 1, false, r);
+                line(&format!("{name}: 4 together"), 4, false, r);
+            }
         }
         Some("steps") => {
             for (title, steps) in [("Steps", STEPS), ("All the time", ALWAYS)] {
