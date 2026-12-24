@@ -5,13 +5,15 @@ from swarm import *
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(); a.add_argument("checks", nargs="+"); a.add_argument("--rounds", type=int); a.add_argument("--flights", type=int, default=20); a.add_argument("--view", type=int, default=20)
-    a = a.parse_args(more); lab.view = a.view
+    a = argparse.ArgumentParser(); a.add_argument("checks", nargs="+"); a.add_argument("--rounds", type=int); a.add_argument("--flights", type=int, default=20); a.add_argument("--view", type=int, default=20); a.add_argument("--controller", action="store_true")
+    a = a.parse_args(more); lab.view = a.view; lab.real = a.controller
+    if a.controller:
+        plain = lab.result; lab.result = lambda check, what, *r: plain(check + " controller", what.replace("the lab's director in place of the controller", "the controller").replace("the lab's director", "the controller"), *r)
     exe = build_run(lab)
     for c in a.checks:
         name, _, place = c.partition(":")
         lab.say(f"--- {c}")
-        CHECKS[name](lab, exe, a, int(place or 1))
+        (a6c if lab.real and name == "A6" else CHECKS[name])(lab, exe, a, int(place or 1))
 
 
 def world(lab, a):
@@ -211,7 +213,7 @@ def a4(lab, exe, a, _):
 
 def directed(lab, s, gs, where, height, wait, act=None):
     """goto all, wait there, then land. Returns the landings"""
-    d = Director(lab); names = [g.name for g in gs]
+    d = leader(lab); names = [g.name for g in gs]
     try:
         if not d.wait(names, lambda st: True, 60): lab.say("not all bots came to the director"); return None
         d.order(names, lambda i: {"do": "travel", "to": [where[0], where[1] + height, where[2]], "land": False})
@@ -247,7 +249,7 @@ def a7(lab, exe, a, _):
     s, gs = world(lab, a); k = a.rounds or 2; ls = []
     for _ in range(k):
         refill(s); home(s, 0, G, 0)
-        d = Director(lab); names = [g.name for g in gs]
+        d = leader(lab); names = [g.name for g in gs]
         d.wait(names, lambda st: True, 60)
         for n in names: s(f"item replace entity {n} armor.chest with elytra[damage=332]")
         marks = [int(g.do("mark up").split()[1]) for g in gs]
@@ -257,7 +259,9 @@ def a7(lab, exe, a, _):
         while time.monotonic() - t < 240 and len(down) < 4:
             for g in gs:
                 st = g.state()
-                if g.name not in down and st and st["wing"] <= 20 and "f" in st["flags"]: down.add(g.name); d.order([g.name], {"do": "land"}); lab.trace(f"{g.name} down at wing {st['wing']}, y {st['pos'][1]:.0f}")
+                if lab.real:  # it does that by itself
+                    if st and "g" in st["flags"] and time.monotonic() - t > 40: down.add(g.name)
+                elif g.name not in down and st and st["wing"] <= 20 and "f" in st["flags"]: down.add(g.name); d.order([g.name], {"do": "land"}); lab.trace(f"{g.name} down at wing {st['wing']}, y {st['pos'][1]:.0f}")
             time.sleep(0.1)
         time.sleep(45); d.close()
         for g, m in zip(gs, marks):
@@ -288,7 +292,7 @@ def a12(lab, exe, a, _):
     s(f"fill -60 {G - 1} -60 60 {G - 1} 60 magma_block"); refill(s); home(s, 90, G, 0); ls = directed(lab, s, gs, (0, G, 0), 60, 5)
     if ls:
         time.sleep(60); hp = [g.state()["hp"] for g in gs]
-        d = Director(lab); names = [g.name for g in gs]; d.wait(names, lambda st: True, 60)
+        d = leader(lab); names = [g.name for g in gs]; d.wait(names, lambda st: True, 60)
         d.order(names, lambda i: {"do": "travel", "to": [30 * i, G + 60, 0], "land": False}); up = 0; t = time.monotonic()
         while time.monotonic() - t < 40 and up < 4: up = sum("f" in g.state()["flags"] for g in gs); time.sleep(0.5)
         lab.result("A12 all magma", "In the middle of nothing but magma, with the lab's director", min(hp) >= 18 and up == 4 and not any(l["dead"] for l in ls), f"health a minute later {hp}, {up} of 4 took off again", "nobody loses more than 2, 4 of 4 take off")
@@ -325,6 +329,18 @@ def a6(lab, exe, a, _):
         if not on: notes.append("the flight didn't go on once Bot2 was back")
         p.ctrl_c(); time.sleep(20)
     lab.result("A6 swarm-run", "A game that drops out in the air and comes back", ok == k and not notes, f"{ok} of {k} on dry ground, alive, within 60 seconds", "3 of 3", notes)
+
+
+def a6c(lab, exe, a, _):
+    """The half with the controller: on the way to 1500 0 Bot1 is kicked, joins at once, and the controller lands it"""
+    s, gs = world(lab, a); k, ok, notes = a.rounds or 3, 0, []
+    for i in range(k):
+        refill(s); home(s, 0, G, 0); p = control(lab, s); p.type("wait bots 4 60"); p.type("goto all 1500 0"); t = time.monotonic()
+        while time.monotonic() - t < 90 and not flying(gs): time.sleep(.2)
+        time.sleep(20); n = len(p.lines); s("kick Bot1"); time.sleep(1); t = rejoin(gs[1]); m = int(gs[1].do("mark back").split()[1]); l = landing(gs[1], m, 0, 60); down = time.monotonic() - t
+        said = [q for q in p.lines[n:] if "Bot1" in q]; good = l["stands"] and not l["dead"] and not l["wet"] and down <= 70; ok += good; lab.say(f"  Bot1 after {down:.0f} s: {l['say']}; the controller: {said[:3]}"); notes += [] if good else [l["say"]]
+        p.type("stop now"); time.sleep(45); p.type("quit now"); p.end(10)
+    lab.result("A6", "A game that drops out in the air and comes back", ok == k, f"{ok} of {k} on dry ground, alive, within 60 seconds", "3 of 3", notes)
 
 
 def a9(lab, exe, a, _):
@@ -367,7 +383,7 @@ def a8(lab, exe, a, _):
     s(f"forceload add {x - 16} {z - 16} {x + 16} {z + 16}"); time.sleep(10); s(f"fill {x - 4} 63 {z - 4} {x + 4} 63 {z + 4} oak_planks", f"fill {x - 4} 64 {z - 4} {x + 4} 68 {z + 4} air", f"setworldspawn {x} 64 {z}")
     gs = lab.gs = games(lab, s, view=a.view); names = [g.name for g in gs]; ls = []
     for _ in range(a.rounds or 2):
-        refill(s); home(s, x - 2, 64, z); d = Director(lab); d.wait(names, lambda st: True, 60)
+        refill(s); home(s, x - 2, 64, z); d = leader(lab); d.wait(names, lambda st: True, 60)
         to = [x + 300, 124, z]; d.order(names, {"do": "travel", "to": to, "land": False})
         d.wait(names, lambda st: math.hypot(st["p"][0] - to[0], st["p"][2] - to[2]) < 80, 90); time.sleep(5)
         s("clear @a firework_rocket"); marks = [int(g.do("mark stop").split()[1]) for g in gs]; d.order(names, {"do": "land"}); time.sleep(120)

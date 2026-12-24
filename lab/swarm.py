@@ -162,6 +162,35 @@ class Director:
                 except OSError: pass
 
 
+class Boss:
+    """The real controller behind the same words as Director, for the checks that the list gives to the controller"""
+    def __init__(self, lab):
+        self.lab, self.bots, self.stopped = lab, {}, False
+        self.gs = {g.name: g for g in lab.gs}; self.p = control(lab, lab.servers[-1]); self.p.type("wait bots 4 60"); self.p.type("who"); self.p.wait(r"^(Runner|Bot\d)\s", 75); time.sleep(1)
+
+    def order(self, names, act):
+        acts = [act(i) if callable(act) else act for i in range(len(names))]; every = len(names) == len(self.gs); who = "all" if every else ",".join(names)
+        if acts[0]["do"] == "land": self.p.type("stop now" if every else f"land {who}"); self.stopped |= every; return
+        if self.stopped: self.p.type("release"); self.stopped = False
+        if callable(act) and any(a != acts[0] for a in acts): self.p.type(f"hold {who}"); return
+        x, y, z = acts[0]["to"]; self.p.type(f"goto {who} {x} {z} {y}")
+
+    def none(self): pass
+
+    def wait(self, names, what, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            st = [self.gs[n].state() for n in names]
+            if all(s and what({"p": s["pos"], "gliding": "f" in s["flags"]}) for s in st): return True
+            time.sleep(0.2)
+        return False
+
+    def close(self): self.p.type("quit now"); self.p.end(8)
+
+
+def leader(lab): return Boss(lab) if getattr(lab, "real", False) else Director(lab)
+
+
 def landing(g, mark, delay=40, seconds=90):
     """How a landing went, from the tick `mark` on: g.do('mark ...') says which. Waits until the player stands. delay: ticks until the order has run out"""
     end = time.monotonic() + seconds
