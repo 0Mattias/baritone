@@ -28,6 +28,7 @@ import baritone.api.utils.BlockOptionalMeta;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BlockStateInterface;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.junit.Test;
@@ -101,5 +102,14 @@ public class GetToBlockProcessTest {
         } finally {
             settings.blocksToDisallowBreaking.reset();
         }
+    }
+
+    @Test
+    public void containersAreOpened() {
+        assertTrue(TestSettings.get().rightClickContainerOnArrival.value);
+        for (Block block : new Block[]{Blocks.CHEST, Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.SMOKER, Blocks.BARREL, Blocks.SHULKER_BOX, Blocks.RED_SHULKER_BOX}) {
+            assertTrue(block.toString(), GetToBlockProcess.rightClickOnArrival(block));
+        }
+        assertFalse(GetToBlockProcess.rightClickOnArrival(Blocks.STONE));
     }
 }
