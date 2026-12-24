@@ -31,7 +31,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -150,7 +150,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
     private void noteChange(Level world, BlockPos pos, BlockState before) {
         BlockState after = world.getBlockState(pos);
         // a plant that the server doesn't want there says nothing about the place, it can be too dark for it. #farm counts those
-        if (after != before && !(after.getBlock() instanceof BushBlock)) {
+        if (after != before && !(after.getBlock() instanceof VegetationBlock)) {
             refused.changed(pos, before);
         }
     }

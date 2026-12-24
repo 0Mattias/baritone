@@ -22,6 +22,7 @@ import baritone.TestSettings;
 import baritone.TestWorld;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.utils.IPlayerContext;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
