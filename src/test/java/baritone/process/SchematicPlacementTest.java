@@ -97,6 +97,7 @@ public class SchematicPlacementTest {
     public void restore() {
         settings.buildOnlySelection.reset();
         settings.buildInLayers.reset();
+        settings.layerHeight.reset();
         settings.buildSchematicRotation.reset();
         settings.buildSchematicMirror.reset();
         settings.schematicOrientationX.reset();
@@ -189,5 +190,8 @@ public class SchematicPlacementTest {
         baritone.getSelectionManager().addSelection(new BetterBlockPos(X, Y - 1, Z), new BetterBlockPos(X, Y - 1, Z));
         build();
         assertEquals("the lower one of two", 1, builder.stopAtHeight);
+        settings.layerHeight.value = 0;
+        build();
+        assertEquals(1, builder.stopAtHeight);
     }
 }

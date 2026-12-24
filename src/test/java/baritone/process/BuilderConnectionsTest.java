@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.junit.Before;
 import org.junit.Test;
@@ -60,7 +61,8 @@ public class BuilderConnectionsTest {
     }
 
     /**
-     * That it makes no difference what these properties are, and that it does what all the others are
+     * That it makes no difference what these properties are, and that it does what all the others are. Except that what
+     * should be dry may be wet
      */
     private void onlyIgnores(Block block, String... names) throws Exception {
         List<String> ignored = Arrays.asList(names);
@@ -71,7 +73,8 @@ public class BuilderConnectionsTest {
             for (BlockState desired : block.getStateDefinition().getPossibleStates()) {
                 boolean right = true;
                 for (Property<?> property : current.getProperties()) {
-                    right &= ignored.contains(property.getName()) || current.getValue(property).equals(desired.getValue(property));
+                    right &= ignored.contains(property.getName()) || current.getValue(property).equals(desired.getValue(property))
+                            || property == BlockStateProperties.WATERLOGGED && current.getValue(BlockStateProperties.WATERLOGGED);
                 }
                 if (isRight(current, desired) != right) {
                     throw new AssertionError(current + " where we want " + desired + " should be " + (right ? "right" : "wrong"));
@@ -147,6 +150,20 @@ public class BuilderConnectionsTest {
             onlyIgnores(block, "snowy");
         }
         assertFalse(isRight(Blocks.DIRT.defaultBlockState(), Blocks.GRASS_BLOCK.defaultBlockState()));
+    }
+
+    /**
+     * Where there is water it can't be dry. Breaking it leaves the water, and it only gets wet again
+     */
+    @Test
+    public void whatShouldBeDryMayBeWet() throws Exception {
+        for (Block block : new Block[]{Blocks.OAK_SLAB, Blocks.OAK_FENCE, Blocks.IRON_BARS, Blocks.CHEST, Blocks.OAK_STAIRS}) {
+            BlockState dry = block.defaultBlockState();
+            BlockState wet = dry.setValue(BlockStateProperties.WATERLOGGED, true);
+            assertTrue(isRight(wet, dry));
+            assertFalse("water that is wanted is still missing", isRight(dry, wet));
+        }
+        assertFalse(isRight(Blocks.OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true), Blocks.BIRCH_SLAB.defaultBlockState()));
     }
 
     @Test

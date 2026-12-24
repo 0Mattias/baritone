@@ -22,6 +22,7 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.api.process.PathingCommand;
+import baritone.api.schematic.CompositeSchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
@@ -102,6 +103,7 @@ public class LayeredBuildTest {
 
         private LevelChunk chunk;
         private int asked;
+        private int searched;
 
         private TestChunks() {
             super(null, 0);
@@ -109,6 +111,7 @@ public class LayeredBuildTest {
 
         @Override
         public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
+            searched++; // for every block that isn't in the chunk
             return x == 0 && z == 0 ? chunk : null;
         }
 
@@ -286,6 +289,12 @@ public class LayeredBuildTest {
     }
 
     @Test
+    public void aLayerHeightOfNothingIsOne() {
+        set(settings.layerHeight, 0);
+        startsWithTheLowestLayer();
+    }
+
+    @Test
     public void startsWithTheHighestLayer() {
         set(settings.layerOrder, true);
         tower(0);
@@ -339,6 +348,39 @@ public class LayeredBuildTest {
         put(2, 64 + 3, 3, Blocks.DIRT);
         feet = new BetterBlockPos(5, 64 + 11, 3); // sees that this one is done, and doesn't see the other
         assertGoesTo(2, 64 + 3, 3, builder.onTick(false, true));
+    }
+
+    @Test
+    public void buildsTheRestWithoutLayersWhenTheyAreTurnedOff() {
+        tower(0);
+        put(2, 64 + 10, 3, Blocks.DIRT);
+        put(2, 64 + 30, 3, Blocks.DIRT);
+        assertGoesTo(2, 64 + 10, 3, start());
+        put(2, 64 + 10, 3, Blocks.STONE);
+        feet = new BetterBlockPos(5, 64 + 11, 3);
+        set(settings.buildInLayers, false);
+        assertGoesTo(2, 64 + 30, 3, builder.onTick(false, true));
+        put(2, 64 + 30, 3, Blocks.STONE);
+        feet = new BetterBlockPos(5, 64 + 31, 3);
+        assertNull("now it is done", builder.onTick(false, true));
+    }
+
+    /**
+     * Two selections, one of them forgotten far away
+     */
+    @Test
+    public void doesNotGoOverEverythingBetweenTwoParts() {
+        BlockState[][][] air = {{{Blocks.AIR.defaultBlockState()}}};
+        for (boolean layers : new boolean[]{true, false}) {
+            set(settings.buildInLayers, layers);
+            CompositeSchematic both = new CompositeSchematic(0, 0, 0);
+            both.put(new StaticSchematic(air), 0, 0, 0);
+            both.put(new StaticSchematic(air), 2000, 0, 2000);
+            chunks.searched = 0;
+            builder.buildInPlace("two", both, new Vec3i(0, 64, 0));
+            assertGoesTo(2000, 64, 2000, builder.onTick(false, true));
+            assertTrue("read " + chunks.searched + " blocks", chunks.searched < 100_000);
+        }
     }
 
     @Test
