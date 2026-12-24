@@ -222,7 +222,8 @@ public class MovementAscend extends Movement {
 
         state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && jumpingOnto.is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
 
-        if (MovementHelper.isBottomSlab(jumpingOnto) && !MovementHelper.isBottomSlab(BlockStateInterface.get(ctx, src.below()))) {
+        // off soul sand, mud or a chest the slab is higher than the 0.6 we can step up
+        if (MovementHelper.isBottomSlab(jumpingOnto) && !MovementHelper.isBottomSlab(BlockStateInterface.get(ctx, src.below())) && ctx.player().position().y >= src.y - 0.1) {
             return state; // don't jump while walking from a non double slab into a bottom slab
         }
 
