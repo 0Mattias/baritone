@@ -54,6 +54,7 @@ client = play(); starts, away, next_look, next_push = 1, 0, time.time() + 60, ti
 def push():
     if not os.environ.get("LAB_PUSH"): return
     subprocess.run(["bash", str(here / "push.sh"), str(out), os.environ["LAB_PUSH"]])
+first, looks = time.time(), 2
 times = open(out / "machine.tsv", "a")
 kit = os.environ.get("LAB_KIT")
 if kit:
@@ -74,6 +75,15 @@ while time.time() < end and think.poll() is None and srv.poll() is None:
         away = 0 if on else away + 1
         if away >= 3:
             print("the bot isn't on the server, start the game again", flush=True); os.killpg(client.pid, signal.SIGKILL); client = play(); starts += 1; away = 0
+    if looks and time.time() > first + 120:
+        # what the game's own thread is at, to see whether something holds it up
+        looks -= 1
+        pid = subprocess.run(["pgrep", "-f", "java.*--username Bot"], capture_output=True, text=True).stdout.split()
+        with open(out / "stack.txt", "a") as f:
+            for _ in range(10):
+                t = subprocess.run(["jstack", pid[-1]], capture_output=True, text=True).stdout if pid else ""
+                i = t.find('"Render thread"'); f.write(time.strftime("%H:%M:%S ") + "\n".join(t[i:].split("\n\n")[0].split("\n")[:16]) + "\n\n")
+        print(subprocess.run("top -H -b -n 1 | head -25", shell=True, capture_output=True, text=True).stdout, file=open(out / "top.txt", "a"))
     if time.time() > next_push: next_push += 300; push()
 print("over:", "the brain ended" if think.poll() is not None else "the server ended" if srv.poll() is not None else "the time is up", flush=True)
 try: rcon("save-all flush"); print(rcon("data get entity Bot Inventory")[:3000]); rcon("stop"); srv.wait(60)
