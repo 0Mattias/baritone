@@ -100,7 +100,7 @@ public final class TestWorld implements IPlayerContext {
 
         @Override
         public boolean isShiftKeyDown() {
-            return false;
+            return input != null && super.isShiftKeyDown(); // no keys at all unless the test gives it some
         }
     }
 
@@ -151,6 +151,10 @@ public final class TestWorld implements IPlayerContext {
      * once this player is in its game. Everyone who does this has to {@link #leaveGame()} afterwards
      */
     public void joinGame() {
+        joinGame(player);
+    }
+
+    public static void joinGame(LocalPlayer player) {
         OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class);
         TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
         Options options = TestBaritone.allocate(Options.class);

@@ -20,6 +20,7 @@ package baritone.process;
 import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
+import baritone.TestWorld;
 import baritone.api.Settings;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.process.PathingCommand;
@@ -211,6 +212,8 @@ public class BuilderTickTest {
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        TestBaritone.set(Entity.class, player, "level", world);
+        TestBaritone.set(Entity.class, player, "eyeHeight", 1.62F);
         standAt(15, 64, 15); // too far away to reach any of it
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             switch (method.getName()) {
@@ -261,6 +264,8 @@ public class BuilderTickTest {
         TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
         TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", ctx);
         builder = new BuilderProcess(baritone);
+        TestWorld.joinGame(player); // what can be reached is asked of the one in the game
+        restore.add(TestWorld::leaveGame);
     }
 
     @After
@@ -275,6 +280,9 @@ public class BuilderTickTest {
     private void standAt(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.5));
+        player.xo = x + 0.5;
+        player.yo = y;
+        player.zo = z + 0.5;
     }
 
     private PathingCommand start() {
