@@ -371,6 +371,50 @@ public class FarmProcessTest {
         assertTrue(whereTo().isInGoal(40, 70, 8));
     }
 
+    // cocoa goes on jungle logs. without seeds there's nothing to do on the farmland
+    private void jungleLogWithCocoaBeansInTheHotbar(int x) throws InterruptedException {
+        put(x, 70, 8, Blocks.JUNGLE_LOG.defaultBlockState());
+        player.getInventory().setItem(0, new ItemStack(Items.COCOA_BEANS, 64));
+        farm.farm();
+        Goal goal = whereTo();
+        assertTrue(goal.isInGoal(x - 1, 70, 8));
+        assertTrue(goal.isInGoal(x + 1, 70, 8));
+    }
+
+    @Test
+    public void bareFarmlandDoesNotKeepTheCocoaBeansFromTheLogs() throws Exception {
+        field(1, -1);
+        field(2, -1);
+        jungleLogWithCocoaBeansInTheHotbar(4);
+    }
+
+    @Test
+    public void norFromLogsFurtherOff() throws Exception {
+        field(0, -1);
+        field(1, -1);
+        jungleLogWithCocoaBeansInTheHotbar(40);
+    }
+
+    @Test
+    public void bareFarmlandDoesNotKeepTheBoneMealFromTheCrops() throws Exception {
+        for (int x = 2; x < 6; x++) {
+            for (int z = 2; z < 6; z++) {
+                put(x, 69, z, Blocks.FARMLAND.defaultBlockState());
+                wheat(x, z, 2);
+            }
+        }
+        field(1, -1);
+        field(2, -1);
+        player.getInventory().setItem(0, new ItemStack(Items.BONE_MEAL, 64));
+        farm.farm();
+        Goal goal = whereTo();
+        for (int x = 2; x < 6; x++) {
+            for (int z = 2; z < 6; z++) {
+                assertTrue("not the one at " + x + " " + z, goal.isInGoal(x, 70, z));
+            }
+        }
+    }
+
     @Test
     public void whatIsOutOfRangeDoesNotCount() throws Exception {
         field(0, 7);

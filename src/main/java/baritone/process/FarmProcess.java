@@ -229,11 +229,13 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
      * Finds up to farmMaxScanSize blocks to farm. What can be harvested or planted right now goes first, because most of a
      * field is unripe crops and the farmland under them, and one chunk of those is enough to use up the limit
      */
-    private List<BlockPos> scan(Level world, List<Block> blocks, BetterBlockPos feet, boolean hasPlantable, boolean hasNetherWart) {
+    private List<BlockPos> scan(Level world, List<Block> blocks, BetterBlockPos feet, boolean hasPlantable, boolean hasNetherWart, boolean hasCocoa, boolean hasBoneMeal) {
         IWorldScanner scanner = BaritoneAPI.getProvider().getWorldScanner();
         BlockOptionalMetaLookup filter = new BlockOptionalMetaLookup(blocks);
         int max = Baritone.settings().farmMaxScanSize.value < 0 ? Integer.MAX_VALUE : Baritone.settings().farmMaxScanSize.value;
         List<BlockPos> workable = new ArrayList<>();
+        // something to do for the cocoa beans or the bone meal that we have
+        List<BlockPos> useful = new ArrayList<>();
         // where there can be something to do before the next scan, once the crop on it is harvested or we have seeds
         List<BlockPos> soon = new ArrayList<>();
         List<BlockPos> rest = new ArrayList<>();
@@ -266,7 +268,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 } else if (!foundImmatureCrop && state.getBlock() != Blocks.JUNGLE_LOG && filter.has(state)) {
                     // farmWaitForGrowth has to know that there is one, however much else there is
                     foundImmatureCrop = true;
-                    soon.add(0, pos);
+                    useful.add(0, pos);
+                } else if (useful.size() < max && (state.getBlock() == Blocks.JUNGLE_LOG ? hasCocoa : hasBoneMeal && state.getBlock() instanceof BonemealableBlock)) {
+                    useful.add(pos);
                 } else if (rest.size() < max) {
                     rest.add(pos);
                 }
@@ -275,10 +279,11 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 break;
             }
             // don't look for what can't get into the list anymore. a jungle can have hundreds of thousands of logs
-            if (rest.size() >= max && blocks.removeIf(block -> block == Blocks.JUNGLE_LOG || (soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart)))) {
+            if (rest.size() >= max && blocks.removeIf(block -> block == Blocks.JUNGLE_LOG ? !hasCocoa || useful.size() >= max : soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart))) {
                 filter = new BlockOptionalMetaLookup(blocks);
             }
         }
+        workable.addAll(useful);
         workable.addAll(soon);
         workable.addAll(rest);
         return workable.size() > max ? new ArrayList<>(workable.subList(0, max)) : workable;
@@ -311,7 +316,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             BetterBlockPos feet = ctx.playerFeet();
             boolean hasPlantable = baritone.getInventoryBehavior().throwaway(false, this::isPlantable);
             boolean hasNetherWart = baritone.getInventoryBehavior().throwaway(false, this::isNetherWart);
-            scan = CompletableFuture.supplyAsync(() -> scan(world, blocks, feet, hasPlantable, hasNetherWart), Baritone.getExecutor()).exceptionally(e -> {
+            boolean hasCocoa = baritone.getInventoryBehavior().throwaway(false, this::isCocoa);
+            boolean hasBoneMeal = baritone.getInventoryBehavior().throwaway(false, this::isBoneMeal);
+            scan = CompletableFuture.supplyAsync(() -> scan(world, blocks, feet, hasPlantable, hasNetherWart, hasCocoa, hasBoneMeal), Baritone.getExecutor()).exceptionally(e -> {
                 e.printStackTrace();
                 return null; // keep what the previous scan found
             });
