@@ -64,6 +64,6 @@ final class SwarmGear {
         }
         return GEAR.contains(stack.getItem()) || stack.isDamageableItem() || stack.has(DataComponents.FOOD)
                 || stack.getItem() instanceof PotionItem && !stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER)
-                || stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream().findAny().isPresent(); // a shulker box with something in it
+                || stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItemCopyStream().findAny().isPresent(); // a shulker box with something in it
     }
 }

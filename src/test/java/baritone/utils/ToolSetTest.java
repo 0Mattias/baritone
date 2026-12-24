@@ -20,8 +20,11 @@ package baritone.utils;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -34,6 +37,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Method;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -148,8 +153,21 @@ public class ToolSetTest {
                 Items.IRON_SPEAR, Items.IRON_SPEAR, Items.IRON_SPEAR, Items.IRON_SPEAR, Items.IRON_SPEAR));
     }
 
+    // a world's data pack says which items are swords
+    private static void tag(Item item, List<TagKey<Item>> tags) throws ReflectiveOperationException {
+        Method bind = Holder.Reference.class.getDeclaredMethod("bindTags", Collection.class);
+        bind.setAccessible(true);
+        bind.invoke(item.builtInRegistryHolder(), tags);
+    }
+
+    @After
+    public void untag() throws ReflectiveOperationException {
+        tag(Items.IRON_SWORD, List.of());
+    }
+
     @Test
-    public void aSwordStillCutsBamboo() {
+    public void aSwordStillCutsBamboo() throws ReflectiveOperationException {
+        tag(Items.IRON_SWORD, List.of(ItemTags.SWORDS));
         for (Block block : new Block[]{Blocks.BAMBOO, Blocks.BAMBOO_SAPLING}) {
             assertEquals(block.toString(), 1, slotFor(block, Items.DIAMOND_PICKAXE, Items.IRON_SWORD, Items.DIAMOND_SHOVEL,
                     Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE));
@@ -170,7 +188,7 @@ public class ToolSetTest {
     private static ItemStack pickaxe(Item item, float speed, boolean drops) {
         ItemStack stack = new ItemStack(item);
         HolderSet<Block> ore = HolderSet.direct(Blocks.DIAMOND_ORE.builtInRegistryHolder());
-        stack.set(DataComponents.TOOL, new Tool(List.of(new Tool.Rule(ore, Optional.of(speed), Optional.of(drops))), 1, 1));
+        stack.set(DataComponents.TOOL, new Tool(List.of(new Tool.Rule(ore, Optional.of(speed), Optional.of(drops))), 1, 1, true));
         return stack;
     }
 
