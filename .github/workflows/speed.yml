@@ -1,0 +1,127 @@
+name: Speed
+
+on:
+  push:
+    branches: [claude/speed-bench]
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.p.outputs.builds }}
+      runs: ${{ steps.p.outputs.runs }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      form: ${{ steps.p.outputs.form }}
+      profile: ${{ steps.p.outputs.profile }}
+    steps:
+    - uses: actions/checkout@v6
+    - id: p
+      run: cat bench/plan.txt >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+    - uses: actions/checkout@v6
+      with: {path: tools}
+    - id: jar
+      uses: actions/cache@v4
+      with:
+        path: dist
+        key: jar-${{ matrix.build }}-${{ hashFiles('tools/bench/overlay/**', 'tools/bench/overlay.py') }}
+    - uses: actions/setup-java@v5
+      if: steps.jar.outputs.cache-hit != 'true'
+      with: {java-version: '21', distribution: temurin, cache: gradle, cache-dependency-path: tools/bench/gradle.key}
+    - name: Build
+      if: steps.jar.outputs.cache-hit != 'true'
+      run: |
+        IFS=@ read -r name sha <<< "${{ matrix.build }}"
+        repo=https://github.com/${{ github.repository }}
+        [ "$name" = upstream ] && repo=https://github.com/cabaletta/baritone
+        git init -q src && cd src && git fetch -q --depth 1 $repo $sha && git checkout -q FETCH_HEAD
+        python3 ../tools/bench/overlay.py .
+        chmod +x gradlew
+        ./gradlew :fabric:build -x test -Pavailable_loaders=fabric -Pmod_version=1.0.0 2>&1 | tail -60
+        ls -la dist; mkdir -p ../dist
+        cp dist/baritone-standalone-fabric-*.jar ../dist/standalone.jar
+        cp dist/baritone-unoptimized-fabric-*.jar ../dist/unoptimized.jar
+    - run: |
+        IFS=@ read -r name sha <<< "${{ matrix.build }}"
+        mkdir out && cp dist/standalone.jar out/$name-standalone.jar && cp dist/unoptimized.jar out/$name-unoptimized.jar
+        echo "NAME=$name" >> "$GITHUB_ENV"
+    - uses: actions/upload-artifact@v7
+      with: {name: "jar-${{ env.NAME }}", path: out, retention-days: 5}
+
+  world:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - id: w
+      uses: actions/cache@v4
+      with:
+        path: world.tgz
+        key: world-${{ hashFiles('bench/world.key') }}
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin}
+    - if: steps.w.outputs.cache-hit != 'true'
+      uses: actions/download-artifact@v7
+      with: {pattern: "jar-*", merge-multiple: true, path: jars}
+    - uses: actions/cache@v4
+      with: {path: mc, key: "mc-1.21.4-2"}
+    - name: Make the world
+      if: steps.w.outputs.cache-hit != 'true'
+      run: |
+        sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
+        mkdir -p mc game; python3 bench/launch.py setup mc
+        jar=$(ls jars/*-unoptimized.jar | head -1)
+        xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game $jar -Dbaritone.bench=gen -Dbaritone.bench.out=$PWD/gen.txt > game.log 2>&1 || true
+        grep -v "^\s*$" game.log | tail -60; echo ======; cat gen.txt
+        grep -q "SAVED true" gen.txt
+        rm -rf game/saves/bench/baritone game/saves/bench/session.lock
+        tar czf world.tgz -C game/saves bench; ls -la world.tgz
+    - uses: actions/upload-artifact@v7
+      with: {name: world, path: world.tgz, retention-days: 5}
+
+  run:
+    needs: [plan, world]
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ${{ fromJSON(needs.plan.outputs.runs) }}
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin}
+    - uses: actions/download-artifact@v7
+      with: {pattern: "jar-*", merge-multiple: true, path: jars}
+    - uses: actions/download-artifact@v7
+      with: {name: world}
+    - uses: actions/cache@v4
+      with: {path: mc, key: "mc-1.21.4-2"}
+    - name: Run
+      run: |
+        sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
+        mkdir -p mc; python3 bench/launch.py setup mc
+        lscpu | grep "Model name"
+        n=0
+        for b in $(echo "${{ matrix.order }}" | cut -d: -f2- | tr , ' '); do
+          n=$((n+1)); rm -rf game; mkdir -p game/saves; tar xzf world.tgz -C game/saves
+          extra=""
+          [ "${{ needs.plan.outputs.profile }}" = yes ] && extra="-XX:StartFlightRecording=settings=profile,filename=$PWD/$n-$b.jfr,maxsize=500m -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
+          xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-${{ needs.plan.outputs.form }}.jar $extra -Dbaritone.bench=run -Dbaritone.bench.jobs=${{ needs.plan.outputs.jobs }} -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
+          echo "=== RESULT $b ${{ matrix.order }} $n"; grep -v "^EACH" $n-$b.txt || tail -40 $n-$b.log
+          grep -m 40 -A 6 "Exception" $n-$b.log | head -80 || true
+        done
+    - name: Profile
+      if: needs.plan.outputs.profile == 'yes'
+      run: for f in *.jfr; do echo "=== PROFILE $f"; python3 bench/profile.py $f; done
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: {name: "result-${{ strategy.job-index }}", path: "*-*.*", retention-days: 14}
