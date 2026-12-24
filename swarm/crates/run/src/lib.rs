@@ -6,7 +6,7 @@
 pub mod measure;
 
 use measure::{Flight, Measure};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{PI, TAU};
 use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3, feed::Feed};
 use swarm_pilot::{CRUISE, Fix, flee, geo::*, runner::{Eyes, Runner as Person, Style}};
@@ -102,6 +102,8 @@ pub struct Show {
     hellos: Vec<Up>,
     /// Who is connected, and the last tick each of them named.
     clocks: BTreeMap<String, Option<i64>>,
+    /// Whose clock went back, and isn't where it was yet.
+    back: BTreeSet<String>,
     feed: Feed,
     measure: Measure,
     ways: Vec<Vec3>,
@@ -123,7 +125,7 @@ pub struct Show {
 
 impl Show {
     pub fn new(set: Setup) -> Self {
-        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], clocks: BTreeMap::new(), feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
+        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], clocks: BTreeMap::new(), back: BTreeSet::new(), feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
     }
     pub fn finished(&self) -> bool { matches!(self.phase, Phase::Finished) }
 
@@ -132,8 +134,11 @@ impl Show {
         let msg = Up::read(line)?;
         match &msg {
             Up::Hello { bot, .. } => { self.clocks.insert(bot.clone(), None); }
-            Up::Bye { bot, .. } => { self.clocks.remove(bot); }
-            Up::State(s) => if let Some(t) = self.clocks.get_mut(&s.bot) { *t = Some(s.t); },
+            Up::Bye { bot, .. } => { self.clocks.remove(bot); self.back.remove(bot); }
+            Up::State(s) => if let Some(t) = self.clocks.get_mut(&s.bot) {
+                if t.replace(s.t).is_some_and(|was| s.t + BACK < was) { self.back.insert(s.bot.clone()); }
+                if self.now.is_none_or(|now| s.t + BACK >= now) { self.back.remove(&s.bot); }
+            },
             _ => {}
         }
         if let Up::State(s) = &msg {
@@ -144,6 +149,11 @@ impl Show {
                     let clocks = || self.clocks.values().flatten();
                     if clocks().filter(|t| !far(**t, s.t)).count() * 2 <= clocks().count() { return Err(format!("{} says it is tick {}, and the others {now}", s.bot, s.t)); }
                     self.news.push(format!("the server's clock went from {now} to {}", s.t));
+                    self.restart(Some(s.t - 1));
+                }
+                // It is on the same line as before, only further back. Nothing would be planned until it has caught up.
+                Some(now) if self.back.contains(&s.bot) && self.back.len() * 2 > self.clocks.len() => {
+                    self.news.push(format!("the server's clock went back from {now} to {}", s.t));
                     self.restart(Some(s.t - 1));
                 }
                 _ => {}
@@ -212,6 +222,7 @@ impl Show {
     pub fn gone(&mut self, name: &str) {
         let now = self.now.unwrap_or(0);
         self.clocks.remove(name);
+        self.back.remove(name);
         self.hellos.retain(|h| !matches!(h, Up::Hello { bot, .. } if bot == name));
         if name == self.set.runner { self.runner.here = false; self.news.push("the runner is gone".into()); }
         else if self.planner.hear(Up::Bye { bot: name.into(), t: now, why: "connection lost".into() }, now).is_ok() { self.news.push(format!("{name} is gone")); }
@@ -233,6 +244,7 @@ impl Show {
         self.runner.seen.clear();
         self.behind.clear();
         self.gathered.clear();
+        self.back.clear();
         (self.now, self.brought, self.missing) = (now, None, None);
     }
 
@@ -417,6 +429,10 @@ impl Show {
         self.out.push((self.set.runner.clone(), Down::Order(Order { bot: self.set.runner.clone(), n: self.runner.n, t: now, until: now + 40, job: "run".into(), act }).line()));
     }
 }
+
+/// The game corrects its clock by a tick or two now and then. More than this is a step. The bots land at 20, and they
+/// tell the time every other tick, so what they see as 21 can be 19 here.
+const BACK: i64 = 18;
 
 /// Ten seconds or more apart, so not the same clock.
 fn far(a: i64, b: i64) -> bool { (a - b).abs() > 200 }
