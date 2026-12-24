@@ -688,6 +688,11 @@ public final class ElytraBehavior implements Helper {
         }
         trySwapElytra();
 
+        if (this.bsi == null) {
+            // onTick0 makes one, but the path can have come after it: the one to a landing spot is there from its first tick
+            this.bsi = new BlockStateInterface(ctx, true);
+        }
+
         if (ctx.player().horizontalCollision) {
             logVerbose("hbonk");
         }
