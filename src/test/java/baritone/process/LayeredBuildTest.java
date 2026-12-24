@@ -305,6 +305,21 @@ public class LayeredBuildTest {
     }
 
     @Test
+    public void buildsTheRestWithoutLayersWhenTheyAreTurnedOff() {
+        tower(0);
+        put(2, 64 + 10, 3, Blocks.DIRT);
+        put(2, 64 + 30, 3, Blocks.DIRT);
+        assertGoesTo(2, 64 + 10, 3, start());
+        put(2, 64 + 10, 3, Blocks.STONE);
+        feet = new BetterBlockPos(5, 64 + 11, 3);
+        set(settings.buildInLayers, false);
+        assertGoesTo(2, 64 + 30, 3, builder.onTick(false, true));
+        put(2, 64 + 30, 3, Blocks.STONE);
+        feet = new BetterBlockPos(5, 64 + 31, 3);
+        assertNull("now it is done", builder.onTick(false, true));
+    }
+
+    @Test
     public void goesOverEveryCopyOfARepeatedBuild() {
         set(settings.buildRepeat, new Vec3i(0, 0, WIDTH));
         set(settings.buildRepeatCount, 2);

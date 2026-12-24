@@ -606,6 +606,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return realSchematic.lengthZ();
                 }
             };
+        } else if (realSchematic != null) { // it was on until now, so this is only the layers up to the current one
+            schematic = realSchematic;
+            realSchematic = null;
         }
         BuilderCalculationContext bcc = new BuilderCalculationContext();
         if (!recalc(bcc)) {
