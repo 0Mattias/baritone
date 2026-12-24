@@ -20,6 +20,7 @@ package baritone.process;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BlockOptionalMetaLookup;
+import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
 import com.google.gson.JsonArray;
@@ -493,6 +494,19 @@ public class SwarmSkillTest {
     }
 
     @Test(timeout = 60_000)
+    public void digsUpNobodysBed() {
+        this.yard.put(4, 64, 4, Blocks.GOLD_BLOCK);
+        this.yard.put(9, 64, 9, Blocks.GOLD_BLOCK);
+        assertNull(this.ground.begin(SwarmTask.mine("m", List.of("gold_block"), 1, null, List.of(new SwarmBox(8, 64, 8, 10, 64, 10)))));
+        assertEquals(List.of(new BlockPos(4, 64, 4)), baritone.TestBaritone.get(MineProcess.class, this.yard.baritone.getMineProcess(), "knownOreLocations"));
+        assertFalse("nor on its way", this.ground.limits().mayBreak(9, 64, 9, Blocks.GOLD_BLOCK.defaultBlockState()));
+        this.ground.drop();
+        assertNull(this.ground.begin(SwarmTask.mine("n", List.of("gold_block"), 1, null, List.of())));
+        assertEquals(2, ((List<?>) baritone.TestBaritone.get(MineProcess.class, this.yard.baritone.getMineProcess(), "knownOreLocations")).size());
+        this.ground.drop();
+    }
+
+    @Test(timeout = 60_000)
     public void hitsNothingThatItShouldNot() {
         final int cow = this.yard.cow(8.5, 64, 8.5);
         this.yard.name(cow);
@@ -500,8 +514,8 @@ public class SwarmSkillTest {
         final int bread = this.yard.drop(new ItemStack(Items.BREAD), 8.5, 64, 9.5);
         assertNotNull("a server throws out whoever does that", this.ground.begin(SwarmTask.hit("i", bread, null, false)));
         assertEquals(0, this.yard.hits());
-        assertNotNull("no such state", this.ground.begin(SwarmTask.mine("m", List.of("end_portal_frame[eyes=false]"), 1, null)));
-        assertNotNull(this.ground.begin(SwarmTask.mine("n", List.of("no_such_block"), 1, null)));
+        assertNotNull("no such state", this.ground.begin(SwarmTask.mine("m", List.of("end_portal_frame[eyes=false]"), 1, null, List.of())));
+        assertNotNull(this.ground.begin(SwarmTask.mine("n", List.of("no_such_block"), 1, null, List.of())));
     }
 
     @Test(timeout = 60_000)

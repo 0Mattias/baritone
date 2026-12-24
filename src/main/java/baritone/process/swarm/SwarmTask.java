@@ -174,7 +174,7 @@ public final class SwarmTask {
      */
     public final String sum;
     /**
-     * Parts that others are at work on
+     * Parts that others are at work on, and for {@link Kind#MINE} where the blocks have to stay
      */
     public final List<SwarmBox> off;
     /**
@@ -340,12 +340,14 @@ public final class SwarmTask {
     /**
      * @param of the only thing to count, for blocks that don't always drop what is wanted. {@code null} for everything that
      *           they drop
+     * @param off where such blocks have to stay, because they are somebody's bed, for instance
      */
-    public static SwarmTask mine(final String job, final List<String> blocks, final int count, final String of) {
+    public static SwarmTask mine(final String job, final List<String> blocks, final int count, final String of, final List<SwarmBox> off) {
         final Fields fields = new Fields();
         fields.what = of;
         fields.names = blocks;
         fields.count = count;
+        fields.off = Collections.unmodifiableList(off);
         fields.problem = blocks.isEmpty() || blocks.size() > MAX_NAMES || blocks.contains("") ? "nothing to look for, or too much" : problem(count);
         return new SwarmTask(Kind.MINE, job, fields);
     }
@@ -450,6 +452,19 @@ public final class SwarmTask {
         return this.kind == other.kind && this.job.equals(other.job);
     }
 
+    private static List<SwarmBox> off(final JsonObject act) {
+        final List<SwarmBox> off = new ArrayList<>();
+        if (act.has("off")) {
+            for (final JsonElement box : act.getAsJsonArray("off")) {
+                off.add(SwarmBox.read(box.getAsJsonArray()));
+            }
+            if (off.size() > MAX_OFF) {
+                throw new IllegalArgumentException("too many places to leave alone");
+            }
+        }
+        return off;
+    }
+
     /**
      * @return the work that an order is about, or {@code null} if it isn't about any on foot that this knows
      * @throws RuntimeException if a field is missing or isn't what it should be
@@ -463,16 +478,7 @@ public final class SwarmTask {
             case "go":
                 return go(job, SwarmBox.readSpot(act.getAsJsonArray("to")), Math.max(0, Math.min(64, act.get("near").getAsInt())), act.has("high") ? Math.max(0, Math.min(ANY, act.get("high").getAsInt())) : HILL);
             case "build":
-                final List<SwarmBox> off = new ArrayList<>();
-                if (act.has("off")) {
-                    for (final JsonElement box : act.getAsJsonArray("off")) {
-                        off.add(SwarmBox.read(box.getAsJsonArray()));
-                    }
-                    if (off.size() > MAX_OFF) {
-                        throw new IllegalArgumentException("too many parts of others");
-                    }
-                }
-                return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off);
+                return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off(act));
             case "farm":
                 return farm(job, SwarmBox.read(act.getAsJsonArray("area")), act.has("seeds") ? act.get("seeds").getAsString() : null);
             case "take":
@@ -482,7 +488,7 @@ public final class SwarmTask {
             case "fish":
                 return fish(job, SwarmBox.readSpot(act.getAsJsonArray("stand")), SwarmBox.readSpot(act.getAsJsonArray("water")));
             case "mine":
-                return mine(job, names(act.getAsJsonArray("blocks")), act.get("n").getAsInt(), text(act, "of"));
+                return mine(job, names(act.getAsJsonArray("blocks")), act.get("n").getAsInt(), text(act, "of"), off(act));
             case "craft":
                 return craft(job, act.get("make").getAsString(), act.get("n").getAsInt(), names(act.getAsJsonArray("grid")), act.has("at") ? SwarmBox.readSpot(act.getAsJsonArray("at")) : null);
             case "smelt":

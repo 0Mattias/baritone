@@ -44,6 +44,7 @@ import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static baritone.api.pathing.movement.ActionCosts.COST_INF;
@@ -65,6 +66,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private boolean failedWithoutOres;
     // stops when there are none in the loaded chunks, whatever exploreForBlocks says
     private boolean onlyKnown;
+    // what it leaves alone although it would do
+    private volatile Predicate<BlockPos> off = pos -> false;
     private volatile int emptyScans;
     private int desiredQuantity;
     private int tickCount;
@@ -259,6 +262,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
         List<BlockPos> dropped = droppedItemsScan();
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped);
+        leaveOut(locs, dropped);
         locs.addAll(dropped);
         emptyScans = locs.isEmpty() ? emptyScans + 1 : 0;
         if (locs.isEmpty() && !Baritone.settings().exploreForBlocks.value) {
@@ -586,6 +590,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
         knownOreLocations = prune(new CalculationContext(baritone), knownOreLocations, filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, dropped);
+        leaveOut(knownOreLocations, dropped);
         return true;
     }
 
@@ -679,6 +684,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.branchPointRunaway = null;
         this.failedWithoutOres = false;
         this.onlyKnown = false;
+        this.off = pos -> false;
         this.emptyScans = 0;
         this.anticipatedDrops = new HashMap<>();
         if (filter != null) {
@@ -689,9 +695,16 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     /**
      * The same, but it never goes looking for some where none is loaded
      */
-    void mineKnown(int quantity, BlockOptionalMetaLookup filter) {
+    void mineKnown(int quantity, BlockOptionalMetaLookup filter, Predicate<BlockPos> off) {
         mine(quantity, filter);
         this.onlyKnown = true;
+        this.off = off;
+        leaveOut(this.knownOreLocations, new ArrayList<>());
+    }
+
+    private void leaveOut(List<BlockPos> locs, List<BlockPos> dropped) {
+        Predicate<BlockPos> off = this.off;
+        locs.removeIf(pos -> off.test(pos) && !dropped.contains(pos));
     }
 
     private BlockOptionalMetaLookup filterFilter() {

@@ -312,7 +312,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.mining = true;
             this.still = 0;
             this.lastFeet = null;
-            this.miner().mineKnown(task.what == null ? task.count : 0, blocks);
+            this.miner().mineKnown(task.what == null ? task.count : 0, blocks, this::isOff);
         } else if (task.kind == SwarmTask.Kind.RESPAWN) {
             this.respawned = false;
         } else {
@@ -334,7 +334,9 @@ final class SwarmGround implements SwarmWork.Ground {
         if (this.plan != null) {
             this.plan.leaveAlone(task.off);
         }
-        if (task.kind == SwarmTask.Kind.MINE || this.skillFor(task.kind) != null) {
+        if (task.kind == SwarmTask.Kind.MINE && !task.off.isEmpty()) {
+            this.limits = new SwarmLimits(task.off, null, null);
+        } else if (task.kind == SwarmTask.Kind.MINE || this.skillFor(task.kind) != null) {
             this.limits = null; // in the wild there is nobody's barn, and a mob isn't always out in the open
         } else if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
             this.limits = ONLY_WALK; // nobody digs through somebody's barn for some wheat
@@ -347,6 +349,11 @@ final class SwarmGround implements SwarmWork.Ground {
             final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
             this.limits = building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
         }
+    }
+
+    private boolean isOff(final BlockPos pos) {
+        final SwarmLimits limits = this.limits;
+        return limits != null && limits.isOff(pos.getX(), pos.getY(), pos.getZ());
     }
 
     private String dimension() {
