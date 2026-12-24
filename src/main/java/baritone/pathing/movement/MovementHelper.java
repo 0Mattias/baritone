@@ -291,6 +291,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || block == Blocks.VINE
                 || block == Blocks.LADDER
                 || block == Blocks.COCOA
+                || block == Blocks.SCAFFOLDING
                 || block instanceof AzaleaBlock
                 || block instanceof DoorBlock
                 || block instanceof FenceGateBlock
@@ -447,6 +448,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         if (block instanceof AzaleaBlock) {
             return YES;
+        }
+        if (block == Blocks.SCAFFOLDING) {
+            return YES; // we can walk through it too, but only go down through it by sneaking
         }
         if (block == Blocks.LADDER || (isClimbable(block) && Baritone.settings().allowVines.value)) { // TODO reconsider this
             return YES;

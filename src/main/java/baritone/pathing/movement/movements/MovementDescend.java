@@ -101,7 +101,7 @@ public class MovementDescend extends Movement {
         }
 
         Block fromDown = context.get(x, y - 1, z).getBlock();
-        if (MovementHelper.isClimbable(fromDown)) {
+        if (MovementHelper.isClimbable(fromDown) || destDown.getBlock() == Blocks.SCAFFOLDING) { // we'd end up on top of that
             return;
         }
 
@@ -201,7 +201,7 @@ public class MovementDescend extends Movement {
                 effectiveStartHeight = newY;
                 continue;
             }
-            if (MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
+            if (ontoBlock.getBlock() != Blocks.SCAFFOLDING && MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
                 continue;
             }
             if (!MovementHelper.canWalkOn(context, destX, newY, destZ, ontoBlock)) {
