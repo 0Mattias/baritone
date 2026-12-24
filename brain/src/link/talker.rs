@@ -699,7 +699,7 @@ impl Talker {
                 }
             }
             Order::Hide => {
-                let block = [Item::Cobble, Item::Netherrack, Item::EndStone, Item::Junk].into_iter().find(|&i| self.holds(i).iter().any(|h| i != Item::Junk || h.0 == "dirt") && self.count(i) >= 2);
+                let block = names::SOLID.iter().map(|b| (*b, self.me.get("bag").get(b).f() as u32)).filter(|b| b.1 >= 2).max_by_key(|b| b.1).map(|b| b.0);
                 match phase {
                     0 if self.me.get("open").num() == Some(0.0) => End(How::Done),
                     0 if self.deep() < 2.5 => Act(go([me[0], top - 3.0, me[2]], 1, 0)),
@@ -709,7 +709,13 @@ impl Talker {
                             return stuck(Why::Refused);
                         }
                         match block {
-                            Some(b) => Act(act("shut").with("what", names::name(b))),
+                            Some(b) => Act(act("shut").with("what", b)),
+                            // there is always something around to close it with
+                            None if self.tries == 0 => {
+                                self.tries += 1;
+                                self.phase = 1;
+                                Act(act("mine").with("blocks", ["stone", "dirt", "grass_block", "deepslate", "netherrack", "end_stone", "sand", "sandstone"].map(Json::from).to_vec()).with("n", 6))
+                            }
                             None => stuck(Why::Lacks),
                         }
                     }
@@ -795,6 +801,7 @@ impl Talker {
                     match end {
                         Ok(()) => {
                             self.own.push((self.dim, item, [self.spot[0], self.spot[1] + 1.0, self.spot[2]]));
+                            self.around += 1; // or the next one would go where this one stands
                             return End(How::Done);
                         }
                         Err(why) if why == "out" => return stuck(Why::Lacks),
@@ -810,6 +817,12 @@ impl Talker {
                 }
                 // in a tunnel there is no room for anything, so it makes some first: a plan with nothing but air in it
                 let under = self.deep() > 4.0;
+                // not where something of its own stands: to make room there it would dig that up
+                let taken = |i: usize| {
+                    let (x, z) = (feet[0] + AROUND[i % 8].0, feet[2] + AROUND[i % 8].1);
+                    self.own.iter().any(|o| o.0 == self.dim && o.2[0] == x && o.2[2] == z && (o.2[1] - feet[1]).abs() < 3.0)
+                };
+                self.around = (self.around..self.around + 8).find(|&i| !taken(i)).unwrap_or(self.around);
                 let (dx, dz) = AROUND[self.around % 8];
                 self.spot = [feet[0] + dx, feet[1] - 1.0, feet[2] + dz];
                 if under && phase % 2 == 0 {
@@ -832,6 +845,9 @@ impl Talker {
                 if let Some(Err(why)) = &last
                     && why != "out"
                 {
+                    if why == "noway" {
+                        self.own.retain(|o| o.2 != at);
+                    }
                     return stuck(failed(why));
                 }
                 let from = self.holds(r.from[0].0);
@@ -1149,6 +1165,11 @@ impl Talker {
             return Next::End(How::Done);
         }
         if let Some(Err(why)) = last {
+            if why == "noway"
+                && let Some(at) = self.mine(Item::Table, 48.0)
+            {
+                self.own.retain(|o| o.2 != at); // it isn't there any more, or behind a wall. another one is quickly made
+            }
             return stuck(match &*why {
                 "out" => Why::Lacks,
                 "full" => Why::Full,

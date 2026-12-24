@@ -84,6 +84,9 @@ pub fn item(name: &str) -> Item {
     Item::ALL.iter().copied().find(|&i| self::name(i) == name).unwrap_or(Junk)
 }
 
+/// Blocks that a hole can be closed with
+pub const SOLID: &[&str] = &["cobblestone", "cobbled_deepslate", "dirt", "netherrack", "end_stone", "andesite", "diorite", "granite", "tuff", "sandstone", "blackstone", "basalt"];
+
 /// The blocks to dig up, and what to count if they don't always drop it
 pub fn blocks(what: Find) -> (&'static [&'static str], Option<&'static str>) {
     match what {
