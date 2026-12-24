@@ -36,7 +36,9 @@ import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -47,6 +49,11 @@ import java.util.Optional;
 public class WorldProvider implements IWorldProvider {
 
     private static final Map<Path, WorldData> worldCache = new HashMap<>();
+
+    static {
+        // closing the window ends the game at once, and with it the thread that would save the world we were in
+        Runtime.getRuntime().addShutdownHook(new Thread(WorldProvider::saveEverything, "Baritone last save"));
+    }
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
@@ -121,6 +128,25 @@ public class WorldProvider implements IWorldProvider {
         }
     }
 
+    /**
+     * Waits for the last chunks, but not for long. The game gives itself 15 seconds to end
+     */
+    static void saveEverything() {
+        List<WorldData> worlds;
+        synchronized (worldCache) {
+            worlds = new ArrayList<>(worldCache.values());
+        }
+        try {
+            int waited = 0;
+            do {
+                Thread.sleep(50); // also for the one that isn't in the queue anymore
+            } while (++waited < 40 && worlds.stream().anyMatch(world -> world.cache.isPacking()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        worlds.forEach(world -> world.cache.saveBeforeExit());
+    }
+
     public final void closeWorld() {
         WorldData world = this.currentWorld;
         this.currentWorld = null;
@@ -136,7 +162,7 @@ public class WorldProvider implements IWorldProvider {
         int height = world.dimensionType().logicalHeight();
         Path directory = parent.resolve(dimId.getNamespace()).resolve(dimId.getPath() + "_" + height);
         ServerData server = ctx.minecraft().getCurrentServer();
-        if (ctx.minecraft().hasSingleplayerServer() || server == null || server.isRealm() || !(world.getBiomeManager() instanceof IBiomeManager)) {
+        if (ctx.minecraft().hasSingleplayerServer() || !tellsWorldsApart(server) || !(world.getBiomeManager() instanceof IBiomeManager)) {
             return directory;
         }
         // a network moves us from one server to the next over the same connection
@@ -159,6 +185,13 @@ public class WorldProvider implements IWorldProvider {
         }
         String name = server.isLan() && server.name != null ? server.name.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim() : "";
         return name.isEmpty() ? server.ip : "LAN " + name;
+    }
+
+    /**
+     * A network has many worlds behind one address, and all realms share the one folder
+     */
+    static boolean tellsWorldsApart(ServerData server) {
+        return server != null;
     }
 
     private static String fileName(String folder) {

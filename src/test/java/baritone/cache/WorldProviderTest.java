@@ -189,6 +189,32 @@ public class WorldProviderTest {
         assertTrue(saved.isCached(511, 511));
     }
 
+    /**
+     * Closing the window ends the game, and the threads that would have saved the map with it
+     */
+    @Test
+    public void closingTheWindowSavesTheMap() throws InterruptedException {
+        Path directory = folder.getRoot().toPath().resolve("open");
+        WorldData open = WorldProvider.open(directory, dimension());
+        ClientLevel blocks = (ClientLevel) new TestWorld().world();
+        open.cache.queueForPacking(chunk(blocks, 5, 5));
+
+        WorldProvider.saveEverything(); // what the game does last
+
+        CachedRegion saved = new CachedRegion(0, 0, dimension());
+        saved.load(directory.resolve("cache").toString());
+        assertTrue(saved.isCached(80, 80));
+    }
+
+    @Test
+    public void eachRealmHasItsOwnMap() {
+        ServerData realm = new ServerData("Our realm", "", ServerData.Type.REALM);
+        assertEquals("the folder of all of them, where the maps from before are", "realms", WorldProvider.folderFor(realm));
+        assertTrue(WorldProvider.tellsWorldsApart(realm));
+        assertTrue(WorldProvider.tellsWorldsApart(new ServerData("My server", "example.com", ServerData.Type.OTHER)));
+        assertFalse("a replay", WorldProvider.tellsWorldsApart(null));
+    }
+
     @Test
     public void onlyTheGamesThreadChangesTheWorld() throws InterruptedException {
         WorldData data = join();
