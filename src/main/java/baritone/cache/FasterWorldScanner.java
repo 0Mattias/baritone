@@ -166,6 +166,8 @@ public enum FasterWorldScanner implements IWorldScanner {
         int chunkY = chunk.getMinY();
         LevelChunkSection[] sections = chunk.getSections();
         int l = sections.length;
+        // above the top or below the bottom of the world there is no section, so start from the nearest one
+        playerSection = Math.max(0, Math.min(l - 1, playerSection));
         int i = playerSection - 1;
         int j = playerSection;
         for (; (i >= 0 || j < l) && blocks.size() < max; ++j, --i) {

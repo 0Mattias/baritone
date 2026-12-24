@@ -47,6 +47,20 @@ public interface ISchematic {
         return x >= 0 && x < widthX() && y >= 0 && y < heightY() && z >= 0 && z < lengthZ();
     }
 
+    /**
+     * Whether what is here now is to stay as it is, like what a replace doesn't replace, or has already. The builder
+     * only breaks one of those to get somewhere when it finds no other way
+     *
+     * @param x       The x position of the block, relative to the origin
+     * @param y       The y position of the block, relative to the origin
+     * @param z       The z position of the block, relative to the origin
+     * @param current The current state of that block in the world, or null if it isn't loaded
+     * @return Whether it's to be left alone
+     */
+    default boolean isKept(int x, int y, int z, BlockState current) {
+        return false;
+    }
+
     default int size(Direction.Axis axis) {
         switch (axis) {
             case X:

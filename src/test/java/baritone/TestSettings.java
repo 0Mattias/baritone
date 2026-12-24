@@ -20,6 +20,9 @@ package baritone;
 import baritone.api.Settings;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponentInitializers;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.server.Bootstrap;
 import sun.misc.Unsafe;
 
@@ -50,6 +53,8 @@ public final class TestSettings {
         if (settings == null) {
             SharedConstants.tryDetectVersion();
             Bootstrap.bootStrap();
+            // an item gets its components when a world loads the data packs. these are the game's own
+            BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(VanillaRegistries.createLookup()).forEach(DataComponentInitializers.PendingComponents::apply);
             try {
                 Path game = Files.createTempDirectory("baritone-test");
                 Path settingsFile = Files.createDirectories(game.resolve("baritone")).resolve("settings.txt");

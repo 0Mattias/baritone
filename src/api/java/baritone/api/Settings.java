@@ -99,6 +99,8 @@ public final class Settings {
 
     /**
      * Come to a halt before doing any inventory moves. Intended for anticheat such as 2b2t
+     * <p>
+     * Doesn't apply while flying with an elytra, where there is no coming to a halt
      */
     public final Setting<Boolean> inventoryMoveOnlyIfStationary = new Setting<>(false);
 
@@ -1028,7 +1030,8 @@ public final class Settings {
     public final Setting<Boolean> farmUsingSelection = new Setting<>(false);
 
     /**
-     * Farming will scan for at most this many blocks.
+     * Farming will keep at most this many blocks in mind at a time. A scan puts what can be harvested or planted right
+     * now first, from the nearest chunks out, so what doesn't fit is farmed later.
      */
     public final Setting<Integer> farmMaxScanSize = new Setting<>(256);
 
@@ -1208,6 +1211,7 @@ public final class Settings {
 
     /**
      * Cancel the current path if the goal has changed, and the path originally ended in the goal but doesn't anymore.
+     * Or if the path was only exploring, and now there is a goal.
      * <p>
      * Currently only runs when either MineBehavior or FollowBehavior is active.
      * <p>
@@ -1602,6 +1606,15 @@ public final class Settings {
     public final Setting<Boolean> elytraAllowTightSpaces = new Setting<>(false);
 
     /**
+     * When the elytra pathfinder finds itself in a closed space, like a cave, look for a way out that its usual search
+     * can't see. That search only knows cubes of 4 blocks that start at a multiple of 4, so it takes a passage that is
+     * wide enough but lies in between for a wall. This finds it, or one that is 3 blocks wide. Wherever the usual
+     * search gets out by itself nothing changes, unlike with {@link #elytraAllowTightSpaces}, which allows gaps of
+     * 2 blocks for the whole flight and hits things on the way.
+     */
+    public final Setting<Boolean> elytraFindWayOut = new Setting<>(false);
+
+    /**
      * Allow the pathfinder to fly above y 128 in the nether.
      */
     public final Setting<Boolean> elytraAllowAboveRoof = new Setting<>(false);
@@ -1620,6 +1633,20 @@ public final class Settings {
      * Minimum distance in blocks of an elytra trip before the pathfinder will try to fly above build limit. (Minimum: 32). Requires {@link #elytraAllowAboveBuildLimit} to be enabled.
      */
     public final Setting<Integer> elytraLongDistanceThreshold = new Setting<>(500);
+
+    /**
+     * Where a swarm planner listens, as {@code host:port}. While this is set, this player tells the planner where it and
+     * the players around it are, and flies where the planner sends it. Empty means off.
+     * <p>
+     * The planner decides where this player goes and who it hits, so only point this at one you run yourself.
+     */
+    public final Setting<String> swarmPlanner = new Setting<>("");
+
+    /**
+     * How many ticks old another player's position is by the time it shows up here, for a swarm. The planner's test
+     * program measures it. Chasing somebody who was seen two ticks ago as if that was now misses them.
+     */
+    public final Setting<Integer> swarmSightDelay = new Setting<>(2);
 
     /**
      * Sneak when magma blocks are under feet
@@ -1724,7 +1751,7 @@ public final class Settings {
                     String name = field.getName();
                     setting.name = name;
                     setting.javaOnly = field.isAnnotationPresent(JavaOnly.class);
-                    name = name.toLowerCase();
+                    name = name.toLowerCase(Locale.ROOT);
                     if (tmpByName.containsKey(name)) {
                         throw new IllegalStateException("Duplicate setting name");
                     }

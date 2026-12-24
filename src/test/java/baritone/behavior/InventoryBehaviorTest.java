@@ -1,0 +1,121 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.behavior;
+
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import baritone.api.Settings;
+import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.IPlayerController;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * inventoryMoveOnlyIfStationary waits for the player to stand still, which never happens while gliding.
+ */
+public class InventoryBehaviorTest {
+
+    private final List<Integer> moved = new ArrayList<>();
+    private boolean onlyIfStationary;
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class TestPlayer extends LocalPlayer {
+
+        private boolean gliding;
+
+        private TestPlayer() {
+            super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public boolean isFallFlying() {
+            return gliding;
+        }
+    }
+
+    @Before
+    public void setUp() {
+        Settings settings = TestSettings.get();
+        onlyIfStationary = settings.inventoryMoveOnlyIfStationary.value;
+        settings.inventoryMoveOnlyIfStationary.value = true;
+    }
+
+    @After
+    public void restore() {
+        TestSettings.get().inventoryMoveOnlyIfStationary.value = onlyIfStationary;
+    }
+
+    // asks for the rockets in the inventory to be put on the hotbar
+    private boolean rocketsMoved(boolean gliding) {
+        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+        player.gliding = gliding;
+        TestBaritone.giveInventory(player);
+        TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        player.getInventory().setItem(20, new ItemStack(Items.FIREWORK_ROCKET, 64));
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            if (method.getName().equals("windowClick")) {
+                moved.add((Integer) args[1]);
+                return null;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+        IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "player":
+                    return player;
+                case "playerController":
+                    return controller;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        InventoryBehavior behavior = new InventoryBehavior(TestBaritone.with(ctx));
+        behavior.ticksSinceLastInventoryMove = 100;
+        return behavior.attemptToPutOnHotbar(20, slot -> false);
+    }
+
+    @Test
+    public void glidingDoesNotWaitToStandStill() {
+        assertTrue("waiting to stand still in the air", rocketsMoved(true));
+        assertEquals(Arrays.asList(20), moved);
+    }
+
+    @Test
+    public void onTheGroundItDoes() {
+        assertFalse(rocketsMoved(false));
+        assertEquals(Collections.emptyList(), moved);
+    }
+}
