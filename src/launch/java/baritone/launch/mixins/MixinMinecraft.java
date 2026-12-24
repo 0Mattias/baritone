@@ -81,6 +81,12 @@ public class MixinMinecraft {
             )
     )
     private void runTick(CallbackInfo ci) {
+        if (this.player != null && this.level != null && Minecraft.getInstance().isPaused()) {
+            // the game still ticks behind a singleplayer pause menu, but the world and the player don't. nothing we do
+            // would happen now, and a movement would only run out of time. postRunTick is skipped with this too
+            return;
+        }
+
         this.tickProvider = TickEvent.createNextProvider();
 
         for (IBaritone baritone : BaritoneAPI.getProvider().getAllBaritones()) {

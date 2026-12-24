@@ -49,9 +49,13 @@ public class BlockPlaceHelper {
         for (InteractionHand hand : InteractionHand.values()) {
             // not == SUCCESS: a success that changes what is in the hand, like emptying a bucket, is a Success of its own.
             // taking that for a failure went on to use the off hand too, and a torch there replaced the water right away
-            if (ctx.playerController().processRightClickBlock(ctx.player(), ctx.world(), hand, (BlockHitResult) mouseOver) instanceof InteractionResult.Success) {
+            InteractionResult onBlock = ctx.playerController().processRightClickBlock(ctx.player(), ctx.world(), hand, (BlockHitResult) mouseOver);
+            if (onBlock instanceof InteractionResult.Success) {
                 ctx.player().swing(hand);
                 return;
+            }
+            if (onBlock instanceof InteractionResult.Fail) {
+                return; // the block can't go there now, somebody's in the way. the game doesn't try the off hand then either
             }
             if (!ctx.player().getItemInHand(hand).isEmpty() && useItem(hand) instanceof InteractionResult.Success) {
                 return;

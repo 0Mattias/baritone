@@ -288,8 +288,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block instanceof BaseFireBlock
                 || block == Blocks.TRIPWIRE
                 || block == Blocks.COBWEB
-                || block == Blocks.VINE
-                || block == Blocks.LADDER
+                || isClimbable(block)
+                || block == Blocks.CAVE_VINES
+                || block == Blocks.CAVE_VINES_PLANT
                 || block == Blocks.COCOA
                 || block == Blocks.SCAFFOLDING
                 || block instanceof AzaleaBlock

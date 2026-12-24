@@ -25,8 +25,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -113,6 +116,10 @@ public class ToolSet {
         return cost + (long) Integer.MAX_VALUE;
     }
 
+    private static boolean isWeapon(Item item) {
+        return item instanceof SwordItem || item instanceof TridentItem || item instanceof MaceItem;
+    }
+
     public boolean hasSilkTouch(ItemStack stack) {
         ItemEnchantments enchantments = stack.getEnchantments();
         for (Holder<Enchantment> enchant : enchantments.keySet()) {
@@ -160,6 +167,9 @@ public class ToolSet {
 
             if (Baritone.settings().itemSaver.value && (itemStack.getDamageValue() + Baritone.settings().itemSaverThreshold.value) >= itemStack.getMaxDamage() && itemStack.getMaxDamage() > 1) {
                 continue;
+            }
+            if (isWeapon(itemStack.getItem()) && player.getAbilities().instabuild) {
+                continue; // in creative these don't break anything, however long we click
             }
             double speed = calculateSpeedVsBlock(itemStack, blockState);
             boolean silkTouch = hasSilkTouch(itemStack);

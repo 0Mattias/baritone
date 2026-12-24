@@ -21,6 +21,7 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -88,8 +89,15 @@ public class ToolSetTest {
 
     // the slot that the block is broken with, the first one is 0
     private static int slotFor(Block block, Item... hotbar) {
+        return slotFor(false, block, hotbar);
+    }
+
+    private static int slotFor(boolean creative, Block block, Item... hotbar) {
         LocalPlayer player = TestBaritone.allocate(LocalPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        Abilities abilities = new Abilities();
+        abilities.instabuild = creative;
+        TestBaritone.set(Player.class, player, "abilities", abilities);
         for (int i = 0; i < hotbar.length; i++) {
             ItemStack stack = new ItemStack(hotbar[i]);
             Tool tool = stack.get(DataComponents.TOOL);
@@ -138,5 +146,15 @@ public class ToolSetTest {
             assertEquals(block.toString(), 1, slotFor(block, Items.DIAMOND_PICKAXE, Items.IRON_SWORD, Items.DIAMOND_SHOVEL,
                     Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE));
         }
+    }
+
+    @Test
+    public void weaponsBreakNothingInCreative() {
+        for (Block block : new Block[]{Blocks.SHORT_GRASS, Blocks.BAMBOO, Blocks.DIRT}) {
+            assertEquals(block.toString(), 3, slotFor(true, block, Items.DIAMOND_SWORD, Items.TRIDENT, Items.MACE, Items.DIAMOND_PICKAXE,
+                    Items.WOODEN_SWORD, Items.WOODEN_SWORD, Items.WOODEN_SWORD, Items.WOODEN_SWORD, Items.WOODEN_SWORD));
+            assertEquals(block.toString(), 1, slotFor(true, block, Items.DIAMOND_SWORD, Items.COBBLESTONE));
+        }
+        assertEquals("only there", 0, slotFor(Blocks.SHORT_GRASS, Items.DIAMOND_SWORD, Items.COBBLESTONE));
     }
 }
