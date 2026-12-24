@@ -300,6 +300,24 @@ public class SettingsFileTest {
         assertSaved("prefix =", "==", ":", "allowBreak=", "allowPlace=false", "allowParkour true");
     }
 
+    /**
+     * The comment keeps the line, also when there is nothing on the list anymore
+     */
+    @Test
+    public void anEmptyListIsReadAgain() throws Exception {
+        gameStartsWith(StandardCharsets.UTF_8, "# no digging, but for these", "allowBreakAnyway dirt", "acceptableThrowawayItems dirt");
+        set("reset", "allowBreakAnyway");
+        String saved = String.join("\n", Files.readAllLines(file));
+        chat.clear();
+        gameStartsWith(StandardCharsets.UTF_8, saved);
+        assertEquals(new ArrayList<>(), chat);
+        assertEquals(new ArrayList<>(), settings.allowBreakAnyway.value);
+        gameStartsWith(StandardCharsets.UTF_8, "acceptableThrowawayItems", "buildSubstitutes ", "swarmPlanner =", "allowBreak");
+        assertEquals("only the last one has to say something", 1, chat.size());
+        assertEquals(new ArrayList<>(), settings.acceptableThrowawayItems.value);
+        assertTrue(settings.buildSubstitutes.value.isEmpty());
+    }
+
     @Test
     public void savingGoesThroughALinkAndLeavesNothingBehind() throws Exception {
         Path elsewhere = Files.createTempDirectory("baritone-shared").resolve("shared.txt");
