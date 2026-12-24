@@ -1,38 +1,4 @@
-# the known gaps that missed, with their whole story
-F-again | gaps | second vs first | 5,6,13
-# part A, where the list asks for the controller
-A-boss-1 | bots | second | A5 A6 --controller
-A-boss-2 | bots | second | A7 A12 --controller
-A-boss-3 | bots | second | A8 --controller
-A-sea-2 | bots | second | A8
-# part B, whole
-B-far-1 | ways | second | 4.3 --rounds 3 --place 1
-B-far-2 | ways | second | 4.3 --rounds 2 --place 2
-B-nether | ways | second | 4.5 4.6
-B-stops | ways | second | 4.4 4.9
-B-rest | ways | second | B1 B2 4.8 4.12
-# part E
-E-search | moves | second | search
-E-escort | moves | second | escort
-E-swap | moves | second | swap
-# part H
-H-behind | soar | second | C
-H-camp | soar | second | D
-H-ring | soar | second | E
-H-without | soar | second | B
-H-hills-1 | soar | second | F:1
-H-hills-2 | soar | second | F:2
-H-hills-3 | soar | second | F:3
-# the circling test
-circle-1 | circling | circling vs second | 1
-circle-2 | circling | circling vs second | 2
-circle-3 | circling | circling | 3
-circle-4 | circling | circling | 4
-circle-5 | circling | circling vs second | 5
-circle-6 | circling | circling | 6
-circle-7 | circling | circling | 7
-circle-8a | circling | circling | 8 --only H1,H2,H3,H4,H5,H6,H7
-circle-8b | circling | circling | 8 --only H8,H9,H10,H11,H12,N1,N2,N3
-circle-8c | circling | circling | 8 --only R1,R2,R3,R4,R5
-circle-8d | circling | circling | 8 --only S2-1,S2-2,S2-3b,S2-4,S2-5,S2-6,S2-7,S2-8b
-circle-8e | circling | circling | 8 --only S3-1,S3-2,S3-3,S3-4,S3-5,S3-6,S3-7,S3-8
+sea-1 | fixes | second | sea --rounds 3
+pond-1 | fixes | second | pond --rounds 1
+copy-1 | fixes | second | copy --rounds 3
+planks-1 | fixes | second | planks --rounds 1
