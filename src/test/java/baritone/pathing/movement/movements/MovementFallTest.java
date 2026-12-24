@@ -26,6 +26,8 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementState;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
@@ -98,5 +100,24 @@ public class MovementFallTest {
         assertEquals("on east", -90, state.getTarget().getRotation().get().normalize().getYaw(), 5);
         // this ends up in the middle by itself
         assertFalse(presses(tick(5.2, 68, 0.03, -0.5), Input.MOVE_FORWARD));
+    }
+
+    @Test
+    public void onlyTakesTheWaterThatItPoured() {
+        world.player().getInventory().setItem(3, new ItemStack(Items.BUCKET));
+        world.set(5, 61, 5, Blocks.WATER.defaultBlockState());
+        world.lookAt(DEST.below());
+        MovementState state = tick(5.5, 61.2, 0, 0.01);
+        assertFalse("that was here before us", presses(state, Input.CLICK_RIGHT));
+        assertEquals(MovementStatus.SUCCESS, state.getStatus());
+
+        world.set(5, 61, 5, Blocks.AIR.defaultBlockState());
+        world.player().getInventory().setItem(3, new ItemStack(Items.WATER_BUCKET));
+        assertTrue("pours", presses(tick(5.5, 63.5, 0, -1), Input.CLICK_RIGHT));
+        world.player().getInventory().setItem(3, new ItemStack(Items.BUCKET));
+        world.set(5, 61, 5, Blocks.WATER.defaultBlockState());
+        state = tick(5.5, 61.2, 0, 0.01);
+        assertTrue("takes it back", presses(state, Input.CLICK_RIGHT));
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
     }
 }
