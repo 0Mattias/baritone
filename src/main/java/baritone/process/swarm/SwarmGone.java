@@ -83,8 +83,12 @@ final class SwarmGone {
      */
     void tick(final SwarmBot.Body body, final String me, final Map<String, SwarmSight> sights, final long now, final Out out) {
         final Set<String> here = new HashSet<>();
+        final Set<String> dying = body.dying();
         for (final SwarmBot.Other other : body.others()) {
             here.add(other.name);
+            if (dying.contains(other.name)) {
+                continue; // still lies there for a second
+            }
             final SwarmSight sight = sights.get(other.name);
             final SwarmFix fix = sight == null ? null : sight.fix();
             if (fix == null) {
@@ -96,18 +100,15 @@ final class SwarmGone {
             s.far = other.at.distanceTo(body.position());
             s.said = false;
         }
-        for (final String name : body.dying()) {
+        for (final String name : dying) {
             final Seen s = this.seen.get(name);
-            if (s != null && s.last != null) {
-                here.add(name);
+            if (s != null) {
+                this.seen.remove(name); // where it was says nothing any more. it comes back at its bed
                 if (!s.said) {
-                    s.said = true;
                     out.gone(name, How.DIED, s.last, s.gliding);
                 }
-                s.last = null; // where it was says nothing any more. it comes back at its bed
             }
         }
-        this.seen.values().removeIf(s -> s.last == null);
 
         final Set<String> listed = body.listed();
         if (listed == null || body.silence() > SILENT_TICKS) {
