@@ -221,6 +221,10 @@ public class FailedSearchTest {
     private void fail() {
         assertTrue("nothing is searched for", pathing.getInProgress().isPresent());
         held.forEach(CountDownLatch::countDown);
+        awaitEnd();
+    }
+
+    private void awaitEnd() {
         long giveUp = System.nanoTime() + 30_000_000_000L;
         while (pathing.getInProgress().isPresent()) {
             assertTrue("the search doesn't end", System.nanoTime() < giveUp);
@@ -261,6 +265,26 @@ public class FailedSearchTest {
     @Test
     public void aSearchThatFailsInATickIsHeardOf() {
         isHeardOf(true);
+    }
+
+    /**
+     * As when the memory runs out, or another mod has changed a method that we call
+     */
+    @Test
+    public void aSearchThatEndsInAnErrorIsHeardOf() {
+        goals.setGoalAndPath(new GoalBlock(5, 90, 5) {
+            @Override
+            public double heuristic(int x, int y, int z) {
+                throw new OutOfMemoryError("thrown by the test");
+            }
+        });
+        tick();
+        awaitEnd();
+        tick();
+        assertFalse("runs out of memory again and again", goals.isActive());
+        assertFalse(pathing.getInProgress().isPresent());
+        // the next one is searched for as always
+        isHeardOf(false);
     }
 
     private void isNotTheFailureOfTheNextGoal(boolean inTheTick, int ticksBefore) {

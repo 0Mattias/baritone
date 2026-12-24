@@ -45,6 +45,7 @@ public class PathingControlManager implements IPathingControlManager {
     private boolean startedOver; // or it's for something that this one doesn't want anymore
     private PathingCommand command;
     private boolean oldPathRemains; // it wasn't safe to cancel the path of the last process in control when that changed
+    private IBaritoneProcess keysFrom; // the last one in control since the keys were released, it can have left some held down
 
     public PathingControlManager(Baritone baritone) {
         this.baritone = baritone;
@@ -72,6 +73,7 @@ public class PathingControlManager implements IPathingControlManager {
         inCharge = null;
         command = null;
         active.clear();
+        releaseKeys();
         for (IBaritoneProcess proc : processes) {
             proc.onLostControl();
             if (proc.isActive() && !proc.isTemporary()) { // it's okay only for a temporary thing (like combat pause) to maintain control even if you say to cancel
@@ -104,6 +106,7 @@ public class PathingControlManager implements IPathingControlManager {
         command = executeProcesses();
         if (command == null) {
             oldPathRemains = !p.cancelSegmentIfSafe();
+            releaseKeys();
             p.secretInternalSetGoal(null);
             inCharge = null;
             startedOver = false;
@@ -126,6 +129,12 @@ public class PathingControlManager implements IPathingControlManager {
             }
             inCharge = inControlThisTick;
             startedOver = false;
+        }
+        if (keysFrom == null || !inControlThisTick.isTemporary()) {
+            if (keysFrom != inControlThisTick && command.goal != null) {
+                releaseKeys(); // it only wants to walk, and it can be there already or not find a path
+            }
+            keysFrom = inControlThisTick;
         }
         switch (command.commandType) {
             case SET_GOAL_AND_PAUSE:
@@ -234,6 +243,20 @@ public class PathingControlManager implements IPathingControlManager {
         Goal other = current.getPath().getGoal();
         // the path to a goal that's far away can have the simplified goal
         return other != goal && !(goal instanceof IGoalRenderPos && other instanceof GoalXZ);
+    }
+
+    /**
+     * A process can break and place blocks without a path, and nobody else lets go of its keys when it ends in the
+     * middle of that. With a path they are the path's, and released together with it. What was pressed while no process
+     * was in control isn't ours
+     */
+    private void releaseKeys() {
+        if (keysFrom == null || baritone.getPathingBehavior().getCurrent() != null) {
+            return;
+        }
+        keysFrom = null;
+        baritone.getInputOverrideHandler().clearAllKeys();
+        baritone.getInputOverrideHandler().getBlockBreakHelper().stopBreakingBlock();
     }
 
     public PathingCommand executeProcesses() {

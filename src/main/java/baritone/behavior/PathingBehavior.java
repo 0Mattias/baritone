@@ -76,6 +76,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private final Object pathPlanLock = new Object();
 
     private boolean lastAutoJump;
+    private boolean autoJumpOff; // by us, and lastAutoJump is what the player has
 
     private BetterBlockPos expectedSegmentStart;
 
@@ -264,18 +265,23 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     @Override
     public void onPlayerUpdate(PlayerUpdateEvent event) {
-        if (current != null) {
-            switch (event.getState()) {
-                case PRE:
+        switch (event.getState()) {
+            case PRE:
+                if (current != null && !autoJumpOff) {
                     lastAutoJump = ctx.minecraft().options.autoJump().get();
                     ctx.minecraft().options.autoJump().set(false);
-                    break;
-                case POST:
+                    autoJumpOff = true;
+                }
+                break;
+            case POST:
+                // not only with a path. a search can finish between the two, and nothing was saved then
+                if (autoJumpOff) {
                     ctx.minecraft().options.autoJump().set(lastAutoJump);
-                    break;
-                default:
-                    break;
-            }
+                    autoJumpOff = false;
+                }
+                break;
+            default:
+                break;
         }
     }
 
@@ -531,12 +537,20 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             logDebug("Simplifying " + goal.getClass() + " to GoalXZ due to distance");
         }
         inProgress = pathfinder;
-        Baritone.getExecutor().execute(() -> {
+        Runnable search = () -> {
             if (talkAboutIt) {
                 logDebug("Starting to search for path from " + start + " to " + goal);
             }
 
-            PathCalculationResult calcResult = pathfinder.calculate(primaryTimeout, failureTimeout);
+            PathCalculationResult calcResult;
+            Error error = null;
+            try {
+                calcResult = pathfinder.calculate(primaryTimeout, failureTimeout);
+            } catch (Error e) { // out of memory, or a method that another mod has changed
+                error = e;
+                // the process has to give up on it. searched for again right away, it would only run out of memory once more
+                calcResult = new PathCalculationResult(PathCalculationResult.Type.FAILURE);
+            }
             synchronized (pathPlanLock) {
                 Optional<PathExecutor> executor = calcResult.getPath().map(p -> new PathExecutor(PathingBehavior.this, p));
                 if (current == null) {
@@ -583,6 +597,22 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
                 synchronized (pathCalcLock) {
                     inProgress = null;
+                }
+            }
+            if (error != null) {
+                error.printStackTrace();
+                logDirect("Pathing error: " + error);
+            }
+        };
+        Baritone.getExecutor().execute(() -> {
+            try {
+                search.run();
+            } finally {
+                // whatever went wrong. as long as it's in progress there is no other search
+                synchronized (pathCalcLock) {
+                    if (inProgress == pathfinder) {
+                        inProgress = null;
+                    }
                 }
             }
         });
