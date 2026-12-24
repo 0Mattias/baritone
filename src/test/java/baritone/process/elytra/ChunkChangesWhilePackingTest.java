@@ -31,6 +31,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import org.junit.After;
 import org.junit.Before;
@@ -56,7 +57,7 @@ public class ChunkChangesWhilePackingTest {
         private final BitStorage indices = new SimpleBitStorage(4, 4096);
 
         private States(BlockState... known) {
-            super(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES);
+            super(Blocks.AIR.defaultBlockState(), Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY));
             this.known = known;
         }
 
