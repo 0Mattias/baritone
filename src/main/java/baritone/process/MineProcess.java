@@ -234,6 +234,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
     private void rescan(List<BlockPos> already, CalculationContext context) {
+        BlockOptionalMetaLookup lookedFor = this.filter;
         BlockOptionalMetaLookup filter = filterFilter();
         if (filter == null) {
             return;
@@ -244,15 +245,20 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         List<BlockPos> dropped = droppedItemsScan();
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped);
         locs.addAll(dropped);
-        if (locs.isEmpty() && !Baritone.settings().exploreForBlocks.value) {
-            logDirect("No locations for " + filter + " known, cancelling");
-            if (Baritone.settings().notificationOnMineFail.value) {
-                logNotification("No locations for " + filter + " known, cancelling", true);
+        synchronized (this) {
+            if (this.filter != lookedFor) {
+                return; // we're mining something else now (or nothing), this answer is for the old one
+            }
+            if (!locs.isEmpty() || Baritone.settings().exploreForBlocks.value) {
+                knownOreLocations = locs;
+                return;
             }
             cancel();
-            return;
         }
-        knownOreLocations = locs;
+        logDirect("No locations for " + filter + " known, cancelling");
+        if (Baritone.settings().notificationOnMineFail.value) {
+            logNotification("No locations for " + filter + " known, cancelling", true);
+        }
     }
 
     private boolean internalMiningGoal(BlockPos pos, CalculationContext context, List<BlockPos> locs) {
@@ -649,7 +655,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
     @Override
-    public void mine(int quantity, BlockOptionalMetaLookup filter) {
+    public synchronized void mine(int quantity, BlockOptionalMetaLookup filter) {
         if (filter != null && !filter.toString().equals(String.valueOf(this.filter))) {
             baritone.getPathingControlManager().startOver(this);
         }

@@ -19,12 +19,15 @@ package baritone.process;
 
 import baritone.TestBaritone;
 import baritone.TestSettings;
+import baritone.api.IBaritone;
 import baritone.api.Settings;
 import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
+import baritone.pathing.movement.CalculationContext;
+import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -36,6 +39,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.border.WorldBorder;
@@ -49,6 +53,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -57,6 +62,7 @@ import java.util.Optional;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -147,6 +153,7 @@ public class MineProcessTest {
         LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
         TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
         TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
+        TestBaritone.set(ChunkAccess.class, chunk, "levelHeightAccessor", LevelHeightAccessor.create(-64, 384));
         TestChunks chunks = TestBaritone.allocate(TestChunks.class);
         chunks.chunk = chunk;
         ClientLevel world = TestBaritone.allocate(ClientLevel.class);
@@ -215,5 +222,39 @@ public class MineProcessTest {
         MineProcess process = afterTheLastOre();
         assertNull(process.onTick(false, true));
         assertFalse(process.isActive());
+    }
+
+    /**
+     * Another #mine can be given while the world is still searched for the ores of the last one
+     */
+    private void anotherMineDuringAScan() throws Exception {
+        MineProcess process = afterTheLastOre();
+        BlockOptionalMetaLookup iron = new BlockOptionalMetaLookup(Blocks.IRON_ORE);
+        List<BlockPos> ironOres = Collections.singletonList(new BlockPos(7, 64, 7));
+        List<BlockPos> already = new ArrayList<BlockPos>() {
+            @Override
+            public Object[] toArray() { // once everything else is searched, these are added
+                TestBaritone.set(MineProcess.class, process, "filter", iron);
+                TestBaritone.set(MineProcess.class, process, "knownOreLocations", ironOres);
+                return super.toArray();
+            }
+        };
+        Method rescan = MineProcess.class.getDeclaredMethod("rescan", List.class, CalculationContext.class);
+        rescan.setAccessible(true);
+        rescan.invoke(process, already, new CalculationContext((IBaritone) TestBaritone.get(BaritoneProcessHelper.class, process, "baritone")));
+        assertSame("the scan for the last ores ended it", iron, TestBaritone.get(MineProcess.class, process, "filter"));
+        assertSame("those are for the last one", ironOres, TestBaritone.get(MineProcess.class, process, "knownOreLocations"));
+    }
+
+    @Test
+    public void whatWasFoundForTheLastMineIsNotForThisOne() throws Exception {
+        set(settings.exploreForBlocks, true);
+        anotherMineDuringAScan();
+    }
+
+    @Test
+    public void nothingFoundForTheLastMineDoesNotEndThisOne() throws Exception {
+        set(settings.exploreForBlocks, false);
+        anotherMineDuringAScan();
     }
 }
