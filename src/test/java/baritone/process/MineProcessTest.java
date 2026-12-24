@@ -125,6 +125,12 @@ public class MineProcessTest {
         set(settings.considerPotionEffects, false);
         set(settings.mineScanDroppedItems, false);
         set(settings.mineGoalUpdateInterval, 0);
+        set(settings.notificationOnMineFail, false);
+        set(settings.logger, message -> {});
+        // chat goes through Minecraft.execute, which does it right away on the thread of the game
+        Minecraft mc = Minecraft.getInstance();
+        TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
+        restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameThread", null));
     }
 
     @After
@@ -184,6 +190,23 @@ public class MineProcessTest {
         PathingCommand command = process.onTick(false, true);
         assertTrue("a goal of nothing can't be reached, and that ends the mine: " + command.goal, command.goal instanceof GoalRunAway);
         assertTrue(process.isActive());
+    }
+
+    /**
+     * The search for it may still run when it's gone, and then fail
+     */
+    @Test
+    public void theSearchForTheLastOreFailingDoesNotEndTheMine() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        process.onTick(false, true);
+        PathingCommand command = process.onTick(true, true);
+        assertTrue("gave up", process.isActive());
+        assertTrue(command.goal instanceof GoalRunAway);
+        // but when there's no way to go looking either, that's the end of it
+        process.onTick(false, true);
+        assertNull(process.onTick(true, true));
+        assertFalse(process.isActive());
     }
 
     @Test

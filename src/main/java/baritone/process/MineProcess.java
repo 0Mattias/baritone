@@ -61,6 +61,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private Map<BlockPos, Long> anticipatedDrops;
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
+    private boolean failedWithoutOres;
     private int desiredQuantity;
     private int tickCount;
 
@@ -93,6 +94,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 }
                 knownOreLocations.stream().min(Comparator.comparingDouble(ctx.playerFeet()::distSqr)).ifPresent(blacklist::add);
                 knownOreLocations.removeIf(blacklist::contains);
+            } else if (knownOreLocations.isEmpty() && !failedWithoutOres) {
+                failedWithoutOres = true; // that search can still have been for the last ore, which is gone by now. look once more
             } else {
                 logDirect("Unable to find any path to " + filter + ", canceling mine");
                 if (Baritone.settings().notificationOnMineFail.value) {
@@ -103,6 +106,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
 
+        failedWithoutOres &= knownOreLocations.isEmpty();
         updateLoucaSystem();
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
         List<BlockPos> curr = new ArrayList<>(knownOreLocations);
@@ -655,6 +659,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.blacklist = new ArrayList<>();
         this.branchPoint = null;
         this.branchPointRunaway = null;
+        this.failedWithoutOres = false;
         this.anticipatedDrops = new HashMap<>();
         if (filter != null) {
             rescan(new ArrayList<>(), new CalculationContext(baritone));
