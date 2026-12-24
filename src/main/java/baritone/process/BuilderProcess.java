@@ -500,11 +500,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (!meme.canPlace()) {
                 continue;
             }
-            if (valid(wouldBePlaced, desired, true)) {
+            // of a block that may face any way, desired is only how it would face from where we look right now
+            // not into the block we click on, like the second half of a slab, that isn't the place we're asked about
+            if (valid(wouldBePlaced, desired, true)
+                    || !meme.replacingClickedOnBlock() && isAlsoRight(wouldBePlaced, desired, meme.getClickedPos())) {
                 return OptionalInt.of(i);
             }
         }
         return OptionalInt.empty();
+    }
+
+    /**
+     * Whether the schematic would leave a block as it is once it's there, though it asked for another state of it
+     */
+    private boolean isAlsoRight(BlockState placed, BlockState desired, BlockPos pos) {
+        return placed.getBlock() == desired.getBlock()
+                && valid(placed, schematic.desiredState(pos.getX() - origin.getX(), pos.getY() - origin.getY(), pos.getZ() - origin.getZ(), placed, approxPlaceable), true);
     }
 
     private static Vec3[] aabbSideMultipliers(Direction side) {
