@@ -638,6 +638,7 @@ public class BuilderTickTest {
      */
     @Test
     public void closesAboveItselfWhatItHasBroken() {
+        put(0, 71, 1, Blocks.AIR); // or it would be done in between
         put(SIZE - 1, 67, 1, Blocks.AIR);
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
         standAt(SIZE, 64, 1);
@@ -645,18 +646,7 @@ public class BuilderTickTest {
         put(SIZE - 1, 67, 1, Blocks.STONE);
         builder.onTick(false, true);
         put(SIZE - 1, 67, 1, Blocks.AIR);
-        PathingCommand command;
-        try {
-            command = builder.onTick(false, true);
-        } catch (NullPointerException e) { // TEMPORARY, says where
-            StringBuilder where = new StringBuilder();
-            for (int i = 0; i < 7; i++) {
-                where.append(e.getStackTrace()[i]).append(" | ");
-            }
-            AssertionError error = new AssertionError();
-            error.setStackTrace(new StackTraceElement[]{new StackTraceElement(getClass().getName(), "closesAboveItselfWhatItHasBroken", where.toString(), 1)});
-            throw error;
-        }
+        PathingCommand command = builder.onTick(false, true);
         for (int i = 0; i < 8 && command.goal != null; i++) {
             command = builder.onTick(false, true);
         }
