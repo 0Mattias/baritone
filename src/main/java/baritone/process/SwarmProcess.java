@@ -32,6 +32,8 @@ import baritone.process.swarm.SwarmBot;
 import baritone.process.swarm.SwarmLink;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.accessor.IFireworkRocketEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -40,8 +42,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -195,16 +199,25 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     @Override
     public void onLostControl() {
-        if (!this.isActive()) {
-            return; // also asked of every process that wasn't doing anything
+        // also asked of every process that isn't doing anything, and when the game starts
+        if (this.address.isEmpty() || this.stopped) {
+            return;
         }
-        if (ctx.world() != null && this.link != null) {
+        if (ctx.player() == null || ctx.world() == null) {
+            this.disconnect(); // left the server. that is no word on the swarm
+            return;
+        }
+        // without an order as well: the next one would take over again
+        final boolean flying = this.isActive();
+        if (this.bot != null && this.link != null) {
             this.bot.stop("stopped by its player", ctx.world().getGameTime());
             this.bot.lines().forEach(this.link::send);
         }
         this.disconnect();
         this.stopped = true;
-        baritone.getInputOverrideHandler().clearAllKeys();
+        if (flying) {
+            baritone.getInputOverrideHandler().clearAllKeys();
+        }
         logDirect("Left the swarm. To go back, reset swarmPlanner and set it again");
     }
 
@@ -343,6 +356,25 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             others.add(new SwarmBot.Other(player.getGameProfile().getName(), at, player.isFallFlying(), box.distanceToSqr(ctx.player().getEyePosition()) < reach * reach));
         }
         return others;
+    }
+
+    @Override
+    public double dryGround(final Vec3 from) {
+        final BlockPos.MutableBlockPos pos = BlockPos.containing(from).mutable();
+        for (int y = pos.getY(); y >= ctx.world().getMinY(); y--) {
+            final BlockState state = ctx.world().getBlockState(pos.setY(y)); // air where nothing is loaded
+            if (state.isAir()) {
+                continue;
+            }
+            if (!state.getFluidState().isEmpty()) {
+                return Double.NaN;
+            }
+            final VoxelShape shape = state.getCollisionShape(ctx.world(), pos);
+            if (!shape.isEmpty()) {
+                return y + shape.max(Direction.Axis.Y);
+            }
+        }
+        return Double.NaN;
     }
 
     @Override

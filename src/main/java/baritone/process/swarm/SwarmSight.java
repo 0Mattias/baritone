@@ -55,7 +55,10 @@ public final class SwarmSight {
     public boolean see(final Vec3 at, final long now) {
         final long time = now - this.delay;
         final SwarmFix last = this.seen.peekLast();
-        if (last != null) {
+        if (last != null && time < last.time - GAP_TICKS) {
+            // the clock starts somewhere else. those places have no time any more
+            this.seen.clear();
+        } else if (last != null) {
             if (time <= last.time) {
                 return false;
             }
