@@ -44,7 +44,7 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 
 /**
- * Once using the main hand did something, the off hand isn't used as well.
+ * Once using the main hand did something, or the block in it can't go there now, the off hand isn't used as well.
  */
 public class BlockPlaceHelperTest {
 
@@ -65,12 +65,16 @@ public class BlockPlaceHelperTest {
 
     // using an item on a block does nothing, and using it otherwise gives this
     private List<InteractionHand> handsUsed(InteractionResult result) {
+        return handsUsed(InteractionResult.PASS, result);
+    }
+
+    private List<InteractionHand> handsUsed(InteractionResult onTheBlock, InteractionResult result) {
         List<InteractionHand> used = new ArrayList<>();
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             switch (method.getName()) {
                 case "processRightClickBlock":
                     used.add((InteractionHand) args[2]);
-                    return InteractionResult.PASS;
+                    return onTheBlock;
                 case "processRightClick":
                     return result;
                 default:
@@ -100,6 +104,11 @@ public class BlockPlaceHelperTest {
     public void anEmptiedBucketIsEnough() {
         assertEquals(Arrays.asList(InteractionHand.MAIN_HAND), handsUsed(InteractionResult.SUCCESS.heldItemTransformedTo(new ItemStack(Items.BUCKET))));
         assertEquals(Arrays.asList(InteractionHand.MAIN_HAND), handsUsed(InteractionResult.SUCCESS));
+    }
+
+    @Test
+    public void aBlockThatDoesNotFitNowIsNotReplacedByTheOffHand() {
+        assertEquals(Arrays.asList(InteractionHand.MAIN_HAND), handsUsed(InteractionResult.FAIL, InteractionResult.PASS));
     }
 
     @Test
