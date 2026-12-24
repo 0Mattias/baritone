@@ -17,24 +17,43 @@
 
 package baritone.utils;
 
+import baritone.TestBaritone;
 import baritone.TestSettings;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.junit.BeforeClass;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
  * Between tools that are as fast as each other at a block, such as a sword and a pickaxe at dirt, the one that costs
  * the least gets used. And anything that isn't worn out by it, such as an empty hand, before all of them.
+ * <p>
+ * Except at blocks that break at once. Nothing is worn out by those, and the first one on the hotbar gets used.
  */
 public class ToolSetTest {
 
-    @BeforeClass
-    public static void setUp() {
-        TestSettings.get();
+    private boolean considerPotionEffects;
+
+    @Before
+    public void setUp() {
+        considerPotionEffects = TestSettings.get().considerPotionEffects.value;
+        TestSettings.get().considerPotionEffects.value = false; // the player here can't have any
+    }
+
+    @After
+    public void restore() {
+        TestSettings.get().considerPotionEffects.value = considerPotionEffects;
     }
 
     private static int cost(Item item) {
@@ -61,5 +80,35 @@ public class ToolSetTest {
         assertTrue(hand < cost(Items.GOLDEN_SHOVEL));
         assertTrue(hand < cost(Items.DIAMOND_SWORD));
         assertTrue(cost(Items.COBBLESTONE) < cost(Items.WOODEN_PICKAXE));
+    }
+
+    // the slot that the block is broken with, the first one is 0
+    private static int slotFor(Block block, Item... hotbar) {
+        LocalPlayer player = TestBaritone.allocate(LocalPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        for (int i = 0; i < hotbar.length; i++) {
+            ItemStack stack = new ItemStack(hotbar[i]);
+            stack.remove(DataComponents.TOOL); // what it is fast at comes from the tags of a world. so all of them are as fast
+            player.getInventory().setItem(i, stack);
+        }
+        return new ToolSet(player).getBestSlot(block, false);
+    }
+
+    @Test
+    public void theFirstSlotBreaksWhatBreaksAtOnce() {
+        // that is where to put a hoe with fortune, or the shears that short grass doesn't drop anything without
+        for (Block block : new Block[]{Blocks.CARROTS, Blocks.WHEAT, Blocks.NETHER_WART, Blocks.SHORT_GRASS}) {
+            assertEquals(block.toString(), 0, slotFor(block, Items.NETHERITE_HOE, Items.CARROT, Items.BREAD));
+            assertEquals(block.toString(), 0, slotFor(block, Items.SHEARS, Items.WOODEN_HOE));
+            assertEquals(block.toString(), 0, slotFor(block, Items.CARROT, Items.NETHERITE_HOE));
+        }
+    }
+
+    @Test
+    public void atOtherBlocksTheOneThatCostsTheLeastDoes() {
+        assertEquals(1, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.COBBLESTONE));
+        assertEquals("an empty hand", 2, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.WOODEN_PICKAXE));
+        assertEquals(1, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.WOODEN_PICKAXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE,
+                Items.IRON_PICKAXE, Items.IRON_PICKAXE, Items.IRON_PICKAXE, Items.IRON_PICKAXE, Items.IRON_PICKAXE));
     }
 }
