@@ -519,6 +519,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * there it may still become the other half of a slab, or face another way
      */
     boolean mayClick(Placement placement, BlockState desired) {
+        if (!ctx.player().isShiftKeyDown()) {
+            return false; // we've only just asked for it. a chest or a crafting table would open
+        }
         if (ctx.playerRotations().isReallyCloseTo(placement.rot)) {
             return true;
         }

@@ -25,9 +25,11 @@ import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Rotation;
 import baritone.utils.schematic.StaticSchematic;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -89,6 +91,14 @@ public class BuilderPlacementTest {
             }
         });
         builder = new BuilderProcess(TestBaritone.with(ctx));
+        sneak(true);
+    }
+
+    // the player sneaks once its own tick has read the keys
+    private void sneak(boolean sneaking) {
+        world.player().input = new ClientInput() {{
+            keyPresses = new Input(false, false, false, false, false, sneaking, false);
+        }};
     }
 
     // placeable is what we carry, the way it would be placed with the camera as it is
@@ -174,6 +184,22 @@ public class BuilderPlacementTest {
         assertTrue("the upper half, no need to turn all the way", builder.mayClick(placement, wanted));
         crosshair = floor();
         assertFalse("the floor", builder.mayClick(placement, wanted));
+    }
+
+    @Test
+    public void doesNotOpenAChest() {
+        BlockState wanted = Blocks.STONE.defaultBlockState();
+        start(file(wanted), Items.STONE, wanted);
+        world.set(5, 61, 6, Blocks.CHEST.defaultBlockState());
+        turnedTo = new Rotation(-60, 20);
+        lookAtTheWall(0.5);
+        for (Rotation rot : new Rotation[]{turnedTo, new Rotation(-50, 20)}) {
+            BuilderProcess.Placement placement = new BuilderProcess.Placement(0, PLACE.south(), Direction.NORTH, rot);
+            sneak(false);
+            assertFalse("that opens it", builder.mayClick(placement, wanted));
+            sneak(true);
+            assertTrue(builder.mayClick(placement, wanted));
+        }
     }
 
     @Test
