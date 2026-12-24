@@ -1207,6 +1207,7 @@ public final class Settings {
 
     /**
      * Cancel the current path if the goal has changed, and the path originally ended in the goal but doesn't anymore.
+     * Or if the path was only exploring, and now there is a goal.
      * <p>
      * Currently only runs when either MineBehavior or FollowBehavior is active.
      * <p>
