@@ -13,7 +13,7 @@ pub struct Bot {
     pub state: Option<State>,
     pub heard: i64,
     pub job: Option<JobId>,
-    /// Sent down for good: hurt, or out of rockets or wings. A new `hello` clears it.
+    /// Can't fly for now: hurt, out of rockets or wings, or it said so. See [`crate::Planner::rest`]. A new `hello` clears it.
     pub spent: bool,
     pub(crate) n: u64,
     pub(crate) doing: &'static str,
@@ -30,10 +30,7 @@ impl Bot {
     pub fn knows(&self, act: &str) -> bool { self.can.is_empty() || self.can.iter().any(|c| c == act) }
     pub fn fix(&self) -> Option<Fix> { self.state.as_ref().map(|s| Fix { at: s.p, vel: s.v, t: s.t }) }
     /// Why it can't fly any more, if it can't.
-    pub fn tired(&self, r: &Rules) -> Option<&'static str> {
-        let s = self.state.as_ref()?;
-        if s.hp < r.hp { Some("hurt") } else if s.rockets < r.rockets { Some("out of rockets") } else if s.wing < r.wing { Some("elytra worn out") } else { None }
-    }
+    pub fn tired(&self, r: &Rules) -> Option<&'static str> { self.state.as_ref().and_then(|s| r.tired(s)) }
 }
 
 /// Another player, put together from what all bots see.
