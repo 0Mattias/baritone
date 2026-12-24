@@ -27,6 +27,7 @@ import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.utils.InputOverrideHandler;
 
 import java.util.Arrays;
 import java.util.List;
@@ -190,6 +191,8 @@ public class ExecutionControlCommands {
                     paused[0] = false;
                 }
                 baritone.getPathingBehavior().cancelEverything();
+                // whoever stops it may have just been let into the claim where nothing worked
+                ((InputOverrideHandler) baritone.getInputOverrideHandler()).getRefused().clear();
                 logDirect("ok canceled");
             }
 
