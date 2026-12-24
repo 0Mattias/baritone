@@ -49,7 +49,7 @@ def server(lab, seed, view, name="server"):
 
 def run(lab, more):
     a = argparse.ArgumentParser(); a.add_argument("what", choices=["shaft", "routes"]); a.add_argument("--only", default=""); a.add_argument("--n", type=int, default=1)
-    a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[]); a.add_argument("--vs", action="store_true"); a.add_argument("--fresh", action="store_true")
+    a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[]); a.add_argument("--vs", action="store_true"); a.add_argument("--fresh", action="store_true"); a.add_argument("--warm", action="store_true")  # warm: one flight more on each route first, which makes the land and doesn't count
     a = a.parse_args(more)
     if a.what == "shaft": return shaft(lab, a)
     names = list(ROUTES) if a.only in ("", "all") else a.only.split(",")
@@ -59,6 +59,7 @@ def run(lab, more):
         for build in (["new", "old"] if a.vs else ["new"]):
             g = lab.game(f"{build.capitalize()}{len(lab.games)}", build, view=a.view, heap="3G").start().join()
             for n in [n for n in names if ROUTES[n]["seed"] == seed]:
+                if a.warm and build == "new": f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set); lab.say(f"to make the land, {n}: {f['end']} after {f['ticks']} ticks, not counted")
                 for i in range(a.n):
                     if a.fresh and tally: g.stop(); g.start().join()
                     f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set)
@@ -69,7 +70,7 @@ def run(lab, more):
             g.stop()
         s.stop()
     if a.vs:
-        mid = {k: sorted(f["search"] for _, f in t if f["search"] is not None) for k, t in tally.items()}; mid = {k: v[len(v) // 2] if v else None for k, v in mid.items()}
+        mid = {k: sorted(f["search"] for _, f in t if f["search"] is not None) for k, t in tally.items()}; lab.say(f"search, each flight: {mid}"); mid = {k: v[len(v) // 2] if v else None for k, v in mid.items()}
         lab.result("I5 search", "Ticks from 'searching' to 'Found potential landing spot', the middle one", None if None in mid.values() else mid["new"] <= mid["old"], str(mid), "new no longer than old")
     for build, t in tally.items():
         lab.result(f"flights {build}", "routes " + ",".join(sorted({n for n, _ in t})), all(f["end"] == "LANDED" for _, f in t) and sum(bool(f["hurt"]) for _, f in t) <= max(1, len(t) // 12),
