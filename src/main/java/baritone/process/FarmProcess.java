@@ -95,6 +95,14 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             Items.CARROT
     );
 
+    // the tag jungle_logs, but the scan wants to have the blocks
+    private static final List<Block> COCOA_LOGS = Arrays.asList(
+            Blocks.JUNGLE_LOG,
+            Blocks.JUNGLE_WOOD,
+            Blocks.STRIPPED_JUNGLE_LOG,
+            Blocks.STRIPPED_JUNGLE_WOOD
+    );
+
     private static final List<Item> PICKUP_DROPPED = Arrays.asList(
             Items.BEETROOT_SEEDS,
             Items.BEETROOT,
@@ -280,11 +288,11 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                     }
                 } else if (readyForHarvest(world, pos, state)) {
                     workable.add(pos);
-                } else if (!foundImmatureCrop && state.getBlock() != Blocks.JUNGLE_LOG && filter.has(state)) {
+                } else if (!foundImmatureCrop && !COCOA_LOGS.contains(state.getBlock()) && filter.has(state)) {
                     // farmWaitForGrowth has to know that there is one, however much else there is
                     foundImmatureCrop = true;
                     useful.add(0, pos);
-                } else if (useful.size() < max && (state.getBlock() == Blocks.JUNGLE_LOG ? hasCocoa && hasRoomForCocoa(world, pos) : hasBoneMeal && state.getBlock() instanceof BonemealableBlock)) {
+                } else if (useful.size() < max && (COCOA_LOGS.contains(state.getBlock()) ? hasCocoa && hasRoomForCocoa(world, pos) : hasBoneMeal && state.getBlock() instanceof BonemealableBlock)) {
                     useful.add(pos);
                 } else if (rest.size() < max) {
                     rest.add(pos);
@@ -294,7 +302,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 break;
             }
             // don't look for what can't get into the list anymore. a jungle can have hundreds of thousands of logs
-            if (rest.size() >= max && blocks.removeIf(block -> block == Blocks.JUNGLE_LOG ? !hasCocoa || useful.size() >= max : soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart))) {
+            if (rest.size() >= max && blocks.removeIf(block -> COCOA_LOGS.contains(block) ? !hasCocoa || useful.size() >= max : soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart))) {
                 filter = new BlockOptionalMetaLookup(blocks);
             }
         }
@@ -321,7 +329,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
             if (Baritone.settings().replantCrops.value) {
                 blocks.add(Blocks.FARMLAND);
-                blocks.add(Blocks.JUNGLE_LOG);
+                blocks.addAll(COCOA_LOGS);
                 if (Baritone.settings().replantNetherWart.value) {
                     blocks.add(Blocks.SOUL_SAND);
                 }
@@ -367,7 +375,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 }
                 continue;
             }
-            if (state.getBlock() == Blocks.JUNGLE_LOG) {
+            if (COCOA_LOGS.contains(state.getBlock())) {
                 if (hasRoomForCocoa(ctx.world(), pos)) {
                     openLog.add(pos);
                 }

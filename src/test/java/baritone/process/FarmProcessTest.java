@@ -373,7 +373,11 @@ public class FarmProcessTest {
 
     // cocoa goes on jungle logs. without seeds there's nothing to do on the farmland
     private void jungleLogWithCocoaBeansInTheHotbar(int x) throws InterruptedException {
-        put(x, 70, 8, Blocks.JUNGLE_LOG.defaultBlockState());
+        logWithCocoaBeansInTheHotbar(x, Blocks.JUNGLE_LOG);
+    }
+
+    private void logWithCocoaBeansInTheHotbar(int x, Block log) throws InterruptedException {
+        put(x, 70, 8, log.defaultBlockState());
         player.getInventory().setItem(0, new ItemStack(Items.COCOA_BEANS, 64));
         farm.farm();
         Goal goal = whereTo();
@@ -393,6 +397,13 @@ public class FarmProcessTest {
         field(0, -1);
         field(1, -1);
         jungleLogWithCocoaBeansInTheHotbar(40);
+    }
+
+    @Test
+    public void cocoaGrowsOnStrippedLogsAndWoodToo() throws Exception {
+        for (Block log : new Block[]{Blocks.STRIPPED_JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.STRIPPED_JUNGLE_WOOD}) {
+            logWithCocoaBeansInTheHotbar(40, log);
+        }
     }
 
     // logs with unripe pods all around, more than farmMaxScanSize of them
