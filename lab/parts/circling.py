@@ -1,0 +1,109 @@
+"""CIRCLING-TEST.md: circling ROW [--n N]. new is the cure, old the build without it. Rows 1 to 8 with their marks.
+Row 8 takes a list of routes, so that several machines can share the 36: circling 8 --only H1,H2"""
+import argparse, math, time
+from parts.flights import ROUTES, fly, server
+
+NETHER = "execute in minecraft:the_nether run "
+WHERE = {"M11": (20261224, (560.5, 90, -1054.5), (629, -2288)), **{k: (v["seed"], tuple(v["start"]), tuple(v["goal"])) for k, v in ROUTES.items()}}
+WORDS = ("Stuck", "Found no way on", "Touched down")
+
+
+def circles(rows):
+    """Within 48 blocks for 60 seconds in the air"""
+    i = 0
+    for j in range(len(rows)):
+        if "f" not in rows[j][10]: i = j + 1; continue
+        while i < j and max(abs(a - b) for a, b in zip(rows[i][3], rows[j][3])) > 48: i += 1
+        if j - i >= 1200: return True
+    return False
+
+
+def say(lab, build, name, i, f):
+    c = circles(f["rows"]); own = [l for l in f["chat"] if any(w in l for w in WORDS)]
+    lab.say(f"FLIGHT {build} {name} {i}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} lost, {f['off']} from the goal{', CIRCLES' if c else ''}" + (f"; said {' | '.join(own)[:300]}" if own else ""))
+    if c or f["end"] != "LANDED": lab.say(f"    ended at {f['rows'][-1][3] if f['rows'] else None}; chat: {' | '.join(f['chat'][-6:])[:700]}")
+    return c
+
+
+def run(lab, more):
+    a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("row", type=int); a.add_argument("--n", type=int); a.add_argument("--only", default=""); a.add_argument("--view", type=int, default=12); a = a.parse_args(more)
+    row = a.row
+    if row == 8:
+        names = a.only.split(",") if a.only else list(ROUTES); fs = []
+        for seed in sorted({WHERE[n][0] for n in names}):
+            s = server(lab, seed, a.view, f"server-{seed}"); g = lab.game(f"Cure{seed}", view=a.view, heap="3G").start().join()
+            for n in [n for n in names if WHERE[n][0] == seed]:
+                f = fly(lab, s, g, WHERE[n][2], WHERE[n][1]); c = say(lab, "cure", n, 1, f); fs.append((n, f, c))
+            g.stop(); s.stop()
+        odd = [n for n, f, c in fs if any(w in l for l in f["chat"] for w in WORDS)]
+        lab.result(f"circling 8 {names[0]}..{names[-1]}", "Ordinary flights lose nothing", all(f["end"] == "LANDED" for _, f, _ in fs) and sum(bool(f["hurt"]) for _, f, _ in fs) <= 2 and not odd, f"{sum(f['end'] == 'LANDED' for _, f, _ in fs)} of {len(fs)} landed, {sum(f['end'] == 'DIED' for _, f, _ in fs)} died, {sum(bool(f['hurt']) for _, f, _ in fs)} hit something, said a word of the cure: {odd}", "36 of 36, nobody dies, at most 2 hit a wall, none says one")
+        return
+    route = {1: "M11", 2: "M11", 3: "S2-5", 4: "H4", 5: "S2-5", 6: "S2-5", 7: "H4"}[row]; seed, start, goal = WHERE[route]
+    sets = {1: ["elytraFindWayOut false"], 4: ["elytraFindWayOut false"], 7: ["elytraFindWayOut false", "disconnectOnArrival true"]}.get(row, [])
+    plan = {1: [("new", 4), ("old", 2)], 2: [("new", 4), ("old", 4)], 3: [("new", 20)], 4: [("new", 20)], 5: [("new", 10), ("old", 2)], 6: [("new", 2)], 7: [("new", 3)]}[row]
+    s = server(lab, seed, a.view); got = {}
+    for build, n in plan:
+        g = lab.game("Cure" if build == "new" else "Without", build, view=a.view, heap="3G").start().join(); fs = got.setdefault(build, [])
+        for i in range(a.n if a.n and build == "new" else n):
+            if row in (5, 6): fs.append(platform(lab, s, g, build, i, start, goal, row == 6)); continue
+            if row == 7: fs.append(leaving(lab, s, g, start, goal, sets)); continue
+            f = fly(lab, s, g, goal, start, sets, 1900 if row == 4 else 6000, over=(lambda st: "g" in st["flags"] and "f" not in st["flags"] and st["hp"] > 0 and abs(st["vel"][0]) + abs(st["vel"][2]) < .01 and flew(g)) if row in (1, 4) else None)
+            if f["end"] == "OVER": f["end"] = "GROUND"
+            f["circles"] = say(lab, build, route, i + 1, f); fs.append(f)
+        g.stop()
+    n, o = got["new"], got.get("old", [])
+    if row == 1:
+        bad = [f for f in n if f["circles"] or f["end"] in ("DIED", "TIMEOUT") or f["rockets"] > 40]
+        lab.result("circling 1", "M11, the cause", None if not any(f["circles"] for f in o) and not bad else not bad, f"with the cure {len(n) - len(bad)} of {len(n)} good, rockets {[f['rockets'] for f in n]}. Without it {sum(f['circles'] for f in o)} of {len(o)} circle", "none circles, dies or uses more than 40. Without it both should circle, or this proves nothing")
+    elif row == 2: lab.result("circling 2", "M11 as everybody flies it", all(f["end"] == "LANDED" and f["off"] <= 32 for f in n), f"with the cure {sum(f['end'] == 'LANDED' and f['off'] <= 32 for f in n)} of {len(n)} land within 32 blocks, without it {sum(f['end'] == 'LANDED' and f['off'] <= 32 for f in o)} of {len(o)}", "4 of 4")
+    elif row == 3: lab.result("circling 3", "S2-5", all(f["end"] == "LANDED" and not f["circles"] for f in n), f"{sum(f['end'] == 'LANDED' for f in n)} of {len(n)} land, {sum(f['circles'] for f in n)} circle", "all land, none circles")
+    elif row == 4:
+        quiet = [f for f in n if f["end"] == "GROUND" and not any(w in l for l in f["chat"] for w in (*WORDS, "land", "Land"))]
+        lab.result("circling 4", "The closed cave H4", sum(f["end"] in ("GROUND", "LANDED") for f in n) >= len(n) - len(n) // 20 and not any("l" in r[10] and f["end"] == "DIED" for f in n for r in f["rows"][-40:]) and not quiet, f"{sum(f['end'] in ('GROUND', 'LANDED') for f in n)} of {len(n)} on the ground alive within 90 s, {sum(f['end'] == 'DIED' for f in n)} died, {len(quiet)} without a word", "19 of 20, none dies in lava, none without a message")
+        gaps = [r[2] for f in n for r in f["rows"]]; lab.say(f"longest tick {max(gaps):.0f} ms (row 9 asks about row 1 without the cure)")
+    elif row == 5: lab.result("circling 5", "Touched down on the way", sum(f["up"] and f["landed"] for f in n) >= 9 * len(n) // 10 and not any(f["died"] for f in n), f"with the cure {sum(bool(f['up']) for f in n)} of {len(n)} in the air within 6 s, {sum(f['landed'] for f in n)} land at the goal, {sum(f['died'] for f in n)} died. Without it {sum(bool(f['up']) for f in o)} of {len(o)} take off", "9 of 10, none dies")
+    elif row == 6: lab.result("circling 6", "The same with a chest open", all(f["stayed"] and f["up"] for f in n), f"{[(f['stayed'], f['up']) for f in n]} (stayed while it was open, in the air within 6 s)", "2 of 2")
+    elif row == 7: lab.result("circling 7", "Logging out", all(f["out"] and f["ground"] for f in n), f"{[(f['out'], f['ground'], f['say']) for f in n]} (logged out, stood on the ground)", "3 of 3 on the ground")
+
+
+def flew(g):
+    return any("f" in r[10] for r in g.ticks()[-1800:-40])
+
+
+def platform(lab, s, g, build, i, start, goal, chest):
+    """Puts a stone platform with a rim into the open beside the way, and the bot on it in the middle of its flight"""
+    if not hasattr(lab, "spot"):
+        f = fly(lab, s, g, goal, start); lab.say(f"a flight to find the way: {f['end']}")
+        for r in f["rows"][::10]:
+            x, y, z = (math.floor(c) for c in r[3])
+            if math.dist((x, z), (start[0], start[2])) < 260 or math.dist((x, z), goal) < 250 or not 34 <= y <= 100: continue
+            for dx in (0, 14, -14, 26, -26):
+                if s.passed(f"loaded {x} {y} {z}") is None: break
+                if "passed" in s(NETHER + f"execute if blocks {x + dx - 16} {y - 12} {z - 16} {x + dx + 15} {y + 12} {z + 15} {x + dx - 16} 140 {z - 16} all"): lab.spot = (x + dx, y, z); break
+            if hasattr(lab, "spot"): break
+        if not hasattr(lab, "spot"): raise RuntimeError("no open place beside the way")
+        x, y, z = lab.spot; lab.say(f"the platform is at {lab.spot}")
+        s(NETHER + f"fill {x - 4} {y} {z - 4} {x + 4} {y + 1} {z + 4} stone hollow", NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + 1} {z + 3} air")
+    x, y, z = lab.spot
+    s(NETHER + f"setblock {x + 2} {y + 1} {z} {'chest' if chest else 'air'}")
+    state = {"put": None}
+    def over(st):
+        if state["put"] is None and "f" in st["flags"] and math.dist(st["pos"][::2], (start[0], start[2])) > 200:
+            s(NETHER + f"tp {g.name} {x}.5 {y + 1} {z}.5"); state["put"] = len(g.ticks()); state["t"] = time.monotonic()
+            if chest:
+                g.do("look -90 40"); time.sleep(.2); g.do("click use"); time.sleep(.5); state["open"] = g.do("screen"); time.sleep(20); state["stayed"] = "g" in g.state()["flags"] and g.do("screen") == "container"; g.do("close"); state["put"] = len(g.ticks())
+        return False
+    f = fly(lab, s, g, goal, start, (), 6000, over); rows = g.ticks()[state["put"] or 0:]
+    up = next((k for k, r in enumerate(rows) if "f" in r[10] and k > 2), None)
+    r = {"up": bool(state["put"] and up is not None and up <= 125), "landed": f["end"] == "LANDED" and f["off"] <= 60, "died": f["end"] == "DIED", "stayed": state.get("stayed")}
+    lab.say(f"FLIGHT {build} platform {i + 1}: {f['end']}, in the air again after {up and up / 20} s, {f['off']} from the goal, {f['lost']} lost" + (f", screen {state.get('open')}, stayed {state.get('stayed')}" if chest else "")); return r
+
+
+def leaving(lab, s, g, start, goal, sets):
+    n = len(g.ticks()); f = None
+    g.say("#stop", "#set reset all", "#elytraTermsAccepted true", "#chatDebug true", *("#set " + x for x in sets)); s(f"clear {g.name}", f"item replace entity {g.name} armor.chest with elytra", f"give {g.name} firework_rocket 640", f"effect give {g.name} instant_health 1 10")
+    time.sleep(.5); m = g.mark(); g.say(f"#goal {goal[0]:.0f} {goal[1]:.0f}"); s(NETHER + f"tp {g.name} {' '.join(map(str, start))}"); g.say("#elytra"); end = time.monotonic() + 320; out = False
+    while time.monotonic() < end and not out: out = g.do("state") == "none"; time.sleep(.2)
+    last = g.ticks()[-1]; r = {"out": out, "ground": "g" in last[10], "say": (g.chat(m) or [""])[-1][:100]}; lab.say(f"FLIGHT leaving: {r}, last at {last[3]} {last[10]}")
+    if out: time.sleep(2); g.do("leave"); g.join()
+    return r

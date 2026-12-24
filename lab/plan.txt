@@ -1,8 +1,27 @@
 # NAME | PART | build [vs old build] | more
-shaft-look | flights | first | shaft --n 4
-routes-look | flights | first | routes --only H1,H7 --n 2
-core-first | core | first |
-flat-second | bots | second | A1 --flights 6
-hills-second | bots | second | A2a:1 --rounds 1
-gaps-second | gaps | second vs first |
-build-second | build | second vs first | C1,C2,C4
+# calibration: what the Mac has answered already
+skills-first | skills | first |
+shaft-first | flights | first | shaft --n 8 --fresh
+routes-first-a | flights | first | routes --only H1,H7,S2-3b,N1 --n 3
+routes-first-b | flights | first | routes --only S3-2,S3-5,S3-7,S3-8 --n 3
+# part A
+A-flat | bots | second | A1 A10
+A-hills-1 | bots | second | A2a:1 A2b:1
+A-hills-2 | bots | second | A2a:2 A2b:2
+A-hills-3 | bots | second | A2a:3 A2b:3
+A-lake | bots | second | A3
+A-cliff | bots | second | A4
+A-pillars | bots | second | A5
+A-gone | bots | second | A6 A9
+A-worn | bots | second | A7 A12
+A-sea | bots | second | A8
+A-stall | bots | second | A11:2
+# the retest of the skills, then G, I, C
+skills-fixed | skills | skills |
+G-34 | batch34 | second |
+G-56 | batch56 | second |
+G-10 | batch10 | second |
+G-789 | batch789 | second |
+C-day | build | second vs fork | C3,C5
+I-ticks | speed | second vs first |
+I-landing | flights | second vs first | routes --only H1,H7,N1 --n 3 --vs --view 20

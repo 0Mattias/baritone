@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
@@ -241,6 +242,16 @@ public final class Lab {
                 return mc.screen == null ? "none" : mc.screen instanceof AbstractContainerScreen ? "container" : mc.screen instanceof DeathScreen ? "death"
                         : mc.screen instanceof TitleScreen ? "title" : mc.screen instanceof ConnectScreen ? "connecting" : mc.screen instanceof ReceivingLevelScreen ? "loading"
                         : "other " + mc.screen.getClass().getName() + " " + mc.screen.getTitle().getString();
+            case "open":
+                mc.setScreen(new ChatScreen(""));
+                return "ok";
+            case "type":
+                // one letter, as a hand would type it
+                mc.screen.charTyped(rest.isEmpty() ? ' ' : rest.charAt(0), 0);
+                return "ok";
+            case "press":
+                mc.screen.keyPressed(Integer.parseInt(rest), 0, 0);
+                return "ok";
             case "close":
                 if (p != null && mc.screen instanceof AbstractContainerScreen) {
                     p.closeContainer();

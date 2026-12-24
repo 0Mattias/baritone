@@ -36,18 +36,15 @@ def fly(lab, s, g, goal, start, settings=(), limit=LIMIT, over=None):
     flown = [r for r in rows if "f" in r[10]]
     chat = g.chat(mark)
     end = rows[-1][3] if rows else (0, 0, 0)
+    said = g.said(rows[0][0]) if rows else []; a = next((t for t, l in said if "searching for safe landing spot" in l), None); b = next((t for t, l in said if "Found potential landing spot" in l), None)
     return {"end": why, "ticks": len(rows), "rockets": max(r[11] for r in rows) - min(r[11] for r in rows[-3:]) if rows else 0, "hurt": hurt, "lost": round(sum(h for _, h in hurt), 1), "off": round(((end[0] - goal[0]) ** 2 + (end[2] - goal[1]) ** 2) ** .5),
-            "rows": rows, "chat": chat, "late": sum(r[2] > 250 for r in rows), "glided": len(flown)}
+            "search": b - a if a and b else None, "rows": rows, "chat": chat, "late": sum(r[2] > 250 for r in rows), "glided": len(flown)}
 
 
 def server(lab, seed, view, name="server"):
     s = lab.server(name, props={"level-seed": seed, "view-distance": view, "difficulty": "peaceful"}, heap="4G").start()
     s("gamerule doImmediateRespawn true", "gamerule keepInventory true", "gamerule doMobSpawning false", "gamerule sendCommandFeedback true")
     return s
-
-
-def search_ticks(f):
-    """From 'searching for safe landing spot' to 'Found potential landing spot', in ticks: only known from the recording"""
 
 
 def run(lab, more):
@@ -71,6 +68,9 @@ def run(lab, more):
                     if f["end"] != "LANDED" or f["hurt"]: lab.say("    chat: " + " | ".join(f["chat"][-12:])[:1500] + (f" ; hurt at {[f['rows'][i][3] for i, _ in f['hurt'][:4]]}" if f["hurt"] else ""))
             g.stop()
         s.stop()
+    if a.vs:
+        mid = {k: sorted(f["search"] for _, f in t if f["search"] is not None) for k, t in tally.items()}; mid = {k: v[len(v) // 2] if v else None for k, v in mid.items()}
+        lab.result("I5 search", "Ticks from 'searching' to 'Found potential landing spot', the middle one", None if None in mid.values() else mid["new"] <= mid["old"], str(mid), "new no longer than old")
     for build, t in tally.items():
         lab.result(f"flights {build}", "routes " + ",".join(sorted({n for n, _ in t})), all(f["end"] == "LANDED" for _, f in t) and sum(bool(f["hurt"]) for _, f in t) <= max(1, len(t) // 12),
                    f"{sum(f['end'] == 'LANDED' for _, f in t)} of {len(t)} landed, {sum(f['end'] == 'DIED' for _, f in t)} died, {sum(bool(f['hurt']) for _, f in t)} were hurt", "23 of 24, none dies, at most 2 hurt")

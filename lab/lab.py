@@ -184,7 +184,22 @@ class Game:
             self.lab.trace(f"{self.name}: {l}")
             self.do("chat " + l); time.sleep(0.1)
 
+    def by_hand(self, line, pause=0.12):
+        """Opens the chat and types letter by letter, then Enter"""
+        self.do("open"); time.sleep(0.3)
+        for c in line: self.do("type " + c if c != " " else "type"); time.sleep(pause)
+        self.do("press 257")
+
     def mark(self): return self.log.size()
+
+    def said(self, tick=0):
+        """The chat with the tick of each line, from the recording"""
+        r = []
+        for l in open(self.rec, encoding="utf-8", errors="replace"):
+            if l.startswith("C "):
+                w = l.rstrip("\n").split(" ", 2)
+                if len(w) > 2 and int(w[1]) >= tick: r.append((int(w[1]), w[2]))
+        return r
 
     def chat(self, mark=0):
         """What stood in the chat since the mark"""
