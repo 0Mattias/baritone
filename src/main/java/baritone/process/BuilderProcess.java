@@ -52,12 +52,14 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -114,6 +116,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private ISchematic realSchematic;
     private ISchematic schematic;
     private Vec3i origin;
+    private ResourceKey<Level> dimension; // the one that origin is in, from the first tick on
     private int ticks;
     private boolean paused;
     private int layer;
@@ -146,6 +149,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private void build(String name, ISchematic schematic, Vec3i origin, boolean inPlace, boolean onlySelection) {
         this.name = name;
+        this.dimension = null;
         this.schematic = schematic;
         this.realSchematic = null;
         if (!Baritone.settings().buildSubstitutes.value.isEmpty()) {
@@ -551,6 +555,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             ticks--;
         }
         baritone.getInputOverrideHandler().clearAllKeys();
+        if (dimension == null) {
+            dimension = ctx.world().dimension();
+        }
+        if (!paused && ctx.world().dimension() != dimension) { // died, or went through a portal
+            logDirect("I was building in another dimension. Pausing. resume to resume once you're back there, cancel to cancel");
+            paused = true;
+        }
         if (paused) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }

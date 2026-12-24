@@ -26,6 +26,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.behavior.Behavior;
+import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
 import baritone.utils.schematic.StaticSchematic;
@@ -36,6 +37,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -291,6 +293,41 @@ public class LayeredBuildTest {
         put(2, 64 + 30, 3, Blocks.DIRT);
         assertGoesTo(2, 64 + 30, 3, start());
         assertEquals(Optional.of(HEIGHT - 30), builder.getMinLayer());
+    }
+
+    private void goTo(ResourceKey<Level> dimension) {
+        Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, builder, "ctx")).world();
+        TestBaritone.set(Level.class, world, "dimension", dimension);
+    }
+
+    /**
+     * After a death or a portal the same coordinates are somewhere else, and what stands there isn't ours to break
+     */
+    @Test
+    public void waitsWhileInAnotherDimension() {
+        goTo(Level.NETHER);
+        tower(0);
+        put(2, 64 + 10, 3, Blocks.DIRT);
+        assertGoesTo(2, 64 + 10, 3, start());
+
+        goTo(Level.OVERWORLD);
+        assertNull("goes on in the overworld", builder.onTick(false, true).goal);
+        assertTrue(builder.isPaused());
+        int said = chat.size();
+        assertNull(builder.onTick(false, true).goal);
+        assertEquals("says it more than once", said, chat.size());
+        builder.resume();
+        assertNull("resumed in the wrong one", builder.onTick(false, true).goal);
+        assertTrue(builder.isPaused());
+
+        goTo(Level.NETHER);
+        assertNull("goes on without being told", builder.onTick(false, true).goal);
+        builder.resume();
+        assertGoesTo(2, 64 + 10, 3, builder.onTick(false, true));
+
+        // and one that's started in the other dimension belongs there
+        goTo(Level.OVERWORLD);
+        assertGoesTo(2, 64 + 10, 3, start());
     }
 
     @Test
