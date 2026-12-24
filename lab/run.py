@@ -3,7 +3,7 @@
 import argparse, importlib, pathlib, sys, traceback
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from lab import Lab
-a = argparse.ArgumentParser()
+a = argparse.ArgumentParser(allow_abbrev=False)
 a.add_argument("part")
 for o in ("new", "old", "src", "mc", "mod", "out"): a.add_argument("--" + o)
 a, more = a.parse_known_args()

@@ -1,4 +1,8 @@
 # NAME | PART | build [vs old build] | more
-first-look | skills | first | --only craft,eat,light,step_end,step_nether
 shaft-look | flights | first | shaft --n 4
 routes-look | flights | first | routes --only H1,H7 --n 2
+core-first | core | first |
+flat-second | bots | second | A1 --flights 6
+hills-second | bots | second | A2a:1 --rounds 1
+gaps-second | gaps | second vs first |
+build-second | build | second vs first | C1,C2,C4
