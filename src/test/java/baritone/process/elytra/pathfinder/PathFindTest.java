@@ -124,7 +124,8 @@ public class PathFindTest {
         final long ms = (System.nanoTime() - t0) / 1_000_000;
         assertNotNull(segment);
         assertFalse(segment.finished);
-        assertTrue("took " + ms + " ms", ms >= 500 && ms < 5000);
+        // the search goes by a clock of whole milliseconds, so on this one half a second can come out as 499
+        assertTrue("took " + ms + " ms", ms >= 498 && ms < 5000);
         assertTrue(segment.blocks.get(segment.blocks.size() - 1).getX() > 50);
     }
 
