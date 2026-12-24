@@ -71,6 +71,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
     private boolean exploreAtAnyCost;
+    private boolean wasLegit;
     private int desiredQuantity;
     private ResourceKey<Level> dimension; // the one we were told to mine in
     private int tickCount;
@@ -125,6 +126,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
 
+        if (Baritone.settings().legitMine.value != wasLegit) {
+            changedLegitMine();
+        }
         checkDropsWeStandOn();
         failedWithoutOres &= knownOreLocations.isEmpty();
         updateLoucaSystem();
@@ -179,6 +183,16 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return command;
     }
 
+
+    // synchronized as a rescan can still run, see there
+    private synchronized void changedLegitMine() {
+        wasLegit = Baritone.settings().legitMine.value;
+        if (wasLegit && !knownOreLocations.isEmpty()) {
+            // those were found through the walls, and so was the way that we're on
+            knownOreLocations = new ArrayList<>();
+            baritone.getPathingControlManager().startOver(this);
+        }
+    }
 
     private void checkDropsWeStandOn() {
         BlockOptionalMetaLookup filter = this.filter;
@@ -330,6 +344,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         synchronized (this) {
             if (this.filter != lookedFor) {
                 return; // we're mining something else now (or nothing), this answer is for the old one
+            }
+            if (Baritone.settings().legitMine.value) {
+                return; // turned on in the meantime
             }
             if (!locs.isEmpty() || Baritone.settings().exploreForBlocks.value) {
                 knownOreLocations = locs;
@@ -784,6 +801,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.withoutTool.clear();
         if (filter != null) {
             this.dimension = ctx.world().dimension();
+            this.wasLegit = Baritone.settings().legitMine.value;
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }
     }
