@@ -114,6 +114,17 @@ public class ElytraTakeoffTest {
     }
 
     @Test
+    public void thePathIsFoundInTheAir() throws Exception {
+        flyTo(200, 80, 8);
+        waitForTakeoffPath();
+        waitForTheSearch();
+        process.state = ElytraProcess.State.FLYING; // jumped by hand meanwhile
+        game.runQueue();
+        assertFalse(process.getPath().isEmpty());
+        assertEquals(ElytraProcess.State.FLYING, process.state);
+    }
+
+    @Test
     public void aFailedSearchEndsItOnTheThreadOfTheGame() throws Exception {
         flyTo(200, 80, 8);
         closeIn();

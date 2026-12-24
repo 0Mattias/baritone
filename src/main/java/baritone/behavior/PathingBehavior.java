@@ -28,6 +28,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
 import baritone.api.utils.PathCalculationResult;
+import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.calc.AbstractNodeCostSearch;
@@ -39,6 +40,7 @@ import baritone.process.ElytraProcess;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PathRenderer;
 import baritone.utils.PathingCommandContext;
+import baritone.utils.PlayerMovementInput;
 import baritone.utils.pathing.Favoring;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -47,6 +49,8 @@ import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
 
@@ -125,9 +129,29 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         expectedSegmentStart = pathStart();
         baritone.getPathingControlManager().preTick();
         tickPath();
+        keepElytraShut();
         ticksElapsedSoFar++;
         dispatchEvents();
         failedInTick = failedGoal != null;
+    }
+
+    /**
+     * Space going down in mid-air opens an elytra, and it stays open until the server says otherwise. A movement can start
+     * before the last one has landed, and wants a jump off the ground. It gets that when it's there
+     */
+    private void keepElytraShut() {
+        if (current == null || !baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP)) {
+            return;
+        }
+        LocalPlayer player = ctx.player();
+        if (player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
+                || player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) {
+            return;
+        }
+        // held since the ground is fine. any other input is replaced by ours in this tick, with nothing held yet
+        if (!(player.input instanceof PlayerMovementInput) || !player.input.keyPresses.jump()) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, false);
+        }
     }
 
     private void updateCalcFailed() {

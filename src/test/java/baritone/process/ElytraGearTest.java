@@ -297,6 +297,23 @@ public class ElytraGearTest {
         }
     }
 
+    @Test
+    public void anElytraThatOpensOnTheWayToTheJump() throws Exception {
+        settings.elytraAutoJump.value = true;
+        player.getInventory().items.set(0, fireworks(64));
+        for (ElytraProcess.State state : new ElytraProcess.State[]{ElytraProcess.State.PAUSE, ElytraProcess.State.GET_TO_JUMP}) {
+            startFlight();
+            process.state = state;
+            player.gliding = true;
+            process.onTick(false, true);
+            // and shuts again, still in the air
+            player.gliding = false;
+            PathingCommand command = process.onTick(false, true);
+            assertEquals("waits for a walk that nobody goes on with", PathingCommandType.CANCEL_AND_SET_GOAL, command.commandType);
+            assertEquals(ElytraProcess.State.START_FLYING, process.state); // looks for another place to jump off once it's down
+        }
+    }
+
     private boolean disconnectsOnceDown(boolean landingShort) throws Exception {
         startFlight();
         process.state = ElytraProcess.State.LANDING;

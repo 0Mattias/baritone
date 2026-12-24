@@ -35,10 +35,12 @@ import baritone.utils.accessor.IFireworkRocketEntity;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.floats.FloatIterator;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -94,6 +96,13 @@ public final class ElytraBehavior implements Helper {
     private int remainingFireworkTicks;
 
     /**
+     * Remaining ticks to wait for the server's answer to the last firework. While it hangs or is far away nothing shows
+     * that one was used, and all that are used until then go off at once
+     */
+    private int unansweredFireworkTicks;
+    private static final int FIREWORK_ANSWER_TICKS = 60;
+
+    /**
      * Remaining cool-down ticks after the player's position and rotation are reset by the server
      */
     private int remainingSetBackTicks;
@@ -141,7 +150,7 @@ public final class ElytraBehavior implements Helper {
 
         this.npfContext = npf;
 
-        if(ctx.world().dimension() == Level.NETHER) {
+        if(NetherPathfinderContext.isNether(ctx.world())) {
             this.pathFinder = Baritone.settings().elytraAllowAboveRoof.value && Baritone.settings().elytraAllowAboveBuildLimit.value
                     ? new BuildLimitPathFinder(ctx, npfContext)
                     : npfContext;
@@ -562,6 +571,10 @@ public final class ElytraBehavior implements Helper {
     }
 
     public void onReceivePacket(PacketEvent event) {
+        if (event.getPacket() instanceof ClientboundBlockChangedAckPacket) {
+            // comes for every item that is used, right after what it did. so either the firework is there, or it won't be
+            ctx.minecraft().execute(() -> this.unansweredFireworkTicks = 0);
+        }
         if (event.getPacket() instanceof ClientboundPlayerPositionPacket) {
             ctx.minecraft().execute(() -> {
                 this.remainingSetBackTicks = Baritone.settings().elytraFireworkSetbackUseDelay.value;
@@ -645,11 +658,16 @@ public final class ElytraBehavior implements Helper {
         if (this.remainingFireworkTicks > 0) {
             this.remainingFireworkTicks--;
         }
+        if (this.unansweredFireworkTicks > 0) {
+            this.unansweredFireworkTicks--;
+        }
         if (this.remainingSetBackTicks > 0) {
             this.remainingSetBackTicks--;
         }
         if (!this.getAttachedFirework().isPresent()) {
             this.minimumBoostTicks = 0;
+        } else {
+            this.unansweredFireworkTicks = 0;
         }
 
         // Reset rendered elements
@@ -936,7 +954,7 @@ public final class ElytraBehavior implements Helper {
         ).lengthSqr();
 
         final double elytraFireworkSpeed = Baritone.settings().elytraFireworkSpeed.value;
-        if (this.remainingFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
+        if (this.remainingFireworkTicks <= 0 && this.unansweredFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
@@ -949,6 +967,10 @@ public final class ElytraBehavior implements Helper {
                 logVerbose("holding a firework that would fly into a wall");
                 return;
             }
+            if (!forceUseFirework && this.isEating()) {
+                logVerbose("holding a firework until the player has eaten");
+                return;
+            }
             final InteractionHand hand = this.selectFirework();
             if (hand == null) {
                 return;
@@ -957,8 +979,19 @@ public final class ElytraBehavior implements Helper {
             this.useFirework(rotation, hand);
             this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0));
             this.remainingFireworkTicks = 10;
+            this.unansweredFireworkTicks = FIREWORK_ANSWER_TICKS;
             this.deployedFireworkLastTick = true;
         }
+    }
+
+    /**
+     * Whether the player is in the middle of using what the firework would take the place of. That ends it, and a right
+     * click that is still held then uses one firework after the other. Not for longer than a meal takes, up to 40 ticks
+     * and the server's word that it's done, as a shield can be up for any time
+     */
+    private boolean isEating() {
+        final LocalPlayer player = ctx.player();
+        return player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND && player.getTicksUsingItem() < 45;
     }
 
     /**
@@ -1960,7 +1993,7 @@ public final class ElytraBehavior implements Helper {
 
     // so we don't get stuck trying to pathfind through the roof
     private BetterBlockPos fixDestination(BetterBlockPos dst) {
-        if (ctx.world().dimension() == Level.NETHER) {
+        if (NetherPathfinderContext.isNether(ctx.world())) {
             if (ctx.player().getY() >= 128 && dst.y < 128) {
                 return new BetterBlockPos(dst.x, 128, dst.z);
             }

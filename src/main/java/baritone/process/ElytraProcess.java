@@ -211,7 +211,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 allowAboveBuildLimit = Baritone.settings().elytraAllowAboveBuildLimit.value;
                 this.resetState();
             }
-            if (allowAboveRoof != Baritone.settings().elytraAllowAboveRoof.value && ctx.player().level().dimension() == Level.NETHER) {
+            if (allowAboveRoof != Baritone.settings().elytraAllowAboveRoof.value && NetherPathfinderContext.isNether(ctx.player().level())) {
                 logDirect("elytraAllowAboveRoof setting changed, recalculating path from scratch");
                 allowAboveRoof = Baritone.settings().elytraAllowAboveRoof.value;
                 this.resetState();
@@ -292,6 +292,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (ctx.player().isFallFlying()) {
+            if (this.state == State.PAUSE || this.state == State.GET_TO_JUMP) {
+                this.state = State.FLYING; // before it got to the jump. back on the ground it has to look for one again
+            }
             behavior.landingMode = this.state == State.LANDING;
             this.goal = null;
             baritone.getInputOverrideHandler().clearAllKeys();
@@ -586,7 +589,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return; // stopped, or sent somewhere else since. that flight asks for its own path
             }
             if (ex == null) {
-                this.state = State.GET_TO_JUMP;
+                if (this.state == State.PAUSE) { // or it's in the air already
+                    this.state = State.GET_TO_JUMP;
+                }
             } else {
                 onLostControl();
             }
@@ -718,7 +723,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     private boolean isSupportedPos(BlockPos pos) {
-        final boolean isNether = ctx.world().dimension() == Level.NETHER;
+        final boolean isNether = NetherPathfinderContext.isNether(ctx.world());
         final int minY = ctx.world().dimensionType().minY();
         final int maxY = (isNether && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, ctx.world().dimensionType().height() + minY);
 
@@ -890,7 +895,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static boolean isInBounds(Level dim, BlockPos pos) {
         DimensionType dimType = dim.dimensionType();
         int minY = dimType.minY();
-        int maxY = (dim.dimension() == Level.NETHER && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, dimType.height() + minY);
+        int maxY = (NetherPathfinderContext.isNether(dim) && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, dimType.height() + minY);
         return pos.getY() >= minY && pos.getY() < maxY;
     }
 
