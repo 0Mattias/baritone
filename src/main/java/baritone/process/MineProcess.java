@@ -34,9 +34,11 @@ import baritone.utils.BlockStateInterface;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -63,6 +65,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
     private int desiredQuantity;
+    private ResourceKey<Level> dimension; // the one we were told to mine in
     private int tickCount;
     private volatile boolean rescanning;
 
@@ -77,6 +80,12 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        if (ctx.world().dimension() != dimension) { // died, or went through a portal
+            logDirect("I was mining in another dimension, so I stopped. Say mine again to go on here");
+            baritone.getInputOverrideHandler().clearAllKeys();
+            cancel();
+            return null;
+        }
         if (desiredQuantity > 0) {
             int curr = ctx.player().getInventory().items.stream()
                     .filter(stack -> filter.has(stack))
@@ -679,6 +688,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.failedWithoutOres = false;
         this.anticipatedDrops = new HashMap<>();
         if (filter != null) {
+            this.dimension = ctx.world().dimension();
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }
     }

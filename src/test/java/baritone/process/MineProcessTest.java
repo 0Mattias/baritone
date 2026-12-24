@@ -35,6 +35,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -213,6 +214,30 @@ public class MineProcessTest {
         // but when there's no way to go looking either, that's the end of it
         process.onTick(false, true);
         assertNull(process.onTick(true, true));
+        assertFalse(process.isActive());
+    }
+
+    private static void goTo(ResourceKey<Level> dimension, MineProcess process) {
+        Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
+        TestBaritone.set(Level.class, world, "dimension", dimension);
+    }
+
+    /**
+     * After a death or a portal the ores it knows of are somewhere else, and nobody asked it to dig there
+     */
+    @Test
+    public void endsInAnotherDimension() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        goTo(Level.NETHER, process);
+        set(settings.legitMine, true); // or it would scan the chunk for ores right away
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        settings.legitMine.value = false;
+        assertTrue(process.onTick(false, true).goal instanceof GoalRunAway);
+        assertTrue(process.isActive());
+
+        goTo(Level.OVERWORLD, process);
+        assertNull("goes on in the overworld", process.onTick(false, true));
         assertFalse(process.isActive());
     }
 
