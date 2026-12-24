@@ -20,6 +20,7 @@ package baritone.behavior;
 import baritone.Baritone;
 import baritone.api.behavior.IPathingBehavior;
 import baritone.api.event.events.*;
+import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
@@ -38,6 +39,7 @@ import baritone.process.CustomGoalProcess;
 import baritone.process.ElytraProcess;
 import baritone.utils.PathRenderer;
 import baritone.utils.PathingCommandContext;
+import baritone.utils.PlacedBlocks;
 import baritone.utils.pathing.Favoring;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,6 +47,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
 
@@ -87,10 +91,32 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     private BetterBlockPos expectedSegmentStart;
 
+    private final PlacedBlocks placedBlocks = new PlacedBlocks(ctx);
+
     private final LinkedBlockingQueue<PathEvent> toDispatch = new LinkedBlockingQueue<>();
 
     public PathingBehavior(Baritone baritone) {
         super(baritone);
+    }
+
+    public PlacedBlocks getPlacedBlocks() {
+        return placedBlocks;
+    }
+
+    @Override
+    public void onSendPacket(PacketEvent event) {
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ServerboundUseItemOnPacket) {
+            placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
+        }
+    }
+
+    @Override
+    public void onReceivePacket(PacketEvent event) {
+        // after the game has queued it for its own thread. so when it's our turn, the refused blocks are gone
+        if (event.getState() == EventState.POST && event.getPacket() instanceof ClientboundBlockChangedAckPacket) {
+            int sequence = ((ClientboundBlockChangedAckPacket) event.getPacket()).sequence();
+            ctx.minecraft().execute(() -> placedBlocks.onAnswer(sequence));
+        }
     }
 
     private void queuePathEvent(PathEvent event) {
@@ -481,7 +507,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      */
     public BetterBlockPos pathStart() { // TODO move to a helper or util class
         BetterBlockPos feet = ctx.playerFeet();
-        if (!MovementHelper.canWalkOn(ctx, feet.below())) {
+        if (!MovementHelper.canWalkOn(ctx, feet.below()) || placedBlocks.isUncertain(feet.below())) {
             if (ctx.player().onGround()) {
                 double playerX = ctx.player().position().x;
                 double playerZ = ctx.player().position().z;
@@ -500,7 +526,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                         // can't possibly be sneaking off of this one, we're too far away
                         continue;
                     }
-                    if (MovementHelper.canWalkOn(ctx, possibleSupport.below()) && MovementHelper.canWalkThrough(ctx, possibleSupport) && MovementHelper.canWalkThrough(ctx, possibleSupport.above())) {
+                    if (MovementHelper.canWalkOn(ctx, possibleSupport.below()) && !placedBlocks.isUncertain(possibleSupport.below()) && MovementHelper.canWalkThrough(ctx, possibleSupport) && MovementHelper.canWalkThrough(ctx, possibleSupport.above())) {
                         // this is plausible
                         //logDebug("Faking path start assuming player is standing off the edge of a block");
                         return possibleSupport;

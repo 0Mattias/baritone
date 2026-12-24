@@ -22,11 +22,13 @@ import baritone.api.IBaritone;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
+import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.PlacedBlocks;
 import com.google.common.collect.ImmutableSet;
 import java.util.Set;
 import net.minecraft.core.Direction;
@@ -209,9 +211,11 @@ public class MovementAscend extends Movement {
             return state;
         }
 
+        PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
         BlockState jumpingOnto = BlockStateInterface.get(ctx, positionToPlace);
         if (!MovementHelper.canWalkOn(ctx, positionToPlace, jumpingOnto)) {
             ticksWithoutPlacement++;
+            placedBlocks.aboutToPlace(positionToPlace);
             if (MovementHelper.attemptToPlaceABlock(state, baritone, dest.below(), false, true) == PlaceResult.READY_TO_PLACE) {
                 state.setInput(Input.SNEAK, true);
                 if (ctx.player().isCrouching()) {
@@ -224,6 +228,9 @@ public class MovementAscend extends Movement {
             }
 
             return state;
+        }
+        if (placedBlocks.mustWaitFor(positionToPlace)) {
+            return state.setInput(Input.SNEAK, true); // so far only we say that it's there, the server may take it back
         }
         MovementHelper.moveTowards(ctx, state, dest);
 
