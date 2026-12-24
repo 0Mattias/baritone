@@ -33,6 +33,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Where an elytra flight looks for a place to come down.
@@ -47,6 +48,7 @@ public class ElytraLandingSpotTest {
     @Before
     public void setUp() {
         world = new TestWorld();
+        world.standAt(8.5, 90, 8.5);
         process = (ElytraProcess) ElytraProcess.create(TestBaritone.with(world));
     }
 
@@ -98,6 +100,30 @@ public class ElytraLandingSpotTest {
         floor(Blocks.CRIMSON_NYLIUM);
         world.set(GROUND.x + 1, GROUND.y, GROUND.z + 1, Blocks.MAGMA_BLOCK.defaultBlockState());
         assertNull("with a corner of it", spotBelow());
+    }
+
+    @Test
+    public void notAgainstTheWorldBorder() throws Exception {
+        floor(Blocks.NETHERRACK);
+        // four blocks to every side is what the way down takes
+        world.world().getWorldBorder().setSize(2 * (GROUND.x + 5));
+        assertTrue(canComeDown());
+        world.world().getWorldBorder().setSize(2 * (GROUND.x + 4));
+        assertFalse(canComeDown());
+        world.standAt(100, 90, 8.5);
+        assertTrue("from outside it stops nobody", canComeDown());
+    }
+
+    @Test
+    public void notToAGoalOutsideTheWorldBorder() {
+        world.world().getWorldBorder().setSize(1000);
+        try {
+            process.pathTo(new BlockPos(600, 64, 0));
+            fail("flies at it");
+        } catch (IllegalArgumentException e) {
+            assertEquals("The goal is outside the world border.", e.getMessage());
+        }
+        assertFalse(process.isActive());
     }
 
     @Test

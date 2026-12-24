@@ -20,6 +20,7 @@ package baritone.process.elytra;
 import baritone.Baritone;
 import baritone.api.event.events.BlockChangeEvent;
 import baritone.process.elytra.pathfinder.Chunk;
+import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.process.elytra.pathfinder.NetherPathfinder;
 import baritone.process.elytra.pathfinder.PathSegment;
 import baritone.process.elytra.pathfinder.Raytracer;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
@@ -71,10 +73,12 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
     // operations that don't make changes to the chunk cache. could use multiple threads but i'm not sure if it would cause problems.
     private final ExecutorService readExecutor = Executors.newSingleThreadExecutor();
     private final ResourceKey<Level> dimension;
+    private final WorldBorder worldBorder;
     final int minY;
 
     public NetherPathfinderContext(long seed, Path cache, Level world) {
         this.dimension = world.dimension();
+        this.worldBorder = world.getWorldBorder();
         this.minY = world.dimensionType().minY();
         final NetherPathfinder.Dimension dim;
         if (this.dimension == Level.NETHER) dim = NetherPathfinder.Dimension.NETHER;
@@ -85,6 +89,17 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         this.maxHeight = height;
         this.context = new NetherPathfinder(seed, cache != null ? cache.toString() : null, dim, height);
         this.seed = seed;
+    }
+
+    /**
+     * The world border as it is now. It can move
+     */
+    public FlightBounds getBounds() {
+        return boundsOf(this.worldBorder);
+    }
+
+    public static FlightBounds boundsOf(WorldBorder border) {
+        return new FlightBounds(border.getMinX(), border.getMinZ(), border.getMaxX(), border.getMaxZ());
     }
 
     public boolean hasChunk(ChunkPos pos) {
@@ -155,6 +170,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         return CompletableFuture.supplyAsync(() -> {
             l.lock();
             try {
+                this.context.setBounds(this.getBounds());
                 final PathSegment segment = this.context.pathFind(
                         adjustedSrc.getX(), adjustedSrc.getY(), adjustedSrc.getZ(),
                         adjustedDst.getX(), adjustedDst.getY(), adjustedDst.getZ(),

@@ -27,6 +27,7 @@ import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementHelper;
 import baritone.process.ElytraProcess;
+import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.IRenderer;
 import baritone.utils.PathRenderer;
@@ -959,6 +960,8 @@ public final class ElytraBehavior implements Helper {
         public final FireworkBoost boost;
         public final IAimProcessor aimProcessor;
         public final BlockStateOctreeInterface boi;
+        // the world border, or null while we aren't inside of it, where it stops nobody
+        public final FlightBounds bounds;
 
         /**
          * Creates a new SolverContext using the current state of the path, player, and firework boost at the time of
@@ -992,6 +995,9 @@ public final class ElytraBehavior implements Helper {
             this.aimProcessor = aim;
 
             this.boi = ElytraBehavior.this.npfContext.getBoi();
+
+            final FlightBounds border = ElytraBehavior.this.npfContext.getBounds();
+            this.bounds = border.contains(this.boundingBox.minX, this.boundingBox.minZ, this.boundingBox.maxX, this.boundingBox.maxZ) ? border : null;
         }
 
         @Override
@@ -1469,13 +1475,13 @@ public final class ElytraBehavior implements Helper {
     // any call to this must be done with the lock held
     private boolean serverCopyHitsWall(final SolverContext context, final AABB hitbox, final Vec3 motion) {
         return stoppedSideways(hitbox, motion, SERVER_COPY_MARGIN,
-                (x, y, z) -> this.passable(context.boi, x, y, z, context.ignoreLava));
+                (x, y, z) -> this.passable(context, x, y, z));
     }
 
     // any call to this must be done with the lock held
     private boolean fireworkHitsWall(final SolverContext context, final Rotation rotation) {
         return fireworkHitsWall(context.boundingBox, context.motion, rotation, SERVER_COPY_MARGIN,
-                (x, y, z) -> this.passable(context.boi, x, y, z, context.ignoreLava));
+                (x, y, z) -> this.passable(context, x, y, z));
     }
 
     /**
@@ -1740,6 +1746,9 @@ public final class ElytraBehavior implements Helper {
         // expandTowards handles negative vectors correctly (unlike inflate)
         // and provides full swept volume coverage (unlike move)
         final AABB inMotion = hitbox.expandTowards(motion.x, motion.y, motion.z).inflate(padding);
+        if (context.bounds != null && !context.bounds.contains(inMotion.minX, inMotion.minZ, inMotion.maxX, inMotion.maxZ)) {
+            return false; // the world border is as hard as any wall
+        }
 
         int xmin = fastFloor(inMotion.minX);
         int xmax = fastCeil(inMotion.maxX);
@@ -1805,6 +1814,11 @@ public final class ElytraBehavior implements Helper {
         //System.out.println(motionX + " " + motionY + " " + motionZ);
 
         return new Vec3(motionX, motionY, motionZ);
+    }
+
+    // any call to this must be done with the lock held
+    private boolean passable(final SolverContext context, final int x, final int y, final int z) {
+        return (context.bounds == null || context.bounds.contains(x, z)) && this.passable(context.boi, x, y, z, context.ignoreLava);
     }
 
     // any call to this must be done with the lock held

@@ -40,6 +40,7 @@ import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.movements.MovementFall;
 import baritone.process.elytra.*;
+import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.PathingCommandContext;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
@@ -590,6 +591,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             throw new IllegalArgumentException("The goal must be within bounds to use elytra flight.");
         }
 
+        if (!NetherPathfinderContext.boundsOf(ctx.world().getWorldBorder()).contains(destination.getX(), destination.getZ())) {
+            throw new IllegalArgumentException("The goal is outside the world border.");
+        }
+
         if (ctx.player() != null && !isSupportedPos(ctx.playerFeet())) {
             throw new IllegalArgumentException("The player must be within bounds to use elytra flight.");
         }
@@ -894,6 +899,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return false;
         }
         final int radius = LANDING_CIRCLE_RADIUS;
+        final FlightBounds border = NetherPathfinderContext.boundsOf(ctx.world().getWorldBorder());
+        final Vec3 player = ctx.player().position();
+        // from outside there is nothing in the way
+        if (border.contains(player.x, player.z, player.x, player.z)
+                && !border.contains(ground.getX() - radius, ground.getZ() - radius, ground.getX() + radius + 1, ground.getZ() + radius + 1)) {
+            return false;
+        }
         final int maxY = top.getY() - radius - 1; // hasAirBubble has checked the rest
         BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
         // from the bottom up, as that's where the floor's bumps and the cave walls are
