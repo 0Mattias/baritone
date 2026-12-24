@@ -84,6 +84,8 @@ public final class Bench {
 
     // ---------------------------------------------------------------- hooks
 
+    private static final StringBuilder SLOW_AT = new StringBuilder();
+
     public static long begin() {
         if (Thread.currentThread() != gameThread) {
             return 0;
@@ -102,8 +104,13 @@ public final class Bench {
             return;
         }
         if (--depth == 0) {
-            spent += System.nanoTime() - start;
+            long took = System.nanoTime() - start;
+            spent += took;
             if (job != null) {
+                if (took > 5_000_000) {
+                    java.time.Instant now = java.time.Instant.now();
+                    SLOW_AT.append("SLOWAT ").append(job.name).append(' ').append(job.ticks).append(' ').append(took).append(' ').append(now.getEpochSecond()).append(String.format("%09d", now.getNano())).append('\n');
+                }
                 spentBytes += THREADS.getThreadAllocatedBytes(gameThread.threadId());
             }
         }
@@ -188,6 +195,7 @@ public final class Bench {
     }
 
     private static void quit(int code) {
+        out.print(SLOW_AT);
         out.close();
         System.out.println("BENCH QUIT " + code);
         // halt leaves the profile empty otherwise
@@ -551,6 +559,14 @@ public final class Bench {
         s.add(() -> mc().createWorldOpenFlows().openWorld("bench", () -> {
             throw new IllegalStateException("could not open the world");
         }));
+        if (wants("fixed") || wants("landing")) {
+            // or grass, leaves and water are a little different in each run, and with them the paths
+            s.add(() -> {
+                waitFor = () -> mc().getSingleplayerServer() != null && mc().getSingleplayerServer().isReady() && !mc().getSingleplayerServer().getPlayerList().getPlayers().isEmpty();
+                waitLimit = 2400;
+            });
+            s.add(() -> command("tick freeze", "gamerule randomTickSpeed 0"));
+        }
         s.add(() -> waitForChunks(VIEW));
         s.add(() -> {
             spawn = overworld().getSharedSpawnPos();
@@ -588,6 +604,10 @@ public final class Bench {
         }
         if (wants("mine")) {
             ready(s, "fill SX 0 SZ ~4 3 ~4 air", "execute positioned SX 0 SZ run fill ~ ~ ~ ~4 ~3 ~4 air", "execute positioned SX 0 SZ run fill ~ ~-1 ~ ~4 ~-1 ~4 stone", "execute positioned SX 0 SZ run tp @a ~2 ~ ~2");
+            s.add(() -> {
+                baritone.getGameEventHandler().onPreTabComplete(new baritone.api.event.events.TabCompleteEvent("#mine")); // as if somebody types it
+                waitTicks(60);
+            });
             s.add(() -> startJob("mine", 1800, Bench::idle, () -> where() + ",items=" + mc().player.getInventory().items.stream().mapToInt(i -> i.getCount()).sum(),
                     () -> baritone.getMineProcess().mineByName(0, ORES)));
         }

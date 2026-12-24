@@ -114,11 +114,11 @@ jobs:
           extra=""
           [ "$profile" = yes ] && extra="-XX:StartFlightRecording=settings=profile,filename=$PWD/$n-$b.jfr,maxsize=500m -Dbaritone.bench.jfr=$PWD/$n-$b.jfr -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
           xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-$form.jar $extra -Dbaritone.bench=run -Dbaritone.bench.jobs=$(echo "$jobs" | tr + ,) -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
-          echo "=== RESULT $b ${{ matrix.order }} $n"; grep -v "^EACH" $n-$b.txt || tail -40 $n-$b.log
+          echo "=== RESULT $b ${{ matrix.order }} $n"; grep -v "^EACH\|^SLOWAT" $n-$b.txt || tail -40 $n-$b.log
           grep -m 40 -A 6 "Exception" $n-$b.log | head -80 || true
         done
     - name: Profile
-      run: for f in $(ls *.jfr 2>/dev/null); do echo "=== PROFILE $f"; python3 bench/profile.py $f; done
+      run: for f in $(ls *.jfr 2>/dev/null); do echo "=== PROFILE $f"; python3 bench/profile.py $f ${f%.jfr}.txt; done
     - uses: actions/upload-artifact@v7
       if: always()
       with: {name: "result-${{ strategy.job-index }}", path: "*-*.*", retention-days: 14}
