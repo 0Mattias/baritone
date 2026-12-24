@@ -86,7 +86,7 @@ public class WaypointCollection implements IWaypointCollection {
                 int x = in.readInt();
                 int y = in.readInt();
                 int z = in.readInt();
-                this.waypoints.get(tag).add(new Waypoint(name, tag, new BetterBlockPos(x, y, z), creationTimestamp));
+                addNewest(this.waypoints.get(tag), new Waypoint(name, tag, new BetterBlockPos(x, y, z), creationTimestamp));
             }
         } catch (IOException ignored) {}
     }
@@ -121,10 +121,19 @@ public class WaypointCollection implements IWaypointCollection {
 
     @Override
     public void addWaypoint(IWaypoint waypoint) {
-        // no need to check for duplicate, because it's a Set not a List
-        if (waypoints.get(waypoint.getTag()).add(waypoint)) {
+        if (addNewest(waypoints.get(waypoint.getTag()), waypoint)) {
             save(waypoint.getTag());
         }
+    }
+
+    // two waypoints with the same name and place are equal whenever they were made, so the set keeps one of them. that has
+    // to be the newest, because its time is what the links in chat find it by, and what the lists are sorted by
+    private static boolean addNewest(Set<IWaypoint> waypoints, IWaypoint waypoint) {
+        if (waypoints.stream().anyMatch(old -> old.equals(waypoint) && old.getCreationTimestamp() >= waypoint.getCreationTimestamp())) {
+            return false;
+        }
+        waypoints.remove(waypoint);
+        return waypoints.add(waypoint);
     }
 
     @Override
