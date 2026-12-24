@@ -768,7 +768,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingCandidatePath = null;
             this.landingCandidate = null;
             if (path != null) {
-                final boolean landingShort = this.landingShort || this.landingCandidateForSafety || this.endsShort(this.behavior.pathManager.path.getLast());
+                final boolean landingShort = this.landingShort || this.landingCandidateForSafety || this.endsShort(spot);
                 if (this.newBehavior(spot, true)) {
                     this.landingShort = landingShort;
                     logDirect("Found potential landing spot.");
@@ -803,10 +803,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     // a path can be as long as it will ever get and still end in a dead end far from the goal. that's no arrival
-    private boolean endsShort(final BetterBlockPos pathEnd) {
+    private boolean endsShort(final BetterBlockPos end) {
         final BlockPos goal = this.behavior.destination;
-        final double x = pathEnd.x - goal.getX();
-        final double z = pathEnd.z - goal.getZ();
+        final double x = end.x - goal.getX();
+        final double z = end.z - goal.getZ();
         return x * x + z * z > LANDING_SEARCH_DISTANCE * LANDING_SEARCH_DISTANCE;
     }
 
