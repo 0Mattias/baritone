@@ -150,14 +150,13 @@ public final class ElytraBehavior implements Helper {
 
         this.npfContext = npf;
 
-        if(NetherPathfinderContext.isNether(ctx.world())) {
-            this.pathFinder = Baritone.settings().elytraAllowAboveRoof.value && Baritone.settings().elytraAllowAboveBuildLimit.value
-                    ? new BuildLimitPathFinder(ctx, npfContext)
-                    : npfContext;
-        } else {
-            this.pathFinder = Baritone.settings().elytraAllowAboveBuildLimit.value ? new BuildLimitPathFinder(ctx, npfContext) : npfContext;
-        }
+        final boolean aboveBuildLimit = Baritone.settings().elytraAllowAboveBuildLimit.value
+                && (Baritone.settings().elytraAllowAboveRoof.value || !NetherPathfinderContext.isNether(ctx.world()))
+                && BuildLimitPathFinder.reachesBuildLimit(npfContext, ctx.world());
+        this.pathFinder = aboveBuildLimit ? new BuildLimitPathFinder(ctx, npfContext) : npfContext;
     }
+
+    private static final int MIN_CACHE_CULL_DISTANCE = 1024; // the corner of 32 chunks view distance is at 724
 
     private static final long SEGMENT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(1);
 
@@ -628,7 +627,8 @@ public final class ElytraBehavior implements Helper {
         }
         final long now = System.currentTimeMillis();
         if ((now - this.timeLastCacheCull) / 1000 > Baritone.settings().elytraTimeBetweenCacheCullSecs.value) {
-            npfContext.queueCacheCulling(ctx.player().chunkPosition().x, ctx.player().chunkPosition().z, Baritone.settings().elytraCacheCullDistance.value);
+            // chunks are only written into it when they load. what is culled while it's still loaded would stay unknown
+            npfContext.queueCacheCulling(ctx.player().chunkPosition().x, ctx.player().chunkPosition().z, Math.max(Baritone.settings().elytraCacheCullDistance.value, MIN_CACHE_CULL_DISTANCE));
             this.timeLastCacheCull = now;
         }
     }

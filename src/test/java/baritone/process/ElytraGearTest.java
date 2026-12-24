@@ -36,9 +36,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -48,12 +51,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
+import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -468,5 +473,33 @@ public class ElytraGearTest {
             tick(manager);
         }
         assertTrue("gone without a word, and the player jumps off the cliff", process.isActive());
+    }
+
+    @Test
+    public void takesOffWithLittleWhenItMayNotLandForThat() throws Exception {
+        try {
+            player.chest.setDamageValue(player.chest.getMaxDamage() - 20);
+            player.getInventory().items.set(0, fireworks(64));
+            assertTrue((Boolean) call(ElytraProcess.class, process, "hasTooLittleToTakeOff"));
+            settings.elytraAllowEmergencyLand.value = false;
+            assertFalse((Boolean) call(ElytraProcess.class, process, "hasTooLittleToTakeOff"));
+            player.getInventory().items.set(0, ItemStack.EMPTY);
+            assertTrue("without a single firework", (Boolean) call(ElytraProcess.class, process, "hasTooLittleToTakeOff"));
+        } finally {
+            settings.elytraAllowEmergencyLand.reset();
+        }
+    }
+
+    /**
+     * From a data pack. The pathfinder only knows 384 blocks
+     */
+    @Test
+    public void aWorldThatIsHigherThanTheUsualOneIsNoError() throws Exception {
+        assertTrue(settings.elytraAllowAboveBuildLimit.value);
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", Holder.direct(new DimensionType(OptionalLong.empty(), true, false, false, true, 1, true,
+                false, -64, 1024, 1024, BlockTags.INFINIBURN_OVERWORLD, BuiltinDimensionTypes.OVERWORLD_EFFECTS, 0,
+                new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0))));
+        startFlight();
+        assertTrue(process.isActive());
     }
 }

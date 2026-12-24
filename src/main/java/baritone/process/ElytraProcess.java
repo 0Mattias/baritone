@@ -334,8 +334,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (this.state == State.LOCATE_JUMP) {
-            if (shouldLandForSafety()) {
-                logDirect("Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway.");
+            if (hasTooLittleToTakeOff()) {
+                logDirect(Baritone.settings().elytraAllowEmergencyLand.value
+                        ? "Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway."
+                        : "Not taking off, because there is no elytra left that can fly, or no fireworks.");
                 logFireworksOutOfReach();
                 onLostControl();
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
@@ -755,6 +757,21 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         return countFireworks(Baritone.settings().allowInventory.value) <= Baritone.settings().elytraMinFireworksBeforeLanding.value;
+    }
+
+    /**
+     * With elytraAllowEmergencyLand off it flies on until nothing is left, so only having nothing left is too little
+     */
+    private boolean hasTooLittleToTakeOff() {
+        if (Baritone.settings().elytraAllowEmergencyLand.value) {
+            return shouldLandForSafety();
+        }
+        final ItemStack chest = ctx.player().getItemBySlot(EquipmentSlot.CHEST);
+        if (chest.getItem() != Items.ELYTRA) {
+            return true;
+        }
+        // the last one is what's left of a broken elytra
+        return chest.getMaxDamage() - chest.getDamageValue() <= 2 && !hasSpareElytra() || countFireworks(Baritone.settings().allowInventory.value) == 0;
     }
 
     /**
