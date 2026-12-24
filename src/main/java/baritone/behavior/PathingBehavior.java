@@ -325,6 +325,12 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     private void tickPath() {
         pausedThisTick = false;
+        synchronized (pathPlanLock) { // in a pause as well: elytra flight stands still while it looks for a place to jump off
+            ticksUntilNextTry--;
+            if (ticksWithoutChunks > 0) {
+                ticksWithoutChunks++;
+            }
+        }
         if (pauseRequestedLastTick && safeToCancel) {
             pauseRequestedLastTick = false;
             if (unpausedLastTick) {
@@ -341,10 +347,6 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             baritone.getInputOverrideHandler().clearAllKeys();
         }
         synchronized (pathPlanLock) {
-            ticksUntilNextTry--;
-            if (ticksWithoutChunks > 0) {
-                ticksWithoutChunks++;
-            }
             synchronized (pathCalcLock) {
                 if (inProgress != null) {
                     // we are calculating

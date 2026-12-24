@@ -243,4 +243,55 @@ public class MissingChunksTest {
         }
         assertTrue("told after " + ticks[1] + " ticks", ticks[1] >= 600 && ticks[1] < 700);
     }
+
+    /**
+     * As #elytra, which stands still while it looks for a place to jump off
+     */
+    private int[] lookWhileStanding() {
+        int[] ticks = {0, 0};
+        TestBaritone.set(PathingBehavior.class, pathing, "safeToCancel", true); // as after any path that was walked
+        manager.registerProcess(new TestProcess() {
+            private final Goal goal = new GoalXZ(300, 5);
+
+            @Override
+            public boolean isActive() {
+                return true;
+            }
+
+            @Override
+            public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+                ticks[0]++;
+                if (calcFailed && ticks[1] == 0) {
+                    ticks[1] = ticks[0];
+                }
+                return new PathingCommandContext(goal, PathingCommandType.SET_GOAL_AND_PAUSE, ground());
+            }
+
+            @Override
+            public void onLostControl() {}
+        });
+        return ticks;
+    }
+
+    @Test
+    public void aProcessThatWaitsForThePathHearsOfItToo() {
+        int[] ticks = lookWhileStanding();
+        for (int i = 0; i < 1000 && ticks[1] == 0; i++) {
+            tick();
+        }
+        assertTrue("told after " + ticks[1] + " ticks, searched " + searches + " times", ticks[1] >= 600 && ticks[1] < 700);
+    }
+
+    @Test
+    public void aProcessThatWaitsForThePathGetsItOnceTheChunksAreThere() {
+        lookWhileStanding();
+        for (int i = 0; i < 100; i++) {
+            tick();
+        }
+        loadedTo = 48;
+        for (int i = 0; i < 25 && pathing.getCurrent() == null; i++) {
+            tick();
+        }
+        assertNotNull("still looking", pathing.getCurrent());
+    }
 }

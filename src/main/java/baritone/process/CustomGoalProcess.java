@@ -84,6 +84,9 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
                 baritone.getElytraProcess().pathTo(goal);
             } catch (IllegalArgumentException e) {
                 logDirect("Failed to update elytra goal because: " + e.getMessage(), ChatFormatting.RED);
+                if (this.state == State.NONE) {
+                    return; // it goes on to the last one. active, we would end it while it waits on the ground
+                }
             }
         }
         if (this.state == State.NONE) {
@@ -98,8 +101,8 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
     public void path() {
         baritone.getPathingControlManager().orderGiven(this);
         if (baritone.getElytraProcess().isActive() && !Baritone.settings().elytraAutoJump.value
-                && ctx.player().onGround() && !ctx.player().isFallFlying()) {
-            // it only waits for the player to jump off, and would keep us from walking until then
+                && (ctx.player().isInWater() || ctx.player().onGround() && !ctx.player().isFallFlying())) {
+            // it only waits for the player to jump off or to stop it, and would keep us from walking until then
             baritone.getElytraProcess().onLostControl();
         }
         this.state = State.PATH_REQUESTED;

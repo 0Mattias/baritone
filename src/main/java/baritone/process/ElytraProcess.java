@@ -104,6 +104,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int LANDING_DURABILITY = 30;
     private static final int AFLOAT_TICKS = 40; // longer than it takes to brush over the water
     private static final int AUTO_JUMP_AIR_TICKS = 200; // of 300, enough to get up again from as deep as it sinks meanwhile
+    private static final int AFLOAT_AIR_TICKS = 250; // sooner, there's nothing on the bottom to go for
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private final RefusedLandingSpots badLandingSpots = new RefusedLandingSpots();
@@ -406,8 +407,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     /**
      * Swims up when the flight has ended in the water. There is no way on through it for the pathfinder, so nothing else
-     * would press a key, and the player would sink and drown. With elytraAutoJump it can walk out of shallow water and
-     * take off again once it's on the bottom, so then it only comes up for air.
+     * would press a key, and the player would sink and drown. But it only comes up for air. With elytraAutoJump it can
+     * walk out of shallow water and take off again once it's on the bottom. Without it the player has to get to somewhere
+     * high and jump off, and the keyboard does nothing while we hold a key down.
      */
     private void stayAfloat() {
         if (!ctx.player().isInWater()) {
@@ -416,12 +418,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             return;
         }
-        if (Baritone.settings().elytraAutoJump.value && ctx.player().getAirSupply() > AUTO_JUMP_AIR_TICKS) {
+        if (ctx.player().getAirSupply() > (Baritone.settings().elytraAutoJump.value ? AUTO_JUMP_AIR_TICKS : AFLOAT_AIR_TICKS)) {
             return;
         }
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         if (this.ticksInWater < AFLOAT_TICKS && ++this.ticksInWater == AFLOAT_TICKS) {
-            logDirect("In the water, and I can't take off from here. Staying afloat until you stop me");
+            logDirect("In the water, and I can't take off from here. Coming up for air until you stop me");
         }
     }
 

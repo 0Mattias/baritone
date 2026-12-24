@@ -264,19 +264,18 @@ public class ElytraGearTest {
     }
 
     @Test
-    public void inTheWaterItSwimsUp() throws Exception {
-        startFlight();
-        assertFalse(swimsUp());
-        player.inWater = true;
-        assertTrue("sinks and drowns", swimsUp());
-        player.inWater = false;
-        assertFalse(swimsUp());
-        // it can walk out of the water by itself, so it may go to the bottom, but not for longer than it can breathe
-        settings.elytraAutoJump.value = true;
-        player.inWater = true;
-        assertFalse(swimsUp());
-        player.air = 100;
-        assertTrue(swimsUp());
+    public void inTheWaterItComesUpForAir() throws Exception {
+        for (boolean autoJump : new boolean[]{false, true}) {
+            settings.elytraAutoJump.value = autoJump;
+            startFlight();
+            player.inWater = true;
+            player.air = 300;
+            assertFalse(swimsUp());
+            player.air = 100;
+            assertTrue("sinks and drowns", swimsUp());
+            player.inWater = false;
+            assertFalse(swimsUp());
+        }
     }
 
     @Test
@@ -428,5 +427,46 @@ public class ElytraGearTest {
         player.onGround = true;
         new CustomGoalProcess(baritone).path();
         assertFalse(process.isActive());
+    }
+
+    @Test
+    public void inShallowWaterThePlayerKeepsTheControls() throws Exception {
+        startFlight();
+        // waiting for the player to walk to somewhere high and jump off, with the feet in a stream
+        player.inWater = true;
+        player.onGround = true;
+        for (int i = 0; i < 50; i++) {
+            assertFalse("a key held down takes the keyboard from the player", swimsUp());
+        }
+    }
+
+    @Test
+    public void inTheWaterWalkingGoesFirst() throws Exception {
+        TestBaritone.set(Baritone.class, baritone, "elytraProcess", process);
+        startFlight();
+        player.inWater = true;
+        player.gliding = true; // that doesn't end in water
+        new CustomGoalProcess(baritone).path();
+        assertFalse("afloat until #stop, whatever is asked for", process.isActive());
+    }
+
+    @Test
+    public void aGoalThatCannotBeFlownToLeavesTheFlightAlone() throws Exception {
+        PathingControlManager manager = new PathingControlManager(baritone);
+        CustomGoalProcess walking = new CustomGoalProcess(baritone);
+        TestBaritone.set(Baritone.class, baritone, "pathingControlManager", manager);
+        TestBaritone.set(Baritone.class, baritone, "elytraProcess", process);
+        manager.registerProcess(process);
+        manager.registerProcess(walking);
+        startFlight();
+        player.onGround = true;
+        for (int i = 0; i < 5; i++) {
+            tick(manager);
+        }
+        walking.setGoal(new baritone.api.pathing.goals.GoalYLevel(64));
+        for (int i = 0; i < 5; i++) {
+            tick(manager);
+        }
+        assertTrue("gone without a word, and the player jumps off the cliff", process.isActive());
     }
 }
