@@ -6,10 +6,11 @@
 pub mod measure;
 
 use measure::{Flight, Measure};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3, feed::Feed};
 use swarm_pilot::{CRUISE, Fix, flee, geo::*, runner::{Eyes, Runner as Person, Style}};
+use swarm_planner::clock::{Clocks, FAR};
 use swarm_planner::intercept::{How, Intercept, Settings};
 use swarm_planner::{Bot, Job, JobId, Plan, Planner, Rules, Stage, Track, UNKNOWN_ORDER, View};
 
@@ -100,10 +101,7 @@ pub struct Show {
     now: Option<i64>,
     /// Greetings from before the first state. Only a state says what time it is.
     hellos: Vec<Up>,
-    /// Who is connected, and the last tick each of them named.
-    clocks: BTreeMap<String, Option<i64>>,
-    /// Whose clock went back, and isn't where it was yet.
-    back: BTreeSet<String>,
+    clocks: Clocks,
     feed: Feed,
     measure: Measure,
     ways: Vec<Vec3>,
@@ -125,45 +123,40 @@ pub struct Show {
 
 impl Show {
     pub fn new(set: Setup) -> Self {
-        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], clocks: BTreeMap::new(), back: BTreeSet::new(), feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
+        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], clocks: Clocks::default(), feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
     }
     pub fn finished(&self) -> bool { matches!(self.phase, Phase::Finished) }
 
     /// One line from a player. An error says what is wrong with it, and changes nothing.
     pub fn hear(&mut self, line: &str) -> Result<(), String> {
-        let msg = Up::read(line)?;
+        let mut msg = Up::read(line)?;
         match &msg {
-            Up::Hello { bot, .. } => { self.clocks.insert(bot.clone(), None); }
-            Up::Bye { bot, .. } => { self.clocks.remove(bot); self.back.remove(bot); }
-            Up::State(s) => if let Some(t) = self.clocks.get_mut(&s.bot) {
-                if t.replace(s.t).is_some_and(|was| s.t + BACK < was) { self.back.insert(s.bot.clone()); }
-                if self.now.is_none_or(|now| s.t + BACK >= now) { self.back.remove(&s.bot); }
-            },
+            Up::Hello { bot, .. } => self.clocks.join(bot),
+            Up::State(s) => self.clocks.state(&s.bot, s.t, self.now.unwrap_or(s.t)),
             _ => {}
         }
+        let mut refused = Ok(());
         if let Up::State(s) = &msg {
             match self.now {
                 None => self.now = Some(s.t - 1),
-                Some(now) if far(s.t, now) => {
+                Some(now) if far(s.t + self.clocks.back(&s.bot), now) => {
                     // One player on another server is refused. When most of them agree, it's the clock here that is wrong.
-                    let clocks = || self.clocks.values().flatten();
-                    if clocks().filter(|t| !far(**t, s.t)).count() * 2 <= clocks().count() { return Err(format!("{} says it is tick {}, and the others {now}", s.bot, s.t)); }
+                    let clocks = || self.clocks.said();
+                    if clocks().filter(|t| !far(*t, s.t)).count() * 2 <= clocks().count() { return Err(format!("{} says it is tick {}, and the others {now}", s.bot, s.t)); }
                     self.news.push(format!("the server's clock went from {now} to {}", s.t));
-                    self.restart(Some(s.t - 1));
-                }
-                // It is on the same line as before, only further back. Nothing would be planned until it has caught up.
-                Some(now) if self.back.contains(&s.bot) && self.back.len() * 2 > self.clocks.len() => {
-                    self.news.push(format!("the server's clock went back from {now} to {}", s.t));
                     self.restart(Some(s.t - 1));
                 }
                 _ => {}
             }
-            for h in std::mem::take(&mut self.hellos) { self.take(h)?; }
+            // One that is refused must not cost the others theirs.
+            for h in std::mem::take(&mut self.hellos) { if let Err(e) = self.take(h) { refused = Err(e); } }
         } else if self.now.is_none() {
             if matches!(msg, Up::Hello { .. }) { self.hellos.push(msg); }
             return Ok(());
         }
-        self.take(msg)
+        self.clocks.heard(&mut msg, self.now.unwrap_or(0));
+        if let Up::Bye { bot, .. } = &msg { self.clocks.leave(bot); }
+        self.take(msg).and(refused)
     }
 
     fn take(&mut self, msg: Up) -> Result<(), String> {
@@ -221,8 +214,7 @@ impl Show {
     /// A player's connection broke.
     pub fn gone(&mut self, name: &str) {
         let now = self.now.unwrap_or(0);
-        self.clocks.remove(name);
-        self.back.remove(name);
+        self.clocks.leave(name);
         self.hellos.retain(|h| !matches!(h, Up::Hello { bot, .. } if bot == name));
         if name == self.set.runner { self.runner.here = false; self.news.push("the runner is gone".into()); }
         else if self.planner.hear(Up::Bye { bot: name.into(), t: now, why: "connection lost".into() }, now).is_ok() { self.news.push(format!("{name} is gone")); }
@@ -244,7 +236,7 @@ impl Show {
         self.runner.seen.clear();
         self.behind.clear();
         self.gathered.clear();
-        self.back.clear();
+        self.clocks.restart();
         (self.now, self.brought, self.missing) = (now, None, None);
     }
 
@@ -257,13 +249,19 @@ impl Show {
             self.now = Some(now);
             self.stage(now);
             let (orders, notes) = self.planner.tick(now);
-            for d in orders { let whom = match &d { Down::Order(o) => &o.bot, Down::Welcome { bot, .. } => bot, Down::Unknown => continue }; self.out.push((whom.clone(), d.line())); }
+            for d in orders { match d { Down::Order(o) => self.send(o), Down::Welcome { ref bot, .. } => self.out.push((bot.clone(), d.line())), Down::Unknown => {} } }
             for n in &notes {
                 if self.flying() && !matches!(n, swarm_planner::Note::Joined { .. }) { n.show(now, &mut self.feed); }
                 if let swarm_planner::Note::Stage { stage, .. } = n { self.news.push(stage.text().into()); }
             }
             self.run(now);
         }
+    }
+
+    /// Every player gets its orders by its own clock.
+    fn send(&mut self, mut order: Order) {
+        self.clocks.told(&mut order);
+        self.out.push((order.bot.clone(), Down::Order(order).line()));
     }
 
     /// Lines to send: to whom, and what.
@@ -426,16 +424,12 @@ impl Show {
         };
         if act == Act::Land && self.runner.n > 0 && now % 20 != 0 { return; }
         self.runner.n += 1;
-        self.out.push((self.set.runner.clone(), Down::Order(Order { bot: self.set.runner.clone(), n: self.runner.n, t: now, until: now + 40, job: "run".into(), act }).line()));
+        self.send(Order { bot: self.set.runner.clone(), n: self.runner.n, t: now, until: now + 40, job: "run".into(), act });
     }
 }
 
-/// The game corrects its clock by a tick or two now and then. More than this is a step. The bots land at 20, and they
-/// tell the time every other tick, so what they see as 21 can be 19 here.
-const BACK: i64 = 18;
-
 /// Ten seconds or more apart, so not the same clock.
-fn far(a: i64, b: i64) -> bool { (a - b).abs() > 200 }
+fn far(a: i64, b: i64) -> bool { (a - b).abs() > FAR }
 
 fn there(s: Option<&State>, at: Vec3) -> bool { s.is_some_and(|s| s.gliding && len(sub(s.p, at)) < 40.) }
 

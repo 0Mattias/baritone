@@ -83,6 +83,9 @@ final class SwarmLanding {
     private static final double SMALL_COST = 40;
     private static final double TOUCH_COST = 40;
     private static final double SLOPE_COST = 80;
+    // magma or powder snow is better than lava, and than nothing. further than anything that doesn't hurt
+    private static final double HURTS_COST = 1000;
+    private static final int TOUCH_HURTS = 2;
     // with less room than that it takes its chance only when it has no height left to look for something better
     private static final double NARROW_COST = 40;
     private static final double NARROW_HEIGHT = 16;
@@ -112,6 +115,8 @@ final class SwarmLanding {
     private Vec3 patch;
     // by place and climb, from the height at which this started. the ground there is asked for many times
     private final Map<Long, Double> columns = new HashMap<>();
+    // of those that were looked at for it, by place and height
+    private final Map<Vec3, Boolean> hot = new HashMap<>();
 
     /**
      * @param heading where it looks, level, until this has found something
@@ -131,7 +136,11 @@ final class SwarmLanding {
         this.boxes = 0;
         final Vec3 pos = body.position();
         if (this.tick == 0 && this.isDry(body, pos, 0, WIDE_GROUND)) {
-            return new Place(pos, WIDE_CIRCLE, this.heading, false);
+            final Place here = new Place(pos, WIDE_CIRCLE, this.heading, false);
+            if (!this.hurts(body, pos, WIDE_GROUND)) {
+                return here;
+            }
+            this.keep(here, HURTS_COST);
         }
         if (this.tick == 0 && body.boosted()) {
             return null; // where a glide goes from here depends on when the firework is over
@@ -209,11 +218,14 @@ final class SwarmLanding {
                     this.seen(pos);
                 }
                 if (this.isDry(body, pos, 0, WIDE_GROUND)) {
-                    this.keep(new Place(pos, WIDE_CIRCLE, way, false), gone);
-                    return;
+                    final boolean hurts = this.hurts(body, pos, WIDE_GROUND);
+                    this.keep(new Place(pos, WIDE_CIRCLE, way, false), hurts ? gone + HURTS_COST : gone);
+                    if (!hurts) {
+                        return;
+                    }
                 }
                 if (gone + SMALL_COST < this.cost && this.isDry(body, pos, 0, SMALL_GROUND)) {
-                    this.keep(new Place(pos, SMALL_CIRCLE, way, false), gone + SMALL_COST);
+                    this.keep(new Place(pos, SMALL_CIRCLE, way, false), gone + SMALL_COST + (this.hurts(body, pos, SMALL_GROUND) ? HURTS_COST : 0));
                 }
             }
             move = SwarmAir.glide(move, t < wait ? this.heading : way, false);
@@ -239,18 +251,21 @@ final class SwarmLanding {
             return;
         }
         boolean slope = false;
+        boolean hurts = false;
         int room = TOUCH_GROUND;
         for (int x = -TOUCH_GROUND; x <= TOUCH_GROUND; x++) {
             for (int z = -TOUCH_GROUND; z <= TOUCH_GROUND; z++) {
-                final double ground = body.dryGround(pos.add(ahead.x * 2 + x, 0.5, ahead.z * 2 + z));
+                final Vec3 column = pos.add(ahead.x * 2 + x, 0.5, ahead.z * 2 + z);
+                final double ground = body.dryGround(column);
                 if (!(ground > pos.y - TOUCH_DEEPEST)) {
                     room = Math.min(room, Math.max(Math.abs(x), Math.abs(z)) - 1);
                 }
                 slope |= ground > pos.y + 0.5;
+                hurts |= Math.max(Math.abs(x), Math.abs(z)) <= TOUCH_HURTS && ground <= column.y && body.hurts(new Vec3(column.x, ground, column.z));
             }
         }
         if (room == TOUCH_GROUND || room > 0 && this.from.y - pos.y < NARROW_HEIGHT) {
-            this.keep(new Place(pos, 0, way, slope), gone + (slope ? SLOPE_COST : TOUCH_COST) + (TOUCH_GROUND - room) * NARROW_COST);
+            this.keep(new Place(pos, 0, way, slope), gone + (slope ? SLOPE_COST : TOUCH_COST) + (TOUCH_GROUND - room) * NARROW_COST + (hurts ? HURTS_COST : 0));
         }
     }
 
@@ -309,14 +324,33 @@ final class SwarmLanding {
     }
 
     /**
+     * Whether some of the ground around here hurts whoever stands on it. Not all of it is looked at, so a single block may be
+     * missed. Only glides choose by that: whoever needs fireworks to get to dry ground takes any
+     */
+    private boolean hurts(final SwarmBot.Body body, final Vec3 spot, final int radius) {
+        for (int x = -radius; x <= radius; x += GROUND_STEP) {
+            for (int z = -radius; z <= radius; z += GROUND_STEP) {
+                final double ground = x * x + z * z <= radius * radius ? this.ground(body, spot.add(x, 0, z), 0) : Double.NaN;
+                if (ground <= spot.y && this.hot.computeIfAbsent(middle(spot.add(x, 0, z), ground), body::hurts)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static Vec3 middle(final Vec3 at, final double y) {
+        return new Vec3((Math.floor(at.x / GROUND_STEP) + 0.5) * GROUND_STEP, y, (Math.floor(at.z / GROUND_STEP) + 0.5) * GROUND_STEP);
+    }
+
+    /**
      * {@link SwarmBot.Body#dryGround} of about this place
      */
     private double ground(final SwarmBot.Body body, final Vec3 at, final int climb) {
         final long x = Math.floorDiv((long) Math.floor(at.x), GROUND_STEP);
         final long z = Math.floorDiv((long) Math.floor(at.z), GROUND_STEP);
         final double top = this.from.y + climb * CLIMB;
-        final double middle = GROUND_STEP / 2 + 0.5;
-        final Vec3 column = new Vec3(x * GROUND_STEP + middle, top, z * GROUND_STEP + middle);
+        final Vec3 column = middle(at, top);
         final Double known = this.columns.computeIfAbsent((x & 0xfffffff) << 32 | (z & 0xfffffff) << 4 | climb, k -> {
             this.read++;
             return body.dryGround(column);

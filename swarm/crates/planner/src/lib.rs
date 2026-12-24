@@ -6,6 +6,7 @@
 //! What to do is a [`Job`]. The planner keeps the crew list, hands bots to jobs, notices the ones that fall silent and
 //! numbers the orders. A new kind of work, such as farming, is a new `Job` and changes nothing here.
 
+pub mod clock;
 pub mod crew;
 pub mod intercept;
 

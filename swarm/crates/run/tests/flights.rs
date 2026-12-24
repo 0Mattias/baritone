@@ -30,14 +30,33 @@ impl Body {
 /// `empty`: who has only `left` fireworks, and from when to when. With none it lands, and says so to every order.
 /// `cave`: who gets shut in when a flight ends, until somebody brings it back.
 /// `lenient`: a line that is refused doesn't fail the test.
-struct World { lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
+struct World { server: Option<Server>, lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
+/// Its count, which every game's clock is set to every 20 of its ticks, and how fast it goes. Now and then a packet comes late.
+/// `behind` says how far each game's clock is behind the ticks that the game has really run.
+struct Server { count: f64, speed: f64, late: i64, packets: Vec<(i64, usize, i64)>, behind: Vec<i64> }
 impl World {
+    /// The games count 20 ticks a second by themselves, whatever the server does.
+    fn slow(&mut self, speed: f64, late: i64) { self.lenient = true; self.server = Some(Server { count: self.t as f64, speed, late, packets: vec![], behind: vec![0; self.all.len()] }); }
+    fn behind(&self, i: usize) -> i64 { self.server.as_ref().map_or(0, |s| s.behind[i]) }
+    fn clocks(&mut self) {
+        let Some(mut s) = self.server.take() else { return };
+        let (t, was) = (self.t, s.count as i64);
+        s.count += s.speed / 20.;
+        if s.count as i64 / 20 > was / 20 { for i in 0..self.all.len() {
+            let at = t + if s.late > 0 && self.below(4) == 0 { self.below(s.late as u64) } else { 0 };
+            let at = s.packets.iter().filter(|p| p.1 == i).map(|p| p.0).max().map_or(at, |b| b.max(at));
+            s.packets.push((at, i, s.count as i64));
+        } }
+        for (_, i, count) in s.packets.extract_if(.., |p| p.0 <= t) { s.behind[i] = t - count; }
+        self.server = Some(s);
+    }
+
     fn new(set: Setup, seed: u64) -> World { let bots = set.bots; World::with(set, seed, bots) }
     fn with(set: Setup, seed: u64, bots: usize) -> World {
         let names = std::iter::once(set.runner.clone()).chain((0..bots).map(|i| format!("bot{i}")));
         let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
         let (floor, roof) = (set.floor, set.roof);
-        let mut w = World { lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
+        let mut w = World { server: None, lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
         for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
         w
     }
@@ -46,16 +65,22 @@ impl World {
     fn tick(&mut self) {
         self.t += 1;
         let t = self.t;
+        self.clocks();
         for b in &mut self.all { b.trail.push(b.p); }
         let now = |w: Option<(usize, i64, i64)>, i| w.is_some_and(|(who, from, to)| who == i && (from..to).contains(&t));
         let down = |i| self.left == 0 && now(self.empty, i);
         if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, _)| !now(self.quiet, *i)) {
             // What it saw comes first, as in Baritone.
-            for o in self.all.iter().filter(|o| o.name != b.name) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says, other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
-            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t, p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: 0, trip: None }).line());
+            for o in self.all.iter().filter(|o| o.name != b.name) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says - self.behind(i), other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
+            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: 0, trip: None }).line());
             assert!(self.lenient || r.is_ok(), "{r:?}");
         } }
-        for (to, l) in self.show.lines() { if let Down::Order(o) = Down::read(&l).unwrap() { self.mail.push((t + 1, to, o)); } }
+        for (to, l) in self.show.lines() { if let Down::Order(mut o) = Down::read(&l).unwrap() {
+            // A bot keeps its own time, as in Baritone.
+            let behind = self.behind(self.all.iter().position(|b| b.name == to).unwrap());
+            if let Act::Fly { from, .. } | Act::Meet { from, .. } = &mut o.act { *from += behind; }
+            self.mail.push((t + 1, to, o));
+        } }
         while self.mail.first().is_some_and(|m| m.0 <= t) {
             let (_, to, o) = self.mail.remove(0);
             let i = self.all.iter().position(|b| b.name == to).unwrap();
@@ -71,7 +96,7 @@ impl World {
         let eye = matches!(o.act, Act::Meet { .. }).then(|| Fix { at: r.was(age), vel: mul(sub(r.was(age), r.was(age + WATCH as usize)), 1. / WATCH as f64), t: t - age as i64 });
         // The runner has moved on this tick already.
         if eye.is_some_and(|e| len(sub(e.at, p)) < 3.3) && self.all[i].wait <= 0 && r.safe <= 0 && len(sub(r.p, p)) < 6.3 {
-            self.show.hear(&Up::Touch { bot: self.all[i].name.clone(), t, other: self.all[0].name.clone() }.line()).unwrap();
+            self.show.hear(&Up::Touch { bot: self.all[i].name.clone(), t: t - self.behind(i), other: self.all[0].name.clone() }.line()).unwrap();
             (self.all[0].safe, self.all[i].wait) = (10, 13);
             for k in [0, 2] { self.all[0].v[k] /= 2.; }
         }
@@ -289,6 +314,18 @@ fn takes_everybody_back_after_a_break() {
     } }
 }
 
+/// Servers that go at half and at a quarter of their speed, and one whose packets come late. The flights go on and end as ever.
+#[test]
+fn flies_on_a_slow_server() {
+    for (speed, late) in [(10., 0), (8., 0), (5., 0), (20., 40)] {
+        let mut w = World::new(set(Start::Ring, vec![How::Net; 4]), 11);
+        w.slow(speed, late);
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 4, "{speed} {late}");
+        assert!(!w.show.news.iter().any(|n| n.contains("clock") || n.contains("again from the start")), "{speed} {late}: {:?}", w.show.news);
+    }
+}
+
 /// Nobody leaves, but the server's clock starts somewhere else, as when a proxy moves everybody to another world.
 #[test]
 fn goes_along_when_everybodys_clock_jumps() {
@@ -313,7 +350,7 @@ fn notices_soon_when_the_clock_steps_back() {
         (w.t, w.lenient) = (w.t - back, true);
         for b in &mut w.all { b.order = None; }
         w.mail.clear();
-        for _ in 0..12 { w.tick(); }
+        for _ in 0..24 { w.tick(); }
         assert!(w.all.iter().all(|b| b.order.is_some()), "{back} {flying}: {:?}", w.show.news);
         w.all_flights();
         assert_eq!(w.show.flown.len(), 3, "{back} {flying}");
@@ -328,6 +365,46 @@ fn one_clock_that_steps_back_changes_nothing() {
     for b in ["bot0", "Runner", "bot1", "bot2"] { s.hear(&hello(b)).unwrap(); }
     for t in 500..520 { for b in ["Runner", "bot0", "bot1", "bot2"] { s.hear(&state(b, if b == "bot0" && t > 510 { t - 100 } else { t })).unwrap(); } }
     assert!(s.news.iter().all(|n| !n.starts_with("the server's clock")), "{:?}", s.news);
+}
+
+/// A server that can't keep up sets everybody's clock back every 20 ticks of its own. Nobody used to get an order until the
+/// old tick came round again, and the bots landed.
+#[test]
+fn a_clock_that_is_set_back_a_little_stops_nobody() {
+    let all = ["Runner", "bot0", "bot1", "bot2"];
+    for back in [2, 10, 11, 25, 60, 199] {
+        let mut s = Show::new(set(Start::Ring, vec![How::Net]));
+        for b in all { s.hear(&hello(b)).unwrap(); }
+        let (mut said, mut last) = (std::collections::BTreeMap::new(), std::collections::BTreeMap::new());
+        for i in (0..400).step_by(2) { for (k, b) in all.iter().enumerate() {
+            // Three times, and not at the same moment for everybody.
+            let steps = if k < 2 { i / 100 } else { (i - 2).max(0) / 100 };
+            let t = 1000 + i - back * steps;
+            said.insert(b.to_string(), t);
+            s.hear(&Up::State(State { bot: b.to_string(), t, p: [0., 108., 0.], hp: 20., gliding: true, rockets: 64, wing: 400, ..State::default() }).line()).unwrap();
+            for (to, l) in s.lines() { if let Down::Order(o) = Down::read(&l).unwrap() {
+                // Everybody gets its orders by its own clock.
+                assert!((o.t - said[&to]).abs() <= 12 && o.until == o.t + 40, "{back} back, {to} at {}: {o:?}", said[&to]);
+                last.insert(to, i);
+            } }
+            if i > 20 { assert!(i - last[*b] <= 20, "{back} back: nothing for {b} at {i} since {}", last[*b]); }
+        } }
+        assert!(!s.news.iter().any(|n| n.contains("clock")), "{:?}", s.news);
+    }
+}
+
+/// Whoever came after a player with a newer link used to be forgotten, and refused from then on.
+#[test]
+fn a_player_with_a_newer_link_shuts_nobody_out() {
+    let mut s = Show::new(set(Start::Ring, vec![How::Net]));
+    s.hear(&Up::Hello { v: VERSION + 1, bot: "newer".into(), name: String::new(), can: vec![] }.line()).unwrap();
+    for b in ["Runner", "bot0", "bot1", "bot2"] { s.hear(&hello(b)).unwrap(); }
+    for t in 1000..1010 { for b in ["Runner", "bot0", "bot1", "bot2"] {
+        let r = s.hear(&Up::State(State { bot: b.into(), t, p: [0., 108., 0.], hp: 20., gliding: true, rockets: 64, wing: 400, ..State::default() }).line());
+        assert_eq!(r.is_err(), t == 1000 && b == "Runner", "{b} {t} {r:?}");
+    } }
+    let told: std::collections::BTreeSet<String> = s.lines().into_iter().map(|l| l.0).collect();
+    assert_eq!(told.len(), 4, "{told:?}");
 }
 
 /// The first to come may be on another server. It must not shut out the others.

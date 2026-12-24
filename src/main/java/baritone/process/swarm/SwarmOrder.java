@@ -99,6 +99,16 @@ public final class SwarmOrder {
         return new SwarmOrder(this.n, this.until, Kind.FLY, new SwarmFix(at, Vec3.ZERO, now), null, false);
     }
 
+    /**
+     * This order on a clock that is this much ahead, except for {@link #until}
+     */
+    SwarmOrder later(final long ticks) {
+        if (this.told == null || ticks == 0) {
+            return this;
+        }
+        return new SwarmOrder(this.n, this.until, this.kind, new SwarmFix(this.told.at, this.told.vel, this.told.time + ticks), this.other, this.alone, this.land, this.dimension);
+    }
+
     public static SwarmOrder land(final long n) {
         return new SwarmOrder(n, Long.MAX_VALUE, Kind.LAND, null, null, false);
     }
