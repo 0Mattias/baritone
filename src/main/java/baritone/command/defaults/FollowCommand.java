@@ -70,7 +70,7 @@ public class FollowCommand extends Command {
 
             baritone.getFollowProcess().follow(
                     classes.isEmpty()
-                            ? entities::contains
+                            ? entity -> isOneOf(entities, entity)
                             : e -> classes.stream().anyMatch(c -> e.getType().equals(c))
             );
         }
@@ -92,6 +92,13 @@ public class FollowCommand extends Command {
                         .forEach(this::logDirect);
             }
         }
+    }
+
+    /**
+     * The same player, also after they logged out and in again. The game's equals goes by an id that is a new one then
+     */
+    static boolean isOneOf(List<Entity> wanted, Entity entity) {
+        return wanted.stream().anyMatch(one -> one.getUUID().equals(entity.getUUID()));
     }
 
     @Override
