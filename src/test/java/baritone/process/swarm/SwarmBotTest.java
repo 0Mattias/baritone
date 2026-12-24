@@ -1053,6 +1053,31 @@ public class SwarmBotTest {
     }
 
     /**
+     * Down in circles as gently as ever it was worn out halfway, and fell from there
+     */
+    @Test
+    public void isDownBeforeItsElytraIsWornOut() {
+        for (final int[] from : new int[][]{{60, 12}, {100, 15}, {180, 20}, {250, 30}}) {
+            for (int way = 0; way < 12; way++) {
+                final SwarmBot bot = new SwarmBot("a", 1);
+                final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, FLOOR + from[0], 0));
+                sky.gliding = true;
+                sky.motion = SwarmPilot.unit(new Vec3(Math.cos(way * Math.PI / 6), 0.1 - 0.05 * way, Math.sin(way * Math.PI / 6))).scale(0.6 + 0.1 * way);
+                sky.elytra = from[1];
+                sky.wear = 20;
+                sky.fireworks = way % 2 * 20;
+                bot.connected();
+                bot.hear(order(1, 9000, fly(0, 200, 0, 0)), 0);
+                bot.hear(order(2, 9000, "{\"do\":\"land\"}"), 0);
+                for (int t = 0; t < 2000 && (sky.gliding || !sky.landed); t++) {
+                    sky.move(bot.tick(sky, t));
+                }
+                assertTrue(from[0] + " up with " + from[1] + " left, way " + way + ": health " + sky.health, sky.landed && sky.health == 20);
+            }
+        }
+    }
+
+    /**
      * It used to press jump on every other tick there, which never got it out of the water
      */
     @Test
