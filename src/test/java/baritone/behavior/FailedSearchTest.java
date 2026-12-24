@@ -26,6 +26,7 @@ import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.IElytraProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.pathing.movement.CalculationContext;
@@ -41,6 +42,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -61,6 +63,7 @@ public class FailedSearchTest {
     private static final Goal SECOND = new GoalBlock(5, 80, 5);
 
     private boolean allowBreak;
+    private Baritone baritone;
     private PathingBehavior pathing;
     private PathingControlManager manager;
     private CustomGoalProcess goals;
@@ -75,7 +78,7 @@ public class FailedSearchTest {
         TestWorld world = new TestWorld();
         world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
         world.standAt(5.5, 61, 5.5);
-        Baritone baritone = TestBaritone.with(world);
+        baritone = TestBaritone.with(world);
         pathing = baritone.getPathingBehavior();
         TestBaritone.set(Behavior.class, pathing, "ctx", world);
         goals = new CustomGoalProcess(baritone);
@@ -147,6 +150,40 @@ public class FailedSearchTest {
         @Override
         public String displayName0() {
             return "Test";
+        }
+    }
+
+    /**
+     * Wants to go somewhere, and counts how often it hears that there's no way
+     */
+    private final class Traveller extends TestProcess {
+
+        private final Goal goal;
+        private boolean active;
+        private int told;
+
+        private Traveller(boolean temporary, Goal goal) {
+            super(temporary);
+            this.goal = goal;
+            manager.registerProcess(this);
+        }
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public double priority() {
+            return 1; // above the one with the goal
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            if (calcFailed) {
+                told++;
+            }
+            return new PathingCommandContext(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH, hole(baritone));
         }
     }
 
@@ -276,5 +313,72 @@ public class FailedSearchTest {
         tick();
         tick();
         assertFalse(told[0]);
+    }
+
+    private void isNotToldOfTheSearchBefore(boolean inTheTick) {
+        Traveller next = new Traveller(false, SECOND);
+        goals.setGoalAndPath(FIRST);
+        tick();
+        tick();
+        next.active = true;
+        tickInWhichItFails(inTheTick);
+        for (int i = 0; i < 3; i++) {
+            tick();
+        }
+        assertFalse(goals.isActive());
+        assertEquals("told of a search that wasn't its own", 0, next.told);
+        // and this one is
+        fail();
+        tick();
+        assertEquals(1, next.told);
+    }
+
+    @Test
+    public void aSearchThatFailsBetweenTwoTicksIsNothingToTheProcessThatTakesOver() {
+        isNotToldOfTheSearchBefore(false);
+    }
+
+    @Test
+    public void aSearchThatFailsInATickIsNothingToTheProcessThatTakesOver() {
+        isNotToldOfTheSearchBefore(true);
+    }
+
+    @Test
+    public void aTemporaryProcessHearsOfItsOwnSearchWhileAGoalWaits() {
+        Traveller above = new Traveller(true, SECOND);
+        goals.setGoalAndPath(FIRST);
+        above.active = true;
+        tick();
+        for (int i = 1; i < 4; i++) {
+            tick();
+            tickInWhichItFails(i == 2);
+            tick();
+            assertEquals(i, above.told);
+        }
+        assertTrue(goals.isActive());
+    }
+
+    /**
+     * #elytra looks for a place to jump off, and someone jumps off by hand. Up there it isn't told of a search that
+     * failed in a tick, because it would give up the flight
+     */
+    @Test
+    public void elytraGoesOnWhenThePlayerIsInTheAirAlready() {
+        TestBaritone.set(Baritone.class, baritone, "elytraProcess", Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IElytraProcess.class}, (proxy, method, args) -> {
+            if (method.getName().equals("isActive") || method.getName().equals("isSafeToCancel")) {
+                return true;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        }));
+        Traveller elytra = new Traveller(false, FIRST); // and the player never stood on the ground
+        elytra.active = true;
+        tick();
+        tick();
+        tickInWhichItFails(true);
+        tick();
+        assertEquals(0, elytra.told);
+        fail();
+        tick();
+        assertEquals(1, elytra.told);
     }
 }
