@@ -20,9 +20,12 @@ package baritone.cache;
 import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestWorld;
+import baritone.api.cache.IWaypoint;
+import baritone.api.cache.Waypoint;
 import baritone.api.event.events.ChunkEvent;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.event.GameEventHandler;
 import net.minecraft.client.Minecraft;
@@ -31,6 +34,8 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
@@ -40,11 +45,22 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
 import java.util.OptionalLong;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -150,5 +166,42 @@ public class WorldProviderTest {
 
         assertSame(data, seen[0]);
         assertSame(before, TestBaritone.get(WorldProvider.class, provider, "mcWorld"));
+    }
+
+    @Test
+    public void aNewWorldWithTheNameOfADeletedOneStartsEmpty() throws IOException {
+        Path save = folder.getRoot().toPath().resolve("New World");
+        WorldData first = WorldProvider.open(save, dimension());
+        first.getWaypoints().addWaypoint(new Waypoint("house", IWaypoint.Tag.HOME, new BetterBlockPos(100, 64, 8)));
+        assertSame(first, WorldProvider.open(save, dimension()));
+
+        delete(save);
+        Files.createDirectories(save);
+        WorldData second = WorldProvider.open(save, dimension());
+
+        assertNotSame(first, second);
+        assertTrue(second.getWaypoints().getAllWaypoints().isEmpty());
+        // and nothing of the first one is saved there later
+        first.cache.tryLoadFromDisk(0, 0);
+        first.cache.getRegion(0, 0).updateCachedChunk(0, 0, new CachedChunk(0, 0, 384, new BitSet(), overview(), new HashMap<>(), 1000));
+        first.cache.save();
+        second.cache.tryLoadFromDisk(0, 0);
+        assertFalse(second.cache.isCached(0, 0));
+    }
+
+    private static BlockState[] overview() {
+        BlockState[] overview = new BlockState[256];
+        Arrays.fill(overview, Blocks.AIR.defaultBlockState());
+        return overview;
+    }
+
+    private static void delete(Path directory) throws IOException {
+        List<Path> files;
+        try (Stream<Path> all = Files.walk(directory)) {
+            files = all.sorted(Comparator.reverseOrder()).collect(Collectors.toList());
+        }
+        for (Path file : files) {
+            Files.delete(file);
+        }
     }
 }

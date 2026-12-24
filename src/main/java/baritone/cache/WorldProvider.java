@@ -96,11 +96,24 @@ public class WorldProvider implements IWorldProvider {
             } catch (IOException ignored) {}
 
             System.out.println("Baritone world data dir: " + worldDataDir);
-            synchronized (worldCache) {
-                this.currentWorld = worldCache.computeIfAbsent(worldDataDir, d -> new WorldData(d, world.dimensionType()));
-            }
+            this.currentWorld = open(worldDataDir, world.dimensionType());
             this.mcWorld = ctx.world();
         });
+    }
+
+    /**
+     * @return The data that is saved in the directory, the same object as long as it's the same world
+     */
+    static WorldData open(Path directory, DimensionType dimension) {
+        synchronized (worldCache) {
+            WorldData known = worldCache.get(directory);
+            if (known != null && Files.notExists(directory.resolve("cache"))) {
+                // it made that directory, so that world was deleted, and this is a new one with the same name
+                known.cache.close();
+                worldCache.remove(directory);
+            }
+            return worldCache.computeIfAbsent(directory, d -> new WorldData(d, dimension));
+        }
     }
 
     public final void closeWorld() {

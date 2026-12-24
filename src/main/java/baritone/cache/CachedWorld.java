@@ -94,6 +94,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
 
     private final DimensionType dimension;
 
+    /**
+     * Whether this world was deleted, see {@link #close}
+     */
+    private volatile boolean closed;
+
     CachedWorld(Path directory, DimensionType dimension) {
         if (!Files.exists(directory)) {
             try {
@@ -108,7 +113,7 @@ public final class CachedWorld implements ICachedWorld, Helper {
         Baritone.getExecutor().execute(() -> {
             try {
                 Thread.sleep(30000);
-                while (true) {
+                while (!closed) {
                     // since a region only saves if it's been modified since its last save
                     // saving every 10 minutes means that once it's time to exit
                     // we'll only have a couple regions to save
@@ -119,6 +124,15 @@ public final class CachedWorld implements ICachedWorld, Helper {
                 e.printStackTrace();
             }
         });
+    }
+
+    /**
+     * Stops saving for good, as the directory belongs to another world now. Also ends the threads, the one that saves when
+     * it wakes up the next time.
+     */
+    final void close() {
+        closed = true;
+        toPackQueue.add(new ChunkPos(0, 0)); // wakes up the packer
     }
 
     @Override
@@ -179,6 +193,9 @@ public final class CachedWorld implements ICachedWorld, Helper {
 
     @Override
     public final void save() {
+        if (closed) {
+            return;
+        }
         if (!Baritone.settings().chunkCaching.value) {
             System.out.println("Not saving to disk; chunk caching is disabled.");
             allRegions().forEach(region -> {
@@ -359,7 +376,7 @@ public final class CachedWorld implements ICachedWorld, Helper {
     private class PackerThread implements Runnable {
 
         public void run() {
-            while (true) {
+            while (!closed) {
                 try {
                     ChunkPos pos = toPackQueue.take();
                     LevelChunk chunk = toPackMap.remove(pos);
