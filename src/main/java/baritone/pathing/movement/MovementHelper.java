@@ -305,11 +305,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         // door, fence gate, liquid, trapdoor have been accounted for, nothing else uses the world or pos parameters
         // at least in 1.12.2 vanilla, that is.....
-        if (state.isPathfindable(PathComputationType.LAND)) {
-            return YES;
-        } else {
-            return NO;
-        }
+        // and what we don't walk through, or only in some places, we don't jump through either. except carpets, those are no obstacle
+        Ternary canWalkThrough = canWalkThroughBlockState(state);
+        return canWalkThrough == YES || canWalkThrough == MAYBE && block instanceof CarpetBlock ? YES : NO;
     }
 
     /**
