@@ -437,36 +437,50 @@ fn running_out_at_random_never_holds_up_the_flights_for_good() {
     }
 }
 
+/// Everything that this player is told while the others that are named are away, each order once.
+fn told(w: &mut World, i: usize, away: &[&str], ticks: i64) -> Vec<Act> {
+    let (mut n, mut acts) = (0, vec![]);
+    for _ in 0..ticks {
+        w.tick_without(away);
+        if let Some(o) = &w.all[i].order && o.n != n { n = o.n; acts.push(o.act.clone()); }
+    }
+    acts
+}
+
 /// A game that crashes leaves its player in the air. When it comes back it is still gliding, and has no order any more. Nobody
 /// said anything to it while others were missing, and it sank into whatever was ahead.
 #[test]
 fn whoever_comes_back_in_the_air_is_brought_down() {
-    let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
-    while w.show.flown.is_empty() { w.tick(); }
-    // Two leave, and only one comes back for now.
-    for n in ["bot1", "bot2"] { w.show.gone(n); }
-    for _ in 0..100 { w.tick_without(&["bot1", "bot2"]); }
-    w.all[2].order = None;
-    w.show.hear(&hello("bot1")).unwrap();
-    let mut told: Vec<(u64, Act)> = vec![];
-    for _ in 0..100 {
-        w.tick_without(&["bot2"]);
-        if let Some(o) = &w.all[2].order && told.last().is_none_or(|(n, _)| *n != o.n) { told.push((o.n, o.act.clone())); }
+    for hurt in [false, true] {
+        let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
+        while w.show.flown.is_empty() { w.tick(); }
+        w.show.gone("bot2");
+        if hurt { w.hurt = Some((2, w.t, w.t + 2000)); }
+        // It may happen again and again before the other one is back.
+        for time in 0..4 {
+            w.show.gone("bot1");
+            told(&mut w, 2, &["bot1", "bot2"], 100);
+            w.all[2].order = None;
+            w.show.hear(&hello("bot1")).unwrap();
+            let acts = told(&mut w, 2, &["bot2"], 100);
+            // `land` alone does nothing to a bot that has no order at all.
+            assert!(matches!(acts.first(), Some(Act::Fly { .. })), "{hurt} {time}: {acts:?}");
+            assert_eq!(acts.last(), Some(&Act::Land), "{hurt} {time}: {acts:?}");
+        }
+        w.show.hear(&hello("bot2")).unwrap();
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 2);
     }
-    // `land` alone does nothing to a bot that has no order at all.
-    assert!(matches!(told.first(), Some((_, Act::Fly { .. }))), "{told:?}");
-    assert!(told.iter().any(|h| h.1 == Act::Land), "{told:?}");
-    w.show.hear(&hello("bot2")).unwrap();
-    w.all_flights();
-    assert_eq!(w.show.flown.len(), 2);
 }
 
-/// The same for the runner, before the first flight as well.
+/// The same for the runner, before the first flight as well. It doesn't burn its fireworks until everybody is there.
 #[test]
-fn a_runner_that_comes_in_the_air_is_told_where_to_wait() {
+fn a_runner_that_comes_in_the_air_is_brought_down() {
     let mut w = World::new(set(Start::Ring, vec![How::Net]), 11);
-    for _ in 0..40 { w.tick_without(&["bot1"]); }
-    assert!(w.all[0].order.as_ref().is_some_and(|o| matches!(o.act, Act::Fly { .. })), "{:?}", w.all[0].order);
+    let acts = told(&mut w, 0, &["bot1"], 300);
+    assert!(matches!(acts.first(), Some(Act::Fly { .. })), "{acts:?}");
+    assert_eq!(acts.last(), Some(&Act::Land), "{acts:?}");
+    assert!(acts.iter().filter(|a| matches!(a, Act::Fly { .. })).count() < 10, "{acts:?}");
     w.show.hear(&hello("bot1")).unwrap();
     w.all_flights();
 }

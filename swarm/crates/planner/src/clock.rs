@@ -41,13 +41,13 @@ impl Clocks {
         // hung for a while, goes along. It still has the old clock when that would put it ahead of everybody.
         let along = self.of.iter().filter(|(b, o)| *b != bot && o.back > c.back + SMALL && o.said.is_some_and(|s| (s - t).abs() <= FAR) && t + o.back <= now + RIGHT).map(|(_, o)| o.back).max();
         match c.said {
-            _ if t + c.back < now - SMALL && along.is_some() => back = along.unwrap_or(c.back),
             // Everybody is set back at once. Whoever says so first goes on where it was, a state being sent every other tick,
             // and the others go along, so that they still agree on when something was.
             Some(was) if (SMALL + 1..=FAR).contains(&(was - t)) => {
                 let along = self.of.values().filter(|o| o.back > c.back && o.said.is_some_and(|s| (s - t).abs() <= SMALL)).map(|o| o.back).max();
                 back = along.unwrap_or(c.back + was + 2 - t);
             }
+            _ if t + c.back < now - SMALL && along.is_some() => back = along.unwrap_or(c.back),
             // It was set back because a packet came late, and the next one put it right again.
             Some(_) if back > 0 && t + back > now + RIGHT => back = (now - t).max(0),
             // It comes to a server that was set back before.

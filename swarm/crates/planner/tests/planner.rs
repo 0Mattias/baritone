@@ -294,3 +294,23 @@ fn a_bot_comes_down_while_its_elytra_still_lasts() {
     // Down there it isn't sent up again with what only just got it down.
     assert!(r.tired(&State { wing: 40, ..state("a", 0, [0., 64., 0.]) }).is_some());
 }
+
+/// One of them hangs when the server stands still for five seconds, and its clock was a little off before. The others took
+/// that little for all of it, and the planner did nothing until they had caught up.
+#[test]
+fn a_stall_costs_nobody_time_while_one_hangs() {
+    let mut clocks = Clocks::default();
+    for b in ["a", "b", "hangs"] { clocks.join(b); }
+    let mut now = 1000;
+    for t in 1000..1060 { for b in ["a", "b", "hangs"] { clocks.state(b, t, now); now = now.max(t); } }
+    // Its game was set back by a packet that came late.
+    clocks.state("hangs", 1045, now);
+    assert_eq!(clocks.back("hangs"), 16);
+    for t in 1060..1100 { for b in ["a", "b"] { clocks.state(b, t, now); now = now.max(t + clocks.back(b)); } }
+    for t in 1000..1010 { for b in ["a", "b"] {
+        clocks.state(b, t, now);
+        let at = t + clocks.back(b);
+        assert!((at - now).abs() < 4, "{b} is at {at} and the planner at {now}");
+        now = now.max(at);
+    } }
+}

@@ -72,6 +72,8 @@ pub trait Job: Send {
     /// Lower is better, None is unfit. Only free bots are asked about.
     fn fits(&self, bot: &Bot, others: &BTreeMap<String, Track>, now: i64) -> Option<f64>;
     fn plan(&mut self, view: &View) -> Plan;
+    /// Whether it takes those as well that can't fly any more. Only to bring them down.
+    fn takes_worn(&self) -> bool { false }
     /// A hit by one of the crew.
     fn touched(&mut self, _bot: &str, _other: &str, _now: i64) {}
 }
@@ -242,7 +244,7 @@ impl Planner {
         for r in &mut self.jobs {
             let over = r.stage.over();
             for b in self.bots.values_mut().filter(|b| b.job == Some(r.id)) {
-                let tired = b.tired(&self.rules);
+                let tired = b.tired(&self.rules).filter(|_| !r.job.takes_worn());
                 if over || tired.is_some() {
                     b.job = None;
                     acts.insert(b.id.clone(), (r.id.to_string(), Act::Land));
@@ -252,7 +254,7 @@ impl Planner {
             if over { continue; }
             let (_, most) = r.job.size();
             let have = self.bots.values().filter(|b| b.job == Some(r.id)).count();
-            let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && !b.spent && b.state.is_some() && b.tired(&self.rules).is_none()).filter_map(|b| Some((r.job.fits(b, &self.others, now)?, b.id.clone()))).collect();
+            let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && b.state.is_some() && (r.job.takes_worn() || !b.spent && b.tired(&self.rules).is_none())).filter_map(|b| Some((r.job.fits(b, &self.others, now)?, b.id.clone()))).collect();
             free.sort_by(|a, b| a.0.total_cmp(&b.0));
             for (_, id) in free.into_iter().take(most.saturating_sub(have)) { self.bots.get_mut(&id).expect("listed above").job = Some(r.id); }
 

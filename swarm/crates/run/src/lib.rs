@@ -87,7 +87,10 @@ impl Job for Strays {
     fn size(&self) -> (usize, usize) { (1, usize::MAX) }
     /// Who had an order before is on its way down already.
     fn fits(&self, bot: &Bot, _: &BTreeMap<String, Track>, _: i64) -> Option<f64> { bot.state.as_ref().is_some_and(astray).then_some(0.) }
+    fn takes_worn(&self) -> bool { true }
     fn plan(&mut self, v: &View) -> Plan {
+        // It may crash again.
+        self.primed.retain(|id, _| v.crew.iter().any(|b| b.id == *id && b.state.as_ref().is_some_and(astray)));
         // Baritone ignores `land` while it has no order at all, so it gets another one to drop first. When it doesn't say that
         // it took that, it is told to land all the same.
         let acts = v.crew.iter().filter_map(|b| {
@@ -438,6 +441,7 @@ impl Show {
         let Some(s) = self.runner.state.clone().filter(|_| self.runner.here) else { return };
         let act = match self.phase {
             Phase::Joining if self.done == 0 && !astray(&s) && self.runner.n == 0 => return,
+            Phase::Joining if self.done == 0 => Act::Land,
             Phase::Finished => Act::Land,
             // It would refuse everything else.
             _ if self.runner.out => Act::Land,

@@ -133,11 +133,14 @@ public class SwarmBotTest {
         assertFalse(this.bot.tick(put, 0).jump);
         stands[0] = true;
         assertTrue(this.bot.tick(put, 1).jump);
-        // but it does in the air, one tick later
+        // but it does in the air, and in water it swims up, which is slower still
         stands[0] = false;
-        put.motion = new Vec3(0, -0.155, 0);
-        this.bot.tick(put, 2);
-        assertTrue(this.bot.tick(put, 3).jump);
+        long t = 2;
+        for (final double sinks : new double[]{0.0754, 0.155, 0.025}) {
+            put.motion = new Vec3(0, -sinks, 0);
+            final boolean first = this.bot.tick(put, t++).jump;
+            assertTrue("sinks " + sinks, first != this.bot.tick(put, t++).jump);
+        }
     }
 
     /**
@@ -164,6 +167,40 @@ public class SwarmBotTest {
                 assertTrue(wide + " wide, falls at " + fall / 10. + ": " + sky.health + " left", sky.health > 10);
             }
         }
+    }
+
+    /**
+     * It went back down the same hole after every firework, until none was left
+     */
+    @Test
+    public void looksForAnotherPlaceAfterAFall() {
+        int most = 0;
+        int dead = 0;
+        for (int seed = 0; seed < 60; seed++) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 170, 0.5));
+            final int s = seed;
+            // pillars, six blocks wide
+            sky.ground = (x, z) -> {
+                final int h = (Math.floorDiv(x, 6) * 73428767 ^ Math.floorDiv(z, 6) * 912931 ^ s * 19349663) * 0x9E3779B1;
+                return 40 + (h >>> 16) % 60;
+            };
+            sky.fireworks = 640;
+            sky.gliding = true;
+            sky.motion = new Vec3(1.5, 0, 0);
+            bot.connected();
+            bot.hear(order(1, 10_000, fly(0, 150, 0, 0)), 0);
+            bot.hear(order(2, 10_000, "{\"do\":\"land\"}"), 0);
+            int t = 0;
+            for (; t < 6000 && bot.busy(); t++) {
+                sky.move(bot.tick(sky, t));
+            }
+            assertFalse("still up after " + t + " ticks, " + seed, bot.busy());
+            most = Math.max(most, sky.used);
+            dead += sky.health <= 0 ? 1 : 0;
+        }
+        assertTrue("used " + most, most < 30);
+        assertEquals(0, dead);
     }
 
     @Test

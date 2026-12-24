@@ -183,8 +183,8 @@ public final class SwarmBot {
     private static final double FALL_WET = 2;
     // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
     private static final double CATCH_TICKS = 14;
-    // the game pulls on somebody who stands, too. that's as fast as it gets, and somebody who falls is faster on the next tick
-    private static final double STANDING_MOTION = -0.1;
+    // the game pulls on somebody who stands, too, and always this much
+    private static final double STANDING_MOTION = -0.0784;
 
     private final String name;
     private int sightDelay;
@@ -395,8 +395,8 @@ public final class SwarmBot {
             // the game starts a glide when jump is pressed in the air, not while it's held. one that is put into the air while it
             // jumps, by a teleport for instance, would hold on to it and fall all the way down. so let go after every tick.
             // one that was just put on the ground doesn't count as standing there yet. a glide would end at once, and so on for
-            // ever when the server is quick to answer. so be sure that it falls
-            move.jump = !this.jumped && (body.onGround() || body.motion().y < STANDING_MOTION);
+            // ever when the server is quick to answer
+            move.jump = !this.jumped && (body.onGround() || body.motion().y < 0 && Math.abs(body.motion().y - STANDING_MOTION) > 1e-3);
             return;
         }
         final SwarmSight sight = this.order.kind == SwarmOrder.Kind.MEET ? this.sights.get(this.order.other) : null;
@@ -541,6 +541,9 @@ public final class SwarmBot {
         move.look = SwarmAir.avoid(body.position(), motion, up, true, body);
         move.firework = true;
         this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
+        // not into the same hole again
+        this.landingPlace = null;
+        this.landingSearch = null;
     }
 
     /**
