@@ -226,6 +226,11 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         return Baritone.settings().farmUsingSelection.value ? baritone.getSelectionManager().getLastSelection() : null;
     }
 
+    private static boolean isSelected(ISelection selection, ChunkPos chunk) {
+        return selection == null || selection.max().x >= chunk.getMinBlockX() && selection.min().x <= chunk.getMaxBlockX()
+                && selection.max().z >= chunk.getMinBlockZ() && selection.min().z <= chunk.getMaxBlockZ();
+    }
+
     private static boolean isSelected(ISelection selection, BlockPos pos) {
         return selection == null || selection.aabb().contains(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
@@ -254,7 +259,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         boolean foundImmatureCrop = false;
         for (ChunkPos chunk : FasterWorldScanner.getChunkRange(feet.x >> 4, feet.z >> 4, 10)) {
             BlockPos closest = new BlockPos(Mth.clamp(center.getX(), chunk.getMinBlockX(), chunk.getMaxBlockX()), center.getY(), Mth.clamp(center.getZ(), chunk.getMinBlockZ(), chunk.getMaxBlockZ()));
-            if (!inRange(closest)) {
+            if (!inRange(closest) || !isSelected(selection, chunk)) {
                 continue; // then nothing in this chunk is
             }
             for (BlockPos pos : scanner.scanChunk(ctx, filter, chunk, Integer.MAX_VALUE, 10)) {

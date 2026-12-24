@@ -93,7 +93,7 @@ public class ToolSetTest {
             Tool tool = stack.get(DataComponents.TOOL);
             if (tool != null) {
                 // what it is fast at comes from the tags of a world. so all of them are as fast, but wear out like they do
-                stack.set(DataComponents.TOOL, new Tool(List.of(), 1, tool.damagePerBlock()));
+                stack.set(DataComponents.TOOL, new Tool(List.of(), 1, tool.damagePerBlock(), tool.canDestroyBlocksInCreative()));
             }
             player.getInventory().setItem(i, stack);
         }
