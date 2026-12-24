@@ -154,3 +154,13 @@ javadoc {
     source = sourceSets.api.allJava
     classpath += sourceSets.api.compileClasspath
 }
+
+// only on this branch, which isn't to be merged: say which test runs and why it fails, and don't wait for one that hangs
+test {
+    ignoreFailures = true
+    timeout = java.time.Duration.ofMinutes(8)
+    testLogging {
+        events "started", "failed", "passed"
+        exceptionFormat "full"
+    }
+}

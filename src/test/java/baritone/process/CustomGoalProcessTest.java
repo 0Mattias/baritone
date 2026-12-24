@@ -202,4 +202,30 @@ public class CustomGoalProcessTest {
             }
         }
     }
+
+    /**
+     * Searches of two seconds and a goal every 39 ticks: the path that a search finds has to be walked for a while
+     */
+    @Test
+    public void goalsThatComeFasterThanSearchesLetItWalk() {
+        process.setGoalAndPath(new GoalXZ(100, 0));
+        tick();
+        for (int sent = 1; sent < 10; sent++) {
+            Goal last = new GoalXZ(99 + sent, 0);
+            searching(last);
+            onPathTo(null);
+            for (int i = 0; i < 15; i++) {
+                tick();
+            }
+            process.setGoalAndPath(new GoalXZ(100 + sent, 0));
+            for (int i = 0; i < 25; i++) {
+                tick();
+            }
+            searching(null);
+            onPathTo(last);
+            for (int i = 0; i < 14; i++) {
+                assertNotEquals("tick " + i + " after search " + sent, REVALIDATE, tick());
+            }
+        }
+    }
 }
