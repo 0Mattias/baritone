@@ -888,9 +888,28 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private Optional<Goal> standsToPlace(BetterBlockPos pos, BlockState desired) {
+        List<Goal> stands = standsToPlace(pos, desired, true);
+        if (stands.isEmpty()) {
+            stands = standsToPlace(pos, desired, false); // it has to put something under its feet first
+        }
+        return stands.isEmpty() ? Optional.empty() : Optional.of(new GoalComposite(stands.toArray(new Goal[0])));
+    }
+
+    private List<Goal> standsToPlace(BetterBlockPos pos, BlockState desired, boolean onGround) {
         List<Goal> stands = new ArrayList<>();
         double eyes = ctx.player().getEyeHeight(Pose.CROUCHING);
         double reach = ctx.playerController().getBlockReachDistance() - 0.2;
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        List<BlockPos> free = new ArrayList<>();
+        for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
+            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y) {
+                continue; // it would be in the way itself
+            }
+            if (MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY(), stand.getZ()) && MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY() + 1, stand.getZ())
+                    && MovementHelper.canWalkOn(bsi, stand.getX(), stand.getY() - 1, stand.getZ()) == onGround) {
+                free.add(stand.immutable());
+            }
+        }
         for (Direction against : Direction.values()) {
             BlockPos on = pos.relative(against);
             VoxelShape shape = ctx.world().getBlockState(on).getShape(ctx.world(), on);
@@ -900,9 +919,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             AABB aabb = shape.bounds();
             for (Vec3 side : aabbSideMultipliers(against)) {
                 Vec3 click = new Vec3(on.getX() + aabb.minX * side.x + aabb.maxX * (1 - side.x), on.getY() + aabb.minY * side.y + aabb.maxY * (1 - side.y), on.getZ() + aabb.minZ * side.z + aabb.maxZ * (1 - side.z));
-                for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
-                    if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || stands.contains(new GoalStand(stand, pos.y))) {
-                        continue; // it would be in the way itself
+                for (BlockPos stand : free) {
+                    Goal goal = new GoalStand(stand, pos.y);
+                    if (stands.contains(goal)) {
+                        continue;
                     }
                     Vec3 from = new Vec3(stand.getX() + 0.5, stand.getY() + eyes, stand.getZ() + 0.5);
                     Vec3 way = click.subtract(from);
@@ -912,15 +932,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockHitResult hit = ctx.world().clip(new ClipContext(from, click.add(way.scale(0.02)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, ctx.player()));
                     if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(on) && hit.getDirection() == against.getOpposite()
                             && hasAnyItemThatWouldPlace(desired, hit, RotationUtils.calcRotationFromVec3d(from, click, ctx.playerRotations()), 36).isPresent()) {
-                        stands.add(new GoalStand(stand, pos.y));
+                        stands.add(goal);
                         if (stands.size() >= TURNED_STANDS) {
-                            return Optional.of(new GoalComposite(stands.toArray(new Goal[0])));
+                            return stands;
                         }
                     }
                 }
             }
         }
-        return stands.isEmpty() ? Optional.empty() : Optional.of(new GoalComposite(stands.toArray(new Goal[0])));
+        return stands;
     }
 
     private boolean recalc(BuilderCalculationContext bcc) {

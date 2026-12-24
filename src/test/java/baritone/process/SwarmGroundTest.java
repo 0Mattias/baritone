@@ -772,7 +772,7 @@ public class SwarmGroundTest {
         this.yard.put(5, 64, 4, Blocks.LILY_PAD);
         this.yard.put(3, 64, 4, Blocks.STONE);
         assertNull(this.ground.ask(3, json("{\"at\":\"water\",\"area\":[[0,63,0],[15,63,15]]}")));
-        assertEquals(json("{\"id\":3,\"what\":{\"of\":\"water\",\"water\":[[4,63,4],[6,63,4]],\"stands\":[[4,64,3],[4,64,5],[6,64,3],[6,64,5],[7,64,4]]}}"), this.ground.answer());
+        assertEquals(json("{\"id\":3,\"what\":{\"of\":\"water\",\"water\":[[4,63,4],[6,63,4]],\"stands\":[[4,64,3],[4,64,5],[6,64,3],[7,64,4],[6,64,5]]}}"), this.ground.answer());
         assertNull(this.ground.ask(4, json("{\"at\":\"water\",\"area\":[[0,63,0],[20,63,15]]}")));
         assertNull(this.ground.answer());
         assertNotNull(this.ground.ask(5, json("{\"at\":\"water\",\"area\":[[0,0,0],[99,63,99]]}")));

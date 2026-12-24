@@ -57,6 +57,7 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
@@ -105,8 +106,11 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public ItemStack getItemBySlot(EquipmentSlot slot) {
-            return ItemStack.EMPTY;
+            return slot == EquipmentSlot.MAINHAND && getInventory() != null ? getInventory().getSelected() : ItemStack.EMPTY;
         }
+
+        @Override
+        public void updateTutorialInventoryAction(ItemStack carried, ItemStack clicked, ClickAction action) {}
 
         @Override
         public float getHealth() {
