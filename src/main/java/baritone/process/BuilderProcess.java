@@ -194,7 +194,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (minim.isPresent() && maxim.isPresent()) {
                     int startAtHeight = Baritone.settings().layerOrder.value ? y + schematic.heightY() - maxim.getAsInt() : minim.getAsInt() - y;
                     this.stopAtHeight = (Baritone.settings().layerOrder.value ? y + schematic.heightY() - minim.getAsInt() : maxim.getAsInt() - y) + 1;
-                    this.layer = Math.max(this.layer, startAtHeight / Baritone.settings().layerHeight.value);  // startAtLayer or startAtHeight, whichever is highest
+                    this.layer = Math.max(this.layer, startAtHeight / layerHeight());  // startAtLayer or startAtHeight, whichever is highest
                     logDebug(String.format("Schematic starts at y=%s with height %s", y, schematic.heightY()));
                     logDebug(String.format("Selection starts at y=%s and ends at y=%s", minim.getAsInt(), maxim.getAsInt()));
                     logDebug(String.format("Considering relevant height %s - %s", startAtHeight, this.stopAtHeight));
@@ -210,6 +210,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.leftHoles = false;
         this.observedCompleted = new LongOpenHashSet();
         this.incorrectPositions = null;
+    }
+
+    private static int layerHeight() {
+        return Math.max(1, Baritone.settings().layerHeight.value); // layers of nothing would never get anywhere
     }
 
     public void resume() {
@@ -565,9 +569,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             // layer = realSchematic.heightY() should be everything
             if (Baritone.settings().layerOrder.value) { // top to bottom
                 maxYInclusive = realSchematic.heightY() - 1;
-                minYInclusive = realSchematic.heightY() - layer * Baritone.settings().layerHeight.value;
+                minYInclusive = realSchematic.heightY() - layer * layerHeight();
             } else {
-                maxYInclusive = layer * Baritone.settings().layerHeight.value - 1;
+                maxYInclusive = layer * layerHeight() - 1;
                 minYInclusive = 0;
             }
             schematic = new ISchematic() {
@@ -612,7 +616,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         BuilderCalculationContext bcc = new BuilderCalculationContext();
         if (!recalc(bcc)) {
-            if (Baritone.settings().buildInLayers.value && layer * Baritone.settings().layerHeight.value < stopAtHeight) {
+            if (Baritone.settings().buildInLayers.value && layer * layerHeight() < stopAtHeight) {
                 logDirect("Starting layer " + layer);
                 layer++;
                 onlyNewLayer = true;
@@ -717,7 +721,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 goal = assemble(bcc, approxPlaceable, true);
             }
             if (goal == null) {
-                if (Baritone.settings().skipFailedLayers.value && Baritone.settings().buildInLayers.value && layer * Baritone.settings().layerHeight.value < realSchematic.heightY()) {
+                if (Baritone.settings().skipFailedLayers.value && Baritone.settings().buildInLayers.value && layer * layerHeight() < realSchematic.heightY()) {
                     logDirect("Skipping layer that I cannot construct! Layer #" + layer);
                     layer++;
                     onlyNewLayer = incorrectPositions.isEmpty(); // or there's something on the list that we'd lose
@@ -810,7 +814,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         int fromY = 0;
         int toY = schematic.heightY();
         if (onlyNewLayer) {
-            int height = Baritone.settings().layerHeight.value;
+            int height = layerHeight();
             int start = Baritone.settings().layerOrder.value ? toY - layer * height : (layer - 1) * height;
             fromY = Math.max(start, 0);
             toY = Math.min(start + height, toY);

@@ -284,6 +284,12 @@ public class LayeredBuildTest {
     }
 
     @Test
+    public void aLayerHeightOfNothingIsOne() {
+        set(settings.layerHeight, 0);
+        startsWithTheLowestLayer();
+    }
+
+    @Test
     public void startsWithTheHighestLayer() {
         set(settings.layerOrder, true);
         tower(0);
