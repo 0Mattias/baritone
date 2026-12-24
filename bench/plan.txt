@@ -1,0 +1,2 @@
+builds=["land@fa88a8d667584bc6f5896900d93b1ce6dcdaaf42"]
+runs=["1:land:land:standalone:no:12"]
