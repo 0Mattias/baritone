@@ -385,6 +385,11 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
+        public Iterable<Entity> entitiesForRendering() {
+            return all;
+        }
+
+        @Override
         public long getDayTime() {
             return 30_000;
         }
