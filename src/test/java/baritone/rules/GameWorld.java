@@ -7,6 +7,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
@@ -189,7 +191,7 @@ public final class GameWorld {
 
         /** As when the connection closes. */
         void leave() {
-            this.net.onDisconnect(new net.minecraft.network.DisconnectionDetails(net.minecraft.network.chat.Component.literal("Quitting")));
+            this.net.onDisconnect(new DisconnectionDetails(Component.literal("Quitting")));
             clients.remove(this);
         }
 
