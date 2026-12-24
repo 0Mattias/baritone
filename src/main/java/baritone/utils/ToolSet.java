@@ -157,6 +157,10 @@ public class ToolSet {
                 continue;
             }
 
+            if (itemStack.has(DataComponents.PIERCING_WEAPON)) {
+                continue; // a spear breaks nothing
+            }
+
             if (Baritone.settings().itemSaver.value && (itemStack.getDamageValue() + Baritone.settings().itemSaverThreshold.value) >= itemStack.getMaxDamage() && itemStack.getMaxDamage() > 1) {
                 continue;
             }
