@@ -1262,6 +1262,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 && first.getValue(FenceGateBlock.FACING) == second.getValue(FenceGateBlock.FACING).getOpposite();
     }
 
+    // a dry block that was wanted where there is water. it could only get dry without the water, and that comes back when it's broken
+    private static boolean gotWet(BlockState current, BlockState desired) {
+        return current.hasProperty(BlockStateProperties.WATERLOGGED) && current.getValue(BlockStateProperties.WATERLOGGED)
+                && !desired.getValue(BlockStateProperties.WATERLOGGED);
+    }
+
     private static boolean sameBlockstate(BlockState first, BlockState second) {
         if (first.getBlock() != second.getBlock()) {
             return false;
@@ -1270,7 +1276,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<String> ignoredProps = Baritone.settings().buildIgnoreProperties.value;
         boolean ignoreConnections = connectsByItself(first);
         boolean ignoreOpen = opensForUs(first);
-        if (!ignoreDirection && !ignoreConnections && !ignoreOpen && ignoredProps.isEmpty()) {
+        boolean ignoreWater = gotWet(first, second);
+        if (!ignoreDirection && !ignoreConnections && !ignoreOpen && !ignoreWater && ignoredProps.isEmpty()) {
             return first.equals(second); // early return if no properties are being ignored
         }
         Map<Property<?>, Comparable<?>> map1 = first.getValues();
@@ -1280,6 +1287,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     && !(ignoreDirection && ORIENTATION_PROPS.contains(prop))
                     && !(ignoreConnections && CONNECTION_PROPS.contains(prop))
                     && !(ignoreOpen && prop == BlockStateProperties.OPEN)
+                    && !(ignoreWater && prop == BlockStateProperties.WATERLOGGED)
                     && !(prop == FenceGateBlock.FACING && isTurnedAround(first, second))
                     && !ignoredProps.contains(prop.getName())) {
                 return false;
