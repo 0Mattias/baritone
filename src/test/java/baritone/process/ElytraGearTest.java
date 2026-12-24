@@ -21,11 +21,17 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
+import baritone.api.event.events.TickEvent;
+import baritone.api.event.events.type.EventState;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.NetherPathfinderContext;
+import baritone.utils.PathingControlManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -54,6 +60,7 @@ import java.util.stream.Stream;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -314,5 +321,95 @@ public class ElytraGearTest {
         assertTrue(disconnectsOnceDown(true));
         // arriving has disconnected already, in the air above the landing spot. so the player turned it on just now
         assertFalse(disconnectsOnceDown(false));
+    }
+
+    /**
+     * Any other thing that the player can ask for
+     */
+    private static final class OtherProcess implements IBaritoneProcess {
+
+        private boolean active;
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return false;
+        }
+
+        @Override
+        public void onLostControl() {
+            active = false;
+        }
+
+        @Override
+        public String displayName0() {
+            return "Test";
+        }
+    }
+
+    private void tick(PathingControlManager manager) {
+        manager.preTick();
+        process.onPostTick(new TickEvent(EventState.POST, TickEvent.Type.IN, 0));
+    }
+
+    @Test
+    public void onTheGroundOtherCommandsGoFirst() throws Exception {
+        PathingControlManager manager = new PathingControlManager(baritone);
+        TestBaritone.set(Baritone.class, baritone, "pathingControlManager", manager);
+        TestBaritone.set(Baritone.class, baritone, "elytraProcess", process);
+        OtherProcess other = new OtherProcess();
+        manager.registerProcess(process);
+        manager.registerProcess(other);
+
+        // #elytra while the other one is running
+        other.active = true;
+        startFlight();
+        player.onGround = true;
+        tick(manager);
+        assertFalse("elytra goes over what was running before", other.active);
+        for (int i = 0; i < 5; i++) {
+            tick(manager);
+            assertTrue("still there for when the player jumps", process.isActive());
+        }
+
+        // in the air it isn't given up for anything
+        player.onGround = false;
+        other.active = true;
+        tick(manager);
+        assertFalse(other.active);
+        assertTrue(process.isActive());
+
+        // back on the ground, a crash or a respawn
+        player.onGround = true;
+        for (int i = 0; i < 5; i++) {
+            tick(manager);
+        }
+        other.active = true;
+        tick(manager);
+        assertTrue("does nothing, without a word", other.active);
+        assertSame(other, manager.mostRecentInControl().orElse(null));
+        assertFalse("would fly off at the first drop", process.isActive());
+    }
+
+    @Test
+    public void onTheGroundWalkingGoesFirst() throws Exception {
+        TestBaritone.set(Baritone.class, baritone, "elytraProcess", process);
+        startFlight();
+        player.gliding = true;
+        new CustomGoalProcess(baritone).path();
+        assertTrue("#goto in flight is for the flight", process.isActive());
+        player.gliding = false;
+        player.onGround = true;
+        new CustomGoalProcess(baritone).path();
+        assertFalse(process.isActive());
     }
 }

@@ -123,6 +123,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // flew into a wall with nowhere to go, see orbitTooTight()
     private boolean hitWallWithNowhereToGo;
 
+    // on the ground, waiting for the player to jump off. whatever else is asked for from then on goes first
+    private boolean waitingOnGround;
+
     // how long the player has been in the water, up to AFLOAT_TICKS, when that was said in chat
     private int ticksInWater;
 
@@ -144,6 +147,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingCandidate = null;
         this.landingCandidatePath = null;
         this.landingShort = false;
+        this.waitingOnGround = false;
         this.reachedGoal = false;
         this.goal = null;
         destroyBehaviorAsync();
@@ -180,6 +184,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        final boolean waitedOnGround = this.waitingOnGround;
+        this.waitingOnGround = false;
         try {
             final long seedSetting = Baritone.settings().elytraNetherSeed.value;
             if (seedSetting != this.behavior.npfContext.getSeed()) {
@@ -388,6 +394,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
             if (ctx.player().getDeltaMovement().y < -0.377) {
                 baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+            }
+            this.waitingOnGround = ctx.player().onGround();
+            if (waitedOnGround && this.waitingOnGround) {
+                // anything still active was started after this, see onPostTick
+                return new PathingCommand(null, PathingCommandType.DEFER);
             }
         }
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
@@ -766,7 +777,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public boolean isSafeToCancel() {
-        return !this.isActive() || !(this.state == State.FLYING || this.state == State.START_FLYING);
+        return !this.isActive() || this.waitingOnGround || !(this.state == State.FLYING || this.state == State.START_FLYING);
     }
 
     public enum State {
@@ -818,6 +829,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     public void onPostTick(TickEvent event) {
         IBaritoneProcess procThisTick = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
         if (this.behavior != null && procThisTick == this) this.behavior.onPostTick(event);
+        if (this.waitingOnGround && procThisTick != null && procThisTick != this && !procThisTick.isTemporary()) {
+            this.onLostControl(); // the player wants something else now
+        }
     }
 
     /**
