@@ -6,13 +6,15 @@
 //! What to do is a [`Job`]. The planner keeps the crew list, hands bots to jobs, notices the ones that fall silent and
 //! numbers the orders. A new kind of work, such as farming, is a new `Job` and changes nothing here.
 
+pub mod ambush;
+pub mod cage;
 pub mod clock;
 pub mod crew;
 pub mod intercept;
 
 pub use crew::{Bot, Track};
 use std::collections::{BTreeMap, VecDeque};
-use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3, feed::Feed};
+use swarm_link::{Act, Down, Gone, Order, State, Up, VERSION, Vec3, feed::Feed};
 
 #[derive(Clone, Debug)]
 pub struct Rules {
@@ -42,7 +44,7 @@ impl Rules {
 pub const UNKNOWN_ORDER: &str = "don't know how";
 
 /// What a job sees when it plans.
-pub struct View<'a> { pub now: i64, pub crew: Vec<&'a Bot>, pub others: &'a BTreeMap<String, Track> }
+pub struct View<'a> { pub now: i64, pub crew: Vec<&'a Bot>, pub others: &'a BTreeMap<String, Track>, /** Whom this is about, where a job asks somebody else. */ pub target: Option<&'a str> }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Stage {
@@ -69,6 +71,11 @@ pub trait Job: Send {
     fn plan(&mut self, view: &View) -> Plan;
     /// A hit by one of the crew.
     fn touched(&mut self, _bot: &str, _other: &str, _now: i64) {}
+    /// Somebody isn't there any more, or is on the server again. Every job hears of it.
+    fn gone(&mut self, _gone: &Gone, _now: i64) {}
+    fn back(&mut self, _other: &str, _now: i64) {}
+    /// Whether it can do without a bot of its crew from here on. Another job may take that one, and else it lands.
+    fn frees(&self, _bot: &str) -> bool { false }
 }
 
 pub type JobId = u32;
@@ -101,7 +108,7 @@ impl Note {
 
 /// An order in words, for whoever is watching.
 fn words(act: &Act) -> String {
-    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Land => "landing".into(), Act::Unknown => "unknown order".into() }
+    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Land => "landing".into(), Act::Go { .. } => "walking".into(), Act::Build { .. } => "building".into(), Act::Unknown => "unknown order".into() }
 }
 
 struct Running { id: JobId, job: Box<dyn Job>, stage: Stage, net: Vec<Vec3> }
@@ -112,6 +119,8 @@ pub struct Planner {
     /// Bots that fell silent. They are taken back when they speak again.
     quiet: BTreeMap<String, Bot>,
     pub others: BTreeMap<String, Track>,
+    /// The last that was seen of everybody who left the server, died or went out of sight.
+    pub gone: BTreeMap<String, Gone>,
     jobs: Vec<Running>,
     next: JobId,
     n: u64,
@@ -123,7 +132,7 @@ pub struct Planner {
 
 impl Planner {
     pub fn new(rules: Rules) -> Self {
-        Planner { rules, bots: BTreeMap::new(), quiet: BTreeMap::new(), others: BTreeMap::new(), jobs: vec![], next: 1, n: 0, planned: None, soon: false, notes: vec![], replies: VecDeque::new() }
+        Planner { rules, bots: BTreeMap::new(), quiet: BTreeMap::new(), others: BTreeMap::new(), gone: BTreeMap::new(), jobs: vec![], next: 1, n: 0, planned: None, soon: false, notes: vec![], replies: VecDeque::new() }
     }
 
     /// Jobs that were added first get their bots first.
@@ -191,6 +200,18 @@ impl Planner {
                 self.soon = true;
             }
             Up::Bye { bot, why, .. } => { self.quiet.remove(&bot); self.lose(&bot, if why.is_empty() { "left" } else { &why }) }
+            Up::Gone(g) => {
+                if !self.bots.contains_key(&g.bot) || self.bots.contains_key(&g.other) { return Ok(()); }
+                // Several bots say so, each with the place that it saw last. The newest is right.
+                if g.how == "far" && self.others.get(&g.other).is_some_and(|o| o.age(now) < 20) { return Ok(()); } // another one still sees it
+                if self.gone.get(&g.other).is_none_or(|o| g.at - o.at > 40 || g.t > o.t || g.how != o.how && !["left", "died"].contains(&o.how.as_str())) {
+                    for r in &mut self.jobs { r.job.gone(&g, now); }
+                    self.gone.insert(g.other.clone(), g);
+                    self.soon = true;
+                }
+            }
+            Up::Back { other, .. } => if self.gone.remove(&other).is_some() { for r in &mut self.jobs { r.job.back(&other, now); } self.soon = true; },
+            Up::Work { bot, job, how, bag, .. } => if let Some(b) = self.bots.get_mut(&bot) { (b.bag, b.work) = (bag, Some((job, how))); },
             Up::Where { .. } | Up::Route { .. } | Up::Unknown => {}
         }
         Ok(())
@@ -202,6 +223,7 @@ impl Planner {
         self.bots.append(&mut self.quiet);
         for b in self.bots.values_mut() { *b = Bot { n: b.n, ..Bot::new(b.id.clone(), b.name.clone(), std::mem::take(&mut b.can), now) }; }
         self.others.clear();
+        self.gone.clear();
         self.jobs.clear();
         (self.planned, self.soon) = (None, false);
     }
@@ -245,6 +267,7 @@ impl Planner {
                 }
             }
             if over { continue; }
+            for b in self.bots.values_mut().filter(|b| b.job == Some(r.id) && r.job.frees(&b.id)) { b.job = None; acts.insert(b.id.clone(), (r.id.to_string(), Act::Land)); }
             let (_, most) = r.job.size();
             let have = self.bots.values().filter(|b| b.job == Some(r.id)).count();
             let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && !b.spent && b.state.is_some() && b.tired(&self.rules).is_none()).filter_map(|b| Some((r.job.fits(b, &self.others, now)?, b.id.clone()))).collect();
@@ -253,7 +276,7 @@ impl Planner {
 
             let crew: Vec<&Bot> = self.bots.values().filter(|b| b.job == Some(r.id)).collect();
             let names: Vec<String> = crew.iter().map(|b| b.id.clone()).collect();
-            let mut p = r.job.plan(&View { now, crew, others: &self.others });
+            let mut p = r.job.plan(&View { now, crew, others: &self.others, target: None });
             if p.stage != r.stage { self.notes.push(Note::Stage { job: r.id, stage: p.stage.clone() }); }
             if p.net != r.net { self.notes.push(Note::Net { job: r.id, at: p.net.clone() }); }
             r.net = p.net;
@@ -268,6 +291,7 @@ impl Planner {
             b.n = self.n;
             if b.doing != act.name() { b.doing = act.name(); self.notes.push(Note::Work { bot: id.clone(), text: words(&act) }); }
             if let Act::Meet { other, at, .. } = &act { if b.target.as_ref() != Some(other) { b.target = Some(other.clone()); self.notes.push(Note::Target { bot: id.clone(), other: other.clone(), at: *at }); } }
+            let job = act.piece().map_or(job.clone(), |p| format!("{job}-{p}"));
             out.push(Down::Order(Order { bot: id, n: self.n, t: now, until: now + self.rules.good_for, job, act }));
         }
     }

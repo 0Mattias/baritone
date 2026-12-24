@@ -58,6 +58,8 @@ impl Clocks {
             // What a player saw comes before its state, so it can be the first to say that its clock was put right again.
             Up::Saw(s) => if self.back(&s.bot) > 0 { s.t = (s.t + self.back(&s.bot)).min(now + 1); },
             Up::Touch { bot, t, .. } | Up::Cannot { bot, t, .. } | Up::Bye { bot, t, .. } => *t += self.back(bot),
+            Up::Back { bot, t, .. } | Up::Work { bot, t, .. } => *t += self.back(bot),
+            Up::Gone(g) => { let back = self.back(&g.bot); g.t += back; g.at += back; }
             _ => {}
         }
     }

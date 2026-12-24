@@ -23,9 +23,12 @@ import com.google.gson.JsonParser;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * One bot of a swarm: takes the planner's lines, says what to do on this tick, and has lines to send back. It sees the game
@@ -118,6 +121,27 @@ public final class SwarmBot {
          * The points of the route that are still ahead, from the nearest on
          */
         List<Vec3> routeAhead();
+
+        /**
+         * The names on the server's list of players, or {@code null} when there is no way to know
+         */
+        default Set<String> listed() {
+            return null;
+        }
+
+        /**
+         * Players in sight that have died
+         */
+        default Set<String> dying() {
+            return Collections.emptySet();
+        }
+
+        /**
+         * For how many ticks the server has said nothing at all
+         */
+        default int silence() {
+            return 0;
+        }
     }
 
     public enum Route {
@@ -262,6 +286,7 @@ public final class SwarmBot {
     private final boolean soar;
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
+    private final SwarmGone gone = new SwarmGone();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
     private long newest;
@@ -502,6 +527,7 @@ public final class SwarmBot {
             this.nextFirework = Long.MIN_VALUE;
             this.nextHit = Long.MIN_VALUE;
             this.sights.clear();
+            this.gone.forget();
             this.trip = null;
             this.tripFailed = Long.MIN_VALUE;
             this.routeLandingSince = Long.MIN_VALUE;
@@ -522,6 +548,7 @@ public final class SwarmBot {
         final long time = now + this.setBack;
         this.where(body, now);
         this.look(body, time);
+        this.missing(body, time);
         this.fall(body);
         if (Math.floorMod(now, REPORT_TICKS) == 0) {
             this.report(body, now);
@@ -575,6 +602,7 @@ public final class SwarmBot {
         if (!place.isSame(this.place)) {
             if (this.place != null) {
                 this.sights.clear();
+                this.gone.forget();
                 this.trip = null;
                 this.landingHeading = null; // what it has found to land on is in the other place
                 this.placeSaid = false;
@@ -925,6 +953,38 @@ public final class SwarmBot {
                 this.out.add(saw.toString());
             }
         }
+    }
+
+    /**
+     * What became of those who aren't in sight any more
+     */
+    private void missing(final Body body, final long now) {
+        this.gone.tick(body, this.name, this.sights, now, new SwarmGone.Out() {
+            @Override
+            public void gone(final String name, final SwarmGone.How how, final SwarmFix last, final boolean gliding) {
+                final JsonObject line = SwarmBot.this.line("gone");
+                line.addProperty("t", last.time - SwarmBot.this.setBack);
+                line.addProperty("at", now - SwarmBot.this.setBack);
+                line.addProperty("other", name);
+                line.addProperty("how", how.name().toLowerCase(Locale.ROOT));
+                line.add("p", vec(last.at));
+                line.add("v", vec(last.vel));
+                line.addProperty("gliding", gliding);
+                final double ground = body.dryGround(last.at);
+                if (!Double.isNaN(ground)) {
+                    line.addProperty("ground", ground);
+                }
+                SwarmBot.this.out.add(line.toString());
+            }
+
+            @Override
+            public void back(final String name) {
+                final JsonObject line = SwarmBot.this.line("back");
+                line.addProperty("t", now - SwarmBot.this.setBack);
+                line.addProperty("other", name);
+                SwarmBot.this.out.add(line.toString());
+            }
+        });
     }
 
     private void report(final Body body, final long now) {

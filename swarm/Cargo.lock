@@ -94,6 +94,8 @@ dependencies = [
 name = "swarm-planner"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "swarm-link",
  "swarm-pilot",
 ]
@@ -113,6 +115,15 @@ name = "swarm-train"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "swarm-link",
+ "swarm-pilot",
+ "swarm-planner",
+]
+
+[[package]]
+name = "swarm-trap"
+version = "0.1.0"
+dependencies = [
  "swarm-link",
  "swarm-pilot",
  "swarm-planner",

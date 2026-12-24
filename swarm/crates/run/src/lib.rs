@@ -167,7 +167,7 @@ impl Show {
             Up::Hello { bot, .. } | Up::Touch { bot, .. } | Up::Cannot { bot, .. } | Up::Bye { bot, .. } => bot.clone(),
             Up::State(s) => s.bot.clone(),
             Up::Saw(s) => s.bot.clone(),
-            Up::Where { .. } | Up::Route { .. } | Up::Unknown => return Ok(()),
+            Up::Where { .. } | Up::Route { .. } | Up::Gone(_) | Up::Back { .. } | Up::Work { .. } | Up::Unknown => return Ok(()),
         };
         // The planner's clock follows whoever is furthest. A tick is planned once, see `step`.
         let ahead = if let Up::State(s) = &msg { s.t.max(now) } else { now };

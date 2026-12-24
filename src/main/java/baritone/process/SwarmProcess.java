@@ -37,6 +37,7 @@ import baritone.process.swarm.SwarmPlace;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.InputOverrideHandler;
 import baritone.utils.accessor.IFireworkRocketEntity;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -66,7 +67,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Lets a swarm planner fly this player, see {@link baritone.api.Settings#swarmPlanner}. Does nothing at all while that is
@@ -98,6 +101,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private SwarmBot.Hands hands = SwarmBot.Hands.OWN;
     // the elytra process is flying, or about to, because the bot asked it to
     private boolean routeAsked;
+    // set on the network's thread by anything that comes
+    private volatile boolean heardServer;
+    private int silence;
 
     public SwarmProcess(final Baritone baritone) {
         super(baritone);
@@ -232,6 +238,8 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     private SwarmBot.Move step() {
         this.steppedThisTick = true;
+        this.silence = this.heardServer ? 0 : this.silence + 1;
+        this.heardServer = false;
         if (this.ground.wasPushedAside()) {
             this.ground.forget(); // whoever that was has the controls now
             this.leave("its player had something else to do"); // or the next order would take over again
@@ -356,6 +364,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     @Override
     public void onReceivePacket(final PacketEvent event) {
+        this.heardServer = true;
         if (event.getState() == EventState.PRE && event.getPacket() instanceof ClientboundSetEntityDataPacket && baritone.getSwarmFishProcess().isActive()) {
             // the server says when something bites, as one of the things that change about a line
             final ClientboundSetEntityDataPacket packet = (ClientboundSetEntityDataPacket) event.getPacket();
@@ -497,6 +506,31 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             others.add(new SwarmBot.Other(player.getGameProfile().getName(), at, player.isFallFlying(), box.distanceToSqr(ctx.player().getEyePosition()) < reach * reach));
         }
         return others;
+    }
+
+    @Override
+    public Set<String> listed() {
+        final Set<String> listed = new HashSet<>();
+        for (final PlayerInfo info : ctx.player().connection.getOnlinePlayers()) {
+            listed.add(info.getProfile().getName());
+        }
+        return listed;
+    }
+
+    @Override
+    public Set<String> dying() {
+        final Set<String> dying = new HashSet<>();
+        for (final Player player : ctx.world().players()) {
+            if (player != ctx.player() && player.isDeadOrDying()) {
+                dying.add(player.getGameProfile().getName());
+            }
+        }
+        return dying;
+    }
+
+    @Override
+    public int silence() {
+        return this.silence;
     }
 
     @Override

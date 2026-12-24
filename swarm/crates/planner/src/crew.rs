@@ -1,7 +1,7 @@
 //! What the planner knows about its own bots and about everybody else.
 use crate::{JobId, Rules};
-use std::collections::VecDeque;
-use swarm_link::{State, Vec3};
+use std::collections::{BTreeMap, VecDeque};
+use swarm_link::{How, State, Vec3};
 use swarm_pilot::{Fix, geo::*};
 
 #[derive(Clone, Debug)]
@@ -15,13 +15,16 @@ pub struct Bot {
     pub job: Option<JobId>,
     /// Can't fly for now: hurt, out of rockets or wings, or it said so. See [`crate::Planner::rest`]. A new `hello` clears it.
     pub spent: bool,
+    /// What it carries, and how its work on foot goes, with the name of that work. Empty for a bot that only flies.
+    pub bag: BTreeMap<String, u32>,
+    pub work: Option<(String, How)>,
     pub(crate) n: u64,
     pub(crate) doing: &'static str,
     pub(crate) target: Option<String>,
 }
 impl Bot {
     pub(crate) fn new(id: String, name: String, can: Vec<String>, now: i64) -> Self {
-        Bot { id, name, can, state: None, heard: now, job: None, spent: false, n: 0, doing: "", target: None }
+        Bot { id, name, can, state: None, heard: now, job: None, spent: false, bag: BTreeMap::new(), work: None, n: 0, doing: "", target: None }
     }
     pub(crate) fn update(&mut self, s: State, now: i64) {
         self.heard = now;

@@ -16,6 +16,8 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 | `touch` | its hit landed | `bot`, `t`, `other` |
 | `where` | after `hello`, and when it changes | `bot`, `t`, `server` the address its game has for the server, or empty when it doesn't know, `dim` for instance `minecraft:the_nether`, `roof` whether there is rock overhead everywhere |
 | `route` | about once a second while Baritone's pathfinder flies it, and once with nothing in it when that is over | `bot`, `t`, `at` up to 48 places of the way ahead. For showing, nobody steers by it |
+| `gone` | a player that was in sight isn't any more, once | `bot`, `t` when it was last seen, `at` when it was gone, `other`, `how`, `p` and `v` as last seen, `gliding`, `ground` how high dry ground is below that, left out when there is none. `how` is `left` the server, `died`, `far` for out of sight, or `jumped` for away from less than 48 blocks off and still on the server |
+| `back` | somebody who had `left` is on the server's list again. Its game may still be loading, and until then nobody can hurt it, for 3 seconds at most | `bot`, `t`, `other` |
 | `cannot` | it will not follow an order | `bot`, `t`, `n` the order, `why` |
 | `bye` | it stops | `bot`, `t`, `why` |
 | `work` | on foot, see below | `bot`, `t`, `n`, `job`, `how`, `need`, `extra`, `bag`, `room`, `rod` |
@@ -39,6 +41,10 @@ A server that can't keep up sets every game's clock back, again and again, and a
 back the planner goes on as if nothing had happened: it adds what is missing to what that bot says, and takes it off again from `t`, `until`
 and `from` in its orders. So every bot only ever sees its own clock, and an order's `t` can be lower than the last one's. When it was only a
 packet that came late, and the clock goes forward again, so does the planner. A bot has to keep its own time in the same way.
+
+A player who leaves while moving was up to one tick's movement further on than `p`, because others are told of places every other tick.
+Whoever leaves when far out of sight has an old `t`. When everybody goes from the list at once, or the server has said nothing for a second, a bot says
+nothing: then it was the server, or this bot was sent to another one.
 
 ## Planner to bot
 

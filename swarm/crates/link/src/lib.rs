@@ -5,6 +5,7 @@
 
 pub mod feed;
 
+use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub const VERSION: u32 = 1;
@@ -41,8 +42,43 @@ pub enum Up {
     },
     /// What is ahead on a journey, now and then, and nothing when it is over. To look at, not to steer by.
     Route { bot: String, #[serde(default)] t: i64, #[serde(default)] at: Vec<Vec3> },
+    /// A player that this bot had in sight isn't there any more.
+    Gone(Gone),
+    /// One that had left the server is on it again. Nobody can do anything to it before its own game has loaded.
+    Back { bot: String, t: i64, other: String },
+    /// How work on foot goes. Only what the planner here needs of it.
+    Work { bot: String, t: i64, #[serde(default)] job: String, #[serde(default)] how: How, #[serde(default)] bag: BTreeMap<String, u32> },
     #[serde(other)]
     Unknown,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct How {
+    /// `going`, `done` or `stuck`.
+    pub is: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+}
+
+/// The last that was seen of a player, and what became of it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Gone {
+    pub bot: String,
+    /// The tick on which it was at `p`, and the one on which it was gone.
+    pub t: i64,
+    pub at: i64,
+    pub other: String,
+    /// `left` the server, `died`, `far` for out of sight, or `jumped` for away from close by, still on the server.
+    pub how: String,
+    #[serde(serialize_with = "milli", deserialize_with = "finite")]
+    pub p: Vec3,
+    #[serde(serialize_with = "milli", deserialize_with = "finite")]
+    pub v: Vec3,
+    #[serde(default)]
+    pub gliding: bool,
+    /// How high dry ground is below it. Nothing over lava, water, the void or land that isn't loaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ground: Option<f64>,
 }
 
 /// The bot itself, every tick or every second tick.
@@ -152,13 +188,30 @@ pub enum Act {
     },
     /// Stop flying where it is safe.
     Land,
+    /// On foot: walk to within `near` blocks, up to `high` higher or lower.
+    Go {
+        to: [i32; 3],
+        near: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        high: Option<i32>,
+    },
+    /// On foot: make `area` as the plan in `file` has it, with the plan's lowest corner at `corner`.
+    Build { file: String, corner: [i32; 3], area: [[i32; 3]; 2], #[serde(default)] off: Vec<[[i32; 3]; 2]>, #[serde(default, skip_serializing_if = "Option::is_none")] sum: Option<String> },
     #[serde(other)]
     Unknown,
 }
 
 impl Act {
     pub fn name(&self) -> &'static str {
-        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Unknown => "unknown" }
+        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Go { .. } => "go", Act::Build { .. } => "build", Act::Unknown => "unknown" }
+    }
+    /// A name for this piece of work on foot. The same work keeps it, or the bot would begin again with every order.
+    pub fn piece(&self) -> Option<String> {
+        match self {
+            Act::Go { to: [x, y, z], .. } => Some(format!("go-{x}-{y}-{z}")),
+            Act::Build { file, corner: [x, y, z], .. } => Some(format!("build-{file}-{x}-{y}-{z}")),
+            _ => None,
+        }
     }
 }
 
@@ -185,7 +238,7 @@ mod tests {
     #[test]
     fn every_message_survives_the_trip() {
         let act = Act::Meet { other: "runner".into(), at: [1.5, 80., -3.25], vel: [1.683, 0., 0.], from: 40, alone: true };
-        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act }), Down::Order(Order { bot: "a".into(), n: 8, t: 42, until: 82, job: "run".into(), act: Act::Glide { way: [0., 0.6, -0.8] } }), Down::Order(Order { bot: "a".into(), n: 9, t: 43, until: 83, job: "2".into(), act: Act::Travel { to: [3000., 200., -5.5], land: true, dim: Some("minecraft:overworld".into()) } })];
+        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act }), Down::Order(Order { bot: "a".into(), n: 8, t: 42, until: 82, job: "run".into(), act: Act::Glide { way: [0., 0.6, -0.8] } }), Down::Order(Order { bot: "a".into(), n: 9, t: 43, until: 83, job: "2".into(), act: Act::Travel { to: [3000., 200., -5.5], land: true, dim: Some("minecraft:overworld".into()) } }), Down::Order(Order { bot: "a".into(), n: 10, t: 44, until: 84, job: "2".into(), act: Act::Build { file: "a.schem".into(), corner: [1, 2, 3], area: [[1, 2, 3], [4, 5, 6]], off: vec![], sum: Some("00ff00ff".into()) } }), Down::Order(Order { bot: "a".into(), n: 11, t: 45, until: 85, job: "2".into(), act: Act::Go { to: [1, 2, 3], near: 1, high: Some(0) } })];
         for d in downs { assert_eq!(Down::read(&d.line()).unwrap(), d); }
         let ups = [
             Up::Hello { v: VERSION, bot: "a".into(), name: "Dev".into(), can: vec!["fly".into()] },
@@ -196,6 +249,9 @@ mod tests {
             Up::Bye { bot: "a".into(), t: 6, why: "stopping".into() },
             Up::Where { bot: "a".into(), t: 3, server: "localhost".into(), dim: "minecraft:the_nether".into(), roof: true },
             Up::Route { bot: "a".into(), t: 3, at: vec![[1., 2., 3.], [4., 5., 6.]] },
+            Up::Gone(Gone { bot: "a".into(), t: 3, at: 5, other: "runner".into(), how: "left".into(), p: [9., 80., 0.], v: [1.5, 0., 0.], gliding: true, ground: Some(64.) }),
+            Up::Back { bot: "a".into(), t: 900, other: "runner".into() },
+            Up::Work { bot: "a".into(), t: 9, job: "1-go".into(), how: How { is: "stuck".into(), why: "noway".into() }, bag: [("obsidian".to_string(), 64)].into() },
         ];
         for u in ups { assert_eq!(Up::read(&u.line()).unwrap(), u); }
     }
