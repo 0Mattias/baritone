@@ -36,17 +36,22 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -354,6 +359,40 @@ public class RefusedTest {
         assertTrue(isProtected(baritone, POS));
         input.onWorldEvent(new WorldEvent(null, EventState.POST));
         assertFalse("in another world", isProtected(baritone, POS));
+    }
+
+    @Test
+    public void nothingIsPlacedIntoSomebodyElse() {
+        TestWorld real = new TestWorld();
+        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+        TestPlayer other = TestBaritone.allocate(TestPlayer.class);
+        for (TestPlayer body : Arrays.asList(player, other)) {
+            body.blocksBuilding = true;
+        }
+        List<Entity> bodies = new ArrayList<>(Collections.singletonList(player));
+        IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "player":
+                    return player;
+                case "world":
+                    return real.world();
+                case "entitiesStream":
+                    return bodies.stream();
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        InputOverrideHandler input = new InputOverrideHandler(TestBaritone.with(ctx));
+        player.setBoundingBox(new AABB(5.2, 64, 5.2, 5.8, 65.8, 5.8));
+        assertFalse("we know where we are ourselves", input.hasOtherReason(POS, 10));
+        bodies.add(other);
+        other.setBoundingBox(new AABB(6.5, 64, 5.2, 7.1, 65.8, 5.8));
+        assertTrue("it was in there a moment ago", input.hasOtherReason(POS, 10));
+        real.set(5, 64, 5, STONE);
+        assertFalse("nobody keeps us from breaking one", input.hasOtherReason(POS, 10));
+        real.set(5, 64, 5, AIR);
+        other.setBoundingBox(new AABB(9.2, 64, 5.2, 9.8, 65.8, 5.8));
+        assertFalse(input.hasOtherReason(POS, 10));
     }
 
     private static void isRefusedBy(InputOverrideHandler input) {

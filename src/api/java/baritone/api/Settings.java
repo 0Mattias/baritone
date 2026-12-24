@@ -1606,9 +1606,10 @@ public final class Settings {
      * can't see. That search only knows cubes of 4 blocks that start at a multiple of 4, so it takes a passage that is
      * wide enough but lies in between for a wall. This finds it, or one that is 3 blocks wide. Wherever the usual
      * search gets out by itself nothing changes, unlike with {@link #elytraAllowTightSpaces}, which allows gaps of
-     * 2 blocks for the whole flight and hits things on the way.
+     * 2 blocks for the whole flight and hits things on the way. It can also step in for a moment in the middle of a
+     * flight, where the usual search finds no path at all from where the player is.
      */
-    public final Setting<Boolean> elytraFindWayOut = new Setting<>(false);
+    public final Setting<Boolean> elytraFindWayOut = new Setting<>(true);
 
     /**
      * Allow the pathfinder to fly above y 128 in the nether.

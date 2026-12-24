@@ -32,6 +32,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -108,7 +109,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         }
         baritone.getSwarmProcess().guardClicks();
         Level world = ctx.world();
-        if (refused.tick(pos -> world.getBlockState(pos), this::wasDroppedAt)) {
+        if (refused.tick(pos -> world.getBlockState(pos), this::hasOtherReason)) {
             Helper.HELPER.logDirect("The server puts back what I break or place here, so I'll leave that alone for five minutes");
         }
         boolean breaks = isInputForcedDown(Input.CLICK_LEFT);
@@ -153,8 +154,25 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         }
     }
 
+    /**
+     * Whether a block can be back for some reason that has nothing to do with who may build there
+     */
+    boolean hasOtherReason(BlockPos pos, long ticks) {
+        return wasDroppedAt(pos, ticks) || isSomebodyInTheWay(pos);
+    }
+
     private boolean wasDroppedAt(BlockPos pos, long ticks) {
         return ctx.entitiesStream().anyMatch(entity -> entity instanceof ItemEntity && entity.tickCount <= ticks && entity.distanceToSqr(Vec3.atCenterOf(pos)) < 4);
+    }
+
+    // nothing can be placed into somebody, and where they are we see a moment later than the server does. where several
+    // build together that happens all the time
+    private boolean isSomebodyInTheWay(BlockPos pos) {
+        if (!ctx.world().getBlockState(pos).canBeReplaced()) {
+            return false; // something was broken here
+        }
+        AABB around = new AABB(pos).inflate(1);
+        return ctx.entitiesStream().anyMatch(entity -> entity != ctx.player() && entity.blocksBuilding && entity.getBoundingBox().intersects(around));
     }
 
     @Override

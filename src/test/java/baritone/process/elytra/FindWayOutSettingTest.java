@@ -93,7 +93,7 @@ public class FindWayOutSettingTest {
 
     @Test
     public void elytraFindWayOutIsHeeded() throws Exception {
-        assertFalse(settings.elytraFindWayOut.value);
+        settings.elytraFindWayOut.value = false;
         assertFalse(getsThere());
         settings.elytraFindWayOut.value = true;
         assertTrue(getsThere());

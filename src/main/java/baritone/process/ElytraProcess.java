@@ -267,7 +267,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
                     logNotification(this.landingShort ? "Emergency landing" : "Pathing complete", false);
                 }
-                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal && !this.landingShort) {
+                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal && !this.landingShort && !this.landHere) {
                     // don't be active when the user logs back in
                     this.onLostControl();
                     ctx.world().disconnect();
@@ -325,7 +325,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             logDirect("Done :)");
             baritone.getInputOverrideHandler().clearAllKeys();
-            final boolean disconnect = this.landingShort && Baritone.settings().disconnectOnArrival.value;
+            // whoever told it to land here has something else for it to do now
+            final boolean disconnect = this.landingShort && !this.landHere && Baritone.settings().disconnectOnArrival.value;
             this.onLostControl();
             if (disconnect) {
                 ctx.world().disconnect(); // nobody may be there to look after the player, wherever this is
