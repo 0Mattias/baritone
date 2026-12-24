@@ -24,6 +24,7 @@ import baritone.api.process.PathingCommandType;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
+import baritone.process.elytra.ElytraBehavior;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
@@ -330,7 +331,14 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
             if (wanted <= 0) {
                 continue;
             }
+            final boolean toHotbar = !this.putting && !Baritone.settings().allowInventory.value && ElytraBehavior.isFireworks(stack);
+            if (toHotbar && this.makeRoomInHotbar(stack)) {
+                return true;
+            }
             final List<Slot> to = this.slots(this.putting);
+            if (toHotbar && to.stream().anyMatch(slot -> isHotbar(slot) && takes(slot, stack))) {
+                to.removeIf(slot -> !isHotbar(slot));
+            }
             // another stack like it first, and only as many as fit there
             Slot into = find(to, slot -> !slot.getItem().isEmpty() && ItemStack.isSameItemSameComponents(slot.getItem(), stack) && slot.getItem().getCount() < slot.getMaxStackSize(slot.getItem()));
             int fits = into == null ? 0 : into.getMaxStackSize(into.getItem()) - into.getItem().getCount();
@@ -350,6 +358,34 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Without allowInventory a flight only gets at the fireworks in the hotbar. If nothing more fits there, whatever is neither
+     * gear nor a firework gives up its place, as long as there is another one for it
+     *
+     * @return whether that takes some clicks first
+     */
+    private boolean makeRoomInHotbar(final ItemStack stack) {
+        final List<Slot> own = this.slots(false);
+        if (own.stream().anyMatch(slot -> isHotbar(slot) && takes(slot, stack))) {
+            return false;
+        }
+        final Slot from = find(own, slot -> isHotbar(slot) && !ElytraBehavior.isFireworks(slot.getItem()) && !SwarmGear.isGear(slot.getItem()));
+        final Slot into = find(own, slot -> !isHotbar(slot) && slot.getItem().isEmpty());
+        if (from == null || into == null) {
+            return false;
+        }
+        this.move(from.index, into.index, from.getItem().getCount(), from.getItem().getCount(), false);
+        return true;
+    }
+
+    private static boolean isHotbar(final Slot slot) {
+        return slot.container instanceof Inventory && slot.getContainerSlot() < 9;
+    }
+
+    private static boolean takes(final Slot slot, final ItemStack stack) {
+        return slot.getItem().isEmpty() || ItemStack.isSameItemSameComponents(slot.getItem(), stack) && slot.getItem().getCount() < slot.getMaxStackSize(slot.getItem());
     }
 
     private static Slot find(final List<Slot> slots, final Predicate<Slot> what) {
