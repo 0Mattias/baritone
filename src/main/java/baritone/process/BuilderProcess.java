@@ -136,32 +136,37 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public void build(String name, ISchematic schematic, Vec3i origin) {
-        build(name, schematic, origin, false);
+        build(name, schematic, origin, false, false);
     }
 
-    private void build(String name, ISchematic schematic, Vec3i origin, boolean onlySelection) {
+    @Override
+    public void buildInPlace(String name, ISchematic schematic, Vec3i origin) {
+        build(name, schematic, origin, true, false);
+    }
+
+    private void build(String name, ISchematic schematic, Vec3i origin, boolean inPlace, boolean onlySelection) {
         this.name = name;
         this.schematic = schematic;
         this.realSchematic = null;
         if (!Baritone.settings().buildSubstitutes.value.isEmpty()) {
             this.schematic = new SubstituteSchematic(this.schematic, Baritone.settings().buildSubstitutes.value);
         }
-        if (Baritone.settings().buildSchematicMirror.value != net.minecraft.world.level.block.Mirror.NONE) {
+        if (!inPlace && Baritone.settings().buildSchematicMirror.value != net.minecraft.world.level.block.Mirror.NONE) {
             this.schematic = new MirroredSchematic(this.schematic, Baritone.settings().buildSchematicMirror.value);
         }
-        if (Baritone.settings().buildSchematicRotation.value != net.minecraft.world.level.block.Rotation.NONE) {
+        if (!inPlace && Baritone.settings().buildSchematicRotation.value != net.minecraft.world.level.block.Rotation.NONE) {
             this.schematic = new RotatedSchematic(this.schematic, Baritone.settings().buildSchematicRotation.value);
         }
         int x = origin.getX();
         int y = origin.getY();
         int z = origin.getZ();
-        if (Baritone.settings().schematicOrientationX.value) {
+        if (!inPlace && Baritone.settings().schematicOrientationX.value) {
             x -= this.schematic.widthX() - 1;
         }
-        if (Baritone.settings().schematicOrientationY.value) {
+        if (!inPlace && Baritone.settings().schematicOrientationY.value) {
             y -= this.schematic.heightY() - 1;
         }
-        if (Baritone.settings().schematicOrientationZ.value) {
+        if (!inPlace && Baritone.settings().schematicOrientationZ.value) {
             z -= this.schematic.lengthZ() - 1;
         }
         this.origin = new Vec3i(x, y, z);
@@ -234,7 +239,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             logDirect("Can't read " + schematic.getName() + ": " + (e.getMessage() == null ? e : e.getMessage()));
             return false;
         }
-        build(name, applyMapArt(parsed), origin, Baritone.settings().buildOnlySelection.value);
+        build(name, applyMapArt(parsed), origin, false, Baritone.settings().buildOnlySelection.value);
         return true;
     }
 
@@ -249,7 +254,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (schematic.isPresent()) {
                 IStaticSchematic raw = schematic.get().getA();
                 BlockPos origin = schematic.get().getB();
-                build(raw.toString(), applyMapArt(raw), origin, Baritone.settings().buildOnlySelection.value);
+                build(raw.toString(), applyMapArt(raw), origin, false, Baritone.settings().buildOnlySelection.value);
             } else {
                 logDirect("No schematic currently open");
             }
@@ -265,7 +270,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (LitematicaHelper.hasLoadedSchematic(i)) {
                 Tuple<IStaticSchematic, Vec3i> schematic = LitematicaHelper.getSchematic(i);
                 Vec3i correctedOrigin = schematic.getB();
-                build(schematic.getA().toString(), applyMapArt(schematic.getA()), correctedOrigin, Baritone.settings().buildOnlySelection.value);
+                build(schematic.getA().toString(), applyMapArt(schematic.getA()), correctedOrigin, false, Baritone.settings().buildOnlySelection.value);
             } else {
                 logDirect(String.format("List of placements has no entry %s", i + 1));
             }
@@ -279,7 +284,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         int widthX = Math.abs(corner1.getX() - corner2.getX()) + 1;
         int heightY = Math.abs(corner1.getY() - corner2.getY()) + 1;
         int lengthZ = Math.abs(corner1.getZ() - corner2.getZ()) + 1;
-        build("clear area", new FillSchematic(widthX, heightY, lengthZ, Blocks.AIR.defaultBlockState()), origin);
+        buildInPlace("clear area", new FillSchematic(widthX, heightY, lengthZ, Blocks.AIR.defaultBlockState()), origin);
     }
 
     @Override
