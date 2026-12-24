@@ -76,6 +76,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "swarm-duel"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "swarm-link",
+ "swarm-pilot",
+ "swarm-planner",
+]
+
+[[package]]
 name = "swarm-link"
 version = "0.1.0"
 dependencies = [

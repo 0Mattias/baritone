@@ -143,7 +143,7 @@ pub fn fight(s: &Setup, plan: &Plan, w: &World, seed: u64, ways: &[Vec3], mut fi
             if t & 1 == 0 {
                 if let Some((at, p)) = sights[i].seen.back() && t - at < 6 { let _ = planner.hear(Up::Saw(Saw { bot: name(i), t: *at, other: RUNNER.into(), p: *p, gliding: true }), t); }
                 let x = &b[i];
-                let _ = planner.hear(Up::State(State { bot: name(i), t, p: x.p, v: x.v, look: None, hp: x.hp as f32, gliding: true, rockets: x.rockets as u32, wing: 432, order: have[i].as_ref().map_or(0, |o| o.n), trip: None }), t);
+                let _ = planner.hear(Up::State(State { bot: name(i), t, p: x.p, v: x.v, look: None, hp: x.hp as f32, gliding: true, rockets: x.rockets as u32, wing: 432, order: have[i].as_ref().map_or(0, |o| o.n), trip: None, fit: None }), t);
             }
         }
         let (d, notes) = planner.tick(t);

@@ -10,6 +10,7 @@ pub mod ambush;
 pub mod cage;
 pub mod clock;
 pub mod crew;
+pub mod fight;
 pub mod intercept;
 
 pub use crew::{Bot, Track};
@@ -71,6 +72,8 @@ pub trait Job: Send {
     fn plan(&mut self, view: &View) -> Plan;
     /// A hit by one of the crew.
     fn touched(&mut self, _bot: &str, _other: &str, _now: i64) {}
+    /// What a bot's game shows of somebody: health, totems used up, when it was hurt.
+    fn told(&mut self, _foe: &swarm_link::Foe, _now: i64) {}
     /// Somebody isn't there any more, or is on the server again. Every job hears of it.
     fn gone(&mut self, _gone: &Gone, _now: i64) {}
     fn back(&mut self, _other: &str, _now: i64) {}
@@ -108,7 +111,7 @@ impl Note {
 
 /// An order in words, for whoever is watching.
 fn words(act: &Act) -> String {
-    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Land => "landing".into(), Act::Go { .. } => "walking".into(), Act::Build { .. } => "building".into(), Act::Unknown => "unknown order".into() }
+    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Land => "landing".into(), Act::Go { .. } => "walking".into(), Act::Build { .. } => "building".into(), Act::Strike { other, role, .. } => if role == "rest" { "getting well".into() } else { format!("striking at {other}") }, Act::Unknown => "unknown order".into() }
 }
 
 struct Running { id: JobId, job: Box<dyn Job>, stage: Stage, net: Vec<Vec3> }
@@ -211,6 +214,7 @@ impl Planner {
                 }
             }
             Up::Back { other, .. } => if self.gone.remove(&other).is_some() { for r in &mut self.jobs { r.job.back(&other, now); } self.soon = true; },
+            Up::Foe(f) => if self.bots.contains_key(&f.bot) && !self.bots.contains_key(&f.other) { for r in &mut self.jobs { r.job.told(&f, now); } self.soon = true; },
             Up::Work { bot, job, how, bag, .. } => if let Some(b) = self.bots.get_mut(&bot) { (b.bag, b.work) = (bag, Some((job, how))); },
             Up::Where { .. } | Up::Route { .. } | Up::Unknown => {}
         }
@@ -290,7 +294,7 @@ impl Planner {
             self.n += 1;
             b.n = self.n;
             if b.doing != act.name() { b.doing = act.name(); self.notes.push(Note::Work { bot: id.clone(), text: words(&act) }); }
-            if let Act::Meet { other, at, .. } = &act { if b.target.as_ref() != Some(other) { b.target = Some(other.clone()); self.notes.push(Note::Target { bot: id.clone(), other: other.clone(), at: *at }); } }
+            if let Act::Meet { other, at, .. } | Act::Strike { other, at, .. } = &act { if b.target.as_ref() != Some(other) { b.target = Some(other.clone()); self.notes.push(Note::Target { bot: id.clone(), other: other.clone(), at: *at }); } }
             let job = act.piece().map_or(job.clone(), |p| format!("{job}-{p}"));
             out.push(Down::Order(Order { bot: id, n: self.n, t: now, until: now + self.rules.good_for, job, act }));
         }

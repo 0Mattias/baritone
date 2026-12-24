@@ -46,6 +46,8 @@ pub enum Up {
     Gone(Gone),
     /// One that had left the server is on it again. Nobody can do anything to it before its own game has loaded.
     Back { bot: String, t: i64, other: String },
+    /// What its game shows of somebody in a fight, whenever that changes.
+    Foe(Foe),
     /// How work on foot goes. Only what the planner here needs of it.
     Work { bot: String, t: i64, #[serde(default)] job: String, #[serde(default)] how: How, #[serde(default)] bag: BTreeMap<String, u32> },
     #[serde(other)]
@@ -109,6 +111,46 @@ pub struct State {
     /// How far it is with a journey: `up`, `search`, `way`, `there`, `down` or `failed`. Not said without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trip: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<Fit>,
+}
+
+/// How fit a bot is for a fight. Only from one that can `strike`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Fit {
+    /// Health on top, from golden apples and totems.
+    #[serde(default)]
+    pub extra: f32,
+    #[serde(default)]
+    pub totems: u32,
+    #[serde(default)]
+    pub apples: u32,
+    #[serde(default)]
+    pub arrows: u32,
+    /// The tick on which it will hit, if it can, and how hard, before armor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eta: Option<i64>,
+    #[serde(default)]
+    pub blow: f32,
+}
+
+/// What a game shows of another player in a fight.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Foe {
+    pub bot: String,
+    pub t: i64,
+    pub other: String,
+    /// Health with what an apple adds, where the server tells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<f32>,
+    /// Totems that it has used up since this bot first saw it.
+    #[serde(default)]
+    pub pops: u32,
+    /// When it was last hurt, by anybody, and by how hard a blow of this bot's, if it was that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hurt: Option<i64>,
+    #[serde(default)]
+    pub blow: f32,
 }
 
 /// Another player, as this bot's client shows it.
@@ -170,6 +212,23 @@ pub enum Act {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         alone: bool,
     },
+    /// Come down on `other` from above with a mace and get away again, over and over. `role` is `strike`, or `rest` for getting away
+    /// and eating. Don't hit before the tick `due`. `need` is the blow that is wanted, before armor. `shoot` allows the bow in between.
+    Strike {
+        other: String,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        at: Vec3,
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        vel: Vec3,
+        from: i64,
+        role: String,
+        #[serde(default)]
+        due: i64,
+        #[serde(default)]
+        need: f32,
+        #[serde(default)]
+        shoot: bool,
+    },
     /// Hold this look and light no fireworks. For the runner of a test: nobody who chases slows down on purpose.
     Glide {
         #[serde(serialize_with = "milli", deserialize_with = "finite")]
@@ -203,7 +262,7 @@ pub enum Act {
 
 impl Act {
     pub fn name(&self) -> &'static str {
-        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Go { .. } => "go", Act::Build { .. } => "build", Act::Unknown => "unknown" }
+        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Strike { .. } => "strike", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Go { .. } => "go", Act::Build { .. } => "build", Act::Unknown => "unknown" }
     }
     /// A name for this piece of work on foot. The same work keeps it, or the bot would begin again with every order.
     pub fn piece(&self) -> Option<String> {
@@ -242,7 +301,8 @@ mod tests {
         for d in downs { assert_eq!(Down::read(&d.line()).unwrap(), d); }
         let ups = [
             Up::Hello { v: VERSION, bot: "a".into(), name: "Dev".into(), can: vec!["fly".into()] },
-            Up::State(State { bot: "a".into(), t: 3, p: [0.5, 80., 0.5], v: [1., 0., 0.], look: Some([-90., 3.5]), hp: 20., gliding: true, rockets: 64, wing: 400, order: 2, trip: Some("way".into()) }),
+            Up::State(State { bot: "a".into(), t: 3, p: [0.5, 80., 0.5], v: [1., 0., 0.], look: Some([-90., 3.5]), hp: 20., gliding: true, rockets: 64, wing: 400, order: 2, trip: Some("way".into()), fit: Some(Fit { extra: 16., totems: 2, apples: 3, arrows: 0, eta: Some(40), blow: 61.5 }) }),
+            Up::Foe(Foe { bot: "a".into(), t: 9, other: "runner".into(), hp: Some(12.5), pops: 1, hurt: Some(8), blow: 40. }),
             Up::Saw(Saw { bot: "a".into(), t: 3, other: "runner".into(), p: [9., 80., 0.], gliding: true }),
             Up::Touch { bot: "a".into(), t: 4, other: "runner".into() },
             Up::Cannot { bot: "a".into(), t: 5, n: 7, why: "no rockets".into() },
