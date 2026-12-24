@@ -61,6 +61,8 @@ import static org.junit.Assert.assertTrue;
  */
 public class ElytraGearTest {
 
+    private static final class Disconnected extends RuntimeException {}
+
     /**
      * Never made with this constructor
      */
@@ -113,7 +115,8 @@ public class ElytraGearTest {
     private boolean allowInventory;
     private boolean autoJump;
     private boolean useCache;
-    private ClientLevel world;
+    private boolean disconnectOnArrival;
+    private ClientLevel world; // without one, whoever asks for it is there to disconnect
     private Baritone baritone;
     private TestPlayer player;
     private ElytraProcess process;
@@ -128,6 +131,7 @@ public class ElytraGearTest {
         settings.allowInventory.value = false;
         autoJump = settings.elytraAutoJump.value;
         settings.elytraAutoJump.value = false;
+        disconnectOnArrival = settings.disconnectOnArrival.value;
         useCache = settings.elytraUseCache.value;
         settings.elytraUseCache.value = false; // there is no directory for a world here
         // chat goes through Minecraft.execute, which does it right away on the thread of the game
@@ -150,6 +154,9 @@ public class ElytraGearTest {
                 case "playerMotion":
                     return player.motion;
                 case "world":
+                    if (world == null) {
+                        throw new Disconnected();
+                    }
                     return world;
                 case "entitiesStream":
                     return Stream.empty();
@@ -171,6 +178,7 @@ public class ElytraGearTest {
         settings.allowInventory.value = allowInventory;
         settings.elytraAutoJump.value = autoJump;
         settings.elytraUseCache.value = useCache;
+        settings.disconnectOnArrival.value = disconnectOnArrival;
         process.onLostControl();
         TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", null);
     }
@@ -280,5 +288,31 @@ public class ElytraGearTest {
         } finally {
             settings.elytraMinimumDurability.value = before;
         }
+    }
+
+    private boolean disconnectsOnceDown(boolean landingShort) throws Exception {
+        startFlight();
+        process.state = ElytraProcess.State.LANDING;
+        TestBaritone.set(ElytraProcess.class, process, "landingShort", landingShort);
+        ClientLevel before = world;
+        world = null;
+        try {
+            process.onTick(false, true);
+            return false;
+        } catch (Disconnected e) {
+            return true;
+        } finally {
+            world = before;
+            assertFalse("still active for when the player is back", process.isActive());
+        }
+    }
+
+    @Test
+    public void anEmergencyLandingDisconnectsOnTheGround() throws Exception {
+        assertFalse(disconnectsOnceDown(true));
+        settings.disconnectOnArrival.value = true;
+        assertTrue(disconnectsOnceDown(true));
+        // arriving has disconnected already, in the air above the landing spot. so the player turned it on just now
+        assertFalse(disconnectsOnceDown(false));
     }
 }
