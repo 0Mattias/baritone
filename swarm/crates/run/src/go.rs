@@ -224,7 +224,13 @@ impl Go {
                 self.out.push((bot.clone(), Down::Welcome { v: VERSION, bot: bot.clone() }.line()));
                 self.news.push(format!("{bot} joined, and is flown from here"));
             }
-            Up::State(s) => if let Some(f) = self.flown.get_mut(whose) { f.out &= s.rockets == 0 || s.wing <= 1; f.state = Some(s); },
+            // It is brought down in time as well, and goes on once it has new gear.
+            Up::State(s) => if let Some(f) = self.flown.get_mut(whose) {
+                let tired = self.planner.rules.tired(&s).filter(|_| s.hp > 0.);
+                if let Some(why) = tired.filter(|_| s.gliding && !f.out) { self.news.push(format!("{whose} has to land: {why}")); }
+                f.out = tired.is_some() || f.out && s.gliding;
+                f.state = Some(s);
+            },
             Up::Touch { other, .. } if other == self.set.player => self.news.push(format!("{whose} hit {other} after {:.0} s", self.since(now))),
             Up::Cannot { why, .. } if why != UNKNOWN_ORDER => if let Some(f) = self.flown.get_mut(whose) && !std::mem::replace(&mut f.out, true) { self.news.push(format!("{whose}: {why}")); },
             Up::Cannot { why, .. } | Up::Bye { why, .. } => { self.flown.remove(whose); self.news.push(format!("{whose} is out: {why}")); }
@@ -289,6 +295,8 @@ impl Go {
         let stage = self.planner.stage(job).cloned();
         let why = match &stage { Some(s) if Stage::over(s) => s.text().to_string(), _ if now - since > self.set.limit => "time is up".into(), _ if self.result.player_died => "the player died".into(), _ => return };
         self.planner.stop(job, &why);
+        // Nobody has to be full any more.
+        self.planner.rules.swap = None;
         self.result.why = why;
         self.over = Some(now);
     }

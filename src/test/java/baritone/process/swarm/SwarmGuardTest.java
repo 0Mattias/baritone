@@ -81,7 +81,7 @@ public class SwarmGuardTest {
                 cases++;
             }
         }
-        assertEquals(500, cases);
+        assertEquals(560, cases);
     }
 
     /**

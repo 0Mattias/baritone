@@ -22,6 +22,9 @@ const SKY: f64 = 200.;
 const SLOW: f64 = 0.9;
 /// This close to its place a bot that sweeps flies like one with `fly`.
 const JOIN: f64 = 40.;
+/// And it climbs no further than this over its place. Higher up it would be no faster, and coming down for good takes a minute for every
+/// 250 blocks.
+const SWEEP_MOST: f64 = 100.;
 
 /// After two seconds out of sight nobody knows whether somebody still goes up or down. Following it down could end in the void, so
 /// from then on only its way over the ground counts.
@@ -96,7 +99,7 @@ pub fn steer(me: &Me, act: &Act, eye: Option<Fix>, steady: Option<Fix>, now: i64
         Act::Sweep { at, vel, from } => {
             let d = sub(add(*at, mul(*vel, (now - from) as f64)), me.at);
             if len(d) < JOIN || me.vel[0].hypot(me.vel[2]) < SLOW { return plain(); }
-            Some(travel(me, d, *vel, s))
+            Some(travel(me, d, *vel, &Soar { most: SWEEP_MOST, ..*s }))
         }
         _ => crate::steer(me.at, act, eye, now).map(|look| Step { look, coast: false }),
     }

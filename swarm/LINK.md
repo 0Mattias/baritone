@@ -69,7 +69,7 @@ packet that came late, and the clock goes forward again, so does the planner. A 
   sees itself, or null) and `now` go in, and `look`, a direction one block long, has to come out. Walls are the bot's own business.
 - `sweep`, `guard`, `refill` and `hurt` are there with `#set swarmMoves true`, and `refill` only with `#set allowInventory true` as well: without it
   a bot can use no fireworks but those in its hotbar. The rule for the first two is in `crates/pilot` too, and
-  `src/test/resources/swarm/moves-cases.jsonl` holds 500 examples.
+  `src/test/resources/swarm/moves-cases.jsonl` holds 560 examples.
 
 ```json
 {"k":"hello","v":1,"bot":"bot1","name":"Dev1","can":["fly","meet","land"]}

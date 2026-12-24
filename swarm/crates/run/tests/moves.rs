@@ -149,3 +149,54 @@ fn a_runner_goes_to_its_first_place_before_the_search_begins() {
     w.run(8000);
     assert!(w.go.result.seen.is_some_and(|t| t > 3.), "{:?}", w.go.say());
 }
+
+/// A game that crashed in the air comes back gliding, and its player has no order any more. The others do the job.
+#[test]
+fn whoever_comes_back_gliding_and_is_not_needed_is_brought_down() {
+    let mut set = Setup { player: "friend".into(), bots: 3, duty: 2, supplies: Some([0., 100., 0.]), rockets: 256, limit: 20_000, ..Setup::new(Move::Escort) };
+    set.rounds.insert("friend".into(), ring(400., 0., 100.));
+    let mut w = World::new(set, &[&BOTS[..3], &[("friend", [400., 150., 90.])]].concat(), true);
+    w.run(400);
+    let left = (0..3).find(|i| w.all[*i].order.as_ref().is_none_or(|o| o.until < w.t)).expect("one of three isn't needed");
+    let name = w.all[left].name.clone();
+    w.go.gone(&name);
+    let can = ["fly", "meet", "land", "soar", "sweep", "guard", "hurt", "refill"].map(String::from).to_vec();
+    w.go.hear(&Up::Hello { v: VERSION, bot: name, name: String::new(), can }.line()).unwrap();
+    (w.all[left].order, w.all[left].gliding) = (None, true);
+    // Its first order can't be to land, because a bot without an order ignores that.
+    let mut told: Vec<&str> = vec![];
+    for _ in 0..60 { w.tick(); w.all[left].gliding = true; if let Some(o) = &w.all[left].order { let n = o.act.name(); if told.last() != Some(&n) { told.push(n); } } }
+    assert_eq!(told, ["fly", "land"]);
+}
+
+/// A bot sent home for a worn elytra at 60 seconds would leave a gap. So somebody comes before that.
+#[test]
+fn somebody_full_comes_before_an_elytra_wears_out() {
+    let mut set = Setup { player: "friend".into(), bots: 3, duty: 2, supplies: Some([0., 100., 0.]), rockets: 2000, wing: 250, limit: 20_000, ..Setup::new(Move::Escort) };
+    set.rounds.insert("friend".into(), ring(200., 0., 60.));
+    let mut w = World::new(set, &[&BOTS[..3], &[("friend", [200., 150., 50.])]].concat(), true);
+    for b in &mut w.all { (b.rockets, b.wing) = (2000, 250); }
+    for _ in 0..16_000 {
+        w.tick();
+        let t = w.t;
+        for b in w.all.iter_mut().filter(|b| b.name != "friend" && b.gliding && t % 20 == 0) { b.wing = b.wing.saturating_sub(1); }
+    }
+    assert!(w.go.news.iter().all(|n| !n.contains("worn out")), "{:?}", w.go.news);
+    assert!(w.go.result.refilled >= 3 && w.go.result.there * 100 >= w.go.result.all * 95, "{:?}", w.go.say());
+}
+
+/// Those that `swarm-go` flies come down in time too, and go on with new gear.
+#[test]
+fn a_flown_player_comes_down_before_its_elytra_is_gone() {
+    let mut set = Setup { player: "friend".into(), bots: 2, limit: 20_000, ..Setup::new(Move::Escort) };
+    set.rounds.insert("friend".into(), ring(100., 0., 60.));
+    let mut w = World::new(set, &[&BOTS[..2], &[("friend", [100., 150., 50.])]].concat(), true);
+    let friend = w.at("friend");
+    w.run(400);
+    w.all[friend].wing = 50;
+    w.run(100);
+    assert_eq!(w.all[friend].order.as_ref().unwrap().act, Act::Land);
+    (w.all[friend].wing, w.all[friend].gliding) = (400, false);
+    w.run(20);
+    assert_eq!(w.all[friend].order.as_ref().unwrap().act.name(), "fly");
+}

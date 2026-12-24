@@ -95,6 +95,15 @@ fn more_cases() {
         let step = if i < 200 { steer(&me, &act, None, None, now, &Soar::default()) } else { guard::steer(&me, &act, eye, &foes, now, &Soar::default()) }.expect("flying");
         println!("{}", serde_json::json!({"me": me.at, "vel": me.vel, "burning": me.burning, "ground": me.ground, "room": me.room, "act": act, "eye": sees(eye), "foes": foes.into_iter().map(sees).collect::<Vec<_>>(), "now": now, "look": near(step.look, 1e6), "coast": step.coast}));
     }
+    // Sweeps to a place far off and below, about where one stops climbing.
+    for i in 0..60 {
+        let at = near([g.range(-400., 400.), 300., g.range(-400., 400.)], 1e3);
+        let to = near([at[0] + g.range(300., 1500.), 300. - [40., 80., 97., 103., 130., 250.][i % 6], at[2] + g.range(-900., 900.)], 1e3);
+        let (vel, my) = (near([g.range(-1.7, 1.7), 0., g.range(-1.7, 1.7)], 1e3), near([g.range(0.7, 1.5), g.range(-0.3, 0.9), g.range(0.7, 1.)], 1e3));
+        let (me, act) = (Me { at, vel: my, burning: i % 2 == 0, ground: 200., room: 256. }, Act::Sweep { at: to, vel, from: 98 });
+        let step = steer(&me, &act, None, None, 100, &Soar::default()).expect("flying");
+        println!("{}", serde_json::json!({"me": me.at, "vel": me.vel, "burning": me.burning, "ground": me.ground, "room": me.room, "act": act, "eye": null, "foes": [], "now": 100, "look": near(step.look, 1e6), "coast": step.coast}));
+    }
 }
 
 fn main() {
