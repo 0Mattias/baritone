@@ -650,7 +650,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         }
         final List<Vec3> ahead = new ArrayList<>();
         for (int i = nearest; i < path.size(); i++) {
-            ahead.add(path.get(i).getCenter());
+            ahead.add(Vec3.atCenterOf(path.get(i)));
         }
         return ahead;
     }

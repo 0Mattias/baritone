@@ -20,8 +20,10 @@ package baritone.utils.player;
 import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
@@ -46,7 +48,15 @@ public class ViewerPosTest {
         TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(world.player().position()));
         game.player = world.player();
         game.level = (ClientLevel) world.world();
-        TestBaritone.set(Minecraft.class, game, "cameraEntity", world.player());
+        lookThrough(world.player());
+    }
+
+    private void lookThrough(Entity eyes) {
+        Camera camera = TestBaritone.allocate(Camera.class);
+        TestBaritone.set(Camera.class, camera, "entity", eyes);
+        GameRenderer renderer = TestBaritone.allocate(GameRenderer.class);
+        TestBaritone.set(GameRenderer.class, renderer, "mainCamera", camera);
+        TestBaritone.set(Minecraft.class, game, "gameRenderer", renderer);
     }
 
     @Test
@@ -68,7 +78,8 @@ public class ViewerPosTest {
         TestWorld elsewhere = new TestWorld();
         TestBaritone.set(Entity.class, elsewhere.player(), "blockPosition", new BlockPos(9, 100, 9));
         elsewhere.standAt(9.5, 100.95, 9.5);
-        TestBaritone.set(Minecraft.class, game, "cameraEntity", elsewhere.player());
+        elsewhere.player().setId(1001);
+        lookThrough(elsewhere.player());
         assertEquals(new BetterBlockPos(9, 100, 9), ctx.viewerPos());
     }
 }

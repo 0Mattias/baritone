@@ -22,6 +22,7 @@ import baritone.TestSettings;
 import baritone.TestWorld;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.utils.IPlayerContext;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -100,12 +101,6 @@ public class DroppedItemsTest {
     }
 
     private static final BlockPos FEET = new BlockPos(5, 64, 5);
-
-    private static Inventory emptyInventory() {
-        LocalPlayer player = TestBaritone.allocate(LocalPlayer.class);
-        TestBaritone.giveInventory(player);
-        return player.getInventory();
-    }
 
     private static Inventory emptyInventory() {
         LocalPlayer player = TestBaritone.allocate(LocalPlayer.class);

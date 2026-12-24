@@ -549,6 +549,7 @@ public class FarmProcessTest {
 
     private void drop(double x, double z) {
         Drop drop = TestBaritone.allocate(Drop.class);
+        drop.setId(entities.size() + 1);
         TestBaritone.set(Entity.class, drop, "position", new Vec3(x, 70, z));
         TestBaritone.set(Entity.class, drop, "blockPosition", BlockPos.containing(x, 70, z));
         entities.add(drop);

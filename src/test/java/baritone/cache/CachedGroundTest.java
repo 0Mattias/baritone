@@ -19,17 +19,14 @@ package baritone.cache;
 
 import baritone.TestSettings;
 import baritone.utils.pathing.PathingBlockType;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
-import net.minecraft.world.level.dimension.DimensionType;
 import org.junit.Before;
 import org.junit.Test;
-
-import java.util.OptionalLong;
 
 import static org.junit.Assert.assertSame;
 
@@ -43,19 +40,16 @@ public class CachedGroundTest {
         TestSettings.get();
     }
 
-    private static Block solid(boolean natural, boolean ultraWarm, Identifier effects) {
-        DimensionType dimension = new DimensionType(OptionalLong.empty(), true, false, ultraWarm, natural, 1, true,
-                false, 0, 256, 256, BlockTags.INFINIBURN_OVERWORLD, effects, 0,
-                new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0));
-        return ChunkPacker.pathingTypeToBlock(PathingBlockType.SOLID, dimension).getBlock();
+    private static Block solid(ResourceKey<Level> dimension) {
+        return ChunkPacker.pathingTypeToBlock(PathingBlockType.SOLID, null, dimension).getBlock();
     }
 
     @Test
     public void groundIsSolidInEveryDimension() {
-        assertSame(Blocks.STONE, solid(true, false, BuiltinDimensionTypes.OVERWORLD_EFFECTS));
-        assertSame(Blocks.NETHERRACK, solid(false, true, BuiltinDimensionTypes.NETHER_EFFECTS));
-        assertSame(Blocks.END_STONE, solid(false, false, BuiltinDimensionTypes.END_EFFECTS));
+        assertSame(Blocks.STONE, solid(Level.OVERWORLD));
+        assertSame(Blocks.NETHERRACK, solid(Level.NETHER));
+        assertSame(Blocks.END_STONE, solid(Level.END));
         // one of a mod or a data pack
-        assertSame(Blocks.STONE, solid(false, false, BuiltinDimensionTypes.OVERWORLD_EFFECTS));
+        assertSame(Blocks.STONE, solid(ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("another"))));
     }
 }

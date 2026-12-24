@@ -24,7 +24,7 @@ import baritone.pathing.movement.MadeUpWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Shulker;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
