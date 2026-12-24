@@ -292,6 +292,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (ctx.player().isFallFlying()) {
+            if (this.state == State.PAUSE || this.state == State.GET_TO_JUMP) {
+                this.state = State.FLYING; // before it got to the jump. back on the ground it has to look for one again
+            }
             behavior.landingMode = this.state == State.LANDING;
             this.goal = null;
             baritone.getInputOverrideHandler().clearAllKeys();
@@ -586,7 +589,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return; // stopped, or sent somewhere else since. that flight asks for its own path
             }
             if (ex == null) {
-                this.state = State.GET_TO_JUMP;
+                if (this.state == State.PAUSE) { // or it's in the air already
+                    this.state = State.GET_TO_JUMP;
+                }
             } else {
                 onLostControl();
             }
