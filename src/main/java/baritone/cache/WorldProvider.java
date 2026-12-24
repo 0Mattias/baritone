@@ -46,7 +46,7 @@ public class WorldProvider implements IWorldProvider {
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
-    private WorldData currentWorld;
+    private volatile WorldData currentWorld;
 
     /**
      * This lets us detect a broken load/unload hook.
@@ -61,7 +61,11 @@ public class WorldProvider implements IWorldProvider {
 
     @Override
     public final WorldData getCurrentWorld() {
-        this.detectAndHandleBrokenLoading();
+        // CachedWorld asks from its own thread while it saves a world that was left. if that thread opens the next one, the
+        // game can already be on its way to the one after that, and then the wrong one stays open
+        if (ctx.minecraft().isSameThread()) {
+            this.detectAndHandleBrokenLoading();
+        }
         return this.currentWorld;
     }
 

@@ -60,6 +60,9 @@ public final class GameEventHandler implements IEventBus, Helper {
             }
         } else {
             baritone.bsi = null;
+            // disconnecting doesn't go through Minecraft.setLevel, so there is no world event for it. asking for the
+            // world is what notices that it's gone, and saves it
+            baritone.getWorldProvider().getCurrentWorld();
         }
         listeners.forEach(l -> l.onTick(event));
     }
