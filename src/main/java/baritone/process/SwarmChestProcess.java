@@ -87,6 +87,8 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private boolean putting;
     // what is still to be taken, or what to keep
     private Map<String, Integer> goods;
+    // its own gear goes in as well, because it shares it with others
+    private boolean gearToo;
     private AbstractContainerMenu opened;
     private int opens;
     private int blind; // it's there, and something is in front of it
@@ -117,13 +119,15 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     }
 
     /**
-     * @param goods what to take, or what to keep and put in everything else
+     * @param goods what to take, or what to keep and put in everything else. With a "*" to keep that is everything but
+     *              for what it says, its gear too, and without one the gear stays
      */
     void go(final BlockPos chest, final boolean putting, final Map<String, Integer> goods) {
         this.drop();
         this.chest = chest;
         this.putting = putting;
         this.goods = new TreeMap<>(goods);
+        this.gearToo = this.goods.remove("*") != null && putting;
         this.state = State.GOING;
     }
 
@@ -332,7 +336,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private boolean next() {
         for (final Slot from : this.slots(!this.putting)) {
             final ItemStack stack = from.getItem();
-            if (stack.isEmpty() || SwarmGear.isWornOut(stack) || this.putting && SwarmGear.isGear(stack)) {
+            if (stack.isEmpty() || SwarmGear.isWornOut(stack) || this.putting && !this.gearToo && SwarmGear.isGear(stack)) {
                 continue;
             }
             final String name = SwarmPlan.name(stack.getItem());
@@ -404,7 +408,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private int carries(final String name) {
         int count = 0;
         for (final Slot slot : this.slots(false)) {
-            if (!SwarmGear.isGear(slot.getItem()) && !slot.getItem().isEmpty() && SwarmPlan.name(slot.getItem().getItem()).equals(name)) {
+            if ((this.gearToo || !SwarmGear.isGear(slot.getItem())) && !slot.getItem().isEmpty() && SwarmPlan.name(slot.getItem().getItem()).equals(name)) {
                 count += slot.getItem().getCount();
             }
         }
