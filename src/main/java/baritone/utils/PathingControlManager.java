@@ -97,6 +97,19 @@ public class PathingControlManager implements IPathingControlManager {
     }
 
     /**
+     * Whether something that only ever pauses, like #pause, would get its turn if this process let it. For what works
+     * during a pause of its own
+     */
+    public boolean isPausedBehind(IBaritoneProcess process) {
+        for (IBaritoneProcess other : active) {
+            if (other != process && other.isTemporary() && other.isActive() && other.priority() < process.priority()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Called by a process that wants something else from now on: the path and the search from before are of no use to it
      */
     public void startOver(IBaritoneProcess process) {
