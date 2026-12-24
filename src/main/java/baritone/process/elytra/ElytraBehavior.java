@@ -391,7 +391,10 @@ public final class ElytraBehavior implements Helper {
 
         /** Let the pathfinder have its way again */
         public void dropLastPath() {
-            this.lastPath = false;
+            if (this.lastPath) {
+                this.lastPath = false;
+                this.completePath = false; // it wasn't one to the goal
+            }
         }
 
         public NetherPath getPath() {
@@ -401,6 +404,11 @@ public final class ElytraBehavior implements Helper {
         /** In flight and no further along the path than five seconds ago */
         public boolean isStalled() {
             return this.ticksWithoutProgress > 100;
+        }
+
+        /** It's waiting for something that isn't its fault */
+        public void forgetStall() {
+            this.ticksWithoutProgress = 0;
         }
 
         public int getNear() {

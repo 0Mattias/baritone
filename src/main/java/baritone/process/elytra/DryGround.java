@@ -55,7 +55,7 @@ public final class DryGround {
         /** Block by block through anything 3 wide, which sees every nook of a cave, but only where a glide gets to */
         GLIDE(1, 3, true, 20_000),
         /** The same with fireworks */
-        NEAR(1, 3, false, 20_000),
+        NEAR(1, 3, false, 60_000),
         /** With fireworks and further away, in the open */
         FAR(4, 4, false, 30_000);
 

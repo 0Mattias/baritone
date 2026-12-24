@@ -155,6 +155,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean hasFlown;
     private Hop hop = new Hop();
 
+    // see watchForWayOn()
+    private int ticksWithWayOn;
+    private static final int WAY_ON_TICKS = 100;
+    // see isWaitingForChunks(), asked once a tick
+    private boolean waitingForChunks;
+
     // on the ground, waiting for the player to jump off. whatever else is asked for from then on goes first
     private boolean waitingOnGround;
 
@@ -265,13 +271,25 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         this.behavior.onTick();
+        this.waitingForChunks = this.isWaitingForChunks();
+        if (this.waitingForChunks) {
+            this.behavior.pathManager.forgetStall();
+        }
+        this.watchForWayOn();
         this.watchForWallHitWithNowhereToGo();
         this.tickDeadEnd();
         this.tickComingDown();
 
         if (this.isStuckOnGround()) {
             logDirect("Stuck: found no way on from here and no safe landing spot, stopping. Try again from a more open place");
+            if (Baritone.settings().notificationOnPathComplete.value) {
+                logNotification("Stuck, no way on from here", true);
+            }
+            final boolean disconnect = !isForSwarm() && Baritone.settings().disconnectOnArrival.value;
             this.onLostControl();
+            if (disconnect) {
+                ctx.world().disconnect(); // as after landing short of the goal
+            }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
 
@@ -309,7 +327,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             // the search may have just switched us to the path to a landing spot, and "above the landing spot" is
             // about the end of that path, not the one we were on
             final BetterBlockPos end = this.behavior.pathManager.path.getLast();
-            if (end != null && (ctx.player().position().distanceToSqr(end.getCenter()) < 1 || isInLandingColumn(ctx.player().position()))) {
+            // having given up, or at the end of a path that never got there, it has yet to come down
+            final boolean atDeadEnd = !this.goingToLandingSpot && (this.comingDown || end != null && this.endsShort(end));
+            if (end != null && !atDeadEnd && (ctx.player().position().distanceToSqr(end.getCenter()) < 1 || isInLandingColumn(ctx.player().position()))) {
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
                     logNotification(this.landingShort && !this.landHere ? "Emergency landing" : "Pathing complete", false);
                 }
@@ -492,11 +512,17 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * @return Whether we're jumping, and nothing else should press a key
      */
     private boolean tickHop() {
+        if (!this.hasFlown) {
+            return false;
+        }
         final LocalPlayer player = ctx.player();
         final boolean wet = player.isInWater() || player.isInLava();
         final boolean standing = player.onGround() && !wet && ctx.playerMotion().multiply(1, 0, 1).length() < 0.001;
-        final boolean wanted = this.hasFlown && !player.isUsingItem() && !Baritone.settings().elytraAutoJump.value
+        // looking into a chest, mining or eating, they're busy here
+        final boolean busy = player.isUsingItem() || player.swinging || player.containerMenu != player.inventoryMenu;
+        final boolean wanted = !busy && !Baritone.settings().elytraAutoJump.value
                 && !this.landHere && !isForSwarm() && !this.hasNowhereToGo()
+                && !this.waitingForChunks // in the air there would be nothing to steer by
                 && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
         final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position());
         if (action == Hop.Action.JUMP && this.hop.isFirst()) {
@@ -531,7 +557,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * fireworks run out. Come down first, then that says so and stops.
      */
     private void tickDeadEnd() {
-        final DeadEnd.Verdict verdict = this.deadEnd.tick(!this.goingToLandingSpot && !this.hitWallWithNowhereToGo && !this.isWaitingForChunks(), ctx.player().isFallFlying(), ctx.player().position(), () -> DeadEnd.lavaBelow(
+        final DeadEnd.Verdict verdict = this.deadEnd.tick(!this.goingToLandingSpot && !this.hitWallWithNowhereToGo && !this.waitingForChunks, ctx.player().isFallFlying(), ctx.player().position(), () -> DeadEnd.lavaBelow(
                 ctx.playerFeet(),
                 ctx.world().dimensionType().minY(),
                 pos -> ctx.world().getBlockState(pos).getBlock() instanceof AirBlock,
@@ -568,7 +594,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return;
         }
         if (this.dryGroundSearch == null) {
-            this.dryGroundSearch = new DryGround(ctx.playerFeet(), ctx.world().dimensionType().minY(), this::isLoadedAir, this::isHot);
+            this.dryGroundSearch = new DryGround(ctx.playerFeet(), ctx.world().dimensionType().minY(), this::isLoadedAir, pos -> this.isHot(pos) || ctx.world().getFluidState(pos).is(FluidTags.WATER));
         }
         if (!this.dryGroundSearch.advance(DRY_GROUND_SEARCH_BUDGET_NANOS)) {
             return;
@@ -634,15 +660,41 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return block == Blocks.MAGMA_BLOCK || block == Blocks.FIRE || block == Blocks.SOUL_FIRE || block == Blocks.CAMPFIRE || block == Blocks.SOUL_CAMPFIRE;
     }
 
-    // the path just ahead isn't loaded yet, so circling is waiting for the server
+    // the path just ahead isn't loaded yet, or what's around the player, so circling is waiting for the server
     private boolean isWaitingForChunks() {
         final NetherPath path = this.behavior.pathManager.getPath();
-        for (int i = this.behavior.pathManager.getNear(); i < path.size() && path.get(i).distanceSq(ctx.playerFeet()) < 48 * 48; i++) {
+        if (path.isEmpty()) {
+            return false;
+        }
+        final BetterBlockPos feet = ctx.playerFeet();
+        for (int x = -16; x <= 16; x += 16) {
+            for (int z = -16; z <= 16; z += 16) {
+                if (!isChunkLoaded(new BetterBlockPos(feet.x + x, feet.y, feet.z + z))) {
+                    return true;
+                }
+            }
+        }
+        // from the nearest of it on, which can be a long way off by now
+        final int near = Math.min(this.behavior.pathManager.getNear(), path.size() - 1);
+        for (int i = near; i < path.size() && path.get(i).distanceSq(path.get(near)) < 48 * 48; i++) {
             if (!isChunkLoaded(path.get(i))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * The search for a landing spot can start at the end of a path that turns out to go on, as more of the world loads.
+     * Then the flight has somewhere to go again, and one bump into a wall is no reason to give up.
+     */
+    private void watchForWayOn() {
+        final boolean wayOn = this.landingSearchAnnounced && !this.goingToLandingSpot && !this.comingDown && !this.landHere
+                && !this.safetyLandingAnnounced && !this.behavior.pathManager.isComplete() && !this.behavior.pathManager.isStalled();
+        this.ticksWithWayOn = wayOn ? this.ticksWithWayOn + 1 : 0;
+        if (this.ticksWithWayOn > WAY_ON_TICKS) {
+            this.landingSearchAnnounced = false;
+        }
     }
 
     private void watchForWallHitWithNowhereToGo() {
