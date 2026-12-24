@@ -27,6 +27,7 @@ import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.cache.CachedChunk;
+import baritone.cache.FasterWorldScanner;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BaritoneProcessHelper;
@@ -37,6 +38,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -54,6 +56,8 @@ import static baritone.api.pathing.movement.ActionCosts.COST_INF;
  * @author leijurv
  */
 public final class MineProcess extends BaritoneProcessHelper implements IMineProcess {
+
+    private static final int MAX_LOOKED_AT = 50000;
 
     private BlockOptionalMetaLookup filter;
     private List<BlockPos> knownOreLocations;
@@ -561,18 +565,42 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         locs = prune(ctx, locs, filter, max, blacklist, dropped);
 
         if (!untracked.isEmpty() || (Baritone.settings().extendCacheOnThreshold.value && locs.size() < max)) {
-            locs.addAll(BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(
+            List<BlockPos> hits = BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(
                     ctx.getBaritone().getPlayerContext(),
                     filter,
                     max,
                     10,
                     32
-            )); // maxSearchRadius is NOT sq
+            ); // maxSearchRadius is NOT sq
+            // the scan ends at max hits. when most of those may not be mined there can be others further away that may
+            if (max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, blacklist, Collections.emptyList()).size() < max / 2.0) {
+                hits = scanForPlausible(ctx, filter, max, blacklist);
+            }
+            locs.addAll(hits);
         }
 
         locs.addAll(alreadyKnown);
 
         return prune(ctx, locs, filter, max, blacklist, dropped);
+    }
+
+    /**
+     * Chunk by chunk, until there are max that may be mined, or until too many were looked at. That is a chunk or two of
+     * plain stone, and more ores than there are in render distance, unless the server makes them up
+     */
+    private static List<BlockPos> scanForPlausible(CalculationContext ctx, BlockOptionalMetaLookup filter, int max, List<BlockPos> blacklist) {
+        List<BlockPos> found = new ArrayList<>();
+        BetterBlockPos feet = ctx.getBaritone().getPlayerContext().playerFeet();
+        int left = MAX_LOOKED_AT;
+        for (ChunkPos chunk : FasterWorldScanner.getChunkRange(feet.x >> 4, feet.z >> 4, 32)) {
+            List<BlockPos> hits = BaritoneAPI.getProvider().getWorldScanner().scanChunk(ctx.getBaritone().getPlayerContext(), filter, chunk, left, 10);
+            left -= hits.size();
+            found.addAll(prune(ctx, hits, filter, max, blacklist, Collections.emptyList()));
+            if (found.size() >= max || left <= 0) {
+                break;
+            }
+        }
+        return found;
     }
 
     private boolean addNearby() {
@@ -629,8 +657,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 // remove any that are within loaded chunks that aren't actually what we want
                 .filter(pos -> !ctx.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) || filter.has(ctx.get(pos.getX(), pos.getY(), pos.getZ())) || dropped.contains(pos))
 
-                // remove any that are implausible to mine (encased in bedrock, or touching lava)
-                .filter(pos -> MineProcess.plausibleToBreak(ctx, pos))
+                .filter(pos -> pos.getY() >= Baritone.settings().minYLevelWhileMining.value + ctx.world.dimensionType().minY())
+
+                .filter(pos -> pos.getY() <= Baritone.settings().maxYLevelWhileMining.value)
 
                 .filter(pos -> {
                     if (Baritone.settings().allowOnlyExposedOres.value) {
@@ -640,9 +669,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                     }
                 })
 
-                .filter(pos -> pos.getY() >= Baritone.settings().minYLevelWhileMining.value + ctx.world.dimensionType().minY())
-
-                .filter(pos -> pos.getY() <= Baritone.settings().maxYLevelWhileMining.value)
+                // remove any that are implausible to mine (encased in bedrock, or touching lava)
+                .filter(pos -> MineProcess.plausibleToBreak(ctx, pos))
 
                 .filter(pos -> !blacklist.contains(pos))
 
