@@ -22,10 +22,16 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.process.elytra.ElytraBehavior;
+import baritone.process.elytra.NetherPathfinderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -33,12 +39,16 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -46,7 +56,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * What the player has on them for an elytra flight, and what that lets the flight do.
+ * What the player has on them for an elytra flight, and what becomes of it when that isn't enough to get there.
  */
 public class ElytraGearTest {
 
@@ -56,6 +66,11 @@ public class ElytraGearTest {
     private static final class TestPlayer extends LocalPlayer {
 
         private ItemStack chest;
+        private boolean gliding;
+        private boolean onGround;
+        private boolean inWater;
+        private int air;
+        private Vec3 motion;
 
         private TestPlayer() {
             super(null, null, null, null, null, false, false);
@@ -65,11 +80,40 @@ public class ElytraGearTest {
         public ItemStack getItemBySlot(EquipmentSlot slot) {
             return slot == EquipmentSlot.CHEST ? chest : super.getItemBySlot(slot);
         }
+
+        @Override
+        public boolean isFallFlying() {
+            return gliding;
+        }
+
+        @Override
+        public boolean onGround() {
+            return onGround;
+        }
+
+        @Override
+        public boolean isInWater() {
+            return inWater;
+        }
+
+        @Override
+        public int getAirSupply() {
+            return air;
+        }
+
+        @Override
+        public Vec3 getDeltaMovement() {
+            return motion;
+        }
     }
 
     private Settings settings;
     private Consumer<Component> logger;
     private boolean allowInventory;
+    private boolean autoJump;
+    private boolean useCache;
+    private ClientLevel world;
+    private Baritone baritone;
     private TestPlayer player;
     private ElytraProcess process;
     private ElytraBehavior behavior;
@@ -81,19 +125,37 @@ public class ElytraGearTest {
         settings.logger.value = message -> {};
         allowInventory = settings.allowInventory.value;
         settings.allowInventory.value = false;
+        autoJump = settings.elytraAutoJump.value;
+        settings.elytraAutoJump.value = false;
+        useCache = settings.elytraUseCache.value;
+        settings.elytraUseCache.value = false; // there is no directory for a world here
         // chat goes through Minecraft.execute, which does it right away on the thread of the game
         TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", Thread.currentThread());
 
         player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
         player.chest = new ItemStack(Items.ELYTRA);
+        player.air = 300;
+        player.motion = Vec3.ZERO;
+        // with nothing in it, it only knows which dimension it is
+        world = TestBaritone.allocate(ClientLevel.class);
+        TestBaritone.set(Level.class, world, "dimension", Level.OVERWORLD);
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
-            if (method.getName().equals("player")) {
-                return player;
+            switch (method.getName()) {
+                case "player":
+                    return player;
+                case "playerMotion":
+                    return player.motion;
+                case "world":
+                    return world;
+                case "entitiesStream":
+                    return Stream.empty();
+                default:
+                    throw new UnsupportedOperationException(method.getName());
             }
-            throw new UnsupportedOperationException(method.getName());
         });
-        Baritone baritone = TestBaritone.with(ctx);
+        baritone = TestBaritone.with(ctx);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", ctx);
         process = (ElytraProcess) ElytraProcess.create(baritone);
         behavior = TestBaritone.allocate(ElytraBehavior.class);
@@ -105,6 +167,9 @@ public class ElytraGearTest {
     public void restore() {
         settings.logger.value = logger;
         settings.allowInventory.value = allowInventory;
+        settings.elytraAutoJump.value = autoJump;
+        settings.elytraUseCache.value = useCache;
+        process.onLostControl();
         TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", null);
     }
 
@@ -112,6 +177,22 @@ public class ElytraGearTest {
         Method method = declaring.getDeclaredMethod(name);
         method.setAccessible(true);
         return method.invoke(object);
+    }
+
+    // a flight that isn't in the air, and has no path yet
+    private void startFlight() throws Exception {
+        NetherPathfinderContext terrain = (NetherPathfinderContext) call(ElytraProcess.class, process, "getNpfContext");
+        behavior = new ElytraBehavior(baritone, process, terrain, new BlockPos(1000, 64, 0), false);
+        TestBaritone.set(ElytraBehavior.class, behavior, "timeLastCacheCull", System.currentTimeMillis());
+        TestBaritone.set(ElytraProcess.class, process, "behavior", behavior);
+        TestBaritone.set(ElytraProcess.class, process, "allowTight", settings.elytraAllowTightSpaces.value);
+        TestBaritone.set(ElytraProcess.class, process, "allowAboveBuildLimit", settings.elytraAllowAboveBuildLimit.value);
+        process.state = ElytraProcess.State.START_FLYING;
+    }
+
+    private boolean swimsUp() {
+        process.onTick(false, true);
+        return baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP);
     }
 
     private boolean landsForSafety() throws Exception {
@@ -163,5 +244,21 @@ public class ElytraGearTest {
         }
         player.getInventory().items.set(8, new ItemStack(Items.BREAD));
         assertEquals(InteractionHand.OFF_HAND, fireworkIn());
+    }
+
+    @Test
+    public void inTheWaterItSwimsUp() throws Exception {
+        startFlight();
+        assertFalse(swimsUp());
+        player.inWater = true;
+        assertTrue("sinks and drowns", swimsUp());
+        player.inWater = false;
+        assertFalse(swimsUp());
+        // it can walk out of the water by itself, so it may go to the bottom, but not for longer than it can breathe
+        settings.elytraAutoJump.value = true;
+        player.inWater = true;
+        assertFalse(swimsUp());
+        player.air = 100;
+        assertTrue(swimsUp());
     }
 }

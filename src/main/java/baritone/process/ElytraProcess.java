@@ -100,6 +100,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // how far above those last blocks the landing can start from, see isInLandingColumn
     private static final int LANDING_ENTRY_CLEARANCE = 2;
     private static final int LANDING_DURABILITY = 30;
+    private static final int AFLOAT_TICKS = 40; // longer than it takes to brush over the water
+    private static final int AUTO_JUMP_AIR_TICKS = 200; // of 300, enough to get up again from as deep as it sinks meanwhile
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private Set<BetterBlockPos> badLandingSpots = new HashSet<>();
@@ -119,9 +121,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // flew into a wall with nowhere to go, see orbitTooTight()
     private boolean hitWallWithNowhereToGo;
 
+    // how long the player has been in the water, up to AFLOAT_TICKS, when that was said in chat
+    private int ticksInWater;
+
     @Override
     public void onLostControl() {
         this.safetyLandingAnnounced = false;
+        this.ticksInWater = 0;
         onLostControl(true);
     }
 
@@ -276,6 +282,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             behavior.landingMode = this.state == State.LANDING;
             this.goal = null;
             baritone.getInputOverrideHandler().clearAllKeys();
+            this.stayAfloat();
             // while a chunk is being written into the pathfinder's copy of the world nothing can be solved against it,
             // but the tick still has to say where to look
             final boolean canSolve = this.behavior.npfContext.tryAcquireReadLock();
@@ -370,12 +377,34 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 baritone.getPathingBehavior().secretInternalSegmentCancel();
             }
             baritone.getInputOverrideHandler().clearAllKeys();
+            this.stayAfloat();
             // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
             if (ctx.player().getDeltaMovement().y < -0.377) {
                 baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
             }
         }
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
+    /**
+     * Swims up when the flight has ended in the water. There is no way on through it for the pathfinder, so nothing else
+     * would press a key, and the player would sink and drown. With elytraAutoJump it can walk out of shallow water and
+     * take off again once it's on the bottom, so then it only comes up for air.
+     */
+    private void stayAfloat() {
+        if (!ctx.player().isInWater()) {
+            if (this.ticksInWater > 0 && this.ticksInWater < AFLOAT_TICKS) {
+                this.ticksInWater--;
+            }
+            return;
+        }
+        if (Baritone.settings().elytraAutoJump.value && ctx.player().getAirSupply() > AUTO_JUMP_AIR_TICKS) {
+            return;
+        }
+        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        if (this.ticksInWater < AFLOAT_TICKS && ++this.ticksInWater == AFLOAT_TICKS) {
+            logDirect("In the water, and I can't take off from here. Staying afloat until you stop me");
+        }
     }
 
     private void watchForWallHitWithNowhereToGo() {
