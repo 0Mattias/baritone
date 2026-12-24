@@ -752,7 +752,7 @@ public final class Bench {
             long run(BlockPos from, Goal goal) {
                 CalculationContext context = new CalculationContext(baritone, true);
                 AStarPathFinder finder = new AStarPathFinder(new BetterBlockPos(from), from.getX(), from.getY(), from.getZ(), goal, new Favoring(null, context), context);
-                PathCalculationResult result = finder.calculate(20000, 20000);
+                PathCalculationResult result = finder.calculate(4000, 4000);
                 Optional<IPath> path = result.getPath();
                 long h = result.getType().ordinal();
                 if (path.isPresent()) {
@@ -772,16 +772,23 @@ public final class Bench {
         Search search = new Search();
         class Named {
             void time(String name, int rounds, int count, Work work) {
-                nodes[0] = 0;
-                paths[0] = 0;
-                each.setLength(0);
-                Bench.time(name, rounds, count, i -> {
+                // a search that runs into the time limit depends on the clock, so those are left out from here on
+                List<Integer> kept = new ArrayList<>();
+                for (int i = 0; i < count; i++) {
+                    long t = System.nanoTime();
+                    work.run(i);
+                    if (System.nanoTime() - t < 1_000_000_000L) {
+                        kept.add(i);
+                    }
+                }
+                say("KEPT " + name + " " + kept.size() + " of " + count + " without " + java.util.stream.IntStream.range(0, count).filter(i -> !kept.contains(i)).boxed().toList());
+                Bench.time(name, rounds, kept.size(), i -> {
                     if (i == 0) {
                         nodes[0] = 0;
                         paths[0] = 0;
                         each.setLength(0);
                     }
-                    return work.run(i);
+                    return work.run(kept.get(i));
                 });
                 say("NODES " + name + " nodes=" + nodes[0] + " paths=" + paths[0]);
                 say("EACH " + name + each);

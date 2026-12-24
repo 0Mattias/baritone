@@ -10,7 +10,6 @@ jobs:
     outputs:
       builds: ${{ steps.p.outputs.builds }}
       runs: ${{ steps.p.outputs.runs }}
-      jobs: ${{ steps.p.outputs.jobs }}
       form: ${{ steps.p.outputs.form }}
       profile: ${{ steps.p.outputs.profile }}
     steps:
@@ -111,11 +110,11 @@ jobs:
         mkdir -p mc; python3 bench/launch.py setup mc
         lscpu | grep "Model name"
         n=0
-        for b in $(echo "${{ matrix.order }}" | cut -d: -f2- | tr , ' '); do
+        for b in $(echo "${{ matrix.order }}" | cut -d: -f2 | tr , ' '); do
           n=$((n+1)); rm -rf game; mkdir -p game/saves; tar xzf world.tgz -C game/saves
           extra=""
           [ "${{ needs.plan.outputs.profile }}" = yes ] && extra="-XX:StartFlightRecording=settings=profile,filename=$PWD/$n-$b.jfr,maxsize=500m -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
-          xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-${{ needs.plan.outputs.form }}.jar $extra -Dbaritone.bench=run -Dbaritone.bench.jobs=${{ needs.plan.outputs.jobs }} -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
+          xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-${{ needs.plan.outputs.form }}.jar $extra -Dbaritone.bench=run -Dbaritone.bench.jobs=$(echo "${{ matrix.order }}" | cut -d: -f3 | tr + ,) -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
           echo "=== RESULT $b ${{ matrix.order }} $n"; grep -v "^EACH" $n-$b.txt || tail -40 $n-$b.log
           grep -m 40 -A 6 "Exception" $n-$b.log | head -80 || true
         done
