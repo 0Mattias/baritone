@@ -277,7 +277,9 @@ class SwarmSky implements SwarmBot.Body {
     private void swim(final SwarmBot.Move move) {
         this.held = this.pos.y + (this.gliding ? 0.4 : 1.62) < this.sea ? this.held + 1 : 0;
         this.jumpHeld = move.jump;
-        final Vec3 way = this.motion.add(0, move.jump ? 0.04 : 0, 0);
+        // up to there the game takes it for a puddle, and jumps
+        final boolean puddle = this.onGround() && this.sea - this.pos.y <= 0.4;
+        final Vec3 way = this.motion.add(0, !move.jump ? 0 : puddle ? 0.42 : 0.04, 0);
         final Vec3 to = this.slide(this.pos, way);
         this.landed = to == null || to.y <= this.floor;
         this.gliding &= !this.landed && !move.fold;
@@ -450,7 +452,8 @@ class SwarmSky implements SwarmBot.Body {
         return this.inWater() && this.sea - this.floor > 1.5;
     }
 
-    private boolean inWater() {
+    @Override
+    public boolean inWater() {
         return this.pos.y < this.sea;
     }
 

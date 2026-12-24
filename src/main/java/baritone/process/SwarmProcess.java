@@ -512,6 +512,11 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         return isWater(feet) && (isWater(feet.above()) || isWater(feet.below()));
     }
 
+    @Override
+    public boolean inWater() {
+        return ctx.player().isInWater();
+    }
+
     private boolean isWater(final BlockPos pos) {
         return ctx.world().getFluidState(pos).is(FluidTags.WATER);
     }

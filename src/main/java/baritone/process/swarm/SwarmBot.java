@@ -66,6 +66,11 @@ public final class SwarmBot {
         boolean inDeepWater();
 
         /**
+         * Whether any of it is in water, however shallow. Nobody jumps out of that by pressing jump once
+         */
+        boolean inWater();
+
+        /**
          * Whether it stands on magma, which does nothing to whoever sneaks
          */
         boolean onMagma();
@@ -914,6 +919,11 @@ public final class SwarmBot {
                 this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
                 this.order = null;
                 move.done = true;
+                return;
+            }
+            if (body.inWater()) {
+                // jump only pushes it up a little there, on the bottom as well. held, it comes out of there like whoever swims
+                move.jump = true;
                 return;
             }
             // the game starts a glide when jump is pressed in the air, not while it's held. one that is put into the air while it

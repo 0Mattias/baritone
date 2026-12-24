@@ -1052,6 +1052,26 @@ public class SwarmBotTest {
         assertFalse(this.bot.busy());
     }
 
+    /**
+     * It used to press jump on every other tick there, which never got it out of the water
+     */
+    @Test
+    public void takesOffOutOfWaterThatIsShallow() {
+        for (final double deep : new double[]{0.3, 0.9, 1.4, 1.9, 5.9}) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky pond = new SwarmSky(30, 320, new Vec3(0, 30, 0));
+            pond.sea = 30 + deep;
+            pond.landed = true;
+            bot.connected();
+            bot.hear(order(1, 1000, fly(0, 90, 0, 0)), 0);
+            int t = 0;
+            for (; t < 400 && !(pond.gliding && pond.pos.y > 60); t++) {
+                pond.move(bot.tick(pond, t));
+            }
+            assertTrue(deep + " deep: at " + pond.pos + " after " + t, t < 200);
+        }
+    }
+
     @Test
     public void waitsForTheLandToLoadBeforeItLands() {
         this.sky.pos = new Vec3(0, 110, 0);
