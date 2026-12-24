@@ -332,8 +332,8 @@ impl Brain {
         // an enderman that happens to stand there
         let (pearls, rods) = self.short_of(s);
         if pearls > 0
-            && s.hp >= 15.0
-            && s.armour() >= 10.0
+            && s.hp >= 18.0
+            && s.armour() >= 18.0 // in iron it lost
             && s.bag.best_sword().is_some()
             && let Some(m) = s.mobs.iter().find(|m| m.kind == Kind::Enderman && s.far(m.x, m.z) < 32.0)
         {

@@ -112,8 +112,8 @@ pub struct Talker {
     goal: u32,
     last: Option<Result<(), String>>,
     spot: Place,
-    /// Which of the places around it to try next. It goes on from there also when the order is given again
-    around: usize,
+    /// Where the thing stands that it has just put down
+    put: Option<Place>,
     pub acts: HashMap<String, u32>,
     pub stuck: HashMap<String, u32>,
     said: String,
@@ -194,7 +194,7 @@ impl Talker {
             goal: 0,
             last: None,
             spot: [0.0; 3],
-            around: 0,
+            put: None,
             acts: HashMap::new(),
             stuck: HashMap::new(),
             said: String::new(),
@@ -293,6 +293,7 @@ impl Talker {
                     self.chest = Some((at, line.get("holds").clone()));
                 }
             }
+            "put" => self.put = line.get("at").spot(),
             "eye" => {
                 if let (Some(a), Some(b)) = (line.get("from").spot(), line.get("to").spot()) {
                     self.eye = Some((a[0], a[2], (b[2] - a[2]).atan2(b[0] - a[0])));
@@ -428,7 +429,7 @@ impl Talker {
                 Kind::Piglin | Kind::Crossbow if !golden => 12.0,
                 _ => 0.0,
             };
-            if a.angry || a.sees && far < near {
+            if a.angry || a.sees && far < near && !names::is_calm(&a.what) {
                 self.after_us.insert(a.id, self.now);
             }
         }
@@ -735,7 +736,7 @@ impl Talker {
             }
             Order::Flee { x, z } => once(go([x, 64.0, z], 3, ANY)),
             Order::Down { deep } => once(go([me[0], top - deep, me[2]], 1, 1)),
-            Order::Surface => once(go([me[0], top, me[2]], 3, 2)),
+            Order::Surface => once(go([me[0], top, me[2]], 1, 1)),
             Order::GetOut => {
                 if self.me.get("lava").is() {
                     self.phase = 0;
@@ -849,41 +850,20 @@ impl Talker {
                 }
             }
             Order::Place(item) => {
-                const AROUND: [(f64, f64); 8] = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (2.0, 0.0), (-2.0, 0.0), (0.0, 2.0), (0.0, -2.0)];
-                if let Some(end) = last.filter(|_| self.deep() <= 4.0 || phase % 2 == 0) {
-                    match end {
-                        Ok(()) => {
-                            self.own.push((self.dim, item, [self.spot[0], self.spot[1] + 1.0, self.spot[2]]));
-                            self.around += 1; // or the next one would go where this one stands
-                            return End(How::Done);
-                        }
-                        Err(why) if why == "out" => return stuck(Why::Lacks),
-                        Err(why) => {
-                            self.around += 1;
-                            // it can't even get there, so that is water, or nothing at all
-                            self.tries += 1 + 3 * (why == "noway") as u32;
-                            if self.tries > 7 {
-                                return stuck(Why::Refused);
-                            }
-                        }
+                if phase == 0 {
+                    let Some(name) = self.holds(item).first().map(|h| h.0.clone()) else { return stuck(Why::Lacks) };
+                    // the bot sees where there is room for it, and says where that was
+                    self.put = None;
+                    return Act(act("use").with("what", name));
+                }
+                match (last, self.put.take()) {
+                    (_, Some(at)) => {
+                        self.own.push((self.dim, item, at));
+                        End(How::Done)
                     }
+                    (Some(Err(why)), _) if why == "out" => stuck(Why::Lacks),
+                    _ => stuck(Why::Refused),
                 }
-                // in a tunnel there is no room for anything, so it makes some first: a plan with nothing but air in it
-                let under = self.deep() > 4.0;
-                // not where something of its own stands: to make room there it would dig that up
-                let taken = |i: usize| {
-                    let (x, z) = (feet[0] + AROUND[i % 8].0, feet[2] + AROUND[i % 8].1);
-                    self.own.iter().any(|o| o.0 == self.dim && o.2[0] == x && o.2[2] == z && (o.2[1] - feet[1]).abs() < 3.0)
-                };
-                self.around = (self.around..self.around + 8).find(|&i| !taken(i)).unwrap_or(self.around);
-                let (dx, dz) = AROUND[self.around % 8];
-                self.spot = [feet[0] + dx, feet[1] - 1.0, feet[2] + dz];
-                if under && phase % 2 == 0 {
-                    let c = [self.spot[0], self.spot[1] + 1.0, self.spot[2]];
-                    return Act(act("build").with("file", "air.schem").with("corner", c).with("area", [c, c]));
-                }
-                let Some(name) = self.holds(item).first().map(|h| h.0.clone()) else { return stuck(Why::Lacks) };
-                Act(act("use").with("what", name).with("on", self.spot).with("side", "up"))
             }
             Order::Craft { item, n } => self.craft(item, n, phase, last),
             Order::Smelt { item, n } => {

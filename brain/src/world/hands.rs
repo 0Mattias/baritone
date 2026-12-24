@@ -803,7 +803,41 @@ impl World {
     }
 
     /// Using a thing on a block
+    /// A block that may stand anywhere near
+    fn put_near(&mut self, i: Item, name: &str, h: &mut Hands, w: &mut Work) -> End {
+        let under = self.deep > 4.0;
+        w.timer += DT;
+        if matches!(self.here().land, Land::Ocean | Land::Void | Land::LavaSea) && !under {
+            return End::NoWay;
+        }
+        if w.timer < if under { 2.0 } else { 0.8 } {
+            return End::Going;
+        }
+        let (bx, bz) = (self.x.floor(), self.z.floor());
+        let y = TOP - self.deep.floor();
+        for (dx, dz) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (2.0, 0.0), (0.0, 2.0), (-2.0, 0.0), (0.0, -2.0)] {
+            let (x, z) = (bx + dx, bz + dz);
+            if self.things.iter().any(|t| t.0 == self.dim && t.1.x == x + 0.5 && t.1.z == z + 0.5) {
+                continue;
+            }
+            self.bag.take(i, 1);
+            let (dim, x, z, deep) = (self.dim, x + 0.5, z + 0.5, TOP - y);
+            self.things.push((dim, Thing { item: i, x, z, deep }));
+            if i == Item::Chest {
+                self.stashes.push(Stash { dim, x, z, bag: Bag::of_size(27) });
+            }
+            h.says.push(Json::map().with("k", "put").with("what", name).with("at", [x - 0.5, y, z - 0.5]));
+            return End::Done;
+        }
+        End::Nothing
+    }
+
     fn click(&mut self, task: &Task, h: &mut Hands, w: &mut Work) -> End {
+        if task.to.is_none() {
+            let name = task.what.clone().unwrap_or_default();
+            let i = names::item(&name);
+            return if self.bag.has(i) { self.put_near(i, &name, h, w) } else { End::Out };
+        }
         let on = task.to.unwrap_or_default();
         let side = task.side.as_deref();
         let i = names::item(task.what.as_deref().unwrap_or(""));

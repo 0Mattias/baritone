@@ -173,11 +173,24 @@ pub fn mob(kind: Kind) -> &'static str {
     }
 }
 
+/// They leave the bot alone until something makes them angry
+pub fn is_calm(name: &str) -> bool {
+    matches!(name, "iron_golem" | "zombified_piglin" | "wolf" | "bee" | "llama" | "panda" | "enderman")
+}
+
 pub fn kind(name: &str, holds: Option<&str>) -> Option<Kind> {
     Some(match name {
         "zombie" | "husk" | "drowned" | "zombie_villager" => Kind::Zombie,
         "skeleton" | "stray" | "bogged" => Kind::Skeleton,
         "creeper" => Kind::Creeper,
+        // those that the brain has no word for, by what they are most like
+        "slime" => Kind::MagmaCube,
+        "witch" | "pillager" | "illusioner" => Kind::Crossbow,
+        "vindicator" | "evoker" | "ravager" => Kind::WitherSkeleton,
+        "polar_bear" | "iron_golem" => Kind::Hoglin,
+        "zombified_piglin" => Kind::Piglin,
+        "wolf" | "bee" | "phantom" | "vex" | "llama" | "panda" => Kind::Spider,
+        "guardian" => Kind::Skeleton,
         "spider" | "cave_spider" => Kind::Spider,
         "enderman" => Kind::Enderman,
         "silverfish" | "endermite" => Kind::Silverfish,
