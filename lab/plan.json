@@ -1,26 +1,29 @@
 {
- "at": 1798153765,
+ "at": 1798153951,
  "runs": [
   {
-   "slot": 6,
-   "seed": "4",
+   "slot": 9,
+   "seed": "21",
    "bot": "b2960dd59fd855f67872450d12edf8afbdd88041",
-   "minutes": 100,
-   "rate": 40
+   "minutes": 80,
+   "rate": 40,
+   "kit": "nether"
   },
   {
-   "slot": 7,
-   "seed": "6",
+   "slot": 10,
+   "seed": "22",
    "bot": "b2960dd59fd855f67872450d12edf8afbdd88041",
-   "minutes": 100,
-   "rate": 40
+   "minutes": 80,
+   "rate": 40,
+   "kit": "eyes"
   },
   {
-   "slot": 8,
-   "seed": "7",
+   "slot": 11,
+   "seed": "23",
    "bot": "b2960dd59fd855f67872450d12edf8afbdd88041",
-   "minutes": 100,
-   "rate": 40
+   "minutes": 80,
+   "rate": 40,
+   "kit": "end"
   }
  ]
 }

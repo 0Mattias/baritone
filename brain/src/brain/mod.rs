@@ -280,7 +280,9 @@ impl Brain {
             for t in l.worn.iter().chain([&l.shield]).flatten() {
                 bag.add_tool(*t);
             }
-            let gone = l.in_lava || l.dim == Dim::End;
+            self.mem.graves.push((l.dim, l.x, l.z, s.t));
+            // whatever killed it there twice will do so a third time
+            let gone = l.in_lava || l.dim == Dim::End || self.mem.is_bad(l.dim, l.x, l.z, s.t);
             self.mem.lost = (!gone && !bag.is_empty()).then_some(Lost { dim: l.dim, x: l.x, z: l.z, at: s.t, bag, tries: 0 });
         }
     }

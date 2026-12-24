@@ -55,6 +55,12 @@ def push():
     if not os.environ.get("LAB_PUSH"): return
     subprocess.run(["bash", str(here / "push.sh"), str(out), os.environ["LAB_PUSH"]])
 times = open(out / "machine.tsv", "a")
+kit = os.environ.get("LAB_KIT")
+if kit:
+    # only for trying a later part of the way by itself. such a run says nothing about how far the bot gets alone
+    import json
+    while "Bot" not in rcon("list") and time.time() < end: time.sleep(0.5)
+    for c in json.loads((here / "kits.json").read_text())[kit]: print(c, "->", rcon(c), flush=True)
 while time.time() < end and think.poll() is None and srv.poll() is None:
     time.sleep(5)
     if client.poll() is not None and starts < 40:

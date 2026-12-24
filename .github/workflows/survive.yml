@@ -65,7 +65,8 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       LAB_PUSH: claude/survival-out-${{ matrix.run.slot }}
-      LAB_NAME: "run ${{ github.run_id }}, seed ${{ matrix.run.seed }}, bot ${{ matrix.run.bot }}, lab ${{ github.sha }}, ${{ matrix.run.minutes }} minutes at ${{ matrix.run.rate }}"
+      LAB_KIT: ${{ matrix.run.kit }}
+      LAB_NAME: "${{ matrix.run.kit }} run ${{ github.run_id }}, seed ${{ matrix.run.seed }}, bot ${{ matrix.run.bot }}, lab ${{ github.sha }}, ${{ matrix.run.minutes }} minutes at ${{ matrix.run.rate }}"
     steps:
     - uses: actions/checkout@v6
     - uses: actions/setup-java@v5
