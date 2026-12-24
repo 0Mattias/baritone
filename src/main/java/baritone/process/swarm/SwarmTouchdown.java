@@ -22,13 +22,13 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The last moments before a glide comes to the ground. Ground that isn't flat has steps, and whoever runs into the side of
  * one at full speed is hurt by all the speed that it takes. So this goes on with the glide until it stands, and when that
- * hurts it takes the look nearby that hurts least: up, which costs speed, or past it.
+ * hurts it takes the look that hurts least: up or back, which costs speed, or past it.
  */
 final class SwarmTouchdown {
 
     private static final int TICKS = 24;
-    private static final double[] TURNS = {0, 15, -15, 35, -35, 60, -60, 90, -90};
-    private static final double[] CLIMBS = {0, 0.15, 0.3, 0.45, 0.6, 0.75};
+    private static final double[] TURNS = {0, 15, -15, 35, -35, 60, -60, 90, -90, 135, -135, 180};
+    private static final double[] CLIMBS = {0, 0.2, 0.45, 0.75};
     // what something is worth that only just hurts less, so that it doesn't turn away for nothing
     private static final double TURN_COST = 0.4;
     // the clearance of Blocks. only what is above the feet is a wall, the ground right below them isn't
@@ -37,7 +37,12 @@ final class SwarmTouchdown {
     // what is left of the speed after a tick on the ground
     private static final double GROUND_SLOWS = 0.546;
     private static final int DRY_AROUND = 3;
+    // down in lava or water, and over it at the end of what it looks at
     private static final double NOWHERE = 10000;
+    private static final double OVER = 1000;
+    // the game counts a glide that sinks faster than this as a fall
+    private static final double SINK = 0.5;
+    private static final double SINK_COST = 10;
     // for each of the places around it that isn't dry. more than any wall costs
     private static final double WET = 100;
     private static final double HURTS = 0.1;
@@ -45,11 +50,14 @@ final class SwarmTouchdown {
     private SwarmTouchdown() {}
 
     /**
-     * @param look where it would look on this tick, without a firework
+     * @param look    where it would look on this tick
+     * @param boosted whether a firework pushes it. nobody knows for how much longer, so a look has to do for both: when it's
+     *                over right away, and when it goes on
+     * @param fallen  how far it has fallen already, for the damage of the first touch
      */
-    static Vec3 soften(final SwarmBot.Body body, final Vec3 look) {
-        double least = harm(body, look, Double.POSITIVE_INFINITY);
-        if (least % NOWHERE % WET < HURTS) {
+    static Vec3 soften(final SwarmBot.Body body, final Vec3 look, final boolean boosted, final double fallen) {
+        double least = harm(body, look, boosted, fallen, Double.POSITIVE_INFINITY);
+        if (least < NOWHERE && least % WET < HURTS) {
             return look;
         }
         Vec3 best = look;
@@ -60,7 +68,7 @@ final class SwarmTouchdown {
                 final double flat = Math.sqrt(1 - climb * climb);
                 final Vec3 other = new Vec3(Math.cos(angle) * flat, climb, Math.sin(angle) * flat);
                 final double cost = TURN_COST * (1 + Math.abs(turn) / 90);
-                final double harm = cost + harm(body, other, least - cost);
+                final double harm = cost + harm(body, other, boosted, fallen, least - cost);
                 if (harm < least) {
                     least = harm;
                     best = other;
@@ -73,18 +81,23 @@ final class SwarmTouchdown {
     /**
      * The health that it takes to hold this look from here on, or more than the most when it is more than that
      */
-    private static double harm(final SwarmBot.Body body, final Vec3 look, final double most) {
+    private static double harm(final SwarmBot.Body body, final Vec3 look, final boolean boosted, final double fallen, final double most) {
+        final double harm = harm(body, look, boosted ? 1 : 0, fallen, most);
+        return boosted && harm < most ? Math.max(harm, harm(body, look, TICKS, fallen, most)) : harm;
+    }
+
+    private static double harm(final SwarmBot.Body body, final Vec3 look, final int boost, final double before, final double most) {
         Vec3 pos = body.position();
         Vec3 move = body.motion();
         double harm = 0;
-        double fallen = 1;
+        double fallen = Math.max(1, before);
         int ground = 0;
         for (int tick = 0; tick < TICKS && harm < most; tick++) {
             if (move.y > -0.5) {
                 fallen = Math.min(fallen, 1);
             }
             // the glide goes on for one more tick on the ground, and then it slides
-            move = ground < 2 ? SwarmAir.glide(move, look, false) : new Vec3(move.x * GROUND_SLOWS, -0.08, move.z * GROUND_SLOWS);
+            move = ground < 2 ? SwarmAir.glide(move, look, tick < boost) : new Vec3(move.x * GROUND_SLOWS, -0.08, move.z * GROUND_SLOWS);
             double x = move.x;
             double y = move.y;
             double z = move.z;
@@ -121,15 +134,19 @@ final class SwarmTouchdown {
                 break;
             }
         }
-        return harm < most ? harm + wet(body, pos) : harm;
+        if (ground == 0) {
+            // it would fall on. whoever has no speed left and looks up does that, and level it would float down
+            harm += Math.max(0, -move.y - SINK) * SINK_COST;
+        }
+        return harm < most ? harm + wet(body, pos, ground > 0) : harm;
     }
 
-    private static double wet(final SwarmBot.Body body, final Vec3 pos) {
+    private static double wet(final SwarmBot.Body body, final Vec3 pos, final boolean down) {
         double wet = 0;
         for (int x = -DRY_AROUND; x <= DRY_AROUND; x += DRY_AROUND) {
             for (int z = -DRY_AROUND; z <= DRY_AROUND; z += DRY_AROUND) {
                 if (Double.isNaN(body.dryGround(pos.add(x, 0.5, z)))) {
-                    wet += x == 0 && z == 0 ? NOWHERE : WET;
+                    wet += x == 0 && z == 0 ? down ? NOWHERE : OVER : WET;
                 }
             }
         }
