@@ -49,6 +49,11 @@ public final class InventoryBehavior extends Behavior implements Helper {
 
     int ticksSinceLastInventoryMove;
     int[] lastTickRequestedMove; // not everything asks every tick, so remember the request while coming to a halt
+    private static final int UNDONE_BEFORE_WAITING = 3;
+    private static final int TICKS_AFTER_UNDONE = 200;
+    private int[] lastMove; // the last one that was really made
+    private Item lastMoved;
+    private int timesUndone; // in a row the same item was back where it came from
     private boolean waitingForThrowaway; // it was selected, but the hotbar still has something else there
 
     public InventoryBehavior(Baritone baritone) {
@@ -129,7 +134,19 @@ public final class InventoryBehavior extends Behavior implements Helper {
             logDebug("Inventory move requested but delaying until stationary");
             return false;
         }
+        Item moving = ctx.player().getInventory().items.get(inInventory).getItem();
+        // servers that have a menu item in the hotbar put it back each time. nobody uses up a stack in a second
+        boolean waits = timesUndone >= UNDONE_BEFORE_WAITING;
+        boolean undone = lastMove != null && lastMove[0] == inInventory && lastMove[1] == inHotbar && lastMoved == moving
+                && ticksSinceLastInventoryMove <= (waits ? TICKS_AFTER_UNDONE : 20);
+        if (undone && waits && ticksSinceLastInventoryMove < TICKS_AFTER_UNDONE) {
+            lastTickRequestedMove = null;
+            return false;
+        }
         ctx.playerController().windowClick(ctx.player().inventoryMenu.containerId, inInventory < 9 ? inInventory + 36 : inInventory, inHotbar, ClickType.SWAP, ctx.player());
+        timesUndone = undone ? timesUndone + 1 : 0;
+        lastMove = new int[]{inInventory, inHotbar};
+        lastMoved = moving;
         ticksSinceLastInventoryMove = 0;
         lastTickRequestedMove = null;
         if (inHotbar == 7) {
