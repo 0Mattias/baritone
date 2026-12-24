@@ -32,6 +32,7 @@ import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class MovementAscend extends Movement {
@@ -62,6 +63,25 @@ public class MovementAscend extends Movement {
                 prior,
                 prior.above()
         );
+    }
+
+    @Override
+    public Set<BetterBlockPos> getValidPositions() {
+        Set<BetterBlockPos> valid = super.getValidPositions();
+        BetterBlockPos feet = ctx.playerFeet();
+        if (!inStairBelow(feet, src) && !inStairBelow(feet, dest)) {
+            return valid;
+        }
+        // or else the path goes back to where it left that stair, and has us climb it again, for ever
+        return ImmutableSet.<BetterBlockPos>builder().addAll(valid).add(feet).build();
+    }
+
+    /**
+     * Whether the feet are in the stair that is the floor of pos. That's where the low half of a stair has them
+     */
+    private boolean inStairBelow(BetterBlockPos feet, BetterBlockPos pos) {
+        return feet.y == pos.y - 1 && feet.x == pos.x && feet.z == pos.z
+                && BlockStateInterface.getBlock(ctx, feet) instanceof StairBlock;
     }
 
     public static double cost(CalculationContext context, int x, int y, int z, int destX, int destZ) {
@@ -162,7 +182,8 @@ public class MovementAscend extends Movement {
 
     @Override
     public MovementState updateState(MovementState state) {
-        if (ctx.playerFeet().y < src.y) {
+        BetterBlockPos feet = ctx.playerFeet();
+        if (feet.y < src.y && !inStairBelow(feet, src)) {
             // this check should run even when in preparing state (breaking blocks)
             return state.setStatus(MovementStatus.UNREACHABLE);
         }
