@@ -21,8 +21,6 @@ import baritone.api.command.argument.IArgConsumer;
 import baritone.api.command.exception.CommandException;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
-import baritone.api.pathing.goals.GoalXZ;
-import baritone.api.pathing.goals.GoalYLevel;
 import baritone.api.utils.BetterBlockPos;
 
 import java.util.stream.Stream;
@@ -38,19 +36,16 @@ public enum RelativeGoal implements IDatatypePost<Goal, BetterBlockPos> {
 
         final IArgConsumer consumer = ctx.getConsumer();
 
-        GoalBlock goalBlock = consumer.peekDatatypePostOrNull(RelativeGoalBlock.INSTANCE, origin);
-        if (goalBlock != null) {
-            return goalBlock;
+        // go by how many coordinates there are, not by how many can be read,
+        // or a typo in the z of "x y z" makes it "x z", and one in the y makes it a y level of x
+        if (consumer.has(3)) {
+            return consumer.getDatatypePost(RelativeGoalBlock.INSTANCE, origin);
         }
-
-        GoalXZ goalXZ = consumer.peekDatatypePostOrNull(RelativeGoalXZ.INSTANCE, origin);
-        if (goalXZ != null) {
-            return goalXZ;
+        if (consumer.has(2)) {
+            return consumer.getDatatypePost(RelativeGoalXZ.INSTANCE, origin);
         }
-
-        GoalYLevel goalYLevel = consumer.peekDatatypePostOrNull(RelativeGoalYLevel.INSTANCE, origin);
-        if (goalYLevel != null) {
-            return goalYLevel;
+        if (consumer.has(1)) {
+            return consumer.getDatatypePost(RelativeGoalYLevel.INSTANCE, origin);
         }
 
         // when the user doesn't input anything, default to the origin

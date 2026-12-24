@@ -45,7 +45,7 @@ more than 200 ticks off is refused.
 | `meet` | `other`, `at`, `vel`, `from`, `alone` | Cut that player off and hit it. Steer by its own sight, and by these fields only while it sees nothing. With `alone` true, turn in behind it instead of flying alongside; that is only for comparing, and may be left out |
 | `glide` | `way` | Hold this look and light no fireworks. Only a test's runner gets it, to slow down on purpose |
 | `travel` | `to`, `land`, `dim` | Go there however far it is, by Baritone's own elytra pathfinder: take off, look for a way, fly it, and circle there. With `land` true, or under a roof, land there instead, within 150 blocks of `to`, and be done. With `dim`, only while it is in that dimension. Only for bots with `travel` in `can` |
-| `land` | | Come down on dry ground. Over lava, water or land that isn't loaded it flies on to the nearest dry spot, for as long as it has fireworks. Under a roof Baritone's pathfinder does the landing |
+| `land` | | Come down on dry ground. Over lava, water or land that isn't loaded it goes to the nearest dry spot that nothing stands in the way of, and with fireworks also up on a cliff or over a ridge. With nothing dry in sight it flies on, for as long as it has fireworks. Under a roof Baritone's pathfinder does the landing |
 
 - An order with a lower `n` than the last is ignored.
 - After `until`, with nothing newer, the bot lands by itself. So nobody keeps flying when the planner dies.

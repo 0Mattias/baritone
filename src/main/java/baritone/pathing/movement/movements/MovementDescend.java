@@ -31,9 +31,16 @@ import baritone.utils.BlockStateInterface;
 import baritone.utils.pathing.MutableMoveResult;
 import com.google.common.collect.ImmutableSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.DiodeBlock;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -157,7 +164,7 @@ public class MovementDescend extends Movement {
             BlockState ontoBlock = context.get(destX, newY, destZ);
             int unprotectedFallHeight = fallHeight - (y - effectiveStartHeight); // equal to fallHeight - y + effectiveFallHeight, which is equal to -newY + effectiveFallHeight, which is equal to effectiveFallHeight - newY
             double tentativeCost = WALK_OFF_BLOCK_COST + FALL_N_BLOCKS_COST[unprotectedFallHeight] + frontBreak + costSoFar;
-            if (reachedMinimum && MovementHelper.isWater(ontoBlock) && !MovementHelper.isWaterloggedSolidTop(ontoBlock)) {
+            if (reachedMinimum && MovementHelper.isWater(ontoBlock) && !MovementHelper.isWaterloggedSolidTop(ontoBlock) && !MovementHelper.isWaterloggedObstacle(ontoBlock)) {
                 if (!MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
                     return false;
                 }
@@ -211,7 +218,7 @@ public class MovementDescend extends Movement {
                 res.cost = tentativeCost;
                 return false;
             }
-            if (reachedMinimum && context.hasWaterBucket && unprotectedFallHeight <= context.maxFallHeightBucket + 1 && MovementHelper.canPourWaterOnto(ontoBlock)) {
+            if (reachedMinimum && context.hasWaterBucket && unprotectedFallHeight <= context.maxFallHeightBucket + 1 && MovementHelper.canPourWaterOnto(ontoBlock) && canUseBucket(context, y, destX, newY + 1, destZ)) {
                 res.x = destX;
                 res.y = newY + 1;// this is the block we're falling onto, so dest is +1
                 res.z = destZ;
@@ -221,6 +228,38 @@ public class MovementDescend extends Movement {
                 return false;
             }
         }
+    }
+
+    /**
+     * Whether a water bucket used while falling from startY down to this position leaves water here, or right above
+     */
+    private static boolean canUseBucket(CalculationContext context, int startY, int x, int y, int z) {
+        BlockState state = context.get(x, y, z);
+        Block block = state.getBlock();
+        if (state.hasBlockEntity()
+                || block instanceof ButtonBlock
+                || block instanceof LeverBlock
+                || block instanceof DiodeBlock
+                || block instanceof RedStoneWireBlock
+                || block instanceof FenceGateBlock) {
+            return false; // the click presses or opens that, and the bucket stays full
+        }
+        // sugar cane, tall grass: that's all we'd see when looking down, until it's too late. from startY - 1 up we break
+        // whatever is there. and a ladder stops the fall
+        for (int above = y + 1; above <= y + 3 && above < startY - 1; above++) {
+            Block hiding = context.getBlock(x, above, z);
+            if (!(hiding instanceof AirBlock) && !MovementHelper.isClimbable(hiding)) {
+                return false;
+            }
+        }
+        // if there is a flower here, the water goes on top of that
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (context.getBlock(x + side.getStepX(), y, z + side.getStepZ()) == Blocks.SPONGE
+                    || context.getBlock(x + side.getStepX(), y + 1, z + side.getStepZ()) == Blocks.SPONGE) {
+                return false; // soaks it up
+            }
+        }
+        return true;
     }
 
     @Override
@@ -240,7 +279,7 @@ public class MovementDescend extends Movement {
             }*/
         }
 
-        if (!MovementHelper.openDoors(ctx, state, src, dest.above())) {
+        if (!MovementHelper.openDoors(ctx, state, src, dest.above()) || !MovementHelper.openGates(ctx, state, src, dest)) {
             return state;
         }
 

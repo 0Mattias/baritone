@@ -1,0 +1,219 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import baritone.api.Settings;
+import baritone.api.pathing.goals.GoalRunAway;
+import baritone.api.process.PathingCommand;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.BlockOptionalMetaLookup;
+import baritone.api.utils.IPlayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * #mine, in the tick after the last ore that it knows of is gone.
+ */
+public class MineProcessTest {
+
+    private final List<Runnable> restore = new ArrayList<>();
+    private Settings settings;
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class TestPlayer extends LocalPlayer {
+
+        private TestPlayer() {
+            super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public BlockPos blockPosition() {
+            return new BlockPos(0, 64, 0);
+        }
+
+        @Override
+        public ItemStack getItemBySlot(EquipmentSlot slot) {
+            return ItemStack.EMPTY;
+        }
+    }
+
+    /**
+     * Never made with this constructor. One chunk with nothing in it is loaded
+     */
+    private static final class TestChunks extends ClientChunkCache {
+
+        private LevelChunk chunk;
+
+        private TestChunks() {
+            super(null, 0);
+        }
+
+        @Override
+        public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
+            return x == 0 && z == 0 ? chunk : null;
+        }
+
+        @Override
+        public boolean hasChunk(int x, int z) {
+            return x == 0 && z == 0;
+        }
+    }
+
+    private <T> void set(Settings.Setting<T> setting, T value) {
+        T before = setting.value;
+        restore.add(() -> setting.value = before);
+        setting.value = value;
+    }
+
+    @Before
+    public void setUp() {
+        settings = TestSettings.get();
+        // what these are about isn't there: things in the inventory, food, effects, entities, and other threads
+        set(settings.allowPlace, false);
+        set(settings.allowWaterBucketFall, false);
+        set(settings.allowSprint, false);
+        set(settings.considerPotionEffects, false);
+        set(settings.mineScanDroppedItems, false);
+        set(settings.mineGoalUpdateInterval, 0);
+        set(settings.notificationOnMineFail, false);
+        set(settings.logger, message -> {});
+        // chat goes through Minecraft.execute, which does it right away on the thread of the game
+        Minecraft mc = Minecraft.getInstance();
+        TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
+        restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameThread", null));
+    }
+
+    @After
+    public void restore() {
+        restore.forEach(Runnable::run);
+    }
+
+    // it knows of one diamond ore, and that has just been mined
+    private static MineProcess afterTheLastOre() {
+        LevelChunkSection[] sections = new LevelChunkSection[24];
+        for (int i = 0; i < sections.length; i++) {
+            sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
+        }
+        LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
+        TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
+        TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
+        TestChunks chunks = TestBaritone.allocate(TestChunks.class);
+        chunks.chunk = chunk;
+        ClientLevel world = TestBaritone.allocate(ClientLevel.class);
+        TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
+        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
+        TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
+        Minecraft mc = TestBaritone.allocate(Minecraft.class);
+        TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
+        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+
+        IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "minecraft":
+                    return mc;
+                case "player":
+                    return player;
+                case "world":
+                    return world;
+                case "worldData": // there is no cache either
+                    return null;
+                case "playerFeet":
+                    return new BetterBlockPos(0, 64, 0);
+                case "getSelectedBlock":
+                    return Optional.empty();
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        MineProcess process = new MineProcess(TestBaritone.with(ctx));
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<>(Collections.singletonList(new BlockPos(5, 64, 5))));
+        TestBaritone.set(MineProcess.class, process, "blacklist", new ArrayList<BlockPos>());
+        TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<BlockPos, Long>());
+        return process;
+    }
+
+    @Test
+    public void goesLookingForMore() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        PathingCommand command = process.onTick(false, true);
+        assertTrue("a goal of nothing can't be reached, and that ends the mine: " + command.goal, command.goal instanceof GoalRunAway);
+        assertTrue(process.isActive());
+    }
+
+    /**
+     * The search for it may still run when it's gone, and then fail
+     */
+    @Test
+    public void theSearchForTheLastOreFailingDoesNotEndTheMine() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = afterTheLastOre();
+        process.onTick(false, true);
+        PathingCommand command = process.onTick(true, true);
+        assertTrue("gave up", process.isActive());
+        assertTrue(command.goal instanceof GoalRunAway);
+        // but when there's no way to go looking either, that's the end of it
+        process.onTick(false, true);
+        assertNull(process.onTick(true, true));
+        assertFalse(process.isActive());
+    }
+
+    @Test
+    public void isDoneIfItMayNotExplore() {
+        set(settings.exploreForBlocks, false);
+        MineProcess process = afterTheLastOre();
+        assertNull(process.onTick(false, true));
+        assertFalse(process.isActive());
+    }
+}

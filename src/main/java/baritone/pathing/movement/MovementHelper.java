@@ -186,7 +186,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         FluidState fluidState = state.getFluidState();
         if (!fluidState.isEmpty()) {
-            if (fluidState.getType().getAmount(fluidState) != 8) {
+            if (fluidState.getType().getAmount(fluidState) != 8 || isWaterloggedObstacle(state)) {
                 return NO;
             } else {
                 return MAYBE;
@@ -407,7 +407,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block == Blocks.LADDER || (isClimbable(block) && Baritone.settings().allowVines.value)) { // TODO reconsider this
             return YES;
         }
-        if (block == Blocks.FARMLAND || block == Blocks.DIRT_PATH || block == Blocks.SOUL_SAND) {
+        if (block == Blocks.FARMLAND || block == Blocks.DIRT_PATH || block == Blocks.SOUL_SAND || block == Blocks.MUD) {
             return YES;
         }
         if (block == Blocks.ENDER_CHEST || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST) {
@@ -761,6 +761,18 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     /**
+     * Returns whether or not the block has water in it but no room for us, such as a waterlogged fence, leaves or
+     * stairs. Those are as much in the way as dry ones, and no water to swim in or to break a fall.
+     *
+     * @param state The block state
+     * @return Whether or not the block is a waterlogged block that is in the way
+     */
+    static boolean isWaterloggedObstacle(BlockState state) {
+        return !state.getFluidState().isEmpty() && !(state.getBlock() instanceof LiquidBlock) && !state.isPathfindable(PathComputationType.LAND)
+                && state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).max(Direction.Axis.Y) > 0.6; // the step height
+    }
+
+    /**
      * Returns whether or not the block is waterlogged with a full, sturdy top face, such as a top slab. Its water
      * stays below the feet of anything standing on it, so it is a floor like its dry form, not water to swim in
      * or to break a fall.
@@ -780,11 +792,11 @@ public interface MovementHelper extends ActionCosts, Helper {
      * @return Whether or not the water ends up above the block
      */
     static boolean canPourWaterOnto(BlockState state) {
-        if (state.hasProperty(BlockStateProperties.WATERLOGGED)) {
+        Block block = state.getBlock();
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED) && !(block instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.DOUBLE)) {
             return false; // leaves, stairs, chests: the water goes into the block, and we land on top of it all the same
         }
         // these get used themselves, which opens a screen, plays a note or lights them up, and the bucket stays full
-        Block block = state.getBlock();
         return !state.hasBlockEntity()
                 && !(block instanceof CraftingTableBlock) // and smithing tables
                 && !(block instanceof AnvilBlock)
@@ -795,7 +807,8 @@ public interface MovementHelper extends ActionCosts, Helper {
                 && block != Blocks.LOOM
                 && block != Blocks.GRINDSTONE
                 && block != Blocks.STONECUTTER
-                && block != Blocks.NOTE_BLOCK;
+                && block != Blocks.NOTE_BLOCK
+                && block != Blocks.SPONGE; // soaks it up
     }
 
     static boolean isLava(BlockState state) {
@@ -866,9 +879,48 @@ public interface MovementHelper extends ActionCosts, Helper {
             Direction side = pos.equals(to) || pos.equals(to.above()) ? direction : direction.getOpposite();
             BlockState door = BlockStateInterface.get(ctx, pos);
             if (DoorBlock.isWoodenDoor(door) && !isDoorPassable(door, side)) {
-                state.setTarget(new MovementState.MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.calculateBlockCenter(ctx.world(), pos), ctx.playerRotations()), true))
-                        .setInput(Input.CLICK_RIGHT, true);
+                state.setTarget(new MovementState.MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.calculateBlockCenter(ctx.world(), pos), ctx.playerRotations()), true));
+                // the click goes to whatever we're looking at this tick, and we don't turn to the door until the next one
+                // it doesn't have to be this door, with a few of them together another one can be in front of it
+                if (ctx.getSelectedBlock().filter(selected -> DoorBlock.isWoodenDoor(BlockStateInterface.get(ctx, selected))).isPresent()) {
+                    state.setInput(Input.CLICK_RIGHT, true);
+                }
                 return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Open the closed fence gates in the way from src to dest, which are next to each other, at any height
+     *
+     * @return Whether or not there is nothing left to open
+     */
+    static boolean openGates(IPlayerContext ctx, MovementState state, BetterBlockPos src, BetterBlockPos dest) {
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        for (int y = Math.max(src.y, dest.y) + 1; y >= Math.min(src.y, dest.y); y--) {
+            for (BlockPos pos : new BlockPos[]{new BlockPos(src.x, y, src.z), new BlockPos(dest.x, y, dest.z)}) {
+                BlockState gate = bsi.get0(pos);
+                if (!(gate.getBlock() instanceof FenceGateBlock) || gate.getValue(FenceGateBlock.OPEN)) {
+                    continue;
+                }
+                if (pos.getX() == src.x && pos.getZ() == src.z) {
+                    // pressed up against a gate we are in its block already. it's only in the way if we go to the other side
+                    boolean alongX = gate.getValue(HorizontalDirectionalBlock.FACING).getAxis() == Direction.Axis.X;
+                    double ahead = alongX ? src.x + 0.5 - ctx.player().position().x : src.z + 0.5 - ctx.player().position().z;
+                    if (ahead * (alongX ? dest.x - src.x : dest.z - src.z) <= 0) {
+                        continue;
+                    }
+                }
+                Optional<Rotation> rotation = RotationUtils.reachable(ctx, pos);
+                if (rotation.isPresent()) {
+                    state.setTarget(new MovementTarget(rotation.get(), true));
+                    // the click goes to whatever we're looking at this tick, and we don't turn to the gate until the next one
+                    if (ctx.isLookingAt(pos)) {
+                        state.setInput(Input.CLICK_RIGHT, true);
+                    }
+                    return false;
+                }
             }
         }
         return true;

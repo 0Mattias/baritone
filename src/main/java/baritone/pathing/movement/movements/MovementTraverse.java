@@ -36,7 +36,6 @@ import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarpetBlock;
-import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -155,8 +154,11 @@ public class MovementTraverse extends Movement {
                     }
                 }
                 // now that we've checked all possible directions to side place, we actually need to backplace
-                if (srcDownBlock == Blocks.SOUL_SAND || (srcDownBlock instanceof SlabBlock && srcDown.getValue(SlabBlock.TYPE) != SlabType.DOUBLE)) {
-                    return COST_INF; // can't sneak and backplace against soul sand or half slabs (regardless of whether it's top half or bottom half) =/
+                if (srcDownBlock == Blocks.SOUL_SAND || srcDownBlock == Blocks.MUD || (srcDownBlock instanceof SlabBlock && srcDown.getValue(SlabBlock.TYPE) != SlabType.DOUBLE)) {
+                    return COST_INF; // can't sneak and backplace against soul sand, mud or half slabs (regardless of whether it's top half or bottom half) =/
+                }
+                if (srcDownBlock == Blocks.FARMLAND || srcDownBlock == Blocks.DIRT_PATH) {
+                    return COST_INF; // a pixel lower than a full block, so leaning over the edge we're in the way of the block we'd place
                 }
                 if (!standingOnABlock) { // standing on water / swimming
                     return COST_INF; // this is obviously impossible
@@ -227,21 +229,8 @@ public class MovementTraverse extends Movement {
             return state;
         }
 
-        if (pb0.getBlock() instanceof FenceGateBlock || pb1.getBlock() instanceof FenceGateBlock) {
-            BlockPos blocked = !MovementHelper.isGatePassable(ctx, positionsToBreak[0], src.above()) ? positionsToBreak[0]
-                    : !MovementHelper.isGatePassable(ctx, positionsToBreak[1], src) ? positionsToBreak[1]
-                    : null;
-            if (blocked != null) {
-                Optional<Rotation> rotation = RotationUtils.reachable(ctx, blocked);
-                if (rotation.isPresent()) {
-                    state.setTarget(new MovementState.MovementTarget(rotation.get(), true));
-                    // the click goes to whatever we're looking at this tick, and we don't turn to the gate until the next one
-                    if (ctx.isLookingAt(blocked)) {
-                        state.setInput(Input.CLICK_RIGHT, true);
-                    }
-                    return state;
-                }
-            }
+        if (!MovementHelper.openGates(ctx, state, src, dest)) {
+            return state;
         }
 
         boolean isTheBridgeBlockThere = MovementHelper.canWalkOn(ctx, positionToPlace) || ladder || MovementHelper.canUseFrostWalker(ctx, positionToPlace);
@@ -285,7 +274,7 @@ public class MovementTraverse extends Movement {
         } else {
             wasTheBridgeBlockAlwaysThere = false;
             Block standingOn = BlockStateInterface.get(ctx, feet.below()).getBlock();
-            if (standingOn.equals(Blocks.SOUL_SAND) || standingOn instanceof SlabBlock) { // see issue #118
+            if (standingOn.equals(Blocks.SOUL_SAND) || standingOn.equals(Blocks.MUD) || standingOn instanceof SlabBlock) { // see issue #118
                 double dist = Math.max(Math.abs(dest.getX() + 0.5 - ctx.player().position().x), Math.abs(dest.getZ() + 0.5 - ctx.player().position().z));
                 if (dist < 0.85) { // 0.5 + 0.3 + epsilon
                     MovementHelper.moveTowards(ctx, state, dest);
@@ -294,6 +283,11 @@ public class MovementTraverse extends Movement {
                 }
             }
             double dist1 = Math.max(Math.abs(ctx.player().position().x - (dest.getX() + 0.5D)), Math.abs(ctx.player().position().z - (dest.getZ() + 0.5D)));
+            if ((fd == Blocks.FARMLAND || fd == Blocks.DIRT_PATH) && dist1 < 0.85) { // same as soul sand, also when we're over the edge
+                MovementHelper.moveTowards(ctx, state, dest);
+                return state.setInput(Input.MOVE_FORWARD, false)
+                        .setInput(Input.MOVE_BACK, true);
+            }
             PlaceResult p = MovementHelper.attemptToPlaceABlock(state, baritone, dest.below(), false, !Baritone.settings().assumeSafeWalk.value);
             if ((p == PlaceResult.READY_TO_PLACE || dist1 < 0.6) && !Baritone.settings().assumeSafeWalk.value) {
                 state.setInput(Input.SNEAK, true);

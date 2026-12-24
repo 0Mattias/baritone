@@ -46,6 +46,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -384,18 +385,22 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     @Override
     public double dryGround(final Vec3 from) {
+        return dryGround(ctx.world(), from);
+    }
+
+    static double dryGround(final Level world, final Vec3 from) {
         final BlockPos.MutableBlockPos pos = BlockPos.containing(from).mutable();
-        for (int y = pos.getY(); y >= ctx.world().getMinY(); y--) {
-            final BlockState state = ctx.world().getBlockState(pos.setY(y)); // air where nothing is loaded
+        for (int y = pos.getY(); y >= world.getMinY(); y--) {
+            final BlockState state = world.getBlockState(pos.setY(y)); // air where nothing is loaded
             if (state.isAir()) {
                 continue;
             }
             if (!state.getFluidState().isEmpty()) {
                 return Double.NaN;
             }
-            final VoxelShape shape = state.getCollisionShape(ctx.world(), pos);
+            final VoxelShape shape = state.getCollisionShape(world, pos);
             if (!shape.isEmpty()) {
-                return y + shape.max(Direction.Axis.Y);
+                return y + shape.max(Direction.Axis.Y); // above where this started, if that was inside of it
             }
         }
         return Double.NaN;

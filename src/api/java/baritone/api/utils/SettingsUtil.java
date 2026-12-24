@@ -45,6 +45,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -60,16 +61,43 @@ import java.util.stream.Stream;
 public class SettingsUtil {
 
     public static final String SETTINGS_DEFAULT_NAME = "settings.txt";
-    private static final Pattern SETTING_PATTERN = Pattern.compile("^(?<setting>[^ ]+) +(?<value>.+)"); // key and value split by the first space
+    // key and value split by the first space. or by = or :, which are only part of the value if there is a space first
+    private static final Pattern SETTING_PATTERN = Pattern.compile("^\\s*(?<setting>[^\\s=:]+)(\\s+|[=:]\\s*)(?<value>.+)");
 
     /**
-     * Lines of the settings file we couldn't make sense of (a block of a mod that's gone, a setting of another version),
-     * by the lowercase name of the setting. They're written back when saving, until the setting is set or reset
+     * All the lines of the settings file, in order. Saving leaves those as they are whose setting wasn't changed. That
+     * includes the ones we couldn't make sense of (a block of a mod that's gone, a setting of another version)
      */
-    private static final Map<String, String> unreadable = new LinkedHashMap<>();
+    private static List<Line> lines = new ArrayList<>();
+
+    /**
+     * What the settings in those lines were after reading them, by lowercase name. A setting that has been set or reset
+     * since isn't in here. One that doesn't exist is, as an empty string
+     */
+    private static final Map<String, String> asRead = new HashMap<>();
+
+    // what the settings file can say for false, or true, with quotes or a comment and such around it
+    private static final Pattern SWITCH_PATTERN = Pattern.compile("[\"'=:\\s]*(true|false|no|off|0|n|disabled?)[\"';,.\\s]*((#|//).*)?");
+    // "yes", "treu", "true or false", "on": not good enough to turn a setting on, but not meant to turn it off either
+    private static final Pattern YES_PATTERN = Pattern.compile("[\"'=:\\s]*((true|yes|on|1)\\b.*|([ty]\\w*|enabled?)[\"';,.\\s]*((#|//).*)?)");
+
+    private static class Line {
+
+        private final String text;
+        private final String setting; // lowercase, null for a comment or an empty line
+
+        private Line(String text, String setting) {
+            this.text = text;
+            this.setting = setting;
+        }
+
+        private boolean isComment() {
+            return setting == null && !text.isBlank();
+        }
+    }
 
     private static boolean isComment(String line) {
-        return line.startsWith("#") || line.startsWith("//");
+        return line.trim().startsWith("#") || line.trim().startsWith("//");
     }
 
     private static void forEachLine(Path file, Consumer<String> consumer) throws IOException {
@@ -80,7 +108,8 @@ public class SettingsUtil {
                 if (line.startsWith("\uFEFF")) {
                     line = line.substring(1); // some editors put a byte order mark at the start
                 }
-                if (line.isEmpty() || isComment(line)) {
+                if (line.isBlank() || isComment(line)) {
+                    lines.add(new Line(line, null));
                     continue;
                 }
                 consumer.accept(line);
@@ -89,33 +118,48 @@ public class SettingsUtil {
     }
 
     public static synchronized void readAndApply(Settings settings, String settingsName) {
-        unreadable.clear();
+        forgetAllUnreadable();
         try {
             forEachLine(settingsByName(settingsName), line -> {
                 Matcher matcher = SETTING_PATTERN.matcher(line);
                 if (!matcher.matches()) {
                     Helper.HELPER.logDirect("Invalid syntax in setting file: " + line);
-                    if (!line.isBlank()) {
-                        unreadable.put(line.trim().split(" +")[0].toLowerCase(Locale.ROOT), line);
-                    }
+                    lines.add(new Line(line, line.trim().split("[\\s=:]+", 2)[0].toLowerCase(Locale.ROOT)));
                     return;
                 }
 
                 String settingName = matcher.group("setting").toLowerCase(Locale.ROOT);
                 String settingValue = matcher.group("value");
-                Settings.Setting<?> setting = settings.byLowerName.get(settingName);
-                if (setting != null && setting.getValueClass() == Boolean.class && settingValue.trim().toLowerCase(Locale.ROOT).matches("no|off|0")) {
-                    settingValue = "false"; // these always did turn a setting off, and allowBreak shouldn't come back on
-                }
                 // TODO remove soonish
                 if ("allowjumpat256".equals(settingName)) {
                     settingName = "allowjumpatbuildlimit";
                 }
+                lines.add(new Line(line, settingName));
+                Settings.Setting setting = settings.byLowerName.get(settingName);
+                if (setting != null && setting.getValueClass() != String.class) {
+                    settingValue = settingValue.replaceFirst("^[=:]\\s*", ""); // those had a space in front too
+                }
+                boolean isSwitch = setting != null && setting.getValueClass() == Boolean.class;
+                if (isSwitch) {
+                    settingValue = settingValue.toLowerCase(Locale.ROOT);
+                    Matcher word = SWITCH_PATTERN.matcher(settingValue);
+                    if (word.matches()) {
+                        settingValue = word.group(1).equals("true") ? "true" : "false";
+                    }
+                }
                 try {
                     parseAndApply(settings, settingName, settingValue);
                 } catch (Exception ex) {
-                    Helper.HELPER.logDirect("Unable to parse line " + line);
-                    unreadable.put(settingName, line);
+                    String result = "";
+                    if (isSwitch) {
+                        // the default isn't safe here, that has the bot break blocks after a typo in allowBreak false. only
+                        // settings that aren't at their default are saved, so a line for one that is on is there to turn it off
+                        if (!YES_PATTERN.matcher(settingValue).matches()) {
+                            setting.value = false;
+                        }
+                        result = ". It has to be true or false. " + setting.getName() + " is " + ((Boolean) setting.value ? "on" : "off");
+                    }
+                    Helper.HELPER.logDirect("Unable to parse line " + line + result);
                     ex.printStackTrace();
                 }
             });
@@ -125,10 +169,65 @@ public class SettingsUtil {
             Helper.HELPER.logDirect("Exception while reading Baritone settings, some settings may be reset to default values!");
             ex.printStackTrace();
         }
+        rememberValues(settings);
+    }
+
+    private static void rememberValues(Settings settings) {
+        asRead.clear();
+        for (Line line : lines) {
+            if (line.setting != null) {
+                asRead.put(line.setting, currentLine(settings, line.setting));
+            }
+        }
+    }
+
+    private static String currentLine(Settings settings, String settingName) {
+        Settings.Setting setting = settings.byLowerName.get(settingName);
+        return setting == null || setting.value == null || setting.isJavaOnly() ? "" : settingToString(setting);
+    }
+
+    /**
+     * The lines of the settings file with everything that changed since it was read. What is new goes to the end. A comment
+     * right above a line belongs to it, so the two stay together, even if the line only says the default from then on
+     */
+    private static List<Line> updatedLines(Settings settings) {
+        Map<String, Settings.Setting> modified = new LinkedHashMap<>();
+        for (Settings.Setting setting : modifiedSettings(settings)) {
+            modified.put(setting.getName().toLowerCase(Locale.ROOT), setting);
+        }
+        Map<String, Line> last = new HashMap<>(); // the one that counts, if there are several for a setting
+        lines.forEach(line -> last.put(line.setting, line));
+        List<Line> updated = new ArrayList<>();
+        for (Line line : lines) {
+            if (line.setting == null) {
+                updated.add(line);
+                continue;
+            }
+            String current = currentLine(settings, line.setting);
+            if (current.equals(asRead.get(line.setting))) {
+                updated.add(line);
+                continue;
+            }
+            boolean hasComment = !updated.isEmpty() && updated.get(updated.size() - 1).isComment();
+            if (last.get(line.setting) == line && !current.isEmpty() && (hasComment || modified.containsKey(line.setting))) {
+                updated.add(new Line(current, line.setting));
+                continue;
+            }
+            while (!updated.isEmpty() && updated.get(updated.size() - 1).isComment()) {
+                updated.remove(updated.size() - 1);
+            }
+        }
+        modified.keySet().removeAll(last.keySet());
+        if (!modified.isEmpty() && !updated.isEmpty() && updated.get(updated.size() - 1).isComment()) {
+            updated.add(new Line("", null)); // that comment isn't about the next line
+        }
+        modified.forEach((name, setting) -> updated.add(new Line(settingToString(setting), name)));
+        return updated;
     }
 
     public static synchronized void save(Settings settings) {
         try {
+            List<Line> updated = updatedLines(settings);
             Path file = settingsByName(SETTINGS_DEFAULT_NAME);
             if (Files.isSymbolicLink(file)) {
                 // or we'd replace the link and leave the file it points to as it was, if there is one yet
@@ -137,12 +236,8 @@ public class SettingsUtil {
             // write it next to the old one first. writing over the old one leaves nothing if it goes wrong halfway
             Path temp = file.resolveSibling(file.getFileName() + ".tmp");
             try (BufferedWriter out = Files.newBufferedWriter(temp)) {
-                for (Settings.Setting setting : modifiedSettings(settings)) {
-                    forgetUnreadable(setting.getName());
-                    out.write(settingToString(setting) + "\n");
-                }
-                for (String line : unreadable.values()) {
-                    out.write(line + "\n");
+                for (Line line : updated) {
+                    out.write(line.text + "\n");
                 }
             }
             try {
@@ -150,6 +245,8 @@ public class SettingsUtil {
             } catch (AtomicMoveNotSupportedException ex) {
                 Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
             }
+            lines = updated;
+            rememberValues(settings);
         } catch (Exception ex) {
             Helper.HELPER.logDirect("Exception thrown while saving Baritone settings!");
             ex.printStackTrace();
@@ -157,20 +254,21 @@ public class SettingsUtil {
     }
 
     /**
-     * Stop keeping the line of the settings file that couldn't be read for this setting, if there was one
+     * Don't leave the lines of the settings file for this setting as they are, if there are any, when saving
      *
      * @param settingName The name of the setting, which doesn't have to exist
      * @return Whether there was one
      */
     public static synchronized boolean forgetUnreadable(String settingName) {
-        return unreadable.remove(settingName.toLowerCase(Locale.ROOT)) != null;
+        return asRead.remove(settingName.toLowerCase(Locale.ROOT)) != null;
     }
 
     /**
-     * The same for all of them
+     * The same for all of them, and the comments
      */
     public static synchronized void forgetAllUnreadable() {
-        unreadable.clear();
+        asRead.clear();
+        lines.clear();
     }
 
     /**

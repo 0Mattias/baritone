@@ -1026,7 +1026,8 @@ public final class Settings {
     public final Setting<Boolean> replantNetherWart = new Setting<>(false);
 
     /**
-     * Farming will scan for at most this many blocks.
+     * Farming will keep at most this many blocks in mind at a time. A scan puts what can be harvested or planted right
+     * now first, from the nearest chunks out, so what doesn't fit is farmed later.
      */
     public final Setting<Integer> farmMaxScanSize = new Setting<>(256);
 
@@ -1206,6 +1207,7 @@ public final class Settings {
 
     /**
      * Cancel the current path if the goal has changed, and the path originally ended in the goal but doesn't anymore.
+     * Or if the path was only exploring, and now there is a goal.
      * <p>
      * Currently only runs when either MineBehavior or FollowBehavior is active.
      * <p>
