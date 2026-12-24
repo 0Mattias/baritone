@@ -635,6 +635,7 @@ final class TestYard implements AutoCloseable {
     void stand(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, me, "position", new Vec3(x + 0.5, y, z + 0.5));
+        TestBaritone.set(Entity.class, me, "blockPosition", new BlockPos(x, y, z));
     }
 
     void health(float health) {
