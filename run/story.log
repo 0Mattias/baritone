@@ -1,0 +1,34 @@
+[23:48:37] waiting for a bot on 127.0.0.1:4747
+[23:48:52] a bot has connected
+[23:48:52] 0:00:00 Overworld 0 0 -0 hp 20 food 20 | go to 250 0 (look for logs)
+[23:48:52] 0:00:00 MARK wood at 6 6, 0 deaths
+[23:48:52] 0:00:00 MARK cooked food at 6 6, 0 deaths
+[23:48:52] 0:00:00 MARK iron armour at 6 6, 0 deaths
+[23:48:52] 0:00:00 MARK obsidian at 6 6, 0 deaths
+[23:48:52] 0:00:00     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[23:48:53] 0:00:02 Overworld 6 6 -0 hp 20 food 20 | build portal (build the portal)
+[23:48:53] 0:00:02     {"do":"build","file":"portal.schem","corner":[8,82,8],"area":[[8,82,8],[11,86,8]]}
+[23:49:17] 0:00:50 Overworld 10 9 -0 hp 20 food 20 | light portal (light the portal)
+[23:49:17] 0:00:50     {"do":"use","what":"flint_and_steel","on":[9,82,8],"side":"up"}
+[23:49:19] 0:00:53 Overworld 9 7 -0 hp 20 food 20 | place a bed (the bed stays here)
+[23:49:19] 0:00:53     {"do":"use","what":"white_bed"}
+[23:49:22] 0:00:59 Overworld 9 7 -0 hp 20 food 20 | set spawn (come back here after dying)
+[23:49:22] 0:00:59     {"do":"sleep","at":[10,84,7]}
+[23:49:24] 0:01:04 Overworld 9 7 -0 hp 20 food 20 | mine bed until 1 (a bed from the village)
+[23:49:24] 0:01:04     {"do":"mine","blocks":["#beds"],"n":1,"off":[[[9,84,6],[11,84,8]]]}
+[23:49:25] 0:01:05 STUCK NoneSeen mine bed until 1, mine noway
+[23:49:25] 0:01:05 Overworld 9 7 -0 hp 20 food 20 | enter the Nether portal (into the Nether)
+[23:49:25] 0:01:05     {"do":"step","to":[9,84,8]}
+[23:49:28] 0:01:11 MARK Nether at -2 6, 0 deaths
+[23:49:28] 0:01:11 Nether -2 6 -0 hp 20 food 20 | go to -143 -136 (look for a fortress)
+[23:49:29] 0:01:11     {"do":"go","to":[-143,64,-136],"near":2,"high":4096}
+[23:49:30] 0:01:15 Nether -2 6 -0 hp 20 food 20 | go to -8 8 (to the endermen)
+[23:49:30] 0:01:15     {"do":"go","to":[-8,64,8],"near":2,"high":4096}
+[23:49:32] 0:01:18 Nether -5 8 -0 hp 20 food 20 | ambush (wait for the next one)
+[23:49:32] 0:01:18     {"do":"build","file":"roof.schem","corner":[-7,73,7],"area":[[-7,73,7],[-5,75,9]]}
+[23:49:46] 0:01:45     {"do":"build","file":"roof.schem","corner":[-8,73,9],"area":[[-8,73,9],[-6,75,11]]}
+[23:49:57] 0:02:07     {"do":"build","file":"roof.schem","corner":[-9,74,7],"area":[[-9,74,7],[-7,76,9]]}
+[23:50:16] 0:02:46     {"do":"hit","id":378,"stay":true,"with":"diamond_sword"}
+[23:50:46] 0:03:47 STILL for 60 s: ambush {"do":"hit","id":378,"stay":true,"with":"diamond_sword"}
+[23:51:32] 0:05:17     {"do":"hit","id":378,"stay":true,"with":"diamond_sword"}
+[23:52:26] 0:07:07 the bot is gone, waiting for it
