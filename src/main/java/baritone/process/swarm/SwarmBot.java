@@ -247,6 +247,12 @@ public final class SwarmBot {
     // then a fall costs five points of health, of twenty
     private static final double FALL_BLOCKS = 8;
     private static final double FALL_SEARCH = 16;
+    // over lava, water or nothing it doesn't wait for as long
+    private static final double FALL_WET = 2;
+    // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
+    private static final double CATCH_TICKS = 14;
+    // the game pulls on somebody who stands, too, and always this much
+    private static final double STANDING_MOTION = -0.0784;
 
     // under a roof the pathfinder has this long to land, and then the bot does it without
     private static final int ROUTE_LANDING_TICKS = 1200;
@@ -714,8 +720,10 @@ public final class SwarmBot {
                 return;
             }
             // the game starts a glide when jump is pressed in the air, not while it's held. one that is put into the air while it
-            // jumps, by a teleport for instance, would hold on to it and fall all the way down. so let go after every tick
-            move.jump = !this.jumped && (body.onGround() || body.motion().y < 0);
+            // jumps, by a teleport for instance, would hold on to it and fall all the way down. so let go after every tick.
+            // one that was just put on the ground doesn't count as standing there yet. a glide would end at once, and so on for
+            // ever when the server is quick to answer
+            move.jump = !this.jumped && (body.onGround() || body.motion().y < 0 && Math.abs(body.motion().y - STANDING_MOTION) > 1e-3);
             return;
         }
         final SwarmSight sight = order.kind == SwarmOrder.Kind.MEET ? this.sights.get(order.other) : null;
@@ -837,6 +845,16 @@ public final class SwarmBot {
             height++;
         }
         move.sneak = height < 1; // the first touch can be right at an edge
+        this.landTo(body, now, move, height);
+        this.catchFall(body, now, move);
+    }
+
+    /**
+     * One tick on the way down, to the place that was found, or on over the land until there is one
+     */
+    private void landTo(final Body body, final long now, final Move move, final double height) {
+        final Vec3 pos = body.position();
+        final Vec3 motion = body.motion();
         final SwarmLanding.Place place = this.landingPlace;
         if (place == null) {
             final boolean low = height < CROSSING_HEIGHT || height >= GROUND_SEARCH && pos.y < this.landingFrom - VOID_BLOCKS;
@@ -882,6 +900,27 @@ public final class SwarmBot {
     }
 
     /**
+     * Between walls a glide can lose all its speed. Then it drops like a stone, and no look slows that down any more before the
+     * ground comes. A firework does
+     */
+    private void catchFall(final Body body, final long now, final Move move) {
+        final Vec3 motion = body.motion();
+        final double most = Double.isNaN(body.dryGround(body.position())) ? FALL_WET : FALL_BLOCKS;
+        if (move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || this.fallen <= most
+                || !body.touches(body.position(), new Vec3(0, Math.min(-FALL_SEARCH, motion.y * CATCH_TICKS), 0))
+                || SwarmAir.glide(motion, SwarmAir.level(motion, move.look, false, SINK), false).y >= -SINK) {
+            return;
+        }
+        final Vec3 up = SwarmPilot.unit(SwarmPilot.unit(new Vec3(move.look.x, 0, move.look.z)).add(0, 1, 0));
+        move.look = SwarmAir.avoid(body.position(), motion, up, true, body);
+        move.firework = true;
+        this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
+        // not into the same hole again
+        this.landingPlace = null;
+        this.landingSearch = null;
+    }
+
+    /**
      * Nothing was found. Rather than away from the little land there is, over it once more
      */
     private void turnToPatch(final Vec3 pos) {
@@ -916,7 +955,10 @@ public final class SwarmBot {
         final Vec3 round = SwarmPilot.unit(left.scale(side).add(out.scale(-in)));
         // pulling up a little while there's speed to lose, and level to sink the rest
         final double climb = height > FLARE_HEIGHT ? -0.35 : motion.length() > 0.7 ? 0.1 : 0;
-        move.look = SwarmAir.avoid(body.position(), motion, SwarmPilot.unit(round.add(0, climb, 0)), body.boosted(), walls(body));
+        final Vec3 wanted = SwarmPilot.unit(round.add(0, climb, 0));
+        // on the way down it may brush the edge of a higher place
+        final boolean save = this.fallen > FALL_BLOCKS && this.nearGround(body);
+        move.look = SwarmAir.avoid(body.position(), motion, save ? SwarmAir.level(motion, wanted, body.boosted(), SINK) : wanted, body.boosted(), walls(body));
     }
 
     /**

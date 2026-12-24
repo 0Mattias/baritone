@@ -81,6 +81,32 @@ impl Job for Gather {
     }
 }
 
+/// Brings down who is in the air and has nothing to do. Somebody whose game crashed is still gliding when it comes back, its
+/// order is gone, and it would sink into whatever is ahead. This is always the last job, so it gets who is left over.
+#[derive(Default)]
+struct Strays { primed: BTreeMap<String, u8> }
+impl Job for Strays {
+    fn size(&self) -> (usize, usize) { (1, usize::MAX) }
+    /// Who had an order before is on its way down already.
+    fn fits(&self, bot: &Bot, _: &BTreeMap<String, Track>, _: i64) -> Option<f64> { bot.state.as_ref().is_some_and(astray).then_some(0.) }
+    fn takes_worn(&self) -> bool { true }
+    fn plan(&mut self, v: &View) -> Plan {
+        // It may crash again.
+        self.primed.retain(|id, _| v.crew.iter().any(|b| b.id == *id && b.state.as_ref().is_some_and(astray)));
+        // Baritone ignores `land` while it has no order at all, so it gets another one to drop first. When it doesn't say that
+        // it took that, it is told to land all the same.
+        let acts = v.crew.iter().filter_map(|b| {
+            let s = b.state.as_ref().filter(|s| astray(s))?;
+            let n = self.primed.entry(b.id.clone()).or_default();
+            *n = n.saturating_add(1);
+            (*n <= 3).then(|| (b.id.clone(), Act::Fly { at: s.p, vel: [0.; 3], from: v.now }))
+        }).collect();
+        Plan { stage: Stage::Going(String::new()), acts, net: vec![] }
+    }
+}
+/// In the air, and without any order since it joined.
+fn astray(s: &State) -> bool { s.gliding && s.hp > 0. && s.order == 0 }
+
 /// What the runner's own client says, and what it is told. `out` when it said that it can't fly, until it is refilled.
 #[derive(Default)]
 struct Runner { pilot: Option<Person>, here: bool, out: bool, state: Option<State>, seen: BTreeMap<String, Vec<(i64, Vec3)>>, n: u64, head: f64, met: bool, died: bool }
@@ -100,6 +126,8 @@ pub struct Show {
     planner: Planner,
     runner: Runner,
     phase: Phase,
+    /// The job that brings down who is left over, see [`Strays`].
+    strays: Option<JobId>,
     now: Option<i64>,
     /// Greetings from before the first state. Only a state says what time it is.
     hellos: Vec<Up>,
@@ -125,7 +153,7 @@ pub struct Show {
 
 impl Show {
     pub fn new(set: Setup) -> Self {
-        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, now: None, hellos: vec![], clocks: Clocks::default(), feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
+        Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, strays: None, now: None, hellos: vec![], clocks: Clocks::default(), feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
     }
     pub fn finished(&self) -> bool { matches!(self.phase, Phase::Finished) }
 
@@ -234,6 +262,7 @@ impl Show {
         }
         if !self.finished() { self.phase = Phase::Joining; }
         self.planner.restart(now.unwrap_or(0));
+        self.strays = None;
         (self.runner.state, self.runner.out) = (None, false);
         self.runner.seen.clear();
         self.behind.clear();
@@ -252,7 +281,8 @@ impl Show {
             self.stage(now);
             let (orders, notes) = self.planner.tick(now);
             for d in orders { match d { Down::Order(o) => self.send(o), Down::Welcome { ref bot, .. } => self.out.push((bot.clone(), d.line())), Down::Unknown => {} } }
-            for n in &notes {
+            // What the strays' job says is for nobody.
+            for n in notes.iter().filter(|n| !matches!(n, swarm_planner::Note::Stage { stage, .. } if stage.text().is_empty())) {
                 if self.flying() && !matches!(n, swarm_planner::Note::Joined { .. }) { n.show(now, &mut self.feed); }
                 if let swarm_planner::Note::Stage { stage, .. } = n { self.news.push(stage.text().into()); }
             }
@@ -283,13 +313,21 @@ impl Show {
         })).collect()
     }
 
+    fn add(&mut self, job: impl Job + 'static) -> JobId {
+        if let Some(j) = self.strays { self.planner.stop(j, ""); }
+        let id = self.planner.add(job);
+        self.strays = Some(self.planner.add(Strays::default()));
+        id
+    }
+
     fn gather(&mut self) -> JobId {
         self.gathered = self.fit();
         self.behind.clear();
-        self.planner.add(Gather { places: self.places() })
+        self.add(Gather { places: self.places() })
     }
 
     fn stage(&mut self, now: i64) {
+        if self.strays.is_none() { self.strays = Some(self.planner.add(Strays::default())); }
         match self.phase {
             Phase::Joining => {
                 self.planner.rest();
@@ -375,7 +413,7 @@ impl Show {
     fn go(&mut self, gather: JobId, now: i64) {
         let how = self.set.flights[self.done];
         self.planner.stop(gather, "go");
-        let job = self.planner.add(Intercept::new(Settings { min: self.set.bots.min(3), floor: self.set.floor, roof: self.set.roof, limit: self.set.limit, wide: self.set.wide, how, ..Settings::new(&self.set.runner) }));
+        let job = self.add(Intercept::new(Settings { min: self.set.bots.min(3), floor: self.set.floor, roof: self.set.roof, limit: self.set.limit, wide: self.set.wide, how, ..Settings::new(&self.set.runner) }));
         self.phase = Phase::Flying { job, since: now, over: None, next: None };
         self.runner.head = self.set.heading.to_radians();
         self.runner.met = false;
@@ -405,7 +443,8 @@ impl Show {
     fn run(&mut self, now: i64) {
         let Some(s) = self.runner.state.clone().filter(|_| self.runner.here) else { return };
         let act = match self.phase {
-            Phase::Joining if self.done == 0 => return,
+            Phase::Joining if self.done == 0 && !astray(&s) && self.runner.n == 0 => return,
+            Phase::Joining if self.done == 0 => Act::Land,
             Phase::Finished => Act::Land,
             // It would refuse everything else.
             _ if self.runner.out => Act::Land,
@@ -425,6 +464,8 @@ impl Show {
                 else { Act::Fly { at: add(s.p, mul(look, 100.)), vel: mul(look, CRUISE), from: now } }
             }
         };
+        // It needs an order before it can drop that and land, like the bots.
+        let act = if act == Act::Land && astray(&s) && now % 10 < 5 { Act::Fly { at: s.p, vel: [0.; 3], from: now } } else { act };
         if act == Act::Land && self.runner.n > 0 && now % 20 != 0 { return; }
         self.runner.n += 1;
         self.send(Order { bot: self.set.runner.clone(), n: self.runner.n, t: now, until: now + 40, job: "run".into(), act });
