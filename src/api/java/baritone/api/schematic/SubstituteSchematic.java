@@ -83,6 +83,11 @@ public class SubstituteSchematic extends AbstractSchematic {
         return substitutes.get(0).defaultBlockState();
     }
 
+    @Override
+    public void reset() {
+        schematic.reset();
+    }
+
     private BlockState withBlock(BlockState state, Block block) {
         if (blockStateCache.containsKey(state) && blockStateCache.get(state).containsKey(block)) {
             return blockStateCache.get(state).get(block);
