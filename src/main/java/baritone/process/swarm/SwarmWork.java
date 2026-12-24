@@ -110,7 +110,7 @@ public final class SwarmWork {
          */
         public boolean done;
         /**
-         * For building: all of the part could be seen, so that the next two are the truth
+         * For building and farming: all of it could be seen, so that what is left is the truth
          */
         public boolean counted;
         /**
@@ -122,6 +122,10 @@ public final class SwarmWork {
          * Cells that aren't right. Not the sum of the two above: a door is one thing in two of them
          */
         public int left;
+        /**
+         * For farming: something lies there that has no room in its bag
+         */
+        public boolean full;
         /**
          * How far it is to where the work is
          */
@@ -194,6 +198,7 @@ public final class SwarmWork {
     private Progress progress = new Progress();
     private int best;
     private int fewest;
+    private int before;
     private double nearest;
     private long bestAt;
     private long outSince;
@@ -366,6 +371,7 @@ public final class SwarmWork {
         this.progress = new Progress();
         this.best = Integer.MAX_VALUE;
         this.fewest = Integer.MAX_VALUE;
+        this.before = Integer.MAX_VALUE;
         this.nearest = Double.MAX_VALUE;
         this.bestAt = now;
         this.outSince = Long.MIN_VALUE;
@@ -394,7 +400,7 @@ public final class SwarmWork {
             if (this.doneSince == Long.MIN_VALUE) {
                 this.doneSince = now;
             }
-            return this.task.kind != SwarmTask.Kind.BUILD || now - this.doneSince >= DONE_TICKS ? is("done") : null;
+            return this.task.kind != SwarmTask.Kind.BUILD && this.task.kind != SwarmTask.Kind.FARM || now - this.doneSince >= DONE_TICKS ? is("done") : null;
         }
         this.doneSince = Long.MIN_VALUE;
         if (p.problem != null) {
@@ -412,12 +418,22 @@ public final class SwarmWork {
             this.best = p.left;
             this.bestAt = now;
         }
+        // more of a field gets ripe while it's there, so there's no telling how little will be left
+        if (this.task.kind == SwarmTask.Kind.FARM && p.counted) {
+            if (p.left < this.before) {
+                this.bestAt = now;
+            }
+            this.before = p.left;
+        }
         if (p.away > NEAR && p.away < this.nearest - 1) {
             this.nearest = p.away;
             this.bestAt = now;
         }
         if (p.noWay) {
             return stuck(NO_WAY);
+        }
+        if (p.full) {
+            return stuck(FULL);
         }
         if (this.task.kind == SwarmTask.Kind.BUILD && p.counted) {
             final boolean none = p.extra == 0 && p.need.keySet().stream().noneMatch(this.ground.bag()::containsKey);
@@ -479,7 +495,14 @@ public final class SwarmWork {
         if (this.phase != Phase.WORKING) {
             return null;
         }
-        return this.task.kind == SwarmTask.Kind.GO ? "walking" : "building";
+        switch (this.task.kind) {
+            case GO:
+                return "walking";
+            case FARM:
+                return "farming";
+            default:
+                return "building";
+        }
     }
 
     private static JsonObject is(final String word) {

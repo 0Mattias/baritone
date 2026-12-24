@@ -36,12 +36,14 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -128,6 +130,28 @@ final class TestYard implements AutoCloseable {
     }
 
     /**
+     * Never made with this constructor
+     */
+    private static final class Drop extends ItemEntity {
+
+        private ItemStack stack;
+
+        private Drop() {
+            super(null, null);
+        }
+
+        @Override
+        public ItemStack getItem() {
+            return stack;
+        }
+
+        @Override
+        public boolean onGround() {
+            return true;
+        }
+    }
+
+    /**
      * Never made with this constructor. There are players, and no other entities
      */
     private static final class World extends ClientLevel {
@@ -184,6 +208,7 @@ final class TestYard implements AutoCloseable {
     private final List<AbstractClientPlayer> players = new ArrayList<>();
     private final List<Runnable> restore = new ArrayList<>();
     private final Minecraft mc;
+    private final List<Entity> drops = new ArrayList<>();
 
     TestYard() {
         settings = TestSettings.get();
@@ -256,6 +281,8 @@ final class TestYard implements AutoCloseable {
                     return null;
                 case "playerRotations":
                     return new Rotation(0, 0);
+                case "entities":
+                    return drops;
                 case "playerFeet":
                     return feet;
                 default:
@@ -266,6 +293,7 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", ctx);
         TestBaritone.set(Baritone.class, baritone, "builderProcess", new BuilderProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "farmProcess", new FarmProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmWalkProcess", new SwarmWalkProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmProcess", new SwarmProcess(baritone));
     }
@@ -303,6 +331,22 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, other, "position", new Vec3(x, y, z));
         TestBaritone.set(Entity.class, other, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
         players.add(other);
+    }
+
+    /**
+     * Something that lies there
+     */
+    void drop(ItemStack stack, double x, double y, double z) {
+        Drop drop = TestBaritone.allocate(Drop.class);
+        drop.stack = stack;
+        TestBaritone.set(Entity.class, drop, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, drop, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, drop, "blockPosition", BlockPos.containing(x, y, z));
+        drops.add(drop);
+    }
+
+    void pickUp() {
+        drops.clear();
     }
 
     /**

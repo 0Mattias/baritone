@@ -18,6 +18,7 @@
 package baritone.process;
 
 import baritone.TestBaritone;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.behavior.InventoryBehavior;
@@ -34,6 +35,7 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -453,6 +455,121 @@ public class SwarmGroundTest {
         assertTrue(this.ground.canWork());
         this.yard.health(0);
         assertFalse(this.ground.canWork());
+    }
+
+    /**
+     * Two plots of 4 by 4, side by side. Everything on them is ripe, but for a row that is bare and one that still grows
+     */
+    private void field() {
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 4; z++) {
+                this.yard.put(x, 63, z, Blocks.FARMLAND);
+                if (z > 0) {
+                    this.yard.put(x, 64, z, ((CropBlock) Blocks.WHEAT).getStateForAge(z == 1 ? 3 : 7));
+                }
+            }
+        }
+    }
+
+    private static final SwarmBox PLOT = new SwarmBox(0, 63, 0, 3, 64, 3);
+    private static final SwarmTask FARM = SwarmTask.farm("f", PLOT, "wheat_seeds");
+
+    private PathingCommand farm() {
+        return this.yard.baritone.getFarmProcess().onTick(false, true);
+    }
+
+    @Test
+    public void farmsOnlyItsPlot() {
+        this.field();
+        assertNull(this.ground.begin(FARM));
+        SwarmWork.Progress progress = this.ground.look(FARM);
+        assertTrue(progress.counted);
+        assertEquals("it has no seeds", 8, progress.left);
+        assertFalse(progress.done);
+        Goal goal = this.farm().goal;
+        assertTrue(goal.isInGoal(2, 64, 2));
+        assertFalse("that's somebody else's", goal.isInGoal(6, 64, 2));
+        assertFalse("nobody jumps about on what grows", goal.isInGoal(2, 64, 0));
+
+        this.yard.inventory.items.set(20, new ItemStack(Items.CARROT, 9));
+        assertEquals("not those", 8, this.ground.look(FARM).left);
+        this.yard.inventory.items.set(21, new ItemStack(Items.WHEAT_SEEDS, 9));
+        assertEquals(12, this.ground.look(FARM).left);
+        goal = this.farm().goal;
+        assertTrue(goal.isInGoal(3, 64, 0));
+        assertFalse(goal.isInGoal(4, 64, 0));
+
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                this.yard.put(x, 64, z, Blocks.WHEAT);
+            }
+        }
+        this.yard.drop(new ItemStack(Items.WHEAT, 1), 4.5, 64, 1.5);
+        this.yard.drop(new ItemStack(Items.WHEAT, 1), 6.5, 64, 1.5);
+        this.yard.drop(new ItemStack(Items.DIRT, 1), 2.5, 64, 1.5);
+        assertEquals("one that fell over the edge", 1, this.ground.look(FARM).left);
+        goal = this.farm().goal;
+        assertTrue(goal.isInGoal(4, 64, 1));
+        assertFalse(goal.isInGoal(6, 64, 1));
+        assertFalse(goal.isInGoal(2, 64, 1));
+        this.yard.pickUp();
+        assertTrue(this.ground.look(FARM).done);
+        assertNull(this.farm().goal);
+        assertTrue("nobody told it to stop", this.yard.baritone.getFarmProcess().isActive());
+        assertTrue(this.yard.chat.isEmpty());
+
+        this.ground.drop();
+        assertFalse(this.yard.baritone.getFarmProcess().isActive());
+        assertFalse(this.ground.wasPushedAside());
+    }
+
+    @Test
+    public void stopsWithAFullBag() {
+        this.field();
+        this.yard.inventory.items.replaceAll(before -> new ItemStack(Items.DIRT, 64));
+        assertNull(this.ground.begin(FARM));
+        assertFalse(this.ground.look(FARM).full);
+        this.yard.drop(new ItemStack(Items.WHEAT, 1), 2.5, 64, 1.5);
+        assertTrue(this.ground.look(FARM).full);
+        assertFalse(this.farm().goal.isInGoal(2, 64, 1));
+        this.yard.inventory.items.set(30, new ItemStack(Items.WHEAT, 63));
+        assertFalse(this.ground.look(FARM).full);
+        assertTrue(this.farm().goal.isInGoal(2, 64, 1));
+    }
+
+    @Test
+    public void digsNothingToGetToAField() {
+        this.field();
+        assertNull(this.ground.begin(FARM));
+        CalculationContext context = new CalculationContext(this.yard.baritone);
+        assertEquals(COST_INF, context.breakCostMultiplierAt(9, 63, 9, Blocks.STONE.defaultBlockState()), 0);
+        this.yard.baritone.getFarmProcess().onTick(true, true);
+        assertFalse(this.ground.look(FARM).noWay);
+        context = new CalculationContext(this.yard.baritone);
+        assertEquals("unless there's no other way", 1, context.breakCostMultiplierAt(9, 63, 9, Blocks.STONE.defaultBlockState()), 0);
+        this.yard.baritone.getFarmProcess().onTick(true, true);
+        assertTrue(this.ground.look(FARM).noWay);
+    }
+
+    @Test
+    public void itsPlayerFarmsAsBefore() {
+        this.field();
+        assertNull(this.ground.begin(FARM));
+        this.yard.baritone.getFarmProcess().farm(5);
+        assertTrue(this.ground.wasPushedAside());
+        assertFalse(this.yard.baritone.getFarmProcess().isFarmingPart());
+        this.ground.forget();
+        assertTrue(this.yard.baritone.getFarmProcess().isActive());
+    }
+
+    @Test
+    public void saysWhatGrows() {
+        this.field();
+        assertNull(this.ground.ask(7, JsonParser.parseString("{\"at\":\"crops\",\"area\":[[0,63,0],[7,64,3]]}").getAsJsonObject()));
+        assertEquals("{\"id\":7,\"what\":{\"of\":\"crops\",\"ripe\":16,\"growing\":8,\"bare\":8,\"most\":\"wheat\"}}", this.ground.answer().toString());
+        assertNull(this.ground.ask(8, JsonParser.parseString("{\"at\":\"crops\",\"area\":[[10,63,0],[17,64,3]]}").getAsJsonObject()));
+        assertNull("some of that isn't loaded", this.ground.answer());
+        assertNotNull(this.ground.ask(9, JsonParser.parseString("{\"at\":\"crops\",\"area\":[[0,0,0],[99,64,99]]}").getAsJsonObject()));
     }
 
     private static JsonObject what(final String file, final String corner, final String area) {

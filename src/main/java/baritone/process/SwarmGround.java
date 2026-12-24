@@ -29,7 +29,10 @@ import baritone.process.swarm.SwarmWork;
 import baritone.utils.schematic.SchematicSystem;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -61,8 +64,11 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int TICKS_BEFORE_AGAIN = 10;
     // about as far as it could place something
     private static final double REACH = 5.5;
+    private static final SwarmBox NOWHERE = new SwarmBox(0, Integer.MIN_VALUE, 0, 0, Integer.MIN_VALUE, 0);
     // where it stood on something. nobody goes back for what is older than this many blocks
     private static final int MAX_SCAFFOLDING = 10_000;
+
+    private static final SwarmLimits ONLY_WALK = new SwarmLimits(Collections.emptyList(), NOWHERE, (x, y, z, current) -> true);
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
@@ -166,11 +172,15 @@ final class SwarmGround implements SwarmWork.Ground {
      * Whether something else has taken over what this had Baritone do, like a command of the player
      */
     boolean wasPushedAside() {
-        return this.working && (this.aside || baritone.getSwarmWalkProcess().state() == SwarmWalkProcess.State.PUSHED_ASIDE || this.builder().wasPushedAside());
+        return this.working && (this.aside || baritone.getSwarmWalkProcess().state() == SwarmWalkProcess.State.PUSHED_ASIDE || this.builder().wasPushedAside() || this.farmer().wasPushedAside());
     }
 
     private BuilderProcess builder() {
         return baritone.getBuilderProcess();
+    }
+
+    private FarmProcess farmer() {
+        return baritone.getFarmProcess();
     }
 
     void tick() {
@@ -188,8 +198,9 @@ final class SwarmGround implements SwarmWork.Ground {
      */
     private boolean isUsedOtherwise() {
         final IBaritoneProcess process = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
-        return process != null && process.isActive() && !process.isTemporary() && process != this.builder() && process != baritone.getSwarmWalkProcess() && process != baritone.getSwarmProcess()
-                || this.builder().isActive() && !this.builder().isBuildingPart();
+        return process != null && process.isActive() && !process.isTemporary() && process != this.builder() && process != this.farmer() && process != baritone.getSwarmWalkProcess() && process != baritone.getSwarmProcess()
+                || this.builder().isActive() && !this.builder().isBuildingPart()
+                || this.farmer().isActive() && !this.farmer().isFarmingPart();
     }
 
     @Override
@@ -215,8 +226,15 @@ final class SwarmGround implements SwarmWork.Ground {
         this.update(task);
         if (task.kind == SwarmTask.Kind.GO) {
             this.walk(task);
+        } else if (task.kind == SwarmTask.Kind.FARM) {
+            this.farmer().farmPart(task.area, item(task.seeds));
         }
         return null;
+    }
+
+    private static Item item(final String name) {
+        final ResourceLocation id = name == null ? null : ResourceLocation.tryParse(name);
+        return id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
     }
 
     @Override
@@ -224,7 +242,9 @@ final class SwarmGround implements SwarmWork.Ground {
         if (this.plan != null) {
             this.plan.leaveAlone(task.off);
         }
-        if (this.anyWay) {
+        if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
+            this.limits = ONLY_WALK; // nobody digs through somebody's barn for some wheat
+        } else if (this.anyWay) {
             this.limits = new SwarmLimits(task.off, null, null);
         } else if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept
@@ -248,7 +268,41 @@ final class SwarmGround implements SwarmWork.Ground {
         if (this.aside) {
             return new SwarmWork.Progress();
         }
-        return task.kind == SwarmTask.Kind.BUILD ? this.lookAtBuild(task) : this.lookAtWalk(task);
+        switch (task.kind) {
+            case BUILD:
+                return this.lookAtBuild(task);
+            case FARM:
+                return this.lookAtFarm(task);
+            default:
+                return this.lookAtWalk(task);
+        }
+    }
+
+    /**
+     * No way with what it's allowed: allows it more, or if that's how it is already says so
+     */
+    private boolean isHopeless(final SwarmTask task) {
+        if (this.anyWay) {
+            return true;
+        }
+        this.anyWay = true;
+        this.update(task);
+        baritone.getPathingBehavior().softCancelIfSafe(); // the next search has begun already, with what was allowed before
+        return false;
+    }
+
+    private SwarmWork.Progress lookAtFarm(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        progress.away = task.area.away(ctx.player().getX(), ctx.player().getY(), ctx.player().getZ());
+        final FarmProcess.Crops crops = this.farmer().look(task.area);
+        if (crops != null) {
+            progress.counted = true;
+            progress.left = crops.ripe + (this.farmer().canPlantPart() ? crops.plantable : 0) + this.farmer().itemsAtPart(true);
+            progress.done = progress.left == 0;
+            progress.full = this.farmer().itemsAtPart(false) > 0;
+        }
+        progress.noWay = this.farmer().pollNoWayForPart() && this.isHopeless(task);
+        return progress;
     }
 
     private SwarmWork.Progress lookAtWalk(final SwarmTask task) {
@@ -317,15 +371,8 @@ final class SwarmGround implements SwarmWork.Ground {
             progress.left = this.counted.left;
             progress.done = this.counted.done;
         }
-        if (this.builder().pollNoWayForPart()) {
-            if (this.anyWay) {
-                progress.noWay = true;
-            } else {
-                this.anyWay = true; // something to stand on may have to go further away, on a slope for instance
-                this.update(task);
-                baritone.getPathingBehavior().softCancelIfSafe(); // the next search has begun already, with what was allowed before
-            }
-        }
+        // something to stand on may have to go further away, on a slope for instance
+        progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
         progress.gaveUp = this.builder().isBuildingPart() && this.builder().isPaused();
         if (!progress.done && !this.builder().isBuildingPart() && !this.builder().wasPushedAside() && --this.again <= 0) {
             this.build(task);
@@ -372,6 +419,7 @@ final class SwarmGround implements SwarmWork.Ground {
     @Override
     public void drop() {
         this.builder().dropPart();
+        this.farmer().dropPart();
         baritone.getSwarmWalkProcess().drop();
     }
 
@@ -441,6 +489,25 @@ final class SwarmGround implements SwarmWork.Ground {
 
     @Override
     public String ask(final long id, final JsonObject what) {
+        if ("crops".equals(what.get("at").getAsString())) {
+            final SwarmTask field = SwarmTask.farm("", SwarmBox.read(what.getAsJsonArray("area")), null);
+            if (field.problem != null) {
+                return field.problem;
+            }
+            final FarmProcess.Crops crops = this.farmer().look(field.area);
+            if (crops != null) {
+                final JsonObject seen = new JsonObject();
+                seen.addProperty("of", "crops");
+                seen.addProperty("ripe", crops.ripe);
+                seen.addProperty("growing", crops.growing);
+                seen.addProperty("bare", crops.bare);
+                if (crops.most != null) {
+                    seen.addProperty("most", BuiltInRegistries.BLOCK.getKey(crops.most).getPath());
+                }
+                this.answers.add(answer(id, seen));
+            }
+            return null;
+        }
         if (!"build".equals(what.get("at").getAsString())) {
             return "doesn't know how to look at that";
         }
@@ -485,13 +552,17 @@ final class SwarmGround implements SwarmWork.Ground {
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
                     what.addProperty("extra", look.count.extra());
-                    final JsonObject seen = new JsonObject();
-                    seen.addProperty("id", look.id);
-                    seen.add("what", what);
-                    this.answers.add(seen);
+                    this.answers.add(answer(look.id, what));
                 }
             }
         }
+    }
+
+    private static JsonObject answer(final long id, final JsonObject what) {
+        final JsonObject seen = new JsonObject();
+        seen.addProperty("id", id);
+        seen.add("what", what);
+        return seen;
     }
 
     @Override

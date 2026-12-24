@@ -42,13 +42,19 @@ public final class SwarmTask {
         /**
          * Make one part of a building as the plan says
          */
-        BUILD
+        BUILD,
+        /**
+         * Harvest what is ripe in an area and plant what is bare
+         */
+        FARM
     }
 
     // more than there are bots. each is looked at for every block that a path thinks about
     private static final int MAX_OFF = 64;
     // a part is a few hundred blocks. this is where counting it would take seconds
     private static final long MAX_VOLUME = 1 << 20;
+    // a plot is about a hundred, and all of it is looked at every tick
+    private static final long MAX_FIELD = 1 << 12;
 
     public final Kind kind;
     /**
@@ -65,6 +71,9 @@ public final class SwarmTask {
      */
     public final String file;
     public final int[] corner;
+    /**
+     * For {@link Kind#BUILD} and {@link Kind#FARM}
+     */
     public final SwarmBox area;
     /**
      * What the planner's own copy of that file adds up to, see {@link #sum}, or {@code null} if it doesn't say
@@ -78,31 +87,69 @@ public final class SwarmTask {
      * Why it can't be done whatever the world looks like, or {@code null}
      */
     public final String problem;
+    /**
+     * For {@link Kind#FARM}: the only thing to plant, by Minecraft name without {@code minecraft:}, or {@code null} for
+     * whatever there is
+     */
+    public final String seeds;
 
-    private SwarmTask(final Kind kind, final String job, final int[] to, final int near, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off, final String problem) {
+    private SwarmTask(final Kind kind, final String job, final Fields fields) {
         this.kind = kind;
         this.job = job;
-        this.to = to;
-        this.near = near;
-        this.file = file;
-        this.corner = corner;
-        this.area = area;
-        this.sum = sum;
-        this.off = off;
-        this.problem = problem;
+        this.to = fields.to;
+        this.near = fields.near;
+        this.file = fields.file;
+        this.corner = fields.corner;
+        this.area = fields.area;
+        this.sum = fields.sum;
+        this.off = fields.off;
+        this.problem = fields.problem;
+        this.seeds = fields.seeds;
+    }
+
+    /**
+     * What only some kinds of work have
+     */
+    private static final class Fields {
+        private int[] to;
+        private int near;
+        private String file;
+        private int[] corner;
+        private SwarmBox area;
+        private String sum;
+        private List<SwarmBox> off = Collections.emptyList();
+        private String problem;
+        private String seeds;
     }
 
     public static SwarmTask halt(final String job) {
-        return new SwarmTask(Kind.HALT, job, null, 0, null, null, null, null, Collections.emptyList(), null);
+        return new SwarmTask(Kind.HALT, job, new Fields());
     }
 
     public static SwarmTask go(final String job, final int[] to, final int near) {
-        return new SwarmTask(Kind.GO, job, to, near, null, null, null, null, Collections.emptyList(), null);
+        final Fields fields = new Fields();
+        fields.to = to;
+        fields.near = near;
+        return new SwarmTask(Kind.GO, job, fields);
     }
 
     public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off) {
-        return new SwarmTask(Kind.BUILD, job, null, 0, file, corner, area, sum, Collections.unmodifiableList(off),
-                !isPlainName(file) ? "the plan's name has to be a file in the schematics folder" : area.volume() > MAX_VOLUME ? "that part is too large" : null);
+        final Fields fields = new Fields();
+        fields.file = file;
+        fields.corner = corner;
+        fields.area = area;
+        fields.sum = sum;
+        fields.off = Collections.unmodifiableList(off);
+        fields.problem = !isPlainName(file) ? "the plan's name has to be a file in the schematics folder" : area.volume() > MAX_VOLUME ? "that part is too large" : null;
+        return new SwarmTask(Kind.BUILD, job, fields);
+    }
+
+    public static SwarmTask farm(final String job, final SwarmBox area, final String seeds) {
+        final Fields fields = new Fields();
+        fields.area = area;
+        fields.seeds = seeds;
+        fields.problem = area.volume() > MAX_FIELD ? "that field is too large" : null;
+        return new SwarmTask(Kind.FARM, job, fields);
     }
 
     /**
@@ -135,6 +182,8 @@ public final class SwarmTask {
                     }
                 }
                 return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off);
+            case "farm":
+                return farm(job, SwarmBox.read(act.getAsJsonArray("area")), act.has("seeds") ? act.get("seeds").getAsString() : null);
             default:
                 return null;
         }

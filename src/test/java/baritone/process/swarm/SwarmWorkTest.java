@@ -457,6 +457,47 @@ public class SwarmWorkTest {
         assertEquals("don't know how", this.said("cannot").get(0).get("why").getAsString());
     }
 
+    private static final String FARM = "{\"do\":\"farm\",\"area\":[[0,63,0],[6,64,6]],\"seeds\":\"carrot\"}";
+
+    @Test
+    public void farmsUntilNothingIsLeft() {
+        this.game.progress = left(30, 0, Map.of());
+        this.order("f1", 4000, FARM);
+        this.tick(300);
+        assertEquals("carrot", this.game.on.seeds);
+        // it gets on, and more gets ripe
+        for (int i = 0; i < 6; i++) {
+            this.game.progress = left(29, 0, Map.of());
+            this.tick(1);
+            this.game.progress = left(31, 0, Map.of());
+            this.tick(400);
+            assertHow("f1", "{\"is\":\"going\"}");
+        }
+        assertFalse("that's about buildings", this.work().has("need"));
+        this.game.progress = left(0, 0, Map.of());
+        this.tick(5);
+        assertHow("f1", "{\"is\":\"going\"}"); // what it has just cut is about to fall down
+        this.tick(6);
+        assertHow("f1", "{\"is\":\"done\"}");
+    }
+
+    @Test
+    public void farmsNoLongerWhenItCant() {
+        this.game.progress = left(30, 0, Map.of());
+        this.order("f1", 4000, FARM);
+        this.tick(5);
+        this.game.progress.full = true;
+        this.tick(2);
+        assertHow("f1", "{\"is\":\"stuck\",\"why\":\"full\"}");
+        this.game.progress = left(30, 0, Map.of());
+        this.order("f2", 4000, FARM);
+        this.tick(610);
+        assertHow("f2", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+        this.order("f3", 4000, "{\"do\":\"farm\",\"area\":[[0,63,0],[99,64,99]]}");
+        this.tick(2);
+        assertHow("f3", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
     @Test
     public void anotherWorldAnotherPlannerAndItsPlayerEndIt() {
         this.game.progress = left(5, 1, Map.of());
