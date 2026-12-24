@@ -64,6 +64,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private boolean failedWithoutOres;
     private int desiredQuantity;
     private int tickCount;
+    private volatile boolean rescanning;
 
     public MineProcess(Baritone baritone) {
         super(baritone);
@@ -111,9 +112,16 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
         List<BlockPos> curr = new ArrayList<>(knownOreLocations);
         // rescan does nothing in legit mode, so don't copy the chunk provider and spin up a thread for it to do nothing
-        if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 && !Baritone.settings().legitMine.value) { // big brain
+        if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 && !Baritone.settings().legitMine.value && !rescanning) { // big brain
             CalculationContext context = new CalculationContext(baritone, true);
-            Baritone.getExecutor().execute(() -> rescan(curr, context));
+            rescanning = true; // it can take longer than the interval, so don't start another one on top of it
+            Baritone.getExecutor().execute(() -> {
+                try {
+                    rescan(curr, context);
+                } finally {
+                    rescanning = false;
+                }
+            });
         }
         if (Baritone.settings().legitMine.value) {
             if (!addNearby()) {
