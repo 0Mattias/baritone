@@ -27,6 +27,7 @@ import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.cache.CachedChunk;
+import baritone.cache.FasterWorldScanner;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BaritoneProcessHelper;
@@ -39,6 +40,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -57,10 +59,14 @@ import static baritone.api.pathing.movement.ActionCosts.COST_INF;
  */
 public final class MineProcess extends BaritoneProcessHelper implements IMineProcess {
 
+    private static final int MAX_LOOKED_AT = 50000;
+
     private BlockOptionalMetaLookup filter;
     private List<BlockPos> knownOreLocations;
     private List<BlockPos> blacklist; // inaccessible
     private Map<BlockPos, Long> anticipatedDrops;
+    private final DroppedItems drops = new DroppedItems();
+    private final Set<Block> withoutTool = new HashSet<>(); // those we said so about
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
@@ -116,6 +122,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
 
+        checkDropsWeStandOn();
         failedWithoutOres &= knownOreLocations.isEmpty();
         updateLoucaSystem();
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
@@ -170,6 +177,21 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
 
+    private void checkDropsWeStandOn() {
+        BlockOptionalMetaLookup filter = this.filter;
+        if (!Baritone.settings().mineScanDroppedItems.value || filter == null) {
+            return;
+        }
+        for (Entity entity : ((ClientLevel) ctx.world()).entitiesForRendering()) {
+            if (entity instanceof ItemEntity) {
+                ItemStack stack = ((ItemEntity) entity).getItem();
+                if (filter.has(stack) && drops.standsOnFull(entity.getId(), DroppedItems.whereItLies(ctx.world(), entity.position()), ctx.playerFeet(), ctx.player().getInventory(), stack)) {
+                    logDirect("No room in the inventory for " + stack.getHoverName().getString() + ", waiting here until there is");
+                }
+            }
+        }
+    }
+
     private void updateLoucaSystem() {
         Map<BlockPos, Long> copy = new HashMap<>(anticipatedDrops);
         ctx.getSelectedBlock().ifPresent(pos -> {
@@ -211,6 +233,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             knownOreLocations = locs2;
             // when that was the last of them there is nothing to path to. a search with no goals fails, and that cancels the mine
             if (!locs2.isEmpty()) {
+                checkTool(context, locs2.get(0));
                 // can't reassign locs, gotta make a new var locs2, because we use it in a lambda right here, and variables you use in a lambda must be effectively final
                 Goal goal = GoalOres.of(locs2.stream().map(loc -> coalesce(loc, locs2, context)).toArray(Goal[]::new));
                 return new PathingCommand(goal, legit ? PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH : PathingCommandType.REVALIDATE_GOAL_AND_PATH);
@@ -248,6 +271,28 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             };
         }
         return new PathingCommand(branchPointRunaway, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+    }
+
+    /**
+     * Whether this is one of the blocks that we're after
+     */
+    public boolean isMining(Block block) {
+        BlockOptionalMetaLookup filter = this.filter; // paths are calculated on other threads
+        return filter != null && filter.has(block);
+    }
+
+    // it takes longer, but every block can be broken with any tool, or with none. there's just nothing left of it then
+    private void checkTool(CalculationContext context, BlockPos nearest) {
+        BlockState state = context.bsi.get0(nearest);
+        if (!state.requiresCorrectToolForDrops() || !isMining(state.getBlock()) || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
+            return;
+        }
+        int slot = context.toolSet.getBestSlot(state.getBlock(), Baritone.settings().preferSilkTouch.value, true);
+        if (ctx.player().getInventory().getItem(slot).isCorrectToolForDrops(state)) {
+            withoutTool.remove(state.getBlock());
+        } else if (withoutTool.add(state.getBlock())) {
+            logDirect("No usable tool on the hotbar gets anything out of " + state.getBlock().getName().getString() + ", so it will only be destroyed");
+        }
     }
 
     private void rescan(List<BlockPos> already, CalculationContext context) {
@@ -510,8 +555,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         for (Entity entity : ((ClientLevel) ctx.world()).entitiesForRendering()) {
             if (entity instanceof ItemEntity) {
                 ItemEntity ei = (ItemEntity) entity;
-                if (filter.has(ei.getItem())) {
-                    ret.add(entity.blockPosition());
+                if (filter.has(ei.getItem()) && !drops.givenUp(entity.getId())) {
+                    ret.add(DroppedItems.whereItLies(ctx.world(), entity.position()));
                 }
             }
         }
@@ -543,18 +588,42 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         locs = prune(ctx, locs, filter, max, blacklist, dropped);
 
         if (!untracked.isEmpty() || (Baritone.settings().extendCacheOnThreshold.value && locs.size() < max)) {
-            locs.addAll(BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(
+            List<BlockPos> hits = BaritoneAPI.getProvider().getWorldScanner().scanChunkRadius(
                     ctx.getBaritone().getPlayerContext(),
                     filter,
                     max,
                     10,
                     32
-            )); // maxSearchRadius is NOT sq
+            ); // maxSearchRadius is NOT sq
+            // the scan ends at max hits. when most of those may not be mined there can be others further away that may
+            if (max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, blacklist, Collections.emptyList()).size() < max / 2.0) {
+                hits = scanForPlausible(ctx, filter, max, blacklist);
+            }
+            locs.addAll(hits);
         }
 
         locs.addAll(alreadyKnown);
 
         return prune(ctx, locs, filter, max, blacklist, dropped);
+    }
+
+    /**
+     * Chunk by chunk, until there are max that may be mined, or until too many were looked at. That is a chunk or two of
+     * plain stone, and more ores than there are in render distance, unless the server makes them up
+     */
+    private static List<BlockPos> scanForPlausible(CalculationContext ctx, BlockOptionalMetaLookup filter, int max, List<BlockPos> blacklist) {
+        List<BlockPos> found = new ArrayList<>();
+        BetterBlockPos feet = ctx.getBaritone().getPlayerContext().playerFeet();
+        int left = MAX_LOOKED_AT;
+        for (ChunkPos chunk : FasterWorldScanner.getChunkRange(feet.x >> 4, feet.z >> 4, 32)) {
+            List<BlockPos> hits = BaritoneAPI.getProvider().getWorldScanner().scanChunk(ctx.getBaritone().getPlayerContext(), filter, chunk, left, 10);
+            left -= hits.size();
+            found.addAll(prune(ctx, hits, filter, max, blacklist, Collections.emptyList()));
+            if (found.size() >= max || left <= 0) {
+                break;
+            }
+        }
+        return found;
     }
 
     private boolean addNearby() {
@@ -611,8 +680,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 // remove any that are within loaded chunks that aren't actually what we want
                 .filter(pos -> !ctx.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) || filter.has(ctx.get(pos.getX(), pos.getY(), pos.getZ())) || dropped.contains(pos))
 
-                // remove any that are implausible to mine (encased in bedrock, or touching lava)
-                .filter(pos -> MineProcess.plausibleToBreak(ctx, pos))
+                .filter(pos -> pos.getY() >= Baritone.settings().minYLevelWhileMining.value + ctx.world.dimensionType().minY())
+
+                .filter(pos -> pos.getY() <= Baritone.settings().maxYLevelWhileMining.value)
 
                 .filter(pos -> {
                     if (Baritone.settings().allowOnlyExposedOres.value) {
@@ -622,9 +692,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                     }
                 })
 
-                .filter(pos -> pos.getY() >= Baritone.settings().minYLevelWhileMining.value + ctx.world.dimensionType().minY())
-
-                .filter(pos -> pos.getY() <= Baritone.settings().maxYLevelWhileMining.value)
+                // remove any that are implausible to mine (encased in bedrock, or touching lava)
+                .filter(pos -> MineProcess.plausibleToBreak(ctx, pos))
 
                 .filter(pos -> !blacklist.contains(pos))
 
@@ -690,6 +759,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.branchPointRunaway = null;
         this.failedWithoutOres = false;
         this.anticipatedDrops = new HashMap<>();
+        this.drops.clear();
+        this.withoutTool.clear();
         if (filter != null) {
             this.dimension = ctx.world().dimension();
             rescan(new ArrayList<>(), new CalculationContext(baritone));

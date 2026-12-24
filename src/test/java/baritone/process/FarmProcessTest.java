@@ -373,7 +373,11 @@ public class FarmProcessTest {
 
     // cocoa goes on jungle logs. without seeds there's nothing to do on the farmland
     private void jungleLogWithCocoaBeansInTheHotbar(int x) throws InterruptedException {
-        put(x, 70, 8, Blocks.JUNGLE_LOG.defaultBlockState());
+        logWithCocoaBeansInTheHotbar(x, Blocks.JUNGLE_LOG);
+    }
+
+    private void logWithCocoaBeansInTheHotbar(int x, Block log) throws InterruptedException {
+        put(x, 70, 8, log.defaultBlockState());
         player.getInventory().setItem(0, new ItemStack(Items.COCOA_BEANS, 64));
         farm.farm();
         Goal goal = whereTo();
@@ -392,6 +396,31 @@ public class FarmProcessTest {
     public void norFromLogsFurtherOff() throws Exception {
         field(0, -1);
         field(1, -1);
+        jungleLogWithCocoaBeansInTheHotbar(40);
+    }
+
+    @Test
+    public void cocoaGrowsOnStrippedLogsAndWoodToo() throws Exception {
+        for (Block log : new Block[]{Blocks.STRIPPED_JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.STRIPPED_JUNGLE_WOOD}) {
+            logWithCocoaBeansInTheHotbar(40, log);
+        }
+    }
+
+    // logs with unripe pods all around, more than farmMaxScanSize of them
+    private void fullCocoaFarm(int chunk) {
+        for (int x = chunk * 16 + 1; x < chunk * 16 + 15; x++) {
+            for (int z = 1; z < 15; z++) {
+                boolean edge = (x & 15) == 1 || (x & 15) == 14 || z == 1 || z == 14;
+                for (int y = 65; y < 70; y++) {
+                    put(x, y, z, ((x + z) % 2 == 0 && !edge ? Blocks.JUNGLE_LOG : Blocks.COCOA).defaultBlockState());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void norDoLogsThatAreFull() throws Exception {
+        fullCocoaFarm(1);
         jungleLogWithCocoaBeansInTheHotbar(40);
     }
 
@@ -484,6 +513,35 @@ public class FarmProcessTest {
         drop(40.5, 8.5);
         farm.farm();
         assertTrue(whereTo().isInGoal(40, 70, 8));
+    }
+
+    @Test
+    public void soulSandIsNotDugOutForWhatLiesOnIt() throws Exception {
+        field(0, 2);
+        put(40, 69, 8, Blocks.SOUL_SAND.defaultBlockState());
+        drop(40.5, 8.5);
+        TestBaritone.set(Entity.class, entities.get(0), "position", new Vec3(40.5, 69.875, 8.5)); // it's lower than a whole block
+        farm.farm();
+        assertTrue(whereTo().isInGoal(40, 70, 8));
+    }
+
+    @Test
+    public void whatCannotBePickedUpIsLeftThere() throws Exception {
+        field(0, 2);
+        wheat(40, 8, 7);
+        drop(8.5, 8.5);
+        TestBaritone.set(Entity.class, entities.get(0), "position", new Vec3(8.5, 75, 8.5)); // where the player is
+        farm.farm();
+        assertTrue(whereTo().isInGoal(8, 75, 8));
+        long end = System.currentTimeMillis() + 60000;
+        while (System.currentTimeMillis() < end) {
+            Goal goal = tick();
+            if (goal != null && !goal.isInGoal(8, 75, 8)) {
+                assertTrue(goal.isInGoal(40, 70, 8));
+                return;
+            }
+        }
+        fail("stands on it for ever");
     }
 
     // the player looks around for real here

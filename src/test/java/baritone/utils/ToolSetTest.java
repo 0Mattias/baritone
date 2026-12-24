@@ -20,6 +20,7 @@ package baritone.utils;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Inventory;
@@ -35,6 +36,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -156,5 +158,35 @@ public class ToolSetTest {
             assertEquals(block.toString(), 1, slotFor(true, block, Items.DIAMOND_SWORD, Items.COBBLESTONE));
         }
         assertEquals("only there", 0, slotFor(Blocks.SHORT_GRASS, Items.DIAMOND_SWORD, Items.COBBLESTONE));
+    }
+
+    // a tool that is this fast at diamond ore, and gets something out of it or not
+    private static ItemStack pickaxe(Item item, float speed, boolean drops) {
+        ItemStack stack = new ItemStack(item);
+        HolderSet<Block> ore = HolderSet.direct(Blocks.DIAMOND_ORE.builtInRegistryHolder());
+        stack.set(DataComponents.TOOL, new Tool(List.of(new Tool.Rule(ore, Optional.of(speed), Optional.of(drops))), 1, 1));
+        return stack;
+    }
+
+    private static int slotForDiamondOre(boolean forDrops, ItemStack... hotbar) {
+        LocalPlayer player = TestBaritone.allocate(LocalPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        for (int i = 0; i < hotbar.length; i++) {
+            player.getInventory().setItem(i, hotbar[i]);
+        }
+        return new ToolSet(player).getBestSlot(Blocks.DIAMOND_ORE, false, false, forDrops);
+    }
+
+    @Test
+    public void minedOresAreNotDestroyedByAFasterTool() {
+        // with Efficiency IV
+        ItemStack stone = pickaxe(Items.STONE_PICKAXE, 21, false);
+        ItemStack iron = pickaxe(Items.IRON_PICKAXE, 6, true);
+        ItemStack diamond = pickaxe(Items.DIAMOND_PICKAXE, 8, true);
+        assertEquals("not what it's for, only in the way", 1, slotForDiamondOre(false, iron, stone));
+        assertEquals(0, slotForDiamondOre(true, iron, stone));
+        assertEquals(1, slotForDiamondOre(true, stone, iron));
+        assertEquals("the fastest of the right ones", 2, slotForDiamondOre(true, iron, stone, diamond));
+        assertEquals("the fastest, if none is right", 1, slotForDiamondOre(true, ItemStack.EMPTY, stone));
     }
 }
