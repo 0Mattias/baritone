@@ -74,6 +74,16 @@ public class ElytraLandingSpotTest {
     }
 
     @Test
+    public void inTheBasaltDeltas() throws Exception {
+        floor(Blocks.BASALT);
+        assertEquals(GROUND, spotBelow());
+        floor(Blocks.BLACKSTONE);
+        assertEquals(GROUND, spotBelow());
+        world.set(GROUND.x, GROUND.y, GROUND.z + 1, Blocks.LAVA.defaultBlockState());
+        assertNull("with one of their lava pools in it", spotBelow());
+    }
+
+    @Test
     public void notOnMagma() throws Exception {
         floor(Blocks.MAGMA_BLOCK);
         assertNull(spotBelow());
