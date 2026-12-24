@@ -224,6 +224,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             parsed = format.get().parse(new FileInputStream(schematic));
         } catch (Exception e) {
             e.printStackTrace();
+            logDirect("Can't read " + schematic.getName() + ": " + (e.getMessage() == null ? e : e.getMessage()));
             return false;
         }
         ISchematic schem = applyMapArtAndSelection(origin, parsed);
