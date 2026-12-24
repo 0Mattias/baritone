@@ -27,7 +27,10 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.concurrent.CompletionException;
+
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -105,5 +108,31 @@ public class ElytraPathManagerTest {
             game.runQueue();
         }
         assertTrue(path == flight.pathManager.getPath());
+    }
+
+    @Test
+    public void aFirstSearchThatFoundNothingIsRepeatedInFlight() throws Exception {
+        game.standAt(new Vec3(9.5, 64, 9.5));
+        ElytraTestGame.closeIn(terrain, new BlockPos(9, 64, 9));
+        CompletionException failed = null;
+        try {
+            game.await(flight.pathManager.pathToDestination());
+        } catch (CompletionException e) {
+            failed = e;
+        }
+        assertNotNull("there is no way out", failed);
+        assertTrue("" + failed, failed.getCause() instanceof PathCalculationException);
+
+        // out in the open, and jumping off
+        loadChunks();
+        game.standAt(new Vec3(9.5, 90, 9.5));
+        flight.onTick();
+        assertTrue("nothing to do on the ground yet", flight.pathManager.getPath().isEmpty());
+        game.player.gliding = true;
+        for (long end = System.nanoTime() + 10_000_000_000L; flight.pathManager.getPath().isEmpty() && System.nanoTime() < end; Thread.sleep(5)) {
+            flight.onTick();
+            game.runQueue();
+        }
+        assertFalse("glides without a path", flight.pathManager.getPath().isEmpty());
     }
 }

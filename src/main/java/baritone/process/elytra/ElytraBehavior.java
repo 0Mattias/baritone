@@ -161,6 +161,9 @@ public final class ElytraBehavior implements Helper {
         // which it floods for 300ms before giving up), so asking again every tick is just chat spam and a busy core
         private volatile BetterBlockPos failedSegmentStart;
         private volatile long retryFailedSegmentAt;
+        // set when there is no path at all because the search for the first one failed, see retryFirstPath
+        private volatile boolean firstPathFailed;
+        private volatile long retryFirstPathAt;
 
         private int maxPlayerNear;
         private int ticksNearUnchanged;
@@ -212,6 +215,8 @@ public final class ElytraBehavior implements Helper {
 
         public CompletableFuture<Void> pathToDestination(final BlockPos from) {
             final long start = System.nanoTime();
+            final boolean again = this.firstPathFailed;
+            this.firstPathFailed = false;
             return this.path0(from, destinationFixed(), UnaryOperator.identity())
                     .thenRun(() -> {
                         final double distance = this.path.get(0).distanceTo(this.path.get(this.path.size() - 1));
@@ -226,12 +231,28 @@ public final class ElytraBehavior implements Helper {
                         if (ex != null) {
                             final Throwable cause = ex.getCause();
                             if (cause instanceof PathCalculationException) {
-                                logDirect("Failed to compute path to destination");
+                                this.retryFirstPathAt = System.nanoTime() + SEGMENT_RETRY_DELAY_NANOS;
+                                this.firstPathFailed = true;
+                                if (again) {
+                                    logVerbose("Failed to compute path to destination again");
+                                } else {
+                                    logDirect("Failed to compute path to destination");
+                                }
                             } else {
                                 logUnhandledException(cause);
                             }
                         }
                     });
+        }
+
+        /**
+         * With no path, nothing else here would ever ask for one, and the player would open the elytra and glide into
+         * the ground. The first search can fail in a narrow place that they have flown or walked out of since.
+         */
+        private void retryFirstPath() {
+            if (this.firstPathFailed && ctx.player().isFallFlying() && System.nanoTime() - this.retryFirstPathAt >= 0) {
+                this.pathToDestination();
+            }
         }
 
         public CompletableFuture<Void> pathRecalcSegment(final OptionalInt upToIncl) {
@@ -638,6 +659,7 @@ public final class ElytraBehavior implements Helper {
 
         final List<BetterBlockPos> path = this.pathManager.getPath();
         if (path.isEmpty()) {
+            this.pathManager.retryFirstPath();
             return;
         } else if (this.destination == null) { // null check why????
             this.pathManager.clear();
