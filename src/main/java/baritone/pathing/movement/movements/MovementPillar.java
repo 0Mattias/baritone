@@ -75,7 +75,9 @@ public class MovementPillar extends Movement {
             return COST_INF;
         }
         BlockState srcUp = null;
-        if (MovementHelper.isWater(toBreak) && !MovementHelper.isWaterloggedObstacle(toBreak) && MovementHelper.isWater(fromState)) { // TODO should this also be allowed if toBreakBlock is air?
+        // the last block up to the surface has air above it. not with assumeWalkOnWater, we'd have to stand on it then
+        boolean roomToSwim = MovementHelper.isWater(toBreak) ? !MovementHelper.isWaterloggedObstacle(toBreak) : toBreakBlock instanceof AirBlock && !context.assumeWalkOnWater;
+        if (roomToSwim && MovementHelper.isWater(fromState)) {
             srcUp = context.get(x, y + 1, z);
             if (MovementHelper.isWater(srcUp) && !MovementHelper.isWaterloggedObstacle(srcUp)) {
                 return LADDER_UP_ONE_COST; // allow ascending pillars of water, but only if we're already in one
