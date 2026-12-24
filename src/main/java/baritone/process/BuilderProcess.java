@@ -569,10 +569,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * Where the area ends in the middle of still water, what we take out again after filling it in is full of water right
      * away: that comes from outside, and there is no end to it. So what we've filled in next to that stays
+     *
+     * @return Whether that has just happened here
      */
-    void watchWater(BuilderCalculationContext bcc, int x, int y, int z, BlockState current, BlockState desired) {
+    private boolean becomesDam(BuilderCalculationContext bcc, int x, int y, int z, BlockState current, BlockState desired) {
         if (part || !(desired.getBlock() instanceof AirBlock)) {
-            return; // what's outside of our part of it may be for somebody else to fill in
+            return false; // what's outside of our part of it may be for somebody else to fill in
         }
         long pos = BlockPos.asLong(x, y, z);
         if (current.getBlock() instanceof LiquidBlock) {
@@ -583,7 +585,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             LongOpenHashSet more = new LongOpenHashSet(dams);
             more.add(pos);
             dams = more;
+            return true;
         }
+        return false;
     }
 
     /**
@@ -1278,9 +1282,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockState current = bcc.bsi.get0(x, y, z);
                     BlockState desired = bcc.getSchematic(x, y, z, current);
                     if (desired != null) {
-                        watchWater(bcc, x, y, z, current, desired);
                         // we care about this position
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
+                        if (becomesDam(bcc, x, y, z, current, desired)) {
+                            incorrectPositions.remove(pos);
+                            continue;
+                        }
                         if (valid(current, desired, false)) {
                             if (incorrectPositions.remove(pos)) {
                                 doneWithOne();
