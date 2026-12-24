@@ -4,7 +4,7 @@
 //! Some of the players can be flown by this as well, so that a test needs nobody at the keyboard: one who goes round a few
 //! places, like a runner to look for or a player to stay with, and ones who attack. They are no bots of the planner. It only
 //! knows of them what the bots see.
-use crate::{Strays, astray, far, measure::lost};
+use crate::{Strays, far, measure::lost};
 use std::collections::BTreeMap;
 use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3};
 use swarm_pilot::{CRUISE, geo::*};
@@ -309,8 +309,8 @@ impl Go {
             let Some(s) = &f.state else { continue };
             f.died |= s.hp <= 0.;
             let act = if f.out || f.died || self.over.is_some() {
-                // Like the bots it needs an order before it can drop that and land.
-                if astray(s) && now % 10 == 0 { Act::Fly { at: s.p, vel: [0.; 3], from: now } } else if now % 20 == 5 { Act::Land } else { continue }
+                // One that comes back gliding needs an order before it can drop that and land.
+                if s.gliding && f.n < 3 && now % 5 == 0 { Act::Fly { at: s.p, vel: [0.; 3], from: now } } else if f.n >= 3 && now % 20 == 5 || !s.gliding && now % 20 == 0 { Act::Land } else { continue }
             } else if let Some(round) = self.set.rounds.get(name) {
                 let to = round[f.leg % round.len()];
                 let d = sub(to, s.p);

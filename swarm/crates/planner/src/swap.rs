@@ -37,16 +37,19 @@ const WELL: f32 = 14.;
 
 /// How fast one bot has been using things up.
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct Wear { last: Option<(i64, u32, u32)>, ticks: f64, rockets: f64, wing: f64 }
+pub(crate) struct Wear { last: Option<(i64, u32, u32)>, ticks: f64, said: f64, rockets: f64, wing: f64 }
 impl Wear {
     pub fn see(&mut self, t: i64, rockets: u32, wing: u32, gliding: bool) {
         if let Some((o, r, w)) = self.last {
-            if gliding && t > o && rockets <= r && wing <= w { self.ticks += (t - o) as f64; self.rockets += (r - rockets) as f64; self.wing += (w - wing) as f64; }
+            if gliding && t > o && rockets <= r && wing <= w { self.ticks += (t - o) as f64; self.said += 2.; self.rockets += (r - rockets) as f64; self.wing += (w - wing) as f64; }
             // What it did minutes ago counts less and less.
-            if self.ticks > 2400. { for x in [&mut self.ticks, &mut self.rockets, &mut self.wing] { *x *= 0.75; } }
+            if self.ticks > 2400. { for x in [&mut self.ticks, &mut self.said, &mut self.rockets, &mut self.wing] { *x *= 0.75; } }
         }
         self.last = Some((t, rockets, wing));
     }
+    /// How much of the time its game keeps up with the server. It says how it is on every other tick of its own, and one that shows a
+    /// picture a second makes only half of them. The server wears the elytra off all the same.
+    pub fn awake(&self) -> f64 { ((self.said + 600.) / (self.ticks + 600.)).clamp(0.25, 1.) }
     /// Ticks that this much lasts. Until it is known, a firework for every 26 ticks and a point of an elytra for every 20.
     pub fn lasts(&self, rockets: u32, wing: u32) -> f64 {
         let rate = |used: f64, usual: f64| (used + usual * 600.) / (self.ticks + 600.);
@@ -67,7 +70,7 @@ impl Swaps {
         let (Some(x), Some(f)) = (&b.state, b.fix()) else { return 0. };
         let wear = self.wear.get(&b.id).copied().unwrap_or_default();
         let at = f.on(now);
-        let way = wear.lasts(x.rockets, x.wing.saturating_sub(5)) - Self::trip(s, at) * 1.15 - s.spare as f64;
+        let way = wear.lasts(x.rockets, x.wing.saturating_sub(5)) - Self::trip(s, at) * 1.15 / wear.awake() - s.spare as f64;
         way.min(wear.lasts(x.rockets.saturating_sub(rules.rockets), x.wing.saturating_sub(rules.wing_at(at[1]))))
     }
     fn stocked(s: &Swap, x: &State) -> bool { x.rockets * 10 >= s.rockets * 8 && x.wing * 10 >= s.wing * 8 }
@@ -102,5 +105,23 @@ impl Swaps {
         for h in &home { self.doing.insert(h.clone(), Doing::Home); }
         for (r, o) in &out { self.doing.insert(r.clone(), Doing::Relief(o.clone())); }
         (home, out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_game_that_makes_half_its_ticks_needs_twice_as_long() {
+        let (mut quick, mut slow) = (Wear::default(), Wear::default());
+        for t in 0..2000 {
+            let left = 432 - (t / 20) as u32;
+            if t % 2 == 0 { quick.see(t, 600, left, true); }
+            if t % 20 < 10 && t % 2 == 0 { slow.see(t, 600, left, true); }
+        }
+        assert!(quick.awake() == 1., "{}", quick.awake());
+        assert!((0.55..0.7).contains(&slow.awake()), "{}", slow.awake());
+        assert!((quick.lasts(600, 300) - slow.lasts(600, 300)).abs() < 100.);
     }
 }

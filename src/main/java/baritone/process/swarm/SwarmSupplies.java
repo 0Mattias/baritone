@@ -42,6 +42,11 @@ final class SwarmSupplies {
     SwarmOrder order;
     // somebody may fill up the chest, so it looks again after a minute
     private static final int AGAIN_TICKS = 1200;
+    // a glide wears an elytra by one a second
+    private static final double SPARE_SECONDS = 30;
+    private static final double BLOCKS_A_SECOND = 25;
+    private static final double BLOCKS_A_FIREWORK = 45;
+    private static final int STAND_TICKS = 100;
     // when none of so many was good enough, no more of them are taken out
     private static final int MAX_ELYTRA = 3;
 
@@ -54,6 +59,8 @@ final class SwarmSupplies {
     private String stage;
     private int elytra;
     private long failedAt = Long.MIN_VALUE;
+    private long inAirSince;
+    private long lastInAir = Long.MIN_VALUE / 2;
 
     SwarmSupplies(final SwarmOrder order) {
         this.order = order;
@@ -64,9 +71,32 @@ final class SwarmSupplies {
     }
 
     boolean isThere(final SwarmBot.Body body) {
+        return this.away(body) < NEAR;
+    }
+
+    private double away(final SwarmBot.Body body) {
         final double x = body.position().x - this.order.told.at.x;
         final double z = body.position().z - this.order.told.at.z;
-        return Math.sqrt(x * x + z * z) < NEAR;
+        return Math.sqrt(x * x + z * z);
+    }
+
+    /**
+     * Whether what it has lasts for the way: up, there, and down again. Better to stay on the ground than to fall halfway
+     */
+    boolean canFly(final SwarmBot.Body body) {
+        final double away = this.away(body);
+        return body.elytra() > 1 + SPARE_SECONDS + away / BLOCKS_A_SECOND && body.fireworks() > away / BLOCKS_A_FIREWORK;
+    }
+
+    /**
+     * Whether it may soon stand on the ground, when it isn't there and doesn't fly
+     */
+    boolean waits(final long now) {
+        if (now - this.lastInAir > 1) {
+            this.inAirSince = now;
+        }
+        this.lastInAir = now;
+        return now - this.inAirSince < STAND_TICKS;
     }
 
     /**

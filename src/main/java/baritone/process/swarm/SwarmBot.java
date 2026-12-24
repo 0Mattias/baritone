@@ -692,14 +692,16 @@ public final class SwarmBot {
             return;
         }
         final boolean landing = this.order != null && (this.order.kind == SwarmOrder.Kind.TRAVEL || this.order.kind == SwarmOrder.Kind.LAND);
-        if (landing || body.gliding() || !body.onGround() && !this.work.busy() || !this.supplies.isThere(body)) {
+        if (!landing && !body.gliding() && !body.onGround() && !this.work.busy() && this.supplies.isThere(body) && this.supplies.waits(time)) {
+            this.order = null; // just joined, or stepping off something. it stands in a moment
+        } else if (landing || body.gliding() || !body.onGround() && !this.work.busy() || !this.supplies.isThere(body)) {
             if (this.work.busy()) {
                 this.work.drop();
             }
             if (!this.supplies.mayFly(time)) {
                 // the way there failed. down first, and then it waits a while before it tries again
                 this.order = body.gliding() || this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? SwarmOrder.land(this.supplies.order.n) : null;
-            } else if (!body.gliding() && (body.fireworks() == 0 || body.elytra() <= 1)) {
+            } else if (!body.gliding() && !this.supplies.canFly(body)) {
                 this.supplies.fail("can't fly to the supplies", time);
                 this.order = null;
             } else {

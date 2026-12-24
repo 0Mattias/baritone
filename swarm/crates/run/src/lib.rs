@@ -106,7 +106,7 @@ impl Job for Strays {
     }
 }
 /// In the air, and without any order since it joined.
-pub(crate) fn astray(s: &State) -> bool { s.gliding && s.hp > 0. && s.order == 0 }
+fn astray(s: &State) -> bool { s.gliding && s.hp > 0. && s.order == 0 }
 
 /// What the runner's own client says, and what it is told. `out` when it said that it can't fly, until it is refilled.
 #[derive(Default)]

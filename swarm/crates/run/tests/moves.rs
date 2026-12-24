@@ -199,4 +199,11 @@ fn a_flown_player_comes_down_before_its_elytra_is_gone() {
     (w.all[friend].wing, w.all[friend].gliding) = (400, false);
     w.run(20);
     assert_eq!(w.all[friend].order.as_ref().unwrap().act.name(), "fly");
+    // After a crash it glides on without an order, and a bot without one ignores the word to land.
+    w.go.gone("friend");
+    w.go.hear(&Up::Hello { v: VERSION, bot: "friend".into(), name: String::new(), can: vec!["fly".into(), "meet".into(), "land".into()] }.line()).unwrap();
+    (w.all[friend].hp, w.all[friend].order) = (4., None);
+    let mut told: Vec<&str> = vec![];
+    for _ in 0..60 { w.tick(); w.all[friend].gliding = true; if let Some(o) = &w.all[friend].order { let n = o.act.name(); if told.last() != Some(&n) { told.push(n); } } }
+    assert_eq!(told, ["fly", "land"]);
 }

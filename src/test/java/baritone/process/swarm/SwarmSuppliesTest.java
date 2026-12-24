@@ -251,6 +251,30 @@ public class SwarmSuppliesTest {
     }
 
     @Test
+    public void doesNotTakeOffWithAWornElytra() {
+        // it joins a little above the ground, beside the chest
+        this.sky.pos = new Vec3(990, 33, 0);
+        this.sky.fireworks = 100;
+        this.sky.elytra = 8;
+        for (int i = 0; i < 100; i++) {
+            if (i % 5 == 0) {
+                this.refill();
+            }
+            this.tick();
+            assertFalse("after " + i, this.sky.gliding);
+        }
+        this.run(200);
+        assertEquals(432, this.sky.elytra);
+        // and far away it wouldn't last
+        this.sky.pos = new Vec3(0, 32, 0);
+        this.sky.fireworks = 100;
+        this.sky.elytra = 60;
+        this.run(300);
+        assertFalse(this.sky.gliding);
+        assertEquals("[can't fly to the supplies]", this.refusals().toString());
+    }
+
+    @Test
     public void landsWhenThePlannerIsGoneOnTheWay() {
         this.inTheAir();
         this.run(200);
