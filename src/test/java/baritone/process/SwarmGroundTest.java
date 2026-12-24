@@ -632,6 +632,9 @@ public class SwarmGroundTest {
         this.yard.inventory.items.set(10, new ItemStack(Items.WHEAT_SEEDS, 64));
         this.yard.inventory.items.set(11, new ItemStack(Items.WHEAT, 64));
         this.yard.inventory.items.set(12, new ItemStack(Items.CARROT, 7));
+        this.yard.inventory.items.set(13, new ItemStack(Items.ARROW, 64));
+        this.yard.inventory.items.set(14, new ItemStack(Items.FISHING_ROD));
+        this.yard.inventory.items.get(14).setDamageValue(60);
         assertEquals("what it needs itself is nobody's business", Map.of("wheat_seeds", 114, "wheat", 64, "carrot", 7), this.ground.bag());
         final ChestMenu chest = this.chest(new ItemStack(Items.WHEAT, 60));
         assertTrue(this.atChest(SwarmTask.chest("c", true, new int[]{8, 64, 8}, Map.of("wheat_seeds", 64)), chest).done);
@@ -686,6 +689,73 @@ public class SwarmGroundTest {
         for (int i = 0; i < ticks; i++) {
             this.yard.baritone.getSwarmFishProcess().onTick(false, true);
         }
+    }
+
+    private void nextUse() {
+        final int before = this.yard.uses;
+        for (int i = 0; i < 100 && this.yard.uses == before; i++) {
+            this.ticks(1);
+        }
+        assertEquals(before + 1, this.yard.uses);
+    }
+
+    /**
+     * The window of a chest and a line in the water both come a moment after the click
+     */
+    @Test
+    public void whatComesLate() {
+        this.chest();
+        final SwarmTask task = SwarmTask.chest("c", true, new int[]{8, 64, 8}, Map.of());
+        assertNull(this.ground.begin(task));
+        this.yard.stand(8, 64, 10);
+        this.yard.lookingAt = new BlockPos(8, 64, 8);
+        this.yard.baritone.getSwarmChestProcess().onTick(false, true);
+        this.ground.drop();
+        assertFalse(this.ground.quiet());
+        this.yard.open(ChestMenu.threeRows(5, this.yard.inventory));
+        assertTrue(this.ground.quiet());
+        assertFalse(this.yard.isOpen());
+        this.yard.open(ChestMenu.threeRows(6, this.yard.inventory));
+        this.ground.tidy();
+        assertTrue("its player opened that one", this.yard.isOpen());
+        this.yard.closeChest();
+
+        this.yard.stand(2, 64, 8);
+        this.yard.inventory.items.set(0, new ItemStack(Items.FISHING_ROD));
+        assertNull(this.ground.begin(FISH));
+        this.nextUse();
+        this.ground.forget(); // its player had something else to do
+        this.yard.throwLine(true);
+        for (int i = 0; i < 40 && this.yard.uses < 2; i++) {
+            assertFalse(this.ground.tidy());
+        }
+        assertEquals(2, this.yard.uses);
+        this.yard.reelIn();
+        for (int i = 0; i < 40; i++) {
+            this.ground.tidy();
+        }
+        this.yard.throwLine(true);
+        assertTrue("and that line isn't one of its own", this.ground.tidy());
+        assertEquals(2, this.yard.uses);
+    }
+
+    @Test
+    public void oneSeedBehindTheFence() {
+        this.field();
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                this.yard.put(x, 64, z, Blocks.WHEAT);
+            }
+        }
+        this.yard.stand(8, 64, 3);
+        this.yard.drop(new ItemStack(Items.WHEAT_SEEDS, 1), 4.5, 64, 1.5);
+        assertNull(this.ground.begin(FARM));
+        assertEquals(1, this.ground.look(FARM).left);
+        this.yard.baritone.getFarmProcess().onTick(true, true);
+        final SwarmWork.Progress progress = this.ground.look(FARM);
+        assertFalse(progress.noWay);
+        assertTrue("nobody digs for that", progress.done);
+        assertEquals(COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(9, 63, 9, Blocks.STONE.defaultBlockState()), 0);
     }
 
     @Test
@@ -749,10 +819,10 @@ public class SwarmGroundTest {
         assertNull(this.ground.begin(FISH));
         // a line that never gets wet
         for (int i = 0; i < 5; i++) {
-            this.ticks(25);
+            this.nextUse();
             assertFalse("" + i, this.ground.look(FISH).noWay);
             this.yard.throwLine(false);
-            this.ticks(100);
+            this.nextUse();
             this.yard.reelIn();
         }
         this.ticks(60);

@@ -146,8 +146,6 @@ final class TestYard implements AutoCloseable {
      */
     private static final class Line extends FishingHook {
 
-        private boolean wet;
-
         private Line() {
             super(null, null);
         }
@@ -159,12 +157,7 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public boolean onGround() {
-            return !wet;
-        }
-
-        @Override
-        public boolean isInWater() {
-            return wet;
+            return false;
         }
     }
 
@@ -442,13 +435,21 @@ final class TestYard implements AutoCloseable {
         me.containerMenu = chest;
     }
 
+    void closeChest() {
+        me.containerMenu = me.inventoryMenu;
+    }
+
     boolean isOpen() {
         return me.containerMenu != me.inventoryMenu;
     }
 
+    /**
+     * It comes down at 7, 64, 8, right on top of the water if there is any
+     */
     void throwLine(boolean wet) {
+        put(7, 63, 8, wet ? Blocks.WATER : Blocks.STONE);
         Line line = TestBaritone.allocate(Line.class);
-        line.wet = wet;
+        TestBaritone.set(Entity.class, line, "blockPosition", new BlockPos(7, 64, 8));
         TestBaritone.set(Entity.class, line, "id", 77);
         me.fishing = line;
     }

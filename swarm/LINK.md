@@ -111,7 +111,8 @@ An order on foot that it can't follow counts as `stuck` too, whether or not it a
 
 `need` (what is still to be placed) and `extra` (blocks that have to go) are about its `area` and only for `build`. `bag` is what it carries,
 `room` its empty slots, `rod` how often its best rod can still be used. What it needs for itself isn't in `bag`, so nobody
-has it put that away: tools, armor, fireworks, food that isn't a crop or a fish, and shulker boxes that hold something. Things are counted by name, without `minecraft:`.
+has it put that away: tools, armor, bows, arrows, fireworks, food that
+isn't a crop or a fish, fishing rods that are about to break, and shulker boxes that hold something. Things are counted by name, without `minecraft:`.
 
 After a chest it says once what is in there now, before it says `done`: `{"k":"chest","bot":...,"t":...,"at":[x,y,z],"holds":{...},"room":empty
 slots}`. Stuck with `full` means that not everything went in.

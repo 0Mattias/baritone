@@ -196,12 +196,16 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     public void onTick(final TickEvent event) {
         if (event.getType() != TickEvent.Type.IN) {
             this.disconnect();
+            this.ground.left();
             this.stopped = false;
             return;
         }
         // without an order this process isn't asked for a command, but the planner still wants to know where we are
         if (!this.steppedThisTick) {
             this.step();
+        }
+        if (!this.ground.isWorking()) {
+            this.ground.tidy();
         }
         this.steppedThisTick = false;
     }

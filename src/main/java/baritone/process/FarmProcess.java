@@ -24,6 +24,7 @@ import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.pathing.goals.GoalComposite;
+import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.IFarmProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -278,6 +279,17 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
         }
         return items;
+    }
+
+    /**
+     * There's no way to those that lie there now
+     */
+    void giveUpItems() {
+        for (Entity entity : ctx.entities()) {
+            if (entity instanceof ItemEntity) {
+                pickupTicks.put(entity.getId(), MAX_PICKUP_TICKS);
+            }
+        }
     }
 
     private boolean hasRoomFor(ItemStack stack) {
@@ -659,11 +671,18 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
         }
         for (Entity entity : ctx.entities()) {
+            if (part != null && entity instanceof ItemEntity && isWanted((ItemEntity) entity) && hasRoomFor(((ItemEntity) entity).getItem())) {
+                // it's within reach, or still falling, and that doesn't take long either
+                if (entity.distanceToSqr(ctx.player().position()) < (entity.onGround() ? 1 : 4) || !entity.onGround() && !entity.isInWater()) {
+                    pickupTicks.merge(entity.getId(), 1, Integer::sum);
+                }
+                if (!entity.onGround() && entity.isInWater()) {
+                    goalz.add(new GoalNear(entity.blockPosition(), 1)); // it floats, and nobody has to get wet for it
+                    continue;
+                }
+            }
             if (entity instanceof ItemEntity && entity.onGround()) {
                 if (isWanted((ItemEntity) entity) && (part == null || hasRoomFor(((ItemEntity) entity).getItem()))) {
-                    if (part != null && entity.distanceToSqr(ctx.player().position()) < 1) {
-                        pickupTicks.merge(entity.getId(), 1, Integer::sum);
-                    }
                     // +0.1 because of farmland's 0.9375 dummy height lol
                     goalz.add(new GoalBlock(new BetterBlockPos(entity.position().x, entity.position().y + 0.1, entity.position().z)));
                 }

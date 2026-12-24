@@ -72,6 +72,7 @@ final class SwarmGround implements SwarmWork.Ground {
     // a line has room for so many places
     private static final int MAX_SPOTS = 1500;
     private static final int MAX_POND = 1 << 16;
+    private static final double NEAR_FIELD = 8;
     private static final SwarmBox NOWHERE = new SwarmBox(0, Integer.MIN_VALUE, 0, 0, Integer.MIN_VALUE, 0);
     // where it stood on something. nobody goes back for what is older than this many blocks
     private static final int MAX_SCAFFOLDING = 10_000;
@@ -312,14 +313,23 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmWork.Progress lookAtFarm(final SwarmTask task) {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
         progress.away = task.area.away(ctx.player().getX(), ctx.player().getY(), ctx.player().getZ());
+        if (this.anyWay && progress.away <= NEAR_FIELD) {
+            this.anyWay = false; // that was to get out of where it was. here are fences, and the plots of others
+            this.update(task);
+        }
+        final boolean noWay = this.farmer().pollNoWayForPart();
         final FarmProcess.Crops crops = this.farmer().look(task.area);
         if (crops != null) {
+            final int work = crops.ripe + (this.farmer().canPlantPart() ? crops.plantable : 0);
+            if (noWay && work == 0) {
+                this.farmer().giveUpItems(); // one is behind the fence
+            }
             progress.counted = true;
-            progress.left = crops.ripe + (this.farmer().canPlantPart() ? crops.plantable : 0) + this.farmer().itemsAtPart(true);
+            progress.left = work + this.farmer().itemsAtPart(true);
             progress.done = progress.left == 0;
             progress.full = this.farmer().itemsAtPart(false) > 0;
         }
-        progress.noWay = this.farmer().pollNoWayForPart() && this.isHopeless(task);
+        progress.noWay = noWay && !progress.done && (progress.away <= NEAR_FIELD || this.isHopeless(task));
         return progress;
     }
 
@@ -480,11 +490,29 @@ final class SwarmGround implements SwarmWork.Ground {
     @Override
     public boolean quiet() {
         final PathingBehavior pathing = baritone.getPathingBehavior();
-        if (!baritone.getSwarmFishProcess().isLineIn() || pathing.getCurrent() != null || pathing.getInProgress().isPresent()) {
+        final boolean tidy = this.tidy();
+        if (!tidy || pathing.getCurrent() != null || pathing.getInProgress().isPresent()) {
             return false;
         }
         this.letGoOfKeys();
         return true;
+    }
+
+    /**
+     * What is left of the last work and may take a moment: a line in the water, or a chest that opens only now. Once a tick
+     * also when nothing goes on any more
+     */
+    boolean tidy() {
+        final boolean shut = baritone.getSwarmChestProcess().isShut();
+        return baritone.getSwarmFishProcess().isLineIn() && shut;
+    }
+
+    /**
+     * It's in no world any more
+     */
+    void left() {
+        baritone.getSwarmChestProcess().left();
+        baritone.getSwarmFishProcess().left();
     }
 
     @Override

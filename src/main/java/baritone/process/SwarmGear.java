@@ -39,15 +39,26 @@ final class SwarmGear {
     private static final Set<Item> GOODS = new HashSet<>(Arrays.asList(
             Items.CARROT, Items.POTATO, Items.POISONOUS_POTATO, Items.BEETROOT, Items.MELON_SLICE, Items.SWEET_BERRIES, Items.GLOW_BERRIES,
             Items.COD, Items.SALMON, Items.TROPICAL_FISH, Items.PUFFERFISH, Items.ROTTEN_FLESH,
-            Items.FISHING_ROD, Items.BOW, Items.LEATHER_BOOTS
+            Items.FISHING_ROD
     ));
     private static final Set<Item> GEAR = new HashSet<>(Arrays.asList(
-            Items.FIREWORK_ROCKET, Items.TOTEM_OF_UNDYING, Items.ENDER_PEARL, Items.ENDER_CHEST, Items.BUCKET, Items.WATER_BUCKET
+            Items.FIREWORK_ROCKET, Items.TOTEM_OF_UNDYING, Items.ENDER_PEARL, Items.ENDER_CHEST, Items.BUCKET, Items.WATER_BUCKET,
+            Items.ARROW, Items.SPECTRAL_ARROW, Items.TIPPED_ARROW
     ));
 
     private SwarmGear() {}
 
+    /**
+     * A fishing rod that is of no use any more
+     */
+    static boolean isWornOut(final ItemStack stack) {
+        return stack.getItem() == Items.FISHING_ROD && !SwarmFishProcess.isRod(stack);
+    }
+
     static boolean isGear(final ItemStack stack) {
+        if (isWornOut(stack)) {
+            return true; // or somebody would be sent to fish with it
+        }
         if (GOODS.contains(stack.getItem())) {
             return false;
         }

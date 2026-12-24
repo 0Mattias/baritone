@@ -24,8 +24,8 @@ public final class SwarmCast {
 
     private static final double GRAVITY = 0.03;
     private static final double DRAG = 0.92;
-    // the line starts this much in front of the eyes. behind them, to be exact, whichever way one looks
-    private static final double BEHIND = -0.3;
+    // the line starts this much in front of the eyes
+    private static final double AHEAD = 0.3;
     private static final int MAX_TICKS = 100;
     private static final double STEP = 0.5;
 
@@ -42,7 +42,7 @@ public final class SwarmCast {
         final double speed = 0.6 / Math.sqrt(1 + slope * slope) + 0.5;
         double flat = speed;
         double up = slope * speed;
-        double x = BEHIND;
+        double x = AHEAD;
         double y = 0;
         for (int i = 0; i < MAX_TICKS && y > -down; i++) {
             up -= GRAVITY;

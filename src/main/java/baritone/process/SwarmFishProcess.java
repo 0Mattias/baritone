@@ -29,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
@@ -120,6 +121,16 @@ public final class SwarmFishProcess extends BaritoneProcessHelper {
     }
 
     /**
+     * It's in another world, and so is the line
+     */
+    void left() {
+        this.drop();
+        this.mine = false;
+        this.cast = false;
+        this.waiting = 0;
+    }
+
+    /**
      * Reels in a line that is still out after {@link #drop}, once a tick
      *
      * @return whether there is none
@@ -202,7 +213,7 @@ public final class SwarmFishProcess extends BaritoneProcessHelper {
             this.waiting = CATCH_TICKS;
             this.out = 0;
             this.cast = false;
-        } else if (line.getHookedIn() != null || line.onGround() || this.out > LAND_TICKS && !line.isInWater() || this.out > MAX_TICKS) {
+        } else if (line.getHookedIn() != null || line.onGround() || this.out > LAND_TICKS && !this.isInWater(line) || this.out > MAX_TICKS) {
             this.misses += this.out > MAX_TICKS ? 0 : 1;
             this.useRod(hand);
             this.waiting = CATCH_TICKS;
@@ -210,6 +221,13 @@ public final class SwarmFishProcess extends BaritoneProcessHelper {
             this.cast = false;
         }
         return stay;
+    }
+
+    /**
+     * It bobs up and down, and half of the time it's above the water by a hair
+     */
+    private boolean isInWater(final FishingHook line) {
+        return ctx.world().getFluidState(line.blockPosition()).is(FluidTags.WATER) || ctx.world().getFluidState(line.blockPosition().below()).is(FluidTags.WATER);
     }
 
     private PathingCommand end(final State state) {
@@ -241,10 +259,10 @@ public final class SwarmFishProcess extends BaritoneProcessHelper {
     }
 
     /**
-     * With more than one use left. The last one breaks it, and then it says so itself
+     * One that doesn't break the next time. A fish costs one use, and somebody on the hook five
      */
     static boolean isRod(final ItemStack stack) {
-        return stack.getItem() == Items.FISHING_ROD && usesLeft(stack) > 1;
+        return stack.getItem() == Items.FISHING_ROD && usesLeft(stack) > 5;
     }
 
     static int usesLeft(final ItemStack rod) {

@@ -75,6 +75,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     // the server's answer to a click takes a moment. it gets this long, and then there's another click
     private static final int OPEN_TICKS = 20;
     private static final int MAX_OPENS = 5;
+    private static final int LATE_TICKS = 20;
     // if the server doesn't agree with a click it sends all of the chest again
     private static final int SETTLE_TICKS = 5;
 
@@ -85,6 +86,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private Map<String, Integer> goods;
     private AbstractContainerMenu opened;
     private int opens;
+    private int unanswered; // for so long a window may still come from the last click
     private int waiting;
     private boolean noWay;
     // for moving one stack, or a part of it
@@ -144,6 +146,30 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
         this.settling = 0;
     }
 
+    /**
+     * Closes a window that comes after {@link #drop}, once a tick
+     *
+     * @return whether none will come any more
+     */
+    boolean isShut() {
+        if (this.unanswered > 0) {
+            this.unanswered--;
+            if (ctx.player() != null && ctx.player().containerMenu != ctx.player().inventoryMenu) {
+                ctx.player().closeContainer();
+                this.unanswered = 0;
+            }
+        }
+        return this.unanswered == 0;
+    }
+
+    /**
+     * It's in another world, and nothing comes from the last one
+     */
+    void left() {
+        this.drop();
+        this.unanswered = 0;
+    }
+
     public State state() {
         return this.state;
     }
@@ -190,6 +216,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
         if (menu != ctx.player().inventoryMenu) {
             if (this.opened == null && this.opens > 0) {
                 this.opened = menu;
+                this.unanswered = 0;
                 this.full = false;
                 this.waiting = OPEN_TICKS;
             }
@@ -215,6 +242,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
                 baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
                 this.opens++;
                 this.waiting = OPEN_TICKS;
+                this.unanswered = LATE_TICKS;
             }
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
@@ -267,7 +295,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
         for (final Slot slot : this.slots(true)) {
             if (slot.getItem().isEmpty()) {
                 this.room++;
-            } else {
+            } else if (!SwarmGear.isWornOut(slot.getItem())) {
                 this.holds.merge(SwarmPlan.name(slot.getItem().getItem()), slot.getItem().getCount(), Integer::sum);
             }
         }
@@ -294,7 +322,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private boolean next() {
         for (final Slot from : this.slots(!this.putting)) {
             final ItemStack stack = from.getItem();
-            if (stack.isEmpty() || this.putting && SwarmGear.isGear(stack)) {
+            if (stack.isEmpty() || SwarmGear.isWornOut(stack) || this.putting && SwarmGear.isGear(stack)) {
                 continue;
             }
             final String name = SwarmPlan.name(stack.getItem());

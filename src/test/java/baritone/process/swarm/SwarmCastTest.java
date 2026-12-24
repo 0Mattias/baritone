@@ -32,7 +32,7 @@ public class SwarmCastTest {
      */
     @Test
     public void straightAhead() {
-        assertEquals(1.1 * (1 - Math.pow(0.92, 12)) / 0.08 - 0.3, SwarmCast.reach(0, DOWN), 0.01);
+        assertEquals(1.1 * (1 - Math.pow(0.92, 12)) / 0.08 + 0.3, SwarmCast.reach(0, DOWN), 0.01);
     }
 
     @Test
