@@ -600,6 +600,97 @@ public class SwarmBotTest {
     }
 
     /**
+     * Magma and fire in patches everywhere, so wherever it comes down some of the ground hurts
+     */
+    @Test
+    public void walksOffGroundThatHurts() {
+        int walks = 0;
+        for (int i = 0; i < 80; i++) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(i * 1.7, 80, i * 0.9));
+            sky.ground = (x, z) -> (int) FLOOR + 4;
+            sky.hot = (x, z) -> Math.floorMod(x, 13) < 9 && Math.floorMod(z, 13) < 9;
+            sky.magma = i % 2 == 0;
+            sky.gliding = true;
+            sky.motion = new Vec3(1.5, 0, 0);
+            bot.connected();
+            bot.hear(order(1, 2000, fly(0, 80, 0, 0)), 0);
+            bot.hear(order(2, 2000, "{\"do\":\"land\"}"), 0);
+            boolean walked = false;
+            for (int t = 0; t < 1500 && bot.busy(); t++) {
+                final SwarmBot.Move move = bot.tick(sky, t);
+                walked |= move.walk;
+                sky.move(move);
+            }
+            walks += walked ? 1 : 0;
+            assertFalse(i + " at " + sky.pos, bot.busy() || sky.hurts(sky.pos));
+            assertTrue(i + " hurt for " + sky.scorched, !sky.magma || sky.scorched < 10);
+            assertEquals(20, sky.health, 0);
+        }
+        assertTrue("only " + walks, walks > 20);
+    }
+
+    /**
+     * A shelf of magma with a wall on one side and a drop on the other. The good ground below is no way out, that along the shelf is
+     */
+    @Test
+    public void walksNeitherOverAnEdgeNorIntoAWall() {
+        for (final boolean out : new boolean[]{true, false}) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, FLOOR + 20, 0.5));
+            sky.ground = (x, z) -> x > 2 ? (int) FLOOR + 30 : x < -2 ? (int) FLOOR + 5 : (int) FLOOR + 20;
+            sky.hot = (x, z) -> Math.abs(x) <= 2 && (!out || z < 6);
+            sky.landed = true;
+            bot.connected();
+            bot.hear(order(1, 1000, fly(0, 80, 0, 0)), 0);
+            bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+            for (int t = 0; t < 700 && bot.busy(); t++) {
+                sky.move(bot.tick(sky, t));
+                assertEquals("at " + sky.pos, FLOOR + 20, sky.pos.y, 0.1);
+            }
+            assertEquals("at " + sky.pos, out, !sky.hurts(sky.pos));
+            assertEquals(!out, bot.busy());
+            assertEquals(0, sky.scorched);
+        }
+    }
+
+    /**
+     * A server that stalls just then says nothing about the end of the glide. Afterwards it puts the player back to where it was
+     * in the air, still gliding. Let go before that, it falls
+     */
+    @Test
+    public void landsAgainWhenTheServerPutsItBackIntoTheAir() {
+        for (final int stall : new int[]{5, 40, 100, 300}) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, 80, 0));
+            sky.ground = (x, z) -> (int) FLOOR + 4;
+            sky.gliding = true;
+            sky.silent = true;
+            sky.motion = new Vec3(1.5, 0, 0);
+            bot.connected();
+            bot.hear(order(1, 3000, fly(0, 80, 0, 0)), 0);
+            bot.hear(order(2, 3000, "{\"do\":\"land\"}"), 0);
+            int t = 0;
+            for (; t < 1500 && !sky.onGround(); t++) {
+                sky.move(bot.tick(sky, t));
+            }
+            for (int i = 0; i < stall; i++, t++) {
+                sky.move(bot.tick(sky, t));
+                assertTrue("let go " + i + " ticks into the stall", bot.busy());
+            }
+            sky.silent = false;
+            sky.landed = false;
+            sky.pos = sky.pos.add(-12, 60, 0);
+            sky.motion = new Vec3(0.6, -0.2, 0);
+            for (final int end = t + 1500; t < end && bot.busy(); t++) {
+                sky.move(bot.tick(sky, t));
+            }
+            assertTrue("at " + sky.pos, !bot.busy() && sky.onGround() && !sky.gliding);
+            assertEquals(20, sky.health, 0);
+        }
+    }
+
+    /**
      * The next packet puts the clock right again, and then the bot mustn't be ahead of where it was told to be
      */
     @Test

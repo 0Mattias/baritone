@@ -23,6 +23,7 @@ import com.google.gson.JsonParser;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -195,6 +196,10 @@ public final class SwarmBot {
          */
         public boolean sneak;
         /**
+         * Goes on foot to where it looks
+         */
+        public boolean walk;
+        /**
          * Ends a glide that goes on in the water, where it does nothing but wear out the elytra
          */
         public boolean fold;
@@ -245,8 +250,20 @@ public final class SwarmBot {
     private static final int BOB_TICKS = 10;
     // a player that has just joined hangs in the air until the land around it is there
     private static final int LOADING_TICKS = 600;
+    // whoever is in the air and sinks no faster than this hangs on something, a ladder for instance
+    private static final double HANGING_SINK = 0.5;
     // from a fall this deep it takes off again
     private static final double FALL_AGAIN = 5;
+    // off ground that hurts it goes on foot to the nearest that doesn't, straight ahead over what is about level. that's no
+    // further than this, because it sneaks, and for this long at most, all in all
+    private static final int WALK_BLOCKS = 10;
+    private static final int WALK_WAYS = 16;
+    private static final double WALK_STEP = 0.5;
+    private static final int WALK_TICKS = 400;
+    private static final int WALK_SEARCH_TICKS = 20;
+    private static final double WALK_NEAR = 0.15;
+    private static final double SIDE = 0.3;
+    private static final double TALL = 1.7;
     // land that's too small to circle down on may still do for a glide from the right place. it's flown over this often, from
     // this far away
     private static final int PATCH_PASSES = 6;
@@ -317,6 +334,8 @@ public final class SwarmBot {
     private Vec3 patch;
     private int patchPasses;
     private int down;
+    private Vec3 coolGround;
+    private int walked;
     private int dry = BOB_TICKS;
     private int hanging;
     private double fallen;
@@ -686,8 +705,7 @@ public final class SwarmBot {
         final SwarmTrip.Do what = this.trip.problem != null ? SwarmTrip.Do.FAILED : this.trip.tick(body, now);
         switch (what) {
             case ARRIVED:
-                this.order = null;
-                move.done = true;
+                this.giveUp(body, move); // the server may still take it for gliding, and put it back into the air
                 return;
             case FAILED:
                 this.tripFailed = now;
@@ -888,6 +906,8 @@ public final class SwarmBot {
             return;
         }
         this.down = 0;
+        this.coolGround = null;
+        this.walked = 0;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
         if (this.landingHeading == null) {
@@ -972,13 +992,24 @@ public final class SwarmBot {
             return; // it isn't falling yet, and there's nothing to see below
         }
         this.hanging = 0;
-        if (ground && flat(body.motion()) < STANDING && !this.isWantedOnFoot() && body.onMagma()) {
-            move.sneak = true; // nothing better was in reach
+        if (body.gliding()) {
+            // the server says when a glide is over. one that doesn't answer for some seconds may put it back to where it was in
+            // the air, and it glides on from there
+            move.sneak = true;
             return;
         }
-        if (ground && flat(body.motion()) < STANDING || ++this.down > STAND_TICKS) {
+        if (!ground) {
+            this.coolGround = null; // something has pushed it off, and the way there may be another one from below
+        }
+        final boolean stands = ground && flat(body.motion()) < STANDING;
+        if (ground && !this.isWantedOnFoot() && (stands || this.coolGround != null) && this.leaveHotGround(body, move)) {
+            return;
+        }
+        if (stands || (ground || body.motion().y > -HANGING_SINK) && ++this.down > STAND_TICKS) {
             this.order = null;
             this.landingHeading = null;
+            this.coolGround = null;
+            this.walked = 0;
             this.down = 0;
             move.done = true;
             return;
@@ -986,6 +1017,75 @@ public final class SwarmBot {
         move.sneak = true;
         // it got over an edge after all. there's time to glide on
         move.jump = !ground && !this.jumped && body.elytra() > 1 && body.motion().y < -0.1 && !(body.dryGround(body.position()) > body.position().y - FALL_AGAIN);
+    }
+
+    /**
+     * Nobody moves the player any more once it's let go, so where the ground hurts it would stand there until it's dead
+     *
+     * @return false when it doesn't hurt here, or nothing can be done about that
+     */
+    private boolean leaveHotGround(final Body body, final Move move) {
+        final Vec3 pos = body.position();
+        final Vec3 way = this.coolGround == null ? Vec3.ZERO : new Vec3(this.coolGround.x - pos.x, 0, this.coolGround.z - pos.z);
+        if (this.coolGround != null && (way.length() < WALK_NEAR || this.walked >= WALK_TICKS)) {
+            this.coolGround = null;
+        }
+        if (this.coolGround == null) {
+            if (!body.onMagma() && !body.hurts(pos)) {
+                return false;
+            }
+            if (this.walked >= WALK_TICKS) {
+                move.sneak = body.onMagma(); // which does nothing to whoever sneaks
+                return move.sneak;
+            }
+            if (this.walked % WALK_SEARCH_TICKS == 0) {
+                this.coolGround = coolGround(body);
+            }
+        }
+        this.walked++;
+        move.sneak = true; // not over an edge
+        if (this.coolGround != null) {
+            move.look = SwarmPilot.unit(new Vec3(this.coolGround.x - pos.x, 0, this.coolGround.z - pos.z));
+            move.walk = true;
+        }
+        return true;
+    }
+
+    /**
+     * The nearest place to stand that doesn't hurt, with nothing in the way there but ground that does. Or {@code null}
+     */
+    private static Vec3 coolGround(final Body body) {
+        final Vec3 pos = body.position();
+        final double[] heights = new double[WALK_WAYS];
+        Arrays.fill(heights, pos.y);
+        for (double far = WALK_STEP; far <= WALK_BLOCKS; far += WALK_STEP) {
+            for (int i = 0; i < WALK_WAYS; i++) {
+                final double angle = 2 * Math.PI * i / WALK_WAYS;
+                final Vec3 at = new Vec3(pos.x + Math.cos(angle) * far, heights[i], pos.z + Math.sin(angle) * far);
+                boolean cool = true;
+                double height = Double.NaN;
+                for (int corner = 0; corner < 5 && !Double.isNaN(heights[i]); corner++) {
+                    // the middle first, and then all four corners of a player
+                    final double x = corner == 0 ? at.x : at.x + (corner % 2 == 0 ? SIDE : -SIDE);
+                    final double z = corner == 0 ? at.z : at.z + (corner > 2 ? SIDE : -SIDE);
+                    final double ground = body.dryGround(new Vec3(x, at.y + TALL, z));
+                    if (!(Math.abs(ground - at.y) <= WALK_STEP)) {
+                        heights[i] = Double.NaN;
+                        break;
+                    }
+                    height = corner == 0 ? ground : height;
+                    cool &= !body.hurts(new Vec3(x, ground, z));
+                }
+                if (Double.isNaN(heights[i])) {
+                    continue;
+                }
+                heights[i] = height;
+                if (cool) {
+                    return new Vec3(at.x, height, at.z);
+                }
+            }
+        }
+        return null;
     }
 
     /**
