@@ -744,6 +744,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (event.getWorld() != null && event.getState() == EventState.POST) {
             // Exiting the world, just destroy
             destroyBehaviorAsync();
+            // it holds the terrain of the world we were in, and counts heights from the bottom of that one
+            destroyNpfContextAsync();
         }
     }
 

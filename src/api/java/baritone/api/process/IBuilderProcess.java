@@ -42,6 +42,16 @@ public interface IBuilderProcess extends IBaritoneProcess {
     void build(String name, ISchematic schematic, Vec3i origin);
 
     /**
+     * Requests a build for the specified schematic right where it is, like for an area that somebody selected. The
+     * settings that rotate and mirror schematics, or put their origin at another corner, make no difference to it.
+     *
+     * @param name      A user-friendly name for the schematic
+     * @param schematic The object representation of the schematic
+     * @param origin    The lowest corner of the schematic being built
+     */
+    void buildInPlace(String name, ISchematic schematic, Vec3i origin);
+
+    /**
      * Requests a build for the specified schematic, labeled as specified, with the specified origin.
      *
      * @param name      A user-friendly name for the schematic
