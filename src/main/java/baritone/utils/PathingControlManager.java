@@ -39,6 +39,7 @@ public class PathingControlManager implements IPathingControlManager {
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
     private PathingCommand command;
+    private boolean oldPathRemains; // it wasn't safe to cancel the path of the last process in control when that changed
 
     public PathingControlManager(Baritone baritone) {
         this.baritone = baritone;
@@ -89,13 +90,13 @@ public class PathingControlManager implements IPathingControlManager {
         PathingBehavior p = baritone.getPathingBehavior();
         command = executeProcesses();
         if (command == null) {
-            p.cancelSegmentIfSafe();
+            oldPathRemains = !p.cancelSegmentIfSafe();
             p.secretInternalSetGoal(null);
             return;
         }
         if (!Objects.equals(inControlThisTick, inControlLastTick) && command.commandType != PathingCommandType.REQUEST_PAUSE && inControlLastTick != null && !inControlLastTick.isTemporary()) {
             // if control has changed from a real process to another real process, and the new process wants to do something
-            p.cancelSegmentIfSafe();
+            oldPathRemains = !p.cancelSegmentIfSafe();
             // get rid of the in progress stuff from the last process
         }
         switch (command.commandType) {
@@ -134,6 +135,12 @@ public class PathingControlManager implements IPathingControlManager {
             return;
         }
         PathingBehavior p = baritone.getPathingBehavior();
+        if (oldPathRemains && command.goal != null && command.commandType != PathingCommandType.SET_GOAL_AND_PAUSE) {
+            // the new process has somewhere to walk to, and that path isn't for it
+            // elytra flight never gets here. it has no goal, or it pauses to look for a place to jump off
+            p.softCancelIfSafe();
+        }
+        oldPathRemains &= p.getCurrent() != null;
         switch (command.commandType) {
             case FORCE_REVALIDATE_GOAL_AND_PATH:
                 if (command.goal == null || forceRevalidate(command.goal) || revalidateGoal(command.goal)) {
