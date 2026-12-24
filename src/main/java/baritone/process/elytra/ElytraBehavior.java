@@ -150,7 +150,7 @@ public final class ElytraBehavior implements Helper {
 
         this.npfContext = npf;
 
-        if(ctx.world().dimension() == Level.NETHER) {
+        if(NetherPathfinderContext.isNether(ctx.world())) {
             this.pathFinder = Baritone.settings().elytraAllowAboveRoof.value && Baritone.settings().elytraAllowAboveBuildLimit.value
                     ? new BuildLimitPathFinder(ctx, npfContext)
                     : npfContext;
@@ -1993,7 +1993,7 @@ public final class ElytraBehavior implements Helper {
 
     // so we don't get stuck trying to pathfind through the roof
     private BetterBlockPos fixDestination(BetterBlockPos dst) {
-        if (ctx.world().dimension() == Level.NETHER) {
+        if (NetherPathfinderContext.isNether(ctx.world())) {
             if (ctx.player().getY() >= 128 && dst.y < 128) {
                 return new BetterBlockPos(dst.x, 128, dst.z);
             }

@@ -36,6 +36,7 @@ import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.ref.SoftReference;
@@ -81,7 +82,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         this.worldBorder = world.getWorldBorder();
         this.minY = world.dimensionType().minY();
         final NetherPathfinder.Dimension dim;
-        if (this.dimension == Level.NETHER) dim = NetherPathfinder.Dimension.NETHER;
+        if (isNether(world)) dim = NetherPathfinder.Dimension.NETHER;
         else if (this.dimension == Level.END) dim = NetherPathfinder.Dimension.END;
         else dim = NetherPathfinder.Dimension.OVERWORLD;
         int height = Math.min(world.dimensionType().height(), 384);
@@ -89,6 +90,14 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         this.maxHeight = height;
         this.context = new NetherPathfinder(seed, cache != null ? cache.toString() : null, dim, height);
         this.seed = seed;
+    }
+
+    /**
+     * Whether a world is a nether, with its roof at 128. A server can have more than one, and each has a name of its own
+     */
+    public static boolean isNether(Level world) {
+        final DimensionType type = world.dimensionType();
+        return world.dimension() == Level.NETHER || type.hasCeiling() && type.logicalHeight() == 128 && type.minY() == 0;
     }
 
     /**
