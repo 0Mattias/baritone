@@ -108,7 +108,7 @@ public class BuildLimitPathFinder implements IElytraPathFinder {
         final double deltaZ = destination.getZ() - start.getZ();
         final double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
 
-        final double scale = 8 / distance;
+        final double scale = distance == 0 ? 0 : 8 / distance; // straight above there is no direction to go in
         final double stepX = deltaX * scale;
         final double stepZ = deltaZ * scale;
 
