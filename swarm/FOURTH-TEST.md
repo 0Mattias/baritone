@@ -7,8 +7,9 @@ The local test server, four games with the new build, view distance 20, `#set sw
 [FIRST-TEST.md](FIRST-TEST.md): an unbreakable elytra, 64 fireworks in the off hand and the whole hotbar. Refill before every round and not
 during one. Players start on the ground under open sky, and nobody is ever teleported into the air. All four are bots here, the runner too.
 
-This branch has the landing fix of [CLIFF-TEST.md](CLIFF-TEST.md) in it. 4 lands by that code, with fireworks, and 8 by Baritone's pathfinder. Landing
-without a single firework is only in the cliff test, so that one comes before this one. If it fails, this one waits as well.
+This branch has the landing fix of [HILLSIDE-TEST.md](HILLSIDE-TEST.md) in it, `63e54a62`. A build from before it, `d7ae0a3e` or older, doesn't count:
+with few fireworks left it lands badly beside hillsides. 4 lands by that code, with fireworks, and 8 by Baritone's pathfinder. Landing without
+a single firework is only in the hillside test, so that one comes before this one. If it fails, this one waits as well.
 
 The controller is version 2 of `baritone-control`. Build it before the games run: `cargo build --release`. `CONTROL` below stands for
 `./target/release/baritone-control run --listen 4747`. In each game, once: `#set swarmPlanner 127.0.0.1:4747`. A line that starts with
@@ -48,7 +49,7 @@ the end, so they never circle in the same spot. One that says "can't do its job"
 **4.** The same, with `wait 40; stop` in place of the first `wait there`, and another number each round: 30, 40, 50, 60 and 70. At least one round
 has to stop over a mountainside and one over a lake or the sea. Look where each one stands. With fireworks left a bot may also go up and land on
 top of a cliff, that's dry ground like any other. In the made-up world 1,418 stops like these took 6 seconds as a rule and 23 at most, all on dry
-ground, and none cost more than 5 points.
+ground. One of them cost 6 points of health, all others 5 or less.
 
 **5.** Everybody goes to the Nether on foot, or is put on solid ground there with a roof of blocks over the place, so that nobody starts in lava.
 
@@ -64,7 +65,7 @@ CONTROL --record nether-1.jsonl -c "wait bots 4 60; goto all X Z; wait done 300;
 blocks that was built before. The room is there so that a bot with its elytra open can't get anywhere.
 
 **8.** One bot with 16 fireworks in the hotbar and none in the off hand, the others full, and the way of 3. It lands with 5 left, that's
-Baritone's own rule, and that rule doesn't count the off hand. (This said 8 until the landing fix came in. With 8 it would come down again right
+Baritone's own rule, and that rule doesn't count the off hand. (This said 8 until the first landing fix came in. With 8 it would come down again right
 where it took off, and that shows nothing about the way.)
 
 **9.** During a way as in 3, stop the controller with Ctrl-C. Everybody's order runs out two seconds later. Once all four are down, start it again

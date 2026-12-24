@@ -241,6 +241,26 @@ public class SwarmTripTest {
         assertEquals(3, this.lines("where").size());
     }
 
+    /**
+     * Dry ground on one server can be a lake of lava at the same numbers on the next
+     */
+    @Test
+    public void looksForGroundAgainWhenThePlaceChangesDuringALanding() {
+        this.bot.connected();
+        this.run(200, travel(3000, 200, 0, ""));
+        this.sky.route = null;
+        this.sky.motion = new Vec3(1, 0, 0);
+        this.sky.pos = new Vec3(0, 130, 0);
+        this.run(20, "{\"do\":\"land\"}");
+        this.sky.place = new SwarmPlace("next", "minecraft:overworld", false);
+        this.sky.ground = (x, z) -> x >= 90 ? 72 : 50;
+        this.sky.lava = (x, z) -> x >= 90 ? Integer.MIN_VALUE : 70;
+        this.run(1500, null);
+        assertFalse("" + this.sky.pos, this.sky.burnt);
+        assertFalse(this.sky.gliding);
+        assertTrue("" + this.sky.pos, this.sky.pos.x >= 90);
+    }
+
     @Test
     public void aNewPlaceNeedsANewRoute() {
         for (final int when : new int[]{30, 33, 38, 300}) {
