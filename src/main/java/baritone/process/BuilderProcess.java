@@ -351,7 +351,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private boolean mayBreak(BuilderCalculationContext bcc, BlockState state) {
         Block block = state.getBlock();
-        return (Baritone.settings().allowBreak.value || Baritone.settings().allowBreakAnyway.value.contains(block))
+        return !bcc.breaksNothing
+                && (Baritone.settings().allowBreak.value || Baritone.settings().allowBreakAnyway.value.contains(block))
                 && !Baritone.settings().blocksToDisallowBreaking.value.contains(block)
                 // bedrock and the like, which creative mode does break
                 && (state.getDestroySpeed(bcc.world, BlockPos.ZERO) >= 0 || ctx.playerController().getGameType().isCreative());

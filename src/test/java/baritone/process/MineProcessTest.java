@@ -44,6 +44,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
@@ -68,6 +69,7 @@ import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -79,6 +81,7 @@ public class MineProcessTest {
 
     private final List<Runnable> restore = new ArrayList<>();
     private Settings settings;
+    private GameType mode = GameType.SURVIVAL;
 
     /**
      * Never made with this constructor
@@ -152,12 +155,12 @@ public class MineProcessTest {
     }
 
     // it knows of one diamond ore, and that has just been mined
-    private static MineProcess afterTheLastOre() {
+    private MineProcess afterTheLastOre() {
         return withAnOre(Blocks.AIR);
     }
 
     // it knows of one diamond ore, at 5, 64, 5, where there is this now
-    private static MineProcess withAnOre(Block there) {
+    private MineProcess withAnOre(Block there) {
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
             sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
@@ -182,6 +185,8 @@ public class MineProcessTest {
             switch (method.getName()) {
                 case "minecraft":
                     return mc;
+                case "playerController":
+                    return TestBaritone.controller(mode);
                 case "player":
                     return player;
                 case "world":
@@ -216,6 +221,19 @@ public class MineProcessTest {
             assertEquals(PathingCommandType.REVALIDATE_GOAL_AND_PATH, command.commandType);
         }
         assertTrue(process.isActive());
+    }
+
+    /**
+     * As in the lobby of a server. The game doesn't even start to break anything there
+     */
+    @Test
+    public void endsInAdventureMode() {
+        set(settings.exploreForBlocks, true); // that would never end
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        assertNotNull(process.onTick(false, true));
+        mode = GameType.ADVENTURE;
+        assertNull(process.onTick(false, true));
+        assertFalse(process.isActive());
     }
 
     @Test

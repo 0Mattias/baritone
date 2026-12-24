@@ -294,6 +294,13 @@ public class BuilderForbiddenBlocksTest {
         assertBreaks(clear(new World(row(Blocks.BEDROCK))));
     }
 
+    @Test
+    public void inAdventureModeEverythingIsLeftAlone() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(row(Blocks.DIRT)));
+        TestBaritone.set(CalculationContext.class, bcc, "breaksNothing", true);
+        assertLeavesAlone(bcc);
+    }
+
     // as in somebody's claim, for the first three of the row
     private static void putBack(BuilderCalculationContext bcc, BlockState state) {
         Refused refused = new Refused();
