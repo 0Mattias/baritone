@@ -48,6 +48,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.util.TickThrottler;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -517,6 +518,7 @@ final class TestYard implements AutoCloseable {
         ((World) world).all = drops;
         inventory = new Inventory(me);
         TestBaritone.set(Player.class, me, "inventory", inventory);
+        TestBaritone.set(LocalPlayer.class, me, "dropSpamThrottler", new TickThrottler(20, 1480));
         TestBaritone.set(Player.class, me, "abilities", new Abilities());
         TestBaritone.set(Player.class, me, "foodData", new FoodData());
         TestBaritone.set(Player.class, me, "inventoryMenu", new InventoryMenu(inventory, true, me));

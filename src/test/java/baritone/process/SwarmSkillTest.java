@@ -182,6 +182,7 @@ public class SwarmSkillTest {
         assertEquals(2, this.carries(Items.OAK_PLANKS));
         this.assertTidy();
         // the planner is wrong about what that makes
+        this.yard.inventory.clearContent();
         this.bag(0, Items.OAK_PLANKS, 6);
         assertTrue(this.run(SwarmTask.craft("d", "chest", 1, grid, null)).nothing);
         assertEquals(6, this.carries(Items.OAK_PLANKS));
@@ -279,6 +280,10 @@ public class SwarmSkillTest {
         assertEquals("no more than it was asked for", 4, this.carries(Items.RAW_IRON));
         assertEquals("one piece of coal is enough for eight", 2, this.carries(Items.COAL));
         this.assertTidy();
+        final SwarmWork.Progress cold = this.runAt(SwarmTask.smelt("u", "iron_ingot", 9, "raw_iron", "coal", BENCH), new FurnaceMenu(6, this.yard.inventory));
+        assertTrue("nothing ever comes out of this one", cold.nothing);
+        this.yard.inventory.clearContent();
+        this.bag(0, Items.RAW_IRON, 4);
         this.bag(1, Items.STICK, 1);
         assertTrue("nothing to burn", this.runAt(SwarmTask.smelt("t", "iron_ingot", 9, "raw_iron", "coal", BENCH), new FurnaceMenu(5, this.yard.inventory)).out);
         assertEquals(4, this.carries(Items.RAW_IRON) + 0);

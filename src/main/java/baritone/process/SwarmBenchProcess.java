@@ -57,6 +57,10 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private static final int LATE_TICKS = 20;
     // if the server doesn't agree with a click it sends the slots again
     private static final int SETTLE_TICKS = 5;
+    /**
+     * It looks every sixth tick, and a furnace needs 200 for one, on a server that keeps up
+     */
+    private static final int STALL_LOOKS = 200;
     // only the server knows what a grid makes
     private static final int RESULT_TICKS = 40;
     // after this many clicks that changed nothing for good, they never will
@@ -71,6 +75,8 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private int opens;
     private int unanswered; // for so long a window may still come from the last click
     private int waiting;
+    private int stalled;
+    private int lastSum;
     private boolean untidy; // something may be left on the pointer or in the grid of the bag
     private int waited;
     private int before;
@@ -93,6 +99,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         this.tries = 0;
         this.settled = false;
         this.outcome = null;
+        this.stalled = 0;
         this.toThrow = new TreeMap<>(this.task.goods);
         this.remaining = -1;
         this.untidy = true; // whoever was here before may have left something
@@ -372,6 +379,12 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         final ItemStack input = menu.getSlot(INPUT).getItem();
         final int have = SwarmClicks.count(menu, made);
         this.remaining = Math.max(0, this.task.count - have);
+        final int sum = have + output.getCount() - input.getCount();
+        this.stalled = sum == this.lastSum ? this.stalled + 1 : 0;
+        this.lastSum = sum;
+        if (this.stalled > STALL_LOOKS && output.isEmpty() && this.remaining > 0 && menu.getCarried().isEmpty()) {
+            return State.NOTHING; // nothing comes of that in here
+        }
         if (!output.isEmpty()) { // also somebody else's, or nothing would ever come out
             return this.isHopeless(have) ? State.FULL : this.click(menu, clicks, clicks.clear(OUTPUT));
         }
