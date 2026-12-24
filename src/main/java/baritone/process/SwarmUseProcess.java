@@ -26,6 +26,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
+import baritone.pathing.movement.MovementHelper;
 import baritone.process.swarm.SwarmTask;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -95,6 +96,10 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final long NIGHT = 12_542;
     private static final long DAY = 24_000;
 
+    // a block of stone with a bare hand takes 150
+    private static final int DIG_TICKS = 200;
+
+    private BlockPos spot;
     private int aimed;
     private int waiting;
     private int tries;
@@ -357,6 +362,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     // using something on a block
 
     private PathingCommand use(final boolean isSafeToCancel) {
+        if (this.task.to == null) {
+            return this.putNear(isSafeToCancel);
+        }
         final BlockPos on = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
         final Direction side = this.task.side == null ? null : Direction.byName(this.task.side);
         final Predicate<ItemStack> what = this.task.what == null ? stack -> stack.isEmpty() || stack.getItem() instanceof PickaxeItem : SwarmClicks.named(this.task.what);
@@ -447,6 +455,128 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         this.waiting = this.task.kind == SwarmTask.Kind.SLEEP ? LIE_TICKS : ANSWER_TICKS;
         this.looking(look, () -> this.rightClick(hand, hit, isBucket));
         return STAY;
+    }
+
+    /**
+     * Puts a block down where there's room for it, and says where that was. In a tunnel it digs the room first
+     */
+    private PathingCommand putNear(final boolean isSafeToCancel) {
+        if (this.clicked && this.waiting-- > 0) {
+            return STAY;
+        }
+        if (this.clicked) {
+            this.clicked = false;
+            final Block now = ctx.world().getBlockState(this.spot).getBlock();
+            if (SwarmPlan.name(now.asItem()).equals(this.task.what)) {
+                this.news = new JsonObject();
+                this.news.addProperty("k", "put");
+                this.news.addProperty("what", this.task.what);
+                this.news.add("at", spot(Vec3.atLowerCornerOf(this.spot)));
+                return this.end(State.DONE);
+            }
+            this.hopeless.add(this.spot);
+        }
+        final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
+        if (!isSafeToCancel || !ctx.player().onGround()) {
+            return STAY;
+        }
+        if (this.carries(what) == 0) {
+            return this.end(State.OUT);
+        }
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        final List<BlockPos> around = new ArrayList<>();
+        for (final BlockPos pos : BlockPos.betweenClosed(feet.offset(-3, -2, -3), feet.offset(3, 2, 3))) {
+            if (!this.hopeless.contains(pos)) {
+                around.add(pos.immutable());
+            }
+        }
+        around.sort(java.util.Comparator.comparingDouble(pos -> pos.distToCenterSqr(ctx.player().position().add(0, 0.5, 0))));
+        final Vec3 eyes = ctx.playerFeetAsVec().add(0, SNEAKING_EYES, 0);
+        for (final BlockPos pos : around) {
+            final BlockHitResult hit = this.hasRoom(pos) ? this.see(pos.below(), Direction.UP, false, eyes) : null;
+            if (hit == null) {
+                continue;
+            }
+            final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
+            if (this.task.what.endsWith("_bed") && !this.isRoomFor(pos.relative(Direction.fromYRot(look.getYaw())))) {
+                continue; // its other half
+            }
+            if (!this.take(what)) {
+                return this.end(State.OUT);
+            }
+            final InteractionHand hand = this.handWith(what);
+            baritone.getLookBehavior().updateTarget(look, true);
+            this.sneak(true);
+            if (hand == null || ++this.aimed <= AIM_TICKS) {
+                return STAY;
+            }
+            this.aimed = 0;
+            this.spot = pos;
+            this.clicked = true;
+            this.waiting = ANSWER_TICKS;
+            this.looking(look, () -> this.rightClick(hand, hit, false));
+            return STAY;
+        }
+        return this.digRoom(feet);
+    }
+
+    private boolean isRoomFor(final BlockPos pos) {
+        final BlockState state = ctx.world().getBlockState(pos);
+        return state.canBeReplaced() && state.getFluidState().isEmpty();
+    }
+
+    private boolean hasRoom(final BlockPos pos) {
+        final BlockState under = ctx.world().getBlockState(pos.below());
+        return this.isRoomFor(pos) && under.isFaceSturdy(ctx.world(), pos.below(), Direction.UP) && !isOfUse(under) && !ctx.player().getBoundingBox().intersects(new AABB(pos));
+    }
+
+    /**
+     * Things that somebody has put there, and would miss
+     */
+    private static boolean isOfUse(final BlockState state) {
+        return state.hasBlockEntity() || state.getBlock() == Blocks.CRAFTING_TABLE || state.getBlock() instanceof BedBlock;
+    }
+
+    /**
+     * Beside its feet or its head, wherever nothing flows out of it
+     */
+    private PathingCommand digRoom(final BlockPos feet) {
+        for (final BlockPos base : new BlockPos[]{feet, feet.above()}) {
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                final BlockPos pos = base.relative(side);
+                final BlockState state = ctx.world().getBlockState(pos);
+                final BlockState under = ctx.world().getBlockState(pos.below());
+                if (this.hopeless.contains(pos) || state.isAir() || !state.getFluidState().isEmpty() || isOfUse(state) || state.getDestroySpeed(ctx.world(), pos) < 0
+                        || !under.isFaceSturdy(ctx.world(), pos.below(), Direction.UP) || isOfUse(under) || this.isWetAround(pos)) {
+                    continue;
+                }
+                if (++this.since > DIG_TICKS) {
+                    this.since = 0;
+                    this.hopeless.add(pos);
+                    return STAY;
+                }
+                final Rotation look = RotationUtils.reachable(ctx, pos).orElse(null);
+                if (look == null) {
+                    continue;
+                }
+                MovementHelper.switchToBestToolFor(ctx, state);
+                baritone.getLookBehavior().updateTarget(look, true);
+                if (ctx.isLookingAt(pos)) {
+                    baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
+                }
+                return STAY;
+            }
+        }
+        return this.end(this.hopeless.isEmpty() ? State.NO_WAY : State.NOTHING);
+    }
+
+    private boolean isWetAround(final BlockPos pos) {
+        for (final Direction side : Direction.values()) {
+            if (!ctx.world().getFluidState(pos.relative(side)).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

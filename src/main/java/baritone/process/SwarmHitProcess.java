@@ -32,6 +32,7 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -64,6 +65,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     // a creeper goes off a second and a half after it has come this near, unless somebody gets far enough away
     private static final double CREEPER_FAR = 8;
     private static final float SHIELD_UP = 0.4F;
+    private static final float SHIELD_DOWN = 0.85F;
 
     private double last;
     private boolean backsOff;
@@ -157,6 +159,9 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         final Vec3 aim = nearest.distanceTo(eyes) >= reach ? null : target instanceof ItemFrame ? nearest.lerp(box.getCenter(), 0.5) : this.see(eyes, box, nearest, reach);
         final boolean inReach = aim != null;
         final PathingCommand after = new PathingCommand(new GoalNear(target.blockPosition(), target instanceof ItemFrame ? 2 : 1), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        if (!inReach) {
+            this.shield(false);
+        }
         if (!inReach && this.task.stay) {
             if (isSafeToCancel) {
                 final Rotation at = RotationUtils.calcRotationFromVec3d(eyes, target.getEyePosition(), ctx.playerRotations());
@@ -174,7 +179,11 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         if (isSafeToCancel) {
             baritone.getLookBehavior().updateTarget(look, true);
         }
-        if (ctx.player().getAttackStrengthScale(0) >= READY) {
+        final float strength = ctx.player().getAttackStrengthScale(0);
+        // between two blows there is time to hold up the shield, against whoever hits or shoots back
+        final boolean covers = target instanceof Enemy && this.hasShield() && strength < SHIELD_DOWN;
+        this.shield(covers);
+        if (!covers && strength >= READY) {
             this.looking(look, () -> {
                 ctx.minecraft().gameMode.attack(ctx.player(), target);
                 ctx.player().swing(InteractionHand.MAIN_HAND);
@@ -200,12 +209,12 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             this.quiet = 0;
             return STAY;
         }
-        this.shield(false);
         this.backsOff |= !shield && swelling > SHIELD_UP;
         if (this.backsOff && (this.last >= CREEPER_FAR || shield)) {
             this.backsOff = false;
         }
         if (this.backsOff) {
+            this.shield(false);
             this.quiet = 0;
             return new PathingCommand(new GoalRunAway(CREEPER_FAR + 1, creeper.blockPosition()), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
         }
