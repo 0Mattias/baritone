@@ -52,7 +52,7 @@ public class PathingControlManagerTest {
     private Process next;
     private PathExecutor path;
 
-    private static final class Process implements IBaritoneProcess {
+    private static class Process implements IBaritoneProcess {
 
         private final PathingCommand command;
         private boolean active;
@@ -171,5 +171,36 @@ public class PathingControlManagerTest {
         // so is this without a goal, which walks on along the path there is
         takeOverInAFall(null, PathingCommandType.SET_GOAL_AND_PATH);
         assertSame(path, pathing.getCurrent());
+    }
+
+    @Test
+    public void whatWorksDuringItsOwnPauseCanSeeAnotherOne() {
+        IBaritoneProcess[] both = new IBaritoneProcess[2]; // like backfill and #pause
+        for (int i = 0; i < 2; i++) {
+            double priority = i == 0 ? 5 : 0;
+            both[i] = new Process(null, PathingCommandType.REQUEST_PAUSE) {
+                @Override
+                public boolean isTemporary() {
+                    return true;
+                }
+
+                @Override
+                public double priority() {
+                    return priority;
+                }
+
+                @Override
+                public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+                    return manager.isPausedBehind(this) ? new PathingCommand(null, PathingCommandType.DEFER) : super.onTick(calcFailed, isSafeToCancel);
+                }
+            };
+            manager.registerProcess(both[i]);
+        }
+        ((Process) both[0]).active = true;
+        manager.executeProcesses();
+        assertSame(both[0], manager.mostRecentInControl().get());
+        ((Process) both[1]).active = true;
+        manager.executeProcesses();
+        assertSame(both[1], manager.mostRecentInControl().get());
     }
 }

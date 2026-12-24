@@ -131,7 +131,8 @@ public class PrecomputedData {
 
         if (blocksToDisallowBreaking.contains(block)
                 || block == Blocks.ICE // ice becomes water, and water can mess up the path
-                || block instanceof InfestedBlock) { // obvious reasons
+                || block instanceof InfestedBlock // obvious reasons
+                || MovementHelper.isArmedTripwire(state)) {
             blockData |= NEVER_BREAK_MASK;
         }
 

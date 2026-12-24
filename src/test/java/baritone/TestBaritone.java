@@ -18,11 +18,13 @@
 package baritone;
 
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.IPlayerController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerEquipment;
+import net.minecraft.world.level.GameType;
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
@@ -52,6 +54,22 @@ public final class TestBaritone {
      */
     public static IPlayerContext context(InvocationHandler handler) {
         return (IPlayerContext) Proxy.newProxyInstance(TestBaritone.class.getClassLoader(), new Class[]{IPlayerContext.class}, handler);
+    }
+
+    /**
+     * What a {@link baritone.pathing.movement.CalculationContext} wants to know of the game mode, and the usual reach
+     */
+    public static IPlayerController controller(GameType mode) {
+        return (IPlayerController) Proxy.newProxyInstance(TestBaritone.class.getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getGameType":
+                    return mode;
+                case "getBlockReachDistance":
+                    return 4.5;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
     }
 
     /**

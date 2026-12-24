@@ -36,8 +36,8 @@ public class ForceCancelCommand extends Command {
     @Override
     public void execute(String label, IArgConsumer args) throws CommandException {
         args.requireMax(0);
+        baritone.getCommandManager().execute("cancel"); // nobody else can end a pause
         IPathingBehavior pathingBehavior = baritone.getPathingBehavior();
-        pathingBehavior.cancelEverything();
         pathingBehavior.forceCancel();
         logDirect("ok force canceled");
     }

@@ -192,4 +192,29 @@ public class BucketFallTest {
         // four blocks down, and the lowest of the blocks we have to dig through first is the third above the ground
         assertTrue(fallsThrough(4, Blocks.AIR, Blocks.AIR, Blocks.AIR, Blocks.STONE));
     }
+
+    // from the edge of a quay into still water, with the surface this far below our feet
+    private static MutableMoveResult intoWater(int below, int depth) {
+        Map<BlockPos, BlockState> more = new HashMap<>();
+        for (int i = 1; i <= depth; i++) {
+            more.put(new BlockPos(1, GROUND + i, 0), Blocks.WATER.defaultBlockState());
+        }
+        MutableMoveResult result = new MutableMoveResult();
+        result.reset();
+        MovementDescend.cost(context(Blocks.STONE.defaultBlockState(), more), 0, GROUND + depth + below, 0, 1, 0, result);
+        return result;
+    }
+
+    @Test
+    public void deepWaterCanBeEnteredFromAnyHeight() {
+        for (int below = 1; below <= 6; below++) {
+            for (int depth : new int[]{1, 2, 3, 8}) {
+                MutableMoveResult result = intoWater(below, depth);
+                String what = "surface " + below + " below, " + depth + " deep";
+                assertTrue(what, result.cost < ActionCosts.COST_INF);
+                assertEquals(what, GROUND + depth, result.y);
+            }
+        }
+        assertTrue("it costs more from higher up", intoWater(1, 8).cost < intoWater(2, 8).cost && intoWater(2, 8).cost < intoWater(3, 8).cost);
+    }
 }
