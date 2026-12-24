@@ -87,6 +87,9 @@ public class MovementAscend extends Movement {
     public static double cost(CalculationContext context, int x, int y, int z, int destX, int destZ) {
         BlockState toPlace = context.get(destX, y, destZ);
         double additionalPlacementCost = 0;
+        if (toPlace.getBlock() == Blocks.SCAFFOLDING) {
+            return COST_INF; // it only holds us from above. from the side we'd walk into it
+        }
         if (!MovementHelper.canWalkOn(context, destX, y, destZ, toPlace)) {
             additionalPlacementCost = context.costOfPlacingAt(destX, y, destZ, toPlace);
             if (additionalPlacementCost >= COST_INF) {
@@ -132,7 +135,7 @@ public class MovementAscend extends Movement {
             // and in that scenario, when we arrive and break srcUp2, that lets srcUp3 fall on us and suffocate us
         }
         BlockState srcDown = context.get(x, y - 1, z);
-        if (MovementHelper.isClimbable(srcDown.getBlock())) {
+        if (MovementHelper.isClimbable(srcDown.getBlock()) || srcDown.getBlock() == Blocks.SCAFFOLDING && !MovementHelper.canWalkOn(context, destX, y, destZ, toPlace)) { // we sneak to place, and sink into that
             return COST_INF;
         }
         // we can jump from soul sand, but not from a bottom slab
@@ -163,6 +166,10 @@ public class MovementAscend extends Movement {
                 walk = Math.max(JUMP_ONE_BLOCK_COST, WALK_ONE_BLOCK_COST);
             }
             walk += context.jumpPenalty;
+        }
+
+        if (context.getBlock(destX, y + 1, destZ) == Blocks.DAYLIGHT_DETECTOR && context.getBlock(x, y, z) != Blocks.DAYLIGHT_DETECTOR) {
+            return COST_INF; // that's 1.375 up, too high to jump
         }
 
         double totalCost = walk + additionalPlacementCost;

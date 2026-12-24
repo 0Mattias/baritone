@@ -123,7 +123,7 @@ public class MovementTraverse extends Movement {
             }
             return WC + hardness1 + hardness2;
         } else {//this is a bridge, so we need to place a block
-            if (MovementHelper.isClimbable(srcDownBlock)) {
+            if (MovementHelper.isClimbable(srcDownBlock) || srcDownBlock == Blocks.SCAFFOLDING) { // we sneak to place, and sink into that
                 return COST_INF;
             }
             if (MovementHelper.isReplaceable(destX, y - 1, destZ, destOn, context.bsi)) {

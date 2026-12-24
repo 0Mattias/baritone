@@ -89,6 +89,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         return Baritone.settings().blocksToDisallowBreaking.value.contains(b)
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
+                || isArmedTripwire(state)
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason
                 || avoidAdjacentBreaking(bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(bsi, x + 1, y, z, false)
@@ -195,11 +196,41 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block instanceof CauldronBlock) {
             return NO;
         }
+        if (block == Blocks.SCULK_SHRIEKER || block == Blocks.TURTLE_EGG) {
+            return NO; // low enough to step on, but that calls the warden, or breaks the eggs
+        }
+        if (isLowObstacle(block)) {
+            return MAYBE;
+        }
         if (state.isPathfindable(PathComputationType.LAND)) {
             return YES;
         } else {
             return NO;
         }
+    }
+
+    /**
+     * Higher than a carpet, so we step onto it instead of walking through it
+     */
+    private static boolean isLowObstacle(Block block) {
+        return block instanceof CandleBlock || block == Blocks.DAYLIGHT_DETECTOR;
+    }
+
+    /**
+     * Whether there is room to step onto a low obstacle here, which takes a ceiling three high, also where we come from
+     */
+    private static boolean canStepOver(BlockStateInterface bsi, int x, int y, int z) {
+        if (canWalkThroughBlockState(bsi.get0(x, y + 2, z)) == NO) {
+            return false;
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            int sideX = x + side.getStepX();
+            int sideZ = z + side.getStepZ();
+            if (canWalkThroughBlockState(bsi.get0(sideX, y + 1, sideZ)) != NO && canWalkThroughBlockState(bsi.get0(sideX, y + 2, sideZ)) == NO) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean canWalkThroughPosition(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
@@ -241,6 +272,10 @@ public interface MovementHelper extends ActionCosts, Helper {
             return fluidState.getType() instanceof WaterFluid;
         }
 
+        if (isLowObstacle(block)) {
+            return canWalkOn(bsi, x, y - 1, z) && canStepOver(bsi, x, y, z);
+        }
+
         return state.isPathfindable(PathComputationType.LAND);
     }
 
@@ -256,6 +291,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || block == Blocks.VINE
                 || block == Blocks.LADDER
                 || block == Blocks.COCOA
+                || block == Blocks.SCAFFOLDING
                 || block instanceof AzaleaBlock
                 || block instanceof DoorBlock
                 || block instanceof FenceGateBlock
@@ -269,11 +305,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         // door, fence gate, liquid, trapdoor have been accounted for, nothing else uses the world or pos parameters
         // at least in 1.12.2 vanilla, that is.....
-        if (state.isPathfindable(PathComputationType.LAND)) {
-            return YES;
-        } else {
-            return NO;
-        }
+        // and what we don't walk through, or only in some places, we don't jump through either. except carpets, those are no obstacle
+        Ternary canWalkThrough = canWalkThroughBlockState(state);
+        return canWalkThrough == YES || canWalkThrough == MAYBE && block instanceof CarpetBlock ? YES : NO;
     }
 
     /**
@@ -359,6 +393,13 @@ public interface MovementHelper extends ActionCosts, Helper {
         return state.getValue(FenceGateBlock.OPEN);
     }
 
+    /**
+     * Part of a trap: walking into it sets that off, and so does breaking it
+     */
+    static boolean isArmedTripwire(BlockState state) {
+        return state.getBlock() == Blocks.TRIPWIRE && state.getValue(TripWireBlock.ATTACHED);
+    }
+
     static boolean avoidWalkingInto(BlockState state) {
         Block block = state.getBlock();
         return !state.getFluidState().isEmpty()
@@ -368,6 +409,8 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || block instanceof BaseFireBlock
                 || block == Blocks.END_PORTAL
                 || block == Blocks.COBWEB
+                || block == Blocks.SCULK_SHRIEKER
+                || isArmedTripwire(state)
                 || block == Blocks.BUBBLE_COLUMN;
     }
 
@@ -403,6 +446,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         if (block instanceof AzaleaBlock) {
             return YES;
+        }
+        if (block == Blocks.SCAFFOLDING) {
+            return YES; // we can walk through it too, but only go down through it by sneaking
         }
         if (block == Blocks.LADDER || (isClimbable(block) && Baritone.settings().allowVines.value)) { // TODO reconsider this
             return YES;
@@ -647,6 +693,9 @@ public interface MovementHelper extends ActionCosts, Helper {
             double strVsBlock = context.toolSet.getStrVsBlock(state);
             if (strVsBlock <= 0) {
                 return COST_INF;
+            }
+            if (block == Blocks.TURTLE_EGG) {
+                strVsBlock *= Baritone.settings().avoidBreakingMultiplier.value; // only if there's no other way
             }
             double result = 1 / strVsBlock;
             result += context.breakBlockAdditionalCost;

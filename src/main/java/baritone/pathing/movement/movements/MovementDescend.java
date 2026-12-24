@@ -48,6 +48,12 @@ import java.util.Set;
 
 public class MovementDescend extends Movement {
 
+    /**
+     * Coming down on farmland turns it to dirt more often than not, already from one block up, and the crop is gone.
+     * Worth a detour of about ten blocks, but not worth giving up a field that has no other way in.
+     */
+    private static final double TRAMPLE_COST = 40;
+
     private int numTicks = 0;
     public boolean forceSafeMode = false;
 
@@ -101,7 +107,7 @@ public class MovementDescend extends Movement {
         }
 
         Block fromDown = context.get(x, y - 1, z).getBlock();
-        if (MovementHelper.isClimbable(fromDown)) {
+        if (MovementHelper.isClimbable(fromDown) || destDown.getBlock() == Blocks.SCAFFOLDING) { // we'd end up on top of that
             return;
         }
 
@@ -135,6 +141,9 @@ public class MovementDescend extends Movement {
             walk *= WALK_ONE_OVER_SOUL_SAND_COST / WALK_ONE_BLOCK_COST;
         }
         totalCost += walk + Math.max(FALL_N_BLOCKS_COST[1], CENTER_AFTER_FALL_COST);
+        if (below.getBlock() == Blocks.FARMLAND) {
+            totalCost += TRAMPLE_COST;
+        }
         res.x = destX;
         res.y = y - 1;
         res.z = destZ;
@@ -172,6 +181,9 @@ public class MovementDescend extends Movement {
             BlockState ontoBlock = context.get(destX, newY, destZ);
             int unprotectedFallHeight = fallHeight - (y - effectiveStartHeight); // equal to fallHeight - y + effectiveFallHeight, which is equal to -newY + effectiveFallHeight, which is equal to effectiveFallHeight - newY
             double tentativeCost = WALK_OFF_BLOCK_COST + FALL_N_BLOCKS_COST[unprotectedFallHeight] + frontBreak + costSoFar;
+            if (ontoBlock.getBlock() == Blocks.FARMLAND) {
+                tentativeCost += TRAMPLE_COST;
+            }
             if (reachedMinimum && MovementHelper.isWater(ontoBlock) && !MovementHelper.isWaterloggedSolidTop(ontoBlock) && !MovementHelper.isWaterloggedObstacle(ontoBlock)) {
                 if (!MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
                     return false;
@@ -209,7 +221,7 @@ public class MovementDescend extends Movement {
                 effectiveStartHeight = newY;
                 continue;
             }
-            if (MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
+            if (ontoBlock.getBlock() != Blocks.SCAFFOLDING && MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
                 continue;
             }
             if (!MovementHelper.canWalkOn(context, destX, newY, destZ, ontoBlock)) {

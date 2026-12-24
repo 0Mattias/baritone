@@ -62,6 +62,9 @@ public class MovementPillar extends Movement {
         boolean ladder = MovementHelper.isClimbable(from);
         BlockState fromDown = context.get(x, y - 1, z);
         if (!ladder) {
+            if (fromDown.getBlock() == Blocks.SCAFFOLDING) {
+                return COST_INF; // we sneak to place, and sink into that
+            }
             if (MovementHelper.isClimbable(fromDown.getBlock())) {
                 return COST_INF; // can't pillar from a ladder or vine onto something that isn't also climbable
             }
