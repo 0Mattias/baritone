@@ -48,6 +48,7 @@ public class SwarmWorkTest {
         SwarmWork.Progress progress = new SwarmWork.Progress();
         final Map<String, Integer> bag = new HashMap<>();
         String refusal;
+        JsonObject answer;
         boolean canWork = true;
         /**
          * Ticks until what was dropped is over
@@ -109,6 +110,11 @@ public class SwarmWorkTest {
         }
 
         @Override
+        public int rod() {
+            return this.bag.getOrDefault("fishing_rod", 0) * 64;
+        }
+
+        @Override
         public String ask(final long id, final JsonObject what) {
             this.log.add("look " + id);
             what.get("area").getAsJsonArray();
@@ -117,7 +123,9 @@ public class SwarmWorkTest {
 
         @Override
         public JsonObject answer() {
-            return null;
+            final JsonObject answer = this.answer;
+            this.answer = null;
+            return answer;
         }
     }
 
@@ -496,6 +504,49 @@ public class SwarmWorkTest {
         this.order("f3", 4000, "{\"do\":\"farm\",\"area\":[[0,63,0],[99,64,99]]}");
         this.tick(2);
         assertHow("f3", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
+    @Test
+    public void goesToAChest() {
+        this.game.progress.away = 30;
+        this.order("c1", 4000, "{\"do\":\"take\",\"chest\":[1,64,2],\"goods\":{\"glass\":3}}");
+        this.tick(5);
+        assertEquals(Map.of("glass", 3), this.game.on.goods);
+        assertHow("c1", "{\"is\":\"going\"}");
+        this.game.progress.done = true;
+        final JsonObject chest = JsonParser.parseString("{\"k\":\"chest\",\"at\":[1,64,2],\"holds\":{},\"room\":27}").getAsJsonObject();
+        this.game.answer = chest;
+        this.tick(1);
+        assertEquals("it says what's in there before it says that it's done", "chest", this.said.stream().map(l -> l.get("k").getAsString()).filter(k -> !k.equals("state")).reduce((a, b) -> b.equals("chest") || a.equals("chest") ? "chest" : b).get());
+        assertEquals("a", this.said("chest").get(0).get("bot").getAsString());
+        this.tick(2);
+        assertHow("c1", "{\"is\":\"done\"}");
+        this.game.progress = new SwarmWork.Progress();
+        this.order("c2", 4000, "{\"do\":\"put\",\"chest\":[1,64,2]}");
+        this.tick(5);
+        assertEquals(SwarmTask.Kind.PUT, this.game.on.kind);
+        assertEquals("puts in everything", Map.of(), this.game.on.goods);
+        this.game.progress.full = true;
+        this.tick(2);
+        assertHow("c2", "{\"is\":\"stuck\",\"why\":\"full\"}");
+    }
+
+    @Test
+    public void fishesForAsLongAsItsTold() {
+        this.game.bag.put("fishing_rod", 1);
+        this.game.progress.away = 0;
+        this.order("p1", 9000, "{\"do\":\"fish\",\"stand\":[1,64,2],\"water\":[6,63,2]}");
+        this.tick(3000);
+        assertHow("p1", "{\"is\":\"going\"}");
+        assertEquals(64, this.work().get("rod").getAsInt());
+        this.game.progress.out = true;
+        this.tick(2);
+        assertHow("p1", "{\"is\":\"stuck\",\"why\":\"out\"}");
+        this.game.progress = new SwarmWork.Progress();
+        this.game.progress.away = 20;
+        this.order("p2", 9000, "{\"do\":\"fish\",\"stand\":[1,64,2],\"water\":[6,63,2]}");
+        this.tick(700);
+        assertHow("p2", "{\"is\":\"stuck\",\"why\":\"noway\"}");
     }
 
     @Test

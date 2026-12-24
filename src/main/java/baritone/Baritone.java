@@ -97,6 +97,8 @@ public class Baritone implements IBaritone {
     private final InventoryPauserProcess inventoryPauserProcess;
     private final IElytraProcess elytraProcess;
     private final SwarmWalkProcess swarmWalkProcess;
+    private final SwarmChestProcess swarmChestProcess;
+    private final SwarmFishProcess swarmFishProcess;
     private final SwarmProcess swarmProcess;
 
     private final PathingControlManager pathingControlManager;
@@ -143,6 +145,8 @@ public class Baritone implements IBaritone {
             this.elytraProcess           = this.registerProcess(ElytraProcess::create);
             this.registerProcess(BackfillProcess::new);
             this.swarmWalkProcess        = this.registerProcess(SwarmWalkProcess::new);
+            this.swarmChestProcess       = this.registerProcess(SwarmChestProcess::new);
+            this.swarmFishProcess        = this.registerProcess(SwarmFishProcess::new);
             this.swarmProcess            = this.registerProcess(SwarmProcess::new);
         }
 
@@ -169,6 +173,14 @@ public class Baritone implements IBaritone {
 
     public SwarmWalkProcess getSwarmWalkProcess() {
         return this.swarmWalkProcess;
+    }
+
+    public SwarmChestProcess getSwarmChestProcess() {
+        return this.swarmChestProcess;
+    }
+
+    public SwarmFishProcess getSwarmFishProcess() {
+        return this.swarmFishProcess;
     }
 
     /**

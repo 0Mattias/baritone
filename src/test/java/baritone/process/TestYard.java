@@ -30,6 +30,8 @@ import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -41,11 +43,21 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -105,6 +117,51 @@ final class TestYard implements AutoCloseable {
         public boolean isFallFlying() {
             return false;
         }
+
+        @Override
+        public boolean isShiftKeyDown() {
+            return false;
+        }
+
+        @Override
+        public boolean isSwimming() {
+            return false;
+        }
+
+        @Override
+        public void closeContainer() {
+            containerMenu = inventoryMenu;
+        }
+
+        @Override
+        public void swing(InteractionHand hand) {}
+    }
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class Line extends FishingHook {
+
+        private boolean wet;
+
+        private Line() {
+            super(null, null);
+        }
+
+        @Override
+        public Entity getHookedIn() {
+            return null;
+        }
+
+        @Override
+        public boolean onGround() {
+            return !wet;
+        }
+
+        @Override
+        public boolean isInWater() {
+            return wet;
+        }
     }
 
     /**
@@ -161,6 +218,11 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
+        public FeatureFlagSet enabledFeatures() {
+            return FeatureFlags.VANILLA_SET;
+        }
+
+        @Override
         public boolean isUnobstructed(Entity except, VoxelShape shape) {
             return players().stream().noneMatch(player -> player instanceof Other && shape.bounds().intersects(player.getBoundingBox()));
         }
@@ -203,6 +265,9 @@ final class TestYard implements AutoCloseable {
     final Baritone baritone;
     final Inventory inventory;
     BetterBlockPos feet;
+    BlockPos lookingAt;
+    int windowClicks;
+    int uses;
     private final Me me;
     private final LevelChunk chunk;
     private final List<AbstractClientPlayer> players = new ArrayList<>();
@@ -223,6 +288,13 @@ final class TestYard implements AutoCloseable {
         mc = Minecraft.getInstance();
         TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameThread", null));
+
+        OptionInstance<Double> sensitivity = TestBaritone.allocate(OptionInstance.class);
+        TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
+        Options options = TestBaritone.allocate(Options.class);
+        TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
+        TestBaritone.set(Minecraft.class, mc, "options", options);
+        restore.add(() -> TestBaritone.set(Minecraft.class, mc, "options", null));
 
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
@@ -252,6 +324,10 @@ final class TestYard implements AutoCloseable {
         inventory = new Inventory(me);
         TestBaritone.set(Player.class, me, "inventory", inventory);
         TestBaritone.set(Player.class, me, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Player.class, me, "containerMenu", me.inventoryMenu);
+        TestBaritone.set(Entity.class, me, "level", world);
+        TestBaritone.set(Entity.class, me, "onGround", true);
+        TestBaritone.set(Entity.class, me, "eyeHeight", 1.62F);
         players.add(me);
         stand(15, 64, 15);
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
@@ -263,6 +339,13 @@ final class TestYard implements AutoCloseable {
                 case "setHittingBlock":
                 case "resetBlockRemoving":
                     return null;
+                case "windowClick":
+                    windowClicks++;
+                    me.containerMenu.clicked((Integer) args[1], (Integer) args[2], (ClickType) args[3], me);
+                    return null;
+                case "processRightClick":
+                    uses++;
+                    return InteractionResult.SUCCESS;
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -281,6 +364,8 @@ final class TestYard implements AutoCloseable {
                     return null;
                 case "playerRotations":
                     return new Rotation(0, 0);
+                case "isLookingAt":
+                    return args[0].equals(lookingAt);
                 case "entities":
                     return drops;
                 case "playerFeet":
@@ -292,9 +377,13 @@ final class TestYard implements AutoCloseable {
         baritone = TestBaritone.with(ctx);
         TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", ctx);
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", ctx);
+        TestBaritone.set(baritone.getLookBehavior().getAimProcessor().getClass().getSuperclass(), baritone.getLookBehavior().getAimProcessor(), "ctx", ctx);
         TestBaritone.set(Baritone.class, baritone, "builderProcess", new BuilderProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "farmProcess", new FarmProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmWalkProcess", new SwarmWalkProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "swarmChestProcess", new SwarmChestProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "swarmFishProcess", new SwarmFishProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmProcess", new SwarmProcess(baritone));
     }
 
@@ -343,6 +432,35 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, drop, "position", new Vec3(x, y, z));
         TestBaritone.set(Entity.class, drop, "blockPosition", BlockPos.containing(x, y, z));
         drops.add(drop);
+    }
+
+    void open(ChestMenu chest) {
+        me.containerMenu = chest;
+    }
+
+    boolean isOpen() {
+        return me.containerMenu != me.inventoryMenu;
+    }
+
+    void throwLine(boolean wet) {
+        Line line = TestBaritone.allocate(Line.class);
+        line.wet = wet;
+        TestBaritone.set(Entity.class, line, "id", 77);
+        me.fishing = line;
+    }
+
+    void reelIn() {
+        me.fishing = null;
+    }
+
+    /**
+     * The word of the server on that
+     */
+    void bite(boolean bites) {
+        baritone.getSwarmFishProcess().heard(new ClientboundSetEntityDataPacket(77, List.of(
+                new SynchedEntityData.DataValue<>(5, EntityDataSerializers.BOOLEAN, !bites),
+                new SynchedEntityData.DataValue<>(8, EntityDataSerializers.INT, 0),
+                new SynchedEntityData.DataValue<>(9, EntityDataSerializers.BOOLEAN, bites))));
     }
 
     void pickUp() {

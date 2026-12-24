@@ -21,6 +21,7 @@ import baritone.TestBaritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.process.swarm.SwarmBox;
@@ -32,6 +33,7 @@ import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -514,6 +516,7 @@ public class SwarmGroundTest {
         assertFalse(goal.isInGoal(2, 64, 1));
         this.yard.pickUp();
         assertTrue(this.ground.look(FARM).done);
+        this.yard.stand(8, 64, 8);
         assertNull(this.farm().goal);
         assertTrue("nobody told it to stop", this.yard.baritone.getFarmProcess().isActive());
         assertTrue(this.yard.chat.isEmpty());
@@ -529,12 +532,12 @@ public class SwarmGroundTest {
         this.yard.inventory.items.replaceAll(before -> new ItemStack(Items.DIRT, 64));
         assertNull(this.ground.begin(FARM));
         assertFalse(this.ground.look(FARM).full);
-        this.yard.drop(new ItemStack(Items.WHEAT, 1), 2.5, 64, 1.5);
+        this.yard.drop(new ItemStack(Items.WHEAT, 1), 2.5, 64, 0.5);
         assertTrue(this.ground.look(FARM).full);
-        assertFalse(this.farm().goal.isInGoal(2, 64, 1));
+        assertFalse(this.farm().goal.isInGoal(2, 64, 0));
         this.yard.inventory.items.set(30, new ItemStack(Items.WHEAT, 63));
         assertFalse(this.ground.look(FARM).full);
-        assertTrue(this.farm().goal.isInGoal(2, 64, 1));
+        assertTrue(this.farm().goal.isInGoal(2, 64, 0));
     }
 
     @Test
@@ -570,6 +573,209 @@ public class SwarmGroundTest {
         assertNull(this.ground.ask(8, JsonParser.parseString("{\"at\":\"crops\",\"area\":[[10,63,0],[17,64,3]]}").getAsJsonObject()));
         assertNull("some of that isn't loaded", this.ground.answer());
         assertNotNull(this.ground.ask(9, JsonParser.parseString("{\"at\":\"crops\",\"area\":[[0,0,0],[99,64,99]]}").getAsJsonObject()));
+    }
+
+    private static JsonObject json(final String json) {
+        return JsonParser.parseString(json).getAsJsonObject();
+    }
+
+    private SwarmWork.Progress atChest(final SwarmTask task, final ChestMenu chest) {
+        final SwarmChestProcess process = this.yard.baritone.getSwarmChestProcess();
+        assertNull(this.ground.begin(task));
+        this.yard.stand(8, 64, 10);
+        this.yard.lookingAt = new BlockPos(8, 64, 8);
+        process.onTick(false, true);
+        assertTrue(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+        process.onTick(false, true);
+        assertFalse("one click opens it", this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+        this.yard.open(chest);
+        for (int i = 0; i < 5; i++) {
+            process.onTick(false, true);
+        }
+        assertEquals("what is in there isn't known yet", 0, this.yard.windowClicks);
+        chest.initializeContents(1, new ArrayList<>(chest.getItems()), ItemStack.EMPTY);
+        for (int i = 0; i < 2000 && process.isActive(); i++) {
+            process.onTick(false, true);
+        }
+        assertFalse(process.isActive());
+        assertFalse("it closes it", this.yard.isOpen());
+        return this.ground.look(task);
+    }
+
+    private ChestMenu chest(final ItemStack... holds) {
+        this.yard.put(8, 64, 8, Blocks.CHEST);
+        final ChestMenu chest = ChestMenu.threeRows(5, this.yard.inventory);
+        for (int i = 0; i < holds.length; i++) {
+            chest.getContainer().setItem(i, holds[i]);
+        }
+        return chest;
+    }
+
+    @Test
+    public void takesExactlyWhatItWasSentFor() {
+        this.yard.inventory.items.set(3, new ItemStack(Items.OAK_PLANKS, 60));
+        final ChestMenu chest = this.chest(new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.TORCH, 40), new ItemStack(Items.DIRT, 64), new ItemStack(Items.OAK_PLANKS, 50));
+        final SwarmWork.Progress progress = this.atChest(SwarmTask.chest("c", false, new int[]{8, 64, 8}, Map.of("oak_planks", 71, "torch", 3, "glass", 9)), chest);
+        assertTrue("as many as there are", progress.done);
+        this.ground.tick();
+        assertEquals(Map.of("oak_planks", 131, "torch", 3), this.ground.bag());
+        assertEquals(json("{\"k\":\"chest\",\"at\":[8,64,8],\"holds\":{\"dirt\":64,\"oak_planks\":43,\"torch\":37},\"room\":24}"), this.ground.answer());
+        assertTrue(this.yard.windowClicks < 60);
+    }
+
+    @Test
+    public void putsAwayEverythingButItsGear() {
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIAMOND_PICKAXE));
+        this.yard.inventory.items.set(1, new ItemStack(Items.FIREWORK_ROCKET, 64));
+        this.yard.inventory.items.set(2, new ItemStack(Items.COOKED_BEEF, 20));
+        this.yard.inventory.items.set(3, new ItemStack(Items.WHEAT_SEEDS, 50));
+        this.yard.inventory.items.set(10, new ItemStack(Items.WHEAT_SEEDS, 64));
+        this.yard.inventory.items.set(11, new ItemStack(Items.WHEAT, 64));
+        this.yard.inventory.items.set(12, new ItemStack(Items.CARROT, 7));
+        assertEquals("what it needs itself is nobody's business", Map.of("wheat_seeds", 114, "wheat", 64, "carrot", 7), this.ground.bag());
+        final ChestMenu chest = this.chest(new ItemStack(Items.WHEAT, 60));
+        assertTrue(this.atChest(SwarmTask.chest("c", true, new int[]{8, 64, 8}, Map.of("wheat_seeds", 64)), chest).done);
+        this.ground.tick();
+        assertEquals(Map.of("wheat_seeds", 64), this.ground.bag());
+        assertEquals(json("{\"carrot\":7,\"wheat\":124,\"wheat_seeds\":50}"), this.ground.answer().get("holds"));
+        assertEquals(64, this.yard.inventory.items.get(1).getCount());
+        assertEquals(20, this.yard.inventory.items.get(2).getCount());
+        assertFalse(this.yard.inventory.items.get(0).isEmpty());
+    }
+
+    @Test
+    public void aFullChest() {
+        final ItemStack[] dirt = new ItemStack[27];
+        Arrays.setAll(dirt, i -> new ItemStack(Items.DIRT, i == 5 ? 60 : 64));
+        this.yard.inventory.items.set(9, new ItemStack(Items.WHEAT, 5));
+        this.yard.inventory.items.set(10, new ItemStack(Items.DIRT, 5));
+        final SwarmWork.Progress progress = this.atChest(SwarmTask.chest("c", true, new int[]{8, 64, 8}, Map.of()), this.chest(dirt));
+        assertTrue(progress.full);
+        assertFalse(progress.done);
+        this.ground.tick();
+        assertEquals(Map.of("wheat", 5, "dirt", 1), this.ground.bag());
+    }
+
+    @Test
+    public void aChestThatStaysShut() {
+        this.chest();
+        final SwarmTask task = SwarmTask.chest("c", true, new int[]{8, 64, 8}, Map.of());
+        final SwarmChestProcess process = this.yard.baritone.getSwarmChestProcess();
+        assertNull(this.ground.begin(task));
+        assertTrue(process.onTick(false, true).goal.isInGoal(8, 64, 9));
+        this.yard.stand(8, 64, 10);
+        this.yard.lookingAt = new BlockPos(8, 64, 8);
+        for (int i = 0; i < 300; i++) {
+            assertFalse(i < 60 && this.ground.look(task).noWay);
+            if (process.isActive()) {
+                process.onTick(false, true);
+            }
+        }
+        assertTrue(this.ground.look(task).noWay);
+        // and no chest at all
+        this.ground.drop();
+        this.yard.put(8, 64, 8, Blocks.STONE);
+        assertNull(this.ground.begin(task));
+        process.onTick(false, true);
+        assertTrue(this.ground.look(task).noWay);
+    }
+
+    private static final SwarmTask FISH = SwarmTask.fish("p", new int[]{2, 64, 8}, new int[]{7, 63, 8});
+
+    private void ticks(final int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            this.yard.baritone.getSwarmFishProcess().onTick(false, true);
+        }
+    }
+
+    @Test
+    public void fishes() {
+        assertNull(this.ground.begin(FISH));
+        final PathingCommand command = this.yard.baritone.getSwarmFishProcess().onTick(false, true);
+        assertTrue(command.goal.isInGoal(2, 64, 8));
+        assertEquals("not before it's there", 0, this.yard.uses);
+        this.yard.stand(2, 64, 8);
+        this.yard.inventory.items.set(4, new ItemStack(Items.FISHING_ROD));
+        assertEquals(64, this.ground.rod());
+        this.ticks(3);
+        assertEquals("thrown out once", 1, this.yard.uses);
+        assertEquals(4, this.yard.inventory.selected);
+        this.yard.throwLine(true);
+        this.ticks(500);
+        assertEquals("it waits", 1, this.yard.uses);
+        this.yard.bite(false);
+        this.ticks(1);
+        assertEquals(1, this.yard.uses);
+        this.yard.bite(true);
+        this.ticks(1);
+        assertEquals(2, this.yard.uses);
+        this.yard.reelIn();
+        this.ticks(10);
+        assertEquals("what it caught is on its way", 2, this.yard.uses);
+        this.ticks(20);
+        assertEquals(3, this.yard.uses);
+        this.yard.throwLine(true);
+        assertEquals(0, this.ground.look(FISH).away, 0);
+
+        // told to stop, it takes the line with it
+        this.ground.drop();
+        for (int i = 0; i < 30 && this.yard.uses < 4; i++) {
+            assertFalse(this.ground.quiet());
+        }
+        assertEquals(4, this.yard.uses);
+        this.yard.reelIn();
+        for (int i = 0; i < 25; i++) {
+            this.ground.quiet();
+        }
+        assertTrue(this.ground.quiet());
+        assertEquals(4, this.yard.uses);
+    }
+
+    @Test
+    public void whatEndsFishing() {
+        this.yard.stand(2, 64, 8);
+        assertNull(this.ground.begin(FISH));
+        this.ticks(1);
+        assertTrue("no rod", this.ground.look(FISH).out);
+        this.ground.drop();
+        this.yard.inventory.items.set(0, new ItemStack(Items.FISHING_ROD));
+        this.yard.inventory.items.get(0).setDamageValue(63);
+        assertEquals("one that breaks next time", 0, this.ground.rod());
+        assertNull(this.ground.begin(FISH));
+        this.ticks(1);
+        assertTrue(this.ground.look(FISH).out);
+        this.ground.drop();
+        this.yard.inventory.items.set(0, new ItemStack(Items.FISHING_ROD));
+        assertNull(this.ground.begin(FISH));
+        // a line that never gets wet
+        for (int i = 0; i < 5; i++) {
+            this.ticks(25);
+            assertFalse("" + i, this.ground.look(FISH).noWay);
+            this.yard.throwLine(false);
+            this.ticks(100);
+            this.yard.reelIn();
+        }
+        this.ticks(60);
+        assertTrue(this.ground.look(FISH).noWay);
+        this.ground.drop();
+        this.yard.inventory.items.replaceAll(before -> before.isEmpty() ? new ItemStack(Items.DIRT, 1) : before);
+        assertNull(this.ground.begin(FISH));
+        this.ticks(40);
+        assertTrue(this.ground.look(FISH).full);
+    }
+
+    @Test
+    public void looksForPlacesToFish() {
+        for (int x = 4; x < 7; x++) {
+            this.yard.put(x, 63, 4, Blocks.WATER);
+        }
+        this.yard.put(5, 64, 4, Blocks.LILY_PAD);
+        this.yard.put(3, 64, 4, Blocks.STONE);
+        assertNull(this.ground.ask(3, json("{\"at\":\"water\",\"area\":[[0,63,0],[15,63,15]]}")));
+        assertEquals(json("{\"id\":3,\"what\":{\"of\":\"water\",\"water\":[[4,63,4],[6,63,4]],\"stands\":[[4,64,3],[4,64,5],[6,64,3],[6,64,5],[7,64,4]]}}"), this.ground.answer());
+        assertNull(this.ground.ask(4, json("{\"at\":\"water\",\"area\":[[0,63,0],[20,63,15]]}")));
+        assertNull(this.ground.answer());
+        assertNotNull(this.ground.ask(5, json("{\"at\":\"water\",\"area\":[[0,0,0],[99,63,99]]}")));
     }
 
     private static JsonObject what(final String file, final String corner, final String area) {

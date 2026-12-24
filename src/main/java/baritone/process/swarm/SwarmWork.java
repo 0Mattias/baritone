@@ -89,6 +89,11 @@ public final class SwarmWork {
         int room();
 
         /**
+         * How often its best fishing rod can still be used, 0 without one
+         */
+        int rod();
+
+        /**
          * Asks what is there now, for {@link #answer}
          *
          * @return why it will never know, or {@code null}
@@ -96,7 +101,8 @@ public final class SwarmWork {
         String ask(long id, JsonObject what);
 
         /**
-         * The next answer that is ready, as {@code seen} has it without the bot and the time, or {@code null}
+         * The next answer that is ready, as {@code seen} has it without the bot and the time, or {@code null}. Another line
+         * that it has to say has a {@code k} already
          */
         JsonObject answer();
     }
@@ -123,9 +129,13 @@ public final class SwarmWork {
          */
         public int left;
         /**
-         * For farming: something lies there that has no room in its bag
+         * For farming: something lies there that has no room in its bag. For a chest: it has no room for all of it
          */
         public boolean full;
+        /**
+         * For fishing: it has no rod that lasts
+         */
+        public boolean out;
         /**
          * How far it is to where the work is
          */
@@ -343,7 +353,9 @@ public final class SwarmWork {
             }
         }
         for (JsonObject seen = this.ground.answer(); seen != null; seen = this.ground.answer()) {
-            seen.addProperty("k", "seen");
+            if (!seen.has("k")) {
+                seen.addProperty("k", "seen");
+            }
             this.out.accept(seen);
         }
         this.report(newest, now);
@@ -419,7 +431,7 @@ public final class SwarmWork {
             this.bestAt = now;
         }
         // more of a field gets ripe while it's there, so there's no telling how little will be left
-        if (this.task.kind == SwarmTask.Kind.FARM && p.counted) {
+        if (this.task.kind != SwarmTask.Kind.BUILD && p.counted) {
             if (p.left < this.before) {
                 this.bestAt = now;
             }
@@ -434,6 +446,12 @@ public final class SwarmWork {
         }
         if (p.full) {
             return stuck(FULL);
+        }
+        if (p.out) {
+            return stuck(OUT);
+        }
+        if (this.task.kind == SwarmTask.Kind.FISH && p.away == 0) {
+            this.bestAt = now; // it's there, and waits for a bite
         }
         if (this.task.kind == SwarmTask.Kind.BUILD && p.counted) {
             final boolean none = p.extra == 0 && p.need.keySet().stream().noneMatch(this.ground.bag()::containsKey);
@@ -482,6 +500,9 @@ public final class SwarmWork {
         }
         work.add("bag", goods(this.ground.bag()));
         work.addProperty("room", this.ground.room());
+        if (this.ground.rod() > 0) {
+            work.addProperty("rod", this.ground.rod());
+        }
         this.out.accept(work);
     }
 
@@ -500,6 +521,11 @@ public final class SwarmWork {
                 return "walking";
             case FARM:
                 return "farming";
+            case TAKE:
+            case PUT:
+                return "at a chest";
+            case FISH:
+                return "fishing";
             default:
                 return "building";
         }

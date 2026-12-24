@@ -296,6 +296,9 @@ public final class SwarmBot {
             can.add("go");
             can.add("build");
             can.add("farm");
+            can.add("fish");
+            can.add("take");
+            can.add("put");
             can.add("look");
         }
         hello.add("can", can);

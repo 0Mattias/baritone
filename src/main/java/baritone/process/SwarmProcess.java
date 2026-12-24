@@ -41,6 +41,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -341,6 +342,12 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     @Override
     public void onReceivePacket(final PacketEvent event) {
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ClientboundSetEntityDataPacket && baritone.getSwarmFishProcess().isActive()) {
+            // the server says when something bites, as one of the things that change about a line
+            final ClientboundSetEntityDataPacket packet = (ClientboundSetEntityDataPacket) event.getPacket();
+            ctx.minecraft().execute(() -> baritone.getSwarmFishProcess().heard(packet));
+            return;
+        }
         if (event.getState() != EventState.PRE || !(event.getPacket() instanceof ClientboundDamageEventPacket) || !this.isActive()) {
             return;
         }

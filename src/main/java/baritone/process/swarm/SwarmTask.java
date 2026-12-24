@@ -23,6 +23,8 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.zip.CRC32;
 
 /**
@@ -46,7 +48,19 @@ public final class SwarmTask {
         /**
          * Harvest what is ripe in an area and plant what is bare
          */
-        FARM
+        FARM,
+        /**
+         * Take some things out of a chest
+         */
+        TAKE,
+        /**
+         * Put everything into a chest but some things
+         */
+        PUT,
+        /**
+         * Fish from one place
+         */
+        FISH
     }
 
     // more than there are bots. each is looked at for every block that a path thinks about
@@ -62,7 +76,8 @@ public final class SwarmTask {
      */
     public final String job;
     /**
-     * For {@link Kind#GO}, and how near is enough
+     * For {@link Kind#GO}, and how near is enough. For {@link Kind#TAKE} and {@link Kind#PUT} where the chest is, and for
+     * {@link Kind#FISH} where to stand
      */
     public final int[] to;
     public final int near;
@@ -92,6 +107,14 @@ public final class SwarmTask {
      * whatever there is
      */
     public final String seeds;
+    /**
+     * For {@link Kind#TAKE} what to take, and for {@link Kind#PUT} what to keep, by the same names
+     */
+    public final Map<String, Integer> goods;
+    /**
+     * For {@link Kind#FISH}
+     */
+    public final int[] water;
 
     private SwarmTask(final Kind kind, final String job, final Fields fields) {
         this.kind = kind;
@@ -105,6 +128,8 @@ public final class SwarmTask {
         this.off = fields.off;
         this.problem = fields.problem;
         this.seeds = fields.seeds;
+        this.goods = fields.goods;
+        this.water = fields.water;
     }
 
     /**
@@ -120,6 +145,8 @@ public final class SwarmTask {
         private List<SwarmBox> off = Collections.emptyList();
         private String problem;
         private String seeds;
+        private Map<String, Integer> goods = Collections.emptyMap();
+        private int[] water;
     }
 
     public static SwarmTask halt(final String job) {
@@ -150,6 +177,20 @@ public final class SwarmTask {
         fields.seeds = seeds;
         fields.problem = area.volume() > MAX_FIELD ? "that field is too large" : null;
         return new SwarmTask(Kind.FARM, job, fields);
+    }
+
+    public static SwarmTask chest(final String job, final boolean put, final int[] chest, final Map<String, Integer> goods) {
+        final Fields fields = new Fields();
+        fields.to = chest;
+        fields.goods = Collections.unmodifiableMap(goods);
+        return new SwarmTask(put ? Kind.PUT : Kind.TAKE, job, fields);
+    }
+
+    public static SwarmTask fish(final String job, final int[] stand, final int[] water) {
+        final Fields fields = new Fields();
+        fields.to = stand;
+        fields.water = water;
+        return new SwarmTask(Kind.FISH, job, fields);
     }
 
     /**
@@ -184,9 +225,23 @@ public final class SwarmTask {
                 return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off);
             case "farm":
                 return farm(job, SwarmBox.read(act.getAsJsonArray("area")), act.has("seeds") ? act.get("seeds").getAsString() : null);
+            case "take":
+                return chest(job, false, SwarmBox.readSpot(act.getAsJsonArray("chest")), goods(act.getAsJsonObject("goods")));
+            case "put":
+                return chest(job, true, SwarmBox.readSpot(act.getAsJsonArray("chest")), act.has("keep") ? goods(act.getAsJsonObject("keep")) : Collections.emptyMap());
+            case "fish":
+                return fish(job, SwarmBox.readSpot(act.getAsJsonArray("stand")), SwarmBox.readSpot(act.getAsJsonArray("water")));
             default:
                 return null;
         }
+    }
+
+    private static Map<String, Integer> goods(final JsonObject json) {
+        final Map<String, Integer> goods = new TreeMap<>();
+        for (final Map.Entry<String, JsonElement> entry : json.entrySet()) {
+            goods.put(entry.getKey(), Math.max(0, Math.min(100_000, entry.getValue().getAsInt())));
+        }
+        return goods;
     }
 
     /**

@@ -71,7 +71,7 @@ more than 200 ticks off is refused.
 ## Work on foot
 
 For bots that build, farm and fish. A bot that can says so in `can`: `halt`, `go` and `look` always, and `build`, `farm`, `fish`, `take`,
-`put` as far as it knows them. Baritone knows `halt`, `go`, `build`, `farm` and `look` for buildings and fields so far. All places here are whole blocks, and an
+`put` as far as it knows them. Baritone knows all of them. All places here are whole blocks, and an
 area is `[lowest corner, highest corner]`, both part of it.
 
 | `act.do` | Fields | What the bot does |
@@ -80,9 +80,9 @@ area is `[lowest corner, highest corner]`, both part of it.
 | `go` | `to`, `near` | Walk to within `near` blocks, up to 6 higher or lower than `to`, because whoever sends it may not know the ground |
 | `build` | `file`, `corner`, `area`, `off`, `sum` | Make `area` as the plan in `file` says, with the plan's lowest corner at `corner`. Don't dig or put scaffolding in the areas in `off`, which are other bots'. What is in `area` and not in the plan should be air. Outside of the plan it only takes away what it has put there itself to stand on. `sum` is the CRC-32 of the planner's own copy of the file, as 8 hex digits. It may be left out |
 | `farm` | `area`, `seeds` | Harvest what is ripe and plant what is bare, until nothing is left to do, and pick up what falls. `area` holds the soil and the crops, at most 4096 blocks. `seeds` is the only thing to plant there, by its name. It may be left out |
-| `fish` | `stand`, `water` | Stand there and fish there |
-| `take` | `chest`, `goods` | Take these out, or as many as there are |
-| `put` | `chest`, `keep` | Put in everything but these |
+| `fish` | `stand`, `water` | Stand there and fish there, until the rod is about to break, the bag is full or something else is ordered |
+| `take` | `chest`, `goods` | Take exactly these out, or as many as there are and as there is room for. A barrel or a shulker box counts as a chest |
+| `put` | `chest`, `keep` | Put in everything that `bag` lists but these |
 
 - `file` is a name in the bot's own `schematics` folder, without a path. Every bot needs the same file. Blocks are never sent. A name with
   `/`, `\`, `:` or a dot in front is refused with `cannot`.
@@ -93,7 +93,7 @@ area is `[lowest corner, highest corner]`, both part of it.
 - `fly` and `travel` start from the ground. An order for the ground that reaches a bot in the air waits until it has landed.
 - What a bot stands on while it builds is at most 3 blocks beside its `area` and 2 above, and it takes that away before it says `done`. Only
   when it finds no way like that it may put something further away, and that stays there. It never does in `off`.
-- To farm it only walks, and digs and places nothing on the way unless there is no other way at all.
+- To farm, to fish and to get to a chest it only walks, and digs and places nothing on the way unless there is no other way at all.
 - A bot whose player does something else, or stops it, says `bye`.
 - After a `cannot` for an order on foot it goes on getting orders. Fireworks and elytra don't matter here.
 - Orders on foot have no `dim`. A bot that changes server or dimension halts and drops its work, as in the air, and says `where`.
@@ -110,7 +110,11 @@ the newest order it has, of any kind, and `job` that of its newest order on foot
 An order on foot that it can't follow counts as `stuck` too, whether or not it also says `cannot`.
 
 `need` (what is still to be placed) and `extra` (blocks that have to go) are about its `area` and only for `build`. `bag` is what it carries,
-`room` its empty slots, `rod` the catches left in its best rod if it can fish. Things are counted by name, without `minecraft:`.
+`room` its empty slots, `rod` how often its best rod can still be used. What it needs for itself isn't in `bag`, so nobody
+has it put that away: tools, armor, fireworks, food that isn't a crop or a fish, and shulker boxes that hold something. Things are counted by name, without `minecraft:`.
+
+After a chest it says once what is in there now, before it says `done`: `{"k":"chest","bot":...,"t":...,"at":[x,y,z],"holds":{...},"room":empty
+slots}`. Stuck with `full` means that not everything went in.
 
 `look.what` is `{"at":"build","file":...,"corner":...,"area":...}`, `{"at":"crops","area":...}` or `{"at":"water","area":...}`, and `seen.what`
 answers with `{"of":"build","need":...,"extra":...}`, `{"of":"crops","ripe":...,"growing":...,"bare":...,"most":"wheat"}`, with the block that most of it is, or
