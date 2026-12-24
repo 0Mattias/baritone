@@ -33,7 +33,6 @@ import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.BlockStateInterface;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -200,7 +199,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (!Baritone.settings().mineScanDroppedItems.value || filter == null) {
             return;
         }
-        for (Entity entity : ((ClientLevel) ctx.world()).entitiesForRendering()) {
+        for (Entity entity : ctx.entities()) {
             if (entity instanceof ItemEntity) {
                 ItemStack stack = ((ItemEntity) entity).getItem();
                 if (filter.has(stack) && drops.standsOnFull(entity.getId(), DroppedItems.whereItLies(ctx.world(), entity.position()), ctx.playerFeet(), ctx.player().getInventory(), stack)) {
@@ -244,10 +243,14 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
 
         boolean legit = Baritone.settings().legitMine.value;
-        List<BlockPos> locs = knownOreLocations;
+        // an item can fall or drift away on water. where it was when we last looked for ores there's nothing now, and until
+        // we look again we'd turn round for something else
+        List<BlockPos> dropped = droppedItemsScan();
+        List<BlockPos> locs = new ArrayList<>(knownOreLocations);
+        locs.addAll(dropped);
         if (!locs.isEmpty()) {
             CalculationContext context = new CalculationContext(baritone);
-            List<BlockPos> locs2 = prune(context, new ArrayList<>(locs), filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, droppedItemsScan());
+            List<BlockPos> locs2 = prune(context, locs, filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, dropped);
             knownOreLocations = locs2;
             // when that was the last of them there is nothing to path to. a search with no goals fails, and that cancels the mine
             if (!locs2.isEmpty()) {
@@ -590,7 +593,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             return Collections.emptyList();
         }
         List<BlockPos> ret = new ArrayList<>();
-        for (Entity entity : ((ClientLevel) ctx.world()).entitiesForRendering()) {
+        for (Entity entity : ctx.entities()) {
             if (entity instanceof ItemEntity) {
                 ItemEntity ei = (ItemEntity) entity;
                 if (filter.has(ei.getItem()) && !drops.givenUp(entity.getId())) {

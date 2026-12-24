@@ -198,6 +198,8 @@ public class MineProcessTest {
                     return player;
                 case "world":
                     return world;
+                case "entities":
+                    return Collections.emptyList();
                 case "worldData": // there is no cache either
                     return null;
                 case "playerFeet":
@@ -315,6 +317,22 @@ public class MineProcessTest {
         PathingCommand command = process.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal instanceof GoalRunAway);
         assertTrue(process.isActive());
+    }
+
+    /**
+     * As on running water. It only looks for ores and items every few ticks, and that is too late
+     */
+    @Test
+    public void goesAfterAnItemThatDriftsAway() {
+        set(settings.mineScanDroppedItems, true);
+        MineProcess process = afterTheLastOre();
+        for (int x = 5; x < 10; x++) {
+            // stands for the item. what's in one is only known with the mixins
+            TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<>(Collections.singletonMap(new BlockPos(x, 64, 5), Long.MAX_VALUE)));
+            Goal goal = process.onTick(false, true).goal;
+            assertTrue("at " + x + " it goes to " + goal, goal.isInGoal(x, 64, 5));
+            assertFalse(x > 5 && goal.isInGoal(5, 64, 5));
+        }
     }
 
     private static void goTo(ResourceKey<Level> dimension, MineProcess process) {
