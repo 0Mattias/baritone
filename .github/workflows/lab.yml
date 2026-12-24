@@ -54,6 +54,14 @@ jobs:
       with: {java-version: '21', distribution: temurin}
     - if: steps.mod.outputs.cache-hit != 'true'
       run: lab/build.sh $(awk '$1 == "second" {print $2}' lab/builds.txt) tools/labtool.jar mod
+    - id: control
+      uses: actions/cache@v4
+      with: {path: control, key: "lab-control-${{ hashFiles('lab/controller.txt') }}"}
+    - if: steps.control.outputs.cache-hit != 'true'
+      run: |
+        git init -q c; git -C c fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $(cut -d' ' -f1 lab/controller.txt); git -C c checkout -q FETCH_HEAD
+        cd c && cargo build --release -q && mkdir -p ../control && cp target/release/baritone-control ../control
+    - run: mkdir -p tools && cp control/baritone-control tools
     - uses: actions/upload-artifact@v7
       with: {name: labtool, path: tools, retention-days: 7}
     - id: mc
@@ -93,8 +101,8 @@ jobs:
         mkdir -p mc; python3 lab/mc.py setup mc
         git init -q src; git -C src fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $NEW; git -C src checkout -q FETCH_HEAD
         lscpu | grep "Model name"; free -g | head -2
-        ulimit -c 0
-        xvfb-run -a -s "-screen 0 1280x720x24" python3 -u lab/run.py $PART --new jars/$NEW.jar ${OLD:+--old jars/$OLD.jar} --src src --mc mc --mod tools/labtool.jar --out out $MORE
+        ulimit -c 0; chmod +x tools/baritone-control
+        xvfb-run -a -s "-screen 0 1280x720x24" python3 -u lab/run.py $PART --new jars/$NEW.jar ${OLD:+--old jars/$OLD.jar} --src src --mc mc --mod tools/labtool.jar --control tools/baritone-control --out out $MORE
     - name: Pack
       if: always()
       run: |

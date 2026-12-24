@@ -45,7 +45,7 @@ class Program:
     def __init__(self, lab, s, exe, *args):
         self.lab, self.s, self.lines, self.t0 = lab, s, [], time.monotonic()
         lab.trace("$ " + " ".join([exe.name, *map(str, args)]))
-        self.p = subprocess.Popen([str(exe), *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=lab.out)
+        self.p = subprocess.Popen([str(exe), *map(str, args)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=lab.out)
         threading.Thread(target=self.read, daemon=True).start()
 
     def read(self):
@@ -54,6 +54,8 @@ class Program:
             if l.startswith("CONSOLE "):
                 try: self.s(l[8:])
                 except Exception as e: self.lab.trace(str(e))
+
+    def type(self, line): self.lab.trace("  < " + line); self.p.stdin.write(line + "\n"); self.p.stdin.flush()
 
     def wait(self, pattern, seconds, start=0):
         end = time.monotonic() + seconds
@@ -72,6 +74,20 @@ class Program:
     def end(self, seconds):
         try: self.p.wait(seconds); return True
         except subprocess.TimeoutExpired: self.ctrl_c(); return False
+
+
+def control(lab, s, script=None, *more):
+    """The controller, version 4.2: with a script of goals, or without one to type() into"""
+    return Program(lab, s, lab.control, "run", "--listen", 4747, *more, *(["-c", script] if script else []))
+
+
+def who(p, start=0):
+    """The last answer to `who`: name -> (what it does, place)"""
+    r = {}
+    for l in p.lines[start:]:
+        m = re.match(r"(Runner|Bot\d)\s+(.*?)\s+at\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s", l)
+        if m: r[m[1]] = (m[2], tuple(map(int, m.group(3, 4, 5))))
+    return r
 
 
 class Director:
