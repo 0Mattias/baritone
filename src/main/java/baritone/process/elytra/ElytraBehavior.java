@@ -375,8 +375,14 @@ public final class ElytraBehavior implements Helper {
             }
             final BetterBlockPos rangeStart = path.get(rangeStartIncl);
             if (!ElytraBehavior.this.passable(ElytraBehavior.this.npfContext.getBoi(), rangeStart.x, rangeStart.y, rangeStart.z, false)) {
-                // we're in a wall
-                return; // previous iterations of this function SHOULD have fixed this by now :rage_cat:
+                // the terrain here came after the path did, as it does for the ground under a player who types #elytra,
+                // or for a chunk that loads late. every check below starts from this node, so this has to be mended first.
+                // on the way to a jump it can wait: the path starts in mid-air, and a new one would start from here
+                if (process.state != ElytraProcess.State.GET_TO_JUMP && (ctx.player().isFallFlying() || System.nanoTime() - this.saidRecomputeFailedAt > SEGMENT_RETRY_DELAY_NANOS)) {
+                    this.pathRecalcSegment(this.rejoinMainPathAt(rangeEndExcl))
+                            .thenRun(() -> logVerbose("Recalculated segment since the nearest path point was in a block"));
+                }
+                return;
             }
 
             if (ElytraBehavior.this.process.state != ElytraProcess.State.LANDING && this.ticksNearUnchanged > 100) {
@@ -397,15 +403,7 @@ public final class ElytraBehavior implements Helper {
                     canSeeAny = true;
                 }
                 if (!ElytraBehavior.this.clearView(this.path.getVec(i), this.path.getVec(i + 1), false)) {
-                    // obstacle. where do we return to pathing?
-                    // if the end of render distance is closer to goal, then that's fine, otherwise we'd be "digging our hole deeper" and making an already bad backtrack worse
-                    OptionalInt rejoinMainPathAt;
-                    var dest = destinationFixed();
-                    if (this.path.get(rangeEndExcl - 1).distanceSq(dest) < ctx.playerFeet().distanceSq(dest)) {
-                        rejoinMainPathAt = OptionalInt.of(rangeEndExcl - 1); // rejoin after current render distance
-                    } else {
-                        rejoinMainPathAt = OptionalInt.empty(); // large backtrack detected. ignore render distance, rejoin later on
-                    }
+                    final OptionalInt rejoinMainPathAt = this.rejoinMainPathAt(rangeEndExcl); // obstacle. where do we return to pathing?
 
                     final BetterBlockPos blockage = this.path.get(i);
                     final double distance = ctx.playerFeet().distanceTo(this.path.get(rejoinMainPathAt.orElse(path.size() - 1)));
@@ -427,6 +425,15 @@ public final class ElytraBehavior implements Helper {
             if (!canSeeAny && rangeStartIncl < rangeEndExcl - 2 && process.state != ElytraProcess.State.GET_TO_JUMP) {
                 this.pathRecalcSegment(OptionalInt.of(rangeEndExcl - 1)).thenRun(() -> logVerbose("Recalculated segment since no path points were visible"));
             }
+        }
+
+        // if the end of render distance is closer to goal, then that's fine, otherwise we'd be "digging our hole deeper" and making an already bad backtrack worse
+        private OptionalInt rejoinMainPathAt(final int rangeEndExcl) {
+            final BetterBlockPos dest = destinationFixed();
+            if (this.path.get(rangeEndExcl - 1).distanceSq(dest) < ctx.playerFeet().distanceSq(dest)) {
+                return OptionalInt.of(rangeEndExcl - 1); // rejoin after current render distance
+            }
+            return OptionalInt.empty(); // large backtrack detected. ignore render distance, rejoin later on
         }
 
         private void attemptNextSegment() {
