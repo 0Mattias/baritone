@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 import java.util.function.IntBinaryOperator;
 
 /**
@@ -45,6 +46,10 @@ class SwarmSky implements SwarmBot.Body {
      * How high lava stands in a column of blocks. It holds nobody up, and it counts as something to stay clear of
      */
     IntBinaryOperator lava = (x, z) -> Integer.MIN_VALUE;
+    /**
+     * Where the ground hurts
+     */
+    BiPredicate<Integer, Integer> hot = (x, z) -> false;
     boolean burnt;
     Vec3 pos;
     Vec3 motion = Vec3.ZERO;
@@ -237,10 +242,18 @@ class SwarmSky implements SwarmBot.Body {
     }
 
     @Override
+    public boolean hurts(final Vec3 feet) {
+        return this.hot.test((int) Math.floor(feet.x), (int) Math.floor(feet.z));
+    }
+
+    @Override
     public double dryGround(final Vec3 from) {
         final int x = (int) Math.floor(from.x);
         final int z = (int) Math.floor(from.z);
         final double top = Math.max(this.floor, this.ground.applyAsInt(x, z));
+        if (from.x >= this.wall) {
+            return Math.floor(from.y) + 1; // in the rock
+        }
         return this.lava.applyAsInt(x, z) > top ? Double.NaN : top;
     }
 }

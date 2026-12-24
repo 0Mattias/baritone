@@ -41,6 +41,7 @@ unless it says otherwise.
 [SECOND-TEST.md](SECOND-TEST.md) says what is left, and [THIRD-TEST.md](THIRD-TEST.md) tests what goes on around the flights: landing,
 `#stop`, running out of fireworks, and coming back. All eight parts met their marks on December 24, at `f4cb850a`.
 [HILLSIDE-TEST.md](HILLSIDE-TEST.md) is for a fix after that, to landing beside cliffs and hillsides, which hasn't flown yet.
+[SLOW-TEST.md](SLOW-TEST.md) is for servers that stop for a moment, and for what else came out of a check of the whole fork.
 [CLIFF-TEST.md](CLIFF-TEST.md) is for the version of it before.
 
 **Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed

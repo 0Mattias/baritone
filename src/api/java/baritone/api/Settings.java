@@ -1641,6 +1641,8 @@ public final class Settings {
     /**
      * How many ticks old another player's position is by the time it shows up here, for a swarm. The planner's test
      * program measures it. Chasing somebody who was seen two ticks ago as if that was now misses them.
+     * <p>
+     * It counts from the next time somebody is seen, also in the middle of a flight.
      */
     public final Setting<Integer> swarmSightDelay = new Setting<>(2);
 

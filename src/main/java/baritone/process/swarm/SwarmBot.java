@@ -81,6 +81,13 @@ public final class SwarmBot {
          * from there
          */
         double dryGround(Vec3 from);
+
+        /**
+         * Whether that ground hurts whoever stands on it, like magma, or what grows, burns or lies there
+         *
+         * @param feet as high as {@link #dryGround} says
+         */
+        boolean hurts(Vec3 feet);
     }
 
     /**
@@ -134,8 +141,13 @@ public final class SwarmBot {
     // waiting for the next thing to do needs no speed, only enough to stay up
     private static final double WAITING_SPEED = 0.9;
     private static final double CLIMB_BLOCKS = 8;
-    // the game corrects its clock by a tick or two now and then. further back than this it's another clock
-    private static final long CLOCK_BACK_TICKS = 20;
+    // the game corrects its clock by a tick or two now and then, which is nothing to act on
+    private static final long CLOCK_CORRECTED_TICKS = 2;
+    // a server that can't keep up sets it back by a second or more, again and again. further back than this it's another
+    // clock. the planner draws the line at the same place
+    private static final long CLOCK_BACK_TICKS = 200;
+    // when it was only a packet that came late, the next one puts the clock right again by then
+    private static final int CLOCK_RIGHT_TICKS = 60;
     // landing: down in a circle around a dry spot to here, and then nearly level until it touches, still in that circle.
     // straight on from here it would take up to 180 blocks
     private static final double FLARE_HEIGHT = 10;
@@ -169,12 +181,18 @@ public final class SwarmBot {
     private static final double FALL_SEARCH = 16;
 
     private final String name;
-    private final int sightDelay;
+    private int sightDelay;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
     private long newest;
     private long clock = Long.MIN_VALUE;
+    /**
+     * How far the server has set its clock back so far. What this keeps from one tick to the next is counted with that added,
+     * so that time goes on when the clock doesn't. All that goes to the planner and comes from it is by the server's clock
+     */
+    private long setBack;
+    private int sinceSetBack;
     private Vec3 landingHeading;
     private double landingFrom;
     private SwarmLanding landingSearch;
@@ -195,6 +213,16 @@ public final class SwarmBot {
     public SwarmBot(final String name, final int sightDelay) {
         this.name = name;
         this.sightDelay = sightDelay;
+    }
+
+    /**
+     * For when the setting changes. What was seen until then has the wrong times
+     */
+    public void sightDelay(final int ticks) {
+        if (ticks != this.sightDelay) {
+            this.sightDelay = ticks;
+            this.sights.clear();
+        }
     }
 
     /**
@@ -264,7 +292,7 @@ public final class SwarmBot {
             if (read.kind == SwarmOrder.Kind.LAND && this.order == null) {
                 return true; // nothing to come down from
             }
-            this.order = read;
+            this.order = read.later(this.setBack);
             return true;
         } catch (RuntimeException e) { // gson throws a different one for everything that can be wrong
             return false;
@@ -275,7 +303,7 @@ public final class SwarmBot {
      * Our hit reached another player
      */
     public void touched(final String other, final long now) {
-        this.nextHit = now + HIT_COOLDOWN_TICKS;
+        this.nextHit = now + this.setBack + HIT_COOLDOWN_TICKS;
         final JsonObject touch = this.line("touch");
         touch.addProperty("t", now);
         touch.addProperty("other", other);
@@ -306,9 +334,16 @@ public final class SwarmBot {
             if (this.order != null) {
                 this.order = SwarmOrder.land(this.order.n); // until the planner has a new one
             }
+        } else if (now + CLOCK_CORRECTED_TICKS < this.clock) {
+            this.setBack += this.clock + 1 - now;
+            this.sinceSetBack = 0;
+        } else if (this.setBack > 0 && now > this.clock + 1 + CLOCK_CORRECTED_TICKS && this.sinceSetBack < CLOCK_RIGHT_TICKS) {
+            this.setBack -= Math.min(this.setBack, now - this.clock - 1);
         }
+        this.sinceSetBack++;
         this.clock = now;
-        this.look(body, now);
+        final long time = now + this.setBack;
+        this.look(body, time);
         this.fall(body);
         if (Math.floorMod(now, REPORT_TICKS) == 0) {
             this.report(body, now);
@@ -324,10 +359,10 @@ public final class SwarmBot {
             this.order = SwarmOrder.land(this.order.n);
         }
         if (this.order.kind == SwarmOrder.Kind.LAND) {
-            this.land(body, now, move);
+            this.land(body, time, move);
         } else {
             this.landingHeading = null;
-            this.fly(body, now, move);
+            this.fly(body, time, move);
         }
         this.jumped = move.jump;
         return move;
@@ -346,7 +381,7 @@ public final class SwarmBot {
         if (!body.gliding()) {
             // one that is worn out keeps its last point of durability, and doesn't glide
             if (body.elytra() <= 1 || body.fireworks() == 0) {
-                this.cannot(this.order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", now);
+                this.cannot(this.order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
                 this.order = null;
                 move.done = true;
                 return;
@@ -541,7 +576,7 @@ public final class SwarmBot {
             if (this.sights.computeIfAbsent(other.name, x -> new SwarmSight(this.sightDelay)).see(other.at, now)) {
                 final SwarmFix fix = this.sights.get(other.name).fix();
                 final JsonObject saw = this.line("saw");
-                saw.addProperty("t", fix.time);
+                saw.addProperty("t", fix.time - this.setBack);
                 saw.addProperty("other", other.name);
                 saw.add("p", vec(fix.at));
                 saw.addProperty("gliding", other.gliding);

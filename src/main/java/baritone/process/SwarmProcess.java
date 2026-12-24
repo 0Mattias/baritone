@@ -43,6 +43,10 @@ import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -81,7 +85,8 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     @Override
     public boolean isActive() {
-        return this.bot != null && this.bot.busy();
+        final SwarmBot bot = this.bot; // also asked on the network's thread, and #stop takes the bot away on the game's
+        return bot != null && bot.busy();
     }
 
     @Override
@@ -148,6 +153,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
         }
+        this.bot.sightDelay(Baritone.settings().swarmSightDelay.value);
         for (String line = this.link.poll(); line != null; line = this.link.poll()) {
             if (!this.bot.hear(line, now)) {
                 logDebug("can't read what the planner said: " + line);
@@ -380,6 +386,25 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             }
         }
         return Double.NaN;
+    }
+
+    @Override
+    public boolean hurts(final Vec3 feet) {
+        return hurts(ctx.world(), feet);
+    }
+
+    /**
+     * Nobody moves the player any more once it has landed, so even what hurts slowly kills
+     */
+    static boolean hurts(final Level world, final Vec3 feet) {
+        final BlockPos pos = BlockPos.containing(feet);
+        return hurts(world.getBlockState(pos)) || hurts(world.getBlockState(pos.below()));
+    }
+
+    private static boolean hurts(final BlockState state) {
+        final Block block = state.getBlock();
+        return block == Blocks.MAGMA_BLOCK || block == Blocks.POWDER_SNOW || block == Blocks.CACTUS || block == Blocks.SWEET_BERRY_BUSH
+                || block == Blocks.WITHER_ROSE || block instanceof BaseFireBlock || block instanceof CampfireBlock;
     }
 
     @Override

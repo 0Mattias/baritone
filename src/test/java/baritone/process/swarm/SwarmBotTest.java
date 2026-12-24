@@ -373,6 +373,132 @@ public class SwarmBotTest {
         }
     }
 
+    /**
+     * The client counts 20 ticks a second, and a server that can't keep up sets that back every 20 ticks of its own. The bot
+     * used to drop its order and land each time that was by more than a second
+     */
+    @Test
+    public void aServerThatFallsBehindStopsNobody() {
+        for (final int back : new int[]{1, 2, 3, 10, 25, 60, 199}) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, 150, 0));
+            sky.gliding = true;
+            sky.motion = new Vec3(1.6, 0, 0);
+            bot.connected();
+            bot.hear(order(1, 1100, "{\"do\":\"fly\",\"at\":[0,150,0],\"vel\":[1.6,0,0],\"from\":1000}"), 1000);
+            long seen = 0;
+            for (int i = 0; i < 100; i++) {
+                final long clock = 1000 + i - (i < 50 ? 0 : back);
+                sky.others = Collections.singletonList(new SwarmBot.Other("r", new Vec3(1.6 * i, 200, 0), true, false));
+                sky.move(bot.tick(sky, clock));
+                assertEquals(back + " back, tick " + i, "getting into place", bot.doing());
+                for (final String line : bot.lines()) {
+                    final JsonObject said = JsonParser.parseString(line).getAsJsonObject();
+                    if (said.get("k").getAsString().equals("saw")) {
+                        assertEquals("by the server's clock, a tick old", clock - 1, said.get("t").getAsLong());
+                        seen = i;
+                    }
+                }
+                assertTrue(back + " back, tick " + i + ": sees nobody", i - seen <= 3);
+            }
+            assertTrue(back + " back, at " + sky.pos, sky.pos.distanceTo(new Vec3(1.6 * 100, 150, 0)) < 12);
+        }
+    }
+
+    /**
+     * A bot that glides beside a wall used to take the inside of it for dry ground, and pushed against it until its fireworks
+     * were gone. In a cave there is no way over it
+     */
+    @Test
+    public void looksForDryGroundOutsideTheStone() {
+        for (int x = 0; x <= 60; x += 10) {
+            for (final double motion : new double[]{1.4, -1.4}) {
+                final SwarmBot bot = new SwarmBot("a", 1);
+                final SwarmSky cave = new SwarmSky(FLOOR, ROOF, new Vec3(x, 80, 0));
+                // lava up to the wall, and a shore on the other side
+                cave.wall = 80;
+                cave.lava = (bx, bz) -> bx > -40 ? 40 : Integer.MIN_VALUE;
+                cave.gliding = true;
+                cave.motion = new Vec3(motion, 0, 0);
+                bot.connected();
+                bot.hear(order(1, 5000, fly(x, 80, 0, 0)), 0);
+                bot.hear(order(2, 5000, "{\"do\":\"land\"}"), 0);
+                for (int t = 0; t < 1200 && bot.busy(); t++) {
+                    cave.move(bot.tick(cave, t));
+                }
+                assertFalse("from " + x + ", " + motion + " at " + cave.pos, bot.busy());
+                assertTrue("from " + x + ", " + motion + " at " + cave.pos, cave.landed && cave.pos.x < -40);
+                assertFalse(cave.burnt);
+                assertEquals(20, cave.health, 0);
+            }
+        }
+    }
+
+    /**
+     * There can be a wall on the way to a dry spot as well
+     */
+    @Test
+    public void looksForAnotherSpotWhenItCannotGetToOne() {
+        final SwarmBot bot = new SwarmBot("a", 1);
+        final SwarmSky cave = new SwarmSky(FLOOR, ROOF, new Vec3(0, 80, 0));
+        // straight ahead dry land, behind a wall of stone up to the roof, and to the other side a shore further off
+        cave.ground = (bx, bz) -> bx >= 40 && bx < 44 ? 200 : Integer.MIN_VALUE;
+        cave.lava = (bx, bz) -> bx > -60 && bx < 40 ? 40 : Integer.MIN_VALUE;
+        cave.gliding = true;
+        cave.motion = new Vec3(1.4, 0, 0);
+        bot.connected();
+        bot.hear(order(1, 5000, fly(0, 80, 0, 0)), 0);
+        bot.hear(order(2, 5000, "{\"do\":\"land\"}"), 0);
+        for (int t = 0; t < 3000 && bot.busy(); t++) {
+            cave.move(bot.tick(cave, t));
+        }
+        assertFalse("at " + cave.pos, bot.busy());
+        assertTrue("at " + cave.pos, cave.landed && cave.pos.x < -60);
+        assertFalse(cave.burnt);
+    }
+
+    /**
+     * Magma and powder snow are dry, but nobody moves a player away once it has landed
+     */
+    @Test
+    public void landsWhereItDoesNotHurtUnlessItHurtsEverywhere() {
+        for (final int size : new int[]{60, 1_000_000}) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, 80, 0));
+            sky.hot = (x, z) -> Math.hypot(x, z) < size;
+            sky.gliding = true;
+            sky.motion = new Vec3(1.5, 0, 0);
+            bot.connected();
+            bot.hear(order(1, 1000, fly(0, 80, 0, 0)), 0);
+            bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+            for (int t = 0; t < 1000 && bot.busy(); t++) {
+                sky.move(bot.tick(sky, t));
+            }
+            assertTrue("at " + sky.pos, sky.landed && !bot.busy());
+            assertEquals("at " + sky.pos, size > 60, sky.hurts(sky.pos));
+        }
+    }
+
+    /**
+     * The next packet puts the clock right again, and then the bot mustn't be ahead of where it was told to be
+     */
+    @Test
+    public void aPacketThatComesLateChangesNothing() {
+        for (final int late : new int[]{3, 10, 25, 60}) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, 150, 0));
+            sky.gliding = true;
+            sky.motion = new Vec3(1.6, 0, 0);
+            bot.connected();
+            bot.hear(order(1, 1200, "{\"do\":\"fly\",\"at\":[0,150,0],\"vel\":[1.6,0,0],\"from\":1000}"), 1000);
+            for (int i = 0; i < 160; i++) {
+                sky.move(bot.tick(sky, 1000 + i - (i >= 50 && i < 70 ? late : 0)));
+                assertEquals("getting into place", bot.doing());
+            }
+            assertTrue(late + " late, at " + sky.pos, sky.pos.distanceTo(new Vec3(1.6 * 160, 150, 0)) < 12);
+        }
+    }
+
     @Test
     public void landsRightThereInADryValley() {
         final SwarmSky sky = new SwarmSky(FLOOR, 400, Vec3.ZERO);
@@ -418,6 +544,17 @@ public class SwarmBotTest {
             assertEquals(99 + 2 * i, saw.get(i).get("t").getAsLong());
             assertEquals(100 + 2 * i, saw.get(i).getAsJsonArray("p").get(0).getAsDouble(), 0);
         }
+    }
+
+    @Test
+    public void aNewSightDelayCountsFromTheNextSighting() {
+        this.bot.connected();
+        for (long t = 100; t < 104; t++) {
+            this.bot.sightDelay(t < 102 ? 1 : 0);
+            this.sky.others = Collections.singletonList(new SwarmBot.Other("r", new Vec3(t, 80, 0), true, false));
+            this.bot.tick(this.sky, t);
+        }
+        assertEquals(Arrays.asList(99L, 100L, 102L, 103L), this.lines("saw").stream().map(l -> l.get("t").getAsLong()).collect(Collectors.toList()));
     }
 
     @Test
