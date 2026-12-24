@@ -57,20 +57,20 @@ public class Probe {
 
     @Test
     public void probe() throws Exception {
-        Set<String> api = new HashSet<>(Arrays.asList(API));
+        Set<String> shown = new HashSet<>(Arrays.asList(API));
         Set<String> code = new HashSet<>(Arrays.asList(CODE));
         Map<String, byte[]> found = classes();
         System.out.println("@@ found " + found.size());
         for (Map.Entry<String, byte[]> c : found.entrySet()) {
             String name = shortName(c.getKey());
             ClassReader reader = new ClassReader(c.getValue());
-            if (api.contains(name)) {
+            if (shown.contains(name)) {
                 System.out.println("@A " + c.getKey() + " < " + reader.getSuperName());
             }
             reader.accept(new ClassVisitor(Opcodes.ASM9) {
                 @Override
                 public FieldVisitor visitField(int access, String field, String d, String signature, Object value) {
-                    if (api.contains(name) && (access & Opcodes.ACC_SYNTHETIC) == 0) {
+                    if (shown.contains(name) && (access & Opcodes.ACC_SYNTHETIC) == 0) {
                         System.out.println("@A " + name + "." + field + " : " + shortType(Type.getType(d)) + ((access & Opcodes.ACC_PUBLIC) != 0 ? "" : " -"));
                     }
                     return null;
@@ -78,7 +78,7 @@ public class Probe {
 
                 @Override
                 public MethodVisitor visitMethod(int access, String method, String d, String signature, String[] exceptions) {
-                    if (api.contains(name) && (access & Opcodes.ACC_SYNTHETIC) == 0) {
+                    if (shown.contains(name) && (access & Opcodes.ACC_SYNTHETIC) == 0) {
                         System.out.println("@A " + name + "." + method + desc(d) + ((access & Opcodes.ACC_PUBLIC) != 0 ? "" : " -"));
                     }
                     if (!code.contains(name)) {
