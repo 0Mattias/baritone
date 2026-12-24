@@ -1,0 +1,94 @@
+name: Survive
+
+# One bot living on its own in real worlds, on private servers that only the machine itself can reach. lab/plan.json says which.
+on:
+  push:
+    branches: [claude/survival-lab]
+    paths: [lab/plan.json]
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      runs: ${{ steps.p.outputs.runs }}
+      bots: ${{ steps.p.outputs.bots }}
+    steps:
+    - uses: actions/checkout@v6
+    - id: p
+      run: |
+        python3 - >> "$GITHUB_OUTPUT" <<'P'
+        import json
+        p = json.load(open("lab/plan.json"))
+        print("runs=" + json.dumps(p["runs"])); print("bots=" + json.dumps(sorted({r["bot"] for r in p["runs"]})))
+        P
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        bot: ${{ fromJSON(needs.plan.outputs.bots) }}
+    steps:
+    - uses: actions/checkout@v6
+      with: {path: tools}
+    - id: jar
+      uses: actions/cache@v4
+      with:
+        path: dist
+        key: lab-jar-${{ matrix.bot }}-${{ hashFiles('tools/lab/overlay/**', 'tools/lab/overlay.py') }}
+    - uses: actions/setup-java@v5
+      if: steps.jar.outputs.cache-hit != 'true'
+      with: {java-version: '21', distribution: temurin, cache: gradle, cache-dependency-path: tools/lab/launch.py}
+    - name: Build
+      if: steps.jar.outputs.cache-hit != 'true'
+      run: |
+        git init -q src && cd src && git fetch -q --depth 1 https://github.com/${{ github.repository }} ${{ matrix.bot }} && git checkout -q FETCH_HEAD
+        python3 ../tools/lab/overlay.py .
+        chmod +x gradlew
+        ./gradlew :fabric:build -x test -Pavailable_loaders=fabric -Pmod_version=1.0.0 2>&1 | tail -60
+        mkdir -p ../dist; cp dist/baritone-unoptimized-fabric-*.jar ../dist/bot.jar
+    - uses: actions/upload-artifact@v7
+      with: {name: "bot-${{ matrix.bot }}", path: dist, retention-days: 3}
+
+  play:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.runs) }}
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      LAB_PUSH: claude/survival-out-${{ matrix.run.slot }}
+      LAB_NAME: "run ${{ github.run_id }}, seed ${{ matrix.run.seed }}, bot ${{ matrix.run.bot }}, lab ${{ github.sha }}, ${{ matrix.run.minutes }} minutes at ${{ matrix.run.rate }}"
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin}
+    - uses: actions/download-artifact@v7
+      with: {name: "bot-${{ matrix.run.bot }}", path: dist}
+    - uses: actions/cache@v4
+      with: {path: mc, key: "lab-mc-1.21.4-1"}
+    - name: Get ready
+      run: |
+        sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb zstd libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
+        mkdir -p mc; python3 lab/launch.py setup mc
+        cargo --version; (cd brain && cargo build --release 2>&1 | tail -3)
+        nproc; free -g | head -2; df -h . | tail -1
+    - name: Play
+      run: python3 lab/play.py mc dist/bot.jar brain/target/release/baritone-brain ${{ matrix.run.seed }} ${{ matrix.run.minutes }} out ${{ matrix.run.rate }}
+    - name: What happened
+      if: always()
+      run: |
+        grep -E "MARK|DIED|STILL" out/story.log | tail -100; echo; grep -vE "Rcon|RCON" out/server.log | grep -E "advancement|Bot " | tail -80; tail -3 out/machine.tsv; ls -la out | head -40
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: {name: "tap-${{ matrix.run.slot }}", path: "out/tap.zst", retention-days: 10}
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: {name: "world-${{ matrix.run.slot }}", path: server/world, retention-days: 5}

@@ -1,0 +1,4 @@
+{"runs": [
+  {"slot": 1, "seed": "1", "bot": "dbabeac46689fc91c9f967467fc5bf39495f3140", "minutes": 25, "rate": 20},
+  {"slot": 2, "seed": "2", "bot": "dbabeac46689fc91c9f967467fc5bf39495f3140", "minutes": 25, "rate": 40}
+]}

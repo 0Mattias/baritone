@@ -1,0 +1,17 @@
+[package]
+name = "baritone-brain"
+description = "Decides what one bot does next, from an empty inventory to an elytra. And a made-up world to try it in."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+# Nothing but Rust's standard library, on purpose.
+[dependencies]
+
+[profile.dev]
+opt-level = 1
+[profile.release]
+debug = 1
+
+[workspace]

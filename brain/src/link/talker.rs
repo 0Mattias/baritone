@@ -1,0 +1,1202 @@
+//! Turns the brain's orders into lines for a bot, one small order after the other, and the bot's lines into what the brain sees. All that
+//! it knows comes in by [`Talker::hear`], and all that it wants goes out by [`Talker::lines`].
+
+use super::json::Json;
+use super::names;
+use crate::order::{Can, Find, Gate, Order};
+use crate::sight::{Dim, How, Mob, Seen, Sight, Spot, Thing, Why};
+use crate::things::{At, Bag, Item, Tool, recipe};
+use std::collections::{HashMap, HashSet};
+
+/// Any height will do, for somebody who only knows a place on the map
+const ANY: i64 = 4096;
+/// An order is good for so long, and is sent again well before that
+const GOOD: i64 = 60;
+const AGAIN: i64 = 20;
+/// Chunks this near are loaded for sure, so what isn't there any more is gone
+const SURE: i32 = 6;
+
+type Place = [f64; 3];
+
+#[derive(Clone, Debug)]
+struct Alive {
+    id: u32,
+    what: String,
+    holds: Option<String>,
+    at: Place,
+    hp: f64,
+    angry: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Lies {
+    what: String,
+    at: Place,
+}
+
+/// What a script wants next
+enum Next {
+    Act(Json),
+    /// Exactly where these blocks are, the nearest ones
+    Ask(&'static [&'static str]),
+    Sleep(i64),
+    End(How),
+}
+
+#[derive(Clone, PartialEq, Debug)]
+enum State {
+    Ready,
+    Acting,
+    /// Needs to know how things are now, because something has just changed
+    Looking { since: i64 },
+    Exact { id: i64, since: i64 },
+    Sleeping { until: i64 },
+    Over,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Asked {
+    Me,
+    Near,
+    Chunks,
+    Exact,
+}
+
+pub struct Talker {
+    bot: String,
+    out: Vec<String>,
+    /// The bot's own clock, as far as it is known
+    pub now: i64,
+    n: i64,
+    id: i64,
+    jobs: u64,
+    asked: HashMap<i64, (Asked, i64, Dim)>,
+    act: Option<Json>,
+    sent: i64,
+    pub greeted: bool,
+    // what it has heard
+    dim: Dim,
+    at: Place,
+    hp: f64,
+    me: Json,
+    me_at: i64,
+    near_at: i64,
+    chunks_at: i64,
+    chunks_from: (Dim, i32, i32),
+    alive: Vec<Alive>,
+    lies: Vec<Lies>,
+    frames: Vec<(u32, Place)>,
+    exact: HashMap<String, Vec<Place>>,
+    known: HashMap<(Dim, Spot, i32, i32), (u32, Place)>,
+    fresh: Vec<Seen>,
+    eye: Option<(f64, f64, f64)>,
+    chest: Option<(Place, Json)>,
+    /// What it has put down itself
+    own: Vec<(Dim, Item, Place)>,
+    /// The lowest block of the hole in a portal, by where it was seen or built
+    portals: Vec<(Dim, Place)>,
+    burning_portals: Vec<(Dim, Place)>,
+    end_portal: Option<Place>,
+    dry: Vec<Place>,
+    roof: Option<Place>,
+    obsidian: u32,
+    // the order that it is on
+    pub order: Order,
+    pub how: How,
+    state: State,
+    phase: u32,
+    tries: u32,
+    goal: u32,
+    last: Option<Result<(), String>>,
+    spot: Place,
+    /// Which of the places around it to try next. It goes on from there also when the order is given again
+    around: usize,
+    pub acts: HashMap<String, u32>,
+    pub stuck: HashMap<String, u32>,
+    said: String,
+    /// Lines that can't be right
+    pub faults: Vec<String>,
+}
+
+fn spot(p: Place) -> [f64; 3] {
+    p.map(f64::floor)
+}
+
+fn chunk(v: f64) -> i32 {
+    (v / 16.0).floor() as i32
+}
+
+fn act(kind: &str) -> Json {
+    Json::map().with("do", kind)
+}
+
+fn go(to: Place, near: i64, high: i64) -> Json {
+    act("go").with("to", spot(to)).with("near", near).with("high", high)
+}
+
+/// What to look for in each dimension, in as few questions as will do
+fn wanted(dim: Dim) -> &'static [&'static [(&'static str, Option<Spot>)]] {
+    match dim {
+        Dim::Overworld => &[
+            &[("#logs", Some(Spot::Logs)), ("water", Some(Spot::Water)), ("lava", Some(Spot::Lava)), ("gravel", Some(Spot::Gravel)), ("hay_block", Some(Spot::Hay)), ("#beds", Some(Spot::Beds)), ("obsidian", None), ("nether_portal", None)],
+            &[("#coal_ores", Some(Spot::Coal)), ("#iron_ores", Some(Spot::Iron)), ("gold_ore", Some(Spot::Gold)), ("#diamond_ores", Some(Spot::Diamond)), ("end_portal", None), ("end_portal_frame[eye=false]", Some(Spot::Frames))],
+        ],
+        Dim::Nether => &[&[("spawner", Some(Spot::Blazes)), ("warped_nylium", Some(Spot::Warped)), ("nether_portal", None)]],
+        Dim::End => &[&[("purpur_block", Some(Spot::City)), ("dragon_wall_head", Some(Spot::Ship)), ("end_stone", Some(Spot::Island))]],
+    }
+}
+
+impl Talker {
+    pub fn new(bot: &str) -> Talker {
+        Talker {
+            bot: bot.into(),
+            out: Vec::new(),
+            now: 0,
+            n: 0,
+            id: 0,
+            jobs: 0,
+            asked: HashMap::new(),
+            act: None,
+            sent: 0,
+            greeted: false,
+            dim: Dim::Overworld,
+            at: [0.0; 3],
+            hp: 20.0,
+            me: Json::map(),
+            me_at: -1,
+            near_at: -1,
+            chunks_at: -1000,
+            chunks_from: (Dim::End, 0, 0),
+            alive: vec![],
+            lies: vec![],
+            frames: vec![],
+            exact: HashMap::new(),
+            known: HashMap::new(),
+            fresh: vec![],
+            eye: None,
+            chest: None,
+            own: vec![],
+            portals: vec![],
+            burning_portals: vec![],
+            end_portal: None,
+            dry: vec![],
+            roof: None,
+            obsidian: 0,
+            order: Order::Wait,
+            how: How::Done,
+            state: State::Over,
+            phase: 0,
+            tries: 0,
+            goal: 0,
+            last: None,
+            spot: [0.0; 3],
+            around: 0,
+            acts: HashMap::new(),
+            stuck: HashMap::new(),
+            said: String::new(),
+            faults: vec![],
+        }
+    }
+
+    pub fn lines(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.out)
+    }
+
+    fn say(&mut self, line: Json) {
+        self.out.push(line.to_string());
+    }
+
+    fn ask(&mut self, kind: Asked, what: Json) -> i64 {
+        self.id += 1;
+        self.asked.insert(self.id, (kind, self.now, self.dim));
+        let line = Json::map().with("k", "look").with("bot", &*self.bot).with("id", self.id).with("what", what);
+        self.say(line);
+        self.id
+    }
+
+    // ---- what the bot says
+
+    pub fn hear(&mut self, text: &str) {
+        let Some(line) = Json::read(text) else {
+            self.faults.push(format!("can't read {text}"));
+            return;
+        };
+        if let Some(t) = line.get("t").num() {
+            self.now = self.now.max(t as i64);
+        }
+        match line.get("k").text().unwrap_or("") {
+            "hello" => {
+                self.greeted = true;
+                self.bot = line.get("bot").text().unwrap_or("").into();
+                self.asked.clear();
+                self.sent = i64::MIN / 2;
+                let can: HashSet<&str> = line.get("can").list().iter().filter_map(|c| c.text()).collect();
+                for need in ["halt", "go", "build", "take", "put", "mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"] {
+                    if !can.contains(need) {
+                        self.faults.push(format!("the bot can't {need}"));
+                    }
+                }
+                if let State::Looking { .. } | State::Exact { .. } = self.state {
+                    self.look_again();
+                }
+            }
+            "where" => {
+                let dim = match line.get("dim").text().unwrap_or("") {
+                    "minecraft:the_nether" => Dim::Nether,
+                    "minecraft:the_end" => Dim::End,
+                    _ => Dim::Overworld,
+                };
+                if dim != self.dim {
+                    self.dim = dim;
+                    self.alive.clear();
+                    self.lies.clear();
+                    self.frames.clear();
+                    self.exact.clear();
+                    self.dry.clear();
+                    self.burning_portals.clear();
+                    self.end_portal = None;
+                    self.obsidian = 0;
+                    self.roof = None;
+                    if self.state == State::Acting {
+                        // a step into a portal is over when it's somewhere else
+                        self.last = Some(Ok(()));
+                        self.look_again();
+                    }
+                }
+            }
+            "state" => {
+                if let Some(p) = line.get("p").spot() {
+                    self.at = p;
+                }
+                self.hp = line.get("hp").f();
+            }
+            "work" => {
+                let how = line.get("how");
+                let over = how.get("is").text().is_some_and(|w| w != "going");
+                if self.state == State::Acting && over && line.get("job").text() == Some(&*self.job()) {
+                    let end = if how.get("is").text() == Some("done") { Ok(()) } else { Err(how.get("why").text().unwrap_or("").to_string()) };
+                    if let Err(why) = &end {
+                        let what = self.act.as_ref().map(|a| a.get("do").text().unwrap_or("").to_string()).unwrap_or_default();
+                        *self.stuck.entry(format!("{what} {why}")).or_default() += 1;
+                        self.said = format!("{what} {why}");
+                    }
+                    self.last = Some(end);
+                    self.look_again();
+                }
+            }
+            "chest" => {
+                if let Some(at) = line.get("at").spot() {
+                    self.chest = Some((at, line.get("holds").clone()));
+                }
+            }
+            "eye" => {
+                if let (Some(a), Some(b)) = (line.get("from").spot(), line.get("to").spot()) {
+                    self.eye = Some((a[0], a[2], (b[2] - a[2]).atan2(b[0] - a[0])));
+                }
+            }
+            "seen" => {
+                let id = line.get("id").f() as i64;
+                if let Some((kind, at, dim)) = self.asked.remove(&id) {
+                    let what = line.get("what").clone();
+                    if dim == self.dim {
+                        self.seen(kind, at, id, what);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// What the bot said about the last thing that went wrong
+    pub fn said(&self) -> &str {
+        &self.said
+    }
+
+    pub fn doing(&self) -> String {
+        self.act.as_ref().map(|a| a.to_string()).unwrap_or_default()
+    }
+
+    fn job(&self) -> String {
+        format!("b{}", self.jobs)
+    }
+
+    fn look_again(&mut self) {
+        self.state = State::Looking { since: self.now };
+        self.act = None;
+        self.ask_me();
+        self.ask_near();
+    }
+
+    fn ask_me(&mut self) {
+        self.ask(Asked::Me, Json::map().with("at", "me"));
+    }
+
+    fn ask_near(&mut self) {
+        self.ask(Asked::Near, Json::map().with("at", "near").with("far", 64));
+    }
+
+    fn seen(&mut self, kind: Asked, asked: i64, id: i64, what: Json) {
+        match kind {
+            Asked::Me if what.get("of").text() == Some("me") => {
+                self.me_at = self.me_at.max(asked);
+                self.hp = what.get("hp").f();
+                self.me = what;
+                if !self.me.get("lava").is() && self.dry.last().is_none_or(|d| (d[0] - self.at[0]).hypot(d[2] - self.at[2]) > 3.0) {
+                    self.dry.push(self.at);
+                    if self.dry.len() > 8 {
+                        self.dry.remove(0);
+                    }
+                }
+            }
+            Asked::Near if what.get("of").text() == Some("near") => {
+                self.near_at = self.near_at.max(asked);
+                self.alive = what
+                    .get("alive")
+                    .list()
+                    .iter()
+                    .filter_map(|a| {
+                        Some(Alive {
+                            id: a.get("id").num()? as u32,
+                            what: a.get("what").text()?.into(),
+                            holds: a.get("holds").text().map(Into::into),
+                            at: a.get("p").spot()?,
+                            hp: a.get("hp").num()?,
+                            angry: a.get("angry").is(),
+                        })
+                    })
+                    .collect();
+                self.lies = what.get("lies").list().iter().filter_map(|a| Some(Lies { what: a.get("what").text()?.into(), at: a.get("p").spot()? })).collect();
+                self.frames = what.get("frames").list().iter().filter(|f| f.get("what").text() == Some("elytra")).filter_map(|f| Some((f.get("id").num()? as u32, f.get("p").spot()?))).collect();
+                self.count_animals();
+            }
+            Asked::Chunks => {
+                for (name, places) in what.get("blocks").entries() {
+                    self.chunks(name, places);
+                }
+            }
+            Asked::Exact => {
+                for (name, places) in what.get("blocks").entries() {
+                    self.exact.insert(name.clone(), places.list().iter().filter_map(Json::spot).collect());
+                }
+                if matches!(self.state, State::Exact { id: i, .. } if i == id) {
+                    self.state = State::Ready;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn count_animals(&mut self) {
+        if self.dim != Dim::Overworld {
+            return;
+        }
+        let mut there: HashMap<(Spot, i32, i32), (u32, Place)> = HashMap::new();
+        for a in &self.alive {
+            let sheep = a.what == "sheep";
+            if !sheep && !matches!(&*a.what, "cow" | "pig" | "mooshroom") {
+                continue;
+            }
+            for spot in [Spot::Animals, Spot::Sheep] {
+                if spot == Spot::Animals || sheep {
+                    there.entry((spot, chunk(a.at[0]), chunk(a.at[2]))).or_insert((0, a.at)).0 += 1;
+                }
+            }
+        }
+        // the whole chunk is within what it was asked for
+        for spot in [Spot::Animals, Spot::Sheep] {
+            self.compare(spot, &there, 2);
+        }
+    }
+
+    fn chunks(&mut self, name: &str, places: &Json) {
+        let all: Vec<(Place, u32)> = places.list().iter().filter_map(|p| Some((p.spot()?, p.list().get(3)?.f() as u32))).collect();
+        match name {
+            "obsidian" => {
+                let ours: Vec<_> = self.portals.iter().map(|p| (chunk(p.1[0]), chunk(p.1[2]))).collect();
+                self.obsidian = all.iter().filter(|p| !ours.contains(&(chunk(p.0[0]), chunk(p.0[2])))).map(|p| p.1).sum();
+            }
+            "nether_portal" => {
+                self.burning_portals.clear();
+                for (at, _) in all {
+                    self.burning_portals.push((self.dim, at));
+                    if !self.portals.iter().any(|p| p.0 == self.dim && (p.1[0] - at[0]).hypot(p.1[2] - at[2]) < 6.0) {
+                        self.portals.push((self.dim, at));
+                    }
+                }
+            }
+            "end_portal" => {
+                self.end_portal = all.first().map(|p| p.0);
+                if let Some(p) = self.end_portal {
+                    let at = (chunk(p[0]), chunk(p[2]));
+                    // none missing, which is one more than gone
+                    self.tell(Spot::Frames, at, 1, p);
+                }
+            }
+            _ => {
+                let Some(spot) = wanted(self.dim).iter().flat_map(|w| w.iter()).find(|w| w.0 == name).and_then(|w| w.1) else { return };
+                let mut there = HashMap::new();
+                for (at, n) in all {
+                    there.insert((spot, chunk(at[0]), chunk(at[2])), (n + (spot == Spot::Frames) as u32, at));
+                }
+                self.compare(spot, &there, if spot == Spot::Frames { -1 } else { SURE });
+            }
+        }
+    }
+
+    fn tell(&mut self, spot: Spot, at: (i32, i32), n: u32, place: Place) {
+        let before = self.known.insert((self.dim, spot, at.0, at.1), (n, place)).map_or(0, |k| k.0);
+        if before != n {
+            self.fresh.push(Seen { spot, x: at.0 as f64 * 16.0 + 8.0, z: at.1 as f64 * 16.0 + 8.0, n });
+        }
+    }
+
+    /// `sure` is how many chunks away nothing means that there is nothing
+    fn compare(&mut self, spot: Spot, there: &HashMap<(Spot, i32, i32), (u32, Place)>, sure: i32) {
+        let me = (chunk(self.at[0]), chunk(self.at[2]));
+        let gone: Vec<_> = self
+            .known
+            .iter()
+            .filter(|(k, v)| k.0 == self.dim && k.1 == spot && v.0 > 0 && (k.2 - me.0).abs().max((k.3 - me.1).abs()) <= sure && !there.contains_key(&(spot, k.2, k.3)))
+            .map(|(k, v)| ((k.2, k.3), v.1))
+            .collect();
+        for (at, place) in gone {
+            self.tell(spot, at, 0, place);
+        }
+        let mut all: Vec<_> = there.iter().filter(|t| t.0.0 == spot).map(|(k, v)| ((k.1, k.2), *v)).collect();
+        all.sort_by_key(|a| a.0);
+        for (at, (n, place)) in all {
+            self.tell(spot, at, n, place);
+        }
+    }
+
+    // ---- what the brain sees
+
+    fn deep(&self) -> f64 {
+        self.me.get("deep").f()
+    }
+
+    fn holds(&self, item: Item) -> Vec<(String, u32)> {
+        self.me.get("bag").entries().iter().filter(|e| e.0 != "wheat" && names::item(&e.0) == item).map(|e| (e.0.clone(), e.1.f() as u32)).collect()
+    }
+
+    fn count(&self, item: Item) -> u32 {
+        self.holds(item).iter().map(|h| h.1).sum()
+    }
+
+    fn far(&self, p: Place) -> f64 {
+        (p[0] - self.at[0]).hypot(p[2] - self.at[2])
+    }
+
+    fn mine(&self, item: Item, within: f64) -> Option<Place> {
+        let far = |p: &Place| self.far(*p) + 1.5 * (p[1] - self.at[1]).abs();
+        self.own.iter().filter(|o| o.0 == self.dim && o.1 == item).map(|o| o.2).min_by(|a, b| far(a).total_cmp(&far(b))).filter(|p| self.far(*p) < within)
+    }
+
+    pub fn dead(&self) -> bool {
+        self.hp <= 0.0
+    }
+
+    pub fn sight(&mut self) -> Sight {
+        let tool = |j: &Json| Some(Tool { item: names::item(j.get("what").text()?), left: j.get("left").f() as u32 });
+        let mut bag = Bag::default();
+        for (name, n) in self.me.get("bag").entries() {
+            let item = names::item(name);
+            if item.lasts().is_none() && name != "wheat" {
+                bag.add(item, n.f() as u32);
+            }
+        }
+        bag.tools = self.me.get("tools").list().iter().filter_map(tool).filter(|t| t.item != Item::Junk).collect();
+        let worn = self.me.get("worn");
+        let top = self.at[1].floor() + self.deep();
+        let (dim, at) = (self.dim, self.at);
+        let near = |p: &Place, r: f64| (p[0] - at[0]).hypot(p[2] - at[2]) < r;
+        let burning: Vec<Place> = self.burning_portals.iter().filter(|p| p.0 == dim).map(|p| p.1).collect();
+        Sight {
+            t: self.now as f64 / 20.0,
+            day: self.me.get("day").f() / 20.0,
+            dim,
+            x: at[0],
+            z: at[2],
+            deep: self.deep(),
+            hp: self.hp.max(0.0),
+            food: self.me.get("food").num().unwrap_or(20.0),
+            dead: self.dead(),
+            burning: self.me.get("burns").is(),
+            in_lava: self.me.get("lava").is(),
+            shut_in: self.me.get("open").num() == Some(0.0),
+            in_air: self.me.has("ground") && !self.me.get("ground").is(),
+            wet: self.me.get("wet").is(),
+            worn: ["head", "chest", "legs", "feet"].map(|s| tool(worn.get(s))),
+            shield: tool(worn.get("offhand")).filter(|t| t.item == Item::Shield),
+            how: self.how,
+            fresh: std::mem::take(&mut self.fresh),
+            mobs: self
+                .alive
+                .iter()
+                .filter_map(|a| Some(Mob { id: a.id, kind: names::kind(&a.what, a.holds.as_deref())?, x: a.at[0], z: a.at[2], hp: a.hp, angry: a.angry }))
+                .collect(),
+            things: self.own.iter().filter(|o| o.0 == dim && near(&o.2, 128.0)).map(|o| Thing { item: o.1, x: o.2[0] + 0.5, z: o.2[2] + 0.5, deep: (top - o.2[1]).max(0.0) }).collect(),
+            portal: burning.iter().find(|p| near(p, 128.0)).map(|p| (p[0], p[2])),
+            cold_portal: self.cold().is_some(),
+            eye: self.eye,
+            poured: if dim == Dim::Overworld { self.obsidian } else { 0 },
+            gateway: false,
+            chest: self.chest.as_ref().filter(|c| near(&c.0, 6.0) && self.own.iter().any(|o| o.0 == dim && o.1 == Item::Chest && o.2 == c.0)).map(|c| {
+                let mut b = Bag::of_size(27);
+                for (name, n) in c.1.entries() {
+                    b.add(names::item(name), n.f() as u32);
+                }
+                b
+            }),
+            can: Can::ALL,
+            bag,
+        }
+    }
+
+    fn cold(&self) -> Option<Place> {
+        let burns = |p: &Place| self.burning_portals.iter().any(|b| b.0 == self.dim && (b.1[0] - p[0]).hypot(b.1[2] - p[2]) < 6.0);
+        self.portals.iter().filter(|p| p.0 == self.dim && self.far(p.1) < 100.0 && !burns(&p.1)).map(|p| p.1).next()
+    }
+
+    // ---- what the brain wants
+
+    /// The brain's order. The same one again means go on, unless it's over
+    pub fn set(&mut self, order: &Order) {
+        if *order == self.order && self.how == How::Going {
+            return;
+        }
+        self.order = order.clone();
+        self.how = How::Going;
+        self.state = State::Ready;
+        self.phase = 0;
+        self.tries = 0;
+        self.goal = 0;
+        self.spot = [f64::NAN; 3];
+        self.last = None;
+    }
+
+    /// Once a tick, after what there was to hear
+    pub fn tick(&mut self, now: i64) {
+        self.now = self.now.max(now);
+        if !self.greeted {
+            return;
+        }
+        if self.now % 10 == 0 {
+            self.ask_me();
+        }
+        if self.now % 5 == 2 {
+            self.ask_near();
+        }
+        let here = (self.dim, chunk(self.at[0]), chunk(self.at[2]));
+        if self.now - self.chunks_at >= 60 || here != self.chunks_from && self.now - self.chunks_at >= 20 {
+            self.chunks_at = self.now;
+            self.chunks_from = here;
+            for names in wanted(self.dim) {
+                let names: Vec<Json> = names.iter().map(|n| n.0.into()).collect();
+                self.ask(Asked::Chunks, Json::map().with("at", "near").with("far", 1).with("blocks", names).with("chunks", true).with("most", 256));
+            }
+        }
+        for _ in 0..8 {
+            match self.state {
+                State::Looking { since } if self.me_at >= since && self.near_at >= since => self.state = State::Ready,
+                State::Looking { since } if self.now - since > 60 => self.look_again(),
+                State::Exact { since, .. } if self.now - since > 60 => self.look_again(),
+                State::Sleeping { until } if self.now >= until => self.look_again(),
+                State::Ready => match self.script() {
+                    Next::Act(a) => {
+                        let what = a.get("do").text().unwrap_or("").to_string();
+                        *self.acts.entry(what).or_default() += 1;
+                        self.act = Some(a);
+                        self.jobs += 1;
+                        self.sent = i64::MIN / 2;
+                        self.state = State::Acting;
+                    }
+                    Next::Ask(names) => {
+                        let names: Vec<Json> = names.iter().map(|n| (*n).into()).collect();
+                        let id = self.ask(Asked::Exact, Json::map().with("at", "near").with("far", 1).with("blocks", names).with("most", 16));
+                        self.state = State::Exact { id, since: self.now };
+                    }
+                    Next::Sleep(t) => self.state = State::Sleeping { until: self.now + t },
+                    Next::End(how) => {
+                        self.how = how;
+                        self.state = State::Over;
+                    }
+                },
+                _ => break,
+            }
+        }
+        if self.now - self.sent >= AGAIN
+            && let Some(a) = self.act.clone()
+        {
+            self.sent = self.now;
+            self.n += 1;
+            let line = Json::map().with("k", "order").with("bot", &*self.bot).with("n", self.n).with("t", self.now).with("until", self.now + GOOD).with("job", self.job()).with("act", a);
+            self.say(line);
+        }
+    }
+
+    /// The next small step of the order. `last` is how the one before went
+    fn script(&mut self) -> Next {
+        use Next::*;
+        let last = self.last.take();
+        let phase = self.phase;
+        let failed = |why: &str| match why {
+            "out" => Why::Lacks,
+            "full" => Why::Full,
+            "noway" => Why::NoWay,
+            _ => Why::Refused,
+        };
+        let stuck = |w: Why| End(How::Stuck(w));
+        let me = self.at;
+        let feet = spot(me);
+        let top = feet[1] + self.deep();
+        let sword = [Item::DiamondSword, Item::IronSword, Item::StoneSword].into_iter().find(|&i| self.count(i) > 0).map(names::name);
+        self.phase += 1;
+        // most are one step, and then that's how it went
+        let once = |a: Json| if phase == 0 { Act(a) } else {
+            match &last {
+                Some(Err(why)) => End(How::Stuck(failed(why))),
+                _ => End(How::Done),
+            }
+        };
+        match self.order.clone() {
+            Order::Wait => if phase == 0 && self.act.is_some() { Act(act("halt")) } else { End(How::Done) },
+            Order::Respawn => once(act("respawn")),
+            Order::Go { x, z } | Order::Bridge { x, z } => {
+                if phase == 0 && self.deep() > 4.0 {
+                    self.phase = 0;
+                    self.tries += 1;
+                    if self.tries > 3 {
+                        return stuck(Why::NoWay);
+                    }
+                    return Act(go([me[0], top, me[2]], 3, 2));
+                }
+                if phase == 0 {
+                    return Act(go([x, 64.0, z], 2, ANY));
+                }
+                match last {
+                    Some(Err(_)) if self.dim == Dim::End && self.count(Item::EndStone) + self.count(Item::Cobble) + self.count(Item::Netherrack) == 0 => stuck(Why::Lacks),
+                    Some(Err(why)) => stuck(failed(&why)),
+                    _ => End(How::Done),
+                }
+            }
+            Order::Flee { x, z } => once(go([x, 64.0, z], 3, ANY)),
+            Order::Down { deep } => once(go([me[0], top - deep, me[2]], 1, 1)),
+            Order::Surface => once(go([me[0], top, me[2]], 3, 2)),
+            Order::GetOut => {
+                if self.me.get("lava").is() {
+                    self.phase = 0;
+                    let to = self.dry.iter().rev().find(|d| self.far(**d) > 2.0).copied().unwrap_or([me[0] + 8.0, me[1], me[2]]);
+                    return Act(go(to, 1, 6));
+                }
+                match phase {
+                    0 if self.me.get("burns").is() && self.count(Item::WaterBucket) > 0 => {
+                        self.spot = feet;
+                        Act(act("use").with("what", "water_bucket").with("on", [feet[0], feet[1] - 1.0, feet[2]]).with("side", "up"))
+                    }
+                    1 if last == Some(Ok(())) => Act(act("use").with("what", "bucket").with("on", self.spot)),
+                    _ => End(How::Done),
+                }
+            }
+            Order::Hide => {
+                let block = [Item::Cobble, Item::Netherrack, Item::EndStone, Item::Junk].into_iter().find(|&i| self.holds(i).iter().any(|h| i != Item::Junk || h.0 == "dirt") && self.count(i) >= 2);
+                match phase {
+                    0 if self.me.get("open").num() == Some(0.0) => End(How::Done),
+                    0 if self.deep() < 2.5 => Act(go([me[0], top - 3.0, me[2]], 1, 0)),
+                    0 | 1 => {
+                        self.phase = 2;
+                        if matches!(last, Some(Err(_))) {
+                            return stuck(Why::Refused);
+                        }
+                        match block {
+                            Some(b) => Act(act("shut").with("what", names::name(b))),
+                            None => stuck(Why::Lacks),
+                        }
+                    }
+                    _ => match last {
+                        Some(Err(why)) => stuck(if why == "out" { Why::Lacks } else { Why::Refused }),
+                        _ => End(How::Done),
+                    },
+                }
+            }
+            Order::Fetch { x, z } => {
+                let there = |l: &&Lies| (l.at[0] - x).hypot(l.at[2] - z) < 10.0;
+                let lies = self.lies.iter().filter(there).min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at))).map(|l| l.at);
+                if matches!(last, Some(Err(_))) {
+                    return stuck(Why::NoWay);
+                }
+                match lies {
+                    None if (x - me[0]).hypot(z - me[2]) > 6.0 && self.goal != 1 => {
+                        self.tries += 1;
+                        if self.tries > 3 { stuck(Why::NoWay) } else { Act(go([x, 64.0, z], 3, ANY)) }
+                    }
+                    None if self.goal == 1 => {
+                        self.goal = 0;
+                        End(How::Done)
+                    }
+                    None => stuck(Why::NoneSeen),
+                    Some(_) if self.tries > 12 => {
+                        self.goal = 0;
+                        stuck(Why::Full)
+                    }
+                    Some(at) => {
+                        self.goal = 1;
+                        self.tries += 1;
+                        if self.far(at) < 1.5 { Sleep(20) } else { Act(go(at, 1, 1)) }
+                    }
+                }
+            }
+            Order::Mine { what, n } => {
+                let (blocks, of) = names::blocks(what);
+                if phase == 0 {
+                    let mut a = act("mine").with("blocks", blocks.iter().map(|b| Json::from(*b)).collect::<Vec<_>>()).with("n", n);
+                    if let Some(of) = of {
+                        a = a.with("of", of);
+                    }
+                    if what == Find::Bed {
+                        // those of others, not the one it has put down
+                        let own: Vec<Json> = self.own.iter().filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(64).map(|o| {
+                            let b = o.2;
+                            Json::from(vec![Json::from([b[0] - 1.0, b[1], b[2] - 1.0]), Json::from([b[0] + 1.0, b[1], b[2] + 1.0])])
+                        }).collect();
+                        if !own.is_empty() {
+                            a = a.with("off", own);
+                        }
+                    }
+                    return Act(a);
+                }
+                match last {
+                    Some(Err(why)) if why == "noway" => stuck(if what != Find::Stone { Why::NoneSeen } else { Why::NoWay }),
+                    Some(Err(why)) => stuck(failed(&why)),
+                    _ => End(How::Done),
+                }
+            }
+            Order::PickUp(item) => {
+                let Some(at) = self.mine(item, 48.0) else { return stuck(Why::NoneSeen) };
+                if phase == 0 {
+                    let name = if item == Item::Bed { "#beds" } else { names::name(item) };
+                    return Act(act("mine").with("blocks", [name]).with("n", self.count(item) + 1));
+                }
+                match last {
+                    Some(Err(why)) if why == "full" => stuck(Why::Full),
+                    Some(Err(_)) => {
+                        self.own.retain(|o| o.2 != at);
+                        stuck(Why::NoneSeen)
+                    }
+                    _ => {
+                        self.own.retain(|o| o.2 != at);
+                        End(How::Done)
+                    }
+                }
+            }
+            Order::Place(item) => {
+                const AROUND: [(f64, f64); 8] = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (2.0, 0.0), (-2.0, 0.0), (0.0, 2.0), (0.0, -2.0)];
+                if let Some(end) = last.filter(|_| self.deep() <= 4.0 || phase % 2 == 0) {
+                    match end {
+                        Ok(()) => {
+                            self.own.push((self.dim, item, [self.spot[0], self.spot[1] + 1.0, self.spot[2]]));
+                            return End(How::Done);
+                        }
+                        Err(why) if why == "out" => return stuck(Why::Lacks),
+                        Err(why) => {
+                            self.around += 1;
+                            // it can't even get there, so that is water, or nothing at all
+                            self.tries += 1 + 3 * (why == "noway") as u32;
+                            if self.tries > 7 {
+                                return stuck(Why::Refused);
+                            }
+                        }
+                    }
+                }
+                // in a tunnel there is no room for anything, so it makes some first: a plan with nothing but air in it
+                let under = self.deep() > 4.0;
+                let (dx, dz) = AROUND[self.around % 8];
+                self.spot = [feet[0] + dx, feet[1] - 1.0, feet[2] + dz];
+                if under && phase % 2 == 0 {
+                    let c = [self.spot[0], self.spot[1] + 1.0, self.spot[2]];
+                    return Act(act("build").with("file", "air.schem").with("corner", c).with("area", [c, c]));
+                }
+                let Some(name) = self.holds(item).first().map(|h| h.0.clone()) else { return stuck(Why::Lacks) };
+                Act(act("use").with("what", name).with("on", self.spot).with("side", "up"))
+            }
+            Order::Craft { item, n } => self.craft(item, n, phase, last),
+            Order::Smelt { item, n } => {
+                let Some(r) = recipe(item) else { return stuck(Why::Refused) };
+                let Some(at) = self.mine(Item::Furnace, 48.0) else { return stuck(Why::NoneSeen) };
+                if phase == 0 {
+                    self.goal = self.count(item) + n;
+                }
+                if last == Some(Ok(())) || self.count(item) >= self.goal {
+                    return End(How::Done);
+                }
+                if let Some(Err(why)) = &last
+                    && why != "out"
+                {
+                    return stuck(failed(why));
+                }
+                let from = self.holds(r.from[0].0);
+                let fuel: Vec<String> = [Item::Coal, Item::Planks, Item::Log].into_iter().flat_map(|i| self.holds(i)).map(|h| h.0).collect();
+                let (Some(from), Some(fuel)) = (from.first(), fuel.get(self.tries as usize)) else {
+                    return if phase > 1 && from.is_empty() { End(How::Done) } else { stuck(Why::Lacks) };
+                };
+                let a = act("smelt").with("make", names::name(item)).with("n", self.goal).with("from", &*from.0).with("fuel", &**fuel).with("at", at);
+                if last.is_some() {
+                    self.tries += (self.tries < 6) as u32;
+                }
+                Act(a)
+            }
+            Order::Eat(item) => {
+                let Some(name) = self.holds(item).first().map(|h| h.0.clone()) else { return stuck(Why::Lacks) };
+                once(act("eat").with("what", name))
+            }
+            Order::Wear(item) => once(act("wear").with("what", names::name(item))),
+            Order::Drop { item, n } => {
+                let mut left = n;
+                let mut goods = Json::map();
+                for (name, k) in self.holds(item) {
+                    let k = k.min(left);
+                    if k > 0 {
+                        goods = goods.with(&name, k);
+                        left -= k;
+                    }
+                }
+                once(act("drop").with("goods", goods))
+            }
+            Order::Fight { id } => {
+                if phase == 0 {
+                    let mut a = act("hit").with("id", id);
+                    if let Some(s) = sword {
+                        a = a.with("with", s);
+                    }
+                    return Act(a);
+                }
+                match last {
+                    Some(Err(why)) if why == "noway" => stuck(Why::NoWay),
+                    _ => End(How::Done),
+                }
+            }
+            Order::Ambush => {
+                if self.roof.is_none_or(|r| (r[0] - me[0]).hypot(r[2] - me[2]) > 1.5) {
+                    if phase > 0 {
+                        return match last {
+                            Some(Ok(())) => {
+                                self.roof = Some([self.spot[0] + 0.5, me[1], self.spot[2] + 0.5]);
+                                Sleep(1)
+                            }
+                            Some(Err(why)) if why == "out" => stuck(Why::Lacks),
+                            _ => stuck(Why::Refused),
+                        };
+                    }
+                    self.spot = feet;
+                    let (a, b) = ([feet[0] - 1.0, feet[1], feet[2] - 1.0], [feet[0] + 1.0, feet[1] + 2.0, feet[2] + 1.0]);
+                    return Act(act("build").with("file", if self.count(Item::Cobble) < 9 && self.count(Item::Netherrack) >= 9 { "roof-nether.schem" } else { "roof.schem" }).with("corner", a).with("area", [a, b]));
+                }
+                let next = self.alive.iter().filter(|a| a.what == "enderman").min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at)));
+                match next {
+                    Some(a) => {
+                        let mut a = act("hit").with("id", a.id).with("stay", true);
+                        if let Some(s) = sword {
+                            a = a.with("with", s);
+                        }
+                        Act(a)
+                    }
+                    None => Sleep(10),
+                }
+            }
+            Order::Hunt { wool } => {
+                let good = |a: &&Alive| a.what == "sheep" || !wool && matches!(&*a.what, "cow" | "pig" | "mooshroom");
+                match phase {
+                    0 => {
+                        let Some(a) = self.alive.iter().filter(good).min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at))) else { return stuck(Why::NoneSeen) };
+                        let mut a = act("hit").with("id", a.id);
+                        if let Some(s) = sword {
+                            a = a.with("with", s);
+                        }
+                        Act(a)
+                    }
+                    1 if matches!(last, Some(Err(_))) => stuck(Why::NoWay),
+                    1 => Sleep(12),
+                    _ => {
+                        let loot = self.lies.iter().filter(|l| self.far(l.at) < 8.0 && matches!(names::item(&l.what), Item::RawMeat | Item::Wool | Item::Feather)).min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at)));
+                        match loot {
+                            Some(l) if phase < 8 => if self.far(l.at) < 1.5 { Sleep(10) } else { Act(go(l.at, 1, 1)) },
+                            Some(_) if self.me.get("bag").entries().len() >= 30 => stuck(Why::Full),
+                            _ => End(How::Done),
+                        }
+                    }
+                }
+            }
+            Order::Sleep | Order::SetSpawn => {
+                let Some(at) = self.mine(Item::Bed, 48.0) else { return stuck(Why::NoneSeen) };
+                if phase > 0
+                    && let Some(Err(why)) = &last
+                    && why == "noway"
+                {
+                    self.own.retain(|o| o.2 != at);
+                    return stuck(Why::NoneSeen);
+                }
+                once(act("sleep").with("at", at))
+            }
+            Order::Put { goods } | Order::Take { goods } => {
+                let put = matches!(self.order, Order::Put { .. });
+                let Some(at) = self.mine(Item::Chest, 100.0) else { return stuck(Why::NoneSeen) };
+                if phase == 0 {
+                    if put {
+                        // the bot is told what to keep
+                        let mut keep = Json::map();
+                        for (name, n) in self.me.get("bag").entries() {
+                            let away = goods.iter().find(|g| g.0 == names::item(name)).map_or(0, |g| g.1);
+                            let n = (n.f() as u32).saturating_sub(away);
+                            if n > 0 {
+                                keep = keep.with(name, n);
+                            }
+                        }
+                        return Act(act("put").with("chest", at).with("keep", keep));
+                    }
+                    let mut out = Json::map();
+                    let holds: Vec<(String, u32)> = self.chest.iter().flat_map(|c| c.1.entries()).map(|e| (e.0.clone(), e.1.f() as u32)).collect();
+                    for (item, n) in goods {
+                        let mut left = n;
+                        for (name, k) in holds.iter().filter(|h| names::item(&h.0) == item) {
+                            let k = (*k).min(left);
+                            if k > 0 {
+                                out = out.with(name, k);
+                                left -= k;
+                            }
+                        }
+                    }
+                    return Act(act("take").with("chest", at).with("goods", out));
+                }
+                match last {
+                    Some(Err(why)) if why == "noway" => {
+                        self.own.retain(|o| o.2 != at);
+                        stuck(Why::NoneSeen)
+                    }
+                    Some(Err(why)) => stuck(failed(&why)),
+                    // tools and food stay with the bot whatever it is told
+                    _ if put && goods.iter().any(|g| crate::world::hands::gear(g.0)) => stuck(Why::Full),
+                    _ => End(How::Done),
+                }
+            }
+            Order::FillBucket => {
+                if self.count(Item::Bucket) == 0 && phase == 0 {
+                    return stuck(Why::Lacks);
+                }
+                match phase {
+                    0 => Ask(&["water"]),
+                    1 => match self.nearest("water") {
+                        Some(at) => Act(act("use").with("what", "bucket").with("on", at)),
+                        None => stuck(Why::NoneSeen),
+                    },
+                    _ => match last {
+                        Some(Err(why)) => stuck(failed(&why)),
+                        _ => End(How::Done),
+                    },
+                }
+            }
+            Order::Pour { n } => match phase % 5 {
+                0 if self.tries > 15 => stuck(Why::NoWay),
+                0 => Ask(&["lava", "obsidian"]),
+                1 => {
+                    self.tries += 1;
+                    let made = self.exact.get("obsidian").map_or(0, |o| o.len() as u32);
+                    self.obsidian = self.obsidian.max(made);
+                    let Some(at) = self.nearest("lava").filter(|_| made < n) else { return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
+                    if self.count(Item::WaterBucket) == 0 {
+                        return stuck(Why::Lacks);
+                    }
+                    // the shore, where it stands. what is poured there runs down over the lava
+                    let far = self.far(at).max(0.1);
+                    self.spot = spot([at[0] + 0.5 + (me[0] - at[0]) / far * 1.5, at[1], at[2] + 0.5 + (me[2] - at[2]) / far * 1.5]);
+                    Act(act("use").with("what", "water_bucket").with("on", self.spot).with("side", "up"))
+                }
+                2 => match last {
+                    Some(Err(why)) => stuck(failed(&why)),
+                    _ => Sleep(40),
+                },
+                3 => Act(act("use").with("what", "bucket").with("on", [self.spot[0], self.spot[1] + 1.0, self.spot[2]])),
+                _ => Sleep(2),
+            },
+            Order::BuildPortal => {
+                if phase == 0 {
+                    if self.count(Item::Obsidian) < 10 {
+                        return stuck(Why::Lacks);
+                    }
+                    let c = [feet[0] + 2.0, feet[1], feet[2] + 2.0];
+                    self.spot = c;
+                    return Act(act("build").with("file", "portal.schem").with("corner", c).with("area", [c, [c[0] + 3.0, c[1] + 4.0, c[2]]]));
+                }
+                match last {
+                    Some(Err(why)) => stuck(if why == "out" { Why::Lacks } else { Why::Refused }),
+                    _ => {
+                        self.portals.push((self.dim, [self.spot[0] + 1.0, self.spot[1] + 1.0, self.spot[2]]));
+                        End(How::Done)
+                    }
+                }
+            }
+            Order::LightPortal => {
+                let Some(at) = self.cold() else { return if phase > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
+                match phase {
+                    0 => Act(act("use").with("what", "flint_and_steel").with("on", [at[0], at[1] - 1.0, at[2]]).with("side", "up")),
+                    _ => match last {
+                        Some(Err(why)) if why == "nothing" => {
+                            self.portals.retain(|p| p.1 != at);
+                            stuck(Why::NoneSeen)
+                        }
+                        Some(Err(why)) => stuck(failed(&why)),
+                        _ => {
+                            self.burning_portals.push((self.dim, at));
+                            End(How::Done)
+                        }
+                    },
+                }
+            }
+            Order::Enter(gate) => {
+                if phase > 0 {
+                    return match last {
+                        Some(Ok(())) => End(How::Done),
+                        _ => {
+                            self.burning_portals.clear();
+                            stuck(Why::NoneSeen)
+                        }
+                    };
+                }
+                let to = match gate {
+                    Gate::Nether => self.burning_portals.iter().filter(|p| p.0 == self.dim).map(|p| p.1).min_by(|a, b| self.far(*a).total_cmp(&self.far(*b))),
+                    Gate::End => self.end_portal,
+                    Gate::Gateway => None,
+                };
+                match to {
+                    Some(to) => Act(act("step").with("to", to)),
+                    None => stuck(Why::NoneSeen),
+                }
+            }
+            Order::ThrowEye => once(act("throw").with("what", "ender_eye")),
+            Order::FillFrames => {
+                const FRAME: &str = "end_portal_frame[eye=false]";
+                match phase % 2 {
+                    0 if self.tries > 60 => stuck(Why::NoWay),
+                    0 => Ask(&[FRAME, "end_portal"]),
+                    _ => {
+                        self.tries += 1;
+                        if let Some(p) = self.exact.get("end_portal").and_then(|e| e.first().copied()) {
+                            self.chunks("end_portal", &Json::from(vec![Json::from([p[0], p[1], p[2], 9.0])]));
+                            return End(How::Done);
+                        }
+                        let Some(at) = self.nearest(FRAME) else { return stuck(Why::NoneSeen) };
+                        if self.count(Item::Eye) == 0 {
+                            return stuck(Why::Lacks);
+                        }
+                        if self.far(at) > 6.0 || (self.at[1] - at[1]).abs() > 4.0 {
+                            if matches!(last, Some(Err(_))) {
+                                return stuck(Why::NoWay);
+                            }
+                            return Act(go(at, 4, 3));
+                        }
+                        Act(act("use").with("what", "ender_eye").with("on", at))
+                    }
+                }
+            }
+            Order::TakeElytra => {
+                if self.count(Item::Elytra) > 0 {
+                    return End(How::Done);
+                }
+                self.tries += 1;
+                if self.tries > 12 {
+                    return stuck(Why::NoneSeen);
+                }
+                if let Some(Err(why)) = &last {
+                    let none = self.count(Item::EndStone) + self.count(Item::Cobble) + self.count(Item::Netherrack) == 0;
+                    return stuck(if none { Why::Lacks } else { failed(why) });
+                }
+                if let Some(l) = self.lies.iter().find(|l| l.what == "elytra") {
+                    return if self.far(l.at) < 1.5 { Sleep(10) } else { Act(go(l.at, 1, 1)) };
+                }
+                if let Some(&(id, at)) = self.frames.first() {
+                    return if self.spot == at { Act(act("hit").with("id", id)) } else {
+                        self.spot = at;
+                        Act(go([at[0], at[1] - 1.0, at[2]], 3, 2))
+                    };
+                }
+                let ship = self.known.iter().filter(|(k, v)| k.0 == Dim::End && k.1 == Spot::Ship && v.0 > 0).map(|(k, _)| [k.2 as f64 * 16.0 + 8.0, 64.0, k.3 as f64 * 16.0 + 8.0]).min_by(|a, b| self.far(*a).total_cmp(&self.far(*b)));
+                match ship {
+                    Some(s) if self.far(s) > 12.0 => Act(go(s, 6, ANY)),
+                    _ => stuck(Why::NoneSeen),
+                }
+            }
+            Order::Jump => {
+                // Baritone doesn't walk off an edge. the endermen do it too, if one looks at them
+                self.phase = 0;
+                match self.alive.iter().filter(|a| a.what == "enderman" && self.far(a.at) < 60.0).min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at))) {
+                    Some(a) if last.is_none() => Act(act("hit").with("id", a.id).with("stay", true)),
+                    _ => Sleep(20),
+                }
+            }
+            Order::FightDragon => stuck(Why::Refused),
+        }
+    }
+
+    fn nearest(&self, name: &str) -> Option<Place> {
+        self.exact.get(name)?.iter().copied().min_by(|a, b| self.far(*a).total_cmp(&self.far(*b)))
+    }
+
+    fn craft(&mut self, item: Item, n: u32, phase: u32, last: Option<Result<(), String>>) -> Next {
+        let stuck = |w: Why| Next::End(How::Stuck(w));
+        if phase == 0 {
+            self.goal = self.count(item) + n;
+        }
+        if self.count(item) >= self.goal {
+            return Next::End(How::Done);
+        }
+        if let Some(Err(why)) = last {
+            return stuck(match &*why {
+                "out" => Why::Lacks,
+                "full" => Why::Full,
+                "noway" => Why::NoneSeen,
+                _ => Why::Refused,
+            });
+        }
+        if phase > 12 {
+            return stuck(Why::Refused);
+        }
+        let Some(r) = recipe(item).filter(|r| r.at != At::Furnace) else { return stuck(Why::Refused) };
+        let missing = self.goal - self.count(item);
+        let make = |name: &str, n: u32, grid: Vec<String>, at: Option<Place>| {
+            let mut a = act("craft").with("make", name).with("n", n).with("grid", grid);
+            if let Some(at) = at {
+                a = a.with("at", at);
+            }
+            Next::Act(a)
+        };
+        let table = self.mine(Item::Table, 48.0);
+        if r.at == At::Table && table.is_none() {
+            return stuck(Why::NoneSeen);
+        }
+        let table = table.filter(|_| r.at == At::Table);
+        match item {
+            Item::Planks => {
+                // each kind of log makes its own planks
+                let Some((log, logs)) = self.holds(Item::Log).into_iter().max_by_key(|h| h.1) else { return stuck(Why::Lacks) };
+                let planks = log.replace("_log", "_planks");
+                let have = self.holds(Item::Planks).into_iter().find(|h| h.0 == planks).map_or(0, |h| h.1);
+                let mut grid = names::grid(item);
+                grid[0] = log;
+                make(&planks, have + missing.min(4 * logs), grid, None)
+            }
+            Item::Bread => {
+                let wheat = self.me.get("bag").get("wheat").f() as u32;
+                let hay = self.count(Item::Hay);
+                if wheat < 3 * missing && hay > 0 {
+                    let grid = ["hay_block", "", "", ""].map(String::from).to_vec();
+                    return make("wheat", wheat + 9 * (3 * missing - wheat).div_ceil(9).min(hay), grid, None);
+                }
+                if wheat < 3 {
+                    return stuck(Why::Lacks);
+                }
+                let grid = ["wheat", "wheat", "wheat", "", "", "", "", "", ""].map(String::from).to_vec();
+                make("bread", self.count(item) + missing.min(wheat / 3), grid, table)
+            }
+            _ => make(names::name(item), self.goal, names::grid(item), table),
+        }
+    }
+}

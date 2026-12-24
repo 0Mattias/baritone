@@ -1,0 +1,287 @@
+//! Decides what one bot does next.
+//!
+//! There is no list of steps that it works through. Each time it looks at what the bot has and where it is, works back from the elytra to
+//! the first thing that is missing, and gives the order for that. So when the bot dies or loses its pickaxe there is nothing to repair: the
+//! next answer is simply another one. Above it stand the rules in [`guard`]. They are asked first, every time, and the plan never hears of it.
+
+pub mod guard;
+pub mod memory;
+mod plan;
+
+use crate::order::{Order, Skill};
+use crate::sight::{Dim, How, Sight, Why};
+use memory::{Lost, Memory};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Route {
+    /// Over nothing to the outer islands, straight from where the End portal lets it out, and leave the dragon alone
+    Bridge,
+    /// Kill the dragon and take the gateway
+    Dragon,
+}
+
+/// What can be chosen. The defaults did best, or as well as anything, in 200 made-up worlds
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Policy {
+    pub route: Route,
+    /// Food points to take on a long trip
+    pub food: f64,
+    /// Armour points before it goes to the Nether, 0 for none
+    pub armour: f64,
+    pub gold_boots: bool,
+    pub diamond_sword: bool,
+    /// Keep spare things in a chest beside the portal. Made no difference in the made-up world, so it is off
+    pub stash: bool,
+    pub diamond_armour: bool,
+    /// Eyes of ender to bring for the portal. It takes 12, less those that are in it already
+    pub eyes: u32,
+    /// Eyes of ender on top of what the portal needs
+    pub spare_eyes: u32,
+    /// Blocks for the way over nothing
+    pub bridge: u32,
+    /// Below this it stops everything else to get well
+    pub weak: f64,
+    /// Below this it runs
+    pub flee: f64,
+    /// Whether the safety rules are on. Only off to see what they are worth
+    pub guard: bool,
+}
+
+impl Default for Policy {
+    fn default() -> Policy {
+        Policy {
+            route: Route::Bridge,
+            food: 120.0,
+            armour: 15.0,
+            gold_boots: false,
+            diamond_sword: true,
+            stash: false,
+            diamond_armour: true,
+            eyes: 12,
+            spare_eyes: 1,
+            bridge: 1050,
+            weak: 14.0,
+            flee: 8.0,
+            guard: true,
+        }
+    }
+}
+
+pub struct Brain {
+    pub policy: Policy,
+    pub mem: Memory,
+    pub order: Order,
+    /// Why it gave that order, in a few words
+    pub why: String,
+    /// Which part gave it
+    pub by_guard: bool,
+    /// Orders that got stuck or stood still, for the report
+    pub hung: u32,
+    pub stuck: u32,
+    pub troubles: BTreeMap<(&'static str, Why), u32>,
+    leg: Option<(f64, f64)>,
+    /// The bed that it comes back to after dying
+    home_bed: Option<(f64, f64)>,
+    no_bed_there: bool,
+    settle: bool,
+    /// A bed that stands where it should, and isn't taken along
+    home_bed_stays: Option<(f64, f64)>,
+    keep: guard::Keep,
+    turned_back: bool,
+    /// It couldn't dig in where it is, so there is no use in trying until then
+    no_hole_until: f64,
+    /// Where it goes when it can't put anything down where it is
+    ashore: Option<(f64, f64)>,
+    /// How often it ran away in a row, and when last
+    legs: u32,
+    ran: f64,
+    looked: f64,
+    again: u32,
+    mark: (f64, f64, f64, f64, u32),
+    marked: f64,
+    last: Option<Sight>,
+}
+
+impl Brain {
+    pub fn new(policy: Policy) -> Brain {
+        Brain {
+            policy,
+            mem: Memory::default(),
+            order: Order::Wait,
+            why: String::new(),
+            by_guard: false,
+            hung: 0,
+            stuck: 0,
+            troubles: BTreeMap::new(),
+            leg: None,
+            home_bed: None,
+            no_bed_there: false,
+            settle: false,
+            home_bed_stays: None,
+            keep: guard::Keep { blocks: 256, bow: policy.route == Route::Dragon },
+            turned_back: false,
+            no_hole_until: 0.0,
+            ashore: None,
+            legs: 0,
+            ran: 0.0,
+            looked: -100.0,
+            again: 0,
+            mark: (0.0, 0.0, 0.0, 0.0, 0),
+            marked: 0.0,
+            last: None,
+        }
+    }
+
+    pub fn think(&mut self, s: &Sight) -> Order {
+        self.remember(s);
+        let order = self.decide(s);
+        self.last = Some(s.clone());
+        self.order = order.clone();
+        order
+    }
+
+    fn decide(&mut self, s: &Sight) -> Order {
+        if s.dead {
+            self.say("dead");
+            self.by_guard = false;
+            return Order::Respawn;
+        }
+        // once it has given this life up, it doesn't save it again
+        if self.order == Order::Jump && s.dim == Dim::End && s.bag.best_pick().is_none() {
+            return Order::Jump;
+        }
+        if self.order == Order::Hide && matches!(s.how, How::Stuck(_)) {
+            self.no_hole_until = s.t + 20.0;
+        }
+        let without;
+        let seen = if s.t < self.no_hole_until {
+            without = Sight { can: s.can.without(Skill::UseOnBlock), ..s.clone() };
+            &without
+        } else {
+            s
+        };
+        if self.policy.guard
+            && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, &mut self.why)
+            && s.can.may(&order)
+        {
+            self.by_guard = true;
+            if matches!(order, Order::Flee { .. }) && order != self.order {
+                self.legs += 1;
+                self.ran = s.t;
+            }
+            return order;
+        }
+        if s.t - self.ran > 15.0 {
+            self.legs = 0;
+        }
+        let was_guard = std::mem::replace(&mut self.by_guard, false);
+        // standing still for longer than anything takes: let go of the order, and give it again if it is still the right one
+        let mark = (s.x, s.z, s.deep, s.food + s.hp, s.bag.list().iter().map(|i| (i.0 as u32 + 1) * i.1).sum());
+        if mark != self.mark || matches!(self.order, Order::Wait | Order::Hide | Order::Ambush) {
+            self.mark = mark;
+            self.marked = s.t;
+        } else if s.t - self.marked > 25.0 {
+            self.marked = s.t;
+            self.hung += 1;
+            self.leg = None;
+            self.say("it hangs, begin again");
+            return Order::Wait;
+        }
+        // an order that goes well is left alone, except that on the way somewhere it looks up now and then
+        let walking = matches!(self.order, Order::Go { .. } | Order::Bridge { .. } | Order::Ambush);
+        if s.how == How::Going && !was_guard && self.order != Order::Wait && (!walking || s.t - self.looked < 2.0) {
+            return self.order.clone();
+        }
+        self.looked = s.t;
+        if let How::Stuck(why) = s.how
+            && !was_guard
+        {
+            self.stuck += 1;
+            self.learn_from(s, why);
+        }
+        // the same thing going wrong again and again: go somewhere else for a while
+        if matches!(s.how, How::Stuck(_)) && !was_guard {
+            self.again += 1;
+        } else if s.how == How::Done && !was_guard {
+            self.again = 0;
+        }
+        if self.again >= 5 {
+            self.again = 0;
+            self.say("it doesn't work here, try somewhere else");
+            return self.elsewhere(s);
+        }
+        let order = self.plan(s);
+        if s.can.may(&order) { order } else { Order::Wait }
+    }
+
+    pub(crate) fn say(&mut self, why: impl Into<String>) {
+        self.why = why.into();
+    }
+
+    fn remember(&mut self, s: &Sight) {
+        self.mem.learn(s.dim, &s.fresh);
+        if !s.dead {
+            let square = (s.dim, (s.x / 64.0).floor() as i32, (s.z / 64.0).floor() as i32);
+            if self.last.as_ref().is_none_or(|l| (l.x / 16.0).floor() != (s.x / 16.0).floor() || (l.z / 16.0).floor() != (s.z / 16.0).floor() || l.dim != s.dim) {
+                self.mem.chunks += 1;
+                for i in -1..=1 {
+                    for j in -1..=1 {
+                        self.mem.seen.insert((square.0, square.1 + i, square.2 + j));
+                    }
+                }
+            }
+        }
+        if let Some(p) = s.portal {
+            match s.dim {
+                Dim::Overworld => self.mem.overworld_portal = Some(p),
+                Dim::Nether => self.mem.nether_portal = Some(p),
+                Dim::End => {}
+            }
+        }
+        if let Some(c) = &s.chest {
+            self.mem.stashed = c.clone();
+        }
+        if s.dim == Dim::Overworld {
+            let near = |item| s.things.iter().filter(|t| t.item == item).map(|t| (t.x, t.z)).min_by(|a, b| s.far(a.0, a.1).total_cmp(&s.far(b.0, b.1)));
+            if let Some(b) = near(crate::things::Item::Bed) {
+                self.mem.bed = Some(b);
+            } else if self.mem.bed.is_some_and(|b| s.far(b.0, b.1) < 60.0) {
+                self.mem.bed = None;
+            }
+            if self.order == Order::Place(crate::things::Item::Bed) && s.how == How::Done && self.settle {
+                self.home_bed_stays = self.mem.bed;
+            }
+            if self.home_bed_stays.is_some_and(|b| s.far(b.0, b.1) < 60.0 && self.mem.bed.is_none_or(|m| m != b && !s.things.iter().any(|t| (t.x, t.z) == b))) {
+                self.home_bed_stays = None;
+            }
+            if let Some(c) = near(crate::things::Item::Chest) {
+                self.mem.stash = Some(c);
+            }
+        }
+        if self.order == Order::SetSpawn && s.how == How::Done || self.order == Order::Sleep && s.how == How::Done {
+            self.home_bed = self.mem.bed;
+        }
+        if let Some(ray) = s.eye
+            && self.mem.rays.last() != Some(&ray)
+        {
+            self.mem.rays.push(ray);
+        }
+        // it just died: what it had on it lies there now, unless lava or the void took it
+        if let Some(l) = &self.last
+            && s.dead
+            && !l.dead
+        {
+            self.mem.deaths += 1;
+            self.ashore = None;
+            self.leg = None;
+            let mut bag = l.bag.clone();
+            bag.size = 64;
+            for t in l.worn.iter().chain([&l.shield]).flatten() {
+                bag.add_tool(*t);
+            }
+            let gone = l.in_lava || l.dim == Dim::End;
+            self.mem.lost = (!gone && !bag.is_empty()).then_some(Lost { dim: l.dim, x: l.x, z: l.z, at: s.t, bag, tries: 0 });
+        }
+    }
+}
