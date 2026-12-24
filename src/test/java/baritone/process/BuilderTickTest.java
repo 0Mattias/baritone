@@ -25,6 +25,7 @@ import baritone.api.Settings;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.schematic.CompositeSchematic;
 import baritone.api.schematic.FillSchematic;
 import baritone.api.schematic.ReplaceSchematic;
@@ -475,6 +476,87 @@ public class BuilderTickTest {
         for (int[] pos : new int[][]{{0, 65, 0}, {0, 64, 0}, {0, 63, 0}, {1, 61, 0}, {1, 66, 0}, {1, 64, 1}, {2, 64, 0}}) {
             assertFalse("at " + Arrays.toString(pos), goal.isInGoal(pos[0], pos[1], pos[2]));
         }
+    }
+
+    private static final BlockState UPPER_SLAB = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+
+    private boolean goesInto(PathingCommand command, int x, int y, int z) {
+        return command.goal != null && command.goal.isInGoal(x, y, z);
+    }
+
+    /**
+     * The side of the cube can also be seen from two further down, but not when that's in the ground
+     */
+    @Test
+    public void digsNoPlaceToStandIntoTheGround() {
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                put(x, 62, z, Blocks.STONE);
+            }
+        }
+        PathingCommand command = want(UPPER_SLAB, Items.OAK_SLAB);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
+        for (int y = 62; y < 64; y++) {
+            assertFalse("digs to " + y, goesInto(command, SIZE + 1, y, 1) || goesInto(command, SIZE, y, 2) || goesInto(command, SIZE, y, 1));
+        }
+        put(SIZE, 63, 2, Blocks.AIR); // a ditch
+        assertTrue("goes to " + command.goal, goesInto(builder.onTick(false, true), SIZE, 63, 2));
+    }
+
+    @Test
+    public void digsNoPlaceToStandIntoAHill() {
+        for (int[] beside : new int[][]{{SIZE + 1, 1}, {SIZE, 0}, {SIZE, 2}}) {
+            for (int y = 64; y < 67; y++) {
+                put(beside[0], y, beside[1], Blocks.DIRT);
+            }
+        }
+        want(UPPER_SLAB, Items.OAK_SLAB);
+        assertTrue(builder.isPaused());
+        assertSays("found no way to place them");
+        put(SIZE, 66, 2, Blocks.AIR); // still no room for the head
+        put(SIZE, 65, 2, Blocks.AIR);
+        builder.resume();
+        assertTrue("goes there", goesInto(builder.onTick(false, true), SIZE, 65, 2));
+    }
+
+    @Test
+    public void digsNoWayIntoAClosedHole() {
+        for (int[] around : new int[][]{{SIZE + 1, 1}, {SIZE, 0}, {SIZE + 1, 2}, {SIZE, 3}}) {
+            for (int y = 64; y < 67; y++) {
+                put(around[0], y, around[1], Blocks.STONE);
+            }
+        }
+        put(SIZE, 66, 1, Blocks.STONE);
+        put(SIZE, 66, 2, Blocks.STONE);
+        want(UPPER_SLAB, Items.OAK_SLAB);
+        assertTrue("there's room beside it, but only for who is in there", builder.isPaused());
+        assertSays("found no way to place them");
+        standAt(SIZE, 64, 2);
+        builder.resume();
+        builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+    }
+
+    /**
+     * Something above and around a hole, and the way to it leads through the ground
+     */
+    @Test
+    public void placesTheLowerOneFirst() {
+        put(SIZE + 1, 64, 1, Blocks.STONE);
+        put(SIZE + 1, 65, 1, Blocks.STONE);
+        for (int y = 64; y < 66; y++) {
+            put(SIZE + 2, y, 1, Blocks.STONE);
+        }
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("wall", new StaticSchematic(new BlockState[][][]{{{stone, stone}}}), new Vec3i(SIZE, 64, 1));
+        builder.onTick(false, true);
+        standAt(SIZE + 2, 66, 1); // from here only the upper one can be seen
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.commandType == PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH);
+        put(SIZE, 64, 1, Blocks.STONE);
+        builder.onTick(false, true);
+        assertEquals("places the upper one then", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
     }
 
     // what it clicks on
