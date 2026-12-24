@@ -2,7 +2,7 @@
 42 flights of each did). shaft: S3-1-SHAFT.md. routes: a list of routes, N times each. More: --set "name value" for another setting, --vs flies both builds in turns.
 
     flights shaft --n 20 | flights routes --only H1,H7 --n 3 [--view 12] [--set "elytraFindWayOut false"] [--vs]"""
-import argparse, json, pathlib, time
+import argparse, re, json, pathlib, time
 
 ROUTES = json.loads((pathlib.Path(__file__).parent.parent / "data/routes.json").read_text())
 LIMIT = 6000  # ticks, as overnight
@@ -24,7 +24,7 @@ def fly(lab, s, g, goal, start, settings=(), limit=LIMIT, over=None):
         time.sleep(0.2)
         st = g.state()
         if st is None: continue
-        if st["hp"] <= 0 or "d" in st["flags"]: why = "DIED"; break
+        if st["hp"] <= 0 or "d" in st["flags"] or time.monotonic() - t0 > 4 and "nether" not in st["dim"]: why = "DIED"; break  # it respawns at once, in the other world
         chat = g.chat(mark)
         if any("Done :)" in l for l in chat): why = "LANDED"; break
         if over and over(st): why = "OVER"; break
@@ -66,7 +66,7 @@ def run(lab, more):
                     t = tally.setdefault(build, []); t.append((n, f))
                     lab.say(f"FLIGHT {build} {n} {i + 1}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} health lost in {len(f['hurt'])} hits, {f['off']} from the goal, {f['late']} ticks over 250 ms"
                             f". Mac, 21 flights: {ROUTES[n]['mac']['ticks_middle']} ticks, {ROUTES[n]['mac']['rockets_middle']} rockets, {ROUTES[n]['mac']['clean']} clean")
-                    if f["end"] != "LANDED" or f["hurt"]: lab.say("    chat: " + " | ".join(f["chat"][-12:])[:1500] + (f" ; hurt at {[f['rows'][i][3] for i, _ in f['hurt'][:4]]}" if f["hurt"] else ""))
+                    if f["end"] != "LANDED" or f["hurt"]: lab.say("    chat: " + " | ".join([l for l in f["chat"] if not re.search("still moving|cached region", l)][-14:])[:1500] + (f" ; hurt at {[f['rows'][i][3] for i, _ in f['hurt'][:4]]}, flags {[f['rows'][i][10] for i, _ in f['hurt'][:4]]}, a second before {[(f['rows'][max(0, i - 20)][3], f['rows'][max(0, i - 20)][10]) for i, _ in f['hurt'][:1]]}" if f["hurt"] else ""))
             g.stop()
         s.stop()
     if a.vs:
