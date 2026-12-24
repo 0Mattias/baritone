@@ -104,6 +104,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private Set<BetterBlockPos> badLandingSpots = new HashSet<>();
     private LandingSearchState landingSearchState;
+    private final LandingSearchRest landingSearchRest = new LandingSearchRest();
     // so "searching for safe landing spot" is said once per search, not every tick the search starts over
     private boolean landingSearchAnnounced;
     // a spot the search found, and the path to it being looked for. we keep flying the path we're on until we know
@@ -130,6 +131,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.goingToLandingSpot = false;
         this.landingSpot = null;
         this.landingSearchState = null;
+        this.landingSearchRest.end();
         this.landingSearchAnnounced = false;
         this.healthWithNowhereToGo = -1;
         this.hitWallWithNowhereToGo = false;
@@ -747,6 +749,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public void onChunkEvent(ChunkEvent event) {
+        if (event.isPostPopulate()) {
+            this.landingSearchRest.end();
+        }
         if (this.behavior != null) this.behavior.onChunkEvent(event);
     }
 
@@ -905,6 +910,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     private BetterBlockPos findSafeLandingSpot(BetterBlockPos start, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, boolean nearPlayer) {
         final boolean useHeightmap = ctx.player().getY() > ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, start.getX(), start.getZ());
+        if (this.landingSearchRest.isResting(useHeightmap, nearPlayer)) {
+            return null;
+        }
         if (this.landingSearchState == null || !this.landingSearchState.isCompatible(start, useHeightmap, nearPlayer)) {
             // in an emergency, land near where we are instead of near the goal
             this.landingSearchState = new LandingSearchState(start, nearestPathNode, pathEnd, nearPlayer ? start : this.behavior.destination, useHeightmap, nearPlayer);
@@ -913,9 +921,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingSearchState.updateStartPosition(nearestPathNode);
         }
 
+        final long before = System.nanoTime();
         BetterBlockPos landingSpot = this.landingSearchState.advance();
+        this.landingSearchState.nanos += System.nanoTime() - before;
         // a spot we can't get to is skipped and the search goes on from where it was
         if (this.landingSearchState.exhausted) {
+            this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
             this.landingSearchState = null;
         }
         return landingSpot;
@@ -936,6 +947,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         // the elytra pathfinder only flies through cubes this wide that are all air
         private final int cubeShift = Baritone.settings().elytraAllowTightSpaces.value ? 1 : 2;
         private boolean exhausted;
+        private long nanos; // spent on it so far
         // whether the search spreads out from where the player is, rather than from the goal
         private final boolean aroundOrigin;
         // whether it passed over a position because its chunk wasn't loaded yet
