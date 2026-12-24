@@ -33,7 +33,9 @@ import baritone.api.command.helpers.Paginator;
 import baritone.api.command.helpers.TabCompleteHelper;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.utils.BetterBlockPos;
+import baritone.utils.BlockStateInterface;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -188,7 +190,7 @@ public class WaypointsCommand extends Command {
             } else {
                 args.requireExactly(1);
                 int size = deletedWaypoints.size();
-                int amount = Math.min(size, args.getAs(Integer.class));
+                int amount = Math.max(0, Math.min(size, args.getAs(Integer.class)));
                 waypoints = new ArrayList<>(deletedWaypoints.subList(size - amount, size));
             }
             waypoints.forEach(ForWaypoints.waypoints(this.baritone)::addWaypoint);
@@ -304,16 +306,25 @@ public class WaypointsCommand extends Command {
                     )));
                     logDirect(textComponent);
                 } else if (action == Action.GOAL) {
-                    Goal goal = new GoalBlock(waypoint.getLocation());
+                    Goal goal = goalOf(waypoint);
                     baritone.getCustomGoalProcess().setGoal(goal);
                     logDirect(String.format("Goal: %s", goal));
                 } else if (action == Action.GOTO) {
-                    Goal goal = new GoalBlock(waypoint.getLocation());
+                    Goal goal = goalOf(waypoint);
                     baritone.getCustomGoalProcess().setGoalAndPath(goal);
                     logDirect(String.format("Going to: %s", goal));
                 }
             }
         }
+    }
+
+    private Goal goalOf(IWaypoint waypoint) {
+        BetterBlockPos pos = waypoint.getLocation();
+        // a bed can be too far away to know that it's still there. home can be saved while standing on it
+        if (waypoint.getTag() == IWaypoint.Tag.BED || FindCommand.goalGoesBeside(BlockStateInterface.get(ctx, pos))) {
+            return new GoalGetToBlock(pos);
+        }
+        return new GoalBlock(pos);
     }
 
     @Override

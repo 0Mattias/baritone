@@ -59,6 +59,8 @@ public class PathExecutor implements IPathExecutor, Helper {
      */
     private static final double MAX_TICKS_AWAY = 200;
 
+    private static final int MAX_TIMES_PUT_BACK = 10;
+
     private final IPath path;
     private int pathPosition;
     private int ticksAway;
@@ -66,6 +68,14 @@ public class PathExecutor implements IPathExecutor, Helper {
     private Double currentMovementOriginalCostEstimate;
     private Integer costEstimateIndex;
     private boolean failed;
+
+    // going back to an earlier step starts its time over, so without these it could go on like that forever
+    private int furthestPosition;
+    private int ticksSinceProgress;
+    private int timesPutBack;
+    private int setbacksAtProgress = -1;
+    private boolean putBackForGood;
+
     private boolean recalcBP = true;
     private HashSet<BlockPos> toBreak = new HashSet<>();
     private HashSet<BlockPos> toPlace = new HashSet<>();
@@ -100,6 +110,12 @@ public class PathExecutor implements IPathExecutor, Helper {
         if (pathPosition >= path.length()) {
             return true; // stop bugging me, I'm done
         }
+        if (pathPosition > furthestPosition || setbacksAtProgress == -1) {
+            furthestPosition = pathPosition;
+            ticksSinceProgress = 0;
+            timesPutBack = 0;
+            setbacksAtProgress = behavior.getSetbacks();
+        }
         Movement movement = (Movement) path.movements().get(pathPosition);
         BetterBlockPos whereAmI = ctx.playerFeet();
         if (!movement.getValidPositions().contains(whereAmI)) {
@@ -111,6 +127,12 @@ public class PathExecutor implements IPathExecutor, Helper {
                         path.movements().get(j).reset();
                     }
                     onChangeInPathPosition();
+                    timesPutBack++;
+                    if (ticksSinceProgress > Baritone.settings().movementTimeoutTicks.value && isPutBackForGood()) {
+                        logDebug("Back at an earlier step again and again for " + ticksSinceProgress + " ticks. Cancelling.");
+                        cancel();
+                        return false;
+                    }
                     onTick();
                     return false;
                 }
@@ -225,6 +247,9 @@ public class PathExecutor implements IPathExecutor, Helper {
             clearKeys();
             return true;
         }
+        if (movement instanceof MovementDescend && mustLandOnDest(path.movements(), pathPosition)) {
+            ((MovementDescend) movement).forceSafeMode();
+        }
         MovementStatus movementStatus = movement.update();
         if (movementStatus == UNREACHABLE || movementStatus == FAILED) {
             logDebug("Movement returns status " + movementStatus);
@@ -243,17 +268,30 @@ public class PathExecutor implements IPathExecutor, Helper {
                 ctx.player().setSprinting(false); // letting go of control doesn't make you stop sprinting actually
             }
             ticksOnCurrent++;
+            ticksSinceProgress++;
             if (ticksOnCurrent > currentMovementOriginalCostEstimate + Baritone.settings().movementTimeoutTicks.value) {
                 // only cancel if the total time has exceeded the initial estimate
                 // as you break the blocks required, the remaining cost goes down, to the point where
                 // ticksOnCurrent is greater than recalculateCost + 100
                 // this is why we cache cost at the beginning, and don't recalculate for this comparison every tick
                 logDebug("This movement has taken too long (" + ticksOnCurrent + " ticks, expected " + currentMovementOriginalCostEstimate + "). Cancelling.");
+                isPutBackForGood(); // with a quick server we are back before we could notice
                 cancel();
                 return true;
             }
         }
         return canCancel && flight == null; // movement is in progress, but if it reports cancellable, PathingBehavior is good to cut onto the next path
+    }
+
+    private boolean isPutBackForGood() {
+        return putBackForGood = Math.max(timesPutBack, behavior.getSetbacks() - setbacksAtProgress) >= MAX_TIMES_PUT_BACK;
+    }
+
+    /**
+     * Whether this failed because something, most likely the server, doesn't let us get any further
+     */
+    public boolean wasPutBackForGood() {
+        return putBackForGood;
     }
 
     private Tuple<Double, BlockPos> closestPathPos(IPath path) {
@@ -431,6 +469,9 @@ public class PathExecutor implements IPathExecutor, Helper {
                 }
                 if (canSprintFromDescendInto(ctx, current, next)) {
 
+                    if (next instanceof MovementDescend && mustLandOnDest(path.movements(), pathPosition + 1)) {
+                        return false;
+                    }
                     if (next instanceof MovementDescend && pathPosition < path.length() - 3) {
                         IMovement next_next = path.movements().get(pathPosition + 2);
                         if (next_next instanceof MovementDescend && !canSprintFromDescendInto(ctx, next, next_next)) {
@@ -711,6 +752,24 @@ public class PathExecutor implements IPathExecutor, Helper {
         return next instanceof MovementDiagonal && Baritone.settings().allowOvershootDiagonalDescend.value;
     }
 
+    /**
+     * We walk off a step fast enough to land past the middle of its dest, or in the block after it. We can't do that if
+     * there's an edge, and the path ends or turns before it
+     */
+    static boolean mustLandOnDest(List<IMovement> movements, int position) {
+        MovementDescend current = (MovementDescend) movements.get(position);
+        if (!current.edgeAfterDest()) {
+            return false;
+        }
+        if (position + 1 >= movements.size()) {
+            return true;
+        }
+        IMovement next = movements.get(position + 1);
+        return next instanceof MovementTraverse // it has yet to place that floor
+                || Integer.signum(next.getDirection().getX()) != current.getDirection().getX()
+                || Integer.signum(next.getDirection().getZ()) != current.getDirection().getZ();
+    }
+
     private void onChangeInPathPosition() {
         clearKeys();
         ticksOnCurrent = 0;
@@ -755,7 +814,11 @@ public class PathExecutor implements IPathExecutor, Helper {
 
     private PathExecutor cutIfTooLong() {
         if (pathPosition > Baritone.settings().maxPathHistoryLength.value) {
-            int cutoffAmt = Baritone.settings().pathHistoryCutoffAmount.value;
+            int cutoffAmt = Math.max(0, Baritone.settings().pathHistoryCutoffAmount.value);
+            cutoffAmt = Math.min(cutoffAmt, pathPosition);
+            if (costEstimateIndex != null) {
+                cutoffAmt = Math.min(cutoffAmt, costEstimateIndex);
+            }
             CutoffPath newPath = new CutoffPath(path, cutoffAmt, path.length() - 1);
             if (!newPath.getDest().equals(path.getDest())) {
                 throw new IllegalStateException(String.format(

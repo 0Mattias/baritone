@@ -41,6 +41,18 @@ public class BetterWorldBorder {
         return x + 1 > minX && x < maxX && z + 1 > minZ && z < maxZ;
     }
 
+    /**
+     * Never out of the border. But when it has shrunk and we're outside already, anywhere that isn't further away from it
+     */
+    public boolean canMoveTo(int fromX, int fromZ, int x, int z) {
+        return entirelyContains(x, z)
+                || !entirelyContains(fromX, fromZ) && blocksOutside(x, z) <= blocksOutside(fromX, fromZ);
+    }
+
+    private double blocksOutside(int x, int z) {
+        return Math.max(0, Math.max(minX - (x + 1), x - maxX)) + Math.max(0, Math.max(minZ - (z + 1), z - maxZ));
+    }
+
     public boolean canPlaceAt(int x, int z) {
         // move it in 1 block on all sides
         // because we can't place a block at the very edge against a block outside the border

@@ -35,8 +35,10 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +66,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
     private final Object diskLock = new Object();
 
     /**
+     * Held while saving. The timer, leaving the world and #saveall can all save at the same time
+     */
+    private final Object saveLock = new Object();
+
+    /**
      * Regions with a background load already on the way, see tryLoadFromDiskAsync
      */
     private final LongSet pendingLoads = LongSets.synchronize(new LongOpenHashSet());
@@ -87,6 +94,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
 
     private final DimensionType dimension;
 
+    /**
+     * Whether this world was deleted, see {@link #close}
+     */
+    private volatile boolean closed;
+
     CachedWorld(Path directory, DimensionType dimension) {
         if (!Files.exists(directory)) {
             try {
@@ -101,17 +113,56 @@ public final class CachedWorld implements ICachedWorld, Helper {
         Baritone.getExecutor().execute(() -> {
             try {
                 Thread.sleep(30000);
-                while (true) {
+                while (!closed) {
                     // since a region only saves if it's been modified since its last save
                     // saving every 10 minutes means that once it's time to exit
                     // we'll only have a couple regions to save
-                    save();
+                    autosave();
                     Thread.sleep(600000);
                 }
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
         });
+    }
+
+    /**
+     * Stops saving for good, as the directory belongs to another world now. Also ends the threads, the one that saves when
+     * it wakes up the next time.
+     */
+    final void close() {
+        closed = true;
+        toPackQueue.add(new ChunkPos(0, 0)); // wakes up the packer
+    }
+
+    /**
+     * One save that goes wrong, whatever the reason, must not be the last one
+     */
+    final void autosave() {
+        try {
+            save();
+        } catch (Throwable th) {
+            th.printStackTrace();
+        }
+    }
+
+    /**
+     * The last chunks can still be waiting to be packed when the world is left. Saves at once, as the game can be closed
+     * any time now, and again when they are done
+     */
+    final void saveAfterLeaving() {
+        save();
+        try {
+            for (int i = 0; i < 100 && !closed; i++) {
+                Thread.sleep(100); // also for the one that isn't in the queue anymore
+                if (toPackQueue.isEmpty()) {
+                    break;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        save();
     }
 
     @Override
@@ -172,6 +223,9 @@ public final class CachedWorld implements ICachedWorld, Helper {
 
     @Override
     public final void save() {
+        if (closed) {
+            return;
+        }
         if (!Baritone.settings().chunkCaching.value) {
             System.out.println("Not saving to disk; chunk caching is disabled.");
             allRegions().forEach(region -> {
@@ -183,11 +237,16 @@ public final class CachedWorld implements ICachedWorld, Helper {
             return;
         }
         long start = System.nanoTime() / 1000000L;
-        allRegions().parallelStream().forEach(region -> {
-            if (region != null) {
-                region.save(this.directory);
+        synchronized (saveLock) {
+            List<CachedRegion> regions = allRegions();
+            // each region adds what another game has saved before it replaces a file, so they have to take turns
+            FileChannel lock = regions.stream().anyMatch(CachedRegion::hasUnsavedChanges) ? CacheFiles.lock(Paths.get(this.directory)) : null;
+            try {
+                regions.parallelStream().forEach(region -> region.save(this.directory, lock != null));
+            } finally {
+                CacheFiles.unlock(lock);
             }
-        });
+        }
         long now = System.nanoTime() / 1000000L;
         System.out.println("World save took " + (now - start) + "ms");
         prune();
@@ -209,7 +268,8 @@ public final class CachedWorld implements ICachedWorld, Helper {
             double distX = ((region.getX() << 9) + 256) - pruneCenter.getX();
             double distZ = ((region.getZ() << 9) + 256) - pruneCenter.getZ();
             double dist = Math.sqrt(distX * distX + distZ * distZ);
-            if (dist > 1024) {
+            // a save that didn't work is tried again, unless saving is off
+            if (dist > 1024 && !(Baritone.settings().chunkCaching.value && region.hasUnsavedChanges())) {
                 logDebug("Deleting cached region from ram");
                 cachedRegions.remove(getRegionID(region.getX(), region.getZ()));
             }
@@ -346,7 +406,7 @@ public final class CachedWorld implements ICachedWorld, Helper {
     private class PackerThread implements Runnable {
 
         public void run() {
-            while (true) {
+            while (!closed) {
                 try {
                     ChunkPos pos = toPackQueue.take();
                     LevelChunk chunk = toPackMap.remove(pos);

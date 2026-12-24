@@ -20,13 +20,25 @@ package baritone.api.utils;
 import baritone.TestSettings;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import org.junit.Test;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
- * What blocks drop is loaded by whoever asks first, and everybody else waits for that, the game's thread too.
+ * What blocks drop. It's loaded by whoever asks first, and everybody else waits for that, the game's thread too.
  */
 public class BlockOptionalMetaTest {
 
@@ -36,5 +48,38 @@ public class BlockOptionalMetaTest {
         // this game has no thread and nowhere to put work for one, so handing it some of the loading fails
         RegistryAccess registries = BlockOptionalMeta.ServerLevelStub.fastCreate().registryAccess();
         assertTrue(registries.lookupOrThrow(Registries.LOOT_TABLE).containsKey(Blocks.DIAMOND_ORE.getLootTable().get()));
+    }
+
+    // like the real ones, as far as it matters here
+    private static List<Item> loot(BlockState state) {
+        if (state.getBlock() == Blocks.WHEAT) {
+            return List.of(state.getValue(CropBlock.AGE) == 7 ? Items.WHEAT : Items.WHEAT_SEEDS);
+        }
+        if (state.getBlock() == Blocks.SWEET_BERRY_BUSH) {
+            return state.getValue(SweetBerryBushBlock.AGE) > 1 ? List.of(Items.SWEET_BERRIES) : List.of();
+        }
+        if (state.getBlock() == Blocks.OAK_DOOR) {
+            return state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? List.of(Items.OAK_DOOR) : List.of();
+        }
+        throw new IllegalArgumentException(state.toString());
+    }
+
+    private static Set<Item> drops(String selector) {
+        TestSettings.get();
+        BlockOptionalMeta selected = new BlockOptionalMeta(selector);
+        return new HashSet<>(BlockOptionalMeta.drops(selected.getBlock().defaultBlockState(), selected.getAllBlockStates(), BlockOptionalMetaTest::loot));
+    }
+
+    /**
+     * What #mine picks up and counts. With seeds for ripe wheat it stopped at 64 of those, and left the wheat there
+     */
+    @Test
+    public void theSelectedStatesSayWhatDrops() {
+        assertEquals(Set.of(Items.WHEAT), drops("wheat[age=7]"));
+        assertEquals(Set.of(Items.WHEAT_SEEDS), drops("wheat[age=3]"));
+        assertEquals("as ever", Set.of(Items.WHEAT_SEEDS), drops("wheat"));
+        assertEquals(Set.of(Items.SWEET_BERRIES), drops("sweet_berry_bush"));
+        assertEquals(Set.of(), drops("sweet_berry_bush[age=0]"));
+        assertEquals("the other half drops it", Set.of(Items.OAK_DOOR), drops("oak_door[half=upper]"));
     }
 }

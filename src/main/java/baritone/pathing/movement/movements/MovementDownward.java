@@ -20,10 +20,12 @@ package baritone.pathing.movement.movements;
 import baritone.api.IBaritone;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
+import baritone.utils.BlockStateInterface;
 import com.google.common.collect.ImmutableSet;
 import java.util.Set;
 import net.minecraft.world.level.block.Block;
@@ -63,7 +65,7 @@ public class MovementDownward extends Movement {
         }
         BlockState down = context.get(x, y - 1, z);
         Block downBlock = down.getBlock();
-        if (downBlock == Blocks.LADDER || downBlock == Blocks.VINE) {
+        if (downBlock == Blocks.LADDER || downBlock == Blocks.VINE || downBlock == Blocks.SCAFFOLDING) {
             return LADDER_DOWN_ONE_COST;
         } else {
             // we're standing on it, while it might be block falling, it'll be air by the time we get here in the movement
@@ -86,6 +88,9 @@ public class MovementDownward extends Movement {
         double diffX = ctx.player().position().x - (dest.getX() + 0.5);
         double diffZ = ctx.player().position().z - (dest.getZ() + 0.5);
         double ab = Math.sqrt(diffX * diffX + diffZ * diffZ);
+
+        // as long as we're partly over the block next to it, sneaking would keep us there
+        state.setInput(Input.SNEAK, ab < 0.2 && BlockStateInterface.getBlock(ctx, dest) == Blocks.SCAFFOLDING);
 
         if (numTicks++ < 10 && ab < 0.2) {
             return state;

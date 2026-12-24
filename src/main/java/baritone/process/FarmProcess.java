@@ -39,6 +39,7 @@ import baritone.pathing.movement.MovementHelper;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.Refused;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -87,6 +88,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     // how long we have been trying to plant on something, since it last had a crop. the scan reads it too
     private final Map<BlockPos, Integer> plantingTicks = new ConcurrentHashMap<>();
 
+    private final DroppedItems drops = new DroppedItems();
+
     private int range;
     private BlockPos center;
 
@@ -107,6 +110,14 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             Items.PUMPKIN_SEEDS,
             Items.POTATO,
             Items.CARROT
+    );
+
+    // the tag jungle_logs, but the scan wants to have the blocks
+    private static final List<Block> COCOA_LOGS = Arrays.asList(
+            Blocks.JUNGLE_LOG,
+            Blocks.JUNGLE_WOOD,
+            Blocks.STRIPPED_JUNGLE_LOG,
+            Blocks.STRIPPED_JUNGLE_WOOD
     );
 
     private static final List<Item> PICKUP_DROPPED = Arrays.asList(
@@ -139,6 +150,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
     @Override
     public void farm(int range, BlockPos pos) {
+        baritone.getPathingControlManager().orderGiven(this);
         if (pos == null) {
             center = baritone.getPlayerContext().playerFeet();
         } else {
@@ -154,6 +166,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         locations = null;
         scan = null; // that one was for the previous range
         plantingTicks.clear();
+        drops.clear();
     }
 
     /**
@@ -402,6 +415,18 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     }
 
     /**
+     * Most logs of a cocoa farm have a pod on every side. There's nothing to do on those until one gets harvested
+     */
+    private static boolean hasRoomForCocoa(Level world, BlockPos log) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            if (world.getBlockState(log.relative(direction)).getBlock() instanceof AirBlock) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Finds up to farmMaxScanSize blocks to farm. What can be harvested or planted right now goes first, because most of a
      * field is unripe crops and the farmland under them, and one chunk of those is enough to use up the limit
      */
@@ -441,11 +466,11 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                     }
                 } else if (readyForHarvest(world, pos, state)) {
                     workable.add(pos);
-                } else if (!foundImmatureCrop && state.getBlock() != Blocks.JUNGLE_LOG && filter.has(state)) {
+                } else if (!foundImmatureCrop && !COCOA_LOGS.contains(state.getBlock()) && filter.has(state)) {
                     // farmWaitForGrowth has to know that there is one, however much else there is
                     foundImmatureCrop = true;
                     useful.add(0, pos);
-                } else if (useful.size() < max && (state.getBlock() == Blocks.JUNGLE_LOG ? hasCocoa : hasBoneMeal && state.getBlock() instanceof BonemealableBlock)) {
+                } else if (useful.size() < max && (COCOA_LOGS.contains(state.getBlock()) ? hasCocoa && hasRoomForCocoa(world, pos) : hasBoneMeal && state.getBlock() instanceof BonemealableBlock)) {
                     useful.add(pos);
                 } else if (rest.size() < max) {
                     rest.add(pos);
@@ -455,7 +480,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 break;
             }
             // don't look for what can't get into the list anymore. a jungle can have hundreds of thousands of logs
-            if (rest.size() >= max && blocks.removeIf(block -> block == Blocks.JUNGLE_LOG ? !hasCocoa || useful.size() >= max : soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart))) {
+            if (rest.size() >= max && blocks.removeIf(block -> COCOA_LOGS.contains(block) ? !hasCocoa || useful.size() >= max : soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart))) {
                 filter = new BlockOptionalMetaLookup(blocks);
             }
         }
@@ -475,14 +500,14 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             scan = null;
         }
         // a scan can take longer than the interval, so don't start another one on top of it
-        if (part == null && Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0 && scan == null) {
+        if (part == null && (locations == null || (Baritone.settings().mineGoalUpdateInterval.value != 0 && tickCount++ % Baritone.settings().mineGoalUpdateInterval.value == 0)) && scan == null) {
             ArrayList<Block> blocks = new ArrayList<>();
             for (Harvest harvest : Harvest.values()) {
                 blocks.add(harvest.block);
             }
             if (Baritone.settings().replantCrops.value) {
                 blocks.add(Blocks.FARMLAND);
-                blocks.add(Blocks.JUNGLE_LOG);
+                blocks.addAll(COCOA_LOGS);
                 if (Baritone.settings().replantNetherWart.value) {
                     blocks.add(Blocks.SOUL_SAND);
                 }
@@ -508,6 +533,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         List<BlockPos> openSoulsand = new ArrayList<>();
         List<BlockPos> openLog = new ArrayList<>();
         boolean hasImmatureCrop = false;
+        Refused.Known refused = baritone.getInputOverrideHandler().getRefused().known();
         for (BlockPos pos : locations) {
             //check if the target block is out of range.
             if (!inRange(pos)) {
@@ -528,17 +554,16 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 }
                 continue;
             }
-            if (state.getBlock() == Blocks.JUNGLE_LOG) {
-                for (Direction direction : Direction.Plane.HORIZONTAL) {
-                    if (ctx.world().getBlockState(pos.relative(direction)).getBlock() instanceof AirBlock) {
-                        openLog.add(pos);
-                        break;
-                    }
+            if (COCOA_LOGS.contains(state.getBlock())) {
+                if (hasRoomForCocoa(ctx.world(), pos)) {
+                    openLog.add(pos);
                 }
                 continue;
             }
             if (readyForHarvest(ctx.world(), pos, state)) {
-                toBreak.add(pos);
+                if (refused == null || !refused.contains(pos.getX(), pos.getY(), pos.getZ())) {
+                    toBreak.add(pos);
+                }
                 plantingTicks.remove(pos.below()); // it did grow there
                 continue;
             }
@@ -683,9 +708,16 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 }
             }
             if (entity instanceof ItemEntity && entity.onGround()) {
-                if (isWanted((ItemEntity) entity) && (part == null || hasRoomFor(((ItemEntity) entity).getItem()))) {
-                    // +0.1 because of farmland's 0.9375 dummy height lol
-                    goalz.add(new GoalBlock(new BetterBlockPos(entity.position().x, entity.position().y + 0.1, entity.position().z)));
+                ItemEntity ei = (ItemEntity) entity;
+                if (isWanted(ei) && (part == null || hasRoomFor(ei.getItem()))) {
+                    BlockPos lies = DroppedItems.whereItLies(ctx.world(), entity.position());
+                    // a part has its own way to give up on one, and says nothing in chat
+                    if (part == null && drops.standsOnFull(entity.getId(), lies, playerPos, ctx.player().getInventory(), ei.getItem())) {
+                        logDirect("No room in the inventory for " + ei.getItem().getHoverName().getString() + ", waiting here until there is");
+                    }
+                    if (part != null || !drops.givenUp(entity.getId())) {
+                        goalz.add(new GoalBlock(lies));
+                    }
                 }
             }
         }

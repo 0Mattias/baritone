@@ -20,6 +20,7 @@ package baritone.utils;
 import baritone.TestSettings;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
+import baritone.api.utils.Rotation;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -44,11 +45,27 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 
 /**
- * Once using the main hand did something, the off hand isn't used as well.
+ * Once using the main hand did something, or the block in it can't go there now, the off hand isn't used as well.
  */
 public class BlockPlaceHelperTest {
 
     private LocalPlayer player;
+    private Rotation aim = new Rotation(0, 0);
+    private Rotation usedAt;
+    private Rotation placedAt;
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class Hands extends LocalPlayer {
+
+        private Hands() {
+            super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public void swing(InteractionHand hand) {} // there is no server to tell
+    }
 
     @Before
     public void setUp() throws Exception {
@@ -56,7 +73,7 @@ public class BlockPlaceHelperTest {
         // there is no world for a player to be in. this one only needs hands
         Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
         theUnsafe.setAccessible(true);
-        player = (LocalPlayer) ((Unsafe) theUnsafe.get(null)).allocateInstance(LocalPlayer.class);
+        player = (LocalPlayer) ((Unsafe) theUnsafe.get(null)).allocateInstance(Hands.class);
         Field inventory = Player.class.getDeclaredField("inventory");
         inventory.setAccessible(true);
         inventory.set(player, new Inventory(player));
@@ -65,13 +82,19 @@ public class BlockPlaceHelperTest {
 
     // using an item on a block does nothing, and using it otherwise gives this
     private List<InteractionHand> handsUsed(InteractionResult result) {
+        return handsUsed(InteractionResult.PASS, result);
+    }
+
+    private List<InteractionHand> handsUsed(InteractionResult onTheBlock, InteractionResult result) {
         List<InteractionHand> used = new ArrayList<>();
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             switch (method.getName()) {
                 case "processRightClickBlock":
                     used.add((InteractionHand) args[2]);
-                    return InteractionResult.PASS;
+                    placedAt = new Rotation(player.getYRot(), player.getXRot());
+                    return onTheBlock;
                 case "processRightClick":
+                    usedAt = new Rotation(player.getYRot(), player.getXRot());
                     return result;
                 default:
                     throw new UnsupportedOperationException(method.getName());
@@ -86,6 +109,8 @@ public class BlockPlaceHelperTest {
                     return controller;
                 case "objectMouseOver":
                     return ground;
+                case "playerRotations":
+                    return aim;
                 case "world":
                     return null;
                 default:
@@ -103,7 +128,38 @@ public class BlockPlaceHelperTest {
     }
 
     @Test
+    public void aBlockThatDoesNotFitNowIsNotReplacedByTheOffHand() {
+        assertEquals(Arrays.asList(InteractionHand.MAIN_HAND), handsUsed(InteractionResult.FAIL, InteractionResult.PASS));
+    }
+
+    @Test
     public void theOffHandIsUsedWhenTheMainHandDoesNothing() {
         assertEquals(Arrays.asList(InteractionHand.MAIN_HAND, InteractionHand.OFF_HAND), handsUsed(InteractionResult.PASS));
+    }
+
+    @Test
+    public void aBucketIsUsedWhereWeAimNotWhereTheCameraPoints() {
+        // blockFreeLook: we look straight down for the server, and the user looks around
+        player.setYRot(40);
+        player.setXRot(10);
+        aim = new Rotation(-90, 90);
+        handsUsed(InteractionResult.SUCCESS);
+        assertEquals(-90, usedAt.getYaw(), 0);
+        assertEquals(90, usedAt.getPitch(), 0);
+        // and nobody moves their camera
+        assertEquals(40, player.getYRot(), 0);
+        assertEquals(10, player.getXRot(), 0);
+    }
+
+    @Test
+    public void aBlockIsTurnedTheWayWeAimNotTheWayTheCameraPoints() {
+        player.setYRot(40);
+        player.setXRot(10);
+        aim = new Rotation(-90, 60);
+        assertEquals(Arrays.asList(InteractionHand.MAIN_HAND), handsUsed(InteractionResult.SUCCESS, InteractionResult.PASS));
+        assertEquals(-90, placedAt.getYaw(), 0);
+        assertEquals(60, placedAt.getPitch(), 0);
+        assertEquals(40, player.getYRot(), 0);
+        assertEquals(10, player.getXRot(), 0);
     }
 }

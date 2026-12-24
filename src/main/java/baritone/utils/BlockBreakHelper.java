@@ -43,7 +43,8 @@ public final class BlockBreakHelper {
     public void stopBreakingBlock() {
         // The player controller will never be null, but the player can be
         if (ctx.player() != null && wasHitting) {
-            ctx.playerController().setHittingBlock(false);
+            // tick leaves this false between ticks, and then there's nothing to stop: the crack would stay for everybody to see
+            ctx.playerController().setHittingBlock(true);
             ctx.playerController().resetBlockRemoving();
             wasHitting = false;
         }

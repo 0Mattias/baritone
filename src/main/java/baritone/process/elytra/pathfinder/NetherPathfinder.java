@@ -79,6 +79,7 @@ public final class NetherPathfinder implements AutoCloseable {
     private final long seed;
     private final Dimension dimension;
     final int maxHeight;
+    private volatile FlightBounds bounds;
 
     /**
      * @param seed                      the world seed, for generating terrain where no chunk is known
@@ -108,6 +109,14 @@ public final class NetherPathfinder implements AutoCloseable {
 
     public int getMaxHeight() {
         return this.maxHeight;
+    }
+
+    /**
+     * What the paths found from now on have to stay inside of. Null, as it is at first, for no such thing. A search that
+     * starts or ends outside takes no notice of it, as nothing else could be flown there.
+     */
+    public void setBounds(FlightBounds bounds) {
+        this.bounds = bounds;
     }
 
     @Override
@@ -229,20 +238,24 @@ public final class NetherPathfinder implements AutoCloseable {
         // honoured by the search it was aimed at and never leaks into the search after it.
         try {
             final Size size = atLeastX4 ? Size.X4 : Size.X2;
-            final NodePos start = PathFinder.findAir(this, size, x1, y1, z1, defaultAirElseGenerate);
-            final NodePos goal = PathFinder.findAir(this, size, x2, y2, z2, defaultAirElseGenerate);
-            PathFinder.Result result = PathFinder.findPathSegment(this, start, goal, atLeastX4, 0, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
+            FlightBounds bounds = this.bounds;
+            if (bounds != null && !(bounds.contains(x1, z1) && bounds.contains(x2, z2))) {
+                bounds = null;
+            }
+            final NodePos start = PathFinder.findAir(this, bounds, size, x1, y1, z1, defaultAirElseGenerate);
+            final NodePos goal = PathFinder.findAir(this, bounds, size, x2, y2, z2, defaultAirElseGenerate);
+            PathFinder.Result result = PathFinder.findPathSegment(this, bounds, start, goal, atLeastX4, 0, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
             if (wayOut && atLeastX4 && result.enclosed) {
                 // the start is the nearest free cube of 4 on the grid, which can be in another hole behind the rock. if
                 // there is no way out of there, look for one from where we really are
                 search:
                 for (final boolean here : new boolean[]{false, true}) {
                     for (final int gap : WAY_OUT_GAPS) {
-                        final NodePos from = here ? PathFinder.findGap(this, x1, y1, z1, gap, defaultAirElseGenerate) : start;
+                        final NodePos from = here ? PathFinder.findGap(this, bounds, x1, y1, z1, gap, defaultAirElseGenerate) : start;
                         if (from == null) {
                             continue;
                         }
-                        final PathFinder.Result out = PathFinder.findPathSegment(this, from, goal, false, gap, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
+                        final PathFinder.Result out = PathFinder.findPathSegment(this, bounds, from, goal, false, gap, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
                         if (out.path != null && !out.enclosed) {
                             result = out;
                             break search;

@@ -22,10 +22,12 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.api.process.PathingCommand;
+import baritone.api.schematic.CompositeSchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.behavior.Behavior;
+import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
 import baritone.utils.schematic.StaticSchematic;
@@ -36,6 +38,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -100,6 +103,7 @@ public class LayeredBuildTest {
 
         private LevelChunk chunk;
         private int asked;
+        private int searched;
 
         private TestChunks() {
             super(null, 0);
@@ -107,6 +111,7 @@ public class LayeredBuildTest {
 
         @Override
         public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
+            searched++; // for every block that isn't in the chunk
             return x == 0 && z == 0 ? chunk : null;
         }
 
@@ -284,6 +289,12 @@ public class LayeredBuildTest {
     }
 
     @Test
+    public void aLayerHeightOfNothingIsOne() {
+        set(settings.layerHeight, 0);
+        startsWithTheLowestLayer();
+    }
+
+    @Test
     public void startsWithTheHighestLayer() {
         set(settings.layerOrder, true);
         tower(0);
@@ -291,6 +302,41 @@ public class LayeredBuildTest {
         put(2, 64 + 30, 3, Blocks.DIRT);
         assertGoesTo(2, 64 + 30, 3, start());
         assertEquals(Optional.of(HEIGHT - 30), builder.getMinLayer());
+    }
+
+    private void goTo(ResourceKey<Level> dimension) {
+        Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, builder, "ctx")).world();
+        TestBaritone.set(Level.class, world, "dimension", dimension);
+    }
+
+    /**
+     * After a death or a portal the same coordinates are somewhere else, and what stands there isn't ours to break
+     */
+    @Test
+    public void waitsWhileInAnotherDimension() {
+        goTo(Level.NETHER);
+        tower(0);
+        put(2, 64 + 10, 3, Blocks.DIRT);
+        assertGoesTo(2, 64 + 10, 3, start());
+
+        goTo(Level.OVERWORLD);
+        assertNull("goes on in the overworld", builder.onTick(false, true).goal);
+        assertTrue(builder.isPaused());
+        int said = chat.size();
+        assertNull(builder.onTick(false, true).goal);
+        assertEquals("says it more than once", said, chat.size());
+        builder.resume();
+        assertNull("resumed in the wrong one", builder.onTick(false, true).goal);
+        assertTrue(builder.isPaused());
+
+        goTo(Level.NETHER);
+        assertNull("goes on without being told", builder.onTick(false, true).goal);
+        builder.resume();
+        assertGoesTo(2, 64 + 10, 3, builder.onTick(false, true));
+
+        // and one that's started in the other dimension belongs there
+        goTo(Level.OVERWORLD);
+        assertGoesTo(2, 64 + 10, 3, start());
     }
 
     @Test
@@ -302,6 +348,39 @@ public class LayeredBuildTest {
         put(2, 64 + 3, 3, Blocks.DIRT);
         feet = new BetterBlockPos(5, 64 + 11, 3); // sees that this one is done, and doesn't see the other
         assertGoesTo(2, 64 + 3, 3, builder.onTick(false, true));
+    }
+
+    @Test
+    public void buildsTheRestWithoutLayersWhenTheyAreTurnedOff() {
+        tower(0);
+        put(2, 64 + 10, 3, Blocks.DIRT);
+        put(2, 64 + 30, 3, Blocks.DIRT);
+        assertGoesTo(2, 64 + 10, 3, start());
+        put(2, 64 + 10, 3, Blocks.STONE);
+        feet = new BetterBlockPos(5, 64 + 11, 3);
+        set(settings.buildInLayers, false);
+        assertGoesTo(2, 64 + 30, 3, builder.onTick(false, true));
+        put(2, 64 + 30, 3, Blocks.STONE);
+        feet = new BetterBlockPos(5, 64 + 31, 3);
+        assertNull("now it is done", builder.onTick(false, true));
+    }
+
+    /**
+     * Two selections, one of them forgotten far away
+     */
+    @Test
+    public void doesNotGoOverEverythingBetweenTwoParts() {
+        BlockState[][][] air = {{{Blocks.AIR.defaultBlockState()}}};
+        for (boolean layers : new boolean[]{true, false}) {
+            set(settings.buildInLayers, layers);
+            CompositeSchematic both = new CompositeSchematic(0, 0, 0);
+            both.put(new StaticSchematic(air), 0, 0, 0);
+            both.put(new StaticSchematic(air), 2000, 0, 2000);
+            chunks.searched = 0;
+            builder.buildInPlace("two", both, new Vec3i(0, 64, 0));
+            assertGoesTo(2000, 64, 2000, builder.onTick(false, true));
+            assertTrue("read " + chunks.searched + " blocks", chunks.searched < 100_000);
+        }
     }
 
     @Test

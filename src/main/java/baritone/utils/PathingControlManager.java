@@ -39,10 +39,14 @@ public class PathingControlManager implements IPathingControlManager {
     private final Baritone baritone;
     private final HashSet<IBaritoneProcess> processes; // unGh
     private final List<IBaritoneProcess> active;
+    private final Set<IBaritoneProcess> ordered = new LinkedHashSet<>(); // told to do something since the last tick, the last one at the end
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
+    private IBaritoneProcess inCharge; // the last one in control that wasn't temporary. the path there is, is for that one
+    private boolean startedOver; // or it's for something that this one doesn't want anymore
     private PathingCommand command;
     private boolean oldPathRemains; // it wasn't safe to cancel the path of the last process in control when that changed
+    private IBaritoneProcess keysFrom; // the last one in control since the keys were released, it can have left some held down
 
     public PathingControlManager(Baritone baritone) {
         this.baritone = baritone;
@@ -67,8 +71,13 @@ public class PathingControlManager implements IPathingControlManager {
     public void cancelEverything() { // called by PathingBehavior on TickEvent Type OUT
         inControlLastTick = null;
         inControlThisTick = null;
+        inCharge = null;
         command = null;
         active.clear();
+        synchronized (ordered) {
+            ordered.clear();
+        }
+        releaseKeys();
         for (IBaritoneProcess proc : processes) {
             proc.onLostControl();
             if (proc.isActive() && !proc.isTemporary()) { // it's okay only for a temporary thing (like combat pause) to maintain control even if you say to cancel
@@ -87,6 +96,24 @@ public class PathingControlManager implements IPathingControlManager {
         return Optional.ofNullable(command);
     }
 
+    /**
+     * Called by a process that wants something else from now on: the path and the search from before are of no use to it
+     */
+    public void startOver(IBaritoneProcess process) {
+        startedOver |= process == inCharge;
+    }
+
+    /**
+     * Called by a process that was told to do something. What was told last is what counts, also when the process has been
+     * active all along and only didn't get its turn, during a pause for example. Other mods call this from other threads
+     */
+    public void orderGiven(IBaritoneProcess process) {
+        synchronized (ordered) {
+            ordered.remove(process);
+            ordered.add(process);
+        }
+    }
+
     public void preTick() {
         inControlLastTick = inControlThisTick;
         inControlThisTick = null;
@@ -94,13 +121,35 @@ public class PathingControlManager implements IPathingControlManager {
         command = executeProcesses();
         if (command == null) {
             oldPathRemains = !p.cancelSegmentIfSafe();
+            releaseKeys();
             p.secretInternalSetGoal(null);
+            inCharge = null;
+            startedOver = false;
             return;
         }
-        if (!Objects.equals(inControlThisTick, inControlLastTick) && command.commandType != PathingCommandType.REQUEST_PAUSE && inControlLastTick != null && !inControlLastTick.isTemporary()) {
-            // if control has changed from a real process to another real process, and the new process wants to do something
-            oldPathRemains = !p.cancelSegmentIfSafe();
-            // get rid of the in progress stuff from the last process
+        if (inControlThisTick.isTemporary()) {
+            if (command.commandType != PathingCommandType.REQUEST_PAUSE && inControlLastTick != null && !inControlLastTick.isTemporary()) {
+                oldPathRemains = !p.cancelSegmentIfSafe();
+            }
+        } else if (inControlThisTick != inCharge || startedOver) {
+            // control has changed from one real process to another. maybe with a pause in between, or the new one starts
+            // with a pause, but the old one has lost control for good and nobody wants to go where it was going
+            if (inCharge != null) {
+                oldPathRemains = !p.cancelSegmentIfSafe();
+                // get rid of the in progress stuff from the last process
+            }
+            if (inControlThisTick != baritone.getFollowProcess()) {
+                // that one is inactive while nothing it follows is in sight, and would take over as soon as something is
+                baritone.getFollowProcess().onLostControl();
+            }
+            inCharge = inControlThisTick;
+            startedOver = false;
+        }
+        if (keysFrom == null || !inControlThisTick.isTemporary()) {
+            if (keysFrom != inControlThisTick && command.goal != null) {
+                releaseKeys(); // it only wants to walk, and it can be there already or not find a path
+            }
+            keysFrom = inControlThisTick;
         }
         switch (command.commandType) {
             case SET_GOAL_AND_PAUSE:
@@ -211,6 +260,20 @@ public class PathingControlManager implements IPathingControlManager {
         return other != goal && !(goal instanceof IGoalRenderPos && other instanceof GoalXZ);
     }
 
+    /**
+     * A process can break and place blocks without a path, and nobody else lets go of its keys when it ends in the
+     * middle of that. With a path they are the path's, and released together with it. What was pressed while no process
+     * was in control isn't ours
+     */
+    private void releaseKeys() {
+        if (keysFrom == null || baritone.getPathingBehavior().getCurrent() != null) {
+            return;
+        }
+        keysFrom = null;
+        baritone.getInputOverrideHandler().clearAllKeys();
+        baritone.getInputOverrideHandler().getBlockBreakHelper().stopBreakingBlock();
+    }
+
     public PathingCommand executeProcesses() {
         for (IBaritoneProcess process : processes) {
             if (process.isActive()) {
@@ -222,6 +285,14 @@ public class PathingControlManager implements IPathingControlManager {
                 active.remove(process);
             }
         }
+        synchronized (ordered) {
+            for (IBaritoneProcess process : ordered) {
+                if (active.remove(process)) {
+                    active.add(0, process);
+                }
+            }
+            ordered.clear();
+        }
         // ties are broken by which was added to the beginning of the list first
         active.sort(Comparator.comparingDouble(IBaritoneProcess::priority).reversed());
 
@@ -229,7 +300,9 @@ public class PathingControlManager implements IPathingControlManager {
         while (iterator.hasNext()) {
             IBaritoneProcess proc = iterator.next();
 
-            PathingCommand exec = proc.onTick(Objects.equals(proc, inControlLastTick) && baritone.getPathingBehavior().calcFailedLastTick(), baritone.getPathingBehavior().isSafeToCancel());
+            // if it started over, that search was for what it wanted before
+            boolean ownSearch = Objects.equals(proc, inControlLastTick) && !(startedOver && proc == inCharge);
+            PathingCommand exec = proc.onTick(ownSearch && baritone.getPathingBehavior().calcFailedLastTick(), baritone.getPathingBehavior().isSafeToCancel());
             if (exec == null) {
                 if (proc.isActive()) {
                     throw new IllegalStateException(proc.displayName() + " actively returned null PathingCommand");
@@ -238,7 +311,13 @@ public class PathingControlManager implements IPathingControlManager {
             } else if (exec.commandType != PathingCommandType.DEFER) {
                 inControlThisTick = proc;
                 if (!proc.isTemporary()) {
-                    iterator.forEachRemaining(IBaritoneProcess::onLostControl);
+                    while (iterator.hasNext()) {
+                        IBaritoneProcess lost = iterator.next();
+                        lost.onLostControl();
+                        if (!lost.isTemporary() && !lost.isActive()) {
+                            iterator.remove(); // so that it's newly active if it's given something to do before the next tick
+                        }
+                    }
                 }
                 return exec;
             }

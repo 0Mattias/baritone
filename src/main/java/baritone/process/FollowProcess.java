@@ -62,7 +62,8 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     private Goal towards(Entity following) {
         BlockPos pos;
         if (Baritone.settings().followOffsetDistance.value == 0 || into) {
-            pos = following.blockPosition();
+            // an item gets walked to where it can be picked up, not dug out from what it lies on
+            pos = into ? DroppedItems.whereItLies(ctx.world(), following.position()) : following.blockPosition();
         } else {
             GoalXZ g = GoalXZ.fromDirection(following.position(), Baritone.settings().followOffsetDirection.value, Baritone.settings().followOffsetDistance.value);
             pos = new BetterBlockPos(g.getX(), following.position().y, g.getZ());
@@ -85,7 +86,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
             return false;
         }
         int maxDist = Baritone.settings().followTargetMaxDistance.value;
-        if (maxDist != 0 && entity.distanceToSqr(ctx.player()) > maxDist * maxDist) {
+        if (maxDist != 0 && entity.distanceToSqr(ctx.player()) > (double) maxDist * maxDist) {
             return false;
         }
         // this used to also check that the entity is in ctx.entitiesStream(), which it is, because that's where
@@ -118,17 +119,26 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
 
     @Override
     public String displayName0() {
-        return "Following " + cache;
+        return "Following " + cache.stream().map(FollowProcess::describe).collect(Collectors.toList());
+    }
+
+    /**
+     * What to call an entity in chat. The game's own description of one ends in where it is
+     */
+    public static String describe(Entity entity) {
+        return Baritone.settings().censorCoordinates.value ? entity.getName().getString() : entity.toString();
     }
 
     @Override
     public void follow(Predicate<Entity> filter) {
+        baritone.getPathingControlManager().orderGiven(this);
         this.filter = filter;
         this.into = false;
     }
 
     @Override
     public void pickup(Predicate<ItemStack> filter) {
+        baritone.getPathingControlManager().orderGiven(this);
         this.filter = e -> e instanceof ItemEntity && filter.test(((ItemEntity) e).getItem());
         this.into = true;
     }

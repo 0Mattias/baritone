@@ -25,6 +25,7 @@ import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
+import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
 import baritone.utils.pathing.BetterWorldBorder;
@@ -98,7 +99,9 @@ public class InputOverrideHandlerTest {
             NonNullList<ItemStack> items = player.getInventory().items;
             switch (method.getName()) {
                 case "windowClick": // the slot and the hotbar slot that it's swapped with
-                    Collections.swap(items, (Integer) args[1], (Integer) args[2]);
+                    if (player.containerMenu == player.inventoryMenu) { // the game ignores it otherwise
+                        Collections.swap(items, (Integer) args[1], (Integer) args[2]);
+                    }
                     return null;
                 case "processRightClickBlock":
                     if (args[2] == InteractionHand.MAIN_HAND) {
@@ -120,6 +123,8 @@ public class InputOverrideHandlerTest {
                     return controller;
                 case "objectMouseOver":
                     return ground;
+                case "playerRotations":
+                    return new Rotation(0, 0);
                 case "world":
                     return null;
                 default:
@@ -187,6 +192,21 @@ public class InputOverrideHandlerTest {
         rightClick(true);
         endOfTick(); // waiting to stand still, for example. nobody clears the keys then
         assertEquals(Collections.emptyList(), used);
+    }
+
+    @Test
+    public void norWhileAChestIsOpen() {
+        for (int i = 0; i < WAIT; i++) {
+            endOfTick();
+        }
+        player.containerMenu = TestBaritone.allocate(InventoryMenu.class);
+        for (int i = 0; i < 2 * WAIT; i++) {
+            rightClick(true);
+            assertEquals(Collections.emptyList(), used);
+        }
+        player.containerMenu = player.inventoryMenu;
+        rightClick(true);
+        assertEquals("as soon as it's closed", Arrays.asList(Items.WHEAT_SEEDS), used);
     }
 
     @Test
