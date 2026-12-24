@@ -36,7 +36,6 @@ import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarpetBlock;
-import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -227,21 +226,8 @@ public class MovementTraverse extends Movement {
             return state;
         }
 
-        if (pb0.getBlock() instanceof FenceGateBlock || pb1.getBlock() instanceof FenceGateBlock) {
-            BlockPos blocked = !MovementHelper.isGatePassable(ctx, positionsToBreak[0], src.above()) ? positionsToBreak[0]
-                    : !MovementHelper.isGatePassable(ctx, positionsToBreak[1], src) ? positionsToBreak[1]
-                    : null;
-            if (blocked != null) {
-                Optional<Rotation> rotation = RotationUtils.reachable(ctx, blocked);
-                if (rotation.isPresent()) {
-                    state.setTarget(new MovementState.MovementTarget(rotation.get(), true));
-                    // the click goes to whatever we're looking at this tick, and we don't turn to the gate until the next one
-                    if (ctx.isLookingAt(blocked)) {
-                        state.setInput(Input.CLICK_RIGHT, true);
-                    }
-                    return state;
-                }
-            }
+        if (!MovementHelper.openGates(ctx, state, src, dest)) {
+            return state;
         }
 
         boolean isTheBridgeBlockThere = MovementHelper.canWalkOn(ctx, positionToPlace) || ladder || MovementHelper.canUseFrostWalker(ctx, positionToPlace);

@@ -874,6 +874,41 @@ public interface MovementHelper extends ActionCosts, Helper {
         return true;
     }
 
+    /**
+     * Open the closed fence gates in the way from src to dest, which are next to each other, at any height
+     *
+     * @return Whether or not there is nothing left to open
+     */
+    static boolean openGates(IPlayerContext ctx, MovementState state, BetterBlockPos src, BetterBlockPos dest) {
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        for (int y = Math.max(src.y, dest.y) + 1; y >= Math.min(src.y, dest.y); y--) {
+            for (BlockPos pos : new BlockPos[]{new BlockPos(src.x, y, src.z), new BlockPos(dest.x, y, dest.z)}) {
+                BlockState gate = bsi.get0(pos);
+                if (!(gate.getBlock() instanceof FenceGateBlock) || gate.getValue(FenceGateBlock.OPEN)) {
+                    continue;
+                }
+                if (pos.getX() == src.x && pos.getZ() == src.z) {
+                    // pressed up against a gate we are in its block already. it's only in the way if we go to the other side
+                    boolean alongX = gate.getValue(HorizontalDirectionalBlock.FACING).getAxis() == Direction.Axis.X;
+                    double ahead = alongX ? src.x + 0.5 - ctx.player().position().x : src.z + 0.5 - ctx.player().position().z;
+                    if (ahead * (alongX ? dest.x - src.x : dest.z - src.z) <= 0) {
+                        continue;
+                    }
+                }
+                Optional<Rotation> rotation = RotationUtils.reachable(ctx, pos);
+                if (rotation.isPresent()) {
+                    state.setTarget(new MovementTarget(rotation.get(), true));
+                    // the click goes to whatever we're looking at this tick, and we don't turn to the gate until the next one
+                    if (ctx.isLookingAt(pos)) {
+                        state.setInput(Input.CLICK_RIGHT, true);
+                    }
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     static PlaceResult attemptToPlaceABlock(MovementState state, IBaritone baritone, BlockPos placeAt, boolean preferDown, boolean wouldSneak) {
         IPlayerContext ctx = baritone.getPlayerContext();
         Optional<Rotation> direct = RotationUtils.reachable(ctx, placeAt, wouldSneak); // we assume that if there is a block there, it must be replacable
