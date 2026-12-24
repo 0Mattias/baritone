@@ -61,8 +61,8 @@ Lanes are nearly as good at finding somebody as anything cleverer, and better wh
 gives up after three, and landing is simplified. After the marks were set, the escort's attackers were made harder for every way alike. Over
 islands the swap showed three faults in the scene, and each time it was flown again over new land with that one mended for every way alike: bots circled down into
 lava, since the simulator has no landing code; the player flew down into the void; and bots on their way to the supplies got stuck beneath an island, which
-cost 11 of 360 and 97% in place of 99%. Real bots go there by Baritone's pathfinder. Then a fresh reader found 14 faults, one of them lanes that began at the
-far end of the square, and everything was flown again over new land with those mended. The numbers are from that last time. The time before, the escort
+cost 11 of 360 and 97% in place of 99%. Real bots go there by Baritone's pathfinder. A fresh reader also found 14 faults, one of them lanes that began at the
+far end of the square, and everything was flown again over new land with those mended. The numbers are from each last time. The time before, the escort
 had 55% against 43%, and `Pack` 71% against 68%.
 
 ## Journeys
