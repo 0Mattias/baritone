@@ -49,6 +49,7 @@ public class SwarmSuppliesTest {
         // in the bot's own bag
         int spares;
         boolean noWay;
+        boolean wornOut;
         private SwarmTask on;
         private int ticks;
 
@@ -97,7 +98,7 @@ public class SwarmSuppliesTest {
             assertTrue(task.fresh);
             if (this.spares > 0) {
                 this.spares--;
-                SwarmSuppliesTest.this.sky.elytra = 432;
+                SwarmSuppliesTest.this.sky.elytra = this.wornOut ? 100 : 432;
             }
             progress.done = true;
             return progress;
@@ -278,5 +279,59 @@ public class SwarmSuppliesTest {
         }
         assertEquals("[take, take]", this.chest.did.toString());
         assertEquals(10, this.sky.fireworks);
+    }
+
+    @Test
+    public void comesDownWhenThereIsNoWayThere() {
+        this.inTheAir();
+        this.sky.fireworks = 200;
+        this.sky.elytra = 300;
+        this.sky.refusal = "has no elytra pathfinder on this computer";
+        this.run(1100);
+        assertFalse(this.sky.gliding);
+        assertTrue("" + this.sky.fireworks, this.sky.fireworks > 150);
+        assertEquals("[has no elytra pathfinder on this computer]", this.refusals().toString());
+        assertEquals(20, this.sky.health, 0.01);
+        // and after a while once more
+        this.sky.refusal = null;
+        this.run(3000);
+        assertEquals(320, this.sky.fireworks);
+    }
+
+    @Test
+    public void doesNotEmptyTheChestForAGoodElytra() {
+        this.sky.pos = new Vec3(990, 32, 0);
+        this.sky.fireworks = 320;
+        this.sky.elytra = 10;
+        this.chest.wornOut = true;
+        this.run(12_000);
+        assertEquals(2, this.chest.elytra);
+        assertEquals("[no good elytra at the supplies]", this.refusals().toString());
+    }
+
+    @Test
+    public void withoutTheRestOfItsBagItFetchesNothing() {
+        this.bot.refills(false);
+        this.bot.connected();
+        this.bot.lines();
+        this.refill();
+        this.tick();
+        assertEquals("[don't know how]", this.refusals().toString());
+        assertEquals("[]", this.chest.did.toString());
+    }
+
+    @Test
+    public void suppliesInAnotherDimensionAreNotThere() {
+        this.sky.fireworks = 200;
+        this.sky.gliding = true;
+        this.sky.motion = new Vec3(1.5, 0, 0);
+        for (int i = 0; i < 900; i++) {
+            if (i % 5 == 0) {
+                this.order("{\"do\":\"refill\",\"at\":[1000.5,33,0.5],\"rockets\":320,\"wing\":400,\"dim\":\"minecraft:the_nether\"}");
+            }
+            this.tick();
+        }
+        assertEquals("[is in another dimension]", this.refusals().toString());
+        assertFalse(this.sky.gliding);
     }
 }

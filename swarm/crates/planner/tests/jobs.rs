@@ -129,3 +129,56 @@ fn nobody_is_swapped_out_unless_it_is_asked_for() {
     c.run(200, &[("ward", [10., 150., 3.], STILL)]);
     assert!(c.acts.values().all(|a| !matches!(a, Act::Refill { .. })));
 }
+
+#[test]
+fn a_pack_without_any_bots_waits() {
+    let mut c = Crew::new(Rules::default(), &row(2), &ALL);
+    let job = c.p.add(Pack::new(pack::Settings::new(&["one", "two"])));
+    c.run(10, &[("one", [0., 150., 60.], STILL)]);
+    for b in ["b0", "b1"] { c.p.hear(Up::Bye { bot: b.into(), t: c.t, why: String::new() }, c.t).unwrap(); }
+    for t in c.t..c.t + 100 { c.p.tick(t); }
+    assert!(!c.p.stage(job).unwrap().over());
+}
+
+#[test]
+fn a_bot_that_fell_silent_is_nobody_to_find() {
+    let mut c = Crew::new(Rules::default(), &row(3), &ALL);
+    let set = search::Settings { target: None, friends: vec![], from: From::Area { x: 0., z: 0., half: 1000. }, min: 1, max: 3, floor: 64., roof: 300., limit: 5000 };
+    let job = c.p.add(Search::new(set));
+    c.run(10, &[]);
+    c.bots.remove(1);
+    c.run(100, &[("b1", [10., 150., 0.], STILL)]);
+    assert!(!c.p.stage(job).unwrap().over());
+}
+
+#[test]
+fn whoever_defends_himself_against_the_player_is_no_attacker() {
+    let mut c = Crew::new(Rules::default(), &row(2), &ALL);
+    c.p.add(Escort::new(escort::Settings::new("ward")));
+    let all = [("ward", [10., 150., 3.], STILL), ("x", [12., 150., 3.], STILL)];
+    c.run(20, &all);
+    let hurt = |c: &mut Crew, other: &str, by: &str| { let t = c.t; c.p.hear(Up::Hurt { bot: "b0".into(), t, other: other.into(), by: by.into() }, t).unwrap(); c.run(10, &all); };
+    let any = |c: &Crew| c.acts.values().any(|a| matches!(a, Act::Guard { foes, .. } if !foes.is_empty()));
+    hurt(&mut c, "x", "ward");
+    hurt(&mut c, "ward", "x");
+    assert!(!any(&c));
+    c.run(300, &all);
+    hurt(&mut c, "ward", "x");
+    assert!(any(&c), "that was no answer any more");
+}
+
+#[test]
+fn stays_beside_a_player_who_flies_low() {
+    let mut c = Crew::new(Rules::default(), &row(3), &ALL);
+    c.p.add(Escort::new(escort::Settings { floor: 150., ..escort::Settings::new("ward") }));
+    c.run(20, &[("ward", [10., 148., 3.], STILL)]);
+    for a in c.acts.values() { let Act::Guard { off, .. } = a else { panic!("{a:?}") }; assert!(off.iter().map(|x| x * x).sum::<f64>().sqrt() < 4., "{off:?}"); }
+}
+
+#[test]
+fn a_bot_that_does_not_know_how_is_never_sent_for_supplies() {
+    let rules = Rules { swap: Some(Swap::new([0., 64., 0.], 2)), ..Rules::default() };
+    let mut c = Crew::new(rules, &row(2), &["fly", "meet", "land"]);
+    c.p.add(Escort::new(escort::Settings::new("ward")));
+    for r in (3..60).rev() { for b in &mut c.bots { b.2 = r; } c.run(26, &[("ward", [10., 150., 3.], STILL)]); assert!(c.acts.values().all(|a| a.name() != "refill"), "{:?}", c.acts); }
+}

@@ -51,6 +51,7 @@ impl Pack {
     /// Who goes for whom. `open` are the numbers of those still to be caught.
     fn share(&mut self, v: &View, open: &[usize]) {
         self.crew.retain(|b, p| v.crew.iter().any(|c| c.id == *b) && open.contains(p));
+        if v.crew.is_empty() { return; }
         if !self.set.shift && self.crew.len() == v.crew.len() { return; }
         let soar = v.crew.iter().all(|b| b.soars());
         // Ticks until a bot is there, and how much that runner counts.

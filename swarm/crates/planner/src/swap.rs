@@ -5,14 +5,16 @@
 //! go long before they have to.
 
 use crate::Bot;
-use std::collections::BTreeMap;
-use swarm_link::Vec3;
+use std::collections::{BTreeMap, BTreeSet};
+use swarm_link::{State, Vec3};
 use swarm_pilot::{Fix, geo::*};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Swap {
     /// Where the supplies are.
     pub at: Vec3,
+    /// The dimension that they are in. A bot in another one refuses. Without it nobody asks.
+    pub dim: Option<String>,
     /// How many bots a job gets. The others wait.
     pub duty: usize,
     /// What a full bot has.
@@ -22,14 +24,16 @@ pub struct Swap {
     pub stop: i64,
     /// Ticks kept back, for a detour or a fight on the way.
     pub spare: i64,
-    /// Send somebody out before he is needed. Without it each goes home when it has to and somebody full sets out then, to
+    /// Send somebody out before it is needed. Without it each goes home when it has to and somebody full sets out then, to
     /// compare with.
     pub ahead: bool,
 }
-impl Swap { pub fn new(at: Vec3, duty: usize) -> Swap { Swap { at, duty, rockets: 640, wing: 400, stop: 400, spare: 600, ahead: true } } }
+impl Swap { pub fn new(at: Vec3, duty: usize) -> Swap { Swap { at, dim: None, duty, rockets: 640, wing: 400, stop: 400, spare: 600, ahead: true } } }
 
 /// Blocks per tick over the ground on the way there or back, with some allowance for walls and turns.
 const TRIP: f64 = 1.45;
+/// Nobody sets out with less health than this.
+const WELL: f32 = 14.;
 
 /// How fast one bot has been using things up.
 #[derive(Clone, Copy, Debug, Default)]
@@ -54,7 +58,7 @@ impl Wear {
 pub(crate) enum Doing { /** On its way to take over from that one. */ Relief(String), /** Back to the supplies, or taking things there. */ Home }
 
 #[derive(Default)]
-pub(crate) struct Swaps { pub wear: BTreeMap<String, Wear>, pub doing: BTreeMap<String, Doing> }
+pub(crate) struct Swaps { pub wear: BTreeMap<String, Wear>, pub doing: BTreeMap<String, Doing>, /** Full, and waiting to heal. */ pub hurt: BTreeSet<String> }
 
 impl Swaps {
     fn trip(s: &Swap, from: Vec3) -> f64 { len(sub(s.at, from)) / TRIP + 60. }
@@ -63,7 +67,9 @@ impl Swaps {
         let (Some(x), Some(f)) = (&b.state, b.fix()) else { return 0. };
         self.wear.get(&b.id).copied().unwrap_or_default().lasts(x.rockets, x.wing) - Self::trip(s, f.on(now)) * 1.15 - s.spare as f64
     }
-    pub fn full(s: &Swap, b: &Bot) -> bool { b.state.as_ref().is_some_and(|x| x.rockets * 10 >= s.rockets * 8 && x.wing * 10 >= s.wing * 8 && x.hp >= 14.) }
+    fn stocked(s: &Swap, x: &State) -> bool { x.rockets * 10 >= s.rockets * 8 && x.wing * 10 >= s.wing * 8 }
+    pub fn full(s: &Swap, b: &Bot) -> bool { b.state.as_ref().is_some_and(|x| Self::stocked(s, x) && x.hp >= WELL) }
+    pub fn hurt(s: &Swap, b: &Bot) -> bool { b.state.as_ref().is_some_and(|x| Self::stocked(s, x) && x.hp < WELL) }
 
     /// Whom to send home, and which of the waiting ones to send out for whom. `duty` are those with a job, `ready` the full ones without.
     pub fn plan(&mut self, s: &Swap, duty: &[&Bot], ready: &[&Bot], bots: usize, now: i64) -> (Vec<String>, Vec<(String, String)>) {

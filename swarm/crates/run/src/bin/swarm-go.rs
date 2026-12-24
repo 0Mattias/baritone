@@ -10,9 +10,9 @@ use swarm_run::go::{Go, Move, Setup};
 
 const USAGE: &str = "swarm-go search --area X,Z,HALF [--runner NAME]        look for somebody in a square
 swarm-go pack --runner NAME,NAME [--area X,Z,HALF]     catch several
-swarm-go escort --player NAME [--foe NAME,NAME]        stay with a player and keep attackers off
+swarm-go escort --player NAME [--foe NAME,NAME] [--friend NAME,NAME]   stay with a player and keep attackers off
           [--bots 3] [--floor 80] [--roof 300] [--seconds 300] [--listen 127.0.0.1:4747] [--out moves.jsonl]
-          [--supplies X,Y,Z --duty 2 [--rockets 256] [--wing 400]]   a chest: bots are swapped out before they run low
+          [--supplies X,Y,Z --duty 2 [--rockets 256] [--wing 400] [--dim minecraft:overworld]]   a chest: bots are swapped out before they run low
           [--fly NAME=X,Y,Z/X,Y,Z/...]   fly this player round these places from here
           [--attack NAME,NAME [--after SECONDS]]       have these players attack the one of --player
 In each game: #set swarmMoves true, and then #set swarmPlanner 127.0.0.1:4747. Bots and flown players need it both.";
@@ -83,6 +83,8 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
             "--runner" => set.runners = names(&v),
             "--player" => set.player = v,
             "--foe" => set.foes = names(&v),
+            "--friend" => set.friends = names(&v),
+            "--dim" => set.dim = Some(v),
             "--area" => { let [x, z, half] = numbers(&v).ok_or_else(bad)?; set.area = Some((x, z, half)); }
             "--supplies" => set.supplies = Some(numbers(&v).ok_or_else(bad)?),
             "--duty" => set.duty = v.parse().map_err(|_| bad())?,

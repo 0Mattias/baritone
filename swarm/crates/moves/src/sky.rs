@@ -201,7 +201,7 @@ impl<'a> Sky<'a> {
         if x.down {
             x.past.push_back(x.b.p); x.past.pop_front();
             match act {
-                Act::Refill { at, rockets, wing } => {
+                Act::Refill { at, rockets, wing, .. } => {
                     // It takes a while to walk to the chest, look for things and put an elytra on.
                     if Self::far(x.b.p, at) < 24. && t >= x.busy { if x.busy == 0 { x.busy = t + 200; } else if let Some((_, r, d)) = self.depot { x.b.rockets = (rockets as i32).min(r); x.wing = (wing as i32).min(d).max(x.wing); x.b.hp = 20.; } }
                 }
@@ -234,7 +234,10 @@ impl<'a> Sky<'a> {
                 // Coming down on a ledge or an island is the landing code's job, and it has its own tests in the fork. Whoever
                 // gets this near is taken as landed, ten seconds later.
                 if Self::far(p, *at) < 40. { x.down = true; x.b.p = *at; x.busy = t + 400; }
-                spiral(Some(*at))
+                // The way there is that of Baritone's pathfinder, which goes round an island and not up against its underside. Here
+                // whoever is lower than the chest climbs first, and well away from it.
+                let r = [at[0] - p[0], 0., at[2] - p[2]];
+                if p[1] < at[1] + 10. { let out = if len(r) > 150. { 1. } else { -1. }; let u = if len(r) > 1. { unit(r) } else { [1., 0., 0.] }; ([u[0] * out, 0.6, u[2] * out], true) } else { spiral(Some(*at)) }
             }
             a => {
                 let sight = if let Act::Meet { other, .. } = a { meets.push(other.clone()); x.sights.get(other) } else { None };

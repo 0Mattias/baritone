@@ -46,11 +46,13 @@ impl Settings {
 
 /// The speed that is reckoned with for somebody who dives at the player.
 const DIVE: f64 = 2.3;
+/// Ticks after a blow from the player in which a blow back doesn't make an attacker.
+const DEFENCE: i64 = 200;
 
-pub struct Escort { pub set: Settings, marked: BTreeSet<String>, begun: Option<i64>, slots: BTreeMap<String, usize>, duty: BTreeMap<String, String>, /** For how long somebody has been coming straight at them. */ coming: BTreeMap<String, i64>, cloud: Option<Cloud>, own: BTreeMap<String, String> }
+pub struct Escort { pub set: Settings, marked: BTreeSet<String>, /** Whom the player hit, and when last. */ struck: BTreeMap<String, i64>, begun: Option<i64>, slots: BTreeMap<String, usize>, duty: BTreeMap<String, String>, /** For how long somebody has been coming straight at them. */ coming: BTreeMap<String, i64>, cloud: Option<Cloud>, own: BTreeMap<String, String> }
 
 impl Escort {
-    pub fn new(set: Settings) -> Escort { let marked = set.foes.iter().cloned().collect(); Escort { set, marked, begun: None, slots: BTreeMap::new(), duty: BTreeMap::new(), coming: BTreeMap::new(), cloud: None, own: BTreeMap::new() } }
+    pub fn new(set: Settings) -> Escort { let marked = set.foes.iter().cloned().collect(); Escort { set, marked, struck: BTreeMap::new(), begun: None, slots: BTreeMap::new(), duty: BTreeMap::new(), coming: BTreeMap::new(), cloud: None, own: BTreeMap::new() } }
     /// Who counts as an attacker by now.
     pub fn marked(&self) -> impl Iterator<Item = &String> { self.marked.iter() }
 }
@@ -67,8 +69,11 @@ impl Job for Escort {
         Some(others.get(&self.set.ward).and_then(|t| t.fix()).map_or(0., |f| len(sub(f.on(now), me))))
     }
 
-    fn hurt(&mut self, other: &str, by: &str, ours: bool, _now: i64) {
-        // Somebody who hits back at a bot that hit him first is marked already.
+    fn hurt(&mut self, other: &str, by: &str, ours: bool, now: i64) {
+        if by == self.set.ward { self.struck.insert(other.into(), now); return; }
+        // Whoever the player went for may defend themselves, and so does armor with thorns.
+        if other == self.set.ward && self.struck.get(by).is_some_and(|t| now - t < DEFENCE) { return; }
+        // Somebody who hits back at a bot that hit them first is marked already.
         if (other == self.set.ward || ours) && by != self.set.ward && !self.set.friends.iter().any(|f| f == by) { self.marked.insert(by.into()); }
     }
 
@@ -76,7 +81,8 @@ impl Job for Escort {
         let end = |stage| Plan { stage, acts: BTreeMap::new(), net: vec![] };
         let begun = *self.begun.get_or_insert(v.now);
         if v.now - begun > self.set.limit { return end(Stage::Done("time is up".into())); }
-        let y = |h: f64| h.clamp(self.set.floor + 6., (self.set.roof - 4.).max(self.set.floor + 6.));
+        let (floor, roof) = (self.set.floor + 6., (self.set.roof - 4.).max(self.set.floor + 6.));
+        let y = |h: f64| h.clamp(floor, roof);
         let Some(track) = v.others.get(&self.set.ward).filter(|t| t.known() && t.age(v.now) <= 60) else {
             // Out of sight. Look where they should be by now.
             let last = v.others.get(&self.set.ward).and_then(|t| Some((t.fix()?, t.age(v.now))));
@@ -97,6 +103,8 @@ impl Job for Escort {
         let ward = track.fix().expect("known");
         let here = ward.on(v.now);
         let at = |b: &Bot| b.fix().map_or(here, |f| f.on(v.now));
+        // Beside a player who flies lower or higher than that, they do too. From up there they could hit nobody.
+        let y = |h: f64| h.clamp(floor.min(here[1] - 1.), roof.max(here[1] + 1.));
 
         // Who is about, and who of them is up to something.
         let mut foes: Vec<(f64, &String, Fix)> = vec![];

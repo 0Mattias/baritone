@@ -36,7 +36,7 @@ been in the real game yet.** `swarm-go` starts them with real bots, and [MOVES-T
 | | What it does |
 | --- | --- |
 | `Search` | Looks for somebody whom nobody sees, in a square or from where somebody was last seen. It keeps 500 guesses of where that is, and each bot flies where it rules out the most of them |
-| `Escort` | Stays with a player and hits attackers. Only those count who were named, or who hurt the player or a bot |
+| `Escort` | Stays with a player and hits attackers. Only those count who were named, or who hurt the player or a bot, unless the player went for them first |
 | `Pack` | Several runners at once. Bots are shared out evenly, and move over when one is caught or lost |
 | `Rules::swap` | Any job for longer than one bot's fireworks last: a full bot sets out before the other one has to go home |
 
@@ -45,18 +45,25 @@ any of it was built:
 
 | | Simple way | This | Mark | |
 | --- | --- | --- | --- | --- |
-| Somebody lost is seen again within a minute | 50% | **83%** | 70%, and 20 points more | met |
-| Found within 4 minutes in 3,000 by 3,000 blocks | 37%, in lanes | 44% | 10 points more | missed |
-| The player lives for 90 seconds, against one to three attackers | 43%, bots beside them (18% with none) | 55% | 85%, and at most two thirds of the hits | missed |
-| Runners hit within 90 seconds | 68%, split evenly for good | 71% | 10 points more | missed |
-| At least four bots on duty, over 40 minutes | 30% of the time. 81% when each goes home as it runs low | **99%** | 95% of the time | met |
+| Somebody lost is seen again within a minute | 46% | **81%** | 70%, and 20 points more | met |
+| Found within 4 minutes in 3,000 by 3,000 blocks | 32%, in lanes | 37% | 10 points more | missed |
+| The player lives for 90 seconds, against one to three attackers | 50%, bots beside them (22% with none) | 66% | 85%, and at most two thirds of the hits | missed: also 81% of the hits |
+| Runners hit within 90 seconds | 67%, split evenly for good | 74% | 10 points more | missed |
+| At least four bots on duty, over 40 minutes | 30% of the time. 78% when each goes home as it runs low | **99%** | 95% of the time | met |
 
-**What that says.** An escort can't stop the first blow: seven in ten hits came from somebody who hadn't been hit himself yet, and most of them in one
-fast pass. Bots that stay close make the attacker pay for it and drive off the second one.
+**What that says.** An escort can't stop the first blow: seven in ten hits came from somebody who hadn't been hit yet, and most of them in one
+fast pass. Bots that stay close make the attacker pay for it and drive off the second one. Against attackers who turn on the bots it costs bots, about
+one in ten in 90 seconds.
+Moving bots over pays more the longer it goes on: after 3 minutes 84% of the runners are hit against 73%.
+Lanes are nearly as good at finding somebody as anything cleverer, and better when that somebody sits still.
 
-The swap was flown three times. Over islands the first two showed faults in the scene: bots circled down into lava, because the simulator has no landing code,
-and the player flew down into the void. Both were mended for every way alike, and each time it was flown again over new land. The
-numbers are from the last time.
+**How far to trust it.** Runners, attackers and bots were all written by the same hand. Everybody has 20 health, loses 5 with every blow and doesn't heal, an attacker
+gives up after three, and landing is simplified. After the marks were set, the escort's attackers were made harder for every way alike. Over
+islands the swap showed three faults in the scene, and each time it was flown again over new land with that one mended for every way alike: bots circled down into
+lava, since the simulator has no landing code; the player flew down into the void; and bots on their way to the supplies got stuck beneath an island, which
+cost 11 of 360 and 97% in place of 99%. Real bots go there by Baritone's pathfinder. Then a fresh reader found 14 faults, one of them lanes that began at the
+far end of the square, and everything was flown again over new land with those mended. The numbers are from that last time. The time before, the escort
+had 55% against 43%, and `Pack` 71% against 68%.
 
 ## Journeys
 

@@ -42,6 +42,8 @@ final class SwarmSupplies {
     SwarmOrder order;
     // somebody may fill up the chest, so it looks again after a minute
     private static final int AGAIN_TICKS = 1200;
+    // when none of so many was good enough, no more of them are taken out
+    private static final int MAX_ELYTRA = 3;
 
     /**
      * Why there is no more to get here, or {@code null}
@@ -50,6 +52,8 @@ final class SwarmSupplies {
     private long problemAt;
     private String said;
     private String stage;
+    private int elytra;
+    private long failedAt = Long.MIN_VALUE;
 
     SwarmSupplies(final SwarmOrder order) {
         this.order = order;
@@ -71,6 +75,17 @@ final class SwarmSupplies {
     void begin() {
         this.stage = null;
         this.problem = null;
+    }
+
+    /**
+     * It couldn't fly there
+     */
+    void noWay(final long now) {
+        this.failedAt = now;
+    }
+
+    boolean mayFly(final long now) {
+        return this.failedAt == Long.MIN_VALUE || now - this.failedAt >= AGAIN_TICKS;
     }
 
     void fail(final String problem, final long now) {
@@ -100,6 +115,7 @@ final class SwarmSupplies {
         if (rockets <= 0 && !worn) {
             this.begin(); // all there. what is used up later is fetched again
             this.said = null;
+            this.elytra = 0;
             return null;
         }
         if (this.problem != null) {
@@ -113,6 +129,7 @@ final class SwarmSupplies {
             this.stage = worn ? WEAR : TAKE;
         } else if (over && this.stage.equals(WEAR)) {
             this.stage = TAKE; // whether or not there was one
+            this.elytra++;
         } else if (over && this.stage.equals(TAKE)) {
             if (!"done".equals(end.get("is").getAsString())) {
                 final String why = end.has("why") ? end.get("why").getAsString() : "";
@@ -134,7 +151,7 @@ final class SwarmSupplies {
                 if (rockets > 0) {
                     goods.put(FIREWORKS, rockets);
                 }
-                if (worn) {
+                if (worn && this.elytra <= MAX_ELYTRA) {
                     goods.put(ELYTRA, 1);
                 }
                 final int[] chest = {(int) Math.floor(this.order.told.at.x), (int) Math.floor(this.order.told.at.y), (int) Math.floor(this.order.told.at.z)};

@@ -12,15 +12,14 @@ use swarm_train::{mind::Kind, world::World};
 pub struct Outcome { pub good: bool, pub when: Option<i64>, pub share: f64, pub hits: u32, pub wrong: u32, pub lost: u32, pub stranded: u32, pub note: String }
 
 /// One moment, for a film.
-pub struct Frame { pub bots: Vec<(Vec3, Vec3, bool, bool, i32)>, pub souls: Vec<(Vec3, Vec3, bool, bool)>, pub says: Vec<String>, pub cloud: Vec<[f64; 2]>, pub net: Vec<Vec3>, pub jobs: Vec<Option<String>> }
+pub struct Frame { pub bots: Vec<(Vec3, Vec3, bool, bool, i32)>, pub souls: Vec<(Vec3, Vec3, bool, bool)>, pub says: Vec<String>, pub jobs: Vec<Option<String>> }
 pub type Film<'a> = Option<&'a mut Vec<Frame>>;
 
-fn frame(s: &Sky, ev: &[Event], cloud: Vec<[f64; 2]>) -> Frame {
+fn frame(s: &Sky, ev: &[Event]) -> Frame {
     Frame {
         bots: s.bots.iter().map(|b| (b.b.p, b.b.look, b.b.burn > 0, b.b.up && !b.down, b.b.rockets)).collect(),
         souls: s.souls.iter().map(|b| (b.b.p, b.b.look, b.b.burn > 0, b.b.up && !b.gone)).collect(),
         says: ev.iter().map(|e| match e { Event::Touch { bot, other } => format!("touch {bot} {other}"), Event::Struck { other, by, .. } => format!("struck {other} {by}"), Event::Died { who, .. } => format!("died {who}"), Event::Say(t) => format!("say {t}") }).collect(),
-        cloud, net: vec![],
         jobs: s.bots.iter().map(|b| b.have.as_ref().map(|o| match &o.act { Act::Meet { other, .. } => format!("meet {other}"), a => a.name().into() })).collect(),
     }
 }
@@ -29,7 +28,7 @@ fn dead(s: &Sky) -> u32 { s.bots.iter().filter(|b| !b.b.up).count() as u32 }
 // ---- 1a. An area.
 
 /// Side by side over the area in lanes, back and forth. The simple way to search.
-struct Lanes { x: f64, z: f64, half: f64, target: String, y: f64, at: BTreeMap<String, (usize, usize)> }
+struct Lanes { x: f64, z: f64, half: f64, target: String, y: f64, at: BTreeMap<String, (usize, usize)>, /** The lane that they begin with. */ begin: Option<usize> }
 impl Job for Lanes {
     fn size(&self) -> (usize, usize) { (1, 10) }
     fn fits(&self, b: &Bot, _: &BTreeMap<String, Track>, _: i64) -> Option<f64> { b.fix().map(|_| 0.) }
@@ -40,13 +39,16 @@ impl Job for Lanes {
         let gap = 2. * self.half / lanes as f64;
         // The end of the area where they begin is the nearer one.
         let first = v.crew.iter().filter_map(|b| b.fix()).map(|f| f.at[0]).sum::<f64>() < self.x * n as f64;
+        // And so are the lanes that they begin with. The others come after those.
+        let middle = v.crew.iter().filter_map(|b| b.fix()).map(|f| f.at[2]).sum::<f64>() / n.max(1) as f64;
+        let begin = *self.begin.get_or_insert((((middle - self.z + self.half) / gap - n as f64 / 2.).round().max(0.) as usize).min(lanes.saturating_sub(n)));
         let mut acts = BTreeMap::new();
         for (i, b) in v.crew.iter().enumerate() {
             let Some(f) = b.fix() else { continue };
             let new = self.at.is_empty() || !self.at.contains_key(&b.id);
             let e = self.at.entry(b.id.clone()).or_insert((i, 0));
             if new { e.1 = if first { 1 } else { 0 }; }
-            let end = |l: usize, side: usize| [self.x + if side == 1 { self.half - 0.8 * v.far } else { -self.half + 0.8 * v.far }, self.y, self.z - self.half + (l % lanes) as f64 * gap + gap / 2.];
+            let end = |l: usize, side: usize| [self.x + if side == 1 { self.half - 0.8 * v.far } else { -self.half + 0.8 * v.far }, self.y, self.z - self.half + ((l + begin) % lanes) as f64 * gap + gap / 2.];
             let p = f.on(v.now);
             let to = end(e.0, e.1);
             if (to[0] - p[0]).hypot(to[2] - p[2]) < 40. { *e = (e.0 + n, 1 - e.1); }
@@ -96,11 +98,11 @@ pub fn search(w: &World, c: &Case, new: bool, seed: u64, mut film: Film) -> Outc
     s.add_soul("runner", home, v, Box::new(brain));
     let y = search::height(floor, roof);
     if new { s.planner.add(Search::new(search::Settings { target: Some("runner".into()), friends: vec![], from: From::Area { x, z, half }, min: 1, max: 10, floor, roof, limit: 100_000 })); }
-    else { s.planner.add(Lanes { x, z, half, target: "runner".into(), y, at: BTreeMap::new() }); }
+    else { s.planner.add(Lanes { x, z, half, target: "runner".into(), y, at: BTreeMap::new(), begin: None }); }
     let mut o = Outcome::default();
     while s.t < 6000 {
         let ev = s.tick();
-        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev, vec![])); }
+        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev)); }
         if s.seen(0) { o.when = Some(s.t); if film.is_none() || s.t > 40 { break; } }
         if !s.souls[0].b.up { o.note = "runner died".into(); break; }
     }
@@ -134,11 +136,12 @@ pub fn lost(w: &World, c: &Case, new: bool, seed: u64, mut film: Film) -> Outcom
     while s.t < 20 + gone + 2400 {
         s.blind = s.t >= 20 && s.t < 20 + gone;
         let ev = s.tick();
-        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev, vec![])); }
+        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev)); }
         if s.t > 20 + gone && o.when.is_none() && s.seen(0) { o.when = Some(s.t - 20 - gone); if film.is_none() { break; } }
         if !s.souls[0].b.up || s.souls[0].first.is_some() { break; }
     }
     o.good = o.when.is_some_and(|t| t <= 1200);
+    o.note = format!("out of sight for {gone}");
     o.lost = dead(&s);
     o
 }
@@ -222,7 +225,7 @@ pub fn escort(w: &World, c: &Case, styles: &[Style], how: Guard, seed: u64, mut 
         let ev = s.tick();
         if s.t > 200 { for b in &s.bots { let d = len(sub(b.b.p, s.souls[0].b.p)); off.0 += d; off.1 += 1.; if d < 6. { off.2 += 1.; } } }
         for e in &ev { match e { Event::Struck { other, .. } if other == "ward" => o.hits += 1, Event::Touch { other, .. } if other.starts_with("passer") || other == "ward" => o.wrong += 1, _ => {} } }
-        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev, vec![])); }
+        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev)); }
         if !s.souls[0].b.up { if s.souls[0].b.why == "struck" { o.good = false; } else { o.note = s.souls[0].b.why.into(); } break; }
     }
     if c.k == 0 { o.share = off.0 / off.1 / 100.; o.when = Some((off.2 / off.1 * 100.) as i64); }
@@ -266,7 +269,7 @@ pub fn pack(w: &World, c: &Case, kinds: &[Kind], how: Split, seed: u64, mut film
     let mut o = Outcome::default();
     while s.t < crate::env("TICKS", 1800.) as i64 {
         let ev = s.tick();
-        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev, vec![])); }
+        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev)); }
         if s.souls.iter().all(|r| r.first.is_some() || !r.b.up) { o.when = Some(s.t); break; }
     }
     o.share = s.souls.iter().filter(|r| r.first.is_some()).count() as f64 / c.k as f64;
@@ -311,7 +314,7 @@ pub fn swap(w: &World, c: &Case, away: f64, lasts: i32, how: u32, seed: u64, mut
             let there = s.bots.iter().filter(|b| b.b.up && !b.down && len(sub(b.b.p, s.souls[0].b.p)) < 60.).count();
             all += 1; full += (there >= 4) as u32; least = least.min(there);
         }
-        if let Some(f) = film.as_deref_mut() { if s.t % 10 == 0 { f.push(frame(&s, &ev, vec![])); } }
+        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev)); }
         if !s.souls[0].b.up { o.note = "ward died".into(); break; }
     }
     o.share = full as f64 / all.max(1) as f64;

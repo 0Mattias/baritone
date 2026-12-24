@@ -89,7 +89,7 @@ public final class SwarmOrder {
      */
     public final boolean land;
     /**
-     * The dimension that a journey's end is in, or {@code null} if the planner didn't say
+     * The dimension that a journey's end or the supplies are in, or {@code null} if the planner didn't say
      */
     public final String dimension;
     /**
@@ -131,7 +131,7 @@ public final class SwarmOrder {
         this.wing = 0;
     }
 
-    private SwarmOrder(final long n, final long until, final Kind kind, final SwarmFix told, final String other, final Vec3 off, final List<String> foes, final double out, final int rockets, final int wing) {
+    private SwarmOrder(final long n, final long until, final Kind kind, final SwarmFix told, final String other, final Vec3 off, final List<String> foes, final double out, final int rockets, final int wing, final String dimension) {
         this.n = n;
         this.until = until;
         this.kind = kind;
@@ -139,7 +139,7 @@ public final class SwarmOrder {
         this.other = other;
         this.alone = false;
         this.land = false;
-        this.dimension = null;
+        this.dimension = dimension;
         this.off = off;
         this.foes = foes;
         this.out = out;
@@ -151,7 +151,7 @@ public final class SwarmOrder {
      * The way to the supplies of this order
      */
     SwarmOrder toSupplies() {
-        return new SwarmOrder(this.n, this.until, Kind.TRAVEL, this.told, null, false, true, null);
+        return new SwarmOrder(this.n, this.until, Kind.TRAVEL, this.told, null, false, true, this.dimension);
     }
 
     /**
@@ -170,7 +170,7 @@ public final class SwarmOrder {
         }
         final SwarmFix told = new SwarmFix(this.told.at, this.told.vel, this.told.time + ticks);
         if (this.kind == Kind.GUARD) {
-            return new SwarmOrder(this.n, this.until, this.kind, told, this.other, this.off, this.foes, this.out, 0, 0);
+            return new SwarmOrder(this.n, this.until, this.kind, told, this.other, this.off, this.foes, this.out, 0, 0, null);
         }
         return new SwarmOrder(this.n, this.until, this.kind, told, this.other, this.alone, this.land, this.dimension);
     }
@@ -201,10 +201,10 @@ public final class SwarmOrder {
                 return new SwarmOrder(n, until, Kind.SWEEP, readFix(act, "from"), null, false);
             case "guard":
                 return new SwarmOrder(n, until, Kind.GUARD, readFix(act, "from"), act.get("other").getAsString(), readVec(act.getAsJsonArray("off")),
-                        names(act), act.has("out") ? act.get("out").getAsDouble() : 0, 0, 0);
+                        names(act), act.has("out") ? act.get("out").getAsDouble() : 0, 0, 0, null);
             case "refill":
                 return new SwarmOrder(n, until, Kind.REFILL, new SwarmFix(readVec(act.getAsJsonArray("at")), Vec3.ZERO, 0), null, Vec3.ZERO, Collections.emptyList(), 0,
-                        act.get("rockets").getAsInt(), act.get("wing").getAsInt());
+                        act.get("rockets").getAsInt(), act.get("wing").getAsInt(), act.has("dim") ? act.get("dim").getAsString() : null);
             case "land":
                 return new SwarmOrder(n, until, Kind.LAND, null, null, false);
             default:

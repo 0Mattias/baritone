@@ -1,5 +1,6 @@
 //! `swarm-moves search|lost|escort|pack|swap [tune|unseen]`: each new way beside the simple one, on the same flights.
-//! RUNS=n flights for each line of the table.
+//! RUNS=n flights for each line of the table. `swarm-moves film lost|escort|pack|swap SEED` writes one flight down, tick by tick.
+mod film;
 mod sky;
 mod souls;
 mod trials;
@@ -37,11 +38,12 @@ fn line(name: &str, o: &[Outcome]) {
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.first().is_some_and(|s| s == "film") { return film::make(&a[1..]); }
     let (what, unseen) = (a.first().map_or("", |s| s.as_str()), a.get(1).is_some_and(|s| s == "unseen"));
     let runs = env("RUNS", 20.) as u64;
     let base = env("BLOCK", if unseen { 100_000. } else { 0. }) as u64;
     let kinds: &[Land] = if unseen { &[Land::Flat, Land::Peaks, Land::Ravines, Land::Islands] } else { &[Land::Flat, Land::Peaks] };
-    let lands: Vec<World> = kinds.iter().map(|l| World::new(*l, if !unseen { 1 } else if base >= 300_000 { 11 } else if base >= 200_000 { 10 } else { 9 })).collect();
+    let lands: Vec<World> = kinds.iter().map(|l| World::new(*l, if !unseen { 1 } else if base >= 500_000 { 13 } else if base >= 400_000 { 12 } else if base >= 300_000 { 11 } else if base >= 200_000 { 10 } else { 9 })).collect();
     let t0 = std::time::Instant::now();
     let make = |kind: usize, salt: u64, set: &dyn Fn(&mut Rng, &mut Case)| -> Vec<Task> { (0..runs).map(|i| { let seed = base + i + salt * 1000; let g = &mut Rng::new(seed ^ 0xCA5E); let mut case = Case { kind, net: net(g), n: 4, k: 1 }; set(g, &mut case); Task { land: i as usize % lands.len(), case, seed } }).collect() };
     let mut sums: Vec<(String, Vec<Outcome>)> = vec![];
@@ -73,7 +75,7 @@ fn main() {
                 for (plan, how) in [("today", Split::Today), ("even", Split::Even), ("pack", Split::Pack)] { if !wanted(plan) { continue; } row(&format!("{n} bots {k} runners"), plan, fly(&t, |t| trials::pack(&lands[t.land], &t.case, if unseen { &new } else { &seen }, how, t.seed, None))); }
             }
         }
-        "swap" => for (away, lasts) in [(500., 80), (1500., 80), (2500., 80), (500., 20), (1500., 20)] {
+        "swap" => for (away, lasts) in [(500., 80), (1500., 80), (2500., 80), (500., 20), (1500., 20)] { if env("AWAY", away) != away { continue; }
             let t = make(0, 41 + away as u64 / 100 + lasts as u64, &|_, c| c.n = 6);
             for (plan, how) in [("today", 0), ("home when low", 1), ("swap", 2)] { if !wanted(plan) { continue; } row(&format!("{away} away, wing {}", if lasts == 20 { "plain" } else { "unbreaking" }), plan, fly(&t, |t| trials::swap(&lands[t.land], &t.case, away, lasts, how, t.seed, None))); }
         },

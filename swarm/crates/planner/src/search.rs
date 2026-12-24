@@ -179,7 +179,7 @@ impl Job for Search {
     }
     fn plan(&mut self, v: &View) -> Plan {
         let end = |stage| Plan { stage, acts: BTreeMap::new(), net: vec![] };
-        let wanted = |n: &String| self.set.target.as_ref().map_or(!self.set.friends.contains(n), |t| t == n);
+        let wanted = |n: &String| self.set.target.as_ref().map_or(!self.set.friends.contains(n) && !v.ours.contains(n), |t| t == n);
         if let Some((n, _)) = v.others.iter().filter(|(n, t)| wanted(n) && t.age(v.now) <= 10 && t.known()).min_by_key(|(_, t)| t.age(v.now)) {
             self.found = Some(n.clone());
             return end(Stage::Done(format!("found {n}")));

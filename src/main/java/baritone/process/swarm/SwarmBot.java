@@ -271,6 +271,7 @@ public final class SwarmBot {
     private int sightDelay;
     private final boolean soar;
     private final boolean moves;
+    private boolean refills = true;
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
@@ -357,6 +358,13 @@ public final class SwarmBot {
     }
 
     /**
+     * Whether it could use what it takes out of a chest. For a bot that only reaches its hotbar most of that would be lost
+     */
+    public void refills(final boolean refills) {
+        this.refills = refills;
+    }
+
+    /**
      * To be called when a connection opens. A planner that was restarted counts its orders from the start again.
      */
     public void connected() {
@@ -379,7 +387,7 @@ public final class SwarmBot {
             can.add("sweep");
             can.add("guard");
             can.add("hurt"); // not an order either. it says so when it hears of that
-            if (this.work != null) {
+            if (this.work != null && this.refills) {
                 can.add("refill");
             }
         }
@@ -469,7 +477,7 @@ public final class SwarmBot {
                 return true;
             }
             this.newest = read.n;
-            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.moves && this.work != null) {
+            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.moves && this.refills && this.work != null) {
                 if (this.supplies == null || !this.supplies.goesOnWith(read)) {
                     this.work.drop();
                     this.supplies = new SwarmSupplies(read);
@@ -594,7 +602,7 @@ public final class SwarmBot {
         final boolean stopped = this.glided && !body.gliding();
         this.glided = body.gliding();
         if (this.supplies != null) {
-            this.fetch(body, now);
+            this.fetch(body, now, time);
         }
         if (this.order == null) {
             this.jumped = false;
@@ -672,7 +680,7 @@ public final class SwarmBot {
     /**
      * One tick of fetching supplies: there through the air, and the rest on foot
      */
-    private void fetch(final Body body, final long now) {
+    private void fetch(final Body body, final long now, final long time) {
         if (now > this.supplies.order.until) {
             this.supplies = null; // the planner is gone. the flight and the work end by themselves
             return;
@@ -682,8 +690,11 @@ public final class SwarmBot {
             if (this.work.busy()) {
                 this.work.drop();
             }
-            if (!body.gliding() && (body.fireworks() == 0 || body.elytra() <= 1)) {
-                this.supplies.fail("can't fly to the supplies", now);
+            if (!this.supplies.mayFly(time)) {
+                // the way there failed. down first, and then it waits a while before it tries again
+                this.order = body.gliding() || this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? SwarmOrder.land(this.supplies.order.n) : null;
+            } else if (!body.gliding() && (body.fireworks() == 0 || body.elytra() <= 1)) {
+                this.supplies.fail("can't fly to the supplies", time);
                 this.order = null;
             } else {
                 this.supplies.begin();
@@ -691,7 +702,7 @@ public final class SwarmBot {
             }
         } else {
             this.order = null;
-            final SwarmTask task = this.supplies.next(body, this.work.job(), this.work.end(), now);
+            final SwarmTask task = this.supplies.next(body, this.work.job(), this.work.end(), time);
             if (task != null) {
                 this.work.hear(task, this.supplies.order.until);
             }
@@ -729,6 +740,9 @@ public final class SwarmBot {
             case FAILED:
                 this.tripFailed = now;
                 this.trip.stage = "failed";
+                if (this.supplies != null) {
+                    this.supplies.noWay(now);
+                }
                 this.cannot(order.n, this.trip.problem, this.clock);
                 this.giveUp(body, move);
                 return;

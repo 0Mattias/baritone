@@ -39,7 +39,7 @@ impl World {
             let mut coast = false;
             let look = match &act {
                 Act::Guard { other, foes, .. } => guard::steer(&me, &act, see(other), &foes.iter().map(|f| see(f)).collect::<Vec<_>>(), t, &Soar::default()).map(|s| { coast = s.coast; s.look }),
-                Act::Refill { at, rockets, wing } => {
+                Act::Refill { at, rockets, wing, .. } => {
                     if len(sub(*at, b.p)) < 20. { b.gliding = false; b.v = [0.; 3]; b.busy += 1; if b.busy > 60 { (b.rockets, b.wing) = (*rockets, *wing); } None } else { Some(unit(sub(*at, b.p))) }
                 }
                 Act::Meet { other, .. } => steer(b.p, &act, see(other), t),
@@ -120,5 +120,32 @@ fn somebody_full_comes_before_the_others_run_dry() {
 fn says_what_is_missing() {
     assert!(Setup::new(Move::Search).problem().is_some());
     assert!(Setup { player: "a".into(), supplies: Some([0.; 3]), bots: 2, duty: 2, ..Setup::new(Move::Escort) }.problem().is_some());
+    assert!(Setup { player: "a".into(), supplies: Some([0.; 3]), rockets: 20, ..Setup::new(Move::Escort) }.problem().is_some());
+    assert!(Setup { player: "a".into(), supplies: Some([0.; 3]), wing: 500, ..Setup::new(Move::Escort) }.problem().is_some());
     assert!(Setup { player: "a".into(), ..Setup::new(Move::Escort) }.problem().is_none());
+}
+
+#[test]
+fn everybody_may_leave_and_come_back() {
+    let mut set = Setup { runners: vec!["one".into()], bots: 2, limit: 100_000, ..Setup::new(Move::Pack) };
+    set.rounds.insert("one".into(), ring(3000., 0., 120.));
+    let mut w = World::new(set, &[&BOTS[..2], &[("one", [3000., 150., 100.])]].concat(), true);
+    w.run(200);
+    for b in ["bot0", "bot1"] { w.go.gone(b); }
+    let mut alone = w.all.split_off(2);
+    let bots = std::mem::replace(&mut w.all, std::mem::take(&mut alone));
+    w.run(200);
+    for b in bots { w.go.hear(&Up::Hello { v: VERSION, bot: b.name.clone(), name: String::new(), can: vec!["fly".into(), "meet".into(), "land".into()] }.line()).unwrap(); w.all.push(b); }
+    w.acts.clear();
+    w.run(200);
+    assert!(!w.go.finished() && !w.acts.is_empty());
+}
+
+#[test]
+fn a_runner_goes_to_its_first_place_before_the_search_begins() {
+    let mut set = Setup { area: Some((0., 0., 1000.)), runners: vec!["runner".into()], bots: 4, ..Setup::new(Move::Search) };
+    set.rounds.insert("runner".into(), ring(700., 500., 60.));
+    let mut w = World::new(set, &[&BOTS[..], &[("runner", [20., 150., 0.])]].concat(), true);
+    w.run(8000);
+    assert!(w.go.result.seen.is_some_and(|t| t > 3.), "{:?}", w.go.say());
 }

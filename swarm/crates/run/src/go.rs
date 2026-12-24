@@ -28,10 +28,13 @@ pub struct Setup {
     pub player: String,
     /// Attackers that are known from the start. Others count once they have hurt the player or a bot.
     pub foes: Vec<String>,
+    /// Never to be hit.
+    pub friends: Vec<String>,
     /// The middle of what is to be searched, and how far it goes to each side.
     pub area: Option<(f64, f64, f64)>,
     /// A chest with fireworks and elytra. With it bots are swapped out, and `duty` of them are wanted at a time.
     pub supplies: Option<Vec3>,
+    pub dim: Option<String>,
     pub duty: usize,
     /// What a full bot has.
     pub rockets: u32,
@@ -48,7 +51,7 @@ pub struct Setup {
 }
 impl Setup {
     pub fn new(job: Move) -> Setup {
-        Setup { job, bots: 3, runners: vec![], player: String::new(), foes: vec![], area: None, supplies: None, duty: 2, rockets: 256, wing: 400, floor: 80., roof: 300., limit: 6000, rounds: BTreeMap::new(), attack: vec![], after: 400 }
+        Setup { job, bots: 3, runners: vec![], player: String::new(), foes: vec![], friends: vec![], area: None, supplies: None, dim: None, duty: 2, rockets: 256, wing: 400, floor: 80., roof: 300., limit: 6000, rounds: BTreeMap::new(), attack: vec![], after: 400 }
     }
     /// What is missing or makes no sense.
     pub fn problem(&self) -> Option<&'static str> {
@@ -58,6 +61,8 @@ impl Setup {
             Move::Escort if self.player.is_empty() => Some("name the player with --player NAME"),
             _ if !self.attack.is_empty() && self.player.is_empty() => Some("--attack needs --player"),
             _ if self.supplies.is_some() && self.duty >= self.bots => Some("with --supplies there have to be more --bots than --duty, or nobody can take over"),
+            _ if self.supplies.is_some() && !(64..=36 * 64).contains(&self.rockets) => Some("--rockets is what a bot carries when it's full: 64 to 2304"),
+            _ if self.supplies.is_some() && !(100..=432).contains(&self.wing) => Some("--wing is what is left of a good elytra: 100 to 432"),
             _ if self.roof < self.floor + 40. => Some("--roof has to be 40 blocks over --floor, or more"),
             _ if self.rounds.values().any(|r| r.len() < 2) => Some("a round needs two places or more"),
             _ => None,
@@ -70,10 +75,10 @@ impl Setup {
         match self.job {
             Move::Search => { let s = search::Settings { target: self.runners.first().cloned(), friends: self.friends(), from: From::Area { x, z, half }, min: 1, max, floor, roof, limit }; Box::new(move |p| p.add(Search::new(s))) }
             Move::Pack => { let names: Vec<&str> = self.runners.iter().map(|r| r.as_str()).collect(); let s = pack::Settings { max, floor, roof, limit, area: self.area, ..pack::Settings::new(&names) }; Box::new(move |p| p.add(Pack::new(s))) }
-            Move::Escort => { let s = escort::Settings { max, floor, roof, limit, foes: self.foes.clone(), patience: limit, ..escort::Settings::new(&self.player) }; Box::new(move |p| p.add(Escort::new(s))) }
+            Move::Escort => { let s = escort::Settings { max, floor, roof, limit, foes: self.foes.clone(), friends: self.friends.clone(), patience: limit, ..escort::Settings::new(&self.player) }; Box::new(move |p| p.add(Escort::new(s))) }
         }
     }
-    fn friends(&self) -> Vec<String> { std::iter::once(self.player.clone()).filter(|p| !p.is_empty()).collect() }
+    fn friends(&self) -> Vec<String> { self.friends.iter().cloned().chain(std::iter::once(self.player.clone())).filter(|p| !p.is_empty()).collect() }
     fn flown(&self, name: &str) -> bool { self.rounds.contains_key(name) || self.attack.iter().any(|a| a == name) }
 }
 
@@ -122,7 +127,7 @@ pub struct Go {
 impl Go {
     pub fn new(set: Setup) -> Go {
         let mut rules = Rules::default();
-        rules.swap = set.supplies.map(|at| Swap { rockets: set.rockets, wing: set.wing, ..Swap::new(at, set.duty) });
+        rules.swap = set.supplies.map(|at| Swap { dim: set.dim.clone(), rockets: set.rockets, wing: set.wing, ..Swap::new(at, set.duty) });
         Go { set, planner: Planner::new(rules), clocks: Clocks::default(), now: None, hellos: vec![], flown: BTreeMap::new(), job: None, over: None, last: BTreeMap::new(), empty: BTreeMap::new(), missing: None, out: vec![], news: vec![], result: Outcome::default() }
     }
     /// The job is over, and everybody had two seconds to hear that they should land.
@@ -203,7 +208,7 @@ impl Go {
                 self.news.push(format!("{} died after {:.0} s", s.bot, self.since(now)));
             }
         }
-        if let Some(w) = self.planner.rules.swap {
+        if let Some(w) = &self.planner.rules.swap {
             let full = s.rockets * 10 >= w.rockets * 8 && s.wing * 10 >= w.wing * 8;
             if self.empty.insert(s.bot.clone(), !full) == Some(true) && full && self.job.is_some() && !self.set.flown(&s.bot) { self.result.refilled += 1; self.news.push(format!("{} is full again after {:.0} s", s.bot, self.since(now))); }
         }
@@ -256,13 +261,15 @@ impl Go {
         if self.over.is_some() { return; }
         let Some((job, since)) = self.job else {
             let names: Vec<&String> = self.set.rounds.keys().chain(&self.set.attack).filter(|n| !self.flown.get(*n).is_some_and(|f| f.state.is_some())).collect();
+            // A runner who is still on the way from the start is no runner to look for.
+            let late: Vec<&String> = self.set.rounds.keys().filter(|n| self.flown.get(*n).is_some_and(|f| f.leg == 0)).collect();
             let fit = self.planner.bots.values().filter(|b| b.state.is_some()).count();
-            if fit >= self.set.bots && names.is_empty() {
+            if fit >= self.set.bots && names.is_empty() && late.is_empty() {
                 self.job = Some((self.set.job()(&mut self.planner), now));
                 self.news.push("go".into());
             } else if now - *self.missing.get_or_insert(now) >= 1200 {
                 self.missing = Some(now);
-                self.news.push(format!("still waiting: {fit} of {} bots are here{}", self.set.bots, names.iter().map(|n| format!(", {n} isn't")).collect::<String>()));
+                self.news.push(format!("still waiting: {fit} of {} bots are here{}", self.set.bots, names.iter().map(|n| format!(", {n} isn't")).chain(late.iter().map(|n| format!(", {n} isn't at its first place yet"))).collect::<String>()));
             }
             return;
         };

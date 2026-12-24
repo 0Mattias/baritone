@@ -184,6 +184,9 @@ pub enum Act {
         at: Vec3,
         rockets: u32,
         wing: u32,
+        /// The dimension that `at` is in. A bot that is in another one refuses.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dim: Option<String>,
     },
     /// Stop flying where it is safe.
     Land,
@@ -224,7 +227,7 @@ mod tests {
             Down::Order(Order { bot: "a".into(), n: 12, t: 43, until: 83, job: "2".into(), act: Act::Travel { to: [3000., 200., -5.5], land: true, dim: Some("minecraft:overworld".into()) } }),
             Down::Order(Order { bot: "a".into(), n: 9, t: 43, until: 83, job: "2".into(), act: Act::Sweep { at: [1., 80., 2.], vel: [0., 0., 1.683], from: 43 } }),
             Down::Order(Order { bot: "a".into(), n: 11, t: 43, until: 83, job: "2".into(), act: Act::Guard { other: "friend".into(), off: [0., 1., 3.], at: [1., 80., 2.], vel: [0., 0., 1.683], from: 43, foes: vec!["runner".into()], out: 15. } }),
-            Down::Order(Order { bot: "a".into(), n: 10, t: 44, until: 84, job: "supplies".into(), act: Act::Refill { at: [1., 64., 2.], rockets: 640, wing: 400 } })];
+            Down::Order(Order { bot: "a".into(), n: 10, t: 44, until: 84, job: "supplies".into(), act: Act::Refill { at: [1., 64., 2.], rockets: 640, wing: 400, dim: Some("minecraft:overworld".into()) } })];
         for d in downs { assert_eq!(Down::read(&d.line()).unwrap(), d); }
         let ups = [
             Up::Hello { v: VERSION, bot: "a".into(), name: "Dev".into(), can: vec!["fly".into()] },
