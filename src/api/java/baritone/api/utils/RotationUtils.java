@@ -243,6 +243,10 @@ public final class RotationUtils {
      */
     private static boolean staysOnBlock(IPlayerContext ctx, BlockPos pos, Rotation rotation, double blockReachDistance, boolean wouldSneak) {
         Rotation actualRotation = BaritoneAPI.getProvider().getBaritoneForPlayer(ctx.player()).getLookBehavior().getAimProcessor().peekRotation(rotation);
+        if (blockReachDistance > ctx.playerController().getBlockReachDistance()) {
+            // not to break it, legit mine asks what it can see. that only has to work out on some tick
+            return hitsBlock(ctx, pos, actualRotation, blockReachDistance, wouldSneak);
+        }
         Rotation maxOffset = new Rotation((float) (BaritoneAPI.getSettings().randomLooking.value + BaritoneAPI.getSettings().randomLooking113.value) / 2, 0);
         return hitsBlock(ctx, pos, actualRotation, blockReachDistance, wouldSneak)
                 && hitsBlock(ctx, pos, rotation.add(maxOffset), blockReachDistance, wouldSneak)
