@@ -133,6 +133,10 @@ public final class GameWorld {
         for (final Client c : clients) {
             c.net.tick();
         }
+        for (final Client c : clients) { // or nobody is told about anybody else
+            c.net.chunkSender.sendNextChunks(c.p);
+            c.net.handleChunkBatchReceived(new ServerboundChunkBatchReceivedPacket(64));
+        }
     }
 
     static void run(final int n) {

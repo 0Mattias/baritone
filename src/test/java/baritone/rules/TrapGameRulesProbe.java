@@ -130,148 +130,85 @@ public class TrapGameRulesProbe {
         final Client[] b = {new Client("target", A.add(4, 0, 0))};
         final com.mojang.authlib.GameProfile who = b[0].p.getGameProfile();
 
-        part("leaving in mid glide and coming back", () -> {
-            flying(b[0]); b[0].p.setHealth(9);
-            b[0].put(A.add(4, 60, 0)); b[0].vel = new Vec3(1.6, 0, 0); b[0].p.setDeltaMovement(b[0].vel); tick(); b[0].glide();
-            for (int t = 0; t < 25; t++) { step(b[0], new Vec3(Math.cos(0.9), -Math.sin(0.9), 0.1), false); tick(); }
-            b[0].p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1)); b[0].p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1)); b[0].p.invulnerableTime = 15;
-            a.put(b[0].pos.add(-6, 0, 0)); run(3); a.got.clear();
-            say("before: " + state(b[0]) + " client moves " + f(b[0].vel));
-            final int id = b[0].p.getId();
-            b[0].leave(); run(3);
-            say("others get, for a logout: " + packets(a, id));
-            hang(200, a);
-            a.got.clear();
-            b[0] = new Client(who);
-            say("back: " + state(b[0]));
-            for (final Packet<?> g : b[0].got) if (g instanceof ClientboundPlayerPositionPacket t) say("its client is told: " + t.change() + " relative " + t.relatives());
-            for (final Packet<?> g : b[0].got) if (g instanceof ClientboundSetEntityMotionPacket m) say("and movement " + m.getXa() + "," + m.getYa() + "," + m.getZa());
-            run(3);
-            say("others get, for a return: " + packets(a, b[0].p.getId()));
-            run(20);
-            say("23 ticks later, nothing answered: " + state(b[0]));
-            b[0].accept(); b[0].loaded(); run(1);
-            say("answered: " + state(b[0]));
-            b[0].vel = Vec3.ZERO;
-            for (int t = 0; t < 10; t++) { step(b[0], new Vec3(1, 0, 0), false); tick(); }
-            say("10 ticks on, still nothing pressed: " + state(b[0]));
-            final ItemStack r = new ItemStack(Items.FIREWORK_ROCKET, 64); r.set(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
-            b[0].p.getInventory().setItem(0, r); b[0].slot(0); b[0].use(InteractionHand.MAIN_HAND);
-            for (int t = 0; t < 10; t++) { step(b[0], new Vec3(1, 0, 0), true); tick(); }
-            say("a firework and 10 ticks: " + state(b[0]) + " rockets " + b[0].p.getInventory().getItem(0).getCount());
-            b[0].leave(); run(1);
-            b[0] = new Client(who);
-            say("back at once: " + state(b[0]));
-        });
 
-        part("since when it can be hurt", () -> {
-            for (final int says : new int[]{0, 5, 20, 1000}) {
-                b[0].leave(); run(5); b[0] = new Client(who);
-                b[0].p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024); b[0].p.setHealth(1024);
-                a.put(b[0].p.position().add(-2, 0, 0)); a.p.getInventory().setItem(0, new ItemStack(Items.NETHERITE_SWORD)); a.slot(0);
-                int hurt = -1, moved = -1, hits = -1;
-                final Vec3 from = b[0].p.position();
-                for (int t = 0; t < 90 && hurt < 0; t++) {
-                    if (t == says) { b[0].loaded(); }
-                    if (t == 1) b[0].accept();
-                    if (t >= 1 && moved < 0) { b[0].pos = from.add(0.05 * t, 0, 0); b[0].move(false); if (b[0].p.position().distanceTo(from) > 0.01) moved = t; }
-                    if (hits < 0) { final float was = a.p.getHealth(); a.p.invulnerableTime = 0; b[0].attack(a.p); if (a.p.getHealth() < was) hits = t; a.p.setHealth(1024); }
-                    a.p.setPos(b[0].p.getX() - 2, b[0].p.getY(), b[0].p.getZ());
-                    b[0].p.invulnerableTime = 0;
-                    a.attack(b[0].p);
-                    if (b[0].p.getHealth() < 1024) hurt = t;
-                    tick();
+        part("the last place that others are told, for one who leaves at speed", () -> {
+            final Vec3[] seen = {null}; final int[] id = {0};
+            for (int more = 0; more < 6; more++) {
+                flying(b[0]); a.put(new Vec3(40.5, 200, 8.5)); b[0].put(new Vec3(8.5, 200, 8.5)); b[0].vel = new Vec3(1.6, 0, 0); tick(); b[0].glide(); run(3);
+                id[0] = b[0].p.getId(); seen[0] = b[0].p.position(); a.got.clear(); int last = 0, t = 0;
+                final net.minecraft.network.protocol.game.VecDeltaCodec codec = new net.minecraft.network.protocol.game.VecDeltaCodec(); codec.setBase(seen[0]);
+                for (; t < 20 + more; t++) {
+                    b[0].pos = b[0].pos.add(1.68, 0.2, 0.3); b[0].move(false); tick();
+                    for (final Packet<?> g : a.got) {
+                        if (g instanceof ClientboundMoveEntityPacket m && m.getEntity(level) == b[0].p && m.hasPosition()) { codec.setBase(codec.decode(m.getXa(), m.getYa(), m.getZa())); last = t; }
+                        if (g instanceof ClientboundEntityPositionSyncPacket m && m.id() == id[0]) { codec.setBase(m.values().position()); last = t; }
+                    }
+                    a.got.clear();
                 }
-                say("says it has loaded at tick " + (says > 900 ? "never" : says) + ": can be hurt from tick " + hurt + ", its own movement counts from " + moved + ", its own hit from " + hits);
-            }
-        });
-
-        part("coming back inside of blocks", () -> {
-            for (final Block w : new Block[]{Blocks.OBSIDIAN, Blocks.COBWEB, Blocks.SAND}) {
-                a.p.setPos(A.x + 8, 150, A.z);
-                b[0].put(new Vec3(8.5, 180, 8.5)); b[0].heal(); b[0].p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20); b[0].p.setHealth(20); b[0].p.getFoodData().setFoodLevel(10);
-                run(2); b[0].leave(); run(2);
-                final BlockPos at = new BlockPos(8, 180, 8);
-                set(at.below(), Blocks.OBSIDIAN); set(at, w); set(at.above(), w);
+                final Vec3 truth = b[0].p.position();
+                b[0].leave(); run(1);
+                final String then = packets(a, id[0]);
                 b[0] = new Client(who);
-                final Vec3 p = b[0].p.position(); final StringBuilder s = new StringBuilder();
-                b[0].accept(); b[0].loaded();
-                for (int t = 1; t <= 80; t++) { tick(); if (t % 10 == 0) s.append(" ").append(b[0].p.getHealth()); }
-                say("inside of " + w + ": put to " + f(p) + ", in wall " + b[0].p.isInWall() + ", health every 10 ticks" + s + ", then at " + f(b[0].p.position()));
-                clear(at);
+                say("left after " + t + " ticks: others last saw it " + (t - 1 - last) + " ticks before, " + f(codec.decode(0, 0, 0).distanceTo(truth)) + " blocks from where it comes back, " + f(b[0].p.position().distanceTo(truth)) + " | " + then);
+                b[0].accept(); b[0].loaded(); run(1);
             }
         });
 
-        part("how fast it digs", () -> {
-            b[0].put(new Vec3(8.5, 180, 8.5)); final BlockPos at = new BlockPos(9, 180, 8);
-            for (final Block w : new Block[]{Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN, Blocks.RESPAWN_ANCHOR, Blocks.ENDER_CHEST, Blocks.COBWEB, Blocks.NETHERRACK, Blocks.COBBLESTONE, Blocks.STONE, Blocks.NETHERITE_BLOCK}) for (final Item i : new Item[]{Items.NETHERITE_PICKAXE, Items.NETHERITE_SWORD, Items.SHEARS}) {
-                if (i != Items.NETHERITE_PICKAXE && w != Blocks.COBWEB) continue;
-                set(at, w); b[0].p.getInventory().setItem(0, item(i, Enchantments.EFFICIENCY, 5)); b[0].slot(0); run(1);
-                final StringBuilder s = new StringBuilder();
-                for (final boolean ground : new boolean[]{true, false}) for (final int haste : new int[]{0, 2}) {
-                    b[0].p.removeAllEffects(); if (haste > 0) b[0].p.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 100, haste - 1));
-                    b[0].p.setOnGround(ground);
-                    final float d = level.getBlockState(at).getDestroyProgress(b[0].p, level, at);
-                    s.append(ground ? " standing" : " in the air").append(haste > 0 ? " with haste 2 " : " ").append((int) Math.ceil(1 / d));
-                }
-                say(w + " with " + i + " efficiency 5, ticks:" + s);
-            }
-            set(at, Blocks.AIR); b[0].p.removeAllEffects();
-        });
-
-        part("in a cage, and struck from above", () -> {
-            for (final Block in : new Block[]{Blocks.AIR, Blocks.COBWEB}) for (final int wind : new int[]{0, 1, 2, 3}) {
+        part("wind burst, over and over", () -> {
+            for (final int wind : new int[]{1, 2, 3}) {
                 final BlockPos at = new BlockPos(8, 180, 8);
-                flying(b[0]); b[0].heal(); b[0].p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024);
-                b[0].put(new Vec3(8.6, 180.4, 8.4)); b[0].vel = new Vec3(1, 0, 0); b[0].p.setDeltaMovement(1, 0, 0); run(1); b[0].glide();
-                b[0].leave(); run(2);
-                box(at, Blocks.OBSIDIAN, in, Blocks.AIR, false);
-                b[0] = new Client(who); b[0].accept(); b[0].loaded();
-                final String first = "gliding " + b[0].p.isFallFlying();
-                b[0].pos = new Vec3(8.6, 180, 8.4); b[0].move(true); run(2); b[0].move(true); run(2);
-                b[0].p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024); b[0].p.setHealth(1024);
-                // one falls on it from six blocks above, and again and again if it is thrown back up
+                box(at, Blocks.OBSIDIAN, Blocks.AIR, Blocks.AIR, false);
+                flying(b[0]); b[0].put(new Vec3(8.5, 180, 8.5)); b[0].p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024); b[0].p.setHealth(1024); b[0].move(true);
                 a.wear(ItemStack.EMPTY, new ItemStack(Items.NETHERITE_CHESTPLATE), ItemStack.EMPTY, ItemStack.EMPTY);
-                a.p.getInventory().setItem(0, mace(5, wind)); a.slot(0);
-                a.put(new Vec3(8.5, 188, 8.5)); hang(40, a); a.put(new Vec3(8.5, 188, 8.5)); a.vel = Vec3.ZERO; a.got.clear();
-                final StringBuilder s = new StringBuilder(); int last = 0; double top = 188;
-                for (int t = 1; t < 260; t++) {
-                    a.vel = new Vec3(0, (a.vel.y - 0.08) * 0.98, 0); a.pos = a.pos.add(a.vel); 
-                    final double floor = 183;
-                    if (a.pos.y < floor) { s.append(" landed after ").append(t); break; }
-                    a.move(false); top = Math.max(top, a.pos.y);
-                    final double d = Math.sqrt(b[0].p.getBoundingBox().distanceToSqr(a.p.getEyePosition()));
-                    if (a.vel.y < 0 && d < 3 && b[0].p.invulnerableTime <= 10) {
+                a.p.getInventory().setItem(0, mace(5, wind)); a.slot(0); a.put(new Vec3(8.5, 188, 8.5)); hang(40, a); a.put(new Vec3(8.5, 188, 8.5)); a.vel = Vec3.ZERO; a.got.clear();
+                final StringBuilder s = new StringBuilder();
+                for (int t = 1; t < 300; t++) {
+                    a.vel = new Vec3(0, (a.vel.y - 0.08) * 0.98, 0); a.pos = a.pos.add(a.vel);
+                    if (a.pos.y < 180.2) { s.append(" | landed on it at ").append(t); break; }
+                    a.move(false);
+                    if (a.vel.y < 0 && Math.sqrt(b[0].p.getBoundingBox().distanceToSqr(a.p.getEyePosition())) < 3) {
                         final float was = b[0].p.getHealth(), fell = a.p.fallDistance;
-                        a.got.clear(); a.attack(b[0].p);
-                        s.append(" | tick ").append(t).append(" fell ").append(f(fell)).append(" from ").append(f(top)).append(" damage ").append(f(was - b[0].p.getHealth()));
-                        a.vel = new Vec3(0, 0.01, 0); top = a.pos.y;
+                        a.got.clear(); a.attack(b[0].p); s.append(" | tick ").append(t).append(" fell ").append(f(fell)).append(" damage ").append(f(was - b[0].p.getHealth()));
+                        a.vel = new Vec3(0, 0.01, 0);
                         for (final Packet<?> g : a.got) if (g instanceof ClientboundExplodePacket m && m.playerKnockback().isPresent()) a.vel = a.vel.add(m.playerKnockback().get());
-                        a.got.clear(); b[0].got.clear();
+                        a.got.clear(); b[0].p.setHealth(1024);
                     }
                     tick();
                 }
-                say("cage with " + in + " at the feet, back " + first + ", then " + b[0].p.isFallFlying() + " pose " + b[0].p.getPose() + " at " + f(b[0].p.position()) + ", wind " + wind + ":" + s + " hp of the striker " + a.p.getHealth());
-                a.p.setHealth(1024); clear(at);
+                say("wind burst " + wind + ":" + s); clear(at);
             }
         });
 
-        part("getting out of web", () -> {
+        part("three step off together from 8, 13 and 19 blocks up", () -> {
+            final Client c = new Client("second", A.add(0, 30, 0)), d = new Client("third", A.add(0, 35, 0));
+            final Client[] all = {a, c, d}; final double[] up = {8, 13, 19};
             final BlockPos at = new BlockPos(8, 180, 8);
-            for (final Block in : new Block[]{Blocks.AIR, Blocks.COBWEB}) for (final boolean glide : new boolean[]{false, true}) {
-                clear(at); flying(b[0]); b[0].put(new Vec3(8.5, 180.2, 8.5)); set(at, in); set(at.below(), Blocks.OBSIDIAN);
-                final StringBuilder s = new StringBuilder();
-                b[0].p.setPos(8.5, 180.2, 8.5);
-                for (int t = 0; t < 12; t++) {
-                    if (glide) b[0].p.startFallFlying(); else b[0].p.stopFallFlying();
-                    if (in == Blocks.COBWEB && b[0].p.getBoundingBox().minY < 181) b[0].p.makeStuckInBlock(in.defaultBlockState(), new Vec3(0.25, 0.05F, 0.25));
-                    b[0].p.setDeltaMovement(0, glide ? 1.68 : 0.42, 0);
-                    b[0].p.move(net.minecraft.world.entity.MoverType.SELF, b[0].p.getDeltaMovement());
-                    s.append(" ").append(f(b[0].p.getY()));
+            for (final int refill : new int[]{1, 3, 5, 8, 100}) for (final boolean full : new boolean[]{false, true}) {
+                box(at, Blocks.OBSIDIAN, Blocks.AIR, Blocks.AIR, false);
+                if (b[0].p.isDeadOrDying()) { b[0].leave(); final Client n = new Client("target" + refill + full, new Vec3(8.5, 180, 8.5)); b[0] = n; }
+                flying(b[0]); if (full) b[0].p.setItemSlot(EquipmentSlot.CHEST, prot(Items.NETHERITE_CHESTPLATE));
+                b[0].heal(); b[0].p.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20); b[0].put(new Vec3(8.5, 180, 8.5)); b[0].move(true); b[0].p.setHealth(20);
+                b[0].p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+                for (int i = 0; i < 3; i++) { final Client x = all[i]; x.p.getInventory().setItem(0, mace(5, 0)); x.slot(0); x.put(new Vec3(8.5, 180 + up[i], 8.5)); x.wear(ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY); }
+                hang(40, all); for (int i = 0; i < 3; i++) { all[i].put(new Vec3(8.5, 180 + up[i], 8.5)); all[i].vel = Vec3.ZERO; }
+                final boolean[] done = new boolean[3]; int popped = -1, used = 1; final StringBuilder s = new StringBuilder();
+                for (int t = 1; t < 40 && !b[0].p.isDeadOrDying(); t++) {
+                    for (int i = 0; i < 3; i++) {
+                        final Client x = all[i]; if (done[i]) continue;
+                        x.vel = new Vec3(0, (x.vel.y - 0.08) * 0.98, 0); x.pos = x.pos.add(x.vel); x.move(false);
+                        if (Math.sqrt(b[0].p.getBoundingBox().distanceToSqr(x.p.getEyePosition())) < 3) {
+                            final float fell = x.p.fallDistance; x.attack(b[0].p); done[i] = true; x.put(A.add(0, 50, 0));
+                            s.append(" | tick ").append(t).append(" fell ").append(f(fell)).append(" leaves ").append(b[0].p.getHealth()).append("+").append(b[0].p.getAbsorptionAmount());
+                            if (popped < 0 && b[0].p.getOffhandItem().isEmpty()) popped = t;
+                        }
+                    }
+                    if (popped >= 0 && t - popped >= refill) { b[0].p.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING)); popped = -1; used++; }
+                    tick();
                 }
-                say((glide ? "straight up on a firework" : "jumping again and again") + " out of " + in + ", height every tick:" + s);
+                say("next totem in hand after " + refill + " ticks, " + (full ? "chestplate" : "elytra") + ":" + s + " | " + (b[0].p.isDeadOrDying() ? "dead" : "lives") + ", totems shown " + used);
+                clear(at);
             }
-            clear(at); b[0].p.stopFallFlying();
+            c.leave(); d.leave();
         });
 
         part("what others get", () -> {
@@ -284,6 +221,9 @@ public class TrapGameRulesProbe {
             say("and back: " + packets(a, id));
             final net.minecraft.server.level.ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
             say("there is a nether: " + (nether != null));
+            a.got.clear(); b[0].p.teleportTo(nether, 8, 100, 8, java.util.Set.of(), 0, 0, true); run(5);
+            say("gone to the nether: " + packets(a, id)); b[0].p.teleportTo(level, A.x + 4, A.y, A.z, java.util.Set.of(), 0, 0, true); b[0].accept(); run(5); id = b[0].p.getId();
+            say("back from there: " + packets(a, id));
             b[0].p.kill(level); run(1);
             say("died: " + packets(a, id));
             run(25);
