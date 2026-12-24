@@ -157,6 +157,9 @@ public class MovementTraverse extends Movement {
                 if (srcDownBlock == Blocks.SOUL_SAND || srcDownBlock == Blocks.MUD || (srcDownBlock instanceof SlabBlock && srcDown.getValue(SlabBlock.TYPE) != SlabType.DOUBLE)) {
                     return COST_INF; // can't sneak and backplace against soul sand, mud or half slabs (regardless of whether it's top half or bottom half) =/
                 }
+                if (srcDownBlock == Blocks.FARMLAND || srcDownBlock == Blocks.DIRT_PATH) {
+                    return COST_INF; // a pixel lower than a full block, so leaning over the edge we're in the way of the block we'd place
+                }
                 if (!standingOnABlock) { // standing on water / swimming
                     return COST_INF; // this is obviously impossible
                 }
@@ -280,6 +283,11 @@ public class MovementTraverse extends Movement {
                 }
             }
             double dist1 = Math.max(Math.abs(ctx.player().position().x - (dest.getX() + 0.5D)), Math.abs(ctx.player().position().z - (dest.getZ() + 0.5D)));
+            if ((fd == Blocks.FARMLAND || fd == Blocks.DIRT_PATH) && dist1 < 0.85) { // same as soul sand, also when we're over the edge
+                MovementHelper.moveTowards(ctx, state, dest);
+                return state.setInput(Input.MOVE_FORWARD, false)
+                        .setInput(Input.MOVE_BACK, true);
+            }
             PlaceResult p = MovementHelper.attemptToPlaceABlock(state, baritone, dest.below(), false, !Baritone.settings().assumeSafeWalk.value);
             if ((p == PlaceResult.READY_TO_PLACE || dist1 < 0.6) && !Baritone.settings().assumeSafeWalk.value) {
                 state.setInput(Input.SNEAK, true);
