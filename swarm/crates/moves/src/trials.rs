@@ -296,7 +296,7 @@ pub fn swap(w: &World, c: &Case, away: f64, lasts: i32, how: u32, seed: u64, mut
     let mid = [at[0] + away * a.cos(), 0., at[2] + away * a.sin()];
     let p = s.free(mid[0] + 250., mid[2], 70.);
     for i in 0..c.n {
-        let k = if i < 4 { s.add_bot([p[0] + 8. * i as f64, p[1], p[2] + 8.], [0., 0., 1.6]) } else { let k = s.add_bot([at[0] + 2. * i as f64, at[1], at[2]], [0.; 3]); s.bots[k].down = true; k };
+        let k = if i < 4 { s.add_bot([p[0] + 8. * i as f64, p[1].max(w.top(p[0] + 8. * i as f64, p[2] + 8.) + 20.), p[2] + 8.], [0., 0., 1.6]) } else { let k = s.add_bot([at[0] + 2. * i as f64, at[1], at[2]], [0.; 3]); s.bots[k].down = true; k };
         s.bots[k].b.rockets = 640;
         s.bots[k].lasts = lasts;
     }
@@ -319,6 +319,7 @@ pub fn swap(w: &World, c: &Case, away: f64, lasts: i32, how: u32, seed: u64, mut
     o.lost = dead(&s);
     o.hits = least as u32;
     o.stranded = s.bots.iter().filter(|b| b.stranded || b.dry).count() as u32;
+    if std::env::var("WHY").is_ok() { eprintln!("{away} {lasts} {:?} seed {seed} share {:.2} lost {} {:?} rockets/wing {:?} depot {at:?}", w.land, o.share, o.lost, s.bots.iter().map(|b| if b.b.up { if b.stranded { "stranded" } else if b.dry { "dry" } else { "ok" } } else { b.b.why }).collect::<Vec<_>>(), s.bots.iter().map(|b| (b.b.rockets, b.wing)).collect::<Vec<_>>()); }
     o
 }
 /// Round and round.
@@ -329,7 +330,7 @@ impl crate::sky::Brain for Circle {
         let d = [p[0] - self.mid[0], 0., p[2] - self.mid[2]];
         let u = unit(d);
         let k = ((len(d) - self.r) / 80.).clamp(-1., 1.);
-        let top = [0., 40., 80.].iter().map(|k| s.w.top(p[0] - u[2] * k, p[2] + u[0] * k)).fold(f64::MIN, f64::max) + 70.;
+        let top = [0., 40., 80.].iter().map(|k| s.w.top(p[0] - u[2] * k, p[2] + u[0] * k)).fold(s.w.span().0, f64::max) + 70.; // and never down into the nothing between islands
         let look = unit([-u[2] - k * u[0], ((top - p[1]) * 0.02).clamp(-0.4, 0.5), u[0] - k * u[2]]);
         crate::sky::Move { look: swarm_train::body::avoid(s.w, p, s.me.v, look, true, 0.25), fire: true, hits: vec![], gone: false }
     }

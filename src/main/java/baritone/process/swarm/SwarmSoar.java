@@ -64,6 +64,9 @@ public final class SwarmSoar {
     // with less speed than this over the ground a glide only falls
     private static final double SLOW = 0.9;
 
+    // this near to a point that moves, it goes along with it
+    private static final double JOIN = 40;
+
     private static final int LOST_TICKS = 40;
     private static final double[] PITCHES = {-62, -50, -42, -35, -28, -20, -12, -4, 4};
     private static final int DIVE_TICKS = 300;
@@ -102,7 +105,7 @@ public final class SwarmSoar {
         public final Vec3 look;
         public final boolean coast;
         // how close the best way comes, close in
-        private final double miss;
+        final double miss;
 
         Step(final Vec3 look, final boolean coast) {
             this(look, coast, 0);
@@ -133,6 +136,17 @@ public final class SwarmSoar {
         final Step step = me.ground + me.room < TIGHT ? null : soar(me, order, eye, steady, now);
         // where there's nothing to win, and at a wall, where it would only fall: on fireworks alone
         return step == null || step.coast && flat(me.vel).length() < SLOW ? new Step(SwarmPilot.steer(me.at, order, eye, now), false) : step;
+    }
+
+    /**
+     * The same way of travelling to a point that may move, and then along with it
+     */
+    static Step sweep(final Me me, final SwarmOrder order, final long now) {
+        final Vec3 d = order.told.on(now).subtract(me.at);
+        if (me.ground + me.room < TIGHT || d.length() < JOIN || flat(me.vel).length() < SLOW) {
+            return new Step(SwarmPilot.steer(me.at, order, null, now), false);
+        }
+        return travel(me, d, order.told.vel);
     }
 
     private static Step soar(final Me me, final SwarmOrder order, final SwarmFix eye, final SwarmFix steady, final long now) {
@@ -261,7 +275,7 @@ public final class SwarmSoar {
      * The last stretch. For each of many ways to look, with a firework and without, this flies the next moments in its head and
      * takes the one that comes closest soonest
      */
-    private static Step strike(final Me me, final SwarmFix fix, final long now) {
+    static Step strike(final Me me, final SwarmFix fix, final long now) {
         final Vec3 start = fix.at.add(fix.vel.scale((now - fix.time) * LEAD));
         final Vec3 d = start.subtract(me.at);
         final double t = SwarmPilot.meeting(d, fix.vel, Math.max(me.vel.length(), SwarmPilot.CRUISE));

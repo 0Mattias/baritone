@@ -1,6 +1,6 @@
 //! `swarm-train today|new`: how good a plan is against every runner, over every land. `last`: on runners and lands that the search
 //! never saw. `search`: the search. `dodge`: a runner tuned to get away. `judge FILE`: plans side by side. `cases`: examples for the
-//! Java side. `TRACE="kite tail peaks 3"` shows one fight in numbers, and `FILM=file.json` writes it down.
+//! Java side, and `more-cases` those for sweeping and guarding. `TRACE="kite tail peaks 3"` shows one fight in numbers, and `FILM=file.json` writes it down.
 mod hunt;
 mod sky;
 
@@ -70,6 +70,33 @@ fn cases() {
     }
 }
 
+/// The same for the orders to sweep and to guard.
+fn more_cases() {
+    use swarm_link::Act;
+    use swarm_pilot::{CRUISE, Fix, air::Rng, geo::*, guard, soar::{Me, steer}};
+    let g = &mut Rng::new(11);
+    let near = |v: [f64; 3], k: f64| v.map(|x| (x * k).round() / k);
+    for i in 0..500 {
+        let mut any = |r: f64| [g.range(-r, r), g.range(-r / 2., r / 2.), g.range(-r, r)];
+        let at = near(add([0., 200., 0.], any(400.)), 1e3);
+        let vel = near(mul(unit(any(1.)), [CRUISE, 1.2, 0., 2.2][i % 4]), 1e3);
+        let my = near(mul(unit(any(1.)), [1.68, 2.4, 1.2, 0.5][i / 5 % 4]), 1e3);
+        let (now, from) = (100, 100 - (i % 7) as i64);
+        let me = Me { at, vel: my, burning: i % 3 == 1, ground: (i * 37 % 256) as f64, room: if i % 5 == 0 { (i * 13 % 60) as f64 } else { 256. } };
+        let sees = |f: Option<Fix>| f.map(|e| serde_json::json!({"at": e.at, "vel": e.vel, "t": e.t}));
+        let (act, eye, foes) = if i < 200 {
+            (Act::Sweep { at: near(add(at, any([25., 90., 400., 1500.][i / 4 % 4])), 1e3), vel, from }, None, vec![])
+        } else {
+            let ward = near(add(at, any([4., 12., 30., 90.][i / 4 % 4])), 1e3);
+            let foes: Vec<Option<Fix>> = (0..i % 4).map(|k| (i % 7 != k).then(|| Fix { at: near(add(ward, any([8., 20., 60.][(i + k) % 3])), 1e3), vel: near(any(1.7), 1e3), t: now - [1, 3, 14][(i / 3 + k) % 3] })).collect();
+            let act = Act::Guard { other: "friend".into(), off: near(any(3.2), 1e3), at: ward, vel, from, foes: (0..foes.len()).map(|k| format!("foe{k}")).collect(), out: [15., 0., 40.][i % 3] };
+            (act, (i % 3 != 2).then(|| Fix { at: near(add(ward, any(3.)), 1e3), vel, t: now - 2 - (i % 11) as i64 }), foes)
+        };
+        let step = if i < 200 { steer(&me, &act, None, None, now, &Soar::default()) } else { guard::steer(&me, &act, eye, &foes, now, &Soar::default()) }.expect("flying");
+        println!("{}", serde_json::json!({"me": me.at, "vel": me.vel, "burning": me.burning, "ground": me.ground, "room": me.room, "act": act, "eye": sees(eye), "foes": foes.into_iter().map(sees).collect::<Vec<_>>(), "now": now, "look": near(step.look, 1e6), "coast": step.coast}));
+    }
+}
+
 fn main() {
     let runs = env("RUNS", 40.) as u64;
     let kinds = [Kind::Old(Style::Rule), Kind::Old(Style::Sly), Kind::Old(Style::Mixed), Kind::Line, Kind::Swoop, Kind::High, Kind::Kite, Kind::Split, Kind::Hug, Kind::Feint, Kind::Pearl, Kind::Smart, Kind::Any];
@@ -77,6 +104,7 @@ fn main() {
     let t0 = std::time::Instant::now();
     if std::env::args().nth(1).as_deref() == Some("search") { return hunt::search(); }
     if std::env::args().nth(1).as_deref() == Some("cases") { return cases(); }
+    if std::env::args().nth(1).as_deref() == Some("more-cases") { return more_cases(); }
     if std::env::args().nth(1).as_deref() == Some("last") { return hunt::last(); }
     if std::env::args().nth(1).as_deref() == Some("dodge") { return hunt::dodge(); }
     if std::env::args().nth(1).as_deref() == Some("judge") { return hunt::judge(); }

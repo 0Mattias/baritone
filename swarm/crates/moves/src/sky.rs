@@ -230,7 +230,12 @@ impl<'a> Sky<'a> {
         let mut meets: Vec<String> = vec![];
         let (look, fire) = match &act {
             Act::Land => { x.held = None; if over < 14. { x.down = true; } spiral(None) }
-            Act::Refill { at, .. } => { x.held = None; if over < 14. && Self::far(p, *at) < 24. { x.down = true; } spiral(Some(*at)) }
+            Act::Refill { at, .. } => { x.held = None; 
+                // Coming down on a ledge or an island is the landing code's job, and it has its own tests in the fork. Whoever
+                // gets this near is taken as landed, ten seconds later.
+                if Self::far(p, *at) < 40. { x.down = true; x.b.p = *at; x.busy = t + 400; }
+                spiral(Some(*at))
+            }
             a => {
                 let sight = if let Act::Meet { other, .. } = a { meets.push(other.clone()); x.sights.get(other) } else { None };
                 let eye = sight.and_then(|s| s.fix()).map(|f| if self.soar.is_some() { soar::lost(f, t) } else { f });
@@ -246,7 +251,7 @@ impl<'a> Sky<'a> {
                     x.held = None;
                     meets.extend(foes.iter().cloned());
                     let me = Me { at: p, vel: v, burning: boosted, ground: over, room: w.under(p[0], p[2]) - p[1] };
-                    let eyes: Vec<Fix> = foes.iter().filter_map(|n| x.sights.get(n)?.fix()).collect();
+                    let eyes: Vec<Option<Fix>> = foes.iter().map(|n| x.sights.get(n)?.fix()).collect();
                     let m = guard::steer(&me, a, x.sights.get(other).and_then(|s| s.fix()), &eyes, t, &Soar::default()).expect("a guard");
                     (m.look, !m.coast)
                 } else {
@@ -255,7 +260,7 @@ impl<'a> Sky<'a> {
                 }
             }
         };
-        if x.down { x.b.v = [0.; 3]; if self.depot.is_some_and(|(d, _, _)| Self::far(p, d) > 32.) || self.depot.is_none() { x.stranded = true; } return; }
+        if x.down { x.b.v = [0.; 3]; if self.depot.is_some_and(|(d, _, _)| Self::far(x.b.p, d) > 32.) || self.depot.is_none() { x.stranded = true; } return; }
         let burning = boosted || fire;
         let look = level(w, &x.b, unit(look), burning);
         let look = avoid(w, p, v, look, burning, 0.3);

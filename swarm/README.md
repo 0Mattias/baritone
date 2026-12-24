@@ -11,6 +11,7 @@ elytra intercept.
 | `crates/sim` | Fights against a fleeing flyer. It talks to the planner in the same text lines a real bot will use |
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
 | `crates/train` | `swarm-train`: fights against runners that flee like good players, over made-up land, and the search for a better plan |
+| `crates/moves` | `swarm-moves`: the longer jobs in simulation, each beside a simple way to do the same |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
 `cargo test` runs all tests in half a minute. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
@@ -26,6 +27,36 @@ elytra intercept.
 **With `#set swarmSoar true` in every bot's game** they climb on fireworks and dive without them (`swarm_pilot::soar`), which is faster
 than fireworks alone. When the whole crew does that, the planner skips the net and sends everybody at once, and when nobody sees the
 flyer they go on to where it should be for 17 seconds. Off unless it's set, and not flown in the game yet: [SOAR-TEST.md](SOAR-TEST.md).
+
+## Longer jobs
+
+Four more things that the planner can do. All are off unless somebody starts them, and the bots need `#set swarmMoves true`. **None of it has
+been in the real game yet.** `swarm-go` starts them with real bots, and [MOVES-TEST.md](MOVES-TEST.md) is the test.
+
+| | What it does |
+| --- | --- |
+| `Search` | Looks for somebody whom nobody sees, in a square or from where somebody was last seen. It keeps 500 guesses of where that is, and each bot flies where it rules out the most of them |
+| `Escort` | Stays with a player and hits attackers. Only those count who were named, or who hurt the player or a bot |
+| `Pack` | Several runners at once. Bots are shared out evenly, and move over when one is caught or lost |
+| `Rules::swap` | Any job for longer than one bot's fireworks last: a full bot sets out before the other one has to go home |
+
+What `swarm-moves` says about them, on kinds of land, runners and attackers that were kept apart from those they were tuned on. The marks were set before
+any of it was built:
+
+| | Simple way | This | Mark | |
+| --- | --- | --- | --- | --- |
+| Somebody lost is seen again within a minute | 50% | **83%** | 70%, and 20 points more | met |
+| Found within 4 minutes in 3,000 by 3,000 blocks | 37%, in lanes | 44% | 10 points more | missed |
+| The player lives for 90 seconds, against one to three attackers | 43%, bots beside them (18% with none) | 55% | 85%, and at most two thirds of the hits | missed |
+| Runners hit within 90 seconds | 68%, split evenly for good | 71% | 10 points more | missed |
+| At least four bots on duty, over 40 minutes | 30% of the time. 81% when each goes home as it runs low | **99%** | 95% of the time | met |
+
+**What that says.** An escort can't stop the first blow: seven in ten hits came from somebody who hadn't been hit himself yet, and most of them in one
+fast pass. Bots that stay close make the attacker pay for it and drive off the second one.
+
+The swap was flown three times. Over islands the first two showed faults in the scene: bots circled down into lava, because the simulator has no landing code,
+and the player flew down into the void. Both were mended for every way alike, and each time it was flown again over new land. The
+numbers are from the last time.
 
 ## Journeys
 

@@ -234,6 +234,10 @@ public final class SwarmTask {
      * For {@link Kind#GO}: how much higher or lower is still there
      */
     public final int high;
+    /**
+     * For {@link Kind#WEAR}: not content with one that is more worn out than another that it carries
+     */
+    public final boolean fresh;
 
     private SwarmTask(final Kind kind, final String job, final Fields fields) {
         this.kind = kind;
@@ -259,6 +263,7 @@ public final class SwarmTask {
         this.id = fields.id;
         this.high = fields.high;
         this.stay = fields.stay;
+        this.fresh = fields.fresh;
     }
 
     /**
@@ -286,6 +291,7 @@ public final class SwarmTask {
         private int id;
         private int high = HILL;
         private boolean stay;
+        private boolean fresh;
     }
 
     public static SwarmTask halt(final String job) {
@@ -383,6 +389,17 @@ public final class SwarmTask {
         fields.what = what;
         fields.side = place;
         fields.problem = place != null && !PLACES.contains(place) ? "doesn't know where that is" : null;
+        return new SwarmTask(Kind.WEAR, job, fields);
+    }
+
+    /**
+     * The one that is the least worn out of all that it carries, also when it has another one on already
+     */
+    public static SwarmTask wearFresh(final String job, final String what, final String place) {
+        final Fields fields = new Fields();
+        fields.what = what;
+        fields.side = place;
+        fields.fresh = true;
         return new SwarmTask(Kind.WEAR, job, fields);
     }
 

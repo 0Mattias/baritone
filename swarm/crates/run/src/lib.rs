@@ -3,6 +3,7 @@
 //! One of the players is the runner. It is flown by the same rule that the simulator's flyer runs by, with what its own
 //! client sees of the bots. The planner is never told where it is: it only knows what the bots see.
 
+pub mod go;
 pub mod measure;
 
 use measure::{Flight, Measure};

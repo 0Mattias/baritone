@@ -305,6 +305,26 @@ public class SwarmSkillTest {
     }
 
     @Test
+    public void putsOnTheLeastWornElytra() {
+        this.bag(3, Items.ELYTRA, 1);
+        this.bag(4, Items.ELYTRA, 1);
+        this.yard.inventory.items.get(3).setDamageValue(300);
+        this.yard.inventory.items.get(4).setDamageValue(10);
+        this.yard.inventory.armor.set(2, new ItemStack(Items.ELYTRA));
+        this.yard.inventory.armor.get(2).setDamageValue(400);
+        assertTrue("it has one on", this.run(SwarmTask.wear("a", "elytra", "chest")).done);
+        assertEquals(400, this.yard.inventory.armor.get(2).getDamageValue());
+        assertTrue(this.run(SwarmTask.wearFresh("b", "elytra", "chest")).done);
+        assertEquals(10, this.yard.inventory.armor.get(2).getDamageValue());
+        assertEquals(2, this.carries(Items.ELYTRA));
+        assertTrue("and keeps that on", this.run(SwarmTask.wearFresh("c", "elytra", "chest")).done);
+        assertEquals(10, this.yard.inventory.armor.get(2).getDamageValue());
+        this.yard.inventory.clearContent();
+        assertTrue("it has none", this.run(SwarmTask.wearFresh("d", "elytra", "chest")).out);
+        this.assertTidy();
+    }
+
+    @Test
     public void getsDressed() {
         this.bag(12, Items.IRON_HELMET, 1);
         this.bag(13, Items.IRON_HELMET, 1);

@@ -41,7 +41,7 @@ fn main() {
     let runs = env("RUNS", 20.) as u64;
     let base = env("BLOCK", if unseen { 100_000. } else { 0. }) as u64;
     let kinds: &[Land] = if unseen { &[Land::Flat, Land::Peaks, Land::Ravines, Land::Islands] } else { &[Land::Flat, Land::Peaks] };
-    let lands: Vec<World> = kinds.iter().map(|l| World::new(*l, if unseen { 9 } else { 1 })).collect();
+    let lands: Vec<World> = kinds.iter().map(|l| World::new(*l, if !unseen { 1 } else if base >= 300_000 { 11 } else if base >= 200_000 { 10 } else { 9 })).collect();
     let t0 = std::time::Instant::now();
     let make = |kind: usize, salt: u64, set: &dyn Fn(&mut Rng, &mut Case)| -> Vec<Task> { (0..runs).map(|i| { let seed = base + i + salt * 1000; let g = &mut Rng::new(seed ^ 0xCA5E); let mut case = Case { kind, net: net(g), n: 4, k: 1 }; set(g, &mut case); Task { land: i as usize % lands.len(), case, seed } }).collect() };
     let mut sums: Vec<(String, Vec<Outcome>)> = vec![];
