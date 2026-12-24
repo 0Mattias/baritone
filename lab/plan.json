@@ -1,10 +1,10 @@
 {
- "at": 1798155190,
+ "at": 1798155374,
  "runs": [
   {
    "slot": 6,
    "seed": "8",
-   "bot": "840584b2cebbe8a85a354d0272a09fefe30b221e",
+   "bot": "a428f97d1ea7f89054d04f313138020730e87cd9",
    "minutes": 100,
    "rate": 40,
    "kit": ""
@@ -12,7 +12,7 @@
   {
    "slot": 7,
    "seed": "9",
-   "bot": "840584b2cebbe8a85a354d0272a09fefe30b221e",
+   "bot": "a428f97d1ea7f89054d04f313138020730e87cd9",
    "minutes": 100,
    "rate": 40,
    "kit": ""
@@ -20,7 +20,7 @@
   {
    "slot": 8,
    "seed": "10",
-   "bot": "840584b2cebbe8a85a354d0272a09fefe30b221e",
+   "bot": "a428f97d1ea7f89054d04f313138020730e87cd9",
    "minutes": 100,
    "rate": 40,
    "kit": ""
@@ -28,7 +28,7 @@
   {
    "slot": 12,
    "seed": "11",
-   "bot": "840584b2cebbe8a85a354d0272a09fefe30b221e",
+   "bot": "a428f97d1ea7f89054d04f313138020730e87cd9",
    "minutes": 100,
    "rate": 40,
    "kit": ""
@@ -36,7 +36,7 @@
   {
    "slot": 9,
    "seed": "21",
-   "bot": "840584b2cebbe8a85a354d0272a09fefe30b221e",
+   "bot": "a428f97d1ea7f89054d04f313138020730e87cd9",
    "minutes": 100,
    "rate": 40,
    "kit": "nether"
@@ -44,7 +44,7 @@
   {
    "slot": 10,
    "seed": "22",
-   "bot": "840584b2cebbe8a85a354d0272a09fefe30b221e",
+   "bot": "a428f97d1ea7f89054d04f313138020730e87cd9",
    "minutes": 100,
    "rate": 40,
    "kit": "eyes"
@@ -52,7 +52,7 @@
   {
    "slot": 11,
    "seed": "23",
-   "bot": "840584b2cebbe8a85a354d0272a09fefe30b221e",
+   "bot": "a428f97d1ea7f89054d04f313138020730e87cd9",
    "minutes": 100,
    "rate": 40,
    "kit": "end"
