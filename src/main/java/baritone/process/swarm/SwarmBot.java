@@ -230,6 +230,9 @@ public final class SwarmBot {
     private static final int ROUTE_REPORT_TICKS = 20;
     private static final int ROUTE_POINTS = 48;
 
+    // what one needs to get anywhere from an empty bag. "me" and "near" are things to look at
+    private static final String[] SKILLS = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "me", "near"};
+
     private final String name;
     private final int sightDelay;
     private final SwarmWork work;
@@ -305,6 +308,9 @@ public final class SwarmBot {
             can.add("take");
             can.add("put");
             can.add("look");
+            for (final String skill : SKILLS) {
+                can.add(skill);
+            }
         }
         hello.add("can", can);
         this.out.add(hello.toString());

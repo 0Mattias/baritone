@@ -21,6 +21,7 @@ import baritone.Baritone;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.schematic.IStaticSchematic;
 import baritone.api.schematic.format.ISchematicFormat;
+import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.MovementHelper;
@@ -73,6 +74,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int MAX_SPOTS = 1500;
     private static final int MAX_POND = 1 << 16;
     private static final double NEAR_FIELD = 8;
+    // digging has got nowhere for so long
+    private static final int STILL_TICKS = 100;
     private static final SwarmBox NOWHERE = new SwarmBox(0, Integer.MIN_VALUE, 0, 0, Integer.MIN_VALUE, 0);
     // where it stood on something. nobody goes back for what is older than this many blocks
     private static final int MAX_SCAFFOLDING = 10_000;
@@ -100,6 +103,12 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmPlan known;
     private String knownIn;
     private Map<String, Integer> bag;
+    private SwarmSkillProcess skill;
+    private boolean mining;
+    private BlockPos lastFeet;
+    private int lastCount;
+    private int still;
+    private boolean respawned;
 
     /**
      * A plan as it was in a file
@@ -181,7 +190,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * Whether something else has taken over what this had Baritone do, like a command of the player
      */
     boolean wasPushedAside() {
-        return this.working && (this.aside || baritone.getSwarmWalkProcess().state() == SwarmWalkProcess.State.PUSHED_ASIDE || this.builder().wasPushedAside() || this.farmer().wasPushedAside()
+        return this.working && (this.aside || this.skill != null && this.skill.state() == SwarmSkillProcess.State.PUSHED_ASIDE || baritone.getSwarmWalkProcess().state() == SwarmWalkProcess.State.PUSHED_ASIDE || this.builder().wasPushedAside() || this.farmer().wasPushedAside()
                 || baritone.getSwarmChestProcess().state() == SwarmChestProcess.State.PUSHED_ASIDE || baritone.getSwarmFishProcess().state() == SwarmFishProcess.State.PUSHED_ASIDE);
     }
 
@@ -193,6 +202,33 @@ final class SwarmGround implements SwarmWork.Ground {
         return baritone.getFarmProcess();
     }
 
+    private MineProcess miner() {
+        return (MineProcess) baritone.getMineProcess();
+    }
+
+    /**
+     * Who does this kind of work, or {@code null} if that's none of the skills
+     */
+    private SwarmSkillProcess skillFor(final SwarmTask.Kind kind) {
+        switch (kind) {
+            case CRAFT:
+            case SMELT:
+            case WEAR:
+            case TOSS:
+                return baritone.getSwarmBenchProcess();
+            case EAT:
+            case THROW:
+            case USE:
+            case SLEEP:
+            case STEP:
+                return baritone.getSwarmUseProcess();
+            case HIT:
+                return baritone.getSwarmHitProcess();
+            default:
+                return null;
+        }
+    }
+
     void tick() {
         this.bag = null;
         this.look();
@@ -200,7 +236,12 @@ final class SwarmGround implements SwarmWork.Ground {
 
     @Override
     public boolean canWork() {
-        return ctx.player().getHealth() > 0 && !ctx.player().isFallFlying();
+        return !this.isDead() && !ctx.player().isFallFlying();
+    }
+
+    @Override
+    public boolean isDead() {
+        return ctx.player().getHealth() <= 0;
     }
 
     /**
@@ -209,6 +250,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean isUsedOtherwise() {
         final IBaritoneProcess process = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
         return process != null && process.isActive() && !process.isTemporary() && process != this.builder() && process != this.farmer() && process != baritone.getSwarmWalkProcess() && process != baritone.getSwarmChestProcess() && process != baritone.getSwarmFishProcess() && process != baritone.getSwarmProcess()
+                && !(process instanceof SwarmSkillProcess) && !(process == this.miner() && this.mining)
+                || this.miner().isActive() && !this.mining
                 || this.builder().isActive() && !this.builder().isBuildingPart()
                 || this.farmer().isActive() && !this.farmer().isFarmingPart();
     }
@@ -232,6 +275,16 @@ final class SwarmGround implements SwarmWork.Ground {
                 return "has no plan called " + task.file;
             }
         }
+        if (task.kind == SwarmTask.Kind.HIT) {
+            final String no = baritone.getSwarmHitProcess().refuses(task.id);
+            if (no != null) {
+                return no;
+            }
+        }
+        final BlockOptionalMetaLookup blocks = task.kind == SwarmTask.Kind.MINE ? SwarmSenses.blocks(task.names) : null;
+        if (task.kind == SwarmTask.Kind.MINE && blocks == null) {
+            return "knows none of those blocks";
+        }
         this.working = true;
         this.update(task);
         if (task.kind == SwarmTask.Kind.GO) {
@@ -242,6 +295,18 @@ final class SwarmGround implements SwarmWork.Ground {
             baritone.getSwarmChestProcess().go(new BlockPos(task.to[0], task.to[1], task.to[2]), task.kind == SwarmTask.Kind.PUT, task.goods);
         } else if (task.kind == SwarmTask.Kind.FISH) {
             baritone.getSwarmFishProcess().fish(new BlockPos(task.to[0], task.to[1], task.to[2]), new BlockPos(task.water[0], task.water[1], task.water[2]));
+        } else if (task.kind == SwarmTask.Kind.MINE) {
+            this.mining = true;
+            this.still = 0;
+            this.lastFeet = null;
+            this.miner().mine(task.count, blocks);
+        } else if (task.kind == SwarmTask.Kind.RESPAWN) {
+            this.respawned = false;
+        } else {
+            this.skill = this.skillFor(task.kind);
+            if (this.skill != null) {
+                this.skill.begin(task);
+            }
         }
         return null;
     }
@@ -256,7 +321,9 @@ final class SwarmGround implements SwarmWork.Ground {
         if (this.plan != null) {
             this.plan.leaveAlone(task.off);
         }
-        if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
+        if (task.kind == SwarmTask.Kind.MINE || this.skillFor(task.kind) != null) {
+            this.limits = null; // in the wild there is nobody's barn, and a mob isn't always out in the open
+        } else if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
             this.limits = ONLY_WALK; // nobody digs through somebody's barn for some wheat
         } else if (this.anyWay) {
             this.limits = new SwarmLimits(task.off, null, null);
@@ -274,7 +341,7 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     private void walk(final SwarmTask task) {
-        baritone.getSwarmWalkProcess().walk(new SwarmWalkProcess.About(task.to[0], task.to[1], task.to[2], task.near));
+        baritone.getSwarmWalkProcess().walk(new SwarmWalkProcess.About(task.to[0], task.to[1], task.to[2], task.near, task.high));
     }
 
     @Override
@@ -292,9 +359,76 @@ final class SwarmGround implements SwarmWork.Ground {
                 return this.lookAtChest(task);
             case FISH:
                 return this.lookAtFishing(task);
-            default:
+            case GO:
                 return this.lookAtWalk(task);
+            case MINE:
+                return this.lookAtMine(task);
+            case RESPAWN:
+                return this.lookAtRespawn();
+            default:
+                return this.lookAtSkill(task);
         }
+    }
+
+    private SwarmWork.Progress lookAtSkill(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        final SwarmSkillProcess.State state = this.skill.state();
+        progress.done = state == SwarmSkillProcess.State.DONE;
+        progress.out = state == SwarmSkillProcess.State.OUT;
+        progress.full = state == SwarmSkillProcess.State.FULL;
+        progress.nothing = state == SwarmSkillProcess.State.NOTHING;
+        progress.noWay = state == SwarmSkillProcess.State.NO_WAY || this.skill.pollNoWay();
+        progress.counted = this.skill.remaining() >= 0;
+        progress.left = Math.max(0, this.skill.remaining());
+        progress.busy = task.kind == SwarmTask.Kind.HIT && this.isMoving() || task.kind == SwarmTask.Kind.SLEEP && ctx.player().isSleeping();
+        if (task.to != null) {
+            progress.away = Math.sqrt(ctx.playerFeet().distToCenterSqr(task.to[0] + 0.5, task.to[1] + 0.5, task.to[2] + 0.5));
+        }
+        final JsonObject news = baritone.getSwarmUseProcess().pollNews();
+        if (news != null) {
+            this.answers.add(news);
+        }
+        return progress;
+    }
+
+    /**
+     * Whether it has been to another block lately
+     */
+    private boolean isMoving() {
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        this.still = feet.equals(this.lastFeet) ? this.still + 1 : 0;
+        this.lastFeet = feet;
+        return this.still < STILL_TICKS;
+    }
+
+    private SwarmWork.Progress lookAtMine(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        final int count = this.miner().carries();
+        if (count != this.lastCount) {
+            this.still = 0;
+        }
+        this.lastCount = count;
+        progress.busy = this.isMoving();
+        progress.counted = true;
+        progress.left = Math.max(0, task.count - count);
+        progress.done = progress.left == 0;
+        progress.full = !progress.busy && this.room() == 0;
+        if (!progress.done && !this.miner().isActive()) {
+            // it says so only in the chat. its player can't have done that, or something else would have the controls
+            this.aside = this.isUsedOtherwise();
+            progress.noWay = !this.aside;
+        }
+        return progress;
+    }
+
+    private SwarmWork.Progress lookAtRespawn() {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        progress.done = !this.isDead();
+        if (!progress.done && !this.respawned) {
+            this.respawned = true;
+            ctx.player().respawn();
+        }
+        return progress;
     }
 
     /**
@@ -481,6 +615,14 @@ final class SwarmGround implements SwarmWork.Ground {
         baritone.getSwarmChestProcess().drop();
         baritone.getSwarmFishProcess().drop();
         baritone.getSwarmWalkProcess().drop();
+        if (this.skill != null) {
+            this.skill.drop();
+            this.skill = null;
+        }
+        if (this.mining) {
+            this.mining = false;
+            this.miner().onLostControl(); // that is how it's cancelled, and says nothing
+        }
     }
 
     /**
@@ -504,7 +646,7 @@ final class SwarmGround implements SwarmWork.Ground {
      */
     boolean tidy() {
         final boolean shut = baritone.getSwarmChestProcess().isShut();
-        return baritone.getSwarmFishProcess().isLineIn() && shut;
+        return baritone.getSwarmFishProcess().isLineIn() && shut & baritone.getSwarmBenchProcess().isTidy();
     }
 
     /**
@@ -513,6 +655,9 @@ final class SwarmGround implements SwarmWork.Ground {
     void left() {
         baritone.getSwarmChestProcess().left();
         baritone.getSwarmFishProcess().left();
+        baritone.getSwarmBenchProcess().left();
+        baritone.getSwarmUseProcess().left();
+        baritone.getSwarmHitProcess().left();
     }
 
     @Override
@@ -626,6 +771,14 @@ final class SwarmGround implements SwarmWork.Ground {
 
     @Override
     public String ask(final long id, final JsonObject what) {
+        if ("me".equals(what.get("at").getAsString())) {
+            this.answers.add(answer(id, SwarmSenses.me(ctx)));
+            return null;
+        }
+        if ("near".equals(what.get("at").getAsString())) {
+            this.answers.add(answer(id, SwarmSenses.near(ctx, what)));
+            return null;
+        }
         if ("crops".equals(what.get("at").getAsString())) {
             final SwarmTask field = SwarmTask.farm("", SwarmBox.read(what.getAsJsonArray("area")), null);
             if (field.problem != null) {

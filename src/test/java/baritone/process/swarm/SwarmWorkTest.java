@@ -50,6 +50,7 @@ public class SwarmWorkTest {
         String refusal;
         JsonObject answer;
         boolean canWork = true;
+        boolean dead;
         /**
          * Ticks until what was dropped is over
          */
@@ -57,7 +58,12 @@ public class SwarmWorkTest {
 
         @Override
         public boolean canWork() {
-            return this.canWork;
+            return this.canWork && !this.dead;
+        }
+
+        @Override
+        public boolean isDead() {
+            return this.dead;
         }
 
         @Override
@@ -575,6 +581,124 @@ public class SwarmWorkTest {
         this.tick(2);
         assertEquals("drop", this.game.log.get(7));
         assertHow("", "{\"is\":\"going\"}");
+    }
+
+    private SwarmTask on(final String job, final String act) {
+        this.order(job, 9000, act);
+        this.game.progress = new SwarmWork.Progress();
+        this.tick(2);
+        assertHow(job, "{\"is\":\"going\"}");
+        return this.game.on;
+    }
+
+    @Test
+    public void readsEverySkill() {
+        SwarmTask task = this.on("1", "{\"do\":\"mine\",\"blocks\":[\"iron_ore\",\"#logs\"],\"n\":12}");
+        assertEquals(SwarmTask.Kind.MINE, task.kind);
+        assertEquals(List.of("iron_ore", "#logs"), task.names);
+        assertEquals(12, task.count);
+        task = this.on("2", "{\"do\":\"craft\",\"make\":\"stick\",\"n\":8,\"grid\":[\"#planks\",\"\",\"#planks\",\"\"]}");
+        assertEquals("stick", task.what);
+        assertEquals(List.of("#planks", "", "#planks", ""), task.names);
+        assertNull(task.to);
+        task = this.on("3", "{\"do\":\"craft\",\"make\":\"furnace\",\"n\":1,\"at\":[4,64,5],\"grid\":[\"cobblestone\",\"cobblestone\",\"cobblestone\",\"cobblestone\",\"\",\"cobblestone\",\"cobblestone\",\"cobblestone\",\"cobblestone\"]}");
+        assertEquals(5, task.to[2]);
+        task = this.on("4", "{\"do\":\"smelt\",\"make\":\"iron_ingot\",\"n\":34,\"from\":\"raw_iron\",\"fuel\":\"coal\",\"at\":[4,64,5]}");
+        assertEquals("raw_iron", task.from);
+        assertEquals("coal", task.fuel);
+        task = this.on("5", "{\"do\":\"wear\",\"what\":\"iron_helmet\"}");
+        assertNull(task.side);
+        assertEquals("offhand", this.on("6", "{\"do\":\"wear\",\"what\":\"shield\",\"on\":\"offhand\"}").side);
+        assertEquals(Map.of("dirt", 64), this.on("7", "{\"do\":\"drop\",\"goods\":{\"dirt\":64}}").goods);
+        assertEquals("bread", this.on("8", "{\"do\":\"eat\",\"what\":\"bread\"}").what);
+        assertEquals(-30, this.on("9", "{\"do\":\"throw\",\"what\":\"ender_eye\",\"look\":[90,-30]}").look[1], 0);
+        task = this.on("10", "{\"do\":\"use\",\"what\":\"flint_and_steel\",\"on\":[1,64,2],\"side\":\"up\"}");
+        assertEquals("up", task.side);
+        assertNull(this.on("11", "{\"do\":\"use\",\"on\":[1,64,2]}").what);
+        assertEquals(SwarmTask.Kind.SLEEP, this.on("12", "{\"do\":\"sleep\",\"at\":[1,64,2]}").kind);
+        assertEquals(77, this.on("13", "{\"do\":\"hit\",\"id\":77,\"with\":\"iron_sword\"}").id);
+        assertEquals(SwarmTask.Kind.STEP, this.on("14", "{\"do\":\"step\",\"to\":[1,64,2]}").kind);
+        assertEquals(6, this.on("15", GO).high);
+        assertEquals(0, this.on("16", "{\"do\":\"go\",\"to\":[10,64,10],\"near\":0,\"high\":0}").high);
+        assertEquals(0, this.said("cannot").size());
+        this.bot.connected();
+        this.tick(1);
+        final String can = this.said("hello").get(0).get("can").toString();
+        for (final String skill : new String[]{"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "me", "near"}) {
+            assertTrue(skill, can.contains("\"" + skill + "\""));
+        }
+    }
+
+    @Test
+    public void refusesWhatNobodyCouldDo() {
+        for (final String act : new String[]{
+                "{\"do\":\"mine\",\"blocks\":[],\"n\":12}", "{\"do\":\"mine\",\"blocks\":[\"stone\"],\"n\":0}", "{\"do\":\"mine\",\"blocks\":[\"stone\"],\"n\":2305}",
+                "{\"do\":\"craft\",\"make\":\"stick\",\"n\":8,\"grid\":[\"\",\"\",\"\",\"\"]}", "{\"do\":\"craft\",\"make\":\"stick\",\"n\":8,\"grid\":[\"a\",\"a\",\"a\"]}",
+                "{\"do\":\"craft\",\"make\":\"stick\",\"n\":8,\"grid\":[\"a\",\"a\",\"a\",\"a\"],\"at\":[1,2,3]}",
+                "{\"do\":\"wear\",\"what\":\"shield\",\"on\":\"nose\"}", "{\"do\":\"use\",\"on\":[1,64,2],\"side\":\"left\"}"}) {
+            this.game.log.clear();
+            this.order("w" + this.n, 40, act);
+            this.tick(1);
+            assertEquals(act, List.of(), this.game.log);
+            assertHow("w" + (this.n - 1), "{\"is\":\"stuck\",\"why\":\"noway\"}");
+        }
+        assertFalse(this.bot.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":99,\"t\":0,\"until\":9999,\"job\":\"x\",\"act\":{\"do\":\"throw\",\"what\":\"egg\",\"look\":[0,91]}}", this.now));
+    }
+
+    @Test
+    public void saysWhenNothingCameOfIt() {
+        this.on("u", "{\"do\":\"use\",\"on\":[1,64,2]}");
+        this.game.progress.nothing = true;
+        this.tick(2);
+        assertHow("u", "{\"is\":\"stuck\",\"why\":\"nothing\"}");
+        this.on("e", "{\"do\":\"eat\",\"what\":\"bread\"}");
+        this.game.progress.out = true;
+        this.tick(2);
+        assertHow("e", "{\"is\":\"stuck\",\"why\":\"out\"}");
+    }
+
+    @Test
+    public void aFurnaceTakesItsTime() {
+        this.on("s", "{\"do\":\"smelt\",\"make\":\"iron_ingot\",\"n\":9,\"from\":\"raw_iron\",\"fuel\":\"coal\",\"at\":[4,64,5]}");
+        for (int left = 9; left > 0; left--) {
+            this.game.progress = left(left, 0, Map.of());
+            this.tick(500);
+            assertHow("s", "{\"is\":\"going\"}");
+        }
+        this.tick(120);
+        assertHow("s", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+        // digging through a mountain has nothing to show for a long time
+        this.on("m", "{\"do\":\"mine\",\"blocks\":[\"diamond_ore\"],\"n\":3}");
+        this.game.progress = left(3, 0, Map.of());
+        this.game.progress.busy = true;
+        this.tick(3000);
+        assertHow("m", "{\"is\":\"going\"}");
+        this.game.progress.busy = false;
+        this.tick(610);
+        assertHow("m", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
+    @Test
+    public void onlyTheDeadComeBack() {
+        this.order("r1", 400, "{\"do\":\"respawn\"}");
+        this.tick(1);
+        assertHow("r1", "{\"is\":\"done\"}");
+        assertEquals("it was alive", List.of(), this.game.log);
+        this.on("m", "{\"do\":\"mine\",\"blocks\":[\"stone\"],\"n\":3}");
+        this.game.dead = true;
+        this.tick(2);
+        assertHow("", "{\"is\":\"going\"}");
+        this.order("m2", 20, GO);
+        this.tick(30);
+        assertEquals("the dead don't walk", List.of("begin m", "drop"), this.game.log);
+        this.order("r2", 400, "{\"do\":\"respawn\"}");
+        this.tick(3);
+        assertEquals("begin r2", this.game.log.get(2));
+        assertHow("r2", "{\"is\":\"going\"}");
+        this.game.dead = false;
+        this.game.progress.done = true;
+        this.tick(2);
+        assertHow("r2", "{\"is\":\"done\"}");
     }
 
     @Test

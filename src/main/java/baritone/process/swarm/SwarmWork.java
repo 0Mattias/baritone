@@ -47,6 +47,11 @@ public final class SwarmWork {
         boolean canWork();
 
         /**
+         * Whether it's dead, and waits for a word to come back
+         */
+        boolean isDead();
+
+        /**
          * Starts on it
          *
          * @return why it can't, or {@code null}
@@ -133,9 +138,17 @@ public final class SwarmWork {
          */
         public boolean full;
         /**
-         * For fishing: it has no rod that lasts
+         * For fishing: it has no rod that lasts. For other things that it needs: it carries none
          */
         public boolean out;
+        /**
+         * It did what it was told, and nothing came of it
+         */
+        public boolean nothing;
+        /**
+         * It gets on, though nothing of that can be counted
+         */
+        public boolean busy;
         /**
          * How far it is to where the work is
          */
@@ -164,6 +177,7 @@ public final class SwarmWork {
     public static final String NO_WAY = "noway";
     public static final String BLOCKED = "blocked";
     public static final String PLAN = "plan";
+    public static final String NOTHING = "nothing";
 
     private static final int REPORT_TICKS = 10;
     // the planner waits this much longer than an order is good before it gives the work to somebody else. what isn't safe to
@@ -303,7 +317,7 @@ public final class SwarmWork {
      */
     public String tick(final boolean free, final long newest, final long now) {
         String problem = null;
-        if (this.phase == Phase.WORKING && (now > this.until || !this.ground.canWork())) {
+        if (this.phase == Phase.WORKING && (now > this.until || !this.canDo(this.task))) {
             this.letGo(null); // the planner is gone, or this is. either way somebody else may be given it
         } else if (this.phase == Phase.OVER && now > this.until) {
             this.phase = Phase.NOTHING;
@@ -337,7 +351,7 @@ public final class SwarmWork {
             this.next = null;
         }
         // in the air or on the way up it waits, for as long as the planner still wants it
-        if (this.phase == Phase.NOTHING && this.next != null && free && this.ground.canWork()) {
+        if (this.phase == Phase.NOTHING && this.next != null && free && this.canDo(this.next)) {
             problem = this.begin(now);
         }
         while (!this.looks.isEmpty()) {
@@ -360,6 +374,10 @@ public final class SwarmWork {
         }
         this.report(newest, now);
         return problem;
+    }
+
+    private boolean canDo(final SwarmTask task) {
+        return task.kind == SwarmTask.Kind.RESPAWN || this.ground.canWork();
     }
 
     /**
@@ -394,6 +412,11 @@ public final class SwarmWork {
             this.how = is("done");
             return null;
         }
+        if (this.task.kind == SwarmTask.Kind.RESPAWN && !this.ground.isDead()) {
+            this.phase = Phase.OVER; // it's back already
+            this.how = is("done");
+            return null;
+        }
         final String problem = this.task.problem != null ? this.task.problem : this.ground.begin(this.task);
         if (problem != null) {
             this.phase = Phase.OVER;
@@ -412,7 +435,7 @@ public final class SwarmWork {
             if (this.doneSince == Long.MIN_VALUE) {
                 this.doneSince = now;
             }
-            return this.task.kind != SwarmTask.Kind.BUILD && this.task.kind != SwarmTask.Kind.FARM || now - this.doneSince >= DONE_TICKS ? is("done") : null;
+            return this.task.kind.isSure() || now - this.doneSince >= DONE_TICKS ? is("done") : null;
         }
         this.doneSince = Long.MIN_VALUE;
         if (p.problem != null) {
@@ -450,8 +473,11 @@ public final class SwarmWork {
         if (p.out) {
             return stuck(OUT);
         }
-        if (this.task.kind == SwarmTask.Kind.FISH && p.away == 0) {
-            this.bestAt = now; // it's there, and waits for a bite
+        if (p.nothing) {
+            return stuck(NOTHING);
+        }
+        if (this.task.kind.isPatient() && p.away == 0 || p.busy) {
+            this.bestAt = now; // it's there, and waits for a bite for instance
         }
         if (this.task.kind == SwarmTask.Kind.BUILD && p.counted) {
             final boolean none = p.extra == 0 && p.need.keySet().stream().noneMatch(this.ground.bag()::containsKey);
@@ -526,6 +552,29 @@ public final class SwarmWork {
                 return "at a chest";
             case FISH:
                 return "fishing";
+            case MINE:
+                return "digging";
+            case CRAFT:
+                return "crafting";
+            case SMELT:
+                return "at a furnace";
+            case WEAR:
+                return "getting dressed";
+            case TOSS:
+                return "throwing things away";
+            case EAT:
+                return "eating";
+            case THROW:
+            case USE:
+                return "using something";
+            case SLEEP:
+                return "sleeping";
+            case HIT:
+                return "fighting";
+            case RESPAWN:
+                return "coming back";
+            case STEP:
+                return "going into a portal";
             default:
                 return "building";
         }

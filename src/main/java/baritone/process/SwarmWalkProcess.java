@@ -106,41 +106,41 @@ public final class SwarmWalkProcess extends BaritoneProcessHelper {
      */
     static final class About implements Goal {
 
-        static final int HILL = 6;
-
         private final int x;
         private final int y;
         private final int z;
         private final int near;
+        private final int high;
 
-        About(final int x, final int y, final int z, final int near) {
+        About(final int x, final int y, final int z, final int near, final int high) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.near = near;
+            this.high = high;
         }
 
         @Override
         public boolean isInGoal(final int x, final int y, final int z) {
             final int dx = x - this.x;
             final int dz = z - this.z;
-            return dx * dx + dz * dz <= this.near * this.near && Math.abs(y - this.y) <= HILL;
+            return dx * dx + dz * dz <= this.near * this.near && Math.abs(y - this.y) <= this.high;
         }
 
         @Override
         public double heuristic(final int x, final int y, final int z) {
             final double flat = GoalXZ.calculate(x - this.x, z - this.z);
-            return Math.abs(y - this.y) <= HILL ? flat : flat + GoalYLevel.calculate(this.y, y);
+            return Math.abs(y - this.y) <= this.high ? flat : flat + GoalYLevel.calculate(this.y, y);
         }
 
         @Override
         public boolean equals(final Object o) {
-            return o instanceof About && ((About) o).x == this.x && ((About) o).y == this.y && ((About) o).z == this.z && ((About) o).near == this.near;
+            return o instanceof About && ((About) o).x == this.x && ((About) o).y == this.y && ((About) o).z == this.z && ((About) o).near == this.near && ((About) o).high == this.high;
         }
 
         @Override
         public int hashCode() {
-            return ((this.x * 31 + this.y) * 31 + this.z) * 31 + this.near;
+            return ((this.x * 31 + this.y) * 31 + this.z) * 31 + this.near * 7 + this.high;
         }
 
         @Override

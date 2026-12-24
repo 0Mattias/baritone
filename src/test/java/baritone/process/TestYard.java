@@ -29,11 +29,13 @@ import baritone.behavior.Behavior;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
 import com.mojang.authlib.GameProfile;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
@@ -49,6 +51,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -56,17 +59,21 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.flag.FeatureFlags;
-import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeAccess;
+import net.minecraft.world.item.crafting.RecipePropertySet;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.FuelValues;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -75,7 +82,9 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -86,6 +95,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * One chunk with a floor of stone at y 63, somebody who stands in a corner of it, and Baritone's own processes for work on
@@ -99,6 +111,10 @@ final class TestYard implements AutoCloseable {
     private static final class Me extends LocalPlayer {
 
         private float health;
+        private int hunger;
+        private boolean using;
+        private boolean asleep;
+        private List<ItemStack> thrown;
 
         private Me() {
             super(null, null, null, null, null, false, false);
@@ -106,7 +122,70 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public ItemStack getItemBySlot(EquipmentSlot slot) {
-            return slot == EquipmentSlot.MAINHAND && getInventory() != null ? getInventory().getSelected() : ItemStack.EMPTY;
+            if (getInventory() == null) {
+                return ItemStack.EMPTY;
+            }
+            return slot == EquipmentSlot.MAINHAND ? getInventory().getSelected() : slot == EquipmentSlot.OFFHAND ? getInventory().offhand.get(0)
+                    : slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR ? getInventory().armor.get(slot.getIndex()) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public void onEquipItem(EquipmentSlot slot, ItemStack before, ItemStack now) {}
+
+        @Override
+        public ItemEntity drop(ItemStack stack, boolean byHand) {
+            thrown.add(stack.copy());
+            return null;
+        }
+
+        @Override
+        public boolean canEat(boolean always) {
+            return always || hunger > 0;
+        }
+
+        @Override
+        public boolean isUsingItem() {
+            return using;
+        }
+
+        @Override
+        public boolean isSleeping() {
+            return asleep;
+        }
+
+        @Override
+        public double blockInteractionRange() {
+            return 4.5;
+        }
+
+        @Override
+        public double entityInteractionRange() {
+            return 3;
+        }
+
+        @Override
+        public float getAttackStrengthScale(float ticks) {
+            return 1;
+        }
+
+        @Override
+        public boolean hasLineOfSight(Entity other) {
+            return true;
+        }
+
+        @Override
+        public boolean isOnFire() {
+            return false;
+        }
+
+        @Override
+        public boolean isInLava() {
+            return false;
+        }
+
+        @Override
+        public int getAirSupply() {
+            return 300;
         }
 
         @Override
@@ -206,6 +285,68 @@ final class TestYard implements AutoCloseable {
     }
 
     /**
+     * Never made with this constructor
+     */
+    private static final class Cow extends net.minecraft.world.entity.animal.Cow {
+
+        private float health;
+
+        private Cow() {
+            super(null, null);
+        }
+
+        @Override
+        public float getHealth() {
+            return health;
+        }
+
+        @Override
+        public boolean isDeadOrDying() {
+            return health <= 0;
+        }
+
+        @Override
+        public EntityType<?> getType() {
+            return EntityType.COW;
+        }
+
+        @Override
+        public ItemStack getItemBySlot(EquipmentSlot slot) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public boolean isAggressive() {
+            return false;
+        }
+    }
+
+    /**
+     * Never made with this constructor. Every hit takes 4 points
+     */
+    private static final class Hits extends MultiPlayerGameMode {
+
+        private int count;
+
+        private Hits() {
+            super(null, null);
+        }
+
+        @Override
+        public void attack(Player player, Entity target) {
+            count++;
+            if (target instanceof Cow) {
+                ((Cow) target).health -= 4;
+            }
+        }
+
+        @Override
+        public void releaseUsingItem(Player player) {
+            ((Me) player).using = false;
+        }
+    }
+
+    /**
      * Never made with this constructor. There are players, and no other entities
      */
     private static final class World extends ClientLevel {
@@ -214,9 +355,39 @@ final class TestYard implements AutoCloseable {
             super(null, null, null, null, 0, 0, null, false, 0, 0);
         }
 
+        private List<Entity> all;
+
         @Override
         public FeatureFlagSet enabledFeatures() {
             return FeatureFlags.VANILLA_SET;
+        }
+
+        @Override
+        public Entity getEntity(int id) {
+            return all.stream().filter(e -> e.getId() == id).findFirst().orElse(null);
+        }
+
+        @Override
+        public long getDayTime() {
+            return 30_000;
+        }
+
+        @Override
+        public int getHeight(Heightmap.Types type, int x, int z) {
+            return 64;
+        }
+
+        /**
+         * A furnace asks what it takes, and only a server knows
+         */
+        @Override
+        public RecipeAccess recipeAccess() {
+            return (RecipeAccess) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{RecipeAccess.class}, (proxy, method, args) -> RecipePropertySet.EMPTY);
+        }
+
+        @Override
+        public FuelValues fuelValues() {
+            return FuelValues.vanillaBurnTimes(VanillaRegistries.createLookup(), FeatureFlags.VANILLA_SET);
         }
 
         @Override
@@ -265,6 +436,13 @@ final class TestYard implements AutoCloseable {
     BlockPos lookingAt;
     int windowClicks;
     int uses;
+    /**
+     * What the server does after a click in a window, or with something in the hand
+     */
+    BiConsumer<AbstractContainerMenu, Integer> server = (menu, slot) -> {};
+    Function<InteractionHand, InteractionResult> use = hand -> InteractionResult.SUCCESS;
+    BiFunction<InteractionHand, BlockHitResult, InteractionResult> useOn = (hand, hit) -> InteractionResult.PASS;
+    final List<ItemStack> thrown = new ArrayList<>();
     private final Me me;
     private final LevelChunk chunk;
     private final List<AbstractClientPlayer> players = new ArrayList<>();
@@ -290,7 +468,10 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
         Options options = TestBaritone.allocate(Options.class);
         TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
+        TestBaritone.set(Options.class, options, "keyUse", new KeyMapping("test.use", 0, "test"));
         TestBaritone.set(Minecraft.class, mc, "options", options);
+        TestBaritone.set(Minecraft.class, mc, "gameMode", TestBaritone.allocate(Hits.class));
+        restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameMode", null));
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "options", null));
 
         LevelChunkSection[] sections = new LevelChunkSection[24];
@@ -318,9 +499,13 @@ final class TestYard implements AutoCloseable {
 
         me = TestBaritone.allocate(Me.class);
         me.health = 20;
+        me.hunger = 8;
+        me.thrown = thrown;
+        ((World) world).all = drops;
         inventory = new Inventory(me);
         TestBaritone.set(Player.class, me, "inventory", inventory);
-        TestBaritone.set(Player.class, me, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Player.class, me, "foodData", new FoodData());
+        TestBaritone.set(Player.class, me, "inventoryMenu", new InventoryMenu(inventory, true, me));
         TestBaritone.set(Player.class, me, "containerMenu", me.inventoryMenu);
         TestBaritone.set(Entity.class, me, "level", world);
         TestBaritone.set(Entity.class, me, "onGround", true);
@@ -339,10 +524,14 @@ final class TestYard implements AutoCloseable {
                 case "windowClick":
                     windowClicks++;
                     me.containerMenu.clicked((Integer) args[1], (Integer) args[2], (ClickType) args[3], me);
+                    server.accept(me.containerMenu, (Integer) args[1]);
                     return null;
                 case "processRightClick":
                     uses++;
-                    return InteractionResult.SUCCESS;
+                    return use.apply((InteractionHand) args[2]);
+                case "processRightClickBlock":
+                    uses++;
+                    return useOn.apply((InteractionHand) args[2], (BlockHitResult) args[3]);
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -365,6 +554,12 @@ final class TestYard implements AutoCloseable {
                     return args[0].equals(lookingAt);
                 case "entities":
                     return drops;
+                case "entitiesStream":
+                    return drops.stream();
+                case "playerHead":
+                    return me.getEyePosition(1);
+                case "playerFeetAsVec":
+                    return me.position();
                 case "playerFeet":
                     return feet;
                 default:
@@ -381,6 +576,10 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Baritone.class, baritone, "swarmWalkProcess", new SwarmWalkProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmChestProcess", new SwarmChestProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmFishProcess", new SwarmFishProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "mineProcess", new MineProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "swarmBenchProcess", new SwarmBenchProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "swarmUseProcess", new SwarmUseProcess(baritone));
+        TestBaritone.set(Baritone.class, baritone, "swarmHitProcess", new SwarmHitProcess(baritone));
         TestBaritone.set(Baritone.class, baritone, "swarmProcess", new SwarmProcess(baritone));
     }
 
@@ -431,8 +630,50 @@ final class TestYard implements AutoCloseable {
         drops.add(drop);
     }
 
-    void open(ChestMenu chest) {
-        me.containerMenu = chest;
+    void open(AbstractContainerMenu window) {
+        me.containerMenu = window;
+    }
+
+    AbstractContainerMenu bag() {
+        return me.inventoryMenu;
+    }
+
+    Player me() {
+        return me;
+    }
+
+    /**
+     * A cow with 10 points of health, and the number that the game has for it
+     */
+    int cow(double x, double y, double z) {
+        Cow cow = TestBaritone.allocate(Cow.class);
+        cow.health = 10;
+        TestBaritone.set(Entity.class, cow, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, cow, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, cow, "blockPosition", BlockPos.containing(x, y, z));
+        TestBaritone.set(Entity.class, cow, "bb", new AABB(x - 0.45, y, z - 0.45, x + 0.45, y + 1.4, z + 0.45));
+        drops.add(cow);
+        return cow.getId();
+    }
+
+    int hits() {
+        return ((Hits) mc.gameMode).count;
+    }
+
+    void hunger(int hunger) {
+        me.hunger = hunger;
+    }
+
+    void using(boolean using) {
+        me.using = using;
+    }
+
+    void asleep(boolean asleep) {
+        me.asleep = asleep;
+    }
+
+    boolean holdsUseKey() {
+        return mc.options.keyUse.isDown();
     }
 
     void closeChest() {

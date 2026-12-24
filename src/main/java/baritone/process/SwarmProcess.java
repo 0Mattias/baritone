@@ -40,8 +40,11 @@ import baritone.utils.accessor.IFireworkRocketEntity;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.ComponentContents;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -74,6 +77,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private static final double GLIDING_HEIGHT = 0.6;
 
     private static final int PAUSED_TICKS = 40;
+    private static final String BED_IS_HOME = "block.minecraft.set_spawn";
 
     private final SwarmGround ground;
     private int heldTicks;
@@ -350,6 +354,13 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             // the server says when something bites, as one of the things that change about a line
             final ClientboundSetEntityDataPacket packet = (ClientboundSetEntityDataPacket) event.getPacket();
             ctx.minecraft().execute(() -> baritone.getSwarmFishProcess().heard(packet));
+            return;
+        }
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ClientboundSystemChatPacket && baritone.getSwarmUseProcess().isActive()) {
+            final ComponentContents said = ((ClientboundSystemChatPacket) event.getPacket()).content().getContents();
+            if (said instanceof TranslatableContents && BED_IS_HOME.equals(((TranslatableContents) said).getKey())) {
+                ctx.minecraft().execute(baritone.getSwarmUseProcess()::bedIsHome);
+            }
             return;
         }
         if (event.getState() != EventState.PRE || !(event.getPacket() instanceof ClientboundDamageEventPacket) || !this.isActive()) {
