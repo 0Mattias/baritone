@@ -2,7 +2,7 @@
 
 The branch is `claude/joined-2`. It is the first joined build with the stress test's fixes (`22830b26`), and on top of that:
 
-- Bots brake while a firework still burns, float down when they have no speed left, stay up in deep water, land by themselves after they were cut off, and hold on to a landing while the server stalls.
+- Bots brake while a firework still burns, float down when they have no speed left, stay up in deep water, land by themselves after they were cut off, hold on to a landing while the server stalls, and walk off magma and other ground that hurts.
 - Three longer jobs for bots, off by default: search, escort, and swapping out to fetch new gear.
 - Building no longer digs up the ground around it, and nobody slides off ice past the pool below.
 - 22 smaller gaps in walking, building, picking up and saved maps.
@@ -26,22 +26,22 @@ A result of `22830b26` that came after this list was sent counts just as well.
 
 | Part | What | Minutes | Together | What it decides |
 | --- | --- | --- | --- | --- |
-| A | Bots come down whole | 150 | 2:30 | Whether the landing, braking and stress fixes can go into the fork, and whether 4.4 of part B and part H fly |
-| B | Bots over long ways, with the controller | 130 | 4:40 | Whether the controller can lead bots on real ways, and be trusted after a slow server |
-| C | Building leaves the ground alone, off the ice, and a normal player's day | 45 | 5:25 | Whether the building and ice fixes can go in, and whether part D flies |
-| D | Bots build, farm and fish together | 175 | 8:20 | Whether the group jobs can go in |
-| E | The new moves | 45 | 9:05 | Whether search, escort and swapping out work at all. They stay off by default |
-| F | The known gaps | 35 | 9:40 | Whether those 22 fixes can go in |
-| G | The rest of the bug hunt | 270 | 14:10 | Whether the hunt's other fixes can go in |
-| H | Climb and dive | 160 | 16:50 | Whether `swarmSoar` can be on by default for bots |
-| I | Less time per tick | 35 | 17:25 | Whether the speed round can go in |
+| A | Bots come down whole | 160 | 2:40 | Whether the landing, braking and stress fixes can go into the fork, and whether 4.4 of part B and part H fly |
+| B | Bots over long ways, with the controller | 130 | 4:50 | Whether the controller can lead bots on real ways, and be trusted after a slow server |
+| C | Building leaves the ground alone, off the ice, and a normal player's day | 45 | 5:35 | Whether the building and ice fixes can go in, and whether part D flies |
+| D | Bots build, farm and fish together | 175 | 8:30 | Whether the group jobs can go in |
+| E | The new moves | 45 | 9:15 | Whether search, escort and swapping out work at all. They stay off by default |
+| F | The known gaps | 35 | 9:50 | Whether those 22 fixes can go in |
+| G | The rest of the bug hunt | 270 | 14:20 | Whether the hunt's other fixes can go in |
+| H | Climb and dive | 160 | 17:00 | Whether `swarmSoar` can be on by default for bots |
+| I | Less time per tick | 35 | 17:35 | Whether the speed round can go in |
 | J | From an empty bag, by itself | 2.5 hours, then up to 21 more | | Whether the skills are enough for a whole game |
 
 If a part fails, the others still count. What comes out or goes in is decided after the report, not on the Mac.
 
 **With an hour and a half, fly A1, A2, A5 and A9. With three hours, A and C.** C needs one game only and none of the bots, so it can go first if the four games can't run.
 
-## Part A: bots come down whole (150 minutes)
+## Part A: bots come down whole (160 minutes)
 
 Part 3 of the first list, [LEDGE-TEST.md](../swarm/LEDGE-TEST.md), [BRAKE-TEST.md](../swarm/BRAKE-TEST.md) and [STORM-TEST.md](../swarm/STORM-TEST.md) in one, with each check once.
 The set-up is that of [THIRD-TEST.md](../swarm/THIRD-TEST.md), and [storm-pack](../swarm/storm-pack) for A5.
@@ -59,6 +59,7 @@ The set-up is that of [THIRD-TEST.md](../swarm/THIRD-TEST.md), and [storm-pack](
 | A9 | The server and the planner go down together, STORM 8 | 3 rounds, 12 bots | 12 of 12 stand on dry ground within 90 seconds of joining, alive, with `swarm-run` still off |
 | A10 | A server that stops for three seconds, LEDGE 2 | Until 3 stops count, 6 flights at most | No flight starts over, and `swarm-run` says of nobody that they died |
 | A11 | A server that stops for three seconds while they land on a mountainside: as A2's first half, and stop only the server's process (`kill -STOP`, 3 s, `kill -CONT`) as the first bot touches the ground | 2 rounds on one mountainside, 8 landings | Nobody dies, nobody loses more than 5 points, and at most 1 of 8 ends up more than 3 blocks below where it first touched the ground |
+| A12 | Landing on magma, with the controller, [HOT-TEST.md](../swarm/HOT-TEST.md) 1 and 2 | 3 + 1 rounds, 16 landings | 12 of 12 off the stripes and still, 4 of 4 alive in the middle of nothing but magma and in the air again. Nobody loses more than 2 points |
 
 For each landing of A2 to A5 write down the health when the stop came, at the first touch and three seconds after it stands, and the same heights.
 A miss of the 5 points in A2 or A3 stops part B's 4.4, not the rest. Stop a check at its first death or its first player in lava, and go on with the next one.

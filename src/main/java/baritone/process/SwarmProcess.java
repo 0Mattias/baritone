@@ -196,6 +196,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         if (move.sneak) {
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
         }
+        if (move.walk) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+        }
         if (move.fold && ctx.player().tickCount % FOLD_TICKS == 0) {
             // the server ends a glide when it's asked to start one that is on already, or in water
             ctx.player().connection.send(new ServerboundPlayerCommandPacket(ctx.player(), ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
