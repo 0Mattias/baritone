@@ -59,6 +59,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private List<BlockPos> knownOreLocations;
     private List<BlockPos> blacklist; // inaccessible
     private Map<BlockPos, Long> anticipatedDrops;
+    private final DroppedItems drops = new DroppedItems();
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
@@ -106,6 +107,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         }
 
+        checkDropsWeStandOn();
         failedWithoutOres &= knownOreLocations.isEmpty();
         updateLoucaSystem();
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
@@ -152,6 +154,20 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return command;
     }
 
+
+    private void checkDropsWeStandOn() {
+        if (!Baritone.settings().mineScanDroppedItems.value) {
+            return;
+        }
+        for (Entity entity : ((ClientLevel) ctx.world()).entitiesForRendering()) {
+            if (entity instanceof ItemEntity) {
+                ItemStack stack = ((ItemEntity) entity).getItem();
+                if (filter.has(stack) && drops.standsOnFull(entity.getId(), DroppedItems.whereItLies(ctx.world(), entity.position()), ctx.playerFeet(), ctx.player().getInventory(), stack)) {
+                    logDirect("No room in the inventory for " + stack.getHoverName().getString() + ", waiting here until there is");
+                }
+            }
+        }
+    }
 
     private void updateLoucaSystem() {
         Map<BlockPos, Long> copy = new HashMap<>(anticipatedDrops);
@@ -487,7 +503,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         for (Entity entity : ((ClientLevel) ctx.world()).entitiesForRendering()) {
             if (entity instanceof ItemEntity) {
                 ItemEntity ei = (ItemEntity) entity;
-                if (filter.has(ei.getItem())) {
+                if (filter.has(ei.getItem()) && !drops.givenUp(entity.getId())) {
                     ret.add(DroppedItems.whereItLies(ctx.world(), entity.position()));
                 }
             }
@@ -661,6 +677,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.branchPointRunaway = null;
         this.failedWithoutOres = false;
         this.anticipatedDrops = new HashMap<>();
+        this.drops.clear();
         if (filter != null) {
             rescan(new ArrayList<>(), new CalculationContext(baritone));
         }

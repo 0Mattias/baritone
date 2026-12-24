@@ -25,6 +25,7 @@ import baritone.api.utils.IPlayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -34,11 +35,13 @@ import org.junit.Test;
 
 import java.util.stream.Stream;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Items that lie on something lower than a whole block. Their own block position is the block under them.
+ * Items that lie on something lower than a whole block, whose own block position is the block under them. And items that
+ * can't be picked up.
  */
 public class DroppedItemsTest {
 
@@ -94,5 +97,61 @@ public class DroppedItemsTest {
     @Test
     public void carpetsAreWalkedInto() {
         assertTrue(pickup(Blocks.WHITE_CARPET, 0.0625).isInGoal(5, 64, 5));
+    }
+
+    private static final BlockPos FEET = new BlockPos(5, 64, 5);
+
+    private static Inventory fullOf(ItemStack stack) {
+        TestSettings.get();
+        Inventory inventory = new Inventory(new TestWorld().player());
+        for (int i = 0; i < 36; i++) {
+            inventory.setItem(i, stack.copy());
+        }
+        return inventory;
+    }
+
+    @Test
+    public void whatCannotBePickedUpIsLeftThere() {
+        Inventory inventory = fullOf(ItemStack.EMPTY);
+        DroppedItems drops = new DroppedItems();
+        for (int i = 0; i < 100; i++) {
+            assertFalse(drops.standsOnFull(1, FEET, FEET, inventory, new ItemStack(Items.DIAMOND)));
+            drops.standsOnFull(2, FEET.north(), FEET, inventory, new ItemStack(Items.DIAMOND));
+        }
+        assertFalse("a server can take a while", drops.givenUp(1));
+        for (int i = 0; i < 100; i++) {
+            drops.standsOnFull(1, FEET, FEET, inventory, new ItemStack(Items.DIAMOND));
+            drops.standsOnFull(2, FEET.north(), FEET, inventory, new ItemStack(Items.DIAMOND));
+        }
+        assertTrue("stands there for ever", drops.givenUp(1));
+        assertFalse("never got there", drops.givenUp(2));
+        drops.clear();
+        assertFalse(drops.givenUp(1));
+    }
+
+    @Test
+    public void aFullInventoryIsSaidOnceAndWaitedFor() {
+        Inventory inventory = fullOf(new ItemStack(Items.COBBLESTONE, 64));
+        DroppedItems drops = new DroppedItems();
+        int said = 0;
+        for (int i = 0; i < 1000; i++) {
+            said += drops.standsOnFull(1, FEET, FEET, inventory, new ItemStack(Items.DIAMOND)) ? 1 : 0;
+        }
+        assertEquals(1, said);
+        assertFalse("it'd go and break the next one for nothing", drops.givenUp(1));
+    }
+
+    @Test
+    public void thereIsRoomOnAStackOfTheSame() {
+        ItemStack diamond = new ItemStack(Items.DIAMOND);
+        assertTrue(DroppedItems.hasRoomFor(fullOf(ItemStack.EMPTY), diamond));
+        assertTrue(DroppedItems.hasRoomFor(fullOf(new ItemStack(Items.DIAMOND, 63)), diamond));
+        assertFalse(DroppedItems.hasRoomFor(fullOf(new ItemStack(Items.DIAMOND, 64)), diamond));
+        assertFalse(DroppedItems.hasRoomFor(fullOf(new ItemStack(Items.COBBLESTONE, 63)), diamond));
+        Inventory inventory = fullOf(new ItemStack(Items.COBBLESTONE, 64));
+        inventory.offhand.set(0, new ItemStack(Items.DIAMOND, 63));
+        assertTrue(DroppedItems.hasRoomFor(inventory, diamond));
+        inventory.offhand.set(0, ItemStack.EMPTY);
+        assertFalse("nothing gets picked up into an empty off hand", DroppedItems.hasRoomFor(inventory, diamond));
     }
 }

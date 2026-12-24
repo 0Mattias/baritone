@@ -81,6 +81,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     // how long we have been trying to plant on something, since it last had a crop. the scan reads it too
     private final Map<BlockPos, Integer> plantingTicks = new ConcurrentHashMap<>();
 
+    private final DroppedItems drops = new DroppedItems();
+
     private int range;
     private BlockPos center;
 
@@ -133,6 +135,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         locations = null;
         scan = null; // that one was for the previous range
         plantingTicks.clear();
+        drops.clear();
     }
 
     private enum Harvest {
@@ -498,7 +501,13 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 ItemEntity ei = (ItemEntity) entity;
                 // + 3 because what falls off a crop at the edge can land that far outside
                 if (PICKUP_DROPPED.contains(ei.getItem().getItem()) && (range == 0 || entity.blockPosition().distSqr(center) <= (range + 3) * (range + 3))) {
-                    goalz.add(new GoalBlock(DroppedItems.whereItLies(ctx.world(), entity.position())));
+                    BlockPos lies = DroppedItems.whereItLies(ctx.world(), entity.position());
+                    if (drops.standsOnFull(entity.getId(), lies, playerPos, ctx.player().getInventory(), ei.getItem())) {
+                        logDirect("No room in the inventory for " + ei.getItem().getHoverName().getString() + ", waiting here until there is");
+                    }
+                    if (!drops.givenUp(entity.getId())) {
+                        goalz.add(new GoalBlock(lies));
+                    }
                 }
             }
         }

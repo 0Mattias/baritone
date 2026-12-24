@@ -496,6 +496,25 @@ public class FarmProcessTest {
         assertTrue(whereTo().isInGoal(40, 70, 8));
     }
 
+    @Test
+    public void whatCannotBePickedUpIsLeftThere() throws Exception {
+        field(0, 2);
+        wheat(40, 8, 7);
+        drop(8.5, 8.5);
+        TestBaritone.set(Entity.class, entities.get(0), "position", new Vec3(8.5, 75, 8.5)); // where the player is
+        farm.farm();
+        assertTrue(whereTo().isInGoal(8, 75, 8));
+        long end = System.currentTimeMillis() + 60000;
+        while (System.currentTimeMillis() < end) {
+            Goal goal = tick();
+            if (goal != null && !goal.isInGoal(8, 75, 8)) {
+                assertTrue(goal.isInGoal(40, 70, 8));
+                return;
+            }
+        }
+        fail("stands on it for ever");
+    }
+
     // the player looks around for real here
     private void standThere() {
         feet = new BetterBlockPos(8, 70, 8);
