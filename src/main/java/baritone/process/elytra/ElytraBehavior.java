@@ -913,27 +913,44 @@ public final class ElytraBehavior implements Helper {
                 logVerbose("holding a firework that would fly into a wall");
                 return;
             }
-            // Prioritize boosting fireworks over regular ones
-            // TODO: Take the minimum boost time into account?
-            if (!baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isBoostingFireworks) &&
-                    !baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isFireworks)) {
-                logDirect("no fireworks");
+            final InteractionHand hand = this.selectFirework();
+            if (hand == null) {
                 return;
             }
             logVerbose("attempting to use firework" + (forceUseFirework ? " (forced)" : ""));
-            this.useFirework(rotation);
-            this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(InteractionHand.MAIN_HAND)).orElse(0));
+            this.useFirework(rotation, hand);
+            this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0));
             this.remainingFireworkTicks = 10;
             this.deployedFireworkLastTick = true;
         }
     }
 
     /**
-     * Uses the firework in the main hand while the player faces the way it flies. The packet for it says where the player
+     * @return the hand that has a firework now, or {@code null} if there is none, or it's still on its way to the hotbar
+     */
+    private InteractionHand selectFirework() {
+        // Prioritize boosting fireworks over regular ones
+        // TODO: Take the minimum boost time into account?
+        final boolean found = baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isBoostingFireworks)
+                || baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isFireworks);
+        if (isFireworks(ctx.player().getItemInHand(InteractionHand.MAIN_HAND))) {
+            return InteractionHand.MAIN_HAND;
+        }
+        if (isFireworks(ctx.player().getItemInHand(InteractionHand.OFF_HAND))) {
+            return InteractionHand.OFF_HAND;
+        }
+        if (!found) {
+            logDirect("no fireworks");
+        }
+        return null;
+    }
+
+    /**
+     * Uses the firework in the given hand while the player faces the way it flies. The packet for it says where the player
      * looks, and the server turns its copy of the player there and pushes it that way until the next movement packet.
      * With elytraFreeLook that is where the camera points, which can be straight at a wall beside the flight.
      */
-    private void useFirework(final Rotation rotation) {
+    private void useFirework(final Rotation rotation, final InteractionHand hand) {
         final var player = ctx.player();
         final Rotation flight = baritone.getLookBehavior().getAimProcessor().peekRotation(rotation);
         final float yaw = player.getYRot();
@@ -941,7 +958,7 @@ public final class ElytraBehavior implements Helper {
         player.setYRot(flight.getYaw());
         player.setXRot(flight.getPitch());
         try {
-            ctx.playerController().processRightClick(player, ctx.world(), InteractionHand.MAIN_HAND);
+            ctx.playerController().processRightClick(player, ctx.world(), hand);
         } finally {
             player.setYRot(yaw);
             player.setXRot(pitch);

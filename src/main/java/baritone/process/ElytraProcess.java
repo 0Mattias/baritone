@@ -220,6 +220,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 } else {
                     logDirect("almost out of elytra durability or fireworks, but I'm going to continue since elytraAllowEmergencyLand is false");
                 }
+                logFireworksOutOfReach();
                 this.safetyLandingAnnounced = true;
             }
         }
@@ -307,6 +308,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (this.state == State.LOCATE_JUMP) {
             if (shouldLandForSafety()) {
                 logDirect("Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway.");
+                logFireworksOutOfReach();
                 onLostControl();
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
@@ -674,17 +676,31 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return true;
         }
 
-        NonNullList<ItemStack> inv = ctx.player().getInventory().items;
-        int qty = 0;
-        for (int i = 0; i < 36; i++) {
+        return countFireworks(Baritone.settings().allowInventory.value) <= Baritone.settings().elytraMinFireworksBeforeLanding.value;
+    }
+
+    /**
+     * @param mainInventory whether to count the ones that aren't on the hotbar or in the off hand. Without allowInventory
+     *                      nothing gets those out
+     */
+    private int countFireworks(boolean mainInventory) {
+        final NonNullList<ItemStack> inv = ctx.player().getInventory().items;
+        final ItemStack offhand = ctx.player().getInventory().offhand.get(0);
+        int qty = ElytraBehavior.isFireworks(offhand) ? offhand.getCount() : 0;
+        for (int i = 0; i < (mainInventory ? 36 : 9); i++) {
             if (ElytraBehavior.isFireworks(inv.get(i))) {
                 qty += inv.get(i).getCount();
             }
         }
-        if (qty <= Baritone.settings().elytraMinFireworksBeforeLanding.value) {
-            return true;
+        return qty;
+    }
+
+    private void logFireworksOutOfReach() {
+        final int fireworks = countFireworks(Baritone.settings().allowInventory.value);
+        final int outOfReach = countFireworks(true) - fireworks;
+        if (outOfReach > 0 && fireworks <= Baritone.settings().elytraMinFireworksBeforeLanding.value) {
+            logDirect("There are " + outOfReach + " more fireworks in the inventory. With allowInventory on, I could use those as well");
         }
-        return false;
     }
 
     private boolean hasSpareElytra() {
