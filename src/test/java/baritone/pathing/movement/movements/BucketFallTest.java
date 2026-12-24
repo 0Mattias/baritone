@@ -23,15 +23,22 @@ import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.pathing.BetterWorldBorder;
 import baritone.utils.pathing.MutableMoveResult;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.material.Fluids;
 import org.junit.BeforeClass;
 import org.junit.Test;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -50,11 +57,16 @@ public class BucketFallTest {
     }
 
     private static CalculationContext context(BlockState ground) {
+        return context(ground, new HashMap<>());
+    }
+
+    // the player comes down at 1, 0
+    private static CalculationContext context(BlockState ground, Map<BlockPos, BlockState> more) {
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
-                return y + minY == GROUND ? ground : air;
+                return more.getOrDefault(new BlockPos(x, y + minY, z), y + minY == GROUND ? ground : air);
             }
 
             @Override
@@ -74,10 +86,14 @@ public class BucketFallTest {
      * Whether it would jump down this far onto a block of this, with a water bucket
      */
     private static boolean fallsOnto(BlockState ground, int height) {
+        return falls(context(ground), height);
+    }
+
+    private static boolean falls(CalculationContext context, int height) {
         BlockState air = Blocks.AIR.defaultBlockState();
         MutableMoveResult result = new MutableMoveResult();
         result.reset();
-        boolean bucket = MovementDescend.dynamicFallCost(context(ground), 0, GROUND + 1 + height, 0, 1, 0, 0, air, result);
+        boolean bucket = MovementDescend.dynamicFallCost(context, 0, GROUND + 1 + height, 0, 1, 0, 0, air, result);
         if (bucket) {
             assertEquals(GROUND + 1, result.y);
         }
@@ -118,5 +134,62 @@ public class BucketFallTest {
         BlockState slab = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
         assertFalse(fallsOnto(slab, 15));
         assertFalse(fallsOnto(slab.setValue(BlockStateProperties.WATERLOGGED, true), 15));
+    }
+
+    // with these blocks above the stone that it lands on, from the bottom up
+    private static boolean fallsThrough(int height, Block... column) {
+        Map<BlockPos, BlockState> more = new HashMap<>();
+        for (int i = 0; i < column.length; i++) {
+            more.put(new BlockPos(1, GROUND + 1 + i, 0), column[i].defaultBlockState());
+        }
+        return falls(context(Blocks.STONE.defaultBlockState(), more), height);
+    }
+
+    // with a dry sponge there, counted from where the player lands
+    private static boolean fallsNextToASponge(int x, int y, int z) {
+        Map<BlockPos, BlockState> more = new HashMap<>();
+        more.put(new BlockPos(1 + x, GROUND + 1 + y, z), Blocks.SPONGE.defaultBlockState());
+        return falls(context(Blocks.STONE.defaultBlockState(), more), 15);
+    }
+
+    @Test
+    public void aDrySpongeSoaksUpTheWater() {
+        assertFalse(fallsOnto(Blocks.SPONGE));
+        assertFalse(fallsNextToASponge(1, 0, 0));
+        assertFalse(fallsNextToASponge(-1, 0, 0));
+        assertFalse(fallsNextToASponge(0, 0, 1));
+        assertFalse(fallsNextToASponge(0, 0, -1));
+        // not if it doesn't touch the water, or can't take any more
+        assertTrue(fallsNextToASponge(1, 0, 1));
+        assertTrue(fallsNextToASponge(1, -1, 0));
+        assertTrue(fallsOnto(Blocks.WET_SPONGE));
+    }
+
+    @Test
+    public void aDoubleSlabIsAsGoodAsStone() {
+        BlockState slab = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE);
+        assertFalse("no water goes into that", ((LiquidBlockContainer) slab.getBlock()).canPlaceLiquid(null, EmptyBlockGetter.INSTANCE, BlockPos.ZERO, slab, Fluids.WATER));
+        assertTrue(fallsOnto(slab, 15));
+    }
+
+    @Test
+    public void theBucketHasToGetTheClick() {
+        for (Block block : new Block[]{Blocks.STONE_BUTTON, Blocks.LEVER, Blocks.REPEATER, Blocks.REDSTONE_WIRE, Blocks.OAK_SIGN, Blocks.OAK_FENCE_GATE}) {
+            assertFalse(block.toString(), fallsThrough(15, block));
+        }
+        // the water goes on top of these, or into them
+        for (Block block : new Block[]{Blocks.SHORT_GRASS, Blocks.DANDELION, Blocks.TORCH, Blocks.SUGAR_CANE, Blocks.RAIL}) {
+            assertTrue(block.toString(), fallsThrough(15, block));
+        }
+    }
+
+    @Test
+    public void nothingMayHideTheGroundUntilItIsTooLate() {
+        assertFalse(fallsThrough(15, Blocks.SUGAR_CANE, Blocks.SUGAR_CANE));
+        assertFalse(fallsThrough(15, Blocks.SUGAR_CANE, Blocks.SUGAR_CANE, Blocks.SUGAR_CANE));
+        assertFalse(fallsThrough(15, Blocks.TALL_GRASS, Blocks.TALL_GRASS));
+        assertTrue("a ladder is as good as water", fallsThrough(15, Blocks.AIR, Blocks.LADDER));
+        // four blocks down, and the lowest of the blocks we have to dig through first is the third above the ground
+        assertTrue(fallsThrough(4, Blocks.AIR, Blocks.AIR, Blocks.AIR, Blocks.STONE));
     }
 }
