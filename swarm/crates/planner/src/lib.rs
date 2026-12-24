@@ -22,19 +22,24 @@ pub struct Rules {
     pub good_for: i64,
     /// A bot that says nothing for this long is lost.
     pub silent: i64,
-    /// A bot below any of these is sent down.
+    /// A bot below any of these is sent down. For the elytra see [`Rules::wing_at`].
     pub hp: f32,
     pub rockets: u32,
     pub wing: u32,
 }
 impl Default for Rules {
-    fn default() -> Self { Rules { every: 5, good_for: 40, silent: 20, hp: 6., rockets: 3, wing: 20 } }
+    fn default() -> Self { Rules { every: 5, good_for: 40, silent: 20, hp: 6., rockets: 3, wing: 60 } }
 }
 
 impl Rules {
+    /// The durability that somebody at this height needs to come down. A glide wears off one a second, and coming down takes a
+    /// second for every four blocks and up to ten more to find a place. From far up that is more than `wing`, and less never
+    /// is: whoever is down then doesn't take off again with what would last for a moment. The ground may be lower than the sea,
+    /// but hardly where somebody can land.
+    pub fn wing_at(&self, y: f64) -> u32 { self.wing.max((10. + (y - 64.) / 4.).max(0.) as u32) }
     /// Why somebody like this can't fly any more, if so.
     pub fn tired(&self, s: &State) -> Option<&'static str> {
-        if s.hp < self.hp { Some("hurt") } else if s.rockets < self.rockets { Some("out of rockets") } else if s.wing < self.wing { Some("elytra worn out") } else { None }
+        if s.hp < self.hp { Some("hurt") } else if s.rockets < self.rockets { Some("out of rockets") } else if s.wing < self.wing_at(s.p[1]) { Some("elytra worn out") } else { None }
     }
 }
 

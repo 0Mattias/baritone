@@ -36,7 +36,12 @@ impl Clocks {
     pub fn state(&mut self, bot: &str, t: i64, now: i64) {
         let Some(&c) = self.of.get(bot) else { return };
         let mut back = c.back;
+        // Who else has this time on its own clock, and was set back more often. A server that can't keep up for minutes does
+        // that hundreds of times, so there is no end to how far that is from the planner's time. Whoever joins in between, or
+        // hung for a while, goes along. It still has the old clock when that would put it ahead of everybody.
+        let along = self.of.iter().filter(|(b, o)| *b != bot && o.back > c.back + SMALL && o.said.is_some_and(|s| (s - t).abs() <= FAR) && t + o.back <= now + RIGHT).map(|(_, o)| o.back).max();
         match c.said {
+            _ if t + c.back < now - SMALL && along.is_some() => back = along.unwrap_or(c.back),
             // Everybody is set back at once. Whoever says so first goes on where it was, a state being sent every other tick,
             // and the others go along, so that they still agree on when something was.
             Some(was) if (SMALL + 1..=FAR).contains(&(was - t)) => {

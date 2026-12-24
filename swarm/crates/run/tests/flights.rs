@@ -62,17 +62,19 @@ impl World {
     }
     fn below(&mut self, n: u64) -> i64 { self.dice ^= self.dice << 13; self.dice ^= self.dice >> 7; self.dice ^= self.dice << 17; ((self.dice.wrapping_mul(0x2545F4914F6CDD1D) >> 33) % n) as i64 }
 
-    fn tick(&mut self) {
+    fn tick(&mut self) { self.tick_without(&[]); }
+    /// These are not connected.
+    fn tick_without(&mut self, away: &[&str]) {
         self.t += 1;
         let t = self.t;
         self.clocks();
         for b in &mut self.all { b.trail.push(b.p); }
         let now = |w: Option<(usize, i64, i64)>, i| w.is_some_and(|(who, from, to)| who == i && (from..to).contains(&t));
         let down = |i| self.left == 0 && now(self.empty, i);
-        if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, _)| !now(self.quiet, *i)) {
+        if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, b)| !now(self.quiet, *i) && !away.contains(&b.name.as_str())) {
             // What it saw comes first, as in Baritone.
             for o in self.all.iter().filter(|o| o.name != b.name) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says - self.behind(i), other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
-            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: 0 }).line());
+            let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: 400, order: b.order.as_ref().map_or(0, |o| o.n) }).line());
             assert!(self.lenient || r.is_ok(), "{r:?}");
         } }
         for (to, l) in self.show.lines() { if let Down::Order(mut o) = Down::read(&l).unwrap() {
@@ -433,4 +435,38 @@ fn running_out_at_random_never_holds_up_the_flights_for_good() {
         w.all_flights();
         assert_eq!(w.show.flown.len(), 4, "{k} {:?}", w.show.news);
     }
+}
+
+/// A game that crashes leaves its player in the air. When it comes back it is still gliding, and has no order any more. Nobody
+/// said anything to it while others were missing, and it sank into whatever was ahead.
+#[test]
+fn whoever_comes_back_in_the_air_is_brought_down() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
+    while w.show.flown.is_empty() { w.tick(); }
+    // Two leave, and only one comes back for now.
+    for n in ["bot1", "bot2"] { w.show.gone(n); }
+    for _ in 0..100 { w.tick_without(&["bot1", "bot2"]); }
+    w.all[2].order = None;
+    w.show.hear(&hello("bot1")).unwrap();
+    let mut told: Vec<(u64, Act)> = vec![];
+    for _ in 0..100 {
+        w.tick_without(&["bot2"]);
+        if let Some(o) = &w.all[2].order && told.last().is_none_or(|(n, _)| *n != o.n) { told.push((o.n, o.act.clone())); }
+    }
+    // `land` alone does nothing to a bot that has no order at all.
+    assert!(matches!(told.first(), Some((_, Act::Fly { .. }))), "{told:?}");
+    assert!(told.iter().any(|h| h.1 == Act::Land), "{told:?}");
+    w.show.hear(&hello("bot2")).unwrap();
+    w.all_flights();
+    assert_eq!(w.show.flown.len(), 2);
+}
+
+/// The same for the runner, before the first flight as well.
+#[test]
+fn a_runner_that_comes_in_the_air_is_told_where_to_wait() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net]), 11);
+    for _ in 0..40 { w.tick_without(&["bot1"]); }
+    assert!(w.all[0].order.as_ref().is_some_and(|o| matches!(o.act, Act::Fly { .. })), "{:?}", w.all[0].order);
+    w.show.hear(&hello("bot1")).unwrap();
+    w.all_flights();
 }

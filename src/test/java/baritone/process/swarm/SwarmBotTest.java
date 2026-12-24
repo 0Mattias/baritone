@@ -114,6 +114,58 @@ public class SwarmBotTest {
         }
     }
 
+    /**
+     * Somebody who was just put on the ground is not standing on it before the game has moved it once. A glide that starts right
+     * then ends on the next tick, and leaves it not standing again. With the server on the same computer that went on for ever
+     */
+    @Test
+    public void startsNoGlideOnTheGround() {
+        this.sky.motion = new Vec3(0, -0.0784, 0);
+        final boolean[] stands = {false};
+        final SwarmSky put = new SwarmSky(FLOOR, ROOF, new Vec3(0, FLOOR, 0)) {
+            @Override
+            public boolean onGround() {
+                return stands[0];
+            }
+        };
+        put.motion = this.sky.motion;
+        this.bot.hear(order(1, 1000, fly(0, 100, 0, 0)), 0);
+        assertFalse(this.bot.tick(put, 0).jump);
+        stands[0] = true;
+        assertTrue(this.bot.tick(put, 1).jump);
+        // but it does in the air, one tick later
+        stands[0] = false;
+        put.motion = new Vec3(0, -0.155, 0);
+        this.bot.tick(put, 2);
+        assertTrue(this.bot.tick(put, 3).jump);
+    }
+
+    /**
+     * Between walls there is no room to glide, and a bot that came down there lost its speed and fell like a stone. It had
+     * plenty of fireworks
+     */
+    @Test
+    public void aFireworkStopsAFallBetweenWalls() {
+        for (int wide = 3; wide <= 6; wide++) {
+            for (int fall = 0; fall <= 20; fall += 5) {
+                final SwarmBot bot = new SwarmBot("a", 1);
+                final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 150, 0.5));
+                final int w = wide;
+                sky.ground = (x, z) -> Math.abs(x) <= w && Math.abs(z) <= w ? 50 : 160;
+                sky.gliding = true;
+                sky.motion = new Vec3(0.1, -fall / 10., 0);
+                bot.connected();
+                bot.hear(order(1, 1000, fly(0, 150, 0, 0)), 0);
+                bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+                for (int t = 0; t < 2000 && bot.busy(); t++) {
+                    sky.move(bot.tick(sky, t));
+                }
+                assertFalse(bot.busy());
+                assertTrue(wide + " wide, falls at " + fall / 10. + ": " + sky.health + " left", sky.health > 10);
+            }
+        }
+    }
+
     @Test
     public void staysWithAPointThatMovesAtItsOwnSpeed() {
         this.sky.pos = new Vec3(150, 80, 40);

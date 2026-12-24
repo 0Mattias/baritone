@@ -2,6 +2,7 @@
 use std::collections::BTreeMap;
 use swarm_link::{Act, Down, Order, Saw, State, Up, VERSION, Vec3};
 use swarm_pilot::{CRUISE, geo::*, steer};
+use swarm_planner::clock::Clocks;
 use swarm_planner::intercept::{Intercept, Settings};
 use swarm_planner::{Bot, Job, Note, Plan, Planner, Rules, Stage, Track, View};
 
@@ -249,4 +250,47 @@ fn a_player_that_joins_the_swarm_stops_being_a_target() {
     assert!(p.others.contains_key("b"));
     hello(&mut p, "b", 1);
     assert!(!p.others.contains_key("b"));
+}
+
+/// A server that can't keep up sets everybody back again and again, for as long as that lasts. Whoever joined or hung after a
+/// few minutes of it was refused from then on, because the planner's time was so far from its own.
+#[test]
+fn whoever_comes_late_to_a_slow_server_gets_its_time() {
+    for speed in [0.3, 0.6] {
+        let mut clocks = Clocks::default();
+        clocks.join("a");
+        clocks.join("b");
+        clocks.join("hangs");
+        let (mut now, mut count, mut own) = (1000, 1000., [1000; 4]);
+        for i in 0..6000 {
+            // By then it nearly keeps up. What it sets a clock back by is too little to be noticed.
+            let speed = if i < 4900 { speed } else { 0.8 };
+            count += speed;
+            for t in &mut own { *t += 1; }
+            if (count as i64) / 20 > ((count - speed) as i64) / 20 { own = [count as i64; 4]; }
+            if i == 5000 { clocks.join("late"); }
+            for (n, bot) in ["a", "b", "hangs", "late"].iter().enumerate() {
+                if (i + n) % 2 > 0 || *bot == "late" && i < 5000 || *bot == "hangs" && (1000..5000).contains(&i) { continue; }
+                clocks.state(bot, own[n], now);
+                let t = own[n] + clocks.back(bot);
+                if i % 1000 > 100 || n < 2 { assert!((t - now).abs() <= 45, "{speed}: {bot} is at {t} and the planner at {now}, after {i} ticks"); }
+                now = now.max(t);
+            }
+        }
+        assert!(clocks.back("a") > 200, "{speed}: never far apart");
+    }
+}
+
+/// From 220 blocks up coming down takes 40 seconds and more. With 20 left a bot fell the rest of the way.
+#[test]
+fn a_bot_comes_down_while_its_elytra_still_lasts() {
+    let r = Rules::default();
+    for y in [-60., 64., 120., 220., 319., 500.] {
+        // A glide's way down as measured in the simulation: a second for 4.3 blocks, and up to 7 more to find a place.
+        let takes = 7. + (y - 64.) / 4.3;
+        let last = (0..432).rev().find(|w| r.tired(&State { wing: *w, ..state("a", 0, [0., y, 0.]) }).is_some()).unwrap();
+        assert!(last as f64 > takes, "at {y} it is told with {last} left, and needs {takes:.0}");
+    }
+    // Down there it isn't sent up again with what only just got it down.
+    assert!(r.tired(&State { wing: 40, ..state("a", 0, [0., 64., 0.]) }).is_some());
 }
