@@ -136,7 +136,7 @@ public class SwarmWorkTest {
     }
 
     private final Game game = new Game();
-    private final SwarmBot bot = new SwarmBot("a", 1, this.game);
+    private final SwarmBot bot = new SwarmBot("a", 1, false, this.game);
     private final SwarmSky sky = new SwarmSky(32, 120, new Vec3(0, 32, 0));
     private long now = 1000;
     private long n;
@@ -274,6 +274,36 @@ public class SwarmWorkTest {
         this.tick(34);
         assertFalse(this.game.log.contains("force"));
         this.tick(2);
+        assertTrue(this.game.log.contains("force"));
+        assertHow("h", "{\"is\":\"done\"}");
+    }
+
+    @Test
+    public void givesUpOnASlowServerToo() {
+        // it can't keep up, and sets the clock back by 12 of every 20 ticks
+        this.game.progress = left(9, 1, Map.of("glass", 9));
+        this.game.bag.put("glass", 1);
+        this.order("w1", 100_000, build(""));
+        for (int i = 0; i < 29; i++) {
+            this.tick(20);
+            this.now -= 12;
+        }
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.tick(20);
+        this.now -= 12;
+        this.tick(20);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+        // and what it can't get rid of is over in the end
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w2", 100_000, build(""));
+        this.tick(5);
+        this.game.jump = 10_000;
+        this.order("h", 100_000, HALT);
+        this.tick(30);
+        this.now -= 12;
+        this.tick(3);
+        assertFalse(this.game.log.contains("force"));
+        this.tick(4);
         assertTrue(this.game.log.contains("force"));
         assertHow("h", "{\"is\":\"done\"}");
     }

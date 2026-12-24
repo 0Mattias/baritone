@@ -22,6 +22,8 @@ pub enum Start {
     Camp,
     /// Spread out around a point 1000 blocks ahead on its route, 480 blocks from it. The runner flies in between two of them.
     Posts,
+    /// Side by side, 150 blocks behind it.
+    Behind,
 }
 
 #[derive(Clone, Debug)]
@@ -277,6 +279,7 @@ impl Show {
             // Far enough apart to circle without bumping into each other.
             Start::Posts => { let a = self.set.heading.to_radians() + PI + (i as f64 + 0.5) * TAU / n as f64; add(add(self.set.origin, mul(way, 1000.)), [480. * a.cos(), 0., 480. * a.sin()]) }
             Start::Camp => add(add(self.set.origin, mul(way, 600.)), mul([-way[2], 0., way[0]], 30. * (i as f64 - (n as f64 - 1.) / 2.))),
+            Start::Behind => add(add(self.set.origin, mul(way, -150.)), mul([-way[2], 0., way[0]], 30. * (i as f64 - (n as f64 - 1.) / 2.))),
         })).collect()
     }
 

@@ -83,6 +83,11 @@ public final class SwarmBot {
         double dryGround(Vec3 from);
 
         /**
+         * Whether the land there is loaded. What isn't looks like air
+         */
+        boolean loaded(Vec3 at);
+
+        /**
          * Whether that ground hurts whoever stands on it, like magma, or what grows, burns or lies there
          *
          * @param feet as high as {@link #dryGround} says
@@ -245,8 +250,16 @@ public final class SwarmBot {
     // what one needs to get anywhere from an empty bag. "me" and "near" are things to look at
     private static final String[] SKILLS = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"};
 
+    // how far down and up it looks for ground and a roof before it climbs or dives, in steps of this many blocks
+    private static final double SOAR_SEARCH = 256;
+    private static final double SOAR_STEP = 4;
+    private static final double SOAR_AHEAD_TICKS = 12;
+    // it takes up to 80 points of an elytra to come down from where it climbs to
+    private static final int SOAR_ELYTRA = 100;
+
     private final String name;
     private int sightDelay;
+    private final boolean soar;
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
@@ -285,15 +298,23 @@ public final class SwarmBot {
      * @param sightDelay how many ticks old another player's place is when it shows up on this client
      */
     public SwarmBot(final String name, final int sightDelay) {
-        this(name, sightDelay, null);
+        this(name, sightDelay, false);
+    }
+
+    /**
+     * @param soar whether to climb and dive on the way, see {@link SwarmSoar}
+     */
+    public SwarmBot(final String name, final int sightDelay, final boolean soar) {
+        this(name, sightDelay, soar, null);
     }
 
     /**
      * @param ground for work on foot, or {@code null} for a bot that only flies
      */
-    public SwarmBot(final String name, final int sightDelay, final SwarmWork.Ground ground) {
+    public SwarmBot(final String name, final int sightDelay, final boolean soar, final SwarmWork.Ground ground) {
         this.name = name;
         this.sightDelay = sightDelay;
+        this.soar = soar;
         this.work = ground == null ? null : new SwarmWork(ground, line -> {
             line.addProperty("bot", this.name);
             line.addProperty("t", this.clock);
@@ -327,6 +348,9 @@ public final class SwarmBot {
         can.add("glide");
         can.add("land");
         can.add("travel");
+        if (this.soar) {
+            can.add("soar"); // not an order. it tells the planner that this one can catch up
+        }
         if (this.work != null) {
             this.work.connected();
             can.add("halt");
@@ -682,12 +706,15 @@ public final class SwarmBot {
             return;
         }
         final SwarmSight sight = order.kind == SwarmOrder.Kind.MEET ? this.sights.get(order.other) : null;
-        final Vec3 steered = SwarmPilot.steer(body.position(), order, sight == null ? null : sight.fix(), now);
         final boolean waiting = order.kind == SwarmOrder.Kind.FLY && order.told.vel.length() < 0.3;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
+        final SwarmFix eye = sight == null ? null : this.soar ? SwarmSoar.lost(sight.fix(), now) : sight.fix();
+        final SwarmSoar.Step soaring = !this.soars(body, order) ? null
+                : SwarmSoar.steer(new SwarmSoar.Me(pos, motion, body.boosted() || now < this.nextFirework, this.ground(body), room(body)), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
+        final Vec3 steered = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        move.firework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (!waiting
+        move.firework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast) && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
                 || order.told.at.y > pos.y + CLIMB_BLOCKS);
         final Vec3 wanted = this.fallen > FALL_BLOCKS && this.nearGround(body) ? SwarmAir.level(motion, steered, body.boosted() || move.firework, SINK) : steered;
@@ -731,9 +758,34 @@ public final class SwarmBot {
     }
 
     private boolean nearGround(final Body body) {
-        final Vec3 down = new Vec3(0, -FALL_SEARCH, 0);
+        final Vec3 down = new Vec3(0, this.soar ? -2 * FALL_SEARCH : -FALL_SEARCH, 0); // out of a dive it takes longer
         final Vec3 ahead = new Vec3(body.motion().x, 0, body.motion().z).scale(SwarmAir.LOOKAHEAD_TICKS);
         return body.touches(body.position(), down) || body.touches(body.position().add(ahead), down);
+    }
+
+    private boolean soars(final Body body, final SwarmOrder order) {
+        return this.soar && order.kind == SwarmOrder.Kind.MEET && body.elytra() >= SOAR_ELYTRA
+                && body.loaded(body.position()) && body.loaded(body.position().add(body.motion().scale(SOAR_AHEAD_TICKS)));
+    }
+
+    /**
+     * How far it is down to what is below or a little ahead, lava and water included. No further than {@link #SOAR_SEARCH}
+     */
+    private double ground(final Body body) {
+        final Vec3 ahead = new Vec3(body.motion().x, 0, body.motion().z).scale(SOAR_AHEAD_TICKS);
+        return Math.min(free(body, body.position(), -1), free(body, body.position().add(ahead), -1));
+    }
+
+    private static double room(final Body body) {
+        return free(body, body.position(), 1);
+    }
+
+    private static double free(final Body body, final Vec3 from, final int way) {
+        double clear = 0;
+        while (clear < SOAR_SEARCH && !body.touches(from.add(0, way * clear, 0), new Vec3(0, way * SOAR_STEP, 0))) {
+            clear += SOAR_STEP;
+        }
+        return clear;
     }
 
     private void land(final Body body, final long now, final Move move) {

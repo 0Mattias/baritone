@@ -28,6 +28,8 @@ impl Bot {
         if self.state.as_ref().is_none_or(|o| s.t > o.t) { self.state = Some(s); }
     }
     pub fn knows(&self, act: &str) -> bool { self.can.is_empty() || self.can.iter().any(|c| c == act) }
+    /// Climbs on fireworks and dives without them on its way to somebody. See `swarm_pilot::soar`.
+    pub fn soars(&self) -> bool { self.can.iter().any(|c| c == "soar") }
     pub fn fix(&self) -> Option<Fix> { self.state.as_ref().map(|s| Fix { at: s.p, vel: s.v, t: s.t }) }
     /// Why it can't fly any more, if it can't.
     pub fn tired(&self, r: &Rules) -> Option<&'static str> { self.state.as_ref().and_then(|s| r.tired(s)) }

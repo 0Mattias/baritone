@@ -206,6 +206,28 @@ fn everybody_goes_for_the_same_player_and_a_touch_ends_it() {
 }
 
 #[test]
+fn bots_that_soar_go_at_once_and_go_on_when_nobody_sees_it() {
+    for soar in [false, true] {
+        let mut p = Planner::new(Rules::default());
+        let job = p.add(Intercept::new(layer()));
+        let can: Vec<String> = ["fly", "meet", "glide", "land", "soar"][..if soar { 5 } else { 4 }].iter().map(|s| s.to_string()).collect();
+        let bots = ["a", "b", "c"];
+        for b in bots { p.hear(Up::Hello { v: VERSION, bot: b.into(), name: String::new(), can: can.clone() }, 0).unwrap(); }
+        let (mut met, mut down) = (vec![], 0f64);
+        for t in 0..900 {
+            for (i, b) in bots.iter().enumerate() { here(&mut p, b, t, [CRUISE * t as f64, 80., 20. * i as f64]); }
+            // Seen for ten seconds, then not for a long while, and then again.
+            if t < 200 || t > 800 { p.hear(Up::Saw(Saw { bot: "a".into(), t, other: "runner".into(), p: [200. + 1.5 * t as f64, 400. - 0.7 * t as f64, 0.], gliding: true }), t).unwrap(); }
+            for o in orders(&p.tick(t).0).values() { if let Act::Meet { at, vel, from, .. } = o.act { met.push(t); down = down.max(400. - 0.7 * 200. - (at[1] + vel[1] * (t - from) as f64) - if t > 800 { 1e3 } else { 0. }); } }
+        }
+        let within = |a: i64, b: i64| met.iter().any(|t| (a..b).contains(t));
+        assert_eq!([within(0, 20), within(300, 540), within(560, 800), within(800, 900)], if soar { [true, true, false, true] } else { [false; 4] }, "{soar}");
+        assert!(down < 40., "nobody knows whether it still goes down, and it was followed down by {down}");
+        assert_eq!(p.stage(job).unwrap().over(), !soar);
+    }
+}
+
+#[test]
 fn too_few_bots_wait_and_never_start() {
     let mut a = Air::new(layer(), &[[300., 76., 0.], [320., 76., 0.]], [0., 76., 0.]);
     a.vel = [0.; 3];
