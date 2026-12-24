@@ -102,7 +102,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int LANDING_DURABILITY = 30;
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(25); // half a tick
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
-    private Set<BetterBlockPos> badLandingSpots = new HashSet<>();
+    private final RefusedLandingSpots badLandingSpots = new RefusedLandingSpots();
     private LandingSearchState landingSearchState;
     private final LandingSearchRest landingSearchRest = new LandingSearchRest();
     // so "searching for safe landing spot" is said once per search, not every tick the search starts over
@@ -442,7 +442,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return;
             }
             // can't get there from here, keep looking
-            this.badLandingSpots.add(spot);
+            this.badLandingSpots.refuse(spot, System.nanoTime());
         }
         if (!this.landingSearchAnnounced) {
             logDirect("Path complete, searching for safe landing spot...");
@@ -520,7 +520,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     public void landingSpotIsBad(BetterBlockPos endPos) {
-        badLandingSpots.add(endPos);
+        badLandingSpots.refuse(endPos, System.nanoTime());
         goingToLandingSpot = false;
         this.landingSpot = null;
         this.landingSearchState = null;
@@ -593,6 +593,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             throw new IllegalArgumentException("The player must be within bounds to use elytra flight.");
         }
 
+        this.badLandingSpots.clear();
         this.pathTo0(destination, false);
     }
 
@@ -927,6 +928,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         // a spot we can't get to is skipped and the search goes on from where it was
         if (this.landingSearchState.exhausted) {
             this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
+            if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
+                this.landingSearchRest.end(); // those are worth a look right away
+            }
             this.landingSearchState = null;
         }
         return landingSpot;
