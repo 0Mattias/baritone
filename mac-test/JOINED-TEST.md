@@ -47,7 +47,7 @@ One game, no swarm. Set up as part 0 of [FOURTH-BATCH.md](FOURTH-BATCH.md) says 
 | 1c | 1.13, 1.14: a death while clearing and while mining, in another dimension | as there | as there |
 | 1d | 1.18, 1.20, 1.21: the faster pickaxe, a selection, letting go of the keys | as there | as there |
 | 1e | 1.24, 1.25: a wall and a bridge that the server doesn't allow | as there | as there |
-| 1f | The other checks of part 1 there that missed their mark on `f851166a`, if any did | as there | as there |
+| 1f | 1.3: off the ice into a pool. It is the one of the first 27 that missed on `f851166a`, with 6 of 10. Only if the commit you fly has a new fix for it | as there | as there |
 | 1g | With `swarmPlanner` empty, here and in today's fork: `#build house.schem`, `#farm 8`, `#mine 16 oak_log`, `#goto` over 200 blocks of hills | 2 each | Both do the same, and none takes over a tenth longer here |
 
 1b to 1e are the checks of the hunt's core where another branch has changed the same code. The rest of its core counts from the run of `f851166a`.
