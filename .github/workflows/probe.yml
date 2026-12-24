@@ -1,0 +1,16 @@
+name: Probe
+on: push
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-java@v5
+      with:
+        java-version: '25'
+        distribution: 'temurin'
+    - run: chmod +x gradlew && ./gradlew test --tests baritone.Probe -i > out.txt 2>&1 || true
+    - run: grep '@[@AMSX]' out.txt || tail -150 out.txt
