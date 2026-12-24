@@ -69,10 +69,12 @@ public class GateOrWalkTest {
         settings.considerPotionEffects.value = false;
         world = new TestWorld();
         world.standAt(5.5, 61, 5.5);
+        world.joinGame();
     }
 
     @After
     public void restore() {
+        TestWorld.leaveGame();
         settings.allowPlace.value = allowPlace;
         settings.allowSprint.value = allowSprint;
         settings.allowWaterBucketFall.value = allowWaterBucketFall;

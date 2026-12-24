@@ -27,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import org.junit.After;
 import org.junit.Before;
@@ -55,6 +56,7 @@ public class FindWayOutSettingTest {
         ClientLevel world = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(Level.class, world, "dimension", Level.NETHER);
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.NETHER));
+        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
         context = new NetherPathfinderContext(1, null, world);
         NetherPathfinder finder = context.context;
         for (int cx = -1; cx <= 12; cx++) {

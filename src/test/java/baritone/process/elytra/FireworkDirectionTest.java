@@ -102,10 +102,10 @@ public class FireworkDirectionTest {
     }
 
     private void useFirework(Rotation flight) throws Throwable {
-        Method method = ElytraBehavior.class.getDeclaredMethod("useFirework", Rotation.class);
+        Method method = ElytraBehavior.class.getDeclaredMethod("useFirework", Rotation.class, InteractionHand.class);
         method.setAccessible(true);
         try {
-            method.invoke(elytra, flight);
+            method.invoke(elytra, flight, InteractionHand.MAIN_HAND);
         } catch (InvocationTargetException e) {
             throw e.getCause();
         }
