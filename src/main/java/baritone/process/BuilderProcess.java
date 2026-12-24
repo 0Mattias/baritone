@@ -632,7 +632,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (!Baritone.settings().buildRepeatSneaky.value) {
                 schematic.reset();
             }
-            logDirect("Repeating build in vector " + repeat + ", new origin is " + origin);
+            logDirect("Repeating build in vector " + repeat + ", new origin is " + new BetterBlockPos(origin.getX(), origin.getY(), origin.getZ()));
             return onTick(calcFailed, isSafeToCancel, recursions + 1);
         }
         if (Baritone.settings().distanceTrim.value) {
@@ -958,7 +958,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (logMissing && !flowingLiquids.isEmpty()) {
                 logDirect("Unreplaceable liquids at at least:");
                 logDirect(flowingLiquids.stream()
-                        .map(p -> String.format("%s %s %s", p.x, p.y, p.z))
+                        .map(p -> String.format("%s %s %s", SettingsUtil.maybeCensor(p.x), SettingsUtil.maybeCensor(p.y), SettingsUtil.maybeCensor(p.z)))
                         .collect(Collectors.joining("\n")));
             }
             return null;

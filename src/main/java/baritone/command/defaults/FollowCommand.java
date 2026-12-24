@@ -27,6 +27,7 @@ import baritone.api.command.datatypes.NearbyPlayer;
 import baritone.api.command.exception.CommandErrorMessageException;
 import baritone.api.command.exception.CommandException;
 import baritone.api.command.helpers.TabCompleteHelper;
+import baritone.process.FollowProcess;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -80,7 +81,7 @@ public class FollowCommand extends Command {
                 if (entities.isEmpty()) throw new NoEntitiesException();
                 logDirect("Following these entities:");
                 entities.stream()
-                        .map(Entity::toString)
+                        .map(FollowProcess::describe)
                         .forEach(this::logDirect);
             } else {
                 logDirect("Following these types of entities:");

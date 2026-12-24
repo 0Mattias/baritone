@@ -118,7 +118,14 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
 
     @Override
     public String displayName0() {
-        return "Following " + cache;
+        return "Following " + cache.stream().map(FollowProcess::describe).collect(Collectors.toList());
+    }
+
+    /**
+     * What to call an entity in chat. The game's own description of one ends in where it is
+     */
+    public static String describe(Entity entity) {
+        return Baritone.settings().censorCoordinates.value ? entity.getName().getString() : entity.toString();
     }
 
     @Override
