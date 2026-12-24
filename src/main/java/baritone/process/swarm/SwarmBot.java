@@ -487,7 +487,8 @@ public final class SwarmBot {
                 // straight ahead first, then further and further to either side
                 final double angle = heading + (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * 2 * Math.PI / SEARCH_WAYS;
                 final Vec3 spot = from.add(r * Math.cos(angle), 0, r * Math.sin(angle));
-                if (this.isDry(body, spot) && this.isOpen(body, from, spot)) {
+                // the cheap ones first: this can be a hundred spots a tick, and all the ground around one is thousands of blocks
+                if (body.dryGround(spot) <= spot.y && this.isOpen(body, from, spot) && this.isDry(body, spot)) {
                     this.landingClimb = climb > 0;
                     return spot;
                 }
@@ -501,9 +502,6 @@ public final class SwarmBot {
      * reaches up to that height is in the way, but it's no ground: a glide only slides off it
      */
     private boolean isDry(final Body body, final Vec3 spot) {
-        if (!(body.dryGround(spot) <= spot.y)) {
-            return false;
-        }
         for (int x = -SPOT_RADIUS; x <= SPOT_RADIUS; x += SPOT_STEP) {
             for (int z = -SPOT_RADIUS; z <= SPOT_RADIUS; z += SPOT_STEP) {
                 if (x * x + z * z <= SPOT_RADIUS * SPOT_RADIUS && Double.isNaN(body.dryGround(spot.add(x, 0, z)))) {
