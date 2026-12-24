@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """film.py MC JAR BRAIN TAPE OUT: the pictures that lab/film.json asks for"""
-import json, os, pathlib, shutil, subprocess, sys, time
+import functools, json, os, pathlib, shutil, subprocess, sys, time
+print = functools.partial(print, flush=True)
 here = pathlib.Path(__file__).resolve().parent
 mc, jar, brain, tape, out = (pathlib.Path(p).resolve() for p in sys.argv[1:6])
 p = json.loads((here / "film.json").read_text())
@@ -17,9 +18,10 @@ time.sleep(5 + (d / "tape").stat().st_size / 5e8)
 env = dict(os.environ, LAB_ARGS="--quickPlayMultiplayer 127.0.0.1:25566", LAB_WIDTH=str(w), LAB_HEIGHT=str(h), LAB_FILM="1")
 g = subprocess.Popen(["timeout", "14000", "xvfb-run", "-a", "-s", f"-screen 0 {w}x{h}x24", "python3", str(here / "launch.py"), "run", str(mc), str(game), str(jar), f"-Dlab.film={d}", f"-Dlab.tick={p.get('tick', 50)}", f"-Dlab.fps={p.get('fps', 30)}"],
     stdout=open(out / "game.log", "w"), stderr=subprocess.STDOUT, env=env)
-began = last = time.time(); n = 0
+began = last = time.time(); n = 0; print("the game starts", time.strftime("%H:%M:%S"))
 while g.poll() is None:
     time.sleep(10); k = len(list(d.glob("f*.png")))
+    if k and not n: print("first picture", time.strftime("%H:%M:%S"))
     if k != n: n, last = k, time.time()
     if time.time() - last > 900: print("nothing new for 15 minutes"); break
 print(n, "pictures in", round(time.time() - began), "seconds"); g.kill(); replay.kill()

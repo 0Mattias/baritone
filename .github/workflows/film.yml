@@ -42,8 +42,8 @@ jobs:
       with: {path: mc, key: "lab-mc-1.21.4-1"}
     - name: Film
       run: |
-        sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb zstd ffmpeg python3-pil libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
-        mkdir -p mc; python3 lab/launch.py setup mc
+        date; sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb zstd ffmpeg python3-pil libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
+        date; mkdir -p mc; python3 lab/launch.py setup mc
         (cd brain && cargo build --release 2>&1 | tail -3)
         python3 lab/film.py mc dist/bot.jar brain/target/release/baritone-brain tape/tap.zst out
     - if: always()

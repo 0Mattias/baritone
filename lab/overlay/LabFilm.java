@@ -8,6 +8,8 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -36,7 +38,7 @@ public final class LabFilm {
     private static LabFilm film;
 
     /** When, for how long in the film, how fast, and how the camera looks at it */
-    private record Shot(double from, double seconds, double speed, String rig, double yaw, double turn, double high, double far, double farTo) {}
+    private record Shot(double from, double seconds, double speed, String rig, double yaw, double turn, double high, double far, double farTo, boolean through, boolean light) {}
 
     private record Pose_(double t, Vec3 at, float yaw, float pitch, boolean ground, boolean sneaks, int slot, int swings) {}
 
@@ -97,12 +99,12 @@ public final class LabFilm {
         }
         for (final String line : Files.readAllLines(dir.resolve("shots.tsv"))) {
             final String[] f = line.trim().split("\\s+");
-            if (f.length >= 9 && !f[0].startsWith("#")) {
+            if (f.length >= 10 && !f[0].startsWith("#")) {
                 final double[] n = new double[f.length];
                 for (int i = 0; i < f.length; i++) {
-                    n[i] = i == 3 ? 0 : Double.parseDouble(f[i]);
+                    n[i] = i == 3 || i == 9 ? 0 : Double.parseDouble(f[i]);
                 }
-                this.shots.add(new Shot(n[0], n[1], n[2], f[3], n[4], n[5], n[6], n[7], n[8]));
+                this.shots.add(new Shot(n[0], n[1], n[2], f[3], n[4], n[5], n[6], n[7], n[8], f[9].contains("x"), f[9].contains("n")));
             }
         }
         this.log = new PrintWriter(Files.newBufferedWriter(dir.resolve("frames.tsv")), true);
@@ -200,8 +202,18 @@ public final class LabFilm {
         for (int i = Math.max(before + 1, this.pose - 5); i <= this.pose; i++) {
             swings += this.poses.get(i).swings;
         }
-        final Vec3 from = me.position();
         final Vec3 was = this.was == null || this.was.distanceTo(p.at) > 8 ? p.at : this.was;
+        if (this.mc.screen != null) {
+            me.clientSideCloseContainer(); // the player closed it itself, and the server never says so
+            this.mc.setScreen(null);
+        }
+        final Shot s = this.shots.get(Math.min(Math.max(this.shot, 0), this.shots.size() - 1));
+        this.mc.smartCull = !s.through;
+        if (s.light) {
+            me.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1000, 0, true, false, false));
+        } else {
+            me.removeEffect(MobEffects.NIGHT_VISION);
+        }
         me.setPos(p.at);
         me.xo = me.xOld = was.x;
         me.yo = me.yOld = was.y;
@@ -272,7 +284,7 @@ public final class LabFilm {
         final Vec3 way = new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up));
         final Vec3 focus = mid.add(ahead.x * 0.12, 0, ahead.z * 0.12);
         double free = far;
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 9 && !s.through; i++) {
             // the whole little window of the camera has to fit through, not only its middle
             final Vec3 off = new Vec3((i % 3 - 1) * 0.15, (i / 3 - 1) * 0.15, 0);
             final BlockHitResult hit = this.mc.level.clip(new ClipContext(mid.add(off), mid.add(off).add(way.scale(far)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this.mc.player));
