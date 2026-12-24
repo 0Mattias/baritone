@@ -16,6 +16,14 @@ public class Probe {
 
     static final String[] CODE = {"LivingEntity", "Entity", "Player", "LocalPlayer", "ClientInput", "KeyboardInput", "FireworkRocketEntity", "FireworkRocketItem", "EnderEyeItem", "EndPortalFrameBlock", "EndPortalBlock", "NetherPortalBlock", "PortalShape", "PortalProcessor", "BaseFireBlock", "FlintAndSteelItem", "BucketItem", "BlockItem", "StandingAndWallBlockItem", "ItemStack", "Item", "Tool", "MultiPlayerGameMode", "BlockBehaviour", "BlockBehaviour$BlockStateBase", "EnderMan", "EnderMan$EndermanFreezeWhenLookedAt", "FishingHook", "FishingRodItem", "BedBlock", "DoorBlock", "FenceGateBlock", "TrapDoorBlock", "LadderBlock", "VineBlock", "ScaffoldingBlock", "FarmBlock", "FarmlandBlock", "CropBlock", "FlowingFluid", "WaterFluid", "LavaFluid", "LiquidBlock", "SnowLayerBlock", "MagmaBlock", "SoulSandBlock", "HoneyBlock", "SlimeBlock", "WebBlock", "StairBlock", "SlabBlock", "CrossCollisionBlock", "FenceBlock", "WallBlock", "IronBarsBlock", "CarpetBlock", "PowderSnowBlock", "ChestBlock", "EnderChestBlock", "BarrelBlock", "ShulkerBoxBlock", "CraftingTableBlock", "TorchBlock", "Inventory", "PlayerEquipment", "InventoryMenu", "AbstractContainerMenu", "Shapes", "VoxelShape", "Mth", "ItemEntity", "FoodData", "Consumable", "EyeOfEnder", "ThrownEnderpearl", "EnderpearlItem", "ShieldItem", "BlocksAttacks", "Minecraft", "HangingSignBlock", "CeilingHangingSignBlock", "RedStoneWireBlock", "Projectile", "ProjectileUtil", "BlockPlaceContext", "UseOnContext", "Block", "FallingBlock", "PointedDripstoneBlock", "SpeleothemBlock", "BaseRailBlock", "ConcretePowderBlock", "FrostedIceBlock", "IceBlock"};
 
+    // this ASM may not know the newest class files. nothing that is read here has changed in them
+    static byte[] old(byte[] bytes) {
+        if (bytes[7] > 65) bytes[7] = 65;
+        return bytes;
+    }
+
+    static final String TOLD = "(Entity\\.(move|collide.*|isInWater|update.*Fluid.*|checkInsideBlocks|handlePortal|forceSetRotation|getBlock(Speed|Jump)Factor|setPosRaw|baseTick|calculateViewVector|getLookAngle|getViewVector|isFree|updateSwimming|canSpawnSprintParticle|absSnap.*))|(LivingEntity\\.(travel.*|updateFallFlying.*|aiStep|jump.*|getJump.*|getEffectiveGravity|canGlide.*|onClimbable|handleOnClimbable|getFluidFalling.*|getFriction.*|handleRelative.*|goDownInWater|getFlyingSpeed|calculateFall.*|causeFallDamage|isLookingAtMe|moveInFluid|floatIn.*|tick|baseTick|swing|decreaseAirSupply|canBreatheUnderwater|getAttributeValue))|(Player\\.(travel|getSpeed|getDestroySpeed|tryToStartFallFlying|canGlide|maybeBackOff.*|aiStep|tick|getFlyingSpeed|isStaying.*|hasCorrect.*|updatePlayerPose|canPlayerFit.*|isMobility.*|.*InteractionRange|canInteract.*|isWithin.*|causeFallDamage|jumpFromGround|closeContainer|handleCreative.*|startSleep.*|canEat))|(LocalPlayer\\..*)|(ClientInput\\..*)|(KeyboardInput\\..*)|(FireworkRocketEntity\\.tick)|(FireworkRocketItem\\.use.*)|(EnderEyeItem\\..*)|(EndPortal.*)|(PortalShape\\..*)|(PortalProcessor\\..*)|(NetherPortalBlock\\..*)|(BaseFireBlock\\..*)|(FlintAndSteelItem\\..*)|(BucketItem\\..*)|((Standing.*|)BlockItem\\.(use.*|place.*|canPlace.*|update.*|getPlace.*|must.*))|(MultiPlayerGameMode\\..*)|(EnderMan.*(Stare.*|setTarget|aiStep|canUse|start|tick|teleport|isBeing.*|customServer.*|lambda.*))|(FishingHook\\.(tick|catch.*|retrieve|should.*|calculate.*|.*OpenWater.*))|(FishingRodItem\\..*)|(BedBlock\\..*)|(Farm.*Block\\..*)|(FlowingFluid\\..*)|(WaterFluid\\..*)|(LavaFluid\\..*)|(LiquidBlock\\..*)|(ScaffoldingBlock\\..*)|(LadderBlock\\..*)|(VineBlock\\..*)|(DoorBlock\\..*)|(FenceGateBlock\\..*)|(TrapDoorBlock\\..*)|(ItemStack\\.(getDestroySpeed|isCorrectTool.*|use.*|mineBlock|canBreak.*|canPlace.*|hurt.*))|(Item\\.(use.*|mineBlock|getDestroySpeed|isCorrect.*|canDestroy.*|getPlayerPOV.*))|(Tool\\..*)|(BlockBehaviour.BlockStateBase\\.(getDestroyProgress|getCollisionShape|canBeReplaced|isPathfindable|useItemOn|useWithoutItem|canSurvive|isFaceSturdy))|(BlockBehaviour\\.(getDestroyProgress|canBeReplaced|isPathfindable))|(AbstractContainerMenu\\.(doClick|clicked|canItemQuickReplace|moveItemStackTo|slotsChanged|removed|setCarried|getCarried))|(Inventory\\..*)|(MagmaBlock\\..*)|(FoodData\\..*)|(Consumable\\.(can.*|start.*|consume.*|onConsume))|(BlocksAttacks\\..*)|(ItemEntity\\.(tick|playerTouch))|(Block\\.(isFaceFull|canSupport.*|popResource|updateEntity.*|fallOn|stepOn|pushEntitiesUp))|(ChestBlock\\..*)|(CropBlock\\..*)|(SnowLayerBlock\\..*)|(HangingSign.*)|(CeilingHanging.*)|(PowderSnow.*)|(UseOnContext.*)|(BlockPlaceContext.*)|(ProjectileUtil\\..*)";
+
     static String shortName(String internal) {
         return internal.substring(internal.lastIndexOf('/') + 1);
     }
@@ -63,7 +71,7 @@ public class Probe {
         System.out.println("@@ found " + found.size());
         for (Map.Entry<String, byte[]> c : found.entrySet()) {
             String name = shortName(c.getKey());
-            ClassReader reader = new ClassReader(c.getValue());
+            ClassReader reader = new ClassReader(old(c.getValue()));
             if (shown.contains(name)) {
                 System.out.println("@A " + c.getKey() + " < " + reader.getSuperName());
             }
@@ -85,18 +93,21 @@ public class Probe {
                         return null;
                     }
                     StringBuilder sum = new StringBuilder();
+                    Set<String> tokens = new TreeSet<>();
+                    boolean told = (name + "." + method).matches(TOLD);
                     return new MethodVisitor(Opcodes.ASM9) {
                         @Override public void visitInsn(int op) { sum.append(op).append(' '); }
-                        @Override public void visitIntInsn(int op, int v) { sum.append(op == Opcodes.NEWARRAY ? "a" : "#" + v).append(' '); }
+                        @Override public void visitIntInsn(int op, int v) { sum.append(op == Opcodes.NEWARRAY ? "a" : "#" + v).append(' '); if (op != Opcodes.NEWARRAY) tokens.add("" + v); }
                         @Override public void visitVarInsn(int op, int v) { sum.append(op).append(' '); }
                         @Override public void visitTypeInsn(int op, String t) { sum.append(op).append(' '); }
-                        @Override public void visitFieldInsn(int op, String o, String n, String fd) { sum.append(op).append('.').append(n).append(' '); }
-                        @Override public void visitMethodInsn(int op, String o, String n, String md, boolean i) { sum.append(n.startsWith("lambda$") ? "lambda" : n).append(' '); }
+                        @Override public void visitFieldInsn(int op, String o, String n, String fd) { sum.append(op).append('.').append(n).append(' '); tokens.add(n); }
+                        @Override public void visitMethodInsn(int op, String o, String n, String md, boolean i) { sum.append(n.startsWith("lambda$") ? "lambda" : n).append(' '); if (!n.startsWith("lambda$")) tokens.add(n); }
                         @Override public void visitInvokeDynamicInsn(String n, String id, Handle h, Object... args) { sum.append("dyn").append(n).append(' '); }
                         @Override public void visitJumpInsn(int op, Label l) { sum.append(op).append(' '); }
-                        @Override public void visitLdcInsn(Object v) { sum.append('#').append(v instanceof Type ? "t" : v).append(' '); }
+                        @Override public void visitLdcInsn(Object v) { sum.append('#').append(v instanceof Type ? "t" : v).append(' '); if (v instanceof Number) tokens.add(v.toString()); }
                         @Override public void visitIincInsn(int v, int i) { sum.append("inc").append(i).append(' '); }
                         @Override public void visitEnd() {
+                            if (told) System.out.println("@T " + name + "." + (method.startsWith("lambda$") ? method.replaceAll("\\$\\d+$", "") : method) + "/" + Type.getArgumentTypes(d).length + " " + String.join(" ", tokens));
                             System.out.println("@M " + name + "." + (method.startsWith("lambda$") ? method.replaceAll("\\$\\d+$", "") : method) + "/" + Type.getArgumentTypes(d).length + " " + Integer.toHexString(sum.toString().hashCode()) + " " + sum.length());
                         }
                     };
