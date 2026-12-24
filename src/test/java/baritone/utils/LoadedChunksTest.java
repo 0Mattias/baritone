@@ -99,6 +99,7 @@ public class LoadedChunksTest {
         LoadedChunks copy = new LoadedChunks(loaded);
         assertNull(copy.getChunk(-RADIUS, 0));
         assertFalse(copy.hasChunk(-RADIUS, 0));
+        assertNull("not loaded yet, and that one is in its place", copy.getChunk(-RADIUS + WIDTH, 0));
     }
 
     @Test
