@@ -18,8 +18,10 @@
 package baritone.process;
 
 import baritone.TestSettings;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -98,7 +100,35 @@ public class BuilderConnectionsTest {
     @Test
     public void walls() throws Exception {
         onlyIgnores(Blocks.COBBLESTONE_WALL, "north", "east", "south", "west", "up");
-        onlyIgnores(Blocks.OAK_FENCE_GATE, "in_wall");
+    }
+
+    /**
+     * The bot opens it to get through, and it turns away from the bot
+     */
+    @Test
+    public void anOpenedGateIsRight() throws Exception {
+        BlockState shut = Blocks.OAK_FENCE_GATE.defaultBlockState();
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockState gate = shut.setValue(FenceGateBlock.FACING, direction);
+            BlockState open = gate.setValue(FenceGateBlock.OPEN, true);
+            assertTrue(isRight(open, gate));
+            assertTrue(isRight(open.setValue(FenceGateBlock.FACING, direction.getOpposite()), gate));
+            assertTrue(isRight(gate, open)); // or it could never be built, as we place it shut
+            assertFalse(isRight(gate.setValue(FenceGateBlock.FACING, direction.getClockWise()), gate));
+            assertFalse(isRight(open.setValue(FenceGateBlock.FACING, direction.getClockWise()), gate));
+            assertTrue(isRight(gate.setValue(FenceGateBlock.IN_WALL, true), gate));
+            assertFalse(isRight(gate.setValue(FenceGateBlock.POWERED, true), gate));
+        }
+        assertFalse(isRight(Blocks.BIRCH_FENCE_GATE.defaultBlockState(), shut));
+    }
+
+    @Test
+    public void anOpenedDoorIsRight() throws Exception {
+        onlyIgnores(Blocks.OAK_DOOR, "open");
+        // those we can't open, or never do
+        onlyIgnores(Blocks.IRON_DOOR);
+        onlyIgnores(Blocks.OAK_TRAPDOOR);
+        onlyIgnores(Blocks.IRON_TRAPDOOR);
     }
 
     @Test

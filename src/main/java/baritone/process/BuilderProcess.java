@@ -60,6 +60,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -1123,6 +1124,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 || state.getBlock() instanceof SnowyDirtBlock; // grass, podzol and mycelium
     }
 
+    // we open those ourselves to get through. what's only opened by redstone, and trapdoors, we leave alone
+    private static boolean opensForUs(BlockState state) {
+        return state.getBlock() instanceof FenceGateBlock || DoorBlock.isWoodenDoor(state);
+    }
+
+    // a gate also turns away from who opens it. it looks the same from both sides
+    private static boolean isTurnedAround(BlockState first, BlockState second) {
+        return first.getBlock() instanceof FenceGateBlock
+                && first.getValue(FenceGateBlock.FACING) == second.getValue(FenceGateBlock.FACING).getOpposite();
+    }
+
     private static boolean sameBlockstate(BlockState first, BlockState second) {
         if (first.getBlock() != second.getBlock()) {
             return false;
@@ -1130,7 +1142,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean ignoreDirection = Baritone.settings().buildIgnoreDirection.value;
         List<String> ignoredProps = Baritone.settings().buildIgnoreProperties.value;
         boolean ignoreConnections = connectsByItself(first);
-        if (!ignoreDirection && !ignoreConnections && ignoredProps.isEmpty()) {
+        boolean ignoreOpen = opensForUs(first);
+        if (!ignoreDirection && !ignoreConnections && !ignoreOpen && ignoredProps.isEmpty()) {
             return first.equals(second); // early return if no properties are being ignored
         }
         Map<Property<?>, Comparable<?>> map1 = first.getValues();
@@ -1139,6 +1152,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (!Objects.equals(map1.get(prop), map2.get(prop))
                     && !(ignoreDirection && ORIENTATION_PROPS.contains(prop))
                     && !(ignoreConnections && CONNECTION_PROPS.contains(prop))
+                    && !(ignoreOpen && prop == BlockStateProperties.OPEN)
+                    && !(prop == FenceGateBlock.FACING && isTurnedAround(first, second))
                     && !ignoredProps.contains(prop.getName())) {
                 return false;
             }
