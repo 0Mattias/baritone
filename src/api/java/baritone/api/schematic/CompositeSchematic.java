@@ -63,8 +63,29 @@ public class CompositeSchematic extends AbstractSchematic {
     }
 
     @Override
+    public boolean isKept(int x, int y, int z, BlockState current) {
+        for (CompositeSchematicEntry entry : schematicArr) {
+            if (entry.schematic.isKept(x - entry.x, y - entry.y, z - entry.z, current)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
         CompositeSchematicEntry entry = getSchematic(x, y, z, current);
+        if (entry == null) {
+            // a mask can find out on another thread that this isn't part of it, right after the caller asked inSchematic
+            for (CompositeSchematicEntry candidate : schematicArr) {
+                if (x >= candidate.x && x < candidate.x + candidate.schematic.widthX()
+                        && y >= candidate.y && y < candidate.y + candidate.schematic.heightY()
+                        && z >= candidate.z && z < candidate.z + candidate.schematic.lengthZ()) {
+                    entry = candidate;
+                    break;
+                }
+            }
+        }
         if (entry == null) {
             throw new IllegalStateException("couldn't find schematic for this position");
         }

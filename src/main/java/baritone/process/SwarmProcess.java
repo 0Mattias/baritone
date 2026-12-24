@@ -1,0 +1,387 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.Baritone;
+import baritone.api.event.events.PacketEvent;
+import baritone.api.event.events.TickEvent;
+import baritone.api.event.events.type.EventState;
+import baritone.api.event.listener.AbstractGameEventListener;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
+import baritone.api.utils.input.Input;
+import baritone.process.elytra.ElytraBehavior;
+import baritone.process.swarm.SwarmBot;
+import baritone.process.swarm.SwarmLink;
+import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.accessor.IFireworkRocketEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Lets a swarm planner fly this player, see {@link baritone.api.Settings#swarmPlanner}. Does nothing at all while that is
+ * empty. What to do on a tick is up to {@link SwarmBot}; this gives it the game to look at and presses the buttons.
+ */
+public final class SwarmProcess extends BaritoneProcessHelper implements AbstractGameEventListener, SwarmBot.Body {
+
+    private static final int RECONNECT_TICKS = 100;
+    // how close to a block counts as touching it, on every side of the hitbox
+    private static final double CLEARANCE = 0.3;
+    private static final double GLIDING_WIDTH = 0.6;
+    private static final double GLIDING_HEIGHT = 0.6;
+
+    private SwarmBot bot;
+    private SwarmLink link;
+    private String address = "";
+    // the last link's trouble is said once, and not again on every try
+    private boolean saidTrouble;
+    private boolean greeted;
+    private int ticksToReconnect;
+    // the player said stop. that holds until the setting changes, or the planner would take over again on the next tick
+    private boolean stopped;
+    private boolean steppedThisTick;
+
+    public SwarmProcess(final Baritone baritone) {
+        super(baritone);
+        baritone.getGameEventHandler().registerEventListener(this);
+    }
+
+    @Override
+    public boolean isActive() {
+        return this.bot != null && this.bot.busy();
+    }
+
+    @Override
+    public double priority() {
+        return 1; // over the elytra process, which can't share the controls with this
+    }
+
+    @Override
+    public PathingCommand onTick(final boolean calcFailed, final boolean isSafeToCancel) {
+        final SwarmBot.Move move = this.step();
+        baritone.getInputOverrideHandler().clearAllKeys();
+        if (move == null || move.done) {
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
+        if (move.jump) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        }
+        if (move.look != null) {
+            final Vec3 from = ctx.player().position();
+            baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(from, from.add(move.look), ctx.playerRotations()), false);
+        }
+        if (move.hit != null) {
+            this.hit(move.hit);
+        }
+        if (move.firework) {
+            this.useFirework(move.look);
+        }
+        return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
+    @Override
+    public void onTick(final TickEvent event) {
+        if (event.getType() != TickEvent.Type.IN) {
+            this.disconnect();
+            this.stopped = false;
+            return;
+        }
+        // without an order this process isn't asked for a command, but the planner still wants to know where we are
+        if (!this.steppedThisTick) {
+            this.step();
+        }
+        this.steppedThisTick = false;
+    }
+
+    private SwarmBot.Move step() {
+        this.steppedThisTick = true;
+        this.connect();
+        if (this.link == null || !this.link.isOpen()) {
+            // the last order still counts until it runs out, and then the bot lands
+            if (this.bot == null) {
+                return null;
+            }
+            final SwarmBot.Move move = this.bot.tick(this, ctx.world().getGameTime());
+            this.bot.lines(); // for nobody. kept, they'd pile up until the planner is back
+            return move;
+        }
+        final long now = ctx.world().getGameTime();
+        if (!this.greeted) {
+            this.greeted = true;
+            this.saidTrouble = false;
+            if (this.bot == null) { // else it's in the air with an order, and stays there while the planner comes back
+                this.bot = new SwarmBot(ctx.player().getGameProfile().name(), Baritone.settings().swarmSightDelay.value);
+            }
+            this.bot.connected();
+            logDirect("Joined the swarm at " + this.address);
+        }
+        for (String line = this.link.poll(); line != null; line = this.link.poll()) {
+            if (!this.bot.hear(line, now)) {
+                logDebug("can't read what the planner said: " + line);
+            }
+        }
+        final SwarmBot.Move move = this.bot.tick(this, now);
+        this.bot.lines().forEach(this.link::send);
+        return move;
+    }
+
+    private void connect() {
+        final String wanted = Baritone.settings().swarmPlanner.value.trim();
+        if (!wanted.equals(this.address)) {
+            this.disconnect();
+            this.address = wanted;
+            this.stopped = false;
+        }
+        if (this.stopped || wanted.isEmpty()) {
+            return;
+        }
+        if (this.link != null && this.link.isOver()) {
+            if (!this.saidTrouble) {
+                logDirect("No swarm planner at " + this.address + ": " + this.link.problem() + ". I'll keep trying");
+                this.saidTrouble = true;
+            }
+            this.link = null;
+            this.ticksToReconnect = RECONNECT_TICKS;
+        }
+        if (this.link == null && this.ticksToReconnect-- <= 0) {
+            this.greeted = false;
+            try {
+                this.link = SwarmLink.open(this.address, Baritone.getExecutor());
+            } catch (IllegalArgumentException e) {
+                logDirect("swarmPlanner is " + e.getMessage());
+                this.stopped = true;
+            }
+        }
+    }
+
+    private void disconnect() {
+        if (this.link != null) {
+            this.link.close();
+            this.link = null;
+        }
+        this.bot = null;
+        this.greeted = false;
+        this.saidTrouble = false;
+        this.ticksToReconnect = 0;
+    }
+
+    @Override
+    public void onLostControl() {
+        // also asked of every process that isn't doing anything, and when the game starts
+        if (this.address.isEmpty() || this.stopped) {
+            return;
+        }
+        if (ctx.player() == null || ctx.world() == null) {
+            this.disconnect(); // left the server. that is no word on the swarm
+            return;
+        }
+        // without an order as well: the next one would take over again
+        final boolean flying = this.isActive();
+        if (this.bot != null && this.link != null) {
+            this.bot.stop("stopped by its player", ctx.world().getGameTime());
+            this.bot.lines().forEach(this.link::send);
+        }
+        this.disconnect();
+        this.stopped = true;
+        if (flying) {
+            baritone.getInputOverrideHandler().clearAllKeys();
+        }
+        logDirect("Left the swarm. To go back, reset swarmPlanner and set it again");
+    }
+
+    @Override
+    public String displayName0() {
+        return "Swarm - " + this.bot.doing();
+    }
+
+    @Override
+    public void onReceivePacket(final PacketEvent event) {
+        if (event.getState() != EventState.PRE || !(event.getPacket() instanceof ClientboundDamageEventPacket) || !this.isActive()) {
+            return;
+        }
+        // the server says who was hurt by whom, which is the only word on whether a hit counted
+        final ClientboundDamageEventPacket packet = (ClientboundDamageEventPacket) event.getPacket();
+        ctx.minecraft().execute(() -> {
+            if (!this.isActive() || ctx.player() == null || packet.sourceCauseId() != ctx.player().getId()) {
+                return;
+            }
+            final Entity hurt = ctx.world().getEntity(packet.entityId());
+            if (hurt instanceof Player && hurt != ctx.player()) {
+                this.bot.touched(((Player) hurt).getGameProfile().name(), ctx.world().getGameTime());
+            }
+        });
+    }
+
+    private void hit(final String name) {
+        for (final Player player : ctx.world().players()) {
+            if (player != ctx.player() && player.getGameProfile().name().equals(name)) {
+                ctx.minecraft().gameMode.attack(ctx.player(), player);
+                ctx.player().swing(InteractionHand.MAIN_HAND);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Facing the way this flies: the packet says where the player looks, and the server pushes its copy of the player that
+     * way until the next movement packet. With elytraFreeLook that would be where the camera points.
+     */
+    private void useFirework(final Vec3 look) {
+        // from the off hand if they're there, so that the main hand is free for something to hit with
+        final InteractionHand hand;
+        if (ElytraBehavior.isFireworks(ctx.player().getOffhandItem())) {
+            hand = InteractionHand.OFF_HAND;
+        } else if (baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isFireworks)
+                && ElytraBehavior.isFireworks(ctx.player().getMainHandItem())) { // it may still be on its way to the hotbar
+            hand = InteractionHand.MAIN_HAND;
+        } else {
+            return;
+        }
+        final float yaw = ctx.player().getYRot();
+        final float pitch = ctx.player().getXRot();
+        if (look != null) {
+            final Vec3 from = ctx.player().position();
+            final Rotation flight = baritone.getLookBehavior().getAimProcessor().peekRotation(RotationUtils.calcRotationFromVec3d(from, from.add(look), ctx.playerRotations()));
+            ctx.player().setYRot(flight.getYaw());
+            ctx.player().setXRot(flight.getPitch());
+        }
+        try {
+            ctx.playerController().processRightClick(ctx.player(), ctx.world(), hand);
+        } finally {
+            ctx.player().setYRot(yaw);
+            ctx.player().setXRot(pitch);
+        }
+    }
+
+    // what the bot can see of the game
+
+    @Override
+    public Vec3 position() {
+        return ctx.player().position();
+    }
+
+    @Override
+    public Vec3 motion() {
+        return ctx.playerMotion();
+    }
+
+    @Override
+    public float[] rotation() {
+        return new float[]{ctx.playerRotations().getYaw(), ctx.playerRotations().getPitch()};
+    }
+
+    @Override
+    public float health() {
+        return ctx.player().getHealth();
+    }
+
+    @Override
+    public boolean gliding() {
+        return ctx.player().isFallFlying();
+    }
+
+    @Override
+    public boolean onGround() {
+        return ctx.player().onGround();
+    }
+
+    @Override
+    public boolean boosted() {
+        return ctx.entitiesStream().anyMatch(e -> e instanceof FireworkRocketEntity && ((IFireworkRocketEntity) e).getBoostedEntity() == ctx.player());
+    }
+
+    @Override
+    public int fireworks() {
+        final List<ItemStack> inventory = ctx.player().getInventory().getNonEquipmentItems();
+        final int reachable = Baritone.settings().allowInventory.value ? inventory.size() : 9;
+        final ItemStack offhand = ctx.player().getOffhandItem();
+        int count = ElytraBehavior.isFireworks(offhand) ? offhand.getCount() : 0;
+        for (int i = 0; i < reachable; i++) {
+            if (ElytraBehavior.isFireworks(inventory.get(i))) {
+                count += inventory.get(i).getCount();
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public int elytra() {
+        final ItemStack chest = ctx.player().getItemBySlot(EquipmentSlot.CHEST);
+        return chest.getItem() == Items.ELYTRA ? chest.getMaxDamage() - chest.getDamageValue() : 0;
+    }
+
+    @Override
+    public List<SwarmBot.Other> others() {
+        final List<SwarmBot.Other> others = new ArrayList<>();
+        for (final Player player : ctx.world().players()) {
+            if (player == ctx.player()) {
+                continue;
+            }
+            // decoding no movement gives the last place the server sent. position() is up to three ticks behind that
+            final Vec3 at = player.getPositionCodec().decode(0, 0, 0);
+            final AABB box = player.getBoundingBox().move(at.subtract(player.position()));
+            final double reach = ctx.player().entityInteractionRange();
+            others.add(new SwarmBot.Other(player.getGameProfile().name(), at, player.isFallFlying(), box.distanceToSqr(ctx.player().getEyePosition()) < reach * reach));
+        }
+        return others;
+    }
+
+    @Override
+    public double dryGround(final Vec3 from) {
+        final BlockPos.MutableBlockPos pos = BlockPos.containing(from).mutable();
+        for (int y = pos.getY(); y >= ctx.world().getMinY(); y--) {
+            final BlockState state = ctx.world().getBlockState(pos.setY(y)); // air where nothing is loaded
+            if (state.isAir()) {
+                continue;
+            }
+            if (!state.getFluidState().isEmpty()) {
+                return Double.NaN;
+            }
+            final VoxelShape shape = state.getCollisionShape(ctx.world(), pos);
+            if (!shape.isEmpty()) {
+                return y + shape.max(Direction.Axis.Y);
+            }
+        }
+        return Double.NaN;
+    }
+
+    @Override
+    public boolean touches(final Vec3 feet, final Vec3 way) {
+        final double side = GLIDING_WIDTH / 2 + CLEARANCE;
+        final AABB box = new AABB(feet.x - side, feet.y - CLEARANCE, feet.z - side, feet.x + side, feet.y + GLIDING_HEIGHT + CLEARANCE, feet.z + side)
+                .expandTowards(way.x, way.y, way.z);
+        return !ctx.world().noCollision(ctx.player(), box) || ctx.world().containsAnyLiquid(box);
+    }
+}

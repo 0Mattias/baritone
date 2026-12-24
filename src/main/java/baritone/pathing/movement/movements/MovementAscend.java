@@ -177,7 +177,7 @@ public class MovementAscend extends Movement {
             return state.setStatus(MovementStatus.SUCCESS);
         }
 
-        if (!MovementHelper.openDoors(ctx, state, src.above(), dest)) {
+        if (!MovementHelper.openDoors(ctx, state, src.above(), dest) || !MovementHelper.openGates(ctx, state, src, dest)) {
             return state;
         }
 

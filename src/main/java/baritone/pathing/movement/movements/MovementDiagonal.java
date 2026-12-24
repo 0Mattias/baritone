@@ -146,7 +146,7 @@ public class MovementDiagonal extends Movement {
             frostWalker &= !context.assumeWalkOnWater; // do this after checking for descends because jesus can't prevent the water from freezing, it just prevents us from relying on the water freezing
         }
         BlockState startState = context.get(x, y, z);
-        if (isBlockingDoor(startState, x, z, destX, destZ) || isBlockingDoor(ascend ? destIntoUpper : destInto, destX, destZ, x, y)) {
+        if (isBlockingDoor(startState, x, z, destX, destZ) || isBlockingDoor(ascend ? destIntoUpper : destInto, destX, destZ, x, z)) {
             return; // Easier to just traverse instead
         }
         double multiplier = WALK_ONE_BLOCK_COST;
@@ -302,6 +302,16 @@ public class MovementDiagonal extends Movement {
             return state;
         }
 
+        int cornerY = Math.max(src.y, dest.y);
+        BetterBlockPos cornerA = new BetterBlockPos(src.x, cornerY, dest.z);
+        BetterBlockPos cornerB = new BetterBlockPos(dest.x, cornerY, src.z);
+        // a shut gate at one corner doesn't stop us, we slide past it, unless something is at the other corner too
+        if (!MovementHelper.openGates(ctx, state, src, dest)
+            || !isCornerClear(cornerB) && !MovementHelper.openGates(ctx, state, src, cornerA)
+            || !isCornerClear(cornerA) && !MovementHelper.openGates(ctx, state, src, cornerB)) {
+            return state;
+        }
+
         if (dest.y > src.y && ctx.player().position().y < src.y + 0.1 && ctx.player().horizontalCollision) {
             state.setInput(Input.JUMP, true);
         }
@@ -311,6 +321,15 @@ public class MovementDiagonal extends Movement {
         state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && MovementHelper.steppingOnBlocks(ctx).stream().anyMatch(block -> ctx.world().getBlockState(block).is(Blocks.MAGMA_BLOCK)) && !MovementHelper.hasFrostWalker(ctx));
         MovementHelper.moveTowards(ctx, state, dest);
         return state;
+    }
+
+    private boolean isCornerClear(BetterBlockPos corner) {
+        for (BetterBlockPos pos = new BetterBlockPos(corner.x, src.y, corner.z); pos.y <= corner.y + 1; pos = pos.above()) {
+            if (!MovementHelper.canWalkThrough(ctx, pos) || !MovementHelper.isGatePassable(ctx, pos, src)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean sprint() {

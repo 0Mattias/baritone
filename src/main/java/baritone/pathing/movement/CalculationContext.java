@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 
 import static baritone.api.pathing.movement.ActionCosts.COST_INF;
 
@@ -119,7 +120,7 @@ public class CalculationContext {
                 Baritone.settings().allowWaterBucketFall.value && Inventory.isHotbarSlot(baritone.getPlayerContext().player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER)) && baritone.getPlayerContext().world().dimension() != Level.NETHER,
                 Baritone.settings().allowSprint.value && baritone.getPlayerContext().player().getFoodData().getFoodLevel() > 6,
                 frostWalkerLevel(baritone.getPlayerContext().player()),
-                waterSpeedMultiplier(baritone.getPlayerContext().player())
+                waterSpeedMultiplier(baritone.getPlayerContext().player()::getItemBySlot)
         );
     }
 
@@ -185,9 +186,12 @@ public class CalculationContext {
         return frostWalkerLevel;
     }
 
-    private static float waterSpeedMultiplier(LocalPlayer player) {
+    /**
+     * How far depth strider takes us from the speed of walking in water, at 0, to that of walking on land, at 1
+     */
+    static float waterSpeedMultiplier(Function<EquipmentSlot, ItemStack> equipment) {
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemEnchantments itemEnchantments = player.getItemBySlot(slot).getEnchantments();
+            ItemEnchantments itemEnchantments = equipment.apply(slot).getEnchantments();
             for (Holder<Enchantment> enchant : itemEnchantments.keySet()) {
                 List<EnchantmentAttributeEffect> effects = enchant.value().getEffects(EnchantmentEffectComponents.ATTRIBUTES);
                 for (EnchantmentAttributeEffect effect : effects) {
@@ -197,7 +201,7 @@ public class CalculationContext {
                 }
             }
         }
-        return 1.0f;
+        return 0.0f;
     }
 
     // the memo and the bsi's block cache used to be allocated in the constructor. that's 2.8mb, and PathingBehavior

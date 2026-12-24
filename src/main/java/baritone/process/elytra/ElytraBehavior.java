@@ -719,10 +719,11 @@ public final class ElytraBehavior implements Helper {
         }
 
         this.tickUseFireworks(
-                solution.context.start,
+                solution.context,
                 solution.goingTo,
-                solution.context.boost.isBoosted(),
-                solution.forceUseFirework || inLava
+                solution.rotation,
+                solution.forceUseFirework || inLava,
+                canSolve
         );
     }
 
@@ -877,7 +878,8 @@ public final class ElytraBehavior implements Helper {
         return solution;
     }
 
-    private void tickUseFireworks(final Vec3 start, final Vec3 goingTo, final boolean isBoosted, final boolean forceUseFirework) {
+    private void tickUseFireworks(final SolverContext context, final Vec3 goingTo, final Rotation rotation,
+                                  final boolean forceUseFirework, final boolean canSolve) {
         if (this.remainingSetBackTicks > 0) {
             logDebug("waiting for elytraFireworkSetbackUseDelay: " + this.remainingSetBackTicks);
             return;
@@ -897,13 +899,19 @@ public final class ElytraBehavior implements Helper {
         ).lengthSqr();
 
         final double elytraFireworkSpeed = Baritone.settings().elytraFireworkSpeed.value;
-        if (this.remainingFireworkTicks <= 0 && (forceUseFirework || (!isBoosted
+        if (this.remainingFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
-                && (ctx.player().position().y < goingTo.y - 5 || start.distanceTo(new Vec3(goingTo.x + 0.5, ctx.player().position().y, goingTo.z + 0.5)) > 5) // UGH!!!!!!!
+                && (ctx.player().position().y < goingTo.y - 5 || context.start.distanceTo(new Vec3(goingTo.x + 0.5, ctx.player().position().y, goingTo.z + 0.5)) > 5) // UGH!!!!!!!
                 && currentSpeed < elytraFireworkSpeed * elytraFireworkSpeed))
         ) {
+            // the glide gets there without this one, so it can wait for a tick where it hits nothing. a forced one is
+            // the only way on that the solver found
+            if (!forceUseFirework && (!canSolve || this.fireworkHitsWall(context, rotation))) {
+                logVerbose("holding a firework that would fly into a wall");
+                return;
+            }
             // Prioritize boosting fireworks over regular ones
             // TODO: Take the minimum boost time into account?
             if (!baritone.getInventoryBehavior().throwaway(true, ElytraBehavior::isBoostingFireworks) &&
@@ -912,10 +920,30 @@ public final class ElytraBehavior implements Helper {
                 return;
             }
             logVerbose("attempting to use firework" + (forceUseFirework ? " (forced)" : ""));
-            ctx.playerController().processRightClick(ctx.player(), ctx.world(), InteractionHand.MAIN_HAND);
+            this.useFirework(rotation);
             this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(InteractionHand.MAIN_HAND)).orElse(0));
             this.remainingFireworkTicks = 10;
             this.deployedFireworkLastTick = true;
+        }
+    }
+
+    /**
+     * Uses the firework in the main hand while the player faces the way it flies. The packet for it says where the player
+     * looks, and the server turns its copy of the player there and pushes it that way until the next movement packet.
+     * With elytraFreeLook that is where the camera points, which can be straight at a wall beside the flight.
+     */
+    private void useFirework(final Rotation rotation) {
+        final var player = ctx.player();
+        final Rotation flight = baritone.getLookBehavior().getAimProcessor().peekRotation(rotation);
+        final float yaw = player.getYRot();
+        final float pitch = player.getXRot();
+        player.setYRot(flight.getYaw());
+        player.setXRot(flight.getPitch());
+        try {
+            ctx.playerController().processRightClick(player, ctx.world(), InteractionHand.MAIN_HAND);
+        } finally {
+            player.setYRot(yaw);
+            player.setXRot(pitch);
         }
     }
 
@@ -1443,6 +1471,39 @@ public final class ElytraBehavior implements Helper {
                 (x, y, z) -> this.passable(context.boi, x, y, z, context.ignoreLava));
     }
 
+    // any call to this must be done with the lock held
+    private boolean fireworkHitsWall(final SolverContext context, final Rotation rotation) {
+        return fireworkHitsWall(context.boundingBox, context.motion, rotation, SERVER_COPY_MARGIN,
+                (x, y, z) -> this.passable(context.boi, x, y, z, context.ignoreLava));
+    }
+
+    /**
+     * Whether a firework lit now would fly the server's copy of the player into a wall, see {@link #stoppedSideways}.
+     * The server has the firework first: it speeds up the copy on the tick it is lit, while the player still glides
+     * through that tick and maybe the next. So the copy's move is not the player's last one but a faster one, that
+     * none of the simulated flights had in them. After those two ticks the player has the speed as well.
+     *
+     * @param hitbox   The hitbox before the move the player makes this tick
+     * @param motion   The motion before that move
+     * @param rotation Where the player looks this tick
+     * @param margin   How much to widen the hitbox by on each side
+     */
+    static boolean fireworkHitsWall(final AABB hitbox, final Vec3 motion, final Rotation rotation, final double margin, final BlockTest blocks) {
+        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
+        final float pitch = rotation.getPitch();
+
+        final Vec3 glide = step(motion, look, pitch);
+        final AABB next = hitbox.move(glide);
+        final Vec3 copy = step(boost(motion, look), look, pitch);
+        if (stoppedSideways(next, copy, margin, blocks)) {
+            return true;
+        }
+        // whether the player has the firework by the second tick depends on the connection
+        final Vec3 copyAfter = step(boost(copy, look), look, pitch);
+        return stoppedSideways(next.move(step(glide, look, pitch)), copyAfter, margin, blocks)
+                || stoppedSideways(next.move(step(boost(glide, look), look, pitch)), copyAfter, margin, blocks);
+    }
+
     /**
      * Whether the server would deal fly into wall damage after a move. The server flies its own copy of the player,
      * and that is the one the damage comes from: each tick it starts where the player's last movement packet put it
@@ -1457,69 +1518,59 @@ public final class ElytraBehavior implements Helper {
      */
     static boolean stoppedSideways(final AABB hitbox, final Vec3 motion, final double margin, final BlockTest blocks) {
         final double eps = SIDE_EPSILON;
-        AABB box = hitbox.inflate(margin, 0, margin);
-        final int x0 = fastFloor(box.minX + eps);
-        final int x1 = fastFloor(box.maxX - eps);
-        final int z0 = fastFloor(box.minZ + eps);
-        final int z1 = fastFloor(box.maxZ - eps);
 
-        // y first, stopping at the first floor or ceiling
+        // y first, stopping at the first floor or ceiling. not with the margin: next to a wall that would stand on it
+        final int x0 = fastFloor(hitbox.minX + eps);
+        final int x1 = fastFloor(hitbox.maxX - eps);
+        final int z0 = fastFloor(hitbox.minZ + eps);
+        final int z1 = fastFloor(hitbox.maxZ - eps);
         double dy = motion.y;
         if (dy < 0) {
-            final int end = fastFloor(box.minY + dy);
-            for (int y = fastCeil(box.minY + eps) - 1; y >= end; y--) {
+            final int end = fastFloor(hitbox.minY + dy);
+            for (int y = fastCeil(hitbox.minY + eps) - 1; y >= end; y--) {
                 if (!allPassable(blocks, x0, x1, y, y, z0, z1)) {
-                    dy = Math.min(0, y + 1 - box.minY);
+                    dy = Math.min(0, y + 1 - hitbox.minY);
                     break;
                 }
             }
         } else if (dy > 0) {
-            final int end = fastFloor(box.maxY + dy);
-            for (int y = fastCeil(box.maxY - eps); y <= end; y++) {
+            final int end = fastFloor(hitbox.maxY + dy);
+            for (int y = fastCeil(hitbox.maxY - eps); y <= end; y++) {
                 if (!allPassable(blocks, x0, x1, y, y, z0, z1)) {
-                    dy = Math.max(0, y - box.maxY);
+                    dy = Math.max(0, y - hitbox.maxY);
                     break;
                 }
             }
         }
-        box = box.move(0, dy, 0);
-        final int y0 = fastFloor(box.minY + eps);
-        final int y1 = fastFloor(box.maxY - eps);
+        final AABB box = hitbox.move(0, dy, 0);
 
         // then the longer of x and z, then the other
         if (Math.abs(motion.x) < Math.abs(motion.z)) {
-            if (!sidePassable(blocks, box.minZ, box.maxZ, motion.z, x0, x1, y0, y1, false)) {
-                return true;
-            }
-            box = box.move(0, 0, motion.z);
-            return !sidePassable(blocks, box.minX, box.maxX, motion.x, fastFloor(box.minZ + eps), fastFloor(box.maxZ - eps), y0, y1, true);
+            return stoppedAlong(box, 0, motion.z, margin, blocks)
+                    || stoppedAlong(box.move(0, 0, motion.z), motion.x, 0, margin, blocks);
         }
-        if (!sidePassable(blocks, box.minX, box.maxX, motion.x, z0, z1, y0, y1, true)) {
-            return true;
-        }
-        box = box.move(motion.x, 0, 0);
-        return !sidePassable(blocks, box.minZ, box.maxZ, motion.z, fastFloor(box.minX + eps), fastFloor(box.maxX - eps), y0, y1, false);
+        return stoppedAlong(box, motion.x, 0, margin, blocks)
+                || stoppedAlong(box.move(motion.x, 0, 0), 0, motion.z, margin, blocks);
     }
 
-    // The blocks that the side of a box from min to max passes through as it moves d along x, or along z, with the
-    // box reaching from a0 to a1 on the other of the two
-    private static boolean sidePassable(final BlockTest blocks, final double min, final double max, final double d,
-                                        final int a0, final int a1, final int y0, final int y1, final boolean alongX) {
+    // Whether a move along x or along z, with 0 for the other one, runs into a block. The margin is on the sides of the
+    // box and on how far it gets, but the blocks are looked at from the box itself on: a wall closer than the margin
+    // would be behind the front of a wider box, and never seen
+    private static boolean stoppedAlong(final AABB box, final double dx, final double dz, final double margin, final BlockTest blocks) {
         final double eps = SIDE_EPSILON;
-        final int from;
-        final int to;
-        if (d > 0) {
-            from = fastCeil(max - eps);
-            to = fastFloor(max + d);
-        } else if (d < 0) {
-            from = fastFloor(min + d);
-            to = fastCeil(min + eps) - 1;
-        } else {
-            return true;
+        final int y0 = fastFloor(box.minY + eps);
+        final int y1 = fastFloor(box.maxY - eps);
+        if (dx != 0) {
+            final int from = dx > 0 ? fastCeil(box.maxX - eps) : fastFloor(box.minX - margin + dx);
+            final int to = dx > 0 ? fastFloor(box.maxX + margin + dx) : fastCeil(box.minX + eps) - 1;
+            return !allPassable(blocks, from, to, y0, y1, fastFloor(box.minZ - margin + eps), fastFloor(box.maxZ + margin - eps));
         }
-        return alongX
-                ? allPassable(blocks, from, to, y0, y1, a0, a1)
-                : allPassable(blocks, a0, a1, y0, y1, from, to);
+        if (dz != 0) {
+            final int from = dz > 0 ? fastCeil(box.maxZ - eps) : fastFloor(box.minZ - margin + dz);
+            final int to = dz > 0 ? fastFloor(box.maxZ + margin + dz) : fastCeil(box.minZ + eps) - 1;
+            return !allPassable(blocks, fastFloor(box.minX - margin + eps), fastFloor(box.maxX + margin - eps), y0, y1, from, to);
+        }
+        return false;
     }
 
     private static boolean allPassable(final BlockTest blocks, final int x0, final int x1, final int y0, final int y1,

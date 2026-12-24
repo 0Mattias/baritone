@@ -48,6 +48,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
 
     int ticksSinceLastInventoryMove;
     int[] lastTickRequestedMove; // not everything asks every tick, so remember the request while coming to a halt
+    private boolean waitingForThrowaway; // it was selected, but the hotbar still has something else there
 
     public InventoryBehavior(Baritone baritone) {
         super(baritone);
@@ -118,13 +119,17 @@ public final class InventoryBehavior extends Behavior implements Helper {
             logDebug("Inventory move requested but delaying " + ticksSinceLastInventoryMove + " " + Baritone.settings().ticksBetweenInventoryMoves.value);
             return false;
         }
-        if (Baritone.settings().inventoryMoveOnlyIfStationary.value && !baritone.getInventoryPauserProcess().stationaryForInventoryMove()) {
+        // there is no coming to a halt in the air. asking for it only takes the elytra process off the controls
+        if (Baritone.settings().inventoryMoveOnlyIfStationary.value && !ctx.player().isFallFlying() && !baritone.getInventoryPauserProcess().stationaryForInventoryMove()) {
             logDebug("Inventory move requested but delaying until stationary");
             return false;
         }
         ctx.playerController().windowClick(ctx.player().inventoryMenu.containerId, inInventory < 9 ? inInventory + 36 : inInventory, inHotbar, ClickType.SWAP, ctx.player());
         ticksSinceLastInventoryMove = 0;
         lastTickRequestedMove = null;
+        if (inHotbar == 7) {
+            waitingForThrowaway = false;
+        }
         return true;
     }
 
@@ -178,12 +183,28 @@ public final class InventoryBehavior extends Behavior implements Helper {
         if (maybe != null && throwaway(select, stack -> stack.getItem() instanceof BlockItem && ((BlockItem) stack.getItem()).getBlock().equals(maybe.getBlock()))) {
             return true;
         }
+        // one that can be placed right now goes before one that still has to be moved to the hotbar. a jump can't wait for that
+        for (Item item : Baritone.settings().acceptableThrowawayItems.value) {
+            if (throwaway(select, stack -> item.equals(stack.getItem()), false)) {
+                return true;
+            }
+        }
         for (Item item : Baritone.settings().acceptableThrowawayItems.value) {
             if (throwaway(select, stack -> item.equals(stack.getItem()))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Whether what {@link #throwaway} selected this tick is still on its way to the hotbar, so what's in the hand now is
+     * something else that nobody wants to use. For {@link baritone.utils.InputOverrideHandler} once a tick, forgets it
+     */
+    public boolean pollWaitingForThrowaway() {
+        boolean waiting = waitingForThrowaway;
+        waitingForThrowaway = false;
+        return waiting;
     }
 
     public boolean throwaway(boolean select, Predicate<? super ItemStack> desired) {
@@ -193,6 +214,9 @@ public final class InventoryBehavior extends Behavior implements Helper {
     public boolean throwaway(boolean select, Predicate<? super ItemStack> desired, boolean allowInventory) {
         LocalPlayer p = ctx.player();
         NonNullList<ItemStack> inv = p.getInventory().getNonEquipmentItems();
+        if (select) {
+            waitingForThrowaway = false;
+        }
         for (int i = 0; i < 9; i++) {
             ItemStack item = inv.get(i);
             // this usage of settings() is okay because it's only called once during pathing
@@ -228,7 +252,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
             for (int i = 9; i < 36; i++) {
                 if (desired.test(inv.get(i))) {
                     if (select) {
-                        requestSwapWithHotBar(i, 7);
+                        waitingForThrowaway = !requestSwapWithHotBar(i, 7);
                         p.getInventory().setSelectedSlot(7);
                     }
                     return true;

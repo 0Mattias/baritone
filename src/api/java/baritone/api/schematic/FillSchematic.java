@@ -42,7 +42,7 @@ public class FillSchematic extends AbstractSchematic {
 
     @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
-        if (bom.matches(current)) {
+        if (current != null && bom.matches(current)) {
             return current;
         }
         for (BlockState placeable : approxPlaceable) {
