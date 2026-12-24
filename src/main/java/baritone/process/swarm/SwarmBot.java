@@ -205,6 +205,10 @@ public final class SwarmBot {
         public boolean jump;
         public boolean firework;
         /**
+         * Whoever sneaks doesn't slide over the edge of what is under its feet
+         */
+        public boolean sneak;
+        /**
          * The name of a player to hit
          */
         public String hit;
@@ -244,6 +248,11 @@ public final class SwarmBot {
     private static final double TOUCH_NEAR = 16;
     // with nothing to land on in sight it stays this near to the height it had, or it would sink into the void
     private static final double VOID_BLOCKS = 24;
+    // once it's down it holds on until it slides no faster than this, or for this long at most. the game stops whatever is slower
+    private static final double STANDING = 0.003;
+    private static final int STAND_TICKS = 60;
+    // from a fall this deep it takes off again
+    private static final double FALL_AGAIN = 5;
     // land that's too small to circle down on may still do for a glide from the right place. it's flown over this often, from
     // this far away
     private static final int PATCH_PASSES = 6;
@@ -305,6 +314,7 @@ public final class SwarmBot {
     private boolean circling;
     private Vec3 patch;
     private int patchPasses;
+    private int down;
     private double fallen;
     private int level;
     private boolean jumped;
@@ -579,6 +589,9 @@ public final class SwarmBot {
         } else if (this.order.kind == SwarmOrder.Kind.LAND) {
             if (!this.landUnderRoof(body, time, move)) {
                 this.land(body, time, move);
+                if (move.look != null && !move.firework && body.gliding() && !body.boosted()) {
+                    move.look = SwarmTouchdown.soften(body, move.look);
+                }
             }
         } else {
             this.landingHeading = null;
@@ -818,12 +831,10 @@ public final class SwarmBot {
 
     private void land(final Body body, final long now, final Move move) {
         if (body.onGround() || !body.gliding()) {
-            // falling without a glide is out of our hands from here on
-            this.order = null;
-            this.landingHeading = null;
-            move.done = true;
+            this.stand(body, move);
             return;
         }
+        this.down = 0;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
         if (this.landingHeading == null) {
@@ -853,6 +864,7 @@ public final class SwarmBot {
         while (height < GROUND_SEARCH && !body.touches(pos.subtract(0, height + 1, 0))) {
             height++;
         }
+        move.sneak = height < 1; // the first touch can be right at an edge
         final SwarmLanding.Place place = this.landingPlace;
         if (place == null) {
             final boolean low = height < CROSSING_HEIGHT || height >= GROUND_SEARCH && pos.y < this.landingFrom - VOID_BLOCKS;
@@ -875,6 +887,26 @@ public final class SwarmBot {
             final double climb = to.length() < TOUCH_NEAR && motion.length() > 0.7 ? 0.1 : 0;
             move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(place.way.add(0, climb, 0)), body.boosted(), walls(body));
         }
+    }
+
+    /**
+     * It touches the ground at up to a block a tick, and slides on. Let go of there, and it goes over the edge of a ledge and
+     * falls all the way down
+     */
+    private void stand(final Body body, final Move move) {
+        this.landingPlace = null;
+        this.landingSearch = null;
+        final boolean ground = body.onGround();
+        if (ground && flat(body.motion()) < STANDING || ++this.down > STAND_TICKS) {
+            this.order = null;
+            this.landingHeading = null;
+            this.down = 0;
+            move.done = true;
+            return;
+        }
+        move.sneak = true;
+        // it got over an edge after all. there's time to glide on
+        move.jump = !ground && !this.jumped && body.elytra() > 1 && body.motion().y < -0.1 && !(body.dryGround(body.position()) > body.position().y - FALL_AGAIN);
     }
 
     /**

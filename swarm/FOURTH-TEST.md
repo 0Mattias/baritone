@@ -81,7 +81,7 @@ CONTROL --record nether-1.jsonl -c "wait bots 4 60; goto all X Z; wait done 300;
 blocks that was built before. The room is there so that a bot with its elytra open can't get anywhere.
 
 **8.** One bot with 16 fireworks in the hotbar and none in the off hand, the others full, and the way of 3. It lands with 5 left, that's
-Baritone's own rule, and that rule doesn't count the off hand. (This said 8 until the first landing fix came in. With 8 it would come down again right
+Baritone's own rule. In the joined build that rule counts the off hand too, and no longer what is in the bag beyond the hotbar. (This said 8 until the first landing fix came in. With 8 it would come down again right
 where it took off, and that shows nothing about the way.)
 
 **9.** During a way as in 3, stop the controller with Ctrl-C. Everybody's order runs out two seconds later. Once all four are down, start it again
