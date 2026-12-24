@@ -36,9 +36,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -60,7 +61,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.OptionalLong;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -106,15 +106,13 @@ public class WorldProviderTest {
     }
 
     static DimensionType dimension() {
-        return new DimensionType(OptionalLong.empty(), true, false, false, true, 1, true,
-                false, -64, 384, 384, BlockTags.INFINIBURN_OVERWORLD, BuiltinDimensionTypes.OVERWORLD_EFFECTS, 0,
-                new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0));
+        return VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
     }
 
     // what initWorld does, which wants a server
     private WorldData join() {
         level = TestBaritone.allocate(ClientLevel.class);
-        WorldData data = new WorldData(folder.getRoot().toPath(), dimension());
+        WorldData data = new WorldData(folder.getRoot().toPath(), dimension(), Level.OVERWORLD);
         TestBaritone.set(WorldProvider.class, provider, "currentWorld", data);
         TestBaritone.set(WorldProvider.class, provider, "mcWorld", level);
         return data;
@@ -183,7 +181,7 @@ public class WorldProviderTest {
         CachedRegion saved = null;
         for (int i = 0; i < 100 && (saved == null || !saved.isCached(511, 511)); i++) {
             Thread.sleep(100);
-            saved = new CachedRegion(0, 0, dimension());
+            saved = new CachedRegion(0, 0, dimension(), Level.OVERWORLD);
             saved.load(folder.getRoot().toPath().resolve("cache").toString());
         }
         assertTrue(saved.isCached(511, 511));
@@ -207,13 +205,13 @@ public class WorldProviderTest {
     @Test
     public void aNewWorldWithTheNameOfADeletedOneStartsEmpty() throws IOException {
         Path save = folder.getRoot().toPath().resolve("New World");
-        WorldData first = WorldProvider.open(save, dimension());
+        WorldData first = WorldProvider.open(save, dimension(), Level.OVERWORLD);
         first.getWaypoints().addWaypoint(new Waypoint("house", IWaypoint.Tag.HOME, new BetterBlockPos(100, 64, 8)));
-        assertSame(first, WorldProvider.open(save, dimension()));
+        assertSame(first, WorldProvider.open(save, dimension(), Level.OVERWORLD));
 
         delete(save);
         Files.createDirectories(save);
-        WorldData second = WorldProvider.open(save, dimension());
+        WorldData second = WorldProvider.open(save, dimension(), Level.OVERWORLD);
 
         assertNotSame(first, second);
         assertTrue(second.getWaypoints().getAllWaypoints().isEmpty());

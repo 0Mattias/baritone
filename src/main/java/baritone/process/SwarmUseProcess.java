@@ -26,6 +26,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
+import baritone.pathing.movement.MovementHelper;
 import baritone.process.swarm.SwarmTask;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -381,7 +382,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (near && ctx.world().getBlockState(on).isAir()) {
             return this.end(State.NO_WAY); // nothing there to click on
         }
-        if (this.task.kind == SwarmTask.Kind.SLEEP && !ctx.world().dimensionType().bedWorks()) {
+        if (this.task.kind == SwarmTask.Kind.SLEEP && MovementHelper.bedsExplode(ctx.world())) {
             return this.end(State.NO_WAY); // it would blow up
         }
         if (this.task.kind == SwarmTask.Kind.SLEEP && near && !(ctx.world().getBlockState(on).getBlock() instanceof BedBlock)) {

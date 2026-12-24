@@ -262,10 +262,8 @@ public final class ChunkPacker {
                     return Blocks.NETHERRACK.defaultBlockState();
                 } else if (dimensionId == Level.END) {
                     return Blocks.END_STONE.defaultBlockState();
-                } else { // overworld, or some custom dimension
-                    return Blocks.STONE.defaultBlockState();
                 }
-                // a dimension of a mod or a data pack. null would be taken for air
+                // also in a dimension of a mod or a data pack. null would be taken for air
                 return Blocks.STONE.defaultBlockState();
             default:
                 return null;
