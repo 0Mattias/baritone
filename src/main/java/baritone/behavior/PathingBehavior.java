@@ -70,6 +70,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private IBaritoneProcess failedFor; // and that's the one
     private boolean failedInTick; // and not between two
 
+    // normally every chunk around the player is there. when one isn't, the server is slow, and a search that failed
+    // because of that is tried again for half a minute before the process hears of it
+    private static final int MAX_TICKS_WITHOUT_CHUNKS = 600;
+    private static final int TICKS_BETWEEN_TRIES = 20;
+    private int ticksWithoutChunks; // since the first of those searches, 0 if there was none. until there's a path
+    private int ticksUntilNextTry;
+
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
 
@@ -160,6 +167,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             baritone.getInputOverrideHandler().clearAllKeys();
         }
         synchronized (pathPlanLock) {
+            ticksUntilNextTry--;
+            if (ticksWithoutChunks > 0) {
+                ticksWithoutChunks++;
+            }
             synchronized (pathCalcLock) {
                 if (inProgress != null) {
                     // we are calculating
@@ -281,7 +292,14 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     public void secretInternalSetGoal(Goal goal) {
         this.goal = goal;
-        this.goalFrom = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
+        IBaritoneProcess from = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
+        if (from != this.goalFrom) {
+            synchronized (pathPlanLock) {
+                ticksWithoutChunks = 0;
+                ticksUntilNextTry = 0;
+            }
+        }
+        this.goalFrom = from;
     }
 
     public boolean secretInternalSetGoalAndPath(PathingCommand command) {
@@ -303,6 +321,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
             if (failedGoal != null) {
                 return false; // the process has to hear of that first, or we'd search for the same path again
+            }
+            if (ticksUntilNextTry > 0) {
+                return false;
             }
             synchronized (pathCalcLock) {
                 if (inProgress != null) {
@@ -544,16 +565,26 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                         if (executor.get().getPath().positions().contains(expectedSegmentStart)) {
                             queuePathEvent(PathEvent.CALC_FINISHED_NOW_EXECUTING);
                             current = executor.get();
+                            ticksWithoutChunks = 0;
                             resetEstimatedTicksToGoal(start);
                         } else {
                             logDebug("Warning: discarding orphan path segment with incorrect start");
                         }
                     } else {
                         if (calcResult.getType() != PathCalculationResult.Type.CANCELLATION && calcResult.getType() != PathCalculationResult.Type.EXCEPTION) {
-                            // don't dispatch CALC_FAILED on cancellation
-                            queuePathEvent(PathEvent.CALC_FAILED);
-                            failedGoal = goal;
-                            failedFor = askedBy;
+                            if (pathfinder.failedNextToMissingChunk() && ticksWithoutChunks < MAX_TICKS_WITHOUT_CHUNKS) {
+                                logDebug("There's a chunk missing next to us. Trying again in a second...");
+                                ticksWithoutChunks = Math.max(1, ticksWithoutChunks);
+                                ticksUntilNextTry = TICKS_BETWEEN_TRIES;
+                            } else {
+                                if (pathfinder.failedNextToMissingChunk()) {
+                                    logNotification("No path found =(", true); // the search has left that to us
+                                }
+                                // don't dispatch CALC_FAILED on cancellation
+                                queuePathEvent(PathEvent.CALC_FAILED);
+                                failedGoal = goal;
+                                failedFor = askedBy;
+                            }
                         }
                     }
                 } else {

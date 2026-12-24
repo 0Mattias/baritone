@@ -72,6 +72,8 @@ public abstract class AbstractNodeCostSearch implements IPathFinder, Helper {
 
     protected boolean cancelRequested;
 
+    private volatile boolean failedNextToMissingChunk;
+
     /**
      * This is really complicated and hard to explain. I wrote a comment in the old version of MineBot but it was so
      * long it was easier as a Google Doc (because I could insert charts).
@@ -260,9 +262,32 @@ public abstract class AbstractNodeCostSearch implements IPathFinder, Helper {
         if (logInfo) {
             logDebug("Even with a cost coefficient of " + COEFFICIENTS[COEFFICIENTS.length - 1] + ", I couldn't get more than " + Math.sqrt(bestDist) + " blocks");
             logDebug("No path found =(");
-            logNotification("No path found =(", true);
+            failedNextToMissingChunk = isChunkMissingNextToStart();
+            if (!failedNextToMissingChunk) { // it can still arrive, PathingBehavior waits for that
+                logNotification("No path found =(", true);
+            }
         }
         return Optional.empty();
+    }
+
+    private boolean isChunkMissingNextToStart() {
+        for (int x = -16; x <= 16; x += 16) {
+            for (int z = -16; z <= 16; z += 16) {
+                if (!context.isLoaded(startX + x, startZ + z)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * That there's no path of more than {@link #MIN_DIST_PATH} says little when we only know the next few blocks
+     *
+     * @return Whether there was no path, and one of the chunks around the one it starts in is neither loaded nor cached
+     */
+    public boolean failedNextToMissingChunk() {
+        return failedNextToMissingChunk;
     }
 
     @Override
