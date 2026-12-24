@@ -1,0 +1,2 @@
+# NAME | PART | build [vs old build] | more
+first-look | skills | first | --only craft,eat,light,step_end,step_nether

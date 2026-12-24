@@ -1,0 +1,106 @@
+name: Flight lab
+
+# Flies Baritone's tests in real Minecraft, on GitHub's machines. A push to this branch runs what lab/plan.txt says. lab/README.md explains it.
+on:
+  push:
+    branches: [claude/flight-lab]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.p.outputs.builds }}
+      runs: ${{ steps.p.outputs.runs }}
+      any: ${{ steps.p.outputs.runs != '[]' }}
+    steps:
+    - uses: actions/checkout@v6
+    - id: p
+      run: python3 lab/plan.py | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+    - uses: actions/checkout@v6
+    - id: jar
+      uses: actions/cache@v4
+      with: {path: jars, key: "lab-jar-${{ matrix.build }}"}
+    - uses: actions/setup-java@v5
+      if: steps.jar.outputs.cache-hit != 'true'
+      with: {java-version: '21', distribution: temurin}
+    - if: steps.jar.outputs.cache-hit != 'true'
+      run: lab/build.sh ${{ matrix.build }} jars/${{ matrix.build }}.jar
+    - uses: actions/upload-artifact@v7
+      with: {name: "jar-${{ matrix.build }}", path: jars, retention-days: 7}
+
+  tools:
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - id: mod
+      uses: actions/cache@v4
+      with: {path: tools, key: "lab-mod-${{ hashFiles('lab/mod/**', 'lab/mod.py') }}"}
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin}
+    - if: steps.mod.outputs.cache-hit != 'true'
+      run: lab/build.sh 11d196ba$(python3 -c "print(open('lab/builds.txt').read().split('second')[1].split()[0][8:])") tools/labtool.jar mod
+    - uses: actions/upload-artifact@v7
+      with: {name: labtool, path: tools, retention-days: 7}
+    - id: mc
+      uses: actions/cache@v4
+      with: {path: mc, key: lab-mc-1.21.4-1}
+    - if: steps.mc.outputs.cache-hit != 'true'
+      run: python3 lab/mc.py setup mc
+
+  fly:
+    needs: [plan, build, tools]
+    name: ${{ matrix.run.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.runs) }}
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin}
+    - uses: actions/download-artifact@v7
+      with: {pattern: "jar-*", merge-multiple: true, path: jars}
+    - uses: actions/download-artifact@v7
+      with: {name: labtool, path: tools}
+    - uses: actions/cache@v4
+      with: {path: mc, key: lab-mc-1.21.4-1}
+    - name: Fly
+      env:
+        NEW: ${{ matrix.run.new }}
+        OLD: ${{ matrix.run.old }}
+        PART: ${{ matrix.run.part }}
+        MORE: ${{ matrix.run.more }}
+      run: |
+        (sudo apt-get update -q; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0) > /dev/null 2>&1
+        mkdir -p mc; python3 lab/mc.py setup mc
+        git init -q src; git -C src fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $NEW; git -C src checkout -q FETCH_HEAD
+        lscpu | grep "Model name"; free -g | head -2
+        ulimit -c 0
+        xvfb-run -a -s "-screen 0 1280x720x24" python3 -u lab/run.py $PART --new jars/$NEW.jar ${OLD:+--old jars/$OLD.jar} --src src --mc mc --mod tools/labtool.jar --out out $MORE
+    - name: Pack
+      if: always()
+      run: |
+        cd out 2>/dev/null || exit 0
+        find . -name "*.rec" -size +200k -exec gzip -9 {} +
+        ls -la
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with: {name: "out-${{ matrix.run.name }}", path: out, retention-days: 30}

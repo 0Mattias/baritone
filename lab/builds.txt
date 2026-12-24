@@ -1,0 +1,6 @@
+# name  commit
+first    22830b26e7311824b00caeea95aa1da3eeea9a7b  claude/swarm-storm-joined, the first joined build with the stress fixes
+second   11d196ba6f38b3b157aba79a5f9638586fe9b9c7  claude/joined-2
+circling   5e310498f2ea8e27bed5bb96042eb47b487d4f0b  claude/joined-2-circling
+skills   dbabeac46689fc91c9f967467fc5bf39495f3140  claude/skills-fix
+fork     87d00b39fe109a4473f6107074bc6d1dd42de3d1  1.21.4 of the fork on December 24
