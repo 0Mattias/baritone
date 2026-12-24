@@ -451,6 +451,39 @@ public class BuilderForbiddenBlocksTest {
     }
 
     @Test
+    public void whatIsOutsideTheWorldIsLeftOut() throws Exception {
+        for (int y : new int[]{319, -65}) { // one row is in it, one isn't
+            feet = new BetterBlockPos(0, y, 1);
+            BuilderCalculationContext bcc = start(new World(), row(Blocks.STONE), row(Blocks.STONE));
+            TestBaritone.set(BuilderProcess.class, builder, "origin", new Vec3i(0, y, 0));
+            TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", y);
+            TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+            carry(Blocks.STONE);
+            assertTrue(isLeft(bcc));
+            assertFalse(toDo().isEmpty());
+            for (BetterBlockPos pos : toDo()) {
+                assertEquals(y == 319 ? 319 : -64, pos.y);
+            }
+            // now without the one that is in it
+            lowest = y == 319 ? 1 : 0;
+            highest = y == 319 ? 1 : 0;
+            toDo().clear();
+            assertLeavesAlone(bcc);
+            assertEquals(LENGTH, TestBaritone.get(BuilderProcess.class, builder, "outsideWorld"));
+            lowest = 0;
+            highest = Integer.MAX_VALUE;
+        }
+    }
+
+    @Test
+    public void thereIsNothingToClearOutsideTheWorld() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(row(Blocks.AIR), row(Blocks.AIR)));
+        TestBaritone.set(BuilderProcess.class, builder, "origin", new Vec3i(0, 319, 0));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", 319);
+        assertFalse(isLeft(bcc));
+    }
+
+    @Test
     public void goesOnlyOverTheNewLayer() throws Exception {
         settings.buildInLayers.value = true;
         settings.skipFailedLayers.value = true;

@@ -127,6 +127,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Long2ObjectOpenHashMap<BlockState> hopeless = new Long2ObjectOpenHashMap<>(); // see isHopeless, with what was there when we saw it
     private final Map<BlockState, Integer> missing = new HashMap<>(); // of those, what we don't have
     private final Map<BlockState, Integer> inTheWay = new HashMap<>(); // and what has to stay, as of the last fullRecalc
+    private int outsideWorld; // and what's too high up or too far down for any block
     private boolean leftHoles; // some of what's missing is a hole already, so breaking more would only leave more of them
     private boolean onlyNewLayer; // the ones before it have just been gone over in this same tick, all there is to say is in the two above
     public int stopAtHeight = 0;
@@ -360,12 +361,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return mayBreak(bcc, state) || carried.contains(desired.getBlock()) && makesWay(bcc, x, y, z, state);
     }
 
+    private static boolean isOutsideWorld(BuilderCalculationContext bcc, int y) {
+        return y < bcc.bsi.minY || y > bcc.bsi.maxY;
+    }
+
     /**
      * Whether there is nothing we can do about a wrong position for now: we have no block to put there, or what's there
-     * has to stay. On the list it would only take up the room of one we can do something about. Out of sight it's still
-     * what it was, or we'd walk back and forth between two of them
+     * has to stay, or no block can be there. On the list it would only take up the room of one we can do something about.
+     * Out of sight it's still what it was, or we'd walk back and forth between two of them
      */
     private boolean isHopeless(BuilderCalculationContext bcc, int x, int y, int z, BlockState current, BlockState desired) {
+        if (isOutsideWorld(bcc, y)) {
+            return true;
+        }
         long hash = BetterBlockPos.longHash(x, y, z);
         BlockState there = bcc.bsi.worldContainsLoadedChunk(x, z) ? current : hopeless.get(hash);
         if (there == null || there.getBlock() instanceof LiquidBlock || (there.getBlock() instanceof AirBlock ? carried.contains(desired.getBlock()) : mayBreakFor(bcc, x, y, z, there, desired))) {
@@ -437,7 +445,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if (MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) && !valid(curr, desired, false) && !bcc.wouldFallWrong(x, y, z, desired)) {
+                    if (MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired)) {
                         if (dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) {
                             continue;
                         }
@@ -760,7 +768,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean recalc(BuilderCalculationContext bcc) {
         if (incorrectPositions == null) {
             fullRecalc(bcc);
-            if (incorrectPositions.isEmpty() && missing.isEmpty() && inTheWay.isEmpty()) {
+            if (incorrectPositions.isEmpty() && missing.isEmpty() && inTheWay.isEmpty() && outsideWorld == 0) {
                 return false;
             }
         }
@@ -768,7 +776,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (incorrectPositions.isEmpty()) {
             fullRecalc(bcc);
         }
-        return !incorrectPositions.isEmpty() || !missing.isEmpty() || !inTheWay.isEmpty();
+        return !incorrectPositions.isEmpty() || !missing.isEmpty() || !inTheWay.isEmpty() || outsideWorld > 0;
     }
 
     private void trim() {
@@ -844,6 +852,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         } else {
             missing.clear();
             inTheWay.clear();
+            outsideWorld = 0;
         }
         boolean hadLeftHoles = leftHoles;
         Map<BetterBlockPos, BlockState> onlyAHole = new LinkedHashMap<>(); // what we could break, but have nothing to put there
@@ -857,6 +866,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     int blockY = y + origin.getY();
                     int blockZ = z + origin.getZ();
                     BlockState current = bcc.bsi.get0(blockX, blockY, blockZ);
+                    if (isOutsideWorld(bcc, blockY)) { // that's air, whether the chunk is loaded or not
+                        if (schematic.inSchematic(x, y, z, current) && !valid(current, schematic.desiredState(x, y, z, current, this.approxPlaceable), false)) {
+                            outsideWorld++;
+                        }
+                        continue;
+                    }
                     if (!schematic.inSchematic(x, y, z, seen(bcc.bsi, blockX, blockZ, current))) {
                         continue;
                     }
@@ -986,6 +1001,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 logDirect(inTheWay.entrySet().stream()
                         .map(e -> String.format("%sx %s", e.getValue(), e.getKey()))
                         .collect(Collectors.joining("\n")));
+            }
+            if (logMissing && outsideWorld > 0) {
+                logDirect(String.format("%s blocks are above or below what the world has room for", outsideWorld));
             }
             if (logMissing && !wouldFall.isEmpty()) {
                 logDirect("Would fall, as there is nothing below them yet:");
