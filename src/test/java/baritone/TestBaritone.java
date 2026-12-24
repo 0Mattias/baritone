@@ -19,10 +19,10 @@ package baritone;
 
 import baritone.api.utils.IPlayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.EntityEquipment;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerEquipment;
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
@@ -71,7 +71,7 @@ public final class TestBaritone {
      * What the constructor of an allocated player would have made to keep items in, all of it empty
      */
     public static void giveInventory(Player player) {
-        EntityEquipment equipment = new EntityEquipment();
+        PlayerEquipment equipment = new PlayerEquipment(player); // which has the main hand in the inventory
         set(LivingEntity.class, player, "equipment", equipment);
         set(Player.class, player, "inventory", new Inventory(player, equipment));
     }
