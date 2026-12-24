@@ -56,6 +56,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalLong;
 
 /**
@@ -72,6 +74,7 @@ public final class TestWorld implements IPlayerContext {
     private final Body player;
     private final ClientLevel level;
     private final LevelChunkSection[] sections = new LevelChunkSection[HEIGHT / 16];
+    private final List<Entity> entities = new ArrayList<>();
     private BlockPos lookingAt;
 
     /**
@@ -168,6 +171,10 @@ public final class TestWorld implements IPlayerContext {
         player.levitating = levitating;
     }
 
+    public void add(Entity entity) {
+        entities.add(entity);
+    }
+
     public void standAt(double x, double y, double z) {
         TestBaritone.set(Entity.class, player, "position", new Vec3(x, y, z));
         player.xo = x;
@@ -223,6 +230,11 @@ public final class TestWorld implements IPlayerContext {
     @Override
     public Level world() {
         return level;
+    }
+
+    @Override
+    public Iterable<Entity> entities() {
+        return entities;
     }
 
     @Override
