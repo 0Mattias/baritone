@@ -63,6 +63,8 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
     private AbstractNodeCostSearch oldSearch;
 
     private int ticksWithOldSearch;
+    private AbstractNodeCostSearch lastSearch;
+    private int ticksOfLastSearch;
 
     /**
      * The command to get rid of the path to the last goal, until we know that it was carried out
@@ -114,6 +116,11 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        AbstractNodeCostSearch running = baritone.getPathingBehavior().getInProgress().orElse(null);
+        if (running != null) {
+            this.ticksOfLastSearch = running == this.lastSearch ? this.ticksOfLastSearch + 1 : 0;
+        }
+        this.lastSearch = running; // not kept once it's done, it's big
         switch (this.state) {
             case GOAL_SET:
                 return new PathingCommand(this.goal, PathingCommandType.CANCEL_AND_SET_GOAL);
@@ -162,7 +169,7 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
             if (pathing.getInProgress().orElse(null) != this.oldSearch) {
                 if (pathing.getCurrent() == null) {
                     this.oldSearch = null; // it didn't find a path
-                } else if (this.ticksWithOldSearch >= TICKS_BEFORE_REVALIDATING) {
+                } else if (this.ticksWithOldSearch >= Math.max(TICKS_BEFORE_REVALIDATING, this.ticksOfLastSearch)) {
                     this.oldSearch = null;
                     return true;
                 }
@@ -176,6 +183,7 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
         this.state = State.NONE;
         this.goal = null;
         this.oldSearch = null;
+        this.lastSearch = null;
         this.revalidation = null;
     }
 
