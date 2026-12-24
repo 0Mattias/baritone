@@ -117,7 +117,7 @@ public final class CachedWorld implements ICachedWorld, Helper {
                     // since a region only saves if it's been modified since its last save
                     // saving every 10 minutes means that once it's time to exit
                     // we'll only have a couple regions to save
-                    save();
+                    autosave();
                     Thread.sleep(600000);
                 }
             } catch (InterruptedException e) {
@@ -133,6 +133,17 @@ public final class CachedWorld implements ICachedWorld, Helper {
     final void close() {
         closed = true;
         toPackQueue.add(new ChunkPos(0, 0)); // wakes up the packer
+    }
+
+    /**
+     * One save that goes wrong, whatever the reason, must not be the last one
+     */
+    final void autosave() {
+        try {
+            save();
+        } catch (Throwable th) {
+            th.printStackTrace();
+        }
     }
 
     @Override

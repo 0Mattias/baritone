@@ -19,7 +19,9 @@ package baritone.cache;
 
 import baritone.Baritone;
 import baritone.TestBaritone;
+import baritone.TestSettings;
 import baritone.TestWorld;
+import baritone.api.Settings;
 import baritone.api.cache.IWaypoint;
 import baritone.api.cache.Waypoint;
 import baritone.api.event.events.ChunkEvent;
@@ -187,6 +189,18 @@ public class WorldProviderTest {
         first.cache.save();
         second.cache.tryLoadFromDisk(0, 0);
         assertFalse(second.cache.isCached(0, 0));
+    }
+
+    @Test
+    public void aSaveThatGoesWrongDoesNotEndTheAutosave() {
+        CachedWorld cache = join().cache;
+        Settings.Setting<Boolean> chunkCaching = TestSettings.get().chunkCaching;
+        chunkCaching.value = null; // asking for it throws a NullPointerException, like asking for a player who just left
+        try {
+            cache.autosave();
+        } finally {
+            chunkCaching.value = true;
+        }
     }
 
     private static BlockState[] overview() {
