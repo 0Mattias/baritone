@@ -2,7 +2,7 @@
 //! step, but less kind than the simulator: orders come a tick late, a hit counts from where the runner is by then, fireworks
 //! leave gaps, and a bot that waits is slow.
 use swarm_link::{Act, Down, Order, Saw, State, Up, VERSION, Vec3};
-use swarm_pilot::{Fix, WATCH, geo::*, runner::{Eyes, Style}, steer};
+use swarm_pilot::{Fix, WATCH, geo::*, runner::{Eyes, Style}, soar::{self, Me, Soar}, steer};
 use swarm_planner::intercept::How;
 use swarm_run::{Setup, Show, Start};
 
@@ -29,16 +29,24 @@ impl Body {
 /// `quiet`: who says nothing, and from when to when. `hurt`: the same for who has 3 points of health left.
 /// `empty`: who has only `left` fireworks, and from when to when. With none it lands, and says so to every order.
 /// `cave`: who gets shut in when a flight ends, until somebody brings it back.
+/// `soar`: whether the bots climb and dive to somebody they are to meet.
 /// `lenient`: a line that is refused doesn't fail the test.
-struct World { lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
+struct World { soar: bool, lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
 impl World {
     fn new(set: Setup, seed: u64) -> World { let bots = set.bots; World::with(set, seed, bots) }
     fn with(set: Setup, seed: u64, bots: usize) -> World {
         let names = std::iter::once(set.runner.clone()).chain((0..bots).map(|i| format!("bot{i}")));
         let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
         let (floor, roof) = (set.floor, set.roof);
-        let mut w = World { lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
+        let mut w = World { soar: false, lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
         for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
+        w
+    }
+    /// The same with bots that climb and dive.
+    fn soaring(set: Setup, seed: u64) -> World {
+        let mut w = World::new(set, seed);
+        w.soar = true;
+        for b in &w.all[1..] { w.show.hear(&Up::Hello { v: VERSION, bot: b.name.clone(), name: String::new(), can: ["fly", "meet", "glide", "land", "soar"].map(String::from).into() }.line()).unwrap(); }
         w
     }
     fn below(&mut self, n: u64) -> i64 { self.dice ^= self.dice << 13; self.dice ^= self.dice >> 7; self.dice ^= self.dice << 17; ((self.dice.wrapping_mul(0x2545F4914F6CDD1D) >> 33) % n) as i64 }
@@ -76,20 +84,28 @@ impl World {
             for k in [0, 2] { self.all[0].v[k] /= 2.; }
         }
         let mut l = steer(p, &o.act, eye, t).unwrap_or([1., 0.1, 0.]);
-        if p[1] > self.roof - 8. { l[1] = l[1].min(if p[1] > self.roof - 2. { -0.2 } else { 0.05 }); }
+        let mut coast = matches!(o.act, Act::Glide { .. });
+        if self.soar && i > 0 && matches!(o.act, Act::Meet { .. }) {
+            let me = Me { at: p, vel: self.all[i].v, burning: self.all[i].burning > 0, ground: p[1] - self.floor, room: if self.roof < 200. { self.roof - p[1] } else { 256. } };
+            let r = &self.all[0];
+            let steady = eye.map(|e| Fix { vel: mul(sub(r.was(age), r.was(age + 30)), 1. / 30.), ..e });
+            if let Some(s) = soar::steer(&me, &o.act, eye, steady, t, &Soar::default()) { (l, coast) = (s.look, s.coast); }
+        }
+        let open = self.soar && i > 0 && self.roof >= 200.; // there is only sky over a bot
+        if p[1] > self.roof - 8. && !open { l[1] = l[1].min(if p[1] > self.roof - 2. { -0.2 } else { 0.05 }); }
         if p[1] < self.floor + 8. { l[1] = l[1].max(if p[1] < self.floor + 2. { 0.4 } else { 0.12 }); }
         let l = unit(l);
         let (burn, gap) = (40 + self.below(6) + self.below(7), 1 + self.below(4));
         let b = &mut self.all[i];
         (b.safe, b.wait) = (b.safe - 1, b.wait - 1);
         let waiting = matches!(&o.act, Act::Fly { vel, .. } if len(*vel) < 0.3) && b.v[0].hypot(b.v[2]) > 0.9;
-        if b.burning <= 0 && !waiting && !matches!(o.act, Act::Glide { .. }) { if b.gap > 0 { b.gap -= 1; } else { (b.burning, b.gap) = (burn, gap); } }
+        if b.burning <= 0 && !waiting && !coast { if b.gap > 0 { b.gap -= 1; } else { (b.burning, b.gap) = (burn, gap); } }
         b.v = glide(b.v, l);
         if b.burning > 0 { b.burning -= 1; for k in 0..3 { b.v[k] = b.v[k] * 0.5 + l[k] * 0.85; } }
         b.p = add(b.p, b.v);
     }
 
-    fn all_flights(&mut self) { let end = self.t + 40_000; while !self.show.finished() { self.tick(); assert!(self.t < end, "never done: {:?}", self.show.news); } }
+    fn all_flights(&mut self) { let end = self.t + 90_000; while !self.show.finished() { self.tick(); assert!(self.t < end, "never done: {:?}", self.show.news); } }
 }
 
 fn hello(name: &str) -> String { Up::Hello { v: VERSION, bot: name.into(), name: String::new(), can: vec![] }.line() }
@@ -105,6 +121,26 @@ fn a_net_touches_the_runner_and_a_chase_does_not() {
     let (ring, camp, chase) = (touched(Start::Ring, How::Net), touched(Start::Camp, How::Net), touched(Start::Camp, How::Alone));
     println!("of 80: {ring} in place, {camp} from a camp, {chase} chasing");
     assert!(ring > 60 && camp > 60 && chase < 8, "{ring} {camp} {chase}");
+}
+
+/// Touched out of 80 by bots that start behind it or far ahead, against runners that see far under open sky.
+fn caught(start: Start, style: Style, soar: bool) -> (usize, u32) {
+    let hands: Vec<_> = (0..8).map(|k| std::thread::spawn(move || {
+        let set = Setup { roof: 320., origin: [0., 110., 0.], sight: 320., styles: vec![style; 10], eyes: Eyes::Screen, limit: 2400, seed: 1 + k * 10, ..set(start, vec![How::Net; 10]) };
+        let mut w = if soar { World::soaring(set, 77 + k) } else { World::new(set, 77 + k) };
+        w.all_flights();
+        (w.show.flown.iter().filter(|f| f.0.touched.is_some()).count(), w.show.flown.iter().flat_map(|f| f.0.trouble.values()).map(|t| t.down as u32).sum::<u32>())
+    })).collect();
+    hands.into_iter().map(|h| h.join().unwrap()).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+}
+
+#[test]
+fn bots_that_climb_and_dive_catch_up() {
+    for start in [Start::Behind, Start::Camp] {
+        let (was, is) = (caught(start, Style::Rule, false), caught(start, Style::Rule, true));
+        println!("{start:?}, of 80: {} on fireworks, {} up and down", was.0, is.0);
+        assert!(was.0 < 8 && is.0 > 60 && is.1 == 0);
+    }
 }
 
 #[test]

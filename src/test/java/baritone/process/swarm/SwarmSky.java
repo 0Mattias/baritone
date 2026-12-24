@@ -46,6 +46,15 @@ class SwarmSky implements SwarmBot.Body {
      */
     IntBinaryOperator lava = (x, z) -> Integer.MIN_VALUE;
     boolean burnt;
+    /**
+     * Nothing from this x on is loaded
+     */
+    double edge = Double.POSITIVE_INFINITY;
+    /**
+     * How many ticks a point of the elytra lasts, 0 for good
+     */
+    int wear;
+    private int worn;
     Vec3 pos;
     Vec3 motion = Vec3.ZERO;
     Vec3 look = new Vec3(1, 0, 0);
@@ -58,6 +67,7 @@ class SwarmSky implements SwarmBot.Body {
     boolean landed;
     int crashes;
     float health = 20;
+    double highest;
     /**
      * How far this has fallen, as the game counts it: a glide that sinks slower than half a block a tick starts it over, and
      * anything faster adds up until the feet touch something
@@ -97,6 +107,10 @@ class SwarmSky implements SwarmBot.Body {
             this.motion = new Vec3(this.motion.x * 0.91, (this.motion.y - GRAVITY) * 0.98, this.motion.z * 0.91);
         }
         this.burning = Math.max(0, this.burning - 1);
+        if (this.gliding && this.wear > 0 && ++this.worn % this.wear == 0) {
+            this.elytra--;
+            this.gliding = this.elytra > 1;
+        }
         // as the game does it: up or down first, then along the longer of x and z, then along the other
         final Vec3 before = this.motion;
         final Vec3 lower = this.slide(this.pos, new Vec3(0, before.y, 0));
@@ -234,6 +248,11 @@ class SwarmSky implements SwarmBot.Body {
     @Override
     public List<SwarmBot.Other> others() {
         return this.others;
+    }
+
+    @Override
+    public boolean loaded(final Vec3 at) {
+        return at.x < this.edge;
     }
 
     @Override

@@ -143,7 +143,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.greeted = true;
             this.saidTrouble = false;
             if (this.bot == null) { // else it's in the air with an order, and stays there while the planner comes back
-                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value);
+                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value, Baritone.settings().swarmSoar.value);
             }
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
@@ -362,6 +362,12 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     @Override
     public double dryGround(final Vec3 from) {
         return dryGround(ctx.world(), from);
+    }
+
+    @Override
+    public boolean loaded(final Vec3 at) {
+        final BlockPos pos = BlockPos.containing(at);
+        return ctx.world().getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
     static double dryGround(final Level world, final Vec3 from) {

@@ -10,9 +10,10 @@ elytra intercept.
 | `crates/link` | The messages, version 1, and the feed for the viewer. [LINK.md](LINK.md) describes them |
 | `crates/sim` | Fights against a fleeing flyer. It talks to the planner in the same text lines a real bot will use |
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
+| `crates/train` | `swarm-train`: fights against runners that flee like good players, over made-up land, and the search for a better plan |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
-`cargo test` runs 53 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
+`cargo test` runs 57 tests in half a minute. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
 `link`, `camp`, `spoil`, `slow`, `lost` or `people`. Only serde and serde_json are needed.
 
 ## How the intercept works
@@ -21,6 +22,10 @@ elytra intercept.
    further off than it can see.
 2. **Close.** When there is a bot on every side, all go for it at once. From here each bot steers by its own eyes.
 3. **Stop.** After a touch, when it got out, when too few bots are left, or when nobody sees it. Bots land.
+
+**With `#set swarmSoar true` in every bot's game** they climb on fireworks and dive without them (`swarm_pilot::soar`), which is faster
+than fireworks alone. When the whole crew does that, the planner skips the net and sends everybody at once, and when nobody sees the
+flyer they go on to where it should be for 17 seconds. Off unless it's set, and not flown in the game yet: [SOAR-TEST.md](SOAR-TEST.md).
 
 ## What the real game says
 

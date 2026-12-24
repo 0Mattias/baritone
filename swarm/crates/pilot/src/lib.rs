@@ -6,6 +6,7 @@ pub mod air;
 pub mod flee;
 pub mod geo;
 pub mod runner;
+pub mod soar;
 
 use geo::*;
 use swarm_link::{Act, Vec3};

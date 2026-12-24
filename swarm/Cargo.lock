@@ -109,6 +109,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "swarm-train"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "swarm-link",
+ "swarm-pilot",
+ "swarm-planner",
+]
+
+[[package]]
 name = "swarm-try"
 version = "0.1.0"
 dependencies = [
