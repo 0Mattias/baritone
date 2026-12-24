@@ -20,6 +20,7 @@ package baritone.cache;
 import baritone.Baritone;
 import baritone.api.cache.IWorldProvider;
 import baritone.api.utils.IPlayerContext;
+import baritone.utils.accessor.IBiomeManager;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Tuple;
@@ -129,7 +130,24 @@ public class WorldProvider implements IWorldProvider {
     private Path getWorldDataDirectory(Path parent, Level world) {
         ResourceLocation dimId = world.dimension().location();
         int height = world.dimensionType().logicalHeight();
-        return parent.resolve(dimId.getNamespace()).resolve(dimId.getPath() + "_" + height);
+        Path directory = parent.resolve(dimId.getNamespace()).resolve(dimId.getPath() + "_" + height);
+        ServerData server = ctx.minecraft().getCurrentServer();
+        if (ctx.minecraft().hasSingleplayerServer() || server == null || server.isRealm() || !(world.getBiomeManager() instanceof IBiomeManager)) {
+            return directory;
+        }
+        return ServerWorlds.directory(directory, ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed());
+    }
+
+    /**
+     * The game opens a world to the LAN on another port each time, and the address of a friend's computer can change as
+     * well. What it's called in the list has their name and that of the world in it
+     */
+    static String folderFor(ServerData server) {
+        if (server.isRealm()) {
+            return "realms";
+        }
+        String name = server.isLan() && server.name != null ? server.name.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim() : "";
+        return name.isEmpty() ? server.ip : "LAN " + name;
     }
 
     /**
@@ -157,7 +175,7 @@ public class WorldProvider implements IWorldProvider {
             String folderName;
             final ServerData serverData = ctx.minecraft().getCurrentServer();
             if (serverData != null) {
-                folderName = serverData.isRealm() ? "realms" : serverData.ip;
+                folderName = folderFor(serverData);
             } else {
                 //replaymod causes null currentServer and false singleplayer.
                 System.out.println("World seems to be a replay. Not loading Baritone cache.");
