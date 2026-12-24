@@ -32,9 +32,13 @@ import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -114,7 +118,9 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         final Vec3 eyes = ctx.player().getEyePosition(1);
         final AABB box = target.getBoundingBox();
         final Vec3 nearest = new Vec3(clamp(eyes.x, box.minX, box.maxX), clamp(eyes.y, box.minY, box.maxY), clamp(eyes.z, box.minZ, box.maxZ));
-        final boolean inReach = nearest.distanceTo(eyes) < ctx.player().entityInteractionRange() - MARGIN && (ctx.player().hasLineOfSight(target) || target instanceof ItemFrame);
+        final double reach = ctx.player().entityInteractionRange() - MARGIN;
+        final Vec3 aim = nearest.distanceTo(eyes) >= reach ? null : target instanceof ItemFrame ? nearest.lerp(box.getCenter(), 0.5) : this.see(eyes, box, nearest, reach);
+        final boolean inReach = aim != null;
         final PathingCommand after = new PathingCommand(new GoalNear(target.blockPosition(), target instanceof ItemFrame ? 2 : 1), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
         if (!inReach && this.task.stay) {
             if (isSafeToCancel) {
@@ -129,7 +135,6 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         if (!inReach) {
             return after;
         }
-        final Vec3 aim = nearest.distanceTo(eyes) < 0.1 ? box.getCenter() : nearest.lerp(box.getCenter(), 0.5);
         final Rotation look = RotationUtils.calcRotationFromVec3d(eyes, aim, ctx.playerRotations());
         if (isSafeToCancel) {
             baritone.getLookBehavior().updateTarget(look, true);
@@ -142,6 +147,36 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             this.hits++;
         }
         return isSafeToCancel || this.task.stay ? STAY : after;
+    }
+
+    /**
+     * Any part of it that nothing is in front of, or {@code null}. Its eyes alone don't say: those of an enderman are above the
+     * roof that keeps it away
+     */
+    private Vec3 see(final Vec3 eyes, final AABB box, final Vec3 nearest, final double reach) {
+        final Vec3 center = box.getCenter();
+        if (nearest.distanceTo(eyes) < 0.1) {
+            return center;
+        }
+        final List<Vec3> points = new ArrayList<>();
+        points.add(nearest.lerp(center, 0.5));
+        points.add(nearest.lerp(center, 0.1));
+        for (final double up : new double[]{0.5, 0.25, 0.75, 0.05, 0.95}) {
+            final double y = box.minY + up * box.getYsize();
+            points.add(new Vec3(center.x, y, center.z));
+            for (final double x : new double[]{0.1, 0.9}) {
+                for (final double z : new double[]{0.1, 0.9}) {
+                    points.add(new Vec3(box.minX + x * box.getXsize(), y, box.minZ + z * box.getZsize()));
+                }
+            }
+        }
+        for (final Vec3 point : points) {
+            final Vec3 side = box.clip(eyes, point).orElse(point);
+            if (side.distanceTo(eyes) < reach && ctx.world().clip(new ClipContext(eyes, side, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx.player())).getType() == HitResult.Type.MISS) {
+                return point;
+            }
+        }
+        return null;
     }
 
     private static double clamp(final double v, final double min, final double max) {
