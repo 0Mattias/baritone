@@ -25,6 +25,7 @@ import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
+import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
 import baritone.utils.pathing.BetterWorldBorder;
@@ -120,6 +121,8 @@ public class InputOverrideHandlerTest {
                     return controller;
                 case "objectMouseOver":
                     return ground;
+                case "playerRotations":
+                    return new Rotation(0, 0);
                 case "world":
                     return null;
                 default:
