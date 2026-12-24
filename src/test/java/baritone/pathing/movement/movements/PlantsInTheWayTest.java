@@ -22,6 +22,8 @@ import baritone.api.pathing.movement.ActionCosts;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.pathing.BetterWorldBorder;
+import baritone.utils.pathing.MutableMoveResult;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,13 +40,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Things that can be walked through, but are still in the way of a block.
+ * Things that can be walked through, but are still in the way of a block or of a jump.
  */
 public class PlantsInTheWayTest {
 
     private static final int FLOOR = 60;
 
     private boolean allowBreak;
+    private boolean allowParkour;
     private List<Block> allowBreakAnyway;
     private List<Block> blocksToDisallowBreaking;
 
@@ -52,6 +55,7 @@ public class PlantsInTheWayTest {
     public void setUp() {
         Settings settings = TestSettings.get();
         allowBreak = settings.allowBreak.value;
+        allowParkour = settings.allowParkour.value;
         allowBreakAnyway = settings.allowBreakAnyway.value;
         blocksToDisallowBreaking = settings.blocksToDisallowBreaking.value;
     }
@@ -60,6 +64,7 @@ public class PlantsInTheWayTest {
     public void restore() {
         Settings settings = TestSettings.get();
         settings.allowBreak.value = allowBreak;
+        settings.allowParkour.value = allowParkour;
         settings.allowBreakAnyway.value = allowBreakAnyway;
         settings.blocksToDisallowBreaking.value = blocksToDisallowBreaking;
     }
@@ -116,5 +121,24 @@ public class PlantsInTheWayTest {
         settings.allowBreakAnyway.value = Arrays.asList(Blocks.POPPY);
         assertFalse(pillarsOutOf(Blocks.TORCH));
         assertTrue(pillarsOutOf(Blocks.POPPY));
+    }
+
+    // over a gap of three
+    private static boolean jumpsThrough(Block block, int column) {
+        MutableMoveResult result = new MutableMoveResult();
+        MovementParkour.cost(context(block, column), 0, FLOOR + 1, 0, Direction.EAST, result);
+        return result.cost < ActionCosts.COST_INF;
+    }
+
+    @Test
+    public void everyVineStopsAJump() {
+        TestSettings.get().allowParkour.value = true;
+        for (int column = 1; column <= 4; column++) {
+            assertTrue(jumpsThrough(Blocks.AIR, column));
+            for (Block vine : new Block[]{Blocks.VINE, Blocks.WEEPING_VINES, Blocks.WEEPING_VINES_PLANT, Blocks.TWISTING_VINES,
+                    Blocks.TWISTING_VINES_PLANT, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT}) {
+                assertFalse(vine + " at " + column, jumpsThrough(vine, column));
+            }
+        }
     }
 }
