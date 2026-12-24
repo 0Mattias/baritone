@@ -499,6 +499,83 @@ public class SwarmBotTest {
         }
     }
 
+    /**
+     * The first touch isn't the end of it. Whoever lets go then slides on for a block or two, and here that's over an edge
+     */
+    @Test
+    public void slidesOffNoLedgeAfterItTouchedDown() {
+        for (int way = 0; way < 24; way++) {
+            final double heading = way * Math.PI / 12;
+            for (double speed = 0.2; speed < 1.5; speed += 0.2) {
+                final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 100.1, 0.5));
+                sky.ground = (x, z) -> Math.abs(x) <= 2 && Math.abs(z) <= 2 ? 100 : 70;
+                sky.motion = new Vec3(speed * Math.cos(heading), -0.15, speed * Math.sin(heading));
+                final float health = lands(sky);
+                assertEquals("way " + way + " at " + speed + " ends at " + sky.pos, 20, health, 0);
+            }
+        }
+    }
+
+    @Test
+    public void glidesOnWhenItWentOverAnEdgeAfterAll() {
+        final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, 110, 0));
+        sky.ground = (x, z) -> 70;
+        sky.motion = new Vec3(0.3, -0.1, 0);
+        final SwarmBot bot = new SwarmBot("a", 1);
+        bot.connected();
+        bot.hear(order(1, 1000, fly(0, 110, 0, 0)), 0);
+        bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        sky.gliding = false;
+        for (int t = 0; t < 2000 && bot.busy(); t++) {
+            sky.move(bot.tick(sky, t));
+        }
+        assertFalse(bot.busy());
+        for (int t = 0; t < 60; t++) {
+            sky.move(new SwarmBot.Move());
+        }
+        assertEquals(20, sky.health, 0);
+    }
+
+    /**
+     * Rough hills are full of steps, and whoever runs into the side of one at full speed loses most of that in health
+     */
+    @Test
+    public void slowsDownBeforeAStepInTheSlope() {
+        float least = 20;
+        float lost = 0;
+        for (int i = 0; i < 200; i++) {
+            final double heading = i * 2.4;
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(i * 37, 0, i * 53));
+            sky.ground = (x, z) -> (int) (90 + 16 * Math.sin(x / 17.0) * Math.cos(z / 13.0) + 4 * Math.sin(x / 5.0 + z / 7.0) + 2 * Math.sin(x * 1.3) * Math.sin(z * 1.7));
+            sky.pos = sky.pos.add(0, 116, 0);
+            sky.motion = new Vec3(1.5 * Math.cos(heading), 0, 1.5 * Math.sin(heading));
+            final float health = lands(sky);
+            least = Math.min(least, health);
+            lost += 20 - health;
+        }
+        assertTrue(least + " " + lost, least >= 17 && lost < 30);
+    }
+
+    /**
+     * @return the health that it has left, a while after it let go
+     */
+    private static float lands(final SwarmSky sky) {
+        final SwarmBot bot = new SwarmBot("a", 1);
+        sky.gliding = true;
+        sky.fireworks = 0;
+        bot.connected();
+        bot.hear(order(1, 1000, fly(0, 110, 0, 0)), 0);
+        bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        for (int t = 0; t < 2000 && bot.busy(); t++) {
+            sky.move(bot.tick(sky, t));
+        }
+        assertFalse(bot.busy());
+        for (int t = 0; t < 40; t++) {
+            sky.move(new SwarmBot.Move());
+        }
+        return sky.health;
+    }
+
     @Test
     public void landsRightThereInADryValley() {
         final SwarmSky sky = new SwarmSky(FLOOR, 400, Vec3.ZERO);
@@ -656,7 +733,8 @@ public class SwarmBotTest {
         this.bot.connected();
         assertTrue("keeps flying meanwhile", this.bot.busy());
         assertEquals(1, this.lines("hello").size());
-        this.bot.hear(order(1, 1000, "{\"do\":\"land\"}"), 0);
+        this.bot.hear(order(1, 1000, fly(0, 110, 0, 0)), 0);
+        bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
         assertEquals("landing", this.bot.doing());
     }
 }

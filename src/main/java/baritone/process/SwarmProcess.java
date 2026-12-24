@@ -126,6 +126,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         if (move.jump) {
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         }
+        if (move.sneak) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+        }
         if (move.look != null) {
             final Vec3 from = ctx.player().position();
             baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(from, from.add(move.look), ctx.playerRotations()), false);
