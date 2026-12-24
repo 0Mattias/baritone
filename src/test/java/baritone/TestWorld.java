@@ -27,9 +27,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -45,13 +44,11 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
-import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Proxy;
-import java.util.OptionalLong;
 
 /**
  * One chunk of air at 0, 0, to put blocks in, and a player to stand in it, for asking a movement what it does there.
@@ -104,11 +101,8 @@ public final class TestWorld implements IPlayerContext {
         TestBaritone.set(ChunkAccess.class, chunks.chunk, "levelHeightAccessor", LevelHeightAccessor.create(MIN_Y, HEIGHT));
         TestBaritone.set(LevelChunk.class, chunks.chunk, "level", level);
 
-        DimensionType dimension = new DimensionType(OptionalLong.empty(), true, false, false, true, 1, true,
-                false, MIN_Y, HEIGHT, HEIGHT, BlockTags.INFINIBURN_OVERWORLD, BuiltinDimensionTypes.OVERWORLD_EFFECTS, 0,
-                new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0));
-        TestBaritone.set(Level.class, level, "worldBorder", new WorldBorder());
-        TestBaritone.set(Level.class, level, "dimensionTypeRegistration", Holder.direct(dimension));
+        TestBaritone.set(ClientLevel.class, level, "worldBorder", new WorldBorder());
+        TestBaritone.set(Level.class, level, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         TestBaritone.set(ClientLevel.class, level, "chunkSource", chunks);
 
         TestBaritone.set(Entity.class, player, "eyeHeight", 1.62F);

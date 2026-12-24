@@ -19,8 +19,8 @@ package baritone.cache;
 
 import baritone.TestSettings;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.util.valueproviders.ConstantInt;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,7 +34,6 @@ import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalLong;
 
 import static org.junit.Assert.assertSame;
 
@@ -52,9 +51,7 @@ public class CachedChunkHeightTest {
     @BeforeClass
     public static void setUp() {
         TestSettings.get();
-        overworld = new DimensionType(OptionalLong.empty(), true, false, false, true, 1, true,
-                false, MIN_Y, HEIGHT, HEIGHT, BlockTags.INFINIBURN_OVERWORLD, BuiltinDimensionTypes.OVERWORLD_EFFECTS, 0,
-                new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0));
+        overworld = VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value();
     }
 
     // solid from the bottom of the world up to y 100, with a chest at y 20

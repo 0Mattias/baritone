@@ -83,7 +83,7 @@ public class LayeredBuildTest {
     private static final class TestPlayer extends LocalPlayer {
 
         private TestPlayer() {
-            super(null, null, null, null, null, false, false);
+            super(null, null, null, null, null, net.minecraft.world.entity.player.Input.EMPTY, false);
         }
 
         @Override
@@ -167,7 +167,7 @@ public class LayeredBuildTest {
         chunks.chunk = chunk;
         ClientLevel world = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
-        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
+        TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.giveInventory(player);
