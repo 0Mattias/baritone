@@ -33,6 +33,7 @@ import baritone.pathing.calc.AbstractNodeCostSearch;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
+import baritone.process.CustomGoalProcess;
 import baritone.process.ElytraProcess;
 import baritone.utils.PathRenderer;
 import baritone.utils.PathingCommandContext;
@@ -62,6 +63,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean pausedThisTick;
     private boolean cancelRequested;
     private boolean calcFailedLastTick;
+    // the goal of a search that failed, until the start of the next tick. the process that wants to go there hears of it then
+    private Goal failedGoal;
 
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
@@ -85,7 +88,6 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private void dispatchEvents() {
         ArrayList<PathEvent> curr = new ArrayList<>();
         toDispatch.drainTo(curr);
-        calcFailedLastTick = curr.contains(PathEvent.CALC_FAILED);
         for (PathEvent event : curr) {
             baritone.getGameEventHandler().onPathEvent(event);
         }
@@ -94,6 +96,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     @Override
     public void onTick(TickEvent event) {
         dispatchEvents();
+        updateCalcFailed();
         if (event.getType() == TickEvent.Type.OUT) {
             secretInternalSegmentCancel();
             baritone.getPathingControlManager().cancelEverything();
@@ -105,6 +108,18 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         tickPath();
         ticksElapsedSoFar++;
         dispatchEvents();
+    }
+
+    private void updateCalcFailed() {
+        Goal failed;
+        synchronized (pathPlanLock) {
+            failed = failedGoal;
+            failedGoal = null;
+        }
+        // that there's no way to one goal says nothing about another one that was given since, or about elytra flight,
+        // which has no goal here
+        CustomGoalProcess custom = baritone.getCustomGoalProcess();
+        calcFailedLastTick = failed != null && goal != null && (!custom.isActive() || failed.equals(custom.getGoal()));
     }
 
     @Override
@@ -271,6 +286,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         synchronized (pathPlanLock) {
             if (current != null) {
                 return false;
+            }
+            if (failedGoal != null) {
+                return false; // the process has to hear of that first, or we'd search for the same path again
             }
             synchronized (pathCalcLock) {
                 if (inProgress != null) {
@@ -519,6 +537,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                         if (calcResult.getType() != PathCalculationResult.Type.CANCELLATION && calcResult.getType() != PathCalculationResult.Type.EXCEPTION) {
                             // don't dispatch CALC_FAILED on cancellation
                             queuePathEvent(PathEvent.CALC_FAILED);
+                            failedGoal = goal;
                         }
                     }
                 } else {
