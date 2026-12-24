@@ -27,8 +27,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * The client shows a block that it places right away. A server that doesn't allow it takes it back with its answer, and
  * whoever has walked onto the block by then falls. So over a drop that hurts we only step on it once the server has agreed.
  * <p>
- * That takes a ping, so not for each block: where one was accepted, the ones next to it are too. Only after one was taken
- * back do we wait for each of them for a while.
+ * That takes a ping, so not for each block: where one was accepted, the ones next to it are too. But not in the next chunk,
+ * where somebody else's land can begin: towns and factions own whole chunks. Only after one was taken back do we wait for
+ * each of them for a while.
  * <p>
  * All of this happens on the game's thread
  */
@@ -103,7 +104,11 @@ public final class PlacedBlocks {
      */
     public boolean isUncertain(BetterBlockPos pos) {
         return !answered && pos.equals(placed) && ticksWaited < LONGEST_WAIT
-                && (inDoubt > 0 || (accepted == null || accepted.distSqr(pos) > 9) && hurtsToFallPast(ctx, pos));
+                && (inDoubt > 0 || !isLike(accepted, pos) && hurtsToFallPast(ctx, pos));
+    }
+
+    private static boolean isLike(BetterBlockPos accepted, BetterBlockPos pos) {
+        return accepted != null && accepted.distSqr(pos) <= 9 && accepted.x >> 4 == pos.x >> 4 && accepted.z >> 4 == pos.z >> 4;
     }
 
     /**

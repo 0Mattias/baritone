@@ -16,6 +16,7 @@
  */
 package baritone.utils;
 
+import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.world.level.block.Block;
@@ -81,6 +82,19 @@ public class PlacedBlocksTest {
             assertFalse("block " + x, blocks.mustWaitFor(at(x)));
             blocks.onAnswer(clicks);
         }
+    }
+
+    /**
+     * That's where the land of a town begins, and it would be the end of the bridge and of us
+     */
+    @Test
+    public void theFirstOneInAnotherChunkDoes() {
+        TestBaritone.set(PlacedBlocks.class, blocks, "accepted", at(-1));
+        place(0);
+        assertTrue(blocks.mustWaitFor(at(0)));
+        blocks.onAnswer(clicks);
+        place(1);
+        assertFalse(blocks.mustWaitFor(at(1)));
     }
 
     /**
