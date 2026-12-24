@@ -633,9 +633,11 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                     10,
                     32
             ); // maxSearchRadius is NOT sq
-            // the scan ends at max hits. when most of those may not be mined there can be others further away that may
-            if (max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, blacklist, Collections.emptyList()).size() < max / 2.0) {
-                hits = scanForPlausible(ctx, filter, max, blacklist);
+            // the scan ends at max hits. when most of those may not be mined there can be others further away that may.
+            // the blacklist doesn't count here: once there's no way to any of the nearest, it's time to look elsewhere,
+            // and not to go through all the others down there, one failed search after another
+            if (max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, Collections.emptyList(), Collections.emptyList()).size() < max / 2.0) {
+                hits = scanForPlausible(ctx, filter, max);
             }
             locs.addAll(hits);
         }
@@ -649,14 +651,14 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
      * Chunk by chunk, until there are max that may be mined, or until too many were looked at. That is a chunk or two of
      * plain stone, and more ores than there are in render distance, unless the server makes them up
      */
-    private static List<BlockPos> scanForPlausible(CalculationContext ctx, BlockOptionalMetaLookup filter, int max, List<BlockPos> blacklist) {
+    private static List<BlockPos> scanForPlausible(CalculationContext ctx, BlockOptionalMetaLookup filter, int max) {
         List<BlockPos> found = new ArrayList<>();
         BetterBlockPos feet = ctx.getBaritone().getPlayerContext().playerFeet();
         int left = MAX_LOOKED_AT;
         for (ChunkPos chunk : FasterWorldScanner.getChunkRange(feet.x >> 4, feet.z >> 4, 32)) {
             List<BlockPos> hits = BaritoneAPI.getProvider().getWorldScanner().scanChunk(ctx.getBaritone().getPlayerContext(), filter, chunk, left, 10);
             left -= hits.size();
-            found.addAll(prune(ctx, hits, filter, max, blacklist, Collections.emptyList()));
+            found.addAll(prune(ctx, hits, filter, max, Collections.emptyList(), Collections.emptyList()));
             if (found.size() >= max || left <= 0) {
                 break;
             }

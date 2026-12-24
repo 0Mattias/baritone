@@ -210,6 +210,10 @@ public class MineScanTest {
     }
 
     private List<BlockPos> search() {
+        return search(Collections.emptyList());
+    }
+
+    private List<BlockPos> search(List<BlockPos> blacklist) {
         LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
         TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
         TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
@@ -243,7 +247,7 @@ public class MineScanTest {
             }
         });
         return MineProcess.searchWorld(new CalculationContext(TestBaritone.with(ctx)), new BlockOptionalMetaLookup(Blocks.COAL_ORE),
-                settings.mineMaxOreLocationsCount.value, Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+                settings.mineMaxOreLocationsCount.value, Collections.emptyList(), blacklist, Collections.emptyList());
     }
 
     @Test
@@ -265,5 +269,13 @@ public class MineScanTest {
     @Test
     public void theLimitStillHolds() {
         assertEquals((int) settings.mineMaxOreLocationsCount.value, search().size());
+    }
+
+    // each of them would be a failed search, one after another. exploring is what finds one that can be reached
+    @Test
+    public void whenThereIsNoWayToTheNearestItIsNotTheNextOnesTurn() {
+        List<BlockPos> nearest = search();
+        assertEquals((int) settings.mineMaxOreLocationsCount.value, nearest.size());
+        assertEquals(Collections.emptyList(), search(nearest));
     }
 }
