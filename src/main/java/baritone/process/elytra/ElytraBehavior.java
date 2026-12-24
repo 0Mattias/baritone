@@ -68,6 +68,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import static baritone.utils.BaritoneMath.fastCeil;
 import static baritone.utils.BaritoneMath.fastFloor;
@@ -180,6 +181,8 @@ public final class ElytraBehavior implements Helper {
         private int ticksWithoutProgress;
         private long saidRecomputeFailedAt;
         private int playerNear;
+        // see setLastPath
+        private boolean lastPath;
 
         public PathManager() {
             // lol imagine initializing fields normally
@@ -202,6 +205,10 @@ public final class ElytraBehavior implements Helper {
                 if (this.maxPlayerNear > prevMaxNear && prevMaxNear > 0) {
                     this.ticksWithoutProgress = 0;
                 }
+            }
+
+            if (this.lastPath) {
+                return;
             }
 
             int minY = ctx.world().dimensionType().minY();
@@ -273,7 +280,9 @@ public final class ElytraBehavior implements Helper {
             final List<BetterBlockPos> after = upToIncl.isPresent() ? this.path.subList(upToIncl.getAsInt() + 1, this.path.size()) : Collections.emptyList();
             final boolean complete = this.completePath;
 
-            return this.path0(ctx.playerFeet(), upToIncl.isPresent() ? fixDestination(this.path.get(upToIncl.getAsInt())) : destinationFixed(), segment -> segment.append(after.stream(), complete || (segment.isFinished() && !upToIncl.isPresent())))
+            return this.path0(ctx.playerFeet(), upToIncl.isPresent() ? fixDestination(this.path.get(upToIncl.getAsInt())) : destinationFixed(), segment -> upToIncl.isPresent()
+                    ? segment.rejoin(after.stream(), complete)
+                    : segment)
                     .whenComplete((result, ex) -> {
                         this.recalculating = false;
                         if (ex != null) {
@@ -340,6 +349,7 @@ public final class ElytraBehavior implements Helper {
 
         public void clear() {
             this.path = NetherPath.emptyPath();
+            this.lastPath = false;
             this.completePath = true;
             this.recalculating = false;
             this.failedSegmentStart = null;
@@ -361,10 +371,29 @@ public final class ElytraBehavior implements Helper {
                 }
             }
             this.path = new NetherPath(path);
+            this.lastPath = false;
             this.completePath = segment.isFinished();
             this.playerNear = 0;
             this.ticksNearUnchanged = 0;
             this.maxPlayerNear = 0;
+        }
+
+        /**
+         * Fly this path as it is, wherever it ends. It's for places that the pathfinder can't fly in, so it would only
+         * put its own path in the place of this one
+         */
+        public void setLastPath(final List<BetterBlockPos> path) {
+            this.clear();
+            this.path = new NetherPath(path);
+            this.lastPath = true;
+        }
+
+        /** Let the pathfinder have its way again */
+        public void dropLastPath() {
+            if (this.lastPath) {
+                this.lastPath = false;
+                this.completePath = false; // it wasn't one to the goal
+            }
         }
 
         public NetherPath getPath() {
@@ -376,6 +405,11 @@ public final class ElytraBehavior implements Helper {
             return this.ticksWithoutProgress > 100;
         }
 
+        /** It's waiting for something that isn't its fault */
+        public void forgetStall() {
+            this.ticksWithoutProgress = 0;
+        }
+
         public int getNear() {
             return this.playerNear;
         }
@@ -384,7 +418,11 @@ public final class ElytraBehavior implements Helper {
         private CompletableFuture<Void> path0(BlockPos src, BlockPos dst, UnaryOperator<UnpackedSegment> operator) {
             return ElytraBehavior.this.pathFinder.pathFindAsync(src, dst)
                     .thenApply(operator)
-                    .thenAcceptAsync(this::setPath, ctx.minecraft()::execute);
+                    .thenAcceptAsync(segment -> {
+                        if (!this.lastPath) { // may have been set while this was being looked for
+                            this.setPath(segment);
+                        }
+                    }, ctx.minecraft()::execute);
         }
 
         // required read lock to be held

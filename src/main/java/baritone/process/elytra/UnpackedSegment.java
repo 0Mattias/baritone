@@ -45,6 +45,18 @@ public final class UnpackedSegment {
         return new UnpackedSegment(Stream.concat(this.path, other), otherFinished);
     }
 
+    /**
+     * Go on with the rest of an old path from where this segment was to meet it. A segment that didn't get there can't:
+     * it ends somewhere else, often in a dead end, and the rest would only be reached through a wall. Then the way on has
+     * to be looked for from its end
+     *
+     * @param rest         The rest of the old path
+     * @param restFinished Whether the old path went all the way
+     */
+    public UnpackedSegment rejoin(Stream<BetterBlockPos> rest, boolean restFinished) {
+        return this.finished ? this.append(rest, restFinished) : this;
+    }
+
     public UnpackedSegment prepend(Stream<BetterBlockPos> other) {
         return new UnpackedSegment(Stream.concat(other, this.path), this.finished);
     }

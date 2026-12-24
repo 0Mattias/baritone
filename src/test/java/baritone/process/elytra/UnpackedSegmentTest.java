@@ -60,4 +60,18 @@ public class UnpackedSegmentTest {
         assertEquals(path("ABDC"), seg.collect());
         assertEquals(true, seg.isFinished());
     }
+
+    @Test
+    public void goesOnWithTheOldPathOnlyWhereItMeetsIt() {
+        // got to C, where the rest of the old path starts
+        UnpackedSegment met = new UnpackedSegment(path("ABC").stream(), true).rejoin(path("DEF").stream(), true);
+        assertEquals(path("ABCDEF"), met.collect());
+        assertEquals(true, met.isFinished());
+        met = new UnpackedSegment(path("ABC").stream(), true).rejoin(path("DEF").stream(), false);
+        assertEquals("the old path didn't go all the way either", false, met.isFinished());
+        // ended at X instead, and there's a wall between that and D
+        UnpackedSegment deadEnd = new UnpackedSegment(path("ABX").stream(), false).rejoin(path("DEF").stream(), true);
+        assertEquals(path("ABX"), deadEnd.collect());
+        assertEquals("the way on has to be looked for from X", false, deadEnd.isFinished());
+    }
 }
