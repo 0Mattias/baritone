@@ -66,6 +66,7 @@ public class FollowCommand extends Command {
                     entities.add((Entity) gotten);
                 }
             }
+            if (classes.isEmpty() && entities.isEmpty()) throw new NoEntitiesException();
 
             baritone.getFollowProcess().follow(
                     classes.isEmpty()
@@ -77,7 +78,6 @@ public class FollowCommand extends Command {
             logDirect(String.format("Following all %s", group.name().toLowerCase(Locale.US)));
         } else {
             if (classes.isEmpty()) {
-                if (entities.isEmpty()) throw new NoEntitiesException();
                 logDirect("Following these entities:");
                 entities.stream()
                         .map(Entity::toString)
