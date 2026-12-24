@@ -64,7 +64,7 @@ public final class SpongeSchematic extends StaticSchematic {
 
             BlockState state = serializedState.deserialize();
             if (state == null) {
-                unknownPalette.put(index, serializedState.resourceLocation.toString());
+                unknownPalette.put(index, serializedState.identifier.toString());
             } else {
                 palette.put(index, state);
             }
