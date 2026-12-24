@@ -89,6 +89,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         return Baritone.settings().blocksToDisallowBreaking.value.contains(b)
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
+                || isArmedTripwire(state)
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason
                 || avoidAdjacentBreaking(bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(bsi, x + 1, y, z, false)
@@ -393,6 +394,13 @@ public interface MovementHelper extends ActionCosts, Helper {
         return state.getValue(FenceGateBlock.OPEN);
     }
 
+    /**
+     * Part of a trap: walking into it sets that off, and so does breaking it
+     */
+    static boolean isArmedTripwire(BlockState state) {
+        return state.getBlock() == Blocks.TRIPWIRE && state.getValue(TripWireBlock.ATTACHED);
+    }
+
     static boolean avoidWalkingInto(BlockState state) {
         Block block = state.getBlock();
         return !state.getFluidState().isEmpty()
@@ -403,6 +411,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || block == Blocks.END_PORTAL
                 || block == Blocks.COBWEB
                 || block == Blocks.SCULK_SHRIEKER
+                || isArmedTripwire(state)
                 || block == Blocks.BUBBLE_COLUMN;
     }
 
