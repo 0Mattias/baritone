@@ -15,6 +15,7 @@ jobs:
     outputs:
       runs: ${{ steps.p.outputs.runs }}
       bots: ${{ steps.p.outputs.bots }}
+      test: ${{ steps.p.outputs.test }}
     steps:
     - uses: actions/checkout@v6
     - id: p
@@ -22,7 +23,7 @@ jobs:
         python3 - >> "$GITHUB_OUTPUT" <<'P'
         import json
         p = json.load(open("lab/plan.json"))
-        print("runs=" + json.dumps(p["runs"])); print("bots=" + json.dumps(sorted({r["bot"] for r in p["runs"]})))
+        print("runs=" + json.dumps(p["runs"])); print("bots=" + json.dumps(sorted({r["bot"] for r in p["runs"]}))); print("test=" + p.get("test", ""))
         P
 
   build:
@@ -52,6 +53,17 @@ jobs:
         mkdir -p ../dist; cp dist/baritone-unoptimized-fabric-*.jar ../dist/bot.jar
     - uses: actions/upload-artifact@v7
       with: {name: "bot-${{ matrix.bot }}", path: dist, retention-days: 3}
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.test != ''
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+      with: {ref: "${{ needs.plan.outputs.test }}"}
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin, cache: gradle}
+    - run: chmod +x gradlew && ./gradlew test
 
   play:
     needs: [plan, build]

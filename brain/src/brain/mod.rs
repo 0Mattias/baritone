@@ -103,6 +103,8 @@ pub struct Brain {
     /// Where it hung the last time, and how often in a row
     hung_at: (f64, f64),
     hangs: u32,
+    /// When and where it threw something away
+    tossed: (f64, f64, f64),
     last: Option<Sight>,
 }
 
@@ -134,6 +136,7 @@ impl Brain {
             marked: 0.0,
             hung_at: (0.0, 0.0),
             hangs: 0,
+            tossed: (0.0, 0.0, 0.0),
             last: None,
         }
     }
@@ -169,8 +172,15 @@ impl Brain {
         if self.policy.guard
             && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, &mut self.why)
             && s.can.may(&order)
+            && !(matches!(order, Order::Drop { .. }) && s.how != How::Stuck(Why::Full) && self.order != order && s.t - self.tossed.0 < 20.0 && s.far(self.tossed.1, self.tossed.2) < 8.0)
         {
             self.by_guard = true;
+            if let Order::Drop { .. } = order {
+                // it picks up again what lies right there
+                if self.order != order || self.tossed.0 == 0.0 {
+                    self.tossed = (s.t, s.x, s.z);
+                }
+            }
             if matches!(order, Order::Flee { .. }) && order != self.order {
                 self.legs += 1;
                 self.ran = s.t;
