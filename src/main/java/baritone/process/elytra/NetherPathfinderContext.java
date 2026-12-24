@@ -98,7 +98,9 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         int height = Math.min(world.dimensionType().height(), 384);
         if (!Baritone.settings().elytraAllowAboveRoof.value && dim == NetherPathfinder.Dimension.NETHER) height = Math.min(height, 128);
         this.maxHeight = height;
-        this.context = new NetherPathfinder(seed, cache != null ? cache.toString() : null, dim, height);
+        // the chunks in the files are as high as the dimension is, and nothing in there says how high that was
+        final boolean canRead = cache != null && world.dimensionType().height() == NetherPathfinder.savedHeight(dim);
+        this.context = new NetherPathfinder(seed, canRead ? cache.toString() : null, dim, height);
         this.seed = seed;
     }
 

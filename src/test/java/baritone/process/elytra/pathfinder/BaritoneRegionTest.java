@@ -149,8 +149,14 @@ public class BaritoneRegionTest {
 
     @Test
     public void aSearchLoadsTheRegionItReaches() throws Exception {
+        loadsTheRegionItReaches("the_nether_128");
+        loadsTheRegionItReaches("the_nether_128_00000000075bcd15"); // of the second server behind an address
+        loadsTheRegionItReaches("res_nether_128"); // a nether with a name of its own
+    }
+
+    private static void loadsTheRegionItReaches(String world) throws Exception {
         final Path dir = Files.createTempDirectory("np-region");
-        final Path regions = dir.resolve("the_nether_128").resolve("cache");
+        final Path regions = dir.resolve(world).resolve("cache");
         Files.createDirectories(regions);
         Files.write(regions.resolve("r.0.0.bcr"), region());
         try {
@@ -269,10 +275,9 @@ public class BaritoneRegionTest {
     }
 
     @Test
-    public void directoryNamesDecideTheDimension() {
-        assertEquals(NetherPathfinder.Dimension.NETHER, BaritoneRegion.dimensionOf("/a/b/the_nether_128/cache"));
-        assertEquals(NetherPathfinder.Dimension.OVERWORLD, BaritoneRegion.dimensionOf("/a/b/overworld_384/cache"));
-        assertEquals(NetherPathfinder.Dimension.END, BaritoneRegion.dimensionOf("/a/b/the_end_256/cache"));
-        assertNull(BaritoneRegion.dimensionOf("/a/b/somewhere/cache"));
+    public void theDimensionDecidesHowHighAChunkIs() {
+        assertEquals(256, NetherPathfinder.savedHeight(NetherPathfinder.Dimension.NETHER));
+        assertEquals(384, NetherPathfinder.savedHeight(NetherPathfinder.Dimension.OVERWORLD));
+        assertEquals(256, NetherPathfinder.savedHeight(NetherPathfinder.Dimension.END));
     }
 }
