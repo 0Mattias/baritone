@@ -4,7 +4,7 @@
 use super::json::Json;
 use super::names;
 use crate::order::{Can, Find, Gate, Order};
-use crate::sight::{Dim, How, Mob, Seen, Sight, Spot, Thing, Why};
+use crate::sight::{Dim, How, Kind, Mob, Seen, Sight, Spot, Thing, Why};
 use crate::things::{At, Bag, Item, Tool, recipe};
 use std::collections::{HashMap, HashSet};
 
@@ -26,6 +26,7 @@ struct Alive {
     at: Place,
     hp: f64,
     angry: bool,
+    sees: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -84,6 +85,8 @@ pub struct Talker {
     chunks_at: i64,
     chunks_from: (Dim, i32, i32),
     alive: Vec<Alive>,
+    /// When each of them was last seen to be after the bot
+    after_us: HashMap<u32, i64>,
     lies: Vec<Lies>,
     frames: Vec<(u32, Place)>,
     exact: HashMap<String, Vec<Place>>,
@@ -168,6 +171,7 @@ impl Talker {
             chunks_at: -1000,
             chunks_from: (Dim::End, 0, 0),
             alive: vec![],
+            after_us: HashMap::new(),
             lies: vec![],
             frames: vec![],
             exact: HashMap::new(),
@@ -312,6 +316,24 @@ impl Talker {
         &self.said
     }
 
+    pub fn doing_kind(&self) -> &str {
+        self.act.as_ref().and_then(|a| a.get("do").text()).unwrap_or("nothing")
+    }
+
+    /// What might have hurt it
+    pub fn around_it(&self) -> String {
+        let far = |a: &Alive| (a.at[0] - self.at[0]).hypot(a.at[2] - self.at[2]).hypot(a.at[1] - self.at[1]);
+        let mut all: Vec<_> = self.alive.iter().filter(|a| names::kind(&a.what, None).is_some() && far(a) < 24.0).map(|a| (far(a), a)).collect();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut words: Vec<String> = all.iter().take(4).map(|(d, a)| format!("{}{}{d:.0}", a.what, if a.angry { '!' } else { ':' })).collect();
+        for (yes, w) in [(self.me.get("burns").is(), "burns"), (self.me.get("lava").is(), "lava"), (self.me.get("wet").is(), "wet"), (self.me.get("air").num().is_some_and(|a| a <= 0.0), "no air"), (self.me.get("food").num() == Some(0.0), "starving")] {
+            if yes {
+                words.push(w.into());
+            }
+        }
+        words.join(" ")
+    }
+
     pub fn doing(&self) -> String {
         self.act.as_ref().map(|a| a.to_string()).unwrap_or_default()
     }
@@ -362,9 +384,11 @@ impl Talker {
                             at: a.get("p").spot()?,
                             hp: a.get("hp").num()?,
                             angry: a.get("angry").is(),
+                            sees: a.get("sees").is(),
                         })
                     })
                     .collect();
+                self.notice();
                 self.lies = what.get("lies").list().iter().filter_map(|a| Some(Lies { what: a.get("what").text()?.into(), at: a.get("p").spot()? })).collect();
                 self.frames = what.get("frames").list().iter().filter(|f| f.get("what").text() == Some("elytra")).filter_map(|f| Some((f.get("id").num()? as u32, f.get("p").spot()?))).collect();
                 self.count_animals();
@@ -384,6 +408,32 @@ impl Talker {
             }
             _ => {}
         }
+    }
+
+    /// Which ones are after the bot. The game's own word for it isn't enough: a zombie only counts as aggressive in the moment before it hits,
+    /// and a creeper not while it goes off. So whoever is near and sees the bot is taken for one that comes
+    fn notice(&mut self) {
+        let golden = self.me.get("worn").entries().iter().any(|w| w.1.get("what").text().is_some_and(|n| n.starts_with("golden_")));
+        let dark = self.dim != Dim::Overworld || self.deep() > 4.0 || (12_500.0..23_500.0).contains(&self.me.get("day").f());
+        for a in &self.alive {
+            let far = (a.at[0] - self.at[0]).hypot(a.at[2] - self.at[2]).hypot(a.at[1] - self.at[1]);
+            let Some(kind) = names::kind(&a.what, a.holds.as_deref()) else { continue };
+            let near = match kind {
+                Kind::Zombie | Kind::WitherSkeleton | Kind::Hoglin | Kind::MagmaCube => 14.0,
+                Kind::Creeper | Kind::Silverfish => 10.0,
+                Kind::Spider if dark => 12.0,
+                Kind::Skeleton | Kind::Shulker => 15.0,
+                Kind::Blaze => 24.0,
+                Kind::Ghast => 32.0,
+                Kind::Piglin | Kind::Crossbow if !golden => 12.0,
+                _ => 0.0,
+            };
+            if a.angry || a.sees && far < near {
+                self.after_us.insert(a.id, self.now);
+            }
+        }
+        let now = self.now;
+        self.after_us.retain(|_, t| now - *t < 200);
     }
 
     fn count_animals(&mut self) {
@@ -533,7 +583,10 @@ impl Talker {
             mobs: self
                 .alive
                 .iter()
-                .filter_map(|a| Some(Mob { id: a.id, kind: names::kind(&a.what, a.holds.as_deref())?, x: a.at[0], z: a.at[2], hp: a.hp, angry: a.angry }))
+                .filter_map(|a| Some((a, names::kind(&a.what, a.holds.as_deref())?)))
+                // one far below or above, in a cave or on a hill, takes a long way round
+                .filter(|(a, kind)| (a.at[1] - at[1]).abs() < 12.0 || matches!(kind, Kind::Ghast | Kind::Blaze))
+                .map(|(a, kind)| Mob { id: a.id, kind, x: a.at[0], z: a.at[2], hp: a.hp, angry: self.after_us.get(&a.id).is_some_and(|t| self.now - t < 60) })
                 .collect(),
             things: self.own.iter().filter(|o| o.0 == dim && near(&o.2, 128.0)).map(|o| Thing { item: o.1, x: o.2[0] + 0.5, z: o.2[2] + 0.5, deep: (top - o.2[1]).max(0.0) }).collect(),
             portal: burning.iter().find(|p| near(p, 128.0)).map(|p| (p[0], p[2])),

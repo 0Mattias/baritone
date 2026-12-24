@@ -43,6 +43,8 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut
             Order::Hide if !s.shut_in && nearest > 2.2 && nearest < 40.0 => return Some(Order::Hide),
             Order::Flee { .. } if nearest > 13.0 && nearest < 40.0 && can_hide => return say(Order::Hide, "far enough ahead, close the hole"),
             Order::Flee { x, z } if s.far(*x, *z) > 6.0 && nearest < 20.0 => return Some(now.clone()),
+            // half a fight is the worst of all: it takes the blows and deals none
+            Order::Fight { id } if s.hp > 4.0 && close.len() < 3 && close.iter().any(|m| m.id == *id && s.far(m.x, m.z) < 5.0) => return Some(now.clone()),
             // under its roof it hits by itself
             Order::Ambush if close.iter().all(|m| m.kind == Kind::Enderman) && s.hp > 9.0 && !close.is_empty() => return Some(Order::Ambush),
             _ => {}
@@ -151,7 +153,8 @@ fn weigh(s: &Sight, close: &[Mob]) -> Ways {
         clock = begins + kills;
         // in a tunnel the next one has to wait behind the first
         let here = if tunnel { kills } else { clock - comes };
-        fight += if kind == Kind::Creeper { 11.0 * skin * shield } else { bite * shield * here };
+        // behind a shield it can go off as much as it likes, and without one the bot hits it and runs back each time
+        fight += if kind == Kind::Creeper { if s.shield.is_some() { 1.5 } else { 7.0 * skin } } else { bite * shield * here };
     }
     let takes = if tunnel { 2.0 } else { 4.0 };
     // every hit makes it begin again

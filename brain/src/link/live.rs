@@ -30,6 +30,7 @@ struct Notes {
     dir: Option<std::path::PathBuf>,
     story: Option<File>,
     trace: Option<File>,
+    hurts: Option<File>,
     back: VecDeque<String>,
     looks: u32,
     looked: BTreeMap<String, u32>,
@@ -42,13 +43,20 @@ impl Notes {
             std::fs::create_dir_all(d)?;
         }
         let open = |name: &str| dir.as_ref().map(|d| OpenOptions::new().create(true).append(true).open(d.join(name))).transpose();
-        Ok(Notes { story: open("story.log")?, trace: open("trace.tsv")?, dir, back: VecDeque::new(), looks: 0, looked: BTreeMap::new() })
+        Ok(Notes { story: open("story.log")?, trace: open("trace.tsv")?, hurts: open("hurt.tsv")?, dir, back: VecDeque::new(), looks: 0, looked: BTreeMap::new() })
     }
 
     fn say(&mut self, text: &str) {
         let line = format!("{} {text}", wall());
         println!("{line}");
         if let Some(f) = &mut self.story {
+            let _ = writeln!(f, "{line}");
+        }
+    }
+
+    /// The time, how much, what was left, where, the order, what it was doing, how fast it fell, and what was around it
+    fn hurt(&mut self, line: &str) {
+        if let Some(f) = &mut self.hurts {
             let _ = writeln!(f, "{line}");
         }
     }
@@ -121,6 +129,7 @@ pub fn run(live: &Live) -> std::io::Result<bool> {
     let mut last = Order::Wait;
     let mut did = String::new();
     let mut got: BTreeSet<Mark> = BTreeSet::new();
+    let (mut hp_before, mut v_before, mut last_dim) = (0.0, 0.0f64, Dim::Overworld);
     // how long it has been in the same place with the same things
     let mut still = (0i64, String::new());
     notes.say(&format!("waiting for a bot on 127.0.0.1:{}", live.port));
@@ -159,6 +168,7 @@ pub fn run(live: &Live) -> std::io::Result<bool> {
                                     return Ok(true);
                                 }
                                 let how = sight.how;
+                                last_dim = sight.dim;
                                 let order = brain.think(&sight);
                                 if order != last {
                                     if let How::Stuck(w) = how {
@@ -183,13 +193,20 @@ pub fn run(live: &Live) -> std::io::Result<bool> {
                                         notes.look_back(&clock(ticks), &format!("still {}", last.kind()));
                                     }
                                     if let Some(f) = &mut notes.trace {
-                                        let mobs = sight.mobs.iter().map(|m| format!("{:?}{}{:.0}", m.kind, if m.angry { '!' } else { ':' }, sight.far(m.x, m.z))).collect::<Vec<_>>().join(" ");
+                                        let mobs = sight.mobs.iter().map(|m| format!("{:?}#{}{}{:.0}", m.kind, m.id, if m.angry { '!' } else { ':' }, sight.far(m.x, m.z))).collect::<Vec<_>>().join(" ");
                                         let _ = writeln!(f, "{}\t{}\t{:?}\t{:.1}\t{:.1}\t{:.1}\t{:.0}\t{:.1}\t{:.0}\t{:.0}\t{:.0}\t{}\t{}\t{mobs}", ticks / 20, wall(), sight.dim, sight.x, m.get("p").spot().map_or(0.0, |p| p[1]), sight.z, sight.deep, sight.hp, sight.food, sight.armour(), sight.day, sight.shut_in as u8, last.kind());
                                     }
                                 }
                             }
                         }
                         let now_dead = m.get("hp").f() <= 0.0;
+                        let hp = m.get("hp").f();
+                        if hp < hp_before - 0.4 {
+                            // who it was the game doesn't say, so this says who was there
+                            let v = m.get("v").spot().map_or(0.0, |v| v[1]);
+                            notes.hurt(&format!("{}\t{:.1}\t{:.1}\t{:?}\t{}\t{}\t{:.0}\t{}", clock(ticks), hp_before - hp, hp.max(0.0), last_dim, last.kind(), talker.doing_kind(), v_before.min(v) * 20.0, talker.around_it()));
+                        }
+                        (hp_before, v_before) = (hp, m.get("v").spot().map_or(0.0, |v| v[1]));
                         if now_dead && !dead {
                             deaths += 1;
                             notes.say(&format!("{} DIED, number {deaths}, while: {} ({})", clock(ticks), last.words(), brain.why));

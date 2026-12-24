@@ -26,7 +26,7 @@ public final class Joint implements SwarmBot.Body, SwarmWork.Ground {
     }
 
     private void run(String name) throws IOException {
-        SwarmBot bot = new SwarmBot(name, 0, this);
+        SwarmBot bot = new SwarmBot(name, 0, false, this);
         List<String> heard = new ArrayList<>();
         for (String line = in.readLine(); line != null; line = in.readLine()) {
             String rest = line.substring(1);
@@ -143,4 +143,8 @@ public final class Joint implements SwarmBot.Body, SwarmWork.Ground {
     public void landByRoute() { }
     public List<Vec3> routeAhead() { return List.of(); }
     public boolean touches(Vec3 feet, Vec3 way) { return false; }
+    public boolean inDeepWater() { return false; }
+    public boolean onMagma() { return false; }
+    public boolean loaded(Vec3 at) { return false; }
+    public boolean hurts(Vec3 feet) { return false; }
 }
