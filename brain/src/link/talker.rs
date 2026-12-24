@@ -607,7 +607,7 @@ impl Talker {
                 .filter(|(a, kind)| (a.at[1] - at[1]).abs() < 12.0 || matches!(kind, Kind::Ghast | Kind::Blaze))
                 .map(|(a, kind)| Mob { id: a.id, kind, x: a.at[0], z: a.at[2], hp: a.hp, angry: self.after_us.get(&a.id).is_some_and(|t| self.now - t < 60) })
                 .collect(),
-            things: self.own.iter().filter(|o| o.0 == dim && near(&o.2, 128.0)).map(|o| Thing { item: o.1, x: o.2[0] + 0.5, z: o.2[2] + 0.5, deep: (top - o.2[1]).max(0.0) }).collect(),
+            things: self.own.iter().filter(|o| o.0 == dim && near(&o.2, 128.0)).map(|o| Thing { item: o.1, by: 0, x: o.2[0] + 0.5, z: o.2[2] + 0.5, deep: (top - o.2[1]).max(0.0) }).collect(),
             portal: burning.iter().find(|p| near(p, 128.0)).map(|p| (p[0], p[2])),
             cold_portal: self.cold().is_some(),
             eye: self.eye,

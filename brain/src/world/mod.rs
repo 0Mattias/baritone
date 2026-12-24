@@ -159,8 +159,35 @@ pub struct Death {
     pub armour: f64,
 }
 
+/// What bots in one world have in common. Each of them is a [`World`] of its own, and before its step it gets this lent, see [`World::lend`]
+pub struct Common {
+    pub map: Map,
+    pub things: Vec<(Dim, Thing)>,
+    pub stashes: Vec<Stash>,
+    pub piles: Vec<Pile>,
+    pub portals: Vec<Portal>,
+    pub poured: u32,
+    pub poured_at: (f64, f64),
+    pub end_open: bool,
+    pub dragon: Dragon,
+    pub gateway: Option<(f64, f64)>,
+    pub bridge: HashSet<(i32, i32)>,
+}
+
 pub struct World {
     pub rules: Rules,
+    /// Which one of a crew
+    pub id: u8,
+    /// Others within sight of the same mobs. The game keeps as many mobs around two players side by side as around one
+    pub company: u32,
+    /// Somebody else in the Overworld isn't in bed, so the night goes on
+    pub others_up: bool,
+    /// In bed, and long enough for the night to pass
+    pub asleep: bool,
+    /// The night has just passed
+    pub morning: bool,
+    /// Where something was built over nothing. It stays
+    pub bridge: HashSet<(i32, i32)>,
     pub map: Map,
     pub dice: Dice,
     pub t: f64,
@@ -250,6 +277,12 @@ impl World {
         map.cell(Dim::Overworld, chunk(start.0), chunk(start.1));
         World {
             rules,
+            id: 0,
+            company: 0,
+            others_up: false,
+            asleep: false,
+            morning: false,
+            bridge: HashSet::new(),
             map,
             dice: Dice::new(seed ^ 0xb07),
             t: 0.0,
@@ -310,9 +343,46 @@ impl World {
         }
     }
 
+    /// Everything that the bots of one world share
+    pub fn common(&self) -> Common {
+        Common {
+            map: Map::new(self.map.seed, self.map.how),
+            things: vec![],
+            stashes: vec![],
+            piles: vec![],
+            portals: vec![],
+            poured: 0,
+            poured_at: (0.0, 0.0),
+            end_open: false,
+            dragon: self.dragon,
+            gateway: None,
+            bridge: HashSet::new(),
+        }
+    }
+
+    /// Hands it over for one step, and the same call takes it back
+    pub fn lend(&mut self, c: &mut Common) {
+        use std::mem::swap;
+        swap(&mut self.map, &mut c.map);
+        swap(&mut self.things, &mut c.things);
+        swap(&mut self.stashes, &mut c.stashes);
+        swap(&mut self.piles, &mut c.piles);
+        swap(&mut self.portals, &mut c.portals);
+        swap(&mut self.poured, &mut c.poured);
+        swap(&mut self.poured_at, &mut c.poured_at);
+        swap(&mut self.end_open, &mut c.end_open);
+        swap(&mut self.dragon, &mut c.dragon);
+        swap(&mut self.gateway, &mut c.gateway);
+        swap(&mut self.bridge, &mut c.bridge);
+    }
+
     pub fn here(&mut self) -> &mut Cell {
         let (dim, cx, cz) = (self.dim, chunk(self.x), chunk(self.z));
         self.map.cell(dim, cx, cz)
+    }
+
+    pub(super) fn may_use(&self, t: &Thing) -> bool {
+        t.by == self.id || matches!(t.item, Item::Table | Item::Chest)
     }
 
     pub fn dark(&self) -> bool {
@@ -336,6 +406,8 @@ impl World {
             self.day -= 1200.0;
         }
         self.moving = false;
+        self.morning = false;
+        self.asleep &= *order == Order::Sleep && !self.dead;
         self.doing = order.kind();
         self.roofed &= matches!(order, Order::Ambush | Order::Eat(_) | Order::Wait | Order::Wear(_) | Order::Drop { .. });
         if self.how != How::Going || self.work.as_ref().is_none_or(|w| w.0 != *order) {
@@ -527,7 +599,7 @@ impl World {
             in_stronghold: self.in_stronghold,
         };
         let (rate, who) = mobs::comes(&place);
-        if self.beasts.len() < 8 && self.dice.within(rate * self.rules.crowd / 1.6, DT) {
+        if self.beasts.len() < 8 && self.dice.within(rate * self.rules.crowd / 1.6 / (1 + self.company) as f64, DT) {
             let kind = mobs::pick(who, &mut self.dice);
             let most = mobs::group(kind);
             let far = match kind {
@@ -792,7 +864,7 @@ impl World {
             how: self.how,
             fresh: std::mem::take(&mut self.fresh),
             mobs: self.beasts.iter().map(|b| Mob { id: b.id, kind: b.kind, x: b.x, z: b.z, hp: b.hp, angry: b.angry }).collect(),
-            things: self.things.iter().filter(|t| t.0 == dim && near(t.1.x, t.1.z, 128.0)).map(|t| t.1).collect(),
+            things: self.things.iter().filter(|t| t.0 == dim && near(t.1.x, t.1.z, 128.0) && self.may_use(&t.1)).map(|t| t.1).collect(),
             portal: portal(true).map(|p| (p.x, p.z)),
             cold_portal: portal(false).is_some(),
             eye: self.eye,

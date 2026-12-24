@@ -11,6 +11,11 @@ const BREAK_PAUSE: f64 = 0.3;
 /// Blocks per second over nothing, one placed under its feet for each. A guess
 const BRIDGING: f64 = 1.2;
 
+/// A piece of a bridge, two blocks long
+fn plank(x: f64, z: f64) -> (i32, i32) {
+    ((x / 2.0).floor() as i32, (z / 2.0).floor() as i32)
+}
+
 impl World {
     pub(super) fn act(&mut self, order: &Order, w: &mut Work) -> How {
         use Order::*;
@@ -157,7 +162,7 @@ impl World {
                 self.bag.take(*item, 1);
                 let (dim, x, z) = (self.dim, self.x, self.z);
                 let deep = self.deep;
-                self.things.push((dim, Thing { item: *item, x, z, deep }));
+                self.things.push((dim, Thing { item: *item, by: self.id, x, z, deep }));
                 if *item == Item::Chest {
                     self.stashes.push(Stash { dim, x, z, bag: crate::things::Bag::of_size(27) });
                 }
@@ -179,7 +184,7 @@ impl World {
                     return How::Stuck(Why::Full);
                 }
                 let dim = self.dim;
-                let i = self.things.iter().position(|t| t.0 == dim && t.1.item == *item && t.1.x == x && t.1.z == z).unwrap();
+                let i = self.things.iter().position(|t| t.0 == dim && t.1.item == *item && self.may_use(&t.1) && t.1.x == x && t.1.z == z).unwrap();
                 self.things.swap_remove(i);
                 self.bag.add(*item, 1);
                 if *item == Item::Bed && self.spawn == Some((x, z)) {
@@ -233,8 +238,8 @@ impl World {
                 How::Going
             }
             Sleep | SetSpawn => {
-                let Some((x, z, _)) = self.thing(Item::Bed, 48.0) else { return How::Stuck(Why::NoneSeen) };
-                match self.travel(x, z, 0.0, 2.5) {
+                let Some((x, z, deep)) = self.thing(Item::Bed, 48.0) else { return How::Stuck(Why::NoneSeen) };
+                match self.travel(x, z, deep, 2.5) {
                     How::Done => {}
                     other => return other,
                 }
@@ -249,6 +254,10 @@ impl World {
                     self.spawn = Some((x, z));
                     return How::Done;
                 }
+                if self.asleep && self.day < 627.0 {
+                    self.asleep = false;
+                    return How::Done;
+                }
                 if !(627.0..1173.0).contains(&self.day) || self.beasts.iter().any(|b| b.angry && self.far(b.x, b.z) < 10.0) {
                     return How::Stuck(Why::Refused);
                 }
@@ -256,7 +265,12 @@ impl World {
                 if !after(w, 5.0) {
                     return How::Going;
                 }
+                if self.others_up {
+                    self.asleep = true;
+                    return How::Going;
+                }
                 self.day = 0.0;
+                self.morning = true;
                 self.beasts.retain(|b| !matches!(b.kind, Kind::Zombie | Kind::Skeleton));
                 How::Done
             }
@@ -503,7 +517,7 @@ impl World {
         let far = |t: &(f64, f64, f64)| self.far(t.0, t.1) + 1.5 * (t.2 - self.deep).abs();
         self.things
             .iter()
-            .filter(|t| t.0 == self.dim && t.1.item == item)
+            .filter(|t| t.0 == self.dim && t.1.item == item && self.may_use(&t.1))
             .map(|t| (t.1.x, t.1.z, t.1.deep))
             .min_by(|a, b| far(a).total_cmp(&far(b)))
             .filter(|t| self.far(t.0, t.1) < within)
@@ -581,6 +595,8 @@ impl World {
         let mut speed = if under {
             let dig = 1.0 / (2.0 * self.dig_time(1.5, true) + 0.25);
             if cave { (dig + 3.0) / 2.0 } else { dig }
+        } else if self.dim == Dim::End && land == Land::Void && self.bridge.contains(&plank(self.x, self.z)) {
+            4.3
         } else if self.dim == Dim::End && land == Land::Void {
             if self.bag.blocks() == 0 {
                 // its own bridge is still there, and it can walk back over that
@@ -606,12 +622,19 @@ impl World {
         };
         speed *= self.rules.quick;
         let step = (speed * DT).min(far);
+        let before = plank(self.x, self.z);
+        let stands = land == Land::Void && self.bridge.contains(&before);
         self.x += (x - self.x) / far * step;
         self.z += (z - self.z) / far * step;
+        if land == Land::Void && plank(self.x, self.z) != before {
+            self.bridge.insert(before);
+        }
         self.walked += step;
         if under {
             self.dig_through(if cave { step } else { 2.0 * step });
             self.tired += 0.02 * step;
+        } else if stands {
+            self.tired += 0.1 * step;
         } else if land == Land::Void || land == Land::LavaSea {
             // over nothing, or over lava
             let n = step * if land == Land::Void { 1.0 } else { 0.3 };
@@ -945,7 +968,7 @@ impl World {
             return if w.n > 0 { How::Done } else { How::Stuck(Why::Lacks) };
         }
         let dim = self.dim;
-        let ovens = self.things.iter().filter(|t| t.0 == dim && t.1.item == Item::Furnace && self.far(t.1.x, t.1.z) < 8.0 && (t.1.deep - self.deep).abs() < 8.0).count() as u32;
+        let ovens = self.things.iter().filter(|t| t.0 == dim && t.1.item == Item::Furnace && t.1.by == self.id && self.far(t.1.x, t.1.z) < 8.0 && (t.1.deep - self.deep).abs() < 8.0).count() as u32;
         w.timer += DT;
         if w.timer < 10.0 {
             return How::Going;

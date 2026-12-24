@@ -823,7 +823,7 @@ impl World {
             }
             self.bag.take(i, 1);
             let (dim, x, z, deep) = (self.dim, x + 0.5, z + 0.5, TOP - y);
-            self.things.push((dim, Thing { item: i, x, z, deep }));
+            self.things.push((dim, Thing { item: i, by: self.id, x, z, deep }));
             if i == Item::Chest {
                 self.stashes.push(Stash { dim, x, z, bag: Bag::of_size(27) });
             }
@@ -873,7 +873,7 @@ impl World {
                 }
                 self.bag.take(i, 1);
                 let (dim, x, z, deep) = (self.dim, on[0] + 0.5, on[2] + 0.5, TOP - on[1] - 1.0);
-                self.things.push((dim, Thing { item: i, x, z, deep }));
+                self.things.push((dim, Thing { item: i, by: self.id, x, z, deep }));
                 if i == Item::Chest {
                     self.stashes.push(Stash { dim, x, z, bag: Bag::of_size(27) });
                 }

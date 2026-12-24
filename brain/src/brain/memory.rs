@@ -46,6 +46,11 @@ pub struct Memory {
     pub deaths: u32,
     /// Where it has died, and when. Twice in the same place is enough
     pub graves: Vec<(Dim, f64, f64, f64)>,
+    /// Where one of its crew is already at it
+    pub taken: Vec<(Dim, Spot, f64, f64)>,
+    /// For the others: what turned out not to be there, and where it has been for the first time
+    pub gone: Vec<(Dim, Spot, f64, f64)>,
+    pub new_squares: Vec<(Dim, i32, i32)>,
 }
 
 impl Memory {
@@ -73,12 +78,16 @@ impl Memory {
 
     pub fn near(&self, s: &Sight, spot: Spot, least: u32) -> Option<Known> {
         let far = |k: &Known| (k.x - s.x).hypot(k.z - s.z);
-        self.spots.get(&(s.dim, spot))?.iter().filter(|k| k.n >= least && k.not_before <= s.t && !self.is_bad(s.dim, k.x, k.z, s.t)).min_by(|a, b| far(a).total_cmp(&far(b))).copied()
+        self.spots.get(&(s.dim, spot))?.iter().filter(|k| k.n >= least && k.not_before <= s.t && !self.is_bad(s.dim, k.x, k.z, s.t) && !self.is_taken(s.dim, spot, k)).min_by(|a, b| far(a).total_cmp(&far(b))).copied()
     }
 
     /// Whether something waits there that has killed it more than once lately
     pub fn is_bad(&self, dim: Dim, x: f64, z: f64, now: f64) -> bool {
         self.graves.iter().filter(|g| g.0 == dim && (g.1 - x).hypot(g.2 - z) < 48.0 && now - g.3 < 1200.0).count() > 1
+    }
+
+    fn is_taken(&self, dim: Dim, spot: Spot, k: &Known) -> bool {
+        self.taken.iter().any(|t| t.0 == dim && t.1 == spot && (t.2 - k.x).hypot(t.3 - k.z) < 20.0)
     }
 
     pub fn any(&self, dim: Dim, spot: Spot) -> bool {
@@ -98,6 +107,11 @@ impl Memory {
     }
 
     pub fn forget(&mut self, dim: Dim, spot: Spot, x: f64, z: f64) {
+        self.gone.push((dim, spot, x, z));
+        self.drop_spot(dim, spot, x, z);
+    }
+
+    pub fn drop_spot(&mut self, dim: Dim, spot: Spot, x: f64, z: f64) {
         if let Some(l) = self.spots.get_mut(&(dim, spot)) {
             l.retain(|k| k.x != x || k.z != z);
         }

@@ -7,6 +7,7 @@
 pub mod guard;
 pub mod memory;
 mod plan;
+pub mod team;
 
 use crate::order::{Order, Skill};
 use crate::sight::{Dim, How, Sight, Why};
@@ -69,6 +70,8 @@ impl Default for Policy {
 }
 
 pub struct Brain {
+    /// The others, if it isn't alone
+    pub team: Option<team::Team>,
     pub policy: Policy,
     pub mem: Memory,
     pub order: Order,
@@ -109,6 +112,7 @@ pub struct Brain {
 impl Brain {
     pub fn new(policy: Policy) -> Brain {
         Brain {
+            team: None,
             policy,
             mem: Memory::default(),
             order: Order::Wait,
@@ -183,7 +187,7 @@ impl Brain {
         let was_guard = std::mem::replace(&mut self.by_guard, false);
         // standing still for longer than anything takes: let go of the order, and give it again if it is still the right one
         let mark = (s.x, s.z, s.deep, s.food + s.hp, s.bag.list().iter().map(|i| (i.0 as u32 + 1) * i.1).sum());
-        if mark != self.mark || matches!(self.order, Order::Wait | Order::Hide | Order::Ambush) {
+        if mark != self.mark || matches!(self.order, Order::Wait | Order::Hide | Order::Ambush) || self.order == Order::Sleep && self.team.is_some() {
             self.mark = mark;
             self.marked = s.t;
         } else if s.t - self.marked > 25.0 {
@@ -226,6 +230,10 @@ impl Brain {
         if s.can.may(&order) { order } else { Order::Wait }
     }
 
+    pub fn leg(&self) -> Option<(f64, f64)> {
+        self.leg
+    }
+
     pub(crate) fn say(&mut self, why: impl Into<String>) {
         self.why = why.into();
     }
@@ -243,7 +251,10 @@ impl Brain {
                 self.mem.chunks += 1;
                 for i in -1..=1 {
                     for j in -1..=1 {
-                        self.mem.seen.insert((square.0, square.1 + i, square.2 + j));
+                        let square = (square.0, square.1 + i, square.2 + j);
+                        if self.mem.seen.insert(square) && self.team.is_some() {
+                            self.mem.new_squares.push(square);
+                        }
                     }
                 }
             }
@@ -279,7 +290,7 @@ impl Brain {
             self.home_bed = self.mem.bed;
         }
         if let Some(ray) = s.eye
-            && self.mem.rays.last() != Some(&ray)
+            && !self.mem.rays.contains(&ray)
         {
             self.mem.rays.push(ray);
         }

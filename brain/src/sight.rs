@@ -106,6 +106,8 @@ pub enum Why {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Thing {
     pub item: crate::things::Item,
+    /// Which bot of a crew put it down. Beds and furnaces are for that one alone
+    pub by: u8,
     pub x: f64,
     pub z: f64,
     pub deep: f64,

@@ -1,7 +1,8 @@
 use baritone_brain::brain::{Brain, Policy, Route};
+use baritone_brain::crew;
 use baritone_brain::link::{joint, live, replay};
 use baritone_brain::order::{Can, Order, Skill, Status};
-use baritone_brain::play::{Film, Mark, Tale, Watch, many, play};
+use baritone_brain::play::{Film, Mark, Tale, Watch, many, on_all_cores, play};
 use baritone_brain::steps::{ALWAYS, STEPS};
 use baritone_brain::world::lands::Lands;
 use baritone_brain::world::{Rules, World};
@@ -36,6 +37,31 @@ impl Watch for Talk {
         if w.deaths.len() > self.deaths {
             self.deaths = w.deaths.len();
             println!("        DIED: {}", w.deaths.last().unwrap().cause.words());
+        }
+    }
+}
+
+struct TalkAll {
+    last: Vec<String>,
+    deaths: Vec<usize>,
+}
+
+impl crew::Look for TalkAll {
+    fn step(&mut self, all: &[World], c: &baritone_brain::world::Common, crew: &crew::Crew) {
+        for (i, w) in all.iter().enumerate() {
+            let b = &crew.brains[i];
+            let line = format!("{} ({})", b.order.words(), b.why);
+            if line != self.last[i] {
+                println!("{:>7.1} d{:<4.0} #{i} {:?} {:>5.0} {:>5.0} -{:<3.0} hp {:>4.1} food {:>4.1} slots {:>2} {:?} | {}{line}", w.t, w.day, w.dim, w.x, w.z, w.deep, w.hp, w.food, w.bag.slots(), w.how, if b.by_guard { "! " } else { "" });
+                self.last[i] = line;
+            }
+            if w.deaths.len() > self.deaths[i] {
+                self.deaths[i] = w.deaths.len();
+                println!("        #{i} DIED: {}", w.deaths.last().unwrap().cause.words());
+            }
+        }
+        if all[0].t % 600.0 == 0.0 {
+            println!("        CHEST {:?}", c.stashes.iter().map(|s| s.bag.list()).collect::<Vec<_>>());
         }
     }
 }
@@ -189,6 +215,18 @@ fn main() {
             let mut film = Film::new();
             play(arg(1, 1.0) as u64, Rules::default(), Policy::default(), arg(2, 12.0), &mut film);
             print!("{}", film.out);
+        }
+        // several bots in one world: `crew BOTS WORLDS HOURS [home:N] [from:N] [strangers]`
+        Some("crew") => {
+            let opt = |k: &str, or: u64| args.iter().find_map(|a| a.strip_prefix(k)?.parse().ok()).unwrap_or(or);
+            let setup = crew::Setup { bots: arg(1, 4.0) as usize, home: opt("home:", 0) as usize, strangers: args.iter().any(|a| a == "strangers") };
+            let from = opt("from:", 0);
+            if args.iter().any(|a| a == "talk") {
+                let t = crew::play(from, Rules::default(), Policy::default(), arg(3, 12.0), &setup, &mut TalkAll { last: vec![String::new(); setup.bots], deaths: vec![0; setup.bots] });
+                println!("{:?}", t.marks);
+                return;
+            }
+            report(&on_all_cores(from..from + arg(2, 100.0) as u64, |seed| crew::play(seed, Rules::default(), Policy::default(), arg(3, 12.0), &setup, &mut ())));
         }
         Some("steps") => {
             for (title, steps) in [("Steps", STEPS), ("All the time", ALWAYS)] {

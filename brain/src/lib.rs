@@ -6,6 +6,7 @@
 //! each order whether Baritone can do it today.
 
 pub mod brain;
+pub mod crew;
 pub mod dice;
 pub mod link;
 pub mod order;

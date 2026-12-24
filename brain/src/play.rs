@@ -113,6 +113,24 @@ pub struct Tale {
 }
 
 impl Tale {
+    pub fn new(seed: u64) -> Tale {
+        Tale {
+            seed,
+            marks: BTreeMap::new(),
+            deaths: Vec::new(),
+            t: 0.0,
+            orders: BTreeMap::new(),
+            guarded: 0,
+            hung: 0,
+            stuck: 0,
+            kills: 0,
+            walked: 0.0,
+            last: String::new(),
+            bag: Vec::new(),
+            troubles: BTreeMap::new(),
+        }
+    }
+
     pub fn won(&self) -> Option<f64> {
         self.marks.get(&Mark::Elytra).copied()
     }
@@ -132,21 +150,7 @@ impl Watch for () {}
 pub fn play(seed: u64, rules: Rules, policy: Policy, hours: f64, watch: &mut impl Watch) -> Tale {
     let mut w = World::new(seed, rules);
     let mut b = Brain::new(policy);
-    let mut tale = Tale {
-        seed,
-        marks: BTreeMap::new(),
-        deaths: Vec::new(),
-        t: 0.0,
-        orders: BTreeMap::new(),
-        guarded: 0,
-        hung: 0,
-        stuck: 0,
-        kills: 0,
-        walked: 0.0,
-        last: String::new(),
-        bag: Vec::new(),
-        troubles: BTreeMap::new(),
-    };
+    let mut tale = Tale::new(seed);
     w.look_first();
     let mut last = Order::Wait;
     while w.t < hours * 3600.0 {
@@ -184,6 +188,10 @@ pub fn play(seed: u64, rules: Rules, policy: Policy, hours: f64, watch: &mut imp
 
 /// Many runs at once, on all cores
 pub fn many(seeds: std::ops::Range<u64>, rules: Rules, policy: Policy, hours: f64) -> Vec<Tale> {
+    on_all_cores(seeds, |seed| play(seed, rules, policy, hours, &mut ()))
+}
+
+pub fn on_all_cores(seeds: std::ops::Range<u64>, one: impl Fn(u64) -> Tale + Sync) -> Vec<Tale> {
     let next = std::sync::atomic::AtomicU64::new(seeds.start);
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     let mut all: Vec<Tale> = std::thread::scope(|s| {
@@ -194,7 +202,7 @@ pub fn many(seeds: std::ops::Range<u64>, rules: Rules, policy: Policy, hours: f6
                 if seed >= seeds.end {
                     return mine;
                 }
-                mine.push(play(seed, rules, policy, hours, &mut ()));
+                mine.push(one(seed));
             }
         };
         let threads: Vec<_> = (0..cores).map(|_| s.spawn(go)).collect();

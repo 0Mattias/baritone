@@ -1,5 +1,6 @@
 //! Works back from the elytra to the first thing that is missing.
 
+use super::team::Job;
 use super::{Brain, Route, guard};
 use crate::order::{Find, Gate, Order};
 use crate::sight::{Dim, How, Kind, Sight, Spot, Why};
@@ -93,10 +94,12 @@ impl Brain {
         }
         let missing = n - have;
         // out of the chest at home, if that is not too far
+        let cheap = matches!(item, Item::Log | Item::Planks | Item::Stick | Item::Cobble | Item::Coal | Item::Flint | Item::Table | Item::Furnace | Item::StonePick | Item::StoneSword | Item::StoneAxe);
         let kept = self.mem.stashed(item).min(missing);
         if kept > 0
+            && (!cheap || self.mem.stash.is_some_and(|c| s.far(c.0, c.1) < 40.0 && s.deep < 4.0))
             && s.can.may(&Order::Take { goods: vec![] })
-            && let Some((x, z)) = self.mem.stash.filter(|c| s.far(c.0, c.1) < 700.0)
+            && let Some((x, z)) = self.mem.stash.filter(|c| s.far(c.0, c.1) < 700.0 || matches!(item, Item::Pearl | Item::BlazeRod | Item::BlazePowder | Item::Eye))
         {
             self.say(format!("{item} from the chest"));
             return Some(if s.far(x, z) > 60.0 { Order::Go { x, z } } else { Order::Take { goods: vec![(item, kept)] } });
@@ -278,6 +281,12 @@ impl Brain {
                 let wet = self.mem.water.contains(&(((s.x + near * a.cos()) / 16.0).floor() as i32, ((s.z + near * a.sin()) / 16.0).floor() as i32));
                 score -= 1.5 * (wet && s.dim == Dim::Overworld) as u32 as f64;
             }
+            // and not where one of the others is having a look
+            if let Some(t) = &self.team {
+                let (x, z) = (s.x + leg * a.cos(), s.z + leg * a.sin());
+                let near = |m: &&super::team::Mate| m.up && m.dim == s.dim && m.leg.map_or_else(|| (m.x - x).hypot(m.z - z), |l| (l.0 - x).hypot(l.1 - z)) < 0.8 * leg;
+                score -= 1.5 * t.others().filter(near).count() as f64;
+            }
             // rather straight on than back
             score += 0.3 * (last.0 * a.cos() + last.1 * a.sin()).signum();
             if s.dim == Dim::End {
@@ -310,14 +319,18 @@ impl Brain {
         let missing = self.mem.missing_eyes.unwrap_or(self.policy.eyes);
         let thrown = self.mem.rays.len() as u32;
         let throws = if self.mem.stronghold.is_some() { 0 } else { self.policy.spare_eyes.saturating_sub(thrown) };
-        let have = s.bag.count(Item::Eye) + self.mem.stashed(Item::Eye);
+        let have = s.bag.count(Item::Eye) + self.mem.stashed(Item::Eye) + self.with_others(Item::Eye);
         if self.mem.end_open || missing == 0 { 0 } else { (missing + throws).saturating_sub(have) }
+    }
+
+    fn with_others(&self, item: Item) -> u32 {
+        self.team.as_ref().map_or(0, |t| t.count(item))
     }
 
     /// Pearls and rods that it still has to get
     fn short_of(&self, s: &Sight) -> (u32, u32) {
         let eyes = self.eyes_to_make(s);
-        let have = |i| s.bag.count(i) + self.mem.stashed(i);
+        let have = |i| s.bag.count(i) + self.mem.stashed(i) + self.with_others(i);
         (eyes.saturating_sub(have(Item::Pearl)), eyes.saturating_sub(have(Item::BlazePowder) + 2 * have(Item::BlazeRod)).div_ceil(2))
     }
 
@@ -343,10 +356,32 @@ impl Brain {
         if let Some(order) = self.basics(s) {
             return order;
         }
+        if let Some(order) = self.hand_in(s) {
+            return order;
+        }
+        if pearls + rods > 0 && self.team.as_ref().is_some_and(|t| t.job == Job::Home && (t.builder != t.me || self.mem.overworld_portal.is_some())) {
+            self.keep.blocks = self.policy.bridge + 64;
+            return self.ready(s, self.policy.bridge).unwrap_or_else(|| self.idle(s));
+        }
         if pearls + rods > 0 {
             return self.to_the_nether(s);
         }
         self.to_the_end(s)
+    }
+
+    /// Pearls and rods go into the chest at home, for the one who makes eyes of ender out of them
+    fn hand_in(&mut self, s: &Sight) -> Option<Order> {
+        let t = self.team.as_ref()?;
+        let c = self.mem.stash?;
+        if t.me == t.keeper || self.mem.end_open {
+            return None;
+        }
+        let goods: Vec<(Item, u32)> = [Item::Pearl, Item::BlazeRod, Item::BlazePowder, Item::Eye].into_iter().map(|i| (i, s.bag.count(i))).filter(|g| g.1 > 0).collect();
+        if goods.is_empty() || s.how == How::Stuck(Why::Full) {
+            return None;
+        }
+        self.say("for the eyes of ender");
+        Some(if s.deep > 4.0 { Order::Surface } else if s.far(c.0, c.1) > 60.0 { Order::Go { x: c.0, z: c.1 } } else { Order::Put { goods } })
     }
 
     fn fetch(&mut self, s: &Sight) -> Option<Order> {
@@ -378,7 +413,9 @@ impl Brain {
 
     fn night(&mut self, s: &Sight) -> Option<Order> {
         let bed_near = self.mem.bed.filter(|b| s.far(b.0, b.1) < 90.0);
-        if !s.dark() {
+        // the night only passes if everybody sleeps, also those who are down in the mine
+        let together = self.team.as_ref().map(|t| t.bed_time);
+        if !s.dark() && together != Some(true) {
             // take the bed along again, until it has a home
             if let Some(b) = self.mem.bed
                 && self.home_bed_stays != Some(b)
@@ -391,11 +428,11 @@ impl Brain {
             }
             return None;
         }
-        if s.deep > 4.0 {
+        if s.deep > 4.0 && together != Some(true) {
             return None; // nobody comes into its own tunnel
         }
         let useable = |o: &Order| s.can.may(o);
-        if (627.0..1165.0).contains(&s.day) && useable(&Order::Sleep) {
+        if (627.0..1165.0).contains(&s.day) && useable(&Order::Sleep) && together != Some(false) {
             if bed_near.is_some() {
                 self.say("sleep");
                 let (x, z) = bed_near.unwrap();
@@ -534,6 +571,14 @@ impl Brain {
     }
 
     fn to_the_nether(&mut self, s: &Sight) -> Order {
+        let helps = self.team.as_ref().is_some_and(|t| t.builder != t.me);
+        if self.mem.overworld_portal.is_none() && !s.cold_portal && helps {
+            // somebody else makes the portal
+            if let Some(order) = self.ready(s, 128) {
+                return order;
+            }
+            return self.idle(s);
+        }
         if self.mem.overworld_portal.is_none() && !s.cold_portal {
             // water puts out what the lava down there does to it
             if s.can.may(&Order::FillBucket)
@@ -580,6 +625,16 @@ impl Brain {
         }
         self.say("into the Nether");
         Order::Enter(Gate::Nether)
+    }
+
+    /// Nothing left to do but to wait for the others. Blocks and coal are always good for something
+    fn idle(&mut self, s: &Sight) -> Order {
+        if s.bag.free() > 6 && s.bag.count(Item::Cobble) < 640 {
+            self.say("blocks, while it waits for the others");
+            return Order::Mine { what: Find::Stone, n: 640 };
+        }
+        self.say("wait for the others");
+        if s.how == How::Stuck(Why::Refused) { Order::Wait } else { Order::Hide }
     }
 
     /// What it takes along to a place where it can't get any
@@ -662,7 +717,10 @@ impl Brain {
         if !self.policy.stash || !s.can.may(&Order::Put { goods: vec![] }) {
             return None;
         }
-        let chest = self.mem.stash.filter(|c| s.far(c.0, c.1) < 100.0);
+        let chest = self.mem.stash.filter(|c| s.far(c.0, c.1) < 100.0 || self.team.is_some());
+        if self.team.is_some() && chest.is_some_and(|c| s.far(c.0, c.1) > 90.0) {
+            return None;
+        }
         if chest.is_none() {
             return self.set_up(s, Item::Chest);
         }
@@ -676,6 +734,18 @@ impl Brain {
 
     fn surplus(&self, s: &Sight) -> Vec<(Item, u32)> {
         use Item::*;
+        if self.team.is_some() {
+            // what is good for one of the others. the rest only fills the chest
+            let keep = |i: Item| match i {
+                Iron | Gold | Diamond | Pearl | BlazeRod | BlazePowder | Eye | Obsidian => 0,
+                IronPick if s.bag.has(DiamondPick) => 0,
+                IronSword if s.bag.has(DiamondSword) => 0,
+                DiamondPick | DiamondSword | Shield => 1,
+                IronHelmet | IronChest | IronLegs | IronBoots | DiamondHelmet | DiamondChest | DiamondLegs | DiamondBoots => 0,
+                _ => u32::MAX,
+            };
+            return s.bag.list().into_iter().filter_map(|(i, n)| n.checked_sub(keep(i)).filter(|&n| n > 0).map(|n| (i, n))).collect();
+        }
         let keep = |i: Item| match i {
             Iron | Gold | Diamond | Pearl | BlazeRod | BlazePowder | Eye | Obsidian | Bucket | WaterBucket | Wool | Log | Planks | Thread | Feather | Bow | Arrow => 0,
             IronPick if s.bag.has(DiamondPick) => 0,
@@ -753,8 +823,11 @@ impl Brain {
 
     fn to_the_end(&mut self, s: &Sight) -> Order {
         let missing = self.mem.missing_eyes.unwrap_or(self.policy.eyes);
+        let keeper = self.team.as_ref().is_none_or(|t| t.me == t.keeper);
         // everything out of the chest first
-        for item in [Item::BlazeRod, Item::BlazePowder, Item::Pearl, Item::Eye] {
+        let made_of = [Item::BlazeRod, Item::BlazePowder, Item::Pearl, Item::Eye];
+        let gather = keeper && !self.mem.end_open;
+        for item in made_of.into_iter().filter(|_| gather) {
             let kept = self.mem.stashed(item);
             if kept > 0
                 && let Some(order) = self.want(s, item, s.bag.count(item) + kept)
@@ -762,7 +835,7 @@ impl Brain {
                 return order;
             }
         }
-        if self.mem.missing_eyes != Some(0) {
+        if self.mem.missing_eyes != Some(0) && keeper {
             let eyes = s.bag.count(Item::Eye) + s.bag.count(Item::Pearl).min(s.bag.count(Item::BlazePowder) + 2 * s.bag.count(Item::BlazeRod));
             let keep = (self.policy.route == Route::Dragon) as u32;
             let goal = eyes.min(s.bag.count(Item::Eye) + s.bag.count(Item::Pearl) - keep.min(s.bag.count(Item::Pearl)));
@@ -775,6 +848,8 @@ impl Brain {
         // packed at home, where the furnaces are
         let there = self.mem.stronghold.is_some_and(|p| s.far(p.0, p.1) < 300.0);
         let blocks = if self.policy.route == Route::Bridge { self.policy.bridge } else { 256 };
+        let bridges = |m: &super::team::Mate| m.up && (m.dim == Dim::End || m.bag.blocks() >= 900);
+        let blocks = if self.team.as_ref().is_some_and(|t| t.others().any(bridges)) && s.bag.blocks() < 900 { 448 } else { blocks };
         self.keep.blocks = blocks + 64;
         if !there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0 {
             if let Some(order) = self.ready(s, blocks) {
@@ -793,7 +868,7 @@ impl Brain {
             self.say("take the bed along");
             return if s.far(b.0, b.1) > 40.0 { Order::Go { x: b.0, z: b.1 } } else { Order::PickUp(Item::Bed) };
         }
-        let Some((x, z)) = self.mem.stronghold else { return self.follow_eyes(s) };
+        let Some((x, z)) = self.mem.stronghold else { return if keeper { self.follow_eyes(s) } else { self.idle(s) } };
         if s.far(x, z) > 60.0 {
             self.say("to the stronghold");
             return if s.deep > 4.0 { Order::Surface } else { Order::Go { x, z } };
@@ -814,6 +889,10 @@ impl Brain {
                 let (x, z) = bed.unwrap();
                 return if s.far(x, z) > 40.0 { Order::Go { x, z } } else { Order::SetSpawn };
             }
+        }
+        if missing > 0 && self.team.is_some() && !s.bag.has(Item::Eye) {
+            self.say("wait for the one with the eyes");
+            return Order::Hide;
         }
         if missing > 0 {
             self.say("eyes into the portal");
