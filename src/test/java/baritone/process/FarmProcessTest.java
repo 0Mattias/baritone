@@ -179,7 +179,7 @@ public class FarmProcessTest {
     private static final class TestPlayer extends LocalPlayer {
 
         private TestPlayer() {
-            super(null, null, null, null, null, net.minecraft.world.entity.player.Input.EMPTY, false);
+            super(null, null, null, null, null, net.minecraft.world.entity.player.Input.EMPTY, false, null);
         }
 
         @Override
