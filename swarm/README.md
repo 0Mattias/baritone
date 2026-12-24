@@ -39,7 +39,8 @@ unless it says otherwise.
 
 `bf0ec113` is made for delay between a game and the server. Those flights had none, so they show that it does no harm, not that it helps.
 [SECOND-TEST.md](SECOND-TEST.md) says what is left, and [THIRD-TEST.md](THIRD-TEST.md) tests what goes on around the flights: landing,
-`#stop`, running out of fireworks, and coming back.
+`#stop`, running out of fireworks, and coming back. All eight parts met their marks on December 24, at `f4cb850a`.
+[CLIFF-TEST.md](CLIFF-TEST.md) is for a fix after that, to landing beside a cliff, which hasn't flown yet.
 
 **Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed
 there until the planner gave up. The third steering change below came after it, and with that the bots touched 20 of 20 on the same day.
