@@ -38,6 +38,7 @@ import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
+import baritone.pathing.precompute.Ternary;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PathingCommandContext;
@@ -1594,7 +1595,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     // this won't be a schematic block, this will be a throwaway
                     return hasThrowaway ? placeIncorrectCost : COST_INF; // we're going to have to break it eventually
                 }
-                if (placeable.contains(sch) && !wouldFallWrong(x, y, z, sch)) {
+                // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
+                if (placeable.contains(sch) && MovementHelper.canWalkOnBlockState(sch) != Ternary.NO && !wouldFallWrong(x, y, z, sch)) {
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
                     // no place block penalty at all 😎
                     // i'm such an idiot that i just tried to copy and paste the epic gamer moment emoji too

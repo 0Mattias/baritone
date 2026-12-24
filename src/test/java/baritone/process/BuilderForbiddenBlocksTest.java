@@ -310,7 +310,7 @@ public class BuilderForbiddenBlocksTest {
     private double costOfPlacing(BuilderCalculationContext bcc, boolean hasThrowaway) {
         TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
         TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", hasThrowaway);
-        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Collections.singletonList(Blocks.OAK_PLANKS.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Arrays.asList(Blocks.OAK_PLANKS.defaultBlockState(), Blocks.WHITE_CARPET.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState()));
         TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 40D);
         return bcc.costOfPlacingAt(0, 64, 0, Blocks.AIR.defaultBlockState());
     }
@@ -322,6 +322,18 @@ public class BuilderForbiddenBlocksTest {
         assertEquals(40, costOfPlacing(clear(world), true), 0);
         assertEquals("a block of the build itself", 0, costOfPlacing(start(world, row(Blocks.OAK_PLANKS)), false), 0);
         assertEquals("one that we lack", ActionCosts.COST_INF, costOfPlacing(start(world, row(Blocks.GLASS)), false), 0);
+    }
+
+    /**
+     * It would put one under its feet, break it as it can't stand on it, and put it there again
+     */
+    @Test
+    public void doesNotPlanToStandOnACarpet() {
+        World world = new World(row(Blocks.AIR));
+        for (Block block : new Block[]{Blocks.WHITE_CARPET, Blocks.OAK_FENCE}) {
+            assertEquals("a throwaway, then", 60, costOfPlacing(start(world, row(block)), true), 0);
+            assertEquals(ActionCosts.COST_INF, costOfPlacing(start(world, row(block)), false), 0);
+        }
     }
 
     @Test
