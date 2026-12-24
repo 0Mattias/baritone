@@ -488,7 +488,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             if (entity instanceof ItemEntity) {
                 ItemEntity ei = (ItemEntity) entity;
                 if (filter.has(ei.getItem())) {
-                    ret.add(entity.blockPosition());
+                    ret.add(DroppedItems.whereItLies(ctx.world(), entity.position()));
                 }
             }
         }

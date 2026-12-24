@@ -62,7 +62,8 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     private Goal towards(Entity following) {
         BlockPos pos;
         if (Baritone.settings().followOffsetDistance.value == 0 || into) {
-            pos = following.blockPosition();
+            // an item gets walked to where it can be picked up, not dug out from what it lies on
+            pos = into ? DroppedItems.whereItLies(ctx.world(), following.position()) : following.blockPosition();
         } else {
             GoalXZ g = GoalXZ.fromDirection(following.position(), Baritone.settings().followOffsetDirection.value, Baritone.settings().followOffsetDistance.value);
             pos = new BetterBlockPos(g.getX(), following.position().y, g.getZ());

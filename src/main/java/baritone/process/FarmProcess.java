@@ -498,8 +498,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 ItemEntity ei = (ItemEntity) entity;
                 // + 3 because what falls off a crop at the edge can land that far outside
                 if (PICKUP_DROPPED.contains(ei.getItem().getItem()) && (range == 0 || entity.blockPosition().distSqr(center) <= (range + 3) * (range + 3))) {
-                    // +0.1 because of farmland's 0.9375 dummy height lol
-                    goalz.add(new GoalBlock(new BetterBlockPos(entity.position().x, entity.position().y + 0.1, entity.position().z)));
+                    goalz.add(new GoalBlock(DroppedItems.whereItLies(ctx.world(), entity.position())));
                 }
             }
         }

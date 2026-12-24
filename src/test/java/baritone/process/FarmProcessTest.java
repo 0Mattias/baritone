@@ -486,6 +486,16 @@ public class FarmProcessTest {
         assertTrue(whereTo().isInGoal(40, 70, 8));
     }
 
+    @Test
+    public void soulSandIsNotDugOutForWhatLiesOnIt() throws Exception {
+        field(0, 2);
+        put(40, 69, 8, Blocks.SOUL_SAND.defaultBlockState());
+        drop(40.5, 8.5);
+        TestBaritone.set(Entity.class, entities.get(0), "position", new Vec3(40.5, 69.875, 8.5)); // it's lower than a whole block
+        farm.farm();
+        assertTrue(whereTo().isInGoal(40, 70, 8));
+    }
+
     // the player looks around for real here
     private void standThere() {
         feet = new BetterBlockPos(8, 70, 8);
