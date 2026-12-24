@@ -83,6 +83,11 @@ public final class CachedRegion implements ICachedRegion {
         this.dimension = dimension;
     }
 
+    final boolean remembers(BlockPos pos) {
+        CachedChunk chunk = chunks[(pos.getX() >> 4) & 31][(pos.getZ() >> 4) & 31];
+        return chunk != null && chunk.remembers(pos.getX() & 15, pos.getY(), pos.getZ() & 15);
+    }
+
     @Override
     public final BlockState getBlock(int x, int y, int z) {
         int adjY = y - dimension.minY();
