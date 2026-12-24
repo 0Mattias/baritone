@@ -27,10 +27,13 @@ pub enum Style {
     Mixed,
     /// Tuned in the simulator to get away from the planner. It turns off hard just before a bot arrives, when that can't follow.
     Sly,
+    /// Straight away from everybody, up on fireworks and down without them. Nobody on fireworks alone catches up with it. It
+    /// isn't in `ALL`, so that those flights stay the same.
+    Swoop,
 }
 impl Style {
     pub const ALL: [Style; 10] = [Style::Rule, Style::Dodge, Style::Dive, Style::Stop, Style::Back, Style::Ram, Style::Weave, Style::Low, Style::Mixed, Style::Sly];
-    pub fn read(s: &str) -> Option<Style> { Style::ALL.into_iter().find(|k| k.name() == s) }
+    pub fn read(s: &str) -> Option<Style> { Style::ALL.into_iter().chain([Style::Swoop]).find(|k| k.name() == s) }
     pub fn name(self) -> String { format!("{self:?}").to_lowercase() }
 }
 
@@ -56,10 +59,10 @@ enum Doing { Run, Way(Vec3), Stop, Ram, Weave, Low }
 const SCREEN: f64 = 52.;
 const HEARD: f64 = 40.;
 
-pub struct Runner { pub style: Style, pub eyes: Eyes, dice: Rng, doing: Doing, until: i64, glance: i64, known: Vec<i64>, plan: (i64, Vec3) }
+pub struct Runner { pub style: Style, pub eyes: Eyes, dice: Rng, doing: Doing, until: i64, glance: i64, known: Vec<i64>, plan: (i64, Vec3), diving: bool }
 
 impl Runner {
-    pub fn new(style: Style, eyes: Eyes, seed: u64) -> Runner { Runner { style, eyes, dice: Rng::new(seed), doing: Doing::Run, until: 0, glance: 0, known: vec![], plan: (0, [0.; 3]) } }
+    pub fn new(style: Style, eyes: Eyes, seed: u64) -> Runner { Runner { style, eyes, dice: Rng::new(seed), doing: Doing::Run, until: 0, glance: 0, known: vec![], plan: (0, [0.; 3]), diving: false } }
 
     /// Which of the bots it knows about. `bots` keep their order from call to call.
     fn notices(&mut self, t: i64, p: Vec3, v: Vec3, bots: &[Fix], sight: f64) -> Vec<Fix> {
@@ -84,6 +87,15 @@ impl Runner {
         let run = escape(p, p, v, &at, ways, f64::INFINITY, floor, roof)?;
         if self.style == Style::Rule { return Some(Step { look: run, coast: false }); }
         if self.style == Style::Sly { return Some(Step { look: self.sly(t, p, v, &near, ways, floor, roof), coast: false }); }
+        if self.style == Style::Swoop {
+            // Between 30 blocks over the floor and 15 under the roof.
+            if p[1] > roof - 15. { self.diving = true; } else if p[1] < floor + 30. { self.diving = false; }
+            // Away from everybody, and from those who are near above all.
+            let away = near.iter().map(|b| { let d = sub(p, b.on(t)); mul([d[0], 0., d[2]], 1. / dot(d, d).max(1.)) }).fold([0.; 3], add);
+            let way = unit(add(unit(away), mul(unit([v[0], 0., v[2]]), 0.5)));
+            let deg: f64 = if self.diving { -38. } else { 35. };
+            return Some(Step { look: [way[0] * deg.to_radians().cos(), deg.to_radians().sin(), way[2] * deg.to_radians().cos()], coast: self.diving });
+        }
         let first = near.iter().min_by(|a, b| len(sub(a.on(t), p)).total_cmp(&len(sub(b.on(t), p)))).copied()?;
         let gap = len(sub(first.on(t), p));
         let close = gap < 28. && self.doing == Doing::Run && matches!(self.style, Style::Dodge | Style::Mixed);
@@ -133,7 +145,7 @@ impl Runner {
             Style::Ram => (Doing::Ram, long(&mut self.dice, 30, 80)),
             Style::Weave => (Doing::Weave, long(&mut self.dice, 60, 120)),
             Style::Low => (Doing::Low, long(&mut self.dice, 60, 160)),
-            Style::Rule | Style::Mixed | Style::Sly => (Doing::Run, long(&mut self.dice, 15, 50)),
+            Style::Rule | Style::Mixed | Style::Sly | Style::Swoop => (Doing::Run, long(&mut self.dice, 15, 50)),
         };
         (self.doing, self.until) = (doing, t + ticks);
     }

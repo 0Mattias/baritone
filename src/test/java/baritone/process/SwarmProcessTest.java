@@ -18,11 +18,13 @@
 package baritone.process;
 
 import baritone.TestWorld;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class SwarmProcessTest {
@@ -61,5 +63,30 @@ public class SwarmProcessTest {
         }
         assertEquals(120, this.dryGround(120), 0);
         assertEquals(120, this.dryGround(130), 0);
+    }
+
+    @Test
+    public void knowsWhatHurtsWhoeverStandsThere() {
+        for (final Block block : new Block[]{Blocks.MAGMA_BLOCK, Blocks.CACTUS}) {
+            this.world.set(4, 60, 4, block.defaultBlockState());
+            assertTrue(block.toString(), this.hurts());
+        }
+        for (final Block block : new Block[]{Blocks.STONE, Blocks.SNOW_BLOCK, Blocks.GRASS_BLOCK, Blocks.STONE_SLAB}) {
+            this.world.set(4, 60, 4, block.defaultBlockState());
+            assertFalse(block.toString(), this.hurts());
+        }
+        this.world.set(4, 60, 4, Blocks.STONE.defaultBlockState());
+        for (final Block block : new Block[]{Blocks.FIRE, Blocks.SOUL_FIRE, Blocks.CAMPFIRE, Blocks.POWDER_SNOW, Blocks.SWEET_BERRY_BUSH, Blocks.WITHER_ROSE}) {
+            this.world.set(4, 61, 4, block.defaultBlockState());
+            assertTrue(block.toString(), this.hurts());
+        }
+        for (final Block block : new Block[]{Blocks.SNOW, Blocks.SHORT_GRASS, Blocks.TORCH}) {
+            this.world.set(4, 61, 4, block.defaultBlockState());
+            assertFalse(block.toString(), this.hurts());
+        }
+    }
+
+    private boolean hurts() {
+        return SwarmProcess.hurts(this.world.world(), new Vec3(4.5, this.dryGround(90), 4.5));
     }
 }

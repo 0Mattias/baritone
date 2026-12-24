@@ -5,7 +5,9 @@
 pub mod air;
 pub mod flee;
 pub mod geo;
+pub mod guard;
 pub mod runner;
+pub mod soar;
 
 use geo::*;
 use swarm_link::{Act, Vec3};
@@ -37,14 +39,15 @@ pub fn meeting(d: Vec3, vel: Vec3, speed: f64) -> Option<f64> {
 /// The direction for this tick, or None when the order asks for no flying. `eye` is what this bot sees of the target itself.
 pub fn steer(me: Vec3, act: &Act, eye: Option<Fix>, now: i64) -> Option<Vec3> {
     match act {
-        Act::Fly { at, vel, from } => Some(join(me, Fix { at: *at, vel: *vel, t: *from }, now)),
+        Act::Fly { at, vel, from } | Act::Sweep { at, vel, from } => Some(join(me, Fix { at: *at, vel: *vel, t: *from }, now)),
         Act::Meet { at, vel, from, alone, .. } => {
             let told = Fix { at: *at, vel: *vel, t: *from };
             // Its own eyes, unless what the planner says is newer.
             Some(cut_off(me, eye.filter(|e| e.t >= told.t || now - e.t <= 10).unwrap_or(told), now, if *alone { f64::INFINITY } else { TURN_IN }))
         }
+        Act::Guard { .. } => guard::place(act, eye, now).map(|f| join(me, f, now)),
         Act::Glide { way } => Some(unit(*way)),
-        Act::Land | Act::Unknown => None,
+        Act::Travel { .. } | Act::Land | Act::Refill { .. } | Act::Unknown => None,
     }
 }
 

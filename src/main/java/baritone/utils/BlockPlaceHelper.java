@@ -19,10 +19,13 @@ package baritone.utils;
 
 import baritone.Baritone;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.Rotation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+
+import java.util.function.Supplier;
 
 public class BlockPlaceHelper {
     // base ticks between places caused by tick logic
@@ -48,13 +51,37 @@ public class BlockPlaceHelper {
         for (InteractionHand hand : InteractionHand.values()) {
             // not == SUCCESS: a success that changes what is in the hand, like emptying a bucket, is a Success of its own.
             // taking that for a failure went on to use the off hand too, and a torch there replaced the water right away
-            if (ctx.playerController().processRightClickBlock(ctx.player(), ctx.world(), hand, (BlockHitResult) mouseOver) instanceof InteractionResult.Success) {
+            InteractionResult onBlock = whereWeAim(() -> ctx.playerController().processRightClickBlock(ctx.player(), ctx.world(), hand, (BlockHitResult) mouseOver));
+            if (onBlock instanceof InteractionResult.Success) {
                 ctx.player().swing(hand);
                 return;
             }
-            if (!ctx.player().getItemInHand(hand).isEmpty() && ctx.playerController().processRightClick(ctx.player(), ctx.world(), hand) instanceof InteractionResult.Success) {
+            if (onBlock instanceof InteractionResult.Fail) {
+                return; // the block can't go there now, somebody's in the way. the game doesn't try the off hand then either
+            }
+            if (!ctx.player().getItemInHand(hand).isEmpty()
+                    && whereWeAim(() -> ctx.playerController().processRightClick(ctx.player(), ctx.world(), hand)) instanceof InteractionResult.Success) {
                 return;
             }
+        }
+    }
+
+    /**
+     * Uses an item where we aim. The game takes the rotation of the player itself for that, which with freeLook or a
+     * quick mouse isn't what the server was last told and what the click was decided with. A bucket goes somewhere else
+     * then, and a furnace looks turned the wrong way until the server's answer is there
+     */
+    private InteractionResult whereWeAim(Supplier<InteractionResult> click) {
+        Rotation aim = ctx.playerRotations();
+        float yaw = ctx.player().getYRot();
+        float pitch = ctx.player().getXRot();
+        ctx.player().setYRot(aim.getYaw());
+        ctx.player().setXRot(aim.getPitch());
+        try {
+            return click.get();
+        } finally {
+            ctx.player().setYRot(yaw);
+            ctx.player().setXRot(pitch);
         }
     }
 }

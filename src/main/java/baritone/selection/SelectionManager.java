@@ -1,20 +1,41 @@
 package baritone.selection;
 
 import baritone.Baritone;
+import baritone.api.cache.IWorldData;
+import baritone.api.event.events.WorldEvent;
+import baritone.api.event.events.type.EventState;
+import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.selection.ISelection;
 import baritone.api.selection.ISelectionManager;
 import baritone.api.utils.BetterBlockPos;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.ListIterator;
+import java.util.Map;
 import net.minecraft.core.Direction;
 
 public class SelectionManager implements ISelectionManager {
 
-    private final LinkedList<ISelection> selections = new LinkedList<>();
+    // a selection is a place in one dimension of one server. they're back when we are
+    private final Map<IWorldData, LinkedList<ISelection>> perWorld = new HashMap<>();
+    private LinkedList<ISelection> selections = new LinkedList<>();
     private ISelection[] selectionsArr = new ISelection[0];
 
     public SelectionManager(Baritone baritone) {
         new SelectionRenderer(baritone, this);
+        baritone.getGameEventHandler().registerEventListener(new AbstractGameEventListener() {
+            @Override
+            public void onWorldEvent(WorldEvent event) {
+                if (event.getState() == EventState.POST && event.getWorld() != null) {
+                    enterWorld(baritone.getWorldProvider().getCurrentWorld());
+                }
+            }
+        });
+    }
+
+    synchronized void enterWorld(IWorldData world) {
+        selections = perWorld.computeIfAbsent(world, w -> new LinkedList<>());
+        resetSelectionsArr();
     }
 
     private void resetSelectionsArr() {

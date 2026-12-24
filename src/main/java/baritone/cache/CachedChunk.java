@@ -166,6 +166,13 @@ public final class CachedChunk {
         }
     }
 
+    /**
+     * @param y The real one, not counted from the bottom of the world
+     */
+    final boolean remembers(int x, int y, int z) {
+        return special != null && special.containsKey(getPositionIndex(x, y, z));
+    }
+
     public final BlockState getBlock(int x, int y, int z, DimensionType dimension, ResourceKey<Level> dimensionId) {
         int index = getPositionIndex(x, y, z);
         PathingBlockType type = getType(index);
