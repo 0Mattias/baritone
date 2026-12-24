@@ -233,11 +233,20 @@ public final class NetherPathfinder implements AutoCloseable {
             final NodePos goal = PathFinder.findAir(this, size, x2, y2, z2, defaultAirElseGenerate);
             PathFinder.Result result = PathFinder.findPathSegment(this, start, goal, atLeastX4, 0, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
             if (wayOut && atLeastX4 && result.enclosed) {
-                for (final int gap : WAY_OUT_GAPS) {
-                    final PathFinder.Result out = PathFinder.findPathSegment(this, start, goal, false, gap, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
-                    if (out.path != null && !out.enclosed) {
-                        result = out;
-                        break;
+                // the start is the nearest free cube of 4 on the grid, which can be in another hole behind the rock. if
+                // there is no way out of there, look for one from where we really are
+                search:
+                for (final boolean here : new boolean[]{false, true}) {
+                    for (final int gap : WAY_OUT_GAPS) {
+                        final NodePos from = here ? PathFinder.findGap(this, x1, y1, z1, gap, defaultAirElseGenerate) : start;
+                        if (from == null) {
+                            continue;
+                        }
+                        final PathFinder.Result out = PathFinder.findPathSegment(this, from, goal, false, gap, failTimeoutInMillis, defaultAirElseGenerate, fakeChunkCost);
+                        if (out.path != null && !out.enclosed) {
+                            result = out;
+                            break search;
+                        }
                     }
                 }
                 if (isCancelled()) {
