@@ -249,6 +249,30 @@ public class SchematicFormatsTest {
     }
 
     @Test
+    public void onlyTheMostCommonUnknownBlocksAreNamed() throws IOException {
+        CompoundTag palette = new CompoundTag();
+        for (int i = 0; i < 100; i++) {
+            palette.putInt("some_mod:block_" + i, i);
+        }
+        CompoundTag file = size(102, 1, 1);
+        file.putInt("Version", 2);
+        file.put("Palette", palette);
+        byte[] data = new byte[102];
+        for (int i = 0; i < 100; i++) {
+            data[i] = (byte) i;
+        }
+        data[100] = 99;
+        data[101] = 99;
+        file.putByteArray("BlockData", data);
+        read(DefaultSchematicFormats.SPONGE, file);
+        assertEquals(1, chat.size());
+        String line = chat.get(0);
+        assertTrue(line, line.contains("3x some_mod:block_99, 1x "));
+        assertEquals(line, 11, line.split("some_mod:").length);
+        assertTrue(line, line.endsWith(" and 90 more kinds"));
+    }
+
+    @Test
     public void spongeVersion3IsRead() throws IOException {
         CompoundTag palette = new CompoundTag();
         palette.putInt("minecraft:air", 0);

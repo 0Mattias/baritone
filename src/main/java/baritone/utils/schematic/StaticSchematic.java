@@ -20,6 +20,7 @@ package baritone.utils.schematic;
 import baritone.api.schematic.AbstractSchematic;
 import baritone.api.schematic.IStaticSchematic;
 import baritone.api.utils.Helper;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -32,6 +33,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * @since 12/23/2019
  */
 public class StaticSchematic extends AbstractSchematic implements IStaticSchematic {
+
+    private static final int MAX_UNKNOWN_LOGGED = 10;
 
     protected BlockState[][][] states;
 
@@ -73,8 +76,14 @@ public class StaticSchematic extends AbstractSchematic implements IStaticSchemat
      */
     public static void logUnknown(Map<String, Integer> unknown) {
         if (!unknown.isEmpty()) {
+            int more = unknown.size() - MAX_UNKNOWN_LOGGED; // from a modded world it can be hundreds
             Helper.HELPER.logDirect("The schematic has blocks that I don't know. I'll leave whatever is in their places: "
-                    + unknown.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).collect(Collectors.joining(", ")));
+                    + unknown.entrySet().stream()
+                    .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
+                    .limit(MAX_UNKNOWN_LOGGED)
+                    .map(e -> e.getValue() + "x " + e.getKey())
+                    .collect(Collectors.joining(", "))
+                    + (more > 0 ? " and " + more + " more kinds" : ""));
         }
     }
 }
