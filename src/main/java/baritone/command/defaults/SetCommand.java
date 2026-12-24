@@ -64,6 +64,9 @@ public class SetCommand extends Command {
             if (args.hasAny()) {
                 file = args.getString();
             }
+            if (!SettingsUtil.settingsFileExists(file)) {
+                throw new CommandInvalidStateException("There is no settings file " + file + ", so the settings are left as they are");
+            }
             // reset to defaults
             SettingsUtil.modifiedSettings(Baritone.settings()).forEach(Settings.Setting::reset);
             // then load from disk
@@ -128,6 +131,7 @@ public class SetCommand extends Command {
                 return;
             } else if (args.peekString().equalsIgnoreCase("all")) {
                 SettingsUtil.modifiedSettings(Baritone.settings()).forEach(Settings.Setting::reset);
+                SettingsUtil.forgetAllUnreadable();
                 logDirect("All settings have been reset to their default values");
                 SettingsUtil.save(Baritone.settings());
                 return;
@@ -142,6 +146,12 @@ public class SetCommand extends Command {
                 .findFirst()
                 .orElse(null);
         if (setting == null) {
+            if (resetting && SettingsUtil.forgetUnreadable(settingName)) {
+                // not a setting here, but settings.txt had a line for it
+                logDirect("Removed " + settingName + " from the settings file");
+                SettingsUtil.save(Baritone.settings());
+                return;
+            }
             throw new CommandInvalidTypeException(args.consumed(), "a valid setting");
         }
         if (setting.isJavaOnly()) {
@@ -202,6 +212,9 @@ public class SetCommand extends Command {
             } else if (setting.getName().equals("prefixControl") && !(Boolean) setting.value) {
                 logDirect("Warning: Prefixed commands will no longer work. If you want to revert this change, use chat control (if enabled) or click the old value listed above.", ChatFormatting.RED);
             }
+        }
+        if (doingSomething) {
+            SettingsUtil.forgetUnreadable(setting.getName()); // setting a value did that already
         }
         SettingsUtil.save(Baritone.settings());
     }

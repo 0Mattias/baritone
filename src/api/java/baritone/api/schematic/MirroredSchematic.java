@@ -45,6 +45,16 @@ public class MirroredSchematic implements ISchematic {
     }
 
     @Override
+    public boolean isKept(int x, int y, int z, BlockState current) {
+        return schematic.isKept(
+                mirrorX(x, widthX(), mirror),
+                y,
+                mirrorZ(z, lengthZ(), mirror),
+                mirror(current, mirror)
+        );
+    }
+
+    @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
         return mirror(schematic.desiredState(
                 mirrorX(x, widthX(), mirror),

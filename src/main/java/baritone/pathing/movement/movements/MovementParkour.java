@@ -64,7 +64,7 @@ public class MovementParkour extends Movement {
         if (!context.allowParkour) {
             return;
         }
-        if (!context.allowJumpAtBuildLimit && y >= context.maxY) {
+        if (!context.allowJumpAtBuildLimit && y > context.maxY) {
             return;
         }
         int xDiff = dir.getStepX();

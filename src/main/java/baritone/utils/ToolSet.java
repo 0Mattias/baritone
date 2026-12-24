@@ -23,17 +23,17 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.effects.EnchantmentAttributeEffect;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -58,20 +58,6 @@ public class ToolSet {
     private final ToDoubleFunction<Block> backendCalculation;
 
     private final LocalPlayer player;
-
-    /**
-     * Used for evaluating the material cost of a tool.
-     * see {@link #getMaterialCost(ItemStack)}
-     * Prefer tools with lower material cost (lower index in this list).
-     */
-    private static final List<TagKey<Item>> materialTagsPriorityList = List.of(
-        ItemTags.WOODEN_TOOL_MATERIALS,
-        ItemTags.STONE_TOOL_MATERIALS,
-        ItemTags.IRON_TOOL_MATERIALS,
-        ItemTags.GOLD_TOOL_MATERIALS,
-        ItemTags.DIAMOND_TOOL_MATERIALS,
-        ItemTags.NETHERITE_TOOL_MATERIALS
-    );
 
     public ToolSet(LocalPlayer player) {
         breakStrengthCache = new Object2DoubleOpenHashMap<>();
@@ -99,15 +85,31 @@ public class ToolSet {
      * Evaluate the material cost of a possible tool.
      * If all else is equal, we want to prefer the tool with the lowest material cost.
      * i.e. we want to prefer a wooden pickaxe over a stone pickaxe, if all else is equal.
+     * And something that doesn't wear out at all over any of them.
      * @param itemStack a possibly empty ItemStack
-     * @return values from 0 up
+     * @return how long it lasts, which goes up with the material, or -1 if it doesn't wear out
      */
-    private int getMaterialCost(ItemStack itemStack) {
-        for (int i = 0; i < materialTagsPriorityList.size(); i++) {
-            final TagKey<Item> tag = materialTagsPriorityList.get(i);
-            if (itemStack.is(tag)) return i;
+    static int getMaterialCost(ItemStack itemStack) {
+        // not the *_TOOL_MATERIALS item tags: those are what a tool is made and repaired with, planks and diamonds. no
+        // tool is in them, so every one of them used to tie, and the first one on the hotbar won
+        return itemStack.isDamageableItem() ? itemStack.getMaxDamage() : -1;
+    }
+
+    /**
+     * The same, with every weapon after everything else. A sword, a trident and a mace wear out twice as fast from a block
+     * as what is made for it, and it's what the player fights with
+     */
+    private static long getCost(ItemStack itemStack, Block b) {
+        int cost = getMaterialCost(itemStack);
+        Tool tool = itemStack.get(DataComponents.TOOL);
+        if (cost < 0 || tool == null || tool.damagePerBlock() <= 1) {
+            return cost;
         }
-        return -1;
+        // a sword breaks these at once, but not because it's any faster at them, so calculateSpeedVsBlock doesn't know
+        if (b == Blocks.BAMBOO || b == Blocks.BAMBOO_SAPLING) {
+            return cost;
+        }
+        return cost + (long) Integer.MAX_VALUE;
     }
 
     public boolean hasSilkTouch(ItemStack stack) {
@@ -146,7 +148,7 @@ public class ToolSet {
 
         int best = 0;
         double highestSpeed = Double.NEGATIVE_INFINITY;
-        int lowestCost = Integer.MIN_VALUE;
+        long lowestCost = Integer.MIN_VALUE;
         boolean bestSilkTouch = false;
         BlockState blockState = b.defaultBlockState();
         for (int i = 0; i < 9; i++) {
@@ -163,11 +165,14 @@ public class ToolSet {
             if (speed > highestSpeed) {
                 highestSpeed = speed;
                 best = i;
-                lowestCost = getMaterialCost(itemStack);
+                lowestCost = getCost(itemStack, b);
                 bestSilkTouch = silkTouch;
             } else if (speed == highestSpeed) {
-                int cost = getMaterialCost(itemStack);
-                if ((cost < lowestCost && (silkTouch || !bestSilkTouch)) ||
+                long cost = getCost(itemStack, b);
+                // everything is as fast at a block that breaks at once, and those don't wear out a hoe or a pickaxe.
+                // so there the first slot stays the best one, which may have fortune, or be the shears for short grass
+                boolean breaksAtOnce = speed == Double.POSITIVE_INFINITY;
+                if ((!breaksAtOnce && cost < lowestCost && (silkTouch || !bestSilkTouch)) ||
                         (preferSilkTouch && !bestSilkTouch && silkTouch)) {
                     highestSpeed = speed;
                     best = i;

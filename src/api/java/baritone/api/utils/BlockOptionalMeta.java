@@ -351,7 +351,9 @@ public final class BlockOptionalMeta {
                 layeredRegistryAccess,
                 pendingTags,
                 closeableResourceManager,
-                Minecraft.getInstance()
+                // here, not on the game's thread. #farm gets here on another one, which holds the lock on drops and waits
+                // for this to be done, and the game's thread can be waiting for that lock
+                Runnable::run
             ).thenApply(r -> r.layers().compositeAccess());
         }
     }
