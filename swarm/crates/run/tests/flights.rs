@@ -303,6 +303,33 @@ fn goes_along_when_everybodys_clock_jumps() {
     } }
 }
 
+/// A step back that's no jump to another clock. Nobody got an order until the clock was back where it had been, and by then
+/// they were landing.
+#[test]
+fn notices_soon_when_the_clock_steps_back() {
+    for back in [22, 60, 180, 200] { for flying in [false, true] {
+        let mut w = World::new(set(Start::Ring, vec![How::Net; 3]), 11);
+        while w.show.flown.is_empty() || flying && !w.show.news.iter().rev().take(3).any(|n| n == "closing in") { w.tick(); }
+        (w.t, w.lenient) = (w.t - back, true);
+        for b in &mut w.all { b.order = None; }
+        w.mail.clear();
+        for _ in 0..12 { w.tick(); }
+        assert!(w.all.iter().all(|b| b.order.is_some()), "{back} {flying}: {:?}", w.show.news);
+        w.all_flights();
+        assert_eq!(w.show.flown.len(), 3, "{back} {flying}");
+    } }
+}
+
+/// One game may be behind, or go to another server. The clock is still that of the others.
+#[test]
+fn one_clock_that_steps_back_changes_nothing() {
+    let state = |b: &str, t| Up::State(State { bot: b.into(), t, p: [0., 108., 0.], hp: 20., gliding: true, rockets: 64, wing: 400, ..State::default() }).line();
+    let mut s = Show::new(set(Start::Ring, vec![How::Net]));
+    for b in ["bot0", "Runner", "bot1", "bot2"] { s.hear(&hello(b)).unwrap(); }
+    for t in 500..520 { for b in ["Runner", "bot0", "bot1", "bot2"] { s.hear(&state(b, if b == "bot0" && t > 510 { t - 100 } else { t })).unwrap(); } }
+    assert!(s.news.iter().all(|n| !n.starts_with("the server's clock")), "{:?}", s.news);
+}
+
 /// The first to come may be on another server. It must not shut out the others.
 #[test]
 fn one_player_on_another_server_shuts_nobody_out() {

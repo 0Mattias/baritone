@@ -26,8 +26,8 @@ swarm". Type `#stop` there. It has to say "Left the swarm", and `swarm-run` that
 nobody may take off, the stopped player least of all. Then `#reset swarmPlanner` and `#set swarmPlanner 127.0.0.1:4747` in the first game:
 both flights are flown. Once with the runner stopped, twice with a bot.
 
-**3.** `--flights 4`. When "closing in" shows for the first flight, `/clear Runner minecraft:firework_rocket`. Wait until `swarm-run` says that the
-runner can't fly, and 30 seconds more. Refill it. The same with a bot in place of the runner.
+**3.** `--flights 4`. When "closing in" shows for the first flight, `/clear Runner minecraft:firework_rocket`. Wait until `swarm-run` says
+"still waiting: the runner is out of rockets", which takes about a minute after the flight is over. Refill it. The same with a bot in place of the runner.
 
 **4.** `--flights 3`. After the first flight, disconnect all four games from the server, wait 30 seconds, and join again.
 

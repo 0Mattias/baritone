@@ -194,20 +194,21 @@ public final class SwarmBot {
     // straight on from here it would take up to 180 blocks
     private static final double FLARE_HEIGHT = 10;
     private static final double GROUND_SEARCH = 48;
-    private static final double LANDING_RADIUS = 14;
     // a glide takes about this many ticks to turn to where it looks
     private static final double TURN_TICKS = 8;
-    // all the ground this far around the spot has to be dry, looked at every few blocks. not wider, or an island won't do
-    private static final int SPOT_RADIUS = 24;
-    private static final int SPOT_STEP = 4;
-    // spots are looked for in rings, one ring a tick, out to about as far as a client has land
-    private static final int SEARCH_STEP = 12;
-    private static final int SEARCH_RINGS = 14;
-    private static final int SEARCH_WAYS = 16;
-    // each ring at its own height first, for what a glide gets to, and then higher and higher, as far as the fireworks go
-    private static final int SEARCH_CLIMB = 15;
-    private static final int SEARCH_CLIMBS = 6;
-    private static final int CLIMB_PER_FIREWORK = 25;
+    // it goes round the spot once it's this near to the circle. before that it's on its way, and must be getting nearer
+    private static final double CIRCLE_NEAR = 10;
+    private static final double MISSED_BY = 32;
+    // a glide that ends on a hillside slows down from here on
+    private static final double TOUCH_NEAR = 16;
+    // with nothing to land on in sight it stays this near to the height it had, or it would sink into the void
+    private static final double VOID_BLOCKS = 24;
+    // land that's too small to circle down on may still do for a glide from the right place. it's flown over this often, from
+    // this far away
+    private static final int PATCH_PASSES = 6;
+    private static final double PATCH_FAR = 90;
+    // up a cliff or over a ridge. the steeper, the higher a firework gets
+    private static final double STEEP_CLIMB = 2.5;
     // on the way to a spot, not lower than this over what isn't dry
     private static final double CROSSING_HEIGHT = 16;
 
@@ -238,9 +239,13 @@ public final class SwarmBot {
     private long newest;
     private long clock = Long.MIN_VALUE;
     private Vec3 landingHeading;
-    private Vec3 landingSpot;
-    private int landingRing;
-    private boolean landingClimb;
+    private double landingFrom;
+    private SwarmLanding landingSearch;
+    private SwarmLanding.Place landingPlace;
+    private double landingNearest;
+    private boolean circling;
+    private Vec3 patch;
+    private int patchPasses;
     private double fallen;
     private int level;
     private boolean jumped;
@@ -500,6 +505,7 @@ public final class SwarmBot {
             if (this.place != null) {
                 this.sights.clear();
                 this.trip = null;
+                this.landingHeading = null; // what it has found to land on is in the other place
                 this.placeSaid = false;
                 if (this.order != null) {
                     this.order = SwarmOrder.land(this.order.n);
@@ -688,7 +694,6 @@ public final class SwarmBot {
             // falling without a glide is out of our hands from here on
             this.order = null;
             this.landingHeading = null;
-            this.landingSpot = null;
             move.done = true;
             return;
         }
@@ -696,111 +701,117 @@ public final class SwarmBot {
         final Vec3 motion = body.motion();
         if (this.landingHeading == null) {
             this.landingHeading = SwarmPilot.unit(new Vec3(motion.x, 0, motion.z));
-            this.landingSpot = null;
-            this.landingRing = 0;
-            this.landingClimb = false;
+            this.landingFrom = pos.y;
+            this.landingSearch = null;
+            this.landingPlace = null;
+            this.patch = null;
+            this.patchPasses = 0;
         }
-        if (this.landingSpot == null) {
-            this.landingSpot = this.findSpot(body, pos);
+        final double off = this.landingPlace == null ? 0 : flat(pos.subtract(this.landingPlace.at));
+        if (this.landingPlace != null && off > this.landingNearest + MISSED_BY) {
+            this.landingPlace = null; // something has pushed it away, or it was put somewhere else
+        }
+        if (this.landingPlace == null) {
+            if (this.landingSearch != null && this.landingSearch.isOver()) {
+                this.turnToPatch(pos);
+            }
+            if (this.landingSearch == null || this.landingSearch.isOver()) {
+                this.landingSearch = new SwarmLanding(pos, this.landingHeading);
+            }
+            this.landingPlace = this.landingSearch.search(body);
+            this.landingNearest = Double.POSITIVE_INFINITY;
+            this.circling = false;
         }
         double height = 0;
         while (height < GROUND_SEARCH && !body.touches(pos.subtract(0, height + 1, 0))) {
             height++;
         }
-        if (this.landingSpot == null) {
-            this.cross(body, now, move, this.landingHeading, height < CROSSING_HEIGHT ? 0.5 : 0);
+        final SwarmLanding.Place place = this.landingPlace;
+        if (place == null) {
+            final boolean low = height < CROSSING_HEIGHT || height >= GROUND_SEARCH && pos.y < this.landingFrom - VOID_BLOCKS;
+            this.cross(body, now, move, this.landingHeading, low ? 0.5 : 0, !this.landingSearch.isBusyWithGlides());
             return;
         }
-        final Vec3 off = new Vec3(pos.x - this.landingSpot.x, 0, pos.z - this.landingSpot.z);
-        if (off.length() > SPOT_RADIUS) {
-            final double climb = this.landingClimb && pos.y < this.landingSpot.y ? 1 : height < CROSSING_HEIGHT ? 0.5 : 0;
-            this.cross(body, now, move, SwarmPilot.unit(off.scale(-1)), climb);
+        final Vec3 to = new Vec3(place.at.x - pos.x, 0, place.at.z - pos.z);
+        this.landingNearest = Math.min(this.landingNearest, to.length());
+        this.circling |= place.radius > 0 && to.length() < place.radius + CIRCLE_NEAR;
+        if (this.circling) {
+            this.circle(body, move, to, place.radius, height);
+        } else if (place.way == null) {
+            final double climb = place.up && pos.y < place.at.y ? STEEP_CLIMB : height < CROSSING_HEIGHT ? 0.5 : 0;
+            this.cross(body, now, move, SwarmPilot.unit(to), climb, true);
+        } else if (place.radius > 0) {
+            move.look = SwarmAir.avoid(pos, motion, place.way, body.boosted(), body);
+        } else if (!place.up) {
+            move.look = place.way; // any other look, and it ends somewhere else
+        } else {
+            final double climb = to.length() < TOUCH_NEAR && motion.length() > 0.7 ? 0.1 : 0;
+            move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(place.way.add(0, climb, 0)), body.boosted(), walls(body));
+        }
+    }
+
+    /**
+     * Nothing was found. Rather than away from the little land there is, over it once more
+     */
+    private void turnToPatch(final Vec3 pos) {
+        if (this.landingSearch.patch() != null && (this.patch == null || flat(pos.subtract(this.landingSearch.patch())) < flat(pos.subtract(this.patch)))) {
+            this.patch = this.landingSearch.patch();
+        }
+        if (this.patch == null || this.patchPasses >= PATCH_PASSES) {
             return;
         }
-        // round the spot the way it is flying already, and a little ahead on the circle, because a glide turns late
-        final Vec3 out = SwarmPilot.unit(off);
+        final Vec3 to = new Vec3(this.patch.x - pos.x, 0, this.patch.z - pos.z);
+        final boolean away = this.landingHeading.dot(to) < 0;
+        if (away && to.length() < PATCH_FAR) {
+            return;
+        }
+        if (away) {
+            this.patchPasses++;
+        }
+        this.landingHeading = SwarmPilot.unit(to);
+    }
+
+    /**
+     * Down in a circle around a place that is this way
+     */
+    private void circle(final Body body, final Move move, final Vec3 to, final double radius, final double height) {
+        final Vec3 motion = body.motion();
+        // round the way it is flying already, and a little ahead on the circle, because a glide turns late
+        final Vec3 out = SwarmPilot.unit(to.scale(-1));
         final Vec3 left = new Vec3(-out.z, 0, out.x);
         final double side = motion.dot(left) < 0 ? -1 : 1;
-        final double flat = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
-        final double ahead = Math.min(1.2, flat / LANDING_RADIUS * TURN_TICKS);
-        final double in = Math.max(-1, Math.min(1, (off.length() - LANDING_RADIUS) / LANDING_RADIUS)) + ahead;
+        final double ahead = Math.min(1.2, flat(motion) / radius * TURN_TICKS);
+        final double in = Math.max(-1, Math.min(1, (to.length() - radius) / radius)) + ahead;
         final Vec3 round = SwarmPilot.unit(left.scale(side).add(out.scale(-in)));
         // pulling up a little while there's speed to lose, and level to sink the rest
         final double climb = height > FLARE_HEIGHT ? -0.35 : motion.length() > 0.7 ? 0.1 : 0;
-        // walls count, the ground doesn't: that is where this is going
-        final SwarmAir.Blocks walls = (feet, way) -> body.touches(new Vec3(feet.x, Math.max(feet.y, pos.y + 0.5), feet.z), new Vec3(way.x, 0, way.z));
-        move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(round.add(0, climb, 0)), body.boosted(), walls);
+        move.look = SwarmAir.avoid(body.position(), motion, SwarmPilot.unit(round.add(0, climb, 0)), body.boosted(), walls(body));
+    }
+
+    /**
+     * Only what is in the way of a level flight from here. Not the ground, which is where a landing is going
+     */
+    private static SwarmAir.Blocks walls(final Body body) {
+        final double y = body.position().y + 0.5;
+        return (feet, way) -> body.touches(new Vec3(feet.x, Math.max(feet.y, y), feet.z), new Vec3(way.x, 0, way.z));
+    }
+
+    private static double flat(final Vec3 v) {
+        return Math.sqrt(v.x * v.x + v.z * v.z);
     }
 
     /**
      * On over what can't be landed on, with fireworks for as long as there are any
      */
-    private void cross(final Body body, final long now, final Move move, final Vec3 way, final double climb) {
-        final Vec3 pos = body.position();
+    private void cross(final Body body, final long now, final Move move, final Vec3 way, final double climb, final boolean mayFire) {
         final Vec3 motion = body.motion();
-        final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        move.firework = canFire && (climb > 0 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED);
+        final boolean canFire = mayFire && !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
+        move.firework = canFire && (climb > 0 || flat(motion) < WAITING_SPEED);
         final boolean boosted = body.boosted() || move.firework;
-        move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(way.add(0, boosted ? climb : 0, 0)), boosted, body);
+        move.look = SwarmAir.avoid(body.position(), motion, SwarmPilot.unit(way.add(0, boosted ? climb : 0, 0)), boosted, body);
         if (move.firework) {
             this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
         }
-    }
-
-    /**
-     * One ring of the search for the nearest dry spot, or {@code null}. Its height is the one to go there at
-     */
-    private Vec3 findSpot(final Body body, final Vec3 pos) {
-        final double r = this.landingRing * SEARCH_STEP;
-        final int ways = this.landingRing == 0 ? 1 : SEARCH_WAYS;
-        this.landingRing = (this.landingRing + 1) % SEARCH_RINGS;
-        final double heading = Math.atan2(this.landingHeading.z, this.landingHeading.x);
-        for (int climb = 0; climb <= SEARCH_CLIMBS && climb * SEARCH_CLIMB <= body.fireworks() * CLIMB_PER_FIREWORK; climb++) {
-            if (climb > 0 && body.touches(pos, new Vec3(0, climb * SEARCH_CLIMB, 0))) {
-                break;
-            }
-            final Vec3 from = pos.add(0, climb * SEARCH_CLIMB, 0);
-            for (int i = 0; i < ways; i++) {
-                // straight ahead first, then further and further to either side
-                final double angle = heading + (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * 2 * Math.PI / SEARCH_WAYS;
-                final Vec3 spot = from.add(r * Math.cos(angle), 0, r * Math.sin(angle));
-                // the cheap ones first: this can be a hundred spots a tick, and all the ground around one is thousands of blocks
-                if (body.dryGround(spot) <= spot.y && this.isOpen(body, from, spot) && this.isDry(body, spot)) {
-                    this.landingClimb = climb > 0;
-                    return spot;
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Whether nobody who comes down around here from the height of this spot gets into something that isn't dry. Rock that
-     * reaches up to that height is in the way, but it's no ground: a glide only slides off it
-     */
-    private boolean isDry(final Body body, final Vec3 spot) {
-        for (int x = -SPOT_RADIUS; x <= SPOT_RADIUS; x += SPOT_STEP) {
-            for (int z = -SPOT_RADIUS; z <= SPOT_RADIUS; z += SPOT_STEP) {
-                if (x * x + z * z <= SPOT_RADIUS * SPOT_RADIUS && Double.isNaN(body.dryGround(spot.add(x, 0, z)))) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Whether nothing stands between here and a spot at the same height
-     */
-    private boolean isOpen(final Body body, final Vec3 from, final Vec3 spot) {
-        final Vec3 way = spot.subtract(from);
-        final int steps = (int) Math.ceil(way.length());
-        for (int i = 1; i <= steps; i++) {
-            if (body.touches(from.add(way.scale((double) i / steps)))) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private void look(final Body body, final long now) {

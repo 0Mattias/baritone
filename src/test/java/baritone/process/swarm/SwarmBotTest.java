@@ -329,6 +329,50 @@ public class SwarmBotTest {
         landsDry(sky, new Vec3(0, 85, 0), 4);
     }
 
+    /**
+     * A slope counted as a wall from as soon as it was as high as the bot, and there was nothing else
+     */
+    @Test
+    public void landsOnAHillsideWithoutFireworks() {
+        for (final int steep : new int[]{1, 2}) {
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, Vec3.ZERO);
+            sky.ground = (x, z) -> x >= 20 ? Math.min(65 + steep * (x - 20), 200) : 50;
+            sky.lava = (x, z) -> x < 20 ? 64 : Integer.MIN_VALUE;
+            landsDry(sky, new Vec3(0, 90, 0), 0);
+            landsDry(sky, new Vec3(0, 90, 0), 2);
+            assertTrue("" + sky.used, sky.used <= 2);
+        }
+    }
+
+    /**
+     * It circled above the edge, and came down on the wrong side of it
+     */
+    @Test
+    public void landsOnACliffThatIsHardlyLower() {
+        for (final int lower : new int[]{1, 5, 10}) {
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, Vec3.ZERO);
+            sky.ground = (x, z) -> x >= 60 ? 90 - lower : x <= -100 ? 65 : 50;
+            sky.lava = (x, z) -> x < 60 && x > -100 ? 64 : Integer.MIN_VALUE;
+            landsDry(sky, new Vec3(0, 90, 0), 0);
+            landsDry(sky, new Vec3(0, 90, 0), 64);
+        }
+    }
+
+    /**
+     * No room for a circle. It flew on until all its fireworks were gone
+     */
+    @Test
+    public void landsOnAStripThatIsTooNarrowForACircle() {
+        for (final int wide : new int[]{16, 28, 44}) {
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, Vec3.ZERO);
+            sky.ground = (x, z) -> x >= 60 && x < 60 + wide ? 65 : 50;
+            sky.lava = (x, z) -> x >= 60 && x < 60 + wide ? Integer.MIN_VALUE : 64;
+            landsDry(sky, new Vec3(0, 110, 0), 64);
+            // all 24 of them together
+            assertTrue(sky.used + " fireworks for " + wide, sky.used <= 24);
+        }
+    }
+
     @Test
     public void landsRightThereInADryValley() {
         final SwarmSky sky = new SwarmSky(FLOOR, 400, Vec3.ZERO);
