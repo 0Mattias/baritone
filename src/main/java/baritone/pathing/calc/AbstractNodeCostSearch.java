@@ -110,7 +110,12 @@ public abstract class AbstractNodeCostSearch implements IPathFinder, Helper {
         this.startZ = startZ;
         this.goal = goal;
         this.context = context;
-        this.cells = new Long2ObjectOpenHashMap<>(Baritone.settings().pathingMapDefaultSize.value, Baritone.settings().pathingMapLoadFactor.value);
+        // with a negative size or a load factor that isn't between 0 and 1 the map throws, and that ends the game
+        float loadFactor = Baritone.settings().pathingMapLoadFactor.value;
+        if (!(loadFactor > 0 && loadFactor < 1)) {
+            loadFactor = Baritone.settings().pathingMapLoadFactor.defaultValue;
+        }
+        this.cells = new Long2ObjectOpenHashMap<>(Math.max(0, Baritone.settings().pathingMapDefaultSize.value), loadFactor);
     }
 
     public void cancel() {

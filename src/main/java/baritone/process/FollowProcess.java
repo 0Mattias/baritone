@@ -85,7 +85,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
             return false;
         }
         int maxDist = Baritone.settings().followTargetMaxDistance.value;
-        if (maxDist != 0 && entity.distanceToSqr(ctx.player()) > maxDist * maxDist) {
+        if (maxDist != 0 && entity.distanceToSqr(ctx.player()) > (double) maxDist * maxDist) {
             return false;
         }
         // this used to also check that the entity is in ctx.entitiesStream(), which it is, because that's where

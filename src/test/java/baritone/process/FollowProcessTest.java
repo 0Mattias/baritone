@@ -32,6 +32,7 @@ import org.junit.Test;
 import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class FollowProcessTest {
@@ -89,6 +90,7 @@ public class FollowProcessTest {
     @After
     public void restore() {
         settings.censorCoordinates.reset();
+        settings.followTargetMaxDistance.reset();
     }
 
     @Test
@@ -96,5 +98,14 @@ public class FollowProcessTest {
         process.follow(entity -> true);
         settings.censorCoordinates.value = true;
         assertEquals("Following [Bob]", process.displayName());
+    }
+
+    @Test
+    public void aBigDistanceIsNotNone() {
+        process.follow(entity -> true);
+        settings.followTargetMaxDistance.value = 1000;
+        assertFalse(process.isActive());
+        settings.followTargetMaxDistance.value = 50_000; // times itself is more than an int holds
+        assertTrue(process.isActive());
     }
 }
