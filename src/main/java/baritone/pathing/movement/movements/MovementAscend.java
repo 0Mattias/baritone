@@ -214,6 +214,9 @@ public class MovementAscend extends Movement {
         PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
         BlockState jumpingOnto = BlockStateInterface.get(ctx, positionToPlace);
         if (!MovementHelper.canWalkOn(ctx, positionToPlace, jumpingOnto)) {
+            if (isRefused(positionToPlace)) {
+                return state.setStatus(MovementStatus.UNREACHABLE);
+            }
             ticksWithoutPlacement++;
             placedBlocks.aboutToPlace(positionToPlace);
             if (MovementHelper.attemptToPlaceABlock(state, baritone, dest.below(), false, true) == PlaceResult.READY_TO_PLACE) {

@@ -98,12 +98,12 @@ public final class PlacedBlocks {
 
     /**
      * @param pos A block that's there
-     * @return Whether we've only just placed it, the server may still take it back, and falling down there would hurt
+     * @return Whether we've only just placed it, the server may still take it back, and falling down there would hurt. If it
+     * has just taken one back, a step up on solid ground counts too: with that gone we can slip over the edge beside it
      */
     public boolean isUncertain(BetterBlockPos pos) {
         return !answered && pos.equals(placed) && ticksWaited < LONGEST_WAIT
-                && (inDoubt > 0 || accepted == null || accepted.distSqr(pos) > 9)
-                && hurtsToFallPast(ctx, pos);
+                && (inDoubt > 0 || (accepted == null || accepted.distSqr(pos) > 9) && hurtsToFallPast(ctx, pos));
     }
 
     /**

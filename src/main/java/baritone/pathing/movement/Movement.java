@@ -26,6 +26,7 @@ import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
 import baritone.behavior.PathingBehavior;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.Refused;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -246,6 +247,16 @@ public abstract class Movement implements IMovement, MovementHelper {
             return above < (ctx.player().onGround() ? -0.5 : 0.1);
         }
         return above < 0.6;
+    }
+
+    /**
+     * Whether the server has taken back what we've placed here, more than once. A path can still lead over it: a search
+     * that starts right after our click takes the block for one that's there. For movements that can't be cancelled while
+     * they wait for it, or they'd go on for ever
+     */
+    protected boolean isRefused(BetterBlockPos pos) {
+        Refused.Known refused = ((Baritone) baritone).getInputOverrideHandler().getRefused().known();
+        return refused != null && refused.contains(pos.x, pos.y, pos.z);
     }
 
     /**

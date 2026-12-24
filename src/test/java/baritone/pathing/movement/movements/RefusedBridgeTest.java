@@ -27,9 +27,12 @@ import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.PlacedBlocks;
+import baritone.utils.Refused;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -114,5 +117,26 @@ public class RefusedBridgeTest {
         update(climb, true);
         blocks.onAnswer(1);
         update(climb, false);
+    }
+
+    /**
+     * A search can start while the block is still to be seen. The path from there can't be cancelled at the edge, so the
+     * movement itself has to end it, or it clicks there for ever
+     */
+    @Test
+    public void givesUpWhereItIsTakenBackEveryTime() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        Refused refused = baritone.getInputOverrideHandler().getRefused();
+        for (int y : new int[]{FLOOR, FLOOR + 1}) {
+            for (int i = 0; i < 2; i++) {
+                refused.changed(new BlockPos(6, y, 5), air);
+                for (int j = 0; j < 10; j++) {
+                    refused.tick(pos -> air, (pos, ticks) -> false);
+                }
+            }
+        }
+        assertEquals(MovementStatus.UNREACHABLE, update(new MovementTraverse(baritone, SRC, SRC.east()), false));
+        world.standAt(5.5, FLOOR + 0.9375, 5.5);
+        assertEquals(MovementStatus.UNREACHABLE, update(new MovementAscend(baritone, SRC, SRC.east().above()), false));
     }
 }

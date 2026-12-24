@@ -83,6 +83,23 @@ public class PlacedBlocksTest {
         }
     }
 
+    /**
+     * On solid ground, but maybe right beside an edge
+     */
+    @Test
+    public void afterOneWasTakenBackAStepUpWaitsToo() {
+        for (int x = 3; x < 6; x++) {
+            set(x, FLOOR - 1, Blocks.STONE);
+        }
+        place(3);
+        assertFalse(blocks.mustWaitFor(at(3)));
+        refuse(3);
+        place(4);
+        assertTrue(blocks.mustWaitFor(at(4)));
+        blocks.onAnswer(clicks);
+        assertFalse(blocks.mustWaitFor(at(4)));
+    }
+
     @Test
     public void anotherBridgeWaitsAgain() {
         place(3);

@@ -285,6 +285,9 @@ public class MovementTraverse extends Movement {
             return state;
         } else {
             wasTheBridgeBlockAlwaysThere = false;
+            if (isRefused(positionToPlace)) {
+                return state.setStatus(MovementStatus.UNREACHABLE);
+            }
             placedBlocks.aboutToPlace(positionToPlace);
             Block standingOn = BlockStateInterface.get(ctx, feet.below()).getBlock();
             if (standingOn.equals(Blocks.SOUL_SAND) || standingOn.equals(Blocks.MUD) || standingOn instanceof SlabBlock) { // see issue #118
