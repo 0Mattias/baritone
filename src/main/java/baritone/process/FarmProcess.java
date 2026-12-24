@@ -37,6 +37,7 @@ import baritone.api.utils.input.Input;
 import baritone.cache.FasterWorldScanner;
 import baritone.pathing.movement.MovementHelper;
 import baritone.process.swarm.SwarmBox;
+import baritone.process.swarm.SwarmTask;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -691,7 +692,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         if (goalz.isEmpty() && part != null) {
             if (part.away(ctx.player().getX(), ctx.player().getY(), ctx.player().getZ()) > NEAR_PART) {
                 // too far away to see what there is
-                return new PathingCommand(new SwarmWalkProcess.About(center.getX(), center.getY(), center.getZ(), NEAR_PART), PathingCommandType.SET_GOAL_AND_PATH);
+                return new PathingCommand(new SwarmWalkProcess.About(center.getX(), center.getY(), center.getZ(), NEAR_PART, SwarmTask.HILL), PathingCommandType.SET_GOAL_AND_PATH);
             }
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }

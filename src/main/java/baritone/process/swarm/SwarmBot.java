@@ -231,7 +231,7 @@ public final class SwarmBot {
     private static final int ROUTE_POINTS = 48;
 
     // what one needs to get anywhere from an empty bag. "me" and "near" are things to look at
-    private static final String[] SKILLS = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "me", "near"};
+    private static final String[] SKILLS = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"};
 
     private final String name;
     private final int sightDelay;

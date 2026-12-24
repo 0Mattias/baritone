@@ -221,6 +221,7 @@ final class SwarmGround implements SwarmWork.Ground {
             case USE:
             case SLEEP:
             case STEP:
+            case SHUT:
                 return baritone.getSwarmUseProcess();
             case HIT:
                 return baritone.getSwarmHitProcess();

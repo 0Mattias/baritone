@@ -420,7 +420,7 @@ public class SwarmSkillTest {
     public void hitsUntilItIsGone() {
         final int cow = this.yard.cow(8.5, 64, 8.5);
         this.bag(3, Items.IRON_SWORD, 1);
-        final SwarmTask task = SwarmTask.hit("h", cow, "iron_sword");
+        final SwarmTask task = SwarmTask.hit("h", cow, "iron_sword", false);
         final SwarmSkillProcess process = this.begin(task);
         final PathingCommand command = process.onTick(false, true);
         assertTrue(command.goal.isInGoal(8, 64, 9));
@@ -429,7 +429,52 @@ public class SwarmSkillTest {
         assertTrue(this.finish(task, process).done);
         assertEquals(3, this.yard.hits());
         assertEquals(Items.IRON_SWORD, this.yard.inventory.getSelected().getItem());
-        assertTrue("never heard of it", this.run(SwarmTask.hit("i", 5, null)).noWay);
+        assertTrue("never heard of it", this.run(SwarmTask.hit("i", 5, null, false)).noWay);
+    }
+
+    @Test
+    public void letsItCome() {
+        final SwarmTask task = SwarmTask.hit("h", this.yard.cow(8.5, 64, 4.5), null, true);
+        this.yard.stand(8, 64, 10);
+        final SwarmSkillProcess process = this.begin(task);
+        for (int i = 0; i < 50; i++) {
+            assertNull("it stays under its roof", process.onTick(false, true).goal);
+        }
+        assertEquals(0, this.yard.hits());
+        this.yard.stand(8, 64, 6);
+        assertTrue(this.finish(task, process).done);
+    }
+
+    @Test
+    public void closesItselfIn() {
+        this.bag(2, Items.COBBLESTONE, 20);
+        for (int x = 6; x <= 10; x++) {
+            for (int z = 6; z <= 10; z++) {
+                for (int y = 60; y < 64; y++) {
+                    this.yard.put(x, y, z, Blocks.STONE);
+                }
+            }
+        }
+        // three deep in a hole, with a tunnel to one side
+        for (int y = 61; y < 64; y++) {
+            this.yard.put(8, y, 8, Blocks.AIR);
+        }
+        this.yard.put(9, 61, 8, Blocks.AIR);
+        this.yard.put(9, 62, 8, Blocks.AIR);
+        this.yard.stand(8, 61, 8);
+        this.yard.useOn = (hand, hit) -> {
+            final BlockPos at = hit.getBlockPos().relative(hit.getDirection());
+            this.yard.put(at.getX(), at.getY(), at.getZ(), Blocks.COBBLESTONE);
+            this.yard.inventory.getSelected().shrink(1);
+            return InteractionResult.SUCCESS;
+        };
+        assertTrue(this.run(SwarmTask.shut("s", "cobblestone")).done);
+        assertEquals(17, this.carries(Items.COBBLESTONE));
+        assertTrue("nothing left to do", this.run(SwarmTask.shut("t", "cobblestone")).done);
+        assertEquals(17, this.carries(Items.COBBLESTONE));
+        this.yard.stand(3, 64, 3);
+        assertTrue("there is nothing to put a roof against", this.run(SwarmTask.shut("u", "cobblestone")).noWay);
+        assertEquals("but walls are", 9, this.carries(Items.COBBLESTONE));
     }
 
     @Test

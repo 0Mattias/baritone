@@ -101,6 +101,12 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         final Vec3 at = new Vec3(clamp(eyes.x, box.minX, box.maxX), clamp(eyes.y, box.minY, box.maxY), clamp(eyes.z, box.minZ, box.maxZ));
         final boolean inReach = at.distanceTo(eyes) < ctx.player().entityInteractionRange() - MARGIN && (ctx.player().hasLineOfSight(target) || target instanceof ItemFrame);
         final PathingCommand after = new PathingCommand(new GoalNear(target.blockPosition(), target instanceof ItemFrame ? 2 : 1), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        if (!inReach && this.task.stay) {
+            if (isSafeToCancel) { // that's what makes an enderman come
+                baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(eyes, target.getEyePosition(), ctx.playerRotations()), true);
+            }
+            return STAY;
+        }
         if (!inReach) {
             return after;
         }
@@ -116,7 +122,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             });
             this.hits++;
         }
-        return isSafeToCancel ? STAY : after;
+        return isSafeToCancel || this.task.stay ? STAY : after;
     }
 
     private static double clamp(final double v, final double min, final double max) {

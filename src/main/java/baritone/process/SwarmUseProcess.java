@@ -41,6 +41,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -76,6 +77,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final int STEP_TICKS = 200;
     private static final int LIE_TICKS = 40;
     private static final double REACH = 4;
+    private static final double OFF_CENTER = 0.18;
     private static final double EYES = 1.62;
     private static final long NIGHT = 12_000;
     private static final long DAY = 24_000;
@@ -159,6 +161,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                 return this.throwIt(isSafeToCancel);
             case STEP:
                 return this.step(isSafeToCancel);
+            case SHUT:
+                return this.shut(isSafeToCancel);
             case SLEEP:
                 if (ctx.player().isSleeping()) {
                     this.lay = true;
@@ -381,7 +385,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
      */
     private BlockHitResult see(final BlockPos on, final Direction side, final boolean isBucket) {
         final BlockState state = ctx.world().getBlockState(on);
-        final boolean scoops = isBucket && ctx.player().getItemInHand(this.handWith(SwarmClicks.named(this.task.what))).getItem() == Items.BUCKET;
+        final boolean scoops = isBucket && this.handWith(SwarmClicks.named(this.task.what)) != null && ctx.player().getItemInHand(this.handWith(SwarmClicks.named(this.task.what))).getItem() == Items.BUCKET;
         final VoxelShape shape = state.getShape(ctx.world(), on);
         final AABB box = shape.isEmpty() ? new AABB(0, 0, 0, 1, 0.8, 1) : shape.bounds();
         final Vec3 eyes = ctx.player().getEyePosition(1);
@@ -487,6 +491,81 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         public String toString() {
             return "within reach of something";
         }
+    }
+
+    // closing itself in
+
+    /**
+     * The openings around it that something could come through, the lowest first: what is put there holds the next one
+     */
+    static List<BlockPos> openings(final Level world, final BlockPos feet) {
+        final List<BlockPos> openings = new ArrayList<>();
+        for (final BlockPos body : new BlockPos[]{feet, feet.above()}) {
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                openings.add(body.relative(side));
+            }
+        }
+        openings.add(feet.above(2));
+        openings.removeIf(pos -> !world.getBlockState(pos).getCollisionShape(world, pos).isEmpty());
+        return openings;
+    }
+
+    private PathingCommand shut(final boolean isSafeToCancel) {
+        final List<BlockPos> openings = openings(ctx.world(), new BlockPos(ctx.playerFeet()));
+        if (openings.isEmpty()) {
+            return this.end(State.DONE);
+        }
+        if (openings.size() != this.before) {
+            this.before = openings.size();
+            this.tries = 0;
+        }
+        if (!isSafeToCancel || !ctx.player().onGround() || this.waiting-- > 0) {
+            return STAY;
+        }
+        final Vec3 feet = ctx.playerFeetAsVec();
+        final Vec3 off = new Vec3(ctx.playerFeet().x + 0.5 - feet.x, 0, ctx.playerFeet().z + 0.5 - feet.z);
+        if (off.length() > OFF_CENTER && this.blind < BLIND_TICKS) {
+            this.blind++; // no block goes where a part of it is
+            baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(Vec3.ZERO, off, ctx.playerRotations()), false);
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+            baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+            return STAY;
+        }
+        final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
+        if (!this.take(what)) {
+            return this.end(State.OUT);
+        }
+        final InteractionHand hand = this.handWith(what);
+        if (hand == null) {
+            return STAY;
+        }
+        for (final BlockPos opening : openings) {
+            for (final Direction side : Direction.values()) {
+                final BlockPos on = opening.relative(side);
+                final BlockState state = ctx.world().getBlockState(on);
+                if (state.getShape(ctx.world(), on).isEmpty() || state.canBeReplaced() || state.getMenuProvider(ctx.world(), on) != null) {
+                    continue; // or it would open that
+                }
+                final BlockHitResult hit = this.see(on, side.getOpposite(), false);
+                if (hit == null) {
+                    continue;
+                }
+                if (this.tries >= MAX_TRIES) {
+                    return this.end(State.NOTHING);
+                }
+                final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
+                baritone.getLookBehavior().updateTarget(look, true);
+                if (++this.aimed <= AIM_TICKS) {
+                    return STAY;
+                }
+                this.aimed = 0;
+                this.tries++;
+                this.waiting = ANSWER_TICKS / 2;
+                this.looking(look, () -> this.rightClick(hand, hit, false));
+                return STAY;
+            }
+        }
+        return this.end(State.NO_WAY); // nothing to put a block against
     }
 
     // into a portal

@@ -106,7 +106,11 @@ public final class SwarmTask {
         /**
          * Into a portal that lies on the ground
          */
-        STEP;
+        STEP,
+        /**
+         * Put a block into every opening around it
+         */
+        SHUT;
 
         /**
          * Whether it's over at once when it says so. The others count again, because the server may take something back
@@ -218,6 +222,10 @@ public final class SwarmTask {
      */
     public final int id;
     /**
+     * For {@link Kind#HIT}: let it come, and look it in the eye until then
+     */
+    public final boolean stay;
+    /**
      * For {@link Kind#GO}: how much higher or lower is still there
      */
     public final int high;
@@ -245,6 +253,7 @@ public final class SwarmTask {
         this.look = fields.look;
         this.id = fields.id;
         this.high = fields.high;
+        this.stay = fields.stay;
     }
 
     /**
@@ -271,6 +280,7 @@ public final class SwarmTask {
         private float[] look;
         private int id;
         private int high = HILL;
+        private boolean stay;
     }
 
     public static SwarmTask halt(final String job) {
@@ -402,11 +412,21 @@ public final class SwarmTask {
     /**
      * @param with what to have in its hand for it, or {@code null}
      */
-    public static SwarmTask hit(final String job, final int id, final String with) {
+    public static SwarmTask hit(final String job, final int id, final String with, final boolean stay) {
         final Fields fields = new Fields();
         fields.id = id;
+        fields.stay = stay;
         fields.what = with;
         return new SwarmTask(Kind.HIT, job, fields);
+    }
+
+    /**
+     * @param with the block to do it with
+     */
+    public static SwarmTask shut(final String job, final String with) {
+        final Fields fields = new Fields();
+        fields.what = with;
+        return new SwarmTask(Kind.SHUT, job, fields);
     }
 
     private static String problem(final int count) {
@@ -470,11 +490,13 @@ public final class SwarmTask {
             case "sleep":
                 return at(Kind.SLEEP, job, SwarmBox.readSpot(act.getAsJsonArray("at")));
             case "hit":
-                return hit(job, act.get("id").getAsInt(), text(act, "with"));
+                return hit(job, act.get("id").getAsInt(), text(act, "with"), act.has("stay") && act.get("stay").getAsBoolean());
             case "respawn":
                 return at(Kind.RESPAWN, job, null);
             case "step":
                 return at(Kind.STEP, job, SwarmBox.readSpot(act.getAsJsonArray("to")));
+            case "shut":
+                return shut(job, act.get("what").getAsString());
             default:
                 return null;
         }

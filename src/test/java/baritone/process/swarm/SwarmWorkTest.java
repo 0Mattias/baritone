@@ -618,13 +618,15 @@ public class SwarmWorkTest {
         assertEquals(SwarmTask.Kind.SLEEP, this.on("12", "{\"do\":\"sleep\",\"at\":[1,64,2]}").kind);
         assertEquals(77, this.on("13", "{\"do\":\"hit\",\"id\":77,\"with\":\"iron_sword\"}").id);
         assertEquals(SwarmTask.Kind.STEP, this.on("14", "{\"do\":\"step\",\"to\":[1,64,2]}").kind);
+        assertEquals("cobblestone", this.on("17", "{\"do\":\"shut\",\"what\":\"cobblestone\"}").what);
+        assertTrue(this.on("18", "{\"do\":\"hit\",\"id\":77,\"stay\":true}").stay);
         assertEquals(6, this.on("15", GO).high);
         assertEquals(0, this.on("16", "{\"do\":\"go\",\"to\":[10,64,10],\"near\":0,\"high\":0}").high);
         assertEquals(0, this.said("cannot").size());
         this.bot.connected();
         this.tick(1);
         final String can = this.said("hello").get(0).get("can").toString();
-        for (final String skill : new String[]{"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "me", "near"}) {
+        for (final String skill : new String[]{"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"}) {
             assertTrue(skill, can.contains("\"" + skill + "\""));
         }
     }
