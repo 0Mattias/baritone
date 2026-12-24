@@ -144,8 +144,11 @@ public class HoveringTest {
     @Test
     public void doesNotWaitForeverWhenSomethingHoldsItUp() {
         hover(10);
+        assertFalse(searches());
+        // a cobweb right above the ground
+        world.standAt(5.5, GROUND + 2, 5.5);
         fallsAt(0.001);
-        for (int i = 0; i < 19; i++) {
+        for (int i = 1; i < 19; i++) {
             assertFalse(searches());
         }
         assertTrue(searches());

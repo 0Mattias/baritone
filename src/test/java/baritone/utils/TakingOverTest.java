@@ -40,7 +40,11 @@ import baritone.process.FollowProcess;
 import baritone.process.GetToBlockProcess;
 import baritone.process.MineProcess;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -69,6 +73,7 @@ public class TakingOverTest {
     private Baritone baritone;
     private PathingBehavior pathing;
     private PathingControlManager manager;
+    private LocalPlayer player; // nobody, unless the test says so
 
     // looking for a block needs a player, and there is none. the world only knows which dimension it is
     private static final class Looking extends RuntimeException {}
@@ -136,6 +141,13 @@ public class TakingOverTest {
                     return world;
                 case "playerFeet":
                     return new BetterBlockPos(0, 64, 0);
+                case "playerController":
+                    return TestBaritone.controller(GameType.SURVIVAL);
+                case "player":
+                    if (player == null) {
+                        throw new Looking();
+                    }
+                    return player;
                 case "getSelectedBlock":
                     return Optional.empty();
                 default:
@@ -284,6 +296,9 @@ public class TakingOverTest {
     @Test
     public void miningSomethingElseTurnsAround() {
         MineProcess process = baritone.getMineProcess();
+        // whether the game lets it break anything depends on the mode, and on what there is in the inventory
+        player = TestBaritone.allocate(LocalPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
         // it explores, and how deep depends on how deep the world is
         Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", net.minecraft.data.registries.VanillaRegistries.createLookup()
