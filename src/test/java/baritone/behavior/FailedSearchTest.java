@@ -29,6 +29,7 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.IElytraProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
@@ -38,6 +39,7 @@ import baritone.utils.PathingControlManager;
 import baritone.utils.pathing.BetterWorldBorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -68,6 +70,7 @@ public class FailedSearchTest {
     private static final Goal SECOND = new GoalBlock(5, 80, 5);
 
     private boolean allowBreak;
+    private TestWorld world;
     private Baritone baritone;
     private PathingBehavior pathing;
     private PathingControlManager manager;
@@ -80,7 +83,7 @@ public class FailedSearchTest {
         allowBreak = TestSettings.get().allowBreak.value;
         TestSettings.get().allowBreak.value = false; // there is no hotbar to look for a tool in
 
-        TestWorld world = new TestWorld();
+        world = new TestWorld();
         world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
         world.standAt(5.5, 61, 5.5);
         baritone = TestBaritone.with(world);
@@ -467,5 +470,38 @@ public class FailedSearchTest {
         assertTrue("doesn't try it again", pathing.getInProgress().isPresent());
         tick();
         assertTrue(goals.isActive());
+    }
+
+    /**
+     * No path goes through lava, but that's no reason to sink in it
+     */
+    @Test
+    public void swimsOutOfTheLavaFirst() {
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
+        world.set(5, 61, 5, Blocks.LAVA.defaultBlockState());
+        world.set(4, 61, 5, Blocks.LAVA.defaultBlockState());
+        world.set(3, 61, 5, Blocks.STONE.defaultBlockState());
+        goals.setGoalAndPath(FIRST);
+        tick();
+        fail();
+        for (int i = 0; i < 3; i++) {
+            tick();
+            assertTrue("gave up", goals.isActive());
+            assertFalse("searches in there", pathing.getInProgress().isPresent());
+            assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+            assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        }
+        world.standAt(3.7, 62, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        tick();
+        assertFalse("runs on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        tick();
+        assertTrue("doesn't look for a path from the shore", pathing.getInProgress().isPresent());
+    }
+
+    @Test
+    public void inLavaWithoutAShoreItIsHeardOf() {
+        world.set(5, 61, 5, Blocks.LAVA.defaultBlockState());
+        isHeardOf(false);
     }
 }

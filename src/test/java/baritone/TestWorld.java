@@ -102,6 +102,16 @@ public final class TestWorld implements IPlayerContext {
         public boolean isShiftKeyDown() {
             return false;
         }
+
+        @Override
+        public boolean isFallFlying() {
+            return false;
+        }
+
+        @Override
+        public boolean isSwimming() {
+            return false;
+        }
     }
 
     public TestWorld() {

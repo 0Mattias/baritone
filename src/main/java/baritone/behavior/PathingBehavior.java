@@ -29,10 +29,13 @@ import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
 import baritone.api.utils.PathCalculationResult;
+import baritone.api.utils.RotationUtils;
+import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.calc.AbstractNodeCostSearch;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.LavaSwim;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
@@ -41,12 +44,15 @@ import baritone.utils.PathRenderer;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.pathing.Favoring;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.world.phys.Vec3;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
 
@@ -86,6 +92,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private long putBackMS;
     private int waysPutBack;
 
+    private List<BetterBlockPos> outOfLava = Collections.emptyList(); // when there's no path, see LavaSwim
+    private int ticksLeftInLava;
+
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
 
@@ -119,12 +128,17 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         dispatchEvents();
         updateCalcFailed();
         if (event.getType() == TickEvent.Type.OUT) {
+            ticksLeftInLava = 0;
             secretInternalSegmentCancel();
             baritone.getPathingControlManager().cancelEverything();
             return;
         }
         if (failedInTick && baritone.getElytraProcess().isActive() && !ctx.player().onGround()) {
             calcFailedLastTick = false; // it looked for a place to jump off, but someone has jumped by hand
+        }
+
+        if (calcFailedLastTick && ticksLeftInLava == 0 && isSwimmingInLava()) {
+            startToSwimOutOfLava();
         }
 
         expectedSegmentStart = pathStart();
@@ -150,6 +164,53 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         calcFailedLastTick = failed != null && goal != null && askedBy != null
                 && askedBy == baritone.getPathingControlManager().mostRecentInControl().orElse(null)
                 && (askedBy.isTemporary() || !custom.isActive() || failed.equals(custom.getGoal()));
+    }
+
+    private boolean isSwimmingInLava() {
+        BetterBlockPos feet = ctx.playerFeet();
+        return MovementHelper.isLava(ctx.world().getBlockState(feet))
+                || !ctx.player().onGround() && MovementHelper.isLava(ctx.world().getBlockState(feet.below())); // bobbing up and down
+    }
+
+    /**
+     * There's no path from in there, but that's not the end of it
+     */
+    private void startToSwimOutOfLava() {
+        outOfLava = LavaSwim.findShore(ctx);
+        if (!outOfLava.isEmpty()) {
+            logDebug("No path from in here, swimming out of the lava first");
+            ticksLeftInLava = 200 + 40 * outOfLava.size(); // it takes about 25 for a block
+            calcFailedLastTick = false;
+        }
+    }
+
+    private void swimOutOfLava() {
+        if (ticksLeftInLava == 0) {
+            return;
+        }
+        boolean out = ctx.player().onGround() && !isSwimmingInLava();
+        if (ticksLeftInLava < 0) {
+            ticksLeftInLava = out ? 0 : -1;
+            return;
+        }
+        if (goal == null || out || --ticksLeftInLava == 0) {
+            if (goal != null && !out) {
+                failedGoal = goal;
+                failedFor = goalFrom;
+                ticksLeftInLava = -1; // not again until we've been out
+            } else {
+                ticksLeftInLava = 0;
+            }
+            baritone.getInputOverrideHandler().clearAllKeys();
+            return;
+        }
+        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        if (ctx.playerFeet().y < outOfLava.get(0).y) {
+            return; // there can be anything around us down here
+        }
+        Vec3 ahead = LavaSwim.next(outOfLava, ctx.player().position());
+        baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), ahead.add(0, ctx.playerHead().y, 0), ctx.playerRotations()), false);
+        baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
     }
 
     @Override
@@ -197,6 +258,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
             }
             if (current == null) {
+                swimOutOfLava();
                 return;
             }
             safeToCancel = current.onTick();
@@ -368,6 +430,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         synchronized (pathPlanLock) {
             if (current != null) {
                 return false;
+            }
+            if (ticksLeftInLava > 0) {
+                return false; // swimming out of the lava first
             }
             if (failedGoal != null) {
                 return false; // the process has to hear of that first, or we'd search for the same path again
