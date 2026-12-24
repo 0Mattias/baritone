@@ -885,11 +885,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         leftHoles = !missing.isEmpty();
-        if (hadLeftHoles && leftHoles) {
-            onlyAHole.values().forEach(desired -> missing.merge(desired, 1, Integer::sum));
-        } else {
-            incorrectPositions.addAll(onlyAHole.keySet()); // what we get from it may be what we need
-        }
+        // a hole that needs another block, like a wall torch nobody can place, says nothing about these
+        Set<Block> holes = missing.keySet().stream().map(BlockState::getBlock).collect(Collectors.toSet());
+        onlyAHole.forEach((pos, desired) -> {
+            if (hadLeftHoles && holes.contains(desired.getBlock())) {
+                missing.merge(desired, 1, Integer::sum);
+            } else {
+                incorrectPositions.add(pos); // what we get from it may be what we need
+            }
+        });
     }
 
     private Goal assemble(BuilderCalculationContext bcc, List<BlockState> approxPlaceable) {

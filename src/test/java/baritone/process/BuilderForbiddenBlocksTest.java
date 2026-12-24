@@ -436,6 +436,29 @@ public class BuilderForbiddenBlocksTest {
     }
 
     @Test
+    public void aHoleForAnotherBlockDoesNotKeepUsFromTheRest() throws Exception {
+        World world = new World(row(Blocks.STONE), row(Blocks.AIR));
+        Block[] torch = row(Blocks.AIR);
+        torch[LENGTH - 1] = Blocks.WALL_TORCH; // there is no item that is one
+        BuilderCalculationContext bcc = start(world, row(Blocks.COBBLESTONE), torch);
+        assertBreaks(bcc);
+        // dug out and filled up again with what we got from it, to the last one
+        int done = 20;
+        Arrays.fill(world.rows[0], 0, done, Blocks.COBBLESTONE);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertBreaks(bcc);
+        for (BetterBlockPos pos : toDo()) {
+            assertEquals("the torch isn't something to do", 64, pos.y);
+            assertTrue("at " + pos.x, pos.x >= done);
+        }
+        assertEquals("only the torch is missing", Collections.singletonMap(Blocks.WALL_TORCH.defaultBlockState(), 1), told("missing"));
+        // but with a hole that needs the same, we'd only be digging more of them
+        world.rows[0][LENGTH - 1] = Blocks.AIR;
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+    }
+
+    @Test
     public void goesOnlyOverTheNewLayer() throws Exception {
         settings.buildInLayers.value = true;
         settings.skipFailedLayers.value = true;
