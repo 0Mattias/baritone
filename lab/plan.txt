@@ -1,6 +1,17 @@
 # NAME | PART | build [vs old build] | more
-# part B, long ways with the controller: a first look at each script
-B-ways | ways | second | 4.2 B2 4.8 4.9 --rounds 1
-B-mountains | ways | second | 4.3 4.4 --rounds 1
-B-nether | ways | second | 4.5 4.6 4.12 --rounds 1
-B-slow | ways | second | B1 --rounds 1
+# once more what the lab's own scripts got wrong, and what missed once
+core-again | core | first | 1.12,1.25,1.10 --times 4
+A-hills-2 | bots | second | A2a:2 A2b:2
+A-pillars | bots | second | A5
+A-worn | bots | second | A7 A12
+# part D
+D-houses | together | second | 5.2 5.3
+D-stops | together | second | 5.5 5.6 5.7 5.8
+D-chests | together | second | 5.9 5.12
+D-farm | together | second | 5.10 5.11
+D-small | together | second | 5.13 5.14 5.4
+# part B in the Nether, whole
+B-nether | ways | second | 4.5 4.6
+# the newest versions, a first look
+try-26.2 | versions | v26.2 | start 2 5
+try-1.21.10 | versions | v1.21.10 | start 2 5
