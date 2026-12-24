@@ -265,7 +265,13 @@ public class PathingControlManager implements IPathingControlManager {
             } else if (exec.commandType != PathingCommandType.DEFER) {
                 inControlThisTick = proc;
                 if (!proc.isTemporary()) {
-                    iterator.forEachRemaining(IBaritoneProcess::onLostControl);
+                    while (iterator.hasNext()) {
+                        IBaritoneProcess lost = iterator.next();
+                        lost.onLostControl();
+                        if (!lost.isTemporary() && !lost.isActive()) {
+                            iterator.remove(); // so that it's newly active if it's given something to do before the next tick
+                        }
+                    }
                 }
                 return exec;
             }

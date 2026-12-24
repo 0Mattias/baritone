@@ -52,6 +52,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -310,5 +311,22 @@ public class TakingOverTest {
         manager.preTick();
         inControl(job);
         assertNotNull(follow.currentFilter());
+    }
+
+    @Test
+    public void whatWasToldLastIsDoneAlsoRightAfterAnotherCommand() {
+        Goal goal = new GoalXZ(1000, 0);
+        Process first = process(false);
+        Process second = process(false);
+        first.asks(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        manager.preTick();
+        second.asks(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        manager.preTick();
+        inControl(second);
+        assertFalse(first.active);
+        first.asks(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        manager.preTick();
+        inControl(first);
+        assertFalse(second.active);
     }
 }
