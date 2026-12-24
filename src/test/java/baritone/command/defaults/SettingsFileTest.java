@@ -230,6 +230,76 @@ public class SettingsFileTest {
         assertEquals(lines("foo=bar", "allowparkour true"), saved());
     }
 
+    // what is in the file, in order
+    private void assertSaved(String... lines) throws IOException {
+        assertEquals(Arrays.asList(lines), Files.readAllLines(file));
+    }
+
+    @Test
+    public void theFileStaysAsThePlayerWroteIt() throws Exception {
+        String[] mine = {
+                "# mine", "", "// not in my base", "allowBreak false # really", "  # with", "\t# indents", "allowPlace flase", "allowPlace never",
+                "blocksToAvoid create:shaft", "blocksToAvoid create:belt", "allowParkour true", "allowSprint true", "", "# that's it"
+        };
+        gameStartsWith(StandardCharsets.UTF_8, mine);
+        for (int i = 0; i < 3; i++) {
+            set("save");
+            assertSaved(mine);
+            set("load");
+        }
+        set("allowInventory", "true");
+        String[] more = Arrays.copyOf(mine, mine.length + 2);
+        more[mine.length] = ""; // or it would look like the last comment is about it
+        more[mine.length + 1] = "allowInventory true";
+        assertSaved(more);
+        set("reset", "allowInventory");
+        set("allowInventory", "true");
+        assertSaved(more);
+    }
+
+    @Test
+    public void aCommentStaysWithItsLine() throws Exception {
+        gameStartsWith(StandardCharsets.UTF_8, "# mine", "", "# not in my base", "allowBreak flase", "allowPlace false", "# jump", "allowParkour true");
+        set("allowBreak", "true");
+        set("reset", "allowPlace");
+        assertSaved("# mine", "", "# not in my base", "allowBreak true", "# jump", "allowParkour true");
+        set("allowBreak", "false");
+        set("reset", "allowParkour");
+        assertSaved("# mine", "", "# not in my base", "allowBreak false", "# jump", "allowParkour false");
+        set("reset", "all");
+        assertSaved();
+    }
+
+    @Test
+    public void onlyTheLineThatCountsIsChanged() throws Exception {
+        gameStartsWith(StandardCharsets.UTF_8, "# at home", "allowBreak false", "allowBreak nope", "# elsewhere", "allowBreak true", "# gone", "settingOfAnotherVersion 7", "settingOfAnotherVersion 8", "allowPlace false");
+        assertTrue(settings.allowBreak.value);
+        set("allowBreak", "false");
+        set("reset", "settingOfAnotherVersion");
+        assertSaved("# elsewhere", "allowBreak false", "allowPlace false");
+        set("load");
+        assertFalse(settings.allowBreak.value);
+    }
+
+    @Test
+    public void itDoesNotHaveToBeASpace() throws Exception {
+        String[] ways = {"%s=%s", "%s = %s", "%s: %s", "%s : %s", "%s\t%s", "%s:%s", "  %s %s", "%s =%s"};
+        for (String way : ways) {
+            gameStartsWith(StandardCharsets.UTF_8, String.format(way, "allowBreak", "false"), String.format(way, "allowParkour", "true"), String.format(way, "maxFallHeightNoWater", "7"));
+            assertFalse(way, settings.allowBreak.value);
+            assertTrue(way, settings.allowParkour.value);
+            assertEquals(way, (Integer) 7, settings.maxFallHeightNoWater.value);
+            assertEquals(way, new ArrayList<>(), chat);
+            SettingsUtil.modifiedSettings(settings).forEach(Settings.Setting::reset);
+        }
+        // that is a prefix, not a way to write one
+        gameStartsWith(StandardCharsets.UTF_8, "prefix =", "==", ":", "allowBreak=", "allowPlace=false");
+        assertEquals("=", settings.prefix.value);
+        assertFalse("the rest is still read", settings.allowPlace.value);
+        set("allowParkour", "true");
+        assertSaved("prefix =", "==", ":", "allowBreak=", "allowPlace=false", "allowParkour true");
+    }
+
     @Test
     public void savingGoesThroughALinkAndLeavesNothingBehind() throws Exception {
         Path elsewhere = Files.createTempDirectory("baritone-shared").resolve("shared.txt");
