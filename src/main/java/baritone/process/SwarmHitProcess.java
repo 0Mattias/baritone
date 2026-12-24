@@ -184,8 +184,8 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             this.shield(false);
         }
         // whoever has to come close to hurt it can be left to come, and every blow throws it back again
-        final boolean comes = !this.task.stay && isSafeToCancel && isMelee(target) && this.last < LET_COME && this.quiet < WAIT_TICKS && !this.hasShield();
-        if (comes && (!inReach || ctx.player().getAttackStrengthScale(0) < READY)) {
+        final boolean waits = !this.task.stay && isSafeToCancel && isMelee(target) && this.last < LET_COME && this.quiet < WAIT_TICKS && !this.hasShield();
+        if (waits && (!inReach || ctx.player().getAttackStrengthScale(0) < READY)) {
             final Rotation at = RotationUtils.calcRotationFromVec3d(eyes, target.getBoundingBox().getCenter(), ctx.playerRotations());
             baritone.getLookBehavior().updateTarget(at, true);
             this.stepBack(at);
