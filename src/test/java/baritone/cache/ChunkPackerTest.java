@@ -202,7 +202,7 @@ public class ChunkPackerTest {
         }
     }
 
-    // the old version that worked out every block on its own, kept as the reference
+    // works out every block on its own, as the reference
     private static PathingBlockType slowType(World world, int x, int y, int z) {
         BlockState state = world.get(x, y, z);
         Block block = state.getBlock();
@@ -220,7 +220,7 @@ public class ChunkPackerTest {
             }
             if (x == 0 || x == 15 || z == 0 || z == 15) {
                 Vec3 flow = state.getFluidState().getFlow(world, new BlockPos(x + (world.middle.x << 4), y + world.minY, z + (world.middle.z << 4)));
-                if (flow.x != 0.0 || flow.z != 0.0) {
+                if (flow.x == 0.0 && flow.z == 0.0) {
                     return PathingBlockType.WATER;
                 }
                 return PathingBlockType.AVOID;

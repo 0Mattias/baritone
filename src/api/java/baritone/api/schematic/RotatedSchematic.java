@@ -48,6 +48,16 @@ public class RotatedSchematic implements ISchematic {
     }
 
     @Override
+    public boolean isKept(int x, int y, int z, BlockState current) {
+        return schematic.isKept(
+                rotateX(x, z, widthX(), lengthZ(), inverseRotation),
+                y,
+                rotateZ(x, z, widthX(), lengthZ(), inverseRotation),
+                rotate(current, inverseRotation)
+        );
+    }
+
+    @Override
     public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
         return rotate(schematic.desiredState(
                 rotateX(x, z, widthX(), lengthZ(), inverseRotation),

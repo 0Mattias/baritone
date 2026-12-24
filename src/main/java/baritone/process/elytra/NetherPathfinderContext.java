@@ -160,6 +160,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                         adjustedSrc.getX(), adjustedSrc.getY(), adjustedSrc.getZ(),
                         adjustedDst.getX(), adjustedDst.getY(), adjustedDst.getZ(),
                         !Baritone.settings().elytraAllowTightSpaces.value, // atleastX4
+                        Baritone.settings().elytraFindWayOut.value, // wayOut
                         false, // refine
                         10000, // timeoutMs
                         !generate, // useAirIfChunkNotLoaded

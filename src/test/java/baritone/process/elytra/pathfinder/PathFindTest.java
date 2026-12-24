@@ -124,8 +124,134 @@ public class PathFindTest {
         final long ms = (System.nanoTime() - t0) / 1_000_000;
         assertNotNull(segment);
         assertFalse(segment.finished);
-        assertTrue("took " + ms + " ms", ms >= 500 && ms < 5000);
+        // the search goes by a clock of whole milliseconds, so on this one half a second can come out as 499
+        assertTrue("took " + ms + " ms", ms >= 498 && ms < 5000);
         assertTrue(segment.blocks.get(segment.blocks.size() - 1).getX() > 50);
+    }
+
+    /** solid rock with a room in it, x and z 16 to 47, y 48 to 79, and a tunnel out of it to the open at x 96 */
+    private static NetherPathfinder room(int tunnelY, int tunnelZ, int tunnelWidth) {
+        final NetherPathfinder ctx = new NetherPathfinder(1, null, NETHER, 128);
+        for (int cx = -1; cx <= 12; cx++) {
+            for (int cz = -2; cz <= 5; cz++) {
+                final Chunk chunk = ctx.allocateAndInsertChunk(cx, cz);
+                if (cx >= 6) {
+                    continue;
+                }
+                for (int section = 0; section < 8; section++) {
+                    chunk.fillSection(section, true);
+                }
+            }
+        }
+        clear(ctx, 16, 48, 16, 32, 32, 32);
+        if (tunnelWidth > 0) {
+            clear(ctx, 48, tunnelY, tunnelZ, 48, tunnelWidth, tunnelWidth);
+        }
+        return ctx;
+    }
+
+    private static void clear(NetherPathfinder ctx, int x0, int y0, int z0, int dx, int dy, int dz) {
+        for (int x = x0; x < x0 + dx; x++) {
+            for (int y = y0; y < y0 + dy; y++) {
+                for (int z = z0; z < z0 + dz; z++) {
+                    ctx.getChunk(x >> 4, z >> 4).setBlock(x & 15, y, z & 15, false);
+                }
+            }
+        }
+    }
+
+    private static PathSegment fromRoom(NetherPathfinder ctx, boolean wayOut) {
+        return ctx.pathFind(30, 64, 30, 180, 64, 30, true, wayOut, false, 10000, true, 8.0);
+    }
+
+    private static void assertFlyable(NetherPathfinder ctx, PathSegment segment, int room) {
+        BlockPos last = null;
+        for (BlockPos pos : segment.blocks) {
+            for (int dx = -(room / 2); dx < room - room / 2; dx++) {
+                for (int dy = -(room / 2); dy < room - room / 2; dy++) {
+                    for (int dz = -(room / 2); dz < room - room / 2; dz++) {
+                        final int x = pos.getX() + dx, y = pos.getY() + dy, z = pos.getZ() + dz;
+                        assertFalse("no room at " + pos, ctx.getChunk(x >> 4, z >> 4).isSolid(x & 15, y, z & 15));
+                    }
+                }
+            }
+            if (last != null) {
+                assertNull("can't see " + pos + " from " + last, Raytracer.raytrace(ctx, last.getX(), last.getY(), last.getZ(), pos.getX(), pos.getY(), pos.getZ(), NetherPathfinder.CacheMiss.SOLID));
+            }
+            last = pos;
+        }
+    }
+
+    @Test
+    public void aTunnelOffTheGridIsAWallToTheUsualSearch() {
+        for (int off = 1; off < 4; off++) {
+            final NetherPathfinder ctx = room(60 + off, 28, 4);
+            assertFalse(fromRoom(ctx, false).finished);
+            final PathSegment out = fromRoom(ctx, true);
+            assertTrue("4 wide, " + off + " off the grid", out.finished);
+            assertFlyable(ctx, out, 4);
+        }
+        // and one on the grid is no wall
+        assertTrue(fromRoom(room(60, 28, 4), false).finished);
+    }
+
+    @Test
+    public void theWayOutCanBe3WideButNot2() {
+        for (int off = 0; off < 4; off++) {
+            final NetherPathfinder ctx = room(60 + off, 29, 3);
+            assertFalse(fromRoom(ctx, false).finished);
+            final PathSegment out = fromRoom(ctx, true);
+            assertTrue("3 wide, " + off + " off the grid", out.finished);
+            assertFlyable(ctx, out, 3);
+        }
+        final NetherPathfinder narrow = room(60, 28, 2);
+        assertEquals(fromRoom(narrow, false).blocks, fromRoom(narrow, true).blocks);
+        assertFalse(fromRoom(narrow, true).finished);
+    }
+
+    @Test
+    public void withNoWayOutThePathIsTheUsualOne() {
+        final NetherPathfinder ctx = room(0, 0, 0);
+        assertEquals(fromRoom(ctx, false).blocks, fromRoom(ctx, true).blocks);
+        assertFalse(fromRoom(ctx, true).finished);
+    }
+
+    @Test
+    public void lookingForAWayOutChangesNothingInTheOpen() {
+        final NetherPathfinder ctx = Oracle.generatedWorld(24);
+        for (int z = 20; z <= 340; z += 40) {
+            final PathSegment usual = ctx.pathFind(20, 60, 20, 340, 60, z, true, false, 10000, true, 8.0);
+            final PathSegment same = ctx.pathFind(20, 60, 20, 340, 60, z, true, true, false, 10000, true, 8.0);
+            assertTrue(usual.finished);
+            assertEquals(usual.blocks, same.blocks);
+        }
+    }
+
+    @Test
+    public void neighbouringGapCentersSeeEachOther() {
+        final NetherPathfinder ctx = Oracle.generatedWorld(6);
+        int pairs = 0;
+        for (final int gap : new int[]{3, 4}) {
+            for (int x = 16; x < 80; x += 2) {
+                for (int y = 34; y < 120; y += 2) {
+                    for (int z = 16; z < 80; z += 2) {
+                        final BlockPos center = PathFinder.centerOfGap(ctx, new NodePos(Size.X2, x, y, z), gap, NetherPathfinder.CacheMiss.AIR);
+                        if (center == null) {
+                            continue;
+                        }
+                        for (final int[] d : new int[][]{{2, 0, 0}, {0, 2, 0}, {0, 0, 2}}) {
+                            final BlockPos next = PathFinder.centerOfGap(ctx, new NodePos(Size.X2, x + d[0], y + d[1], z + d[2]), gap, NetherPathfinder.CacheMiss.AIR);
+                            if (next == null || next.equals(center)) {
+                                continue;
+                            }
+                            pairs++;
+                            assertNull(center + " and " + next, Raytracer.raytrace(ctx, center.getX(), center.getY(), center.getZ(), next.getX(), next.getY(), next.getZ(), NetherPathfinder.CacheMiss.SOLID));
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue("only " + pairs + " pairs", pairs > 10000);
     }
 
     @Test

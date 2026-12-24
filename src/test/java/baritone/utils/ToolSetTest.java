@@ -1,0 +1,140 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.utils;
+
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Tool;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Between tools that are as fast as each other at a block, such as a sword and a pickaxe at dirt, the one that costs
+ * the least gets used. And anything that isn't worn out by it, such as an empty hand, before all of them. Weapons wear
+ * out twice as fast from it, so they come last.
+ * <p>
+ * Except at blocks that break at once. Nothing is worn out by those, and the first one on the hotbar gets used.
+ */
+public class ToolSetTest {
+
+    private boolean considerPotionEffects;
+
+    @Before
+    public void setUp() {
+        considerPotionEffects = TestSettings.get().considerPotionEffects.value;
+        TestSettings.get().considerPotionEffects.value = false; // the player here can't have any
+    }
+
+    @After
+    public void restore() {
+        TestSettings.get().considerPotionEffects.value = considerPotionEffects;
+    }
+
+    private static int cost(Item item) {
+        return ToolSet.getMaterialCost(new ItemStack(item));
+    }
+
+    @Test
+    public void betterMaterialsCostMore() {
+        Item[][] kinds = {
+                {Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE},
+                {Items.WOODEN_SWORD, Items.STONE_SWORD, Items.IRON_SWORD, Items.DIAMOND_SWORD, Items.NETHERITE_SWORD}
+        };
+        for (Item[] kind : kinds) {
+            for (int i = 1; i < kind.length; i++) {
+                assertTrue(kind[i - 1] + " and " + kind[i], cost(kind[i - 1]) < cost(kind[i]));
+            }
+        }
+    }
+
+    @Test
+    public void whatDoesNotWearOutComesFirst() {
+        int hand = ToolSet.getMaterialCost(ItemStack.EMPTY);
+        assertTrue(hand < cost(Items.WOODEN_PICKAXE));
+        assertTrue(hand < cost(Items.GOLDEN_SHOVEL));
+        assertTrue(hand < cost(Items.DIAMOND_SWORD));
+        assertTrue(cost(Items.COBBLESTONE) < cost(Items.WOODEN_PICKAXE));
+    }
+
+    // the slot that the block is broken with, the first one is 0
+    private static int slotFor(Block block, Item... hotbar) {
+        LocalPlayer player = TestBaritone.allocate(LocalPlayer.class);
+        TestBaritone.giveInventory(player);
+        for (int i = 0; i < hotbar.length; i++) {
+            ItemStack stack = new ItemStack(hotbar[i]);
+            Tool tool = stack.get(DataComponents.TOOL);
+            if (tool != null) {
+                // what it is fast at comes from the tags of a world. so all of them are as fast, but wear out like they do
+                stack.set(DataComponents.TOOL, new Tool(List.of(), 1, tool.damagePerBlock()));
+            }
+            player.getInventory().setItem(i, stack);
+        }
+        return new ToolSet(player).getBestSlot(block, false);
+    }
+
+    @Test
+    public void theFirstSlotBreaksWhatBreaksAtOnce() {
+        // that is where to put a hoe with fortune, or the shears that short grass doesn't drop anything without
+        for (Block block : new Block[]{Blocks.CARROTS, Blocks.WHEAT, Blocks.NETHER_WART, Blocks.SHORT_GRASS}) {
+            assertEquals(block.toString(), 0, slotFor(block, Items.NETHERITE_HOE, Items.CARROT, Items.BREAD));
+            assertEquals(block.toString(), 0, slotFor(block, Items.SHEARS, Items.WOODEN_HOE));
+            assertEquals(block.toString(), 0, slotFor(block, Items.CARROT, Items.NETHERITE_HOE));
+        }
+    }
+
+    @Test
+    public void atOtherBlocksTheOneThatCostsTheLeastDoes() {
+        assertEquals(1, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.COBBLESTONE));
+        assertEquals("an empty hand", 2, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.WOODEN_PICKAXE));
+        assertEquals(1, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.WOODEN_PICKAXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE,
+                Items.IRON_PICKAXE, Items.IRON_PICKAXE, Items.IRON_PICKAXE, Items.IRON_PICKAXE, Items.IRON_PICKAXE));
+    }
+
+    @Test
+    public void weaponsAreForWhenThereIsNothingElse() {
+        assertEquals("a diamond pickaxe over an iron sword", 0, slotFor(Blocks.DIRT, Items.DIAMOND_PICKAXE, Items.IRON_SWORD, Items.DIAMOND_AXE,
+                Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE));
+        assertEquals("they last as long", 1, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE,
+                Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE));
+        assertEquals("a trident and a mace are weapons too", 2, slotFor(Blocks.DIRT, Items.TRIDENT, Items.MACE, Items.NETHERITE_PICKAXE,
+                Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT));
+        assertEquals("the cheapest sword", 1, slotFor(Blocks.DIRT, Items.DIAMOND_SWORD, Items.IRON_SWORD, Items.DIAMOND_SWORD,
+                Items.DIAMOND_SWORD, Items.DIAMOND_SWORD, Items.DIAMOND_SWORD, Items.DIAMOND_SWORD, Items.DIAMOND_SWORD, Items.DIAMOND_SWORD));
+    }
+
+    @Test
+    public void aSwordStillCutsBamboo() {
+        for (Block block : new Block[]{Blocks.BAMBOO, Blocks.BAMBOO_SAPLING}) {
+            assertEquals(block.toString(), 1, slotFor(block, Items.DIAMOND_PICKAXE, Items.IRON_SWORD, Items.DIAMOND_SHOVEL,
+                    Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE));
+        }
+    }
+}
