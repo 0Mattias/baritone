@@ -459,6 +459,20 @@ public class FarmProcessTest {
         assertTrue(whereTo().isInGoal(1, 70, 1));
     }
 
+    // 0 is for no rescans, but there has to be a first scan
+    @Test
+    public void scansOnceWithoutRescans() throws Exception {
+        field(0, 2);
+        wheat(1, 1, 7);
+        settings.mineGoalUpdateInterval.value = 0;
+        try {
+            farm.farm();
+            assertTrue(whereTo().isInGoal(1, 70, 1));
+        } finally {
+            settings.mineGoalUpdateInterval.reset();
+        }
+    }
+
     private void drop(double x, double z) {
         Drop drop = TestBaritone.allocate(Drop.class);
         TestBaritone.set(Entity.class, drop, "position", new Vec3(x, 70, z));
