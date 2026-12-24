@@ -19,6 +19,7 @@ package baritone.utils;
 
 import baritone.Baritone;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.Rotation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.phys.BlockHitResult;
@@ -52,9 +53,27 @@ public class BlockPlaceHelper {
                 ctx.player().swing(hand);
                 return;
             }
-            if (!ctx.player().getItemInHand(hand).isEmpty() && ctx.playerController().processRightClick(ctx.player(), ctx.world(), hand) instanceof InteractionResult.Success) {
+            if (!ctx.player().getItemInHand(hand).isEmpty() && useItem(hand) instanceof InteractionResult.Success) {
                 return;
             }
+        }
+    }
+
+    /**
+     * Uses an item where we aim. The game takes the rotation of the player itself for that, which with freeLook or a
+     * quick mouse isn't what the server was last told and what the click was decided with
+     */
+    private InteractionResult useItem(InteractionHand hand) {
+        Rotation aim = ctx.playerRotations();
+        float yaw = ctx.player().getYRot();
+        float pitch = ctx.player().getXRot();
+        ctx.player().setYRot(aim.getYaw());
+        ctx.player().setXRot(aim.getPitch());
+        try {
+            return ctx.playerController().processRightClick(ctx.player(), ctx.world(), hand);
+        } finally {
+            ctx.player().setYRot(yaw);
+            ctx.player().setXRot(pitch);
         }
     }
 }

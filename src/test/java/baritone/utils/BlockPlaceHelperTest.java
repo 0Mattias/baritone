@@ -20,6 +20,7 @@ package baritone.utils;
 import baritone.TestSettings;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
+import baritone.api.utils.Rotation;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,6 +50,8 @@ import static org.junit.Assert.assertEquals;
 public class BlockPlaceHelperTest {
 
     private LocalPlayer player;
+    private Rotation aim = new Rotation(0, 0);
+    private Rotation usedAt;
 
     @Before
     public void setUp() throws Exception {
@@ -72,6 +75,7 @@ public class BlockPlaceHelperTest {
                     used.add((InteractionHand) args[2]);
                     return InteractionResult.PASS;
                 case "processRightClick":
+                    usedAt = new Rotation(player.getYRot(), player.getXRot());
                     return result;
                 default:
                     throw new UnsupportedOperationException(method.getName());
@@ -86,6 +90,8 @@ public class BlockPlaceHelperTest {
                     return controller;
                 case "objectMouseOver":
                     return ground;
+                case "playerRotations":
+                    return aim;
                 case "world":
                     return null;
                 default:
@@ -105,5 +111,19 @@ public class BlockPlaceHelperTest {
     @Test
     public void theOffHandIsUsedWhenTheMainHandDoesNothing() {
         assertEquals(Arrays.asList(InteractionHand.MAIN_HAND, InteractionHand.OFF_HAND), handsUsed(InteractionResult.PASS));
+    }
+
+    @Test
+    public void aBucketIsUsedWhereWeAimNotWhereTheCameraPoints() {
+        // blockFreeLook: we look straight down for the server, and the user looks around
+        player.setYRot(40);
+        player.setXRot(10);
+        aim = new Rotation(-90, 90);
+        handsUsed(InteractionResult.SUCCESS);
+        assertEquals(-90, usedAt.getYaw(), 0);
+        assertEquals(90, usedAt.getPitch(), 0);
+        // and nobody moves their camera
+        assertEquals(40, player.getYRot(), 0);
+        assertEquals(10, player.getXRot(), 0);
     }
 }
