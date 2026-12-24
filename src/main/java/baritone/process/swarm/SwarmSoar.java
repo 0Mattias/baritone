@@ -39,6 +39,8 @@ public final class SwarmSoar {
     // much height is enough for each block that the player is off
     private static final double LEAST_HEIGHT = 45;
     private static final double MOST_HEIGHT = 330;
+    // for a sweep. higher up it would be no faster, and coming down for good takes a minute for every 250 blocks
+    private static final double SWEEP_MOST_HEIGHT = 100;
     private static final double HEIGHT_PER_BLOCK = 1.2;
     // what it reckons with as its own speed over a long way
     private static final double PACE = 2.2;
@@ -63,6 +65,9 @@ public final class SwarmSoar {
     private static final double SKY = 200;
     // with less speed than this over the ground a glide only falls
     private static final double SLOW = 0.9;
+
+    // this near to a point that moves, it goes along with it
+    private static final double JOIN = 40;
 
     private static final int LOST_TICKS = 40;
     private static final double[] PITCHES = {-62, -50, -42, -35, -28, -20, -12, -4, 4};
@@ -102,7 +107,7 @@ public final class SwarmSoar {
         public final Vec3 look;
         public final boolean coast;
         // how close the best way comes, close in
-        private final double miss;
+        final double miss;
 
         Step(final Vec3 look, final boolean coast) {
             this(look, coast, 0);
@@ -135,6 +140,17 @@ public final class SwarmSoar {
         return step == null || step.coast && flat(me.vel).length() < SLOW ? new Step(SwarmPilot.steer(me.at, order, eye, now), false) : step;
     }
 
+    /**
+     * The same way of travelling to a point that may move, and then along with it
+     */
+    static Step sweep(final Me me, final SwarmOrder order, final long now) {
+        final Vec3 d = order.told.on(now).subtract(me.at);
+        if (me.ground + me.room < TIGHT || d.length() < JOIN || flat(me.vel).length() < SLOW) {
+            return new Step(SwarmPilot.steer(me.at, order, null, now), false);
+        }
+        return travel(me, d, order.told.vel, SWEEP_MOST_HEIGHT);
+    }
+
     private static Step soar(final Me me, final SwarmOrder order, final SwarmFix eye, final SwarmFix steady, final long now) {
         final SwarmFix fix = newer(eye, order.told, now);
         final SwarmFix slow = newer(steady, order.told, now);
@@ -142,14 +158,14 @@ public final class SwarmSoar {
         final Vec3 far = slow.on(now).subtract(me.at);
         final double off = d.length();
         if (off >= NEAR) {
-            return travel(me, far, slow.vel);
+            return travel(me, far, slow.vel, MOST_HEIGHT);
         }
         final Step step = strike(me, fix, now);
         // behind the player, and no faster: that would stay so forever. up again, for another dive
         final Vec3 way = SwarmPilot.unit(d);
         final boolean stern = way.dot(SwarmPilot.unit(fix.vel)) > 0.5;
         final boolean again = step.miss > 3 && stern && off > 3.5 && me.vel.subtract(fix.vel).dot(way) < STUCK && me.room > 30;
-        return again ? travel(me, far, slow.vel) : step;
+        return again ? travel(me, far, slow.vel, MOST_HEIGHT) : step;
     }
 
     /**
@@ -230,7 +246,7 @@ public final class SwarmSoar {
     /**
      * A long way, to something that moves: up on fireworks until a dive from here gets there, and then down
      */
-    private static Step travel(final Me me, final Vec3 d, final Vec3 vel) {
+    private static Step travel(final Me me, final Vec3 d, final Vec3 vel, final double most) {
         final double meeting = SwarmPilot.meeting(d, vel);
         if (meeting < SOON) { // false for NaN
             return new Step(SwarmPilot.unit(d.add(vel.scale(meeting))), false); // it comes this way, or across
@@ -247,7 +263,7 @@ public final class SwarmSoar {
         // no dive gets there yet. as high as is worth it, or as the roof lets it, and then down for speed all the same
         final double height = -d.y;
         final boolean open = me.ground + me.room > SKY;
-        final boolean full = open ? height > Math.min(MOST_HEIGHT, LEAST_HEIGHT + HEIGHT_PER_BLOCK * off) : me.room < ROOF_MARGIN;
+        final boolean full = open ? height > Math.min(most, LEAST_HEIGHT + HEIGHT_PER_BLOCK * off) : me.room < ROOF_MARGIN;
         final boolean deep = open ? height < 0 || me.ground < FLOOR : me.ground < ROOFED_FLOOR;
         if (!deep && (full && (!open || me.ground > LEAST_HEIGHT) || fast)) {
             return new Step(height > 0.4 * off ? dive.look : tip(way, -(open ? DOWN : ROOFED_DOWN)), true);
@@ -261,7 +277,7 @@ public final class SwarmSoar {
      * The last stretch. For each of many ways to look, with a firework and without, this flies the next moments in its head and
      * takes the one that comes closest soonest
      */
-    private static Step strike(final Me me, final SwarmFix fix, final long now) {
+    static Step strike(final Me me, final SwarmFix fix, final long now) {
         final Vec3 start = fix.at.add(fix.vel.scale((now - fix.time) * LEAD));
         final Vec3 d = start.subtract(me.at);
         final double t = SwarmPilot.meeting(d, fix.vel, Math.max(me.vel.length(), SwarmPilot.CRUISE));

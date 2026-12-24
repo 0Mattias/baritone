@@ -1655,6 +1655,13 @@ public final class Settings {
     public final Setting<Boolean> swarmSoar = new Setting<>(false);
 
     /**
+     * Whether a bot of a swarm takes the planner's longer jobs: sweep an area for somebody, stay with a player and keep
+     * attackers off, and fetch fireworks and an elytra from a chest. It also tells the planner which player it saw hurt which
+     * other one. To change it later, reset {@link #swarmPlanner} and set it again.
+     */
+    public final Setting<Boolean> swarmMoves = new Setting<>(false);
+
+    /**
      * Sneak when magma blocks are under feet
      */
     public final Setting<Boolean> allowWalkOnMagmaBlocks = new Setting<>(false);

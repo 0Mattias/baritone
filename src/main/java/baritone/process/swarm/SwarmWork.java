@@ -247,6 +247,20 @@ public final class SwarmWork {
     }
 
     /**
+     * The name of the work that it is on, or that is over, or {@code null}
+     */
+    String job() {
+        return this.task == null ? null : this.task.job;
+    }
+
+    /**
+     * How that work ended, as {@code how} in what this says, or {@code null} while it hasn't
+     */
+    JsonObject end() {
+        return this.phase == Phase.OVER ? this.how : null;
+    }
+
+    /**
      * An order for work on foot
      */
     public void hear(final SwarmTask order, final long until) {

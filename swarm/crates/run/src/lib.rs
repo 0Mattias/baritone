@@ -3,6 +3,7 @@
 //! One of the players is the runner. It is flown by the same rule that the simulator's flyer runs by, with what its own
 //! client sees of the bots. The planner is never told where it is: it only knows what the bots see.
 
+pub mod go;
 pub mod measure;
 
 use measure::{Flight, Measure};
@@ -84,7 +85,7 @@ impl Job for Gather {
 /// Brings down who is in the air and has nothing to do. Somebody whose game crashed is still gliding when it comes back, its
 /// order is gone, and it would sink into whatever is ahead. This is always the last job, so it gets who is left over.
 #[derive(Default)]
-struct Strays { primed: BTreeMap<String, u8> }
+pub(crate) struct Strays { primed: BTreeMap<String, u8> }
 impl Job for Strays {
     fn size(&self) -> (usize, usize) { (1, usize::MAX) }
     /// Who had an order before is on its way down already.
@@ -192,7 +193,7 @@ impl Show {
     fn take(&mut self, msg: Up) -> Result<(), String> {
         let now = self.now.expect("set by the first state");
         let whose = match &msg {
-            Up::Hello { bot, .. } | Up::Touch { bot, .. } | Up::Cannot { bot, .. } | Up::Bye { bot, .. } => bot.clone(),
+            Up::Hello { bot, .. } | Up::Touch { bot, .. } | Up::Hurt { bot, .. } | Up::Cannot { bot, .. } | Up::Bye { bot, .. } => bot.clone(),
             Up::State(s) => s.bot.clone(),
             Up::Saw(s) => s.bot.clone(),
             Up::Where { .. } | Up::Route { .. } | Up::Unknown => return Ok(()),

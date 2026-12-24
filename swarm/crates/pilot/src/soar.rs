@@ -20,6 +20,11 @@ pub struct Step { pub look: Vec3, pub coast: bool }
 /// This much air from the ground to a roof is as good as open sky.
 const SKY: f64 = 200.;
 const SLOW: f64 = 0.9;
+/// This close to its place a bot that sweeps flies like one with `fly`.
+const JOIN: f64 = 40.;
+/// And it climbs no further than this over its place. Higher up it would be no faster, and coming down for good takes a minute for every
+/// 250 blocks.
+const SWEEP_MOST: f64 = 100.;
 
 /// After two seconds out of sight nobody knows whether somebody still goes up or down. Following it down could end in the void, so
 /// from then on only its way over the ground counts.
@@ -90,6 +95,12 @@ pub fn steer(me: &Me, act: &Act, eye: Option<Fix>, steady: Option<Fix>, now: i64
             let stern = dot(unit(d), unit(f.vel)) > 0.5;
             safe(if miss > 3. && stern && len(d) > 3.5 && closing < s.stuck && me.room > 30. { travel(me, sub(slow.on(now), me.at), slow.vel, s) } else { step })
         }
+        // The same way of travelling to a point, and then along with it.
+        Act::Sweep { at, vel, from } => {
+            let d = sub(add(*at, mul(*vel, (now - from) as f64)), me.at);
+            if len(d) < JOIN || me.vel[0].hypot(me.vel[2]) < SLOW { return plain(); }
+            Some(travel(me, d, *vel, &Soar { most: SWEEP_MOST, ..*s }))
+        }
         _ => crate::steer(me.at, act, eye, now).map(|look| Step { look, coast: false }),
     }
 }
@@ -128,7 +139,7 @@ fn dive(me: &Me, d: Vec3, vel: Vec3, s: &Soar) -> Dive {
 }
 
 /// A long way, to something that moves: up on fireworks until a dive from here gets there, and then down.
-fn travel(me: &Me, d: Vec3, vel: Vec3, s: &Soar) -> Step {
+pub(crate) fn travel(me: &Me, d: Vec3, vel: Vec3, s: &Soar) -> Step {
     let flat = [d[0], 0., d[2]];
     // It comes this way, or across. Fireworks get there first.
     if let Some(t) = meeting(d, vel, CRUISE).filter(|t| *t < s.soon) { return Step { look: unit(add(d, mul(vel, t))), coast: false }; }
@@ -150,7 +161,7 @@ fn travel(me: &Me, d: Vec3, vel: Vec3, s: &Soar) -> Step {
 
 /// The last stretch. For each of many ways to look, with a firework and without, it flies the next moments in its head and takes
 /// the one that comes closest soonest.
-fn strike(me: &Me, f: Fix, now: i64, s: &Soar) -> (Step, f64) {
+pub(crate) fn strike(me: &Me, f: Fix, now: i64, s: &Soar) -> (Step, f64) {
     let old = (now - f.t) as f64 * s.lead;
     let start = add(f.at, mul(f.vel, old));
     let d = sub(start, me.at);

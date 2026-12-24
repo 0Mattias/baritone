@@ -8,11 +8,16 @@
 
 pub mod clock;
 pub mod crew;
+pub mod escort;
 pub mod intercept;
+pub mod pack;
+pub mod search;
+pub mod swap;
 
 pub use crew::{Bot, Track};
-use std::collections::{BTreeMap, VecDeque};
-use swarm_link::{Act, Down, Order, State, Up, VERSION, Vec3, feed::Feed};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use swarm_pilot::geo::sub;
+use swarm_link::{Act, Down, Order, Saw, State, Up, VERSION, Vec3, feed::Feed};
 
 #[derive(Clone, Debug)]
 pub struct Rules {
@@ -26,9 +31,11 @@ pub struct Rules {
     pub hp: f32,
     pub rockets: u32,
     pub wing: u32,
+    /// Swap bots out before they run low. Off by default.
+    pub swap: Option<swap::Swap>,
 }
 impl Default for Rules {
-    fn default() -> Self { Rules { every: 5, good_for: 40, silent: 20, hp: 6., rockets: 3, wing: 60 } }
+    fn default() -> Self { Rules { every: 5, good_for: 40, silent: 20, hp: 6., rockets: 3, wing: 60, swap: None } }
 }
 
 impl Rules {
@@ -47,7 +54,15 @@ impl Rules {
 pub const UNKNOWN_ORDER: &str = "don't know how";
 
 /// What a job sees when it plans.
-pub struct View<'a> { pub now: i64, pub crew: Vec<&'a Bot>, pub others: &'a BTreeMap<String, Track> }
+///
+/// `far` is how far off, over the ground, a bot has seen anybody: the server doesn't say how far it shows players.
+///
+/// `ours` is everybody who was ever a bot here: one that fell silent is seen by the others like a stranger.
+#[derive(Clone)]
+pub struct View<'a> { pub now: i64, pub crew: Vec<&'a Bot>, pub others: &'a BTreeMap<String, Track>, pub far: f64, pub ours: &'a BTreeSet<String> }
+
+/// Every server shows players at least this far off, or nearly every one.
+const NEAREST_VIEW: f64 = 96.;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Stage {
@@ -76,6 +91,8 @@ pub trait Job: Send {
     fn takes_worn(&self) -> bool { false }
     /// A hit by one of the crew.
     fn touched(&mut self, _bot: &str, _other: &str, _now: i64) {}
+    /// Somebody was hurt by somebody else, as a bot's game heard it. `ours`: it was one of the bots.
+    fn hurt(&mut self, _other: &str, _by: &str, _ours: bool, _now: i64) {}
 }
 
 pub type JobId = u32;
@@ -108,7 +125,7 @@ impl Note {
 
 /// An order in words, for whoever is watching.
 fn words(act: &Act) -> String {
-    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Land => "landing".into(), Act::Unknown => "unknown order".into() }
+    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Sweep { .. } => "on its way".into(), Act::Guard { .. } => "on guard".into(), Act::Refill { .. } => "getting supplies".into(), Act::Land => "landing".into(), Act::Unknown => "unknown order".into() }
 }
 
 struct Running { id: JobId, job: Box<dyn Job>, stage: Stage, net: Vec<Vec3> }
@@ -126,11 +143,16 @@ pub struct Planner {
     soon: bool,
     notes: Vec<Note>,
     replies: VecDeque<Down>,
+    far: f64,
+    /// Sightings from further off than that, for each bot: the newest tick, how many in a row, and the nearest of them.
+    farther: BTreeMap<String, (i64, u32, f64)>,
+    ours: BTreeSet<String>,
+    swaps: swap::Swaps,
 }
 
 impl Planner {
     pub fn new(rules: Rules) -> Self {
-        Planner { rules, bots: BTreeMap::new(), quiet: BTreeMap::new(), others: BTreeMap::new(), jobs: vec![], next: 1, n: 0, planned: None, soon: false, notes: vec![], replies: VecDeque::new() }
+        Planner { rules, bots: BTreeMap::new(), quiet: BTreeMap::new(), others: BTreeMap::new(), jobs: vec![], next: 1, n: 0, planned: None, soon: false, notes: vec![], replies: VecDeque::new(), far: NEAREST_VIEW, farther: BTreeMap::new(), ours: BTreeSet::new(), swaps: swap::Swaps::default() }
     }
 
     /// Jobs that were added first get their bots first.
@@ -160,6 +182,9 @@ impl Planner {
                 // Two accounts in one swarm never hunt each other.
                 self.others.remove(&bot);
                 self.quiet.remove(&bot);
+                self.ours.insert(bot.clone());
+                // It may have been on its way to take over, or home. Nobody knows what it does now.
+                self.swaps.doing.remove(&bot);
                 if !self.bots.contains_key(&bot) { self.notes.push(Note::Joined { bot: bot.clone(), name: name.clone() }); }
                 self.replies.push_back(Down::Welcome { v: VERSION, bot: bot.clone() });
                 self.bots.insert(bot.clone(), Bot::new(bot, name, can, now));
@@ -173,18 +198,28 @@ impl Planner {
                 }
                 let b = self.bots.get_mut(&s.bot).ok_or_else(|| format!("{} has not said hello", s.bot))?;
                 self.soon |= b.state.is_none();
+                if self.rules.swap.is_some() { self.swaps.wear.entry(s.bot.clone()).or_default().see(s.t, s.rockets, s.wing, s.gliding); }
                 b.update(s, now);
             }
             Up::Saw(s) => {
                 if self.quiet.contains_key(&s.bot) { return Ok(()); } // its own state comes right after, and brings it back
                 if !self.bots.contains_key(&s.bot) { return Err(format!("{} has not said hello", s.bot)); }
                 if s.t > now + 20 { return Err(format!("{} is {} ticks ahead of the server", s.bot, s.t - now)); }
+                self.look(&s);
                 if !self.bots.contains_key(&s.other) { self.soon |= self.others.entry(s.other).or_default().see(s.t, s.p, s.gliding); }
             }
             Up::Touch { bot, other, .. } => {
                 let job = self.bots.get(&bot).ok_or_else(|| format!("{bot} has not said hello"))?.job;
                 if let Some(r) = self.jobs.iter_mut().find(|r| Some(r.id) == job) { r.job.touched(&bot, &other, now); }
                 self.notes.push(Note::Touch { bot, other });
+                self.soon = true;
+            }
+            Up::Hurt { bot, other, by, .. } => {
+                if !self.bots.contains_key(&bot) { return Err(format!("{bot} has not said hello")); }
+                // One of ours hits only whom it was told to.
+                if self.bots.contains_key(&by) || self.quiet.contains_key(&by) || other == by { return Ok(()); }
+                let ours = self.bots.contains_key(&other);
+                for r in self.jobs.iter_mut().filter(|r| !r.stage.over()) { r.job.hurt(&other, &by, ours, now); }
                 self.soon = true;
             }
             Up::Cannot { bot, n, why, .. } => {
@@ -203,6 +238,19 @@ impl Planner {
         Ok(())
     }
 
+    /// Learns how far off this server shows players. A bot that was just put somewhere else says where the others are before it
+    /// says where it is itself, so one long way alone means nothing.
+    fn look(&mut self, s: &Saw) {
+        let Some(b) = self.bots.get(&s.bot).and_then(|b| b.fix()) else { return };
+        let d = sub(b.at, s.p);
+        let d = d[0].hypot(d[2]).min(512.);
+        if d <= self.far { return; }
+        let f = self.farther.entry(s.bot.clone()).or_insert((s.t, 0, d));
+        if s.t == f.0 && f.1 > 0 { return; }
+        *f = if s.t - f.0 > 40 { (s.t, 1, d) } else { (s.t, f.1 + 1, f.2.min(d)) };
+        if f.1 >= 4 { self.far = self.far.max(f.2); self.farther.clear(); }
+    }
+
     /// For when the server's clock starts somewhere else: forgets all that has a time to it, and every job. Whoever is
     /// connected stays, and orders go on counting, because a bot skips one with a lower number than its last.
     pub fn restart(&mut self, now: i64) {
@@ -211,6 +259,9 @@ impl Planner {
         self.others.clear();
         self.jobs.clear();
         (self.planned, self.soon) = (None, false);
+        self.swaps = swap::Swaps::default();
+        self.far = NEAREST_VIEW;
+        self.farther.clear();
     }
 
     /// Bots that were sent down or refused may fly again, if they have since healed or been given new gear.
@@ -239,8 +290,34 @@ impl Planner {
         (out, std::mem::take(&mut self.notes))
     }
 
+    /// Sends home who runs low, and somebody full in its place.
+    fn swap(&mut self, s: &swap::Swap, now: i64, acts: &mut BTreeMap<String, (String, Act)>) {
+        use swap::{Doing, Swaps};
+        self.swaps.doing.retain(|b, _| self.bots.contains_key(b));
+        // Filled up, and back on the ground.
+        let back: Vec<String> = self.swaps.doing.iter().filter(|(b, d)| **d == Doing::Home && self.bots.get(*b).is_some_and(|b| Swaps::full(s, b) && b.state.as_ref().is_some_and(|x| !x.gliding))).map(|(b, _)| b.clone()).collect();
+        for b in back { self.swaps.doing.remove(&b); if let Some(b) = self.bots.get_mut(&b) { b.spent = false; } }
+        // One that is full and hurt waits until it has healed. That can take for ever, so somebody should know.
+        let hurt: BTreeSet<String> = self.swaps.doing.iter().filter(|(b, d)| **d == Doing::Home && self.bots.get(*b).is_some_and(|b| Swaps::hurt(s, b))).map(|(b, _)| b.clone()).collect();
+        for b in hurt.difference(&self.swaps.hurt) { self.notes.push(Note::Work { bot: b.clone(), text: "waiting at the supplies until it has healed".into() }); }
+        self.swaps.hurt = hurt;
+        // Whoever has no job and isn't full gets supplies, also when it was sent down for running low.
+        for b in self.bots.values().filter(|b| b.job.is_none() && b.knows_well("refill") && b.state.is_some() && !Swaps::full(s, b)) { self.swaps.doing.insert(b.id.clone(), Doing::Home); }
+        // Whoever doesn't know that order flies on until it can't, and lands, as without this.
+        let duty: Vec<&Bot> = self.bots.values().filter(|b| b.knows_well("refill") && self.jobs.iter().any(|r| b.job == Some(r.id) && !r.job.takes_worn())).collect();
+        let ready: Vec<&Bot> = self.bots.values().filter(|b| b.job.is_none() && !b.spent && !self.swaps.doing.contains_key(&b.id) && b.knows_well("refill") && Swaps::full(s, b)).collect();
+        let (home, out) = self.swaps.plan(s, &self.rules, &duty, &ready, self.bots.len(), now);
+        for (r, o) in out {
+            let job = self.bots.get(&o).and_then(|b| b.job);
+            if let Some(b) = self.bots.get_mut(&r) { b.job = job; self.notes.push(Note::Work { bot: r, text: format!("taking over from {o}") }); }
+        }
+        for h in home { if let Some(b) = self.bots.get_mut(&h) { b.job = None; } }
+        for (b, _) in self.swaps.doing.iter().filter(|(_, d)| **d == Doing::Home) { acts.insert(b.clone(), ("supplies".into(), Act::Refill { at: s.at, rockets: s.rockets, wing: s.wing, dim: s.dim.clone() })); }
+    }
+
     fn plan(&mut self, now: i64, out: &mut Vec<Down>) {
         let mut acts: BTreeMap<String, (String, Act)> = BTreeMap::new();
+        if let Some(s) = self.rules.swap.clone() { self.swap(&s, now, &mut acts); }
         for r in &mut self.jobs {
             let over = r.stage.over();
             for b in self.bots.values_mut().filter(|b| b.job == Some(r.id)) {
@@ -252,15 +329,16 @@ impl Planner {
                 }
             }
             if over { continue; }
-            let (_, most) = r.job.size();
+            let (_, mut most) = r.job.size();
+            if let Some(s) = self.rules.swap.as_ref().filter(|_| !r.job.takes_worn()) { most = most.min(s.duty); }
             let have = self.bots.values().filter(|b| b.job == Some(r.id)).count();
-            let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && b.state.is_some() && (r.job.takes_worn() || !b.spent && b.tired(&self.rules).is_none())).filter_map(|b| Some((r.job.fits(b, &self.others, now)?, b.id.clone()))).collect();
+            let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && !self.swaps.doing.contains_key(&b.id) && b.state.is_some() && (r.job.takes_worn() || !b.spent && b.tired(&self.rules).is_none())).filter_map(|b| Some((r.job.fits(b, &self.others, now)?, b.id.clone()))).collect();
             free.sort_by(|a, b| a.0.total_cmp(&b.0));
             for (_, id) in free.into_iter().take(most.saturating_sub(have)) { self.bots.get_mut(&id).expect("listed above").job = Some(r.id); }
 
             let crew: Vec<&Bot> = self.bots.values().filter(|b| b.job == Some(r.id)).collect();
             let names: Vec<String> = crew.iter().map(|b| b.id.clone()).collect();
-            let mut p = r.job.plan(&View { now, crew, others: &self.others });
+            let mut p = r.job.plan(&View { now, crew, others: &self.others, far: self.far * 0.97, ours: &self.ours });
             if p.stage != r.stage { self.notes.push(Note::Stage { job: r.id, stage: p.stage.clone() }); }
             if p.net != r.net { self.notes.push(Note::Net { job: r.id, at: p.net.clone() }); }
             r.net = p.net;
