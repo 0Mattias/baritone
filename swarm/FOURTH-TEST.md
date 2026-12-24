@@ -1,19 +1,34 @@
 # The fourth test: long ways, and a controller
 
 Bots can now be sent over long ways, land, and say where they are. This tests that in the real game, with the bot controller in place of
-`swarm-run`. **The marks were set on December 24, before anybody flew it.** So far it only ran in a made-up world, with a made-up pathfinder.
+`swarm-run`. **The marks were set on December 24, before anybody flew it.** They are still the same.
+
+**What an older build did.** On December 24 `d7ae0a3e` flew this with version 2 of the controller. 27 of 40 ways in 3 arrived, and it needs 37. The
+other 13 had two reasons, and both are fixed here:
+
+- A game that drew one picture a second counted as gone in between, and then the controller sent all four back to the start of their way, up
+  to 194 times for one bot. That was 12 of the 13.
+- The pathfinder got the bots a few blocks off the ground, glided on and hit the slope in front of them. That was the other one, and most of the
+  health that was lost in 4. Now a bot climbs first: 48 blocks above whatever is below it, with 160 blocks of clear air ahead. After 30
+  seconds of climbing it goes in any case.
+
+The same recordings show clocks that the server had set, and bots that dropped their way because of it. So this branch also has the fix of
+[SLOW-TEST.md](SLOW-TEST.md) in it.
 
 The local test server, four games with the new build, view distance 20, `#set swarmSightDelay 0`, and the gear of
 [FIRST-TEST.md](FIRST-TEST.md): an unbreakable elytra, 64 fireworks in the off hand and the whole hotbar. Refill before every round and not
 during one. Players start on the ground under open sky, and nobody is ever teleported into the air. All four are bots here, the runner too.
 
-This branch has the landing fix of [HILLSIDE-TEST.md](HILLSIDE-TEST.md) in it, `63e54a62`. A build from before it, `d7ae0a3e` or older, doesn't count:
-with few fireworks left it lands badly beside hillsides. 4 lands by that code, with fireworks, and 8 by Baritone's pathfinder. Landing without
-a single firework is only in the hillside test, so that one comes before this one. If it fails, this one waits as well.
+Two tests come before this one, because this branch has both fixes in it: [HILLSIDE-TEST.md](HILLSIDE-TEST.md), `63e54a62`, and
+[SLOW-TEST.md](SLOW-TEST.md), `5bca6cde`. If one of them fails, this one waits as well. Older builds of this branch, `3d36c850` and before, don't
+count: they still fly into the slope.
 
-The controller is version 2 of `baritone-control`. Build it before the games run: `cargo build --release`. `CONTROL` below stands for
-`./target/release/baritone-control run --listen 4747`. In each game, once: `#set swarmPlanner 127.0.0.1:4747`. A line that starts with
-"Not so in time" means that a wait ran out, and `who` says where everybody is and what they do.
+Keep the display awake and all four windows in sight, as in the tests before. A game that draws less than two pictures a second runs slower than
+the server, and 5 minutes aren't enough for it then. If one does that all the same, write it down, with what F3 says.
+
+The controller is version 2.1 of `baritone-control`. Version 2 doesn't count, it has the first of the two faults. Build it before the games run:
+`cargo build --release`. `CONTROL` below stands for `./target/release/baritone-control run --listen 4747`. In each game, once:
+`#set swarmPlanner 127.0.0.1:4747`. A line that starts with "Not so in time" means that a wait ran out, and `who` says where everybody is and what they do.
 
 | | What | How often | Pass |
 | --- | --- | --- | --- |
@@ -34,7 +49,8 @@ a row take off and come straight down again. The others go on after a miss. If t
 and 1 comes first whatever else is flown.
 
 **2.** From flat, open ground at `X,Z`: `CONTROL --record second-1.jsonl -c "wait bots 1 60; goto NAME X+1500 Z; wait there 180; wait 20; who; stop; wait down 120; who"`.
-In the game the bot takes off by itself, rises about 30 blocks, looks for a way while it circles, and flies off. That takes a few seconds.
+In the game the bot takes off by itself, climbs about 50 blocks and more beside a mountain, looks for a way while it circles, and flies off. That
+takes a few seconds.
 Then back the same way. Write down how long it took: the made-up one needs 45 seconds for 1,500 blocks.
 
 **3.** The mountains of the second test, and a place 3,000 blocks on that is over land.
@@ -48,8 +64,8 @@ the end, so they never circle in the same spot. One that says "can't do its job"
 
 **4.** The same, with `wait 40; stop` in place of the first `wait there`, and another number each round: 30, 40, 50, 60 and 70. At least one round
 has to stop over a mountainside and one over a lake or the sea. Look where each one stands. With fireworks left a bot may also go up and land on
-top of a cliff, that's dry ground like any other. In the made-up world 1,418 stops like these took 6 seconds as a rule and 23 at most, all on dry
-ground. One of them cost 6 points of health, all others 5 or less.
+top of a cliff, that's dry ground like any other. In the made-up world 1,424 stops like these took 5 seconds as a rule and 21 at most, all on dry
+ground. Four of them cost 5 to 13 points of health, all others 5 or less.
 
 **5.** Everybody goes to the Nether on foot, or is put on solid ground there with a roof of blocks over the place, so that nobody starts in lava.
 

@@ -33,7 +33,7 @@ class SwarmSky implements SwarmBot.Body {
     static final double GRAVITY = 0.08;
 
     final double floor;
-    final double roof;
+    double roof;
     /**
      * Everything from this x on is stone
      */
@@ -72,6 +72,17 @@ class SwarmSky implements SwarmBot.Body {
     List<SwarmBot.Other> others = new ArrayList<>();
     SwarmPlace place = new SwarmPlace("test", "minecraft:overworld", false);
     /**
+     * A block of air this high above the ground, and then stone, for whoever stands here. NaN for open sky
+     */
+    double ceiling = Double.NaN;
+    private boolean lying;
+    private boolean refused;
+    /**
+     * For this many ticks after it takes over, the pathfinder glides on level, and uses a firework only when it gets slow. That
+     * is what flights in the real game did, and how they hit the slope in front of them
+     */
+    int coasts;
+    /**
      * Baritone's pathfinder, or {@code null} while it has nothing to do. It goes along a line and never crashes, so it can't
      * show how a real one flies, only what the bot does before and after
      */
@@ -89,6 +100,7 @@ class SwarmSky implements SwarmBot.Body {
         Vec3 to;
         int searching;
         int breaks;
+        int coasted;
         boolean here;
         boolean landing;
         int sitting = 5;
@@ -112,6 +124,32 @@ class SwarmSky implements SwarmBot.Body {
             this.route = null;
         }
         final boolean jump = move.jump && !this.jumpHeld;
+        final boolean low = !Double.isNaN(this.ceiling);
+        if (low && this.refused) {
+            this.refused = false;
+            this.gliding = false;
+            this.lying = true;
+            this.jumpHeld = move.jump;
+            return;
+        }
+        if (low && this.onGround() && !this.gliding) {
+            final boolean lay = this.lying;
+            this.lying = false; // it stands up at the end of the tick
+            this.jumpHeld = move.jump;
+            // jumps as low as it lay, and the server puts it back. the glide that starts then ends at once, with no firework
+            this.refused = jump && lay;
+            this.gliding = this.refused;
+            if (!jump || lay) {
+                return;
+            }
+            this.pos = this.pos.add(0, this.ceiling - 1.8, 0); // as high as it gets. out of there it's in the air
+            this.motion = new Vec3(0, -GRAVITY, 0);
+            this.landed = false;
+            return;
+        }
+        if (low && jump) {
+            this.ceiling = Double.NaN; // a glide gets out at the side
+        }
         if (jump && this.onGround()) {
             this.motion = new Vec3(this.motion.x, 0.42, this.motion.z);
         } else if (jump && !this.gliding && this.elytra > 0) {
@@ -166,6 +204,7 @@ class SwarmSky implements SwarmBot.Body {
         }
         this.motion = new Vec3(x, lower == null ? 0 : before.y, z);
         if (this.landed) {
+            this.lying = this.gliding;
             this.gliding = false;
             this.motion = this.motion.scale(0.5);
         }
@@ -184,6 +223,14 @@ class SwarmSky implements SwarmBot.Body {
     }
 
     private void follow() {
+        if (this.gliding && !this.route.landing && this.route.coasted++ < this.coasts) {
+            final SwarmBot.Move on = new SwarmBot.Move();
+            on.hands = SwarmBot.Hands.MEANWHILE;
+            on.look = SwarmPilot.unit(new Vec3(this.route.to.x - this.pos.x, 0, this.route.to.z - this.pos.z));
+            on.firework = this.burning == 0 && Math.hypot(this.motion.x, this.motion.z) < 1.2;
+            this.move(on);
+            return;
+        }
         final Vec3 before = this.pos;
         this.jumpHeld = false;
         this.burning = 0;

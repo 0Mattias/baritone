@@ -27,13 +27,13 @@ elytra intercept.
 The planner's own jobs don't use this. It is for a controller that sends bots over long ways: the order `travel` in [LINK.md](LINK.md).
 
 `fly` goes straight at a point and looks half a second ahead, which is right for a fight and wrong for a mountain range. With `travel` the
-bot takes off, asks Baritone's own elytra pathfinder for a way, and lets that fly. From 100 blocks before the end it takes over again and
+bot takes off, climbs until it has clear air below and ahead, asks Baritone's own elytra pathfinder for a way, and lets that fly. From 100 blocks before the end it takes over again and
 circles. In the Nether there is no room to circle, so it lands there, and `land` goes by the pathfinder too. A bot also says which server and
 dimension it is in, because places in two of them have nothing to do with each other.
 
 The code is `SwarmTrip` and `SwarmPlace`, and `SwarmProcess` hands the controls over to `ElytraProcess` and takes them back. How bots fly
-for `fly`, `meet` and `glide` is the same as before, tick for tick: 280,000 simulated ticks came out identical. **None of this has been in the
-real game yet.** [FOURTH-TEST.md](FOURTH-TEST.md) is the test for that.
+for `fly`, `meet` and `glide` is the same as before, tick for tick: 280,000 simulated ticks came out identical. **An older build of this missed
+its marks in the real game,** with 27 of 40 ways where 37 were needed. [FOURTH-TEST.md](FOURTH-TEST.md) says why, and is the test for this one.
 
 ## What the real game says
 

@@ -266,6 +266,7 @@ public final class SwarmBot {
     private double fallen;
     private int level;
     private boolean jumped;
+    private boolean glided;
     private long nextFirework = Long.MIN_VALUE;
     private long nextHit = Long.MIN_VALUE;
     private SwarmPlace place;
@@ -427,6 +428,8 @@ public final class SwarmBot {
             this.report(body, now);
         }
         final Move move = new Move();
+        final boolean stopped = this.glided && !body.gliding();
+        this.glided = body.gliding();
         if (this.order == null) {
             this.jumped = false;
             move.done = true;
@@ -438,6 +441,9 @@ public final class SwarmBot {
         }
         if (this.order.kind == SwarmOrder.Kind.TRAVEL) {
             this.travel(body, time, move);
+            // a player is only as tall as it glides until the tick after a glide ends. one that jumps right then where it can't
+            // stand up gets put back by the server, every time
+            move.jump &= !stopped;
         } else if (this.tripFailed == Long.MIN_VALUE || time - this.tripFailed >= FAILED_TICKS) {
             this.trip = null;
             this.tripFailed = Long.MIN_VALUE;

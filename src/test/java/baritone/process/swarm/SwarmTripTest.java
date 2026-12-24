@@ -24,6 +24,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
@@ -95,6 +96,97 @@ public class SwarmTripTest {
         final List<JsonObject> routes = this.lines("route");
         assertEquals(48, routes.get(0).getAsJsonArray("at").size());
         assertEquals(0, routes.get(routes.size() - 1).getAsJsonArray("at").size());
+    }
+
+    /**
+     * Where real bots took off at the foot of a mountain. The pathfinder had them a few blocks up, glided on, and hit the
+     * slope 110 blocks further on
+     */
+    @Test
+    public void climbsClearOfAMountainBeforeThePathfinderFlies() {
+        for (int way = 0; way < 16; way++) {
+            final SwarmTripTest it = new SwarmTripTest();
+            final double angle = way * Math.PI / 8;
+            final double x = Math.cos(angle);
+            final double z = Math.sin(angle);
+            it.sky.fireworks = 600;
+            it.sky.coasts = 100;
+            it.sky.pos = new Vec3(0.5, 88, 0.5);
+            it.sky.ground = (a, b) -> {
+                final double on = a * x + b * z; // towards where it goes
+                return (int) (88 + Math.max(0, on - 60) * (on < 120 ? 0.2 : 0.55) - (on < 120 ? 0 : 21) - Math.max(0, on - 300));
+            };
+            double risen = Double.NaN;
+            for (int i = 0; i < 4000 && !it.stageIs("there"); i++) {
+                it.run(1, travel(1000 * x, 200, 1000 * z, ""));
+                if (Double.isNaN(risen) && it.stageIs("way")) {
+                    risen = it.sky.pos.y - 88;
+                }
+            }
+            assertTrue(way + " at " + it.sky.pos, it.stageIs("there"));
+            assertTrue(way + ": " + risen, risen >= 48);
+            assertEquals(way + " after " + risen, 20, it.sky.health, 0);
+            assertEquals(1, it.sky.routesAsked);
+        }
+    }
+
+    @Test
+    public void glidesClearOfAnyMountainAfterTheHandOver() {
+        for (int seed = 0; seed < 200; seed++) {
+            final Random r = new Random(seed);
+            final SwarmTripTest it = new SwarmTripTest();
+            it.sky.ground = (x, z) -> (int) (78 + 46 * Math.sin(x / 97.0) * Math.cos(z / 83.0) + 34 * Math.sin(x / 41.0 + z / 57.0) + 14 * Math.sin(z / 19.0));
+            final int x = r.nextInt(6000) - 3000;
+            final int z = r.nextInt(6000) - 3000;
+            it.sky.pos = new Vec3(x + 0.5, Math.max(FLOOR, it.sky.ground.applyAsInt(x, z)) + 1, z + 0.5);
+            it.sky.fireworks = 600;
+            it.sky.coasts = 100;
+            it.sky.searchTicks = 10 + r.nextInt(40);
+            final double way = r.nextDouble() * 2 * Math.PI;
+            it.run(300, travel(x + 3000 * Math.cos(way), 200, z + 3000 * Math.sin(way), ""));
+            assertEquals("way", it.stage());
+            assertEquals(seed + " at " + it.sky.pos, 20, it.sky.health, 0);
+        }
+    }
+
+    private boolean stageIs(final String stage) {
+        final List<JsonObject> states = this.lines("state");
+        return !states.isEmpty() && states.get(states.size() - 1).has("trip") && this.stage().equals(stage);
+    }
+
+    /**
+     * A wall that never ends is no reason to climb for ever
+     */
+    @Test
+    public void letsThePathfinderTryWhenItNeverGetsClear() {
+        this.sky.fireworks = 600;
+        this.sky.wall = 100;
+        this.sky.ground = (x, z) -> 64;
+        this.run(700, travel(3000, 90, 0, ""));
+        assertEquals(1, this.sky.routesAsked);
+    }
+
+    /**
+     * Under a ledge two blocks up, a real bot jumped for over a minute, each time on the tick after its glide had ended
+     */
+    @Test
+    public void getsOutFromUnderALedge() {
+        this.sky.fireworks = 200;
+        this.sky.ceiling = 2;
+        this.sky.gliding = true;
+        this.sky.pos = new Vec3(0, FLOOR + 0.05, 0);
+        this.sky.motion = new Vec3(0.1, -0.1, 0);
+        this.run(1, null); // comes down there
+        this.run(200, travel(3000, 200, 0, ""));
+        assertTrue("" + this.sky.pos, this.sky.gliding && this.sky.pos.x > 100);
+    }
+
+    @Test
+    public void saysSoWhenItCantTakeOff() {
+        this.sky.roof = FLOOR + 0.7; // no room at all
+        this.run(1210, travel(3000, 200, 0, ""));
+        assertEquals("can't take off here", this.why());
+        assertFalse(this.bot.busy());
     }
 
     @Test
@@ -206,7 +298,7 @@ public class SwarmTripTest {
     public void saysSoWhenThePathfinderHadToLandOnTheWay() {
         this.run(100, travel(3000, 200, 0, ""));
         this.sky.lowOnFireworks = true;
-        this.run(400, travel(3000, 200, 0, ""));
+        this.run(80, travel(3000, 200, 0, ""));
         assertEquals("had to land on the way", this.said.stream().filter(l -> l.get("k").getAsString().equals("cannot")).findFirst().get().get("why").getAsString());
         assertFalse(this.sky.gliding);
     }
@@ -282,5 +374,21 @@ public class SwarmTripTest {
         this.run(200, travel(-3000, 200, 0, ""));
         assertEquals("way", this.stage());
         assertTrue(this.sky.pos.x < x - 100);
+    }
+
+    /**
+     * A server that can't keep up sets every game's clock back by a second or two, again and again
+     */
+    @Test
+    public void goesOnWhenTheServerSetsTheClockBack() {
+        this.sky.fireworks = 400;
+        this.run(300, travel(3000, 200, 0, ""));
+        for (int i = 0; i < 40 && !this.stageIs("there"); i++) {
+            this.now -= 25 + i;
+            this.run(100, travel(3000, 200, 0, ""));
+        }
+        assertEquals("there", this.stage());
+        assertEquals(1, this.sky.routesAsked);
+        assertTrue(this.lines("cannot").isEmpty());
     }
 }

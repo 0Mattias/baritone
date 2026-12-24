@@ -55,6 +55,17 @@ final class SwarmTrip {
     // the pathfinder lands within this of where it was going, or it had another reason to land
     private static final double LANDED_NEAR = 150;
     private static final double CLIMB = 30;
+    // under open sky the pathfinder gets a bot that is this far above whatever is below it, with nothing in the way for this
+    // far ahead. it glides on from where it takes over, about level and with no firework while it's fast enough, and what
+    // rises in front of it then is what it hits
+    private static final double CLEAR_BELOW = 48;
+    private static final double CLEAR_AHEAD = 160;
+    private static final double CLEAR_UNDER_WAY = 20;
+    private static final double CLEAR_STEP = 16;
+    private static final int CLEAR_EVERY = 5;
+    // it doesn't get any clearer than that. and the pathfinder takes nobody from above the world
+    private static final int CLIMB_TICKS = 600;
+    private static final double HIGHEST = 256;
     private static final double CLIMB_UNDER_ROOF = 12;
     // in the air for this long before it asks for a route, so that the route starts clear of the ground
     private static final int TAKE_OFF_TICKS = 20;
@@ -65,6 +76,9 @@ final class SwarmTrip {
     // two minutes without getting any nearer. a way round a mountain can lead away from the goal for a while
     private static final int PATIENCE_TICKS = 2400;
     private static final double PROGRESS = 32;
+    // a minute on the same few blocks of ground
+    private static final int STUCK_TICKS = 1200;
+    private static final double STUCK_NEAR = 4;
 
     final Vec3 to;
     private final boolean land;
@@ -80,9 +94,13 @@ final class SwarmTrip {
     String stage = "up";
     private Vec3 start;
     private long glidingSince = Long.MIN_VALUE;
+    private long climbingSince = Long.MIN_VALUE;
+    private Vec3 stuckAt;
+    private long stuckSince;
     private long asked = Long.MIN_VALUE;
     private int tries;
     private int knocks;
+    private boolean handedOver;
     private boolean routed;
     private boolean near;
     private boolean arrived;
@@ -121,13 +139,15 @@ final class SwarmTrip {
             this.arrived = false; // somebody took it away from there
             this.routed = false;
         }
-        if (left < this.nearest - PROGRESS) {
+        // circling while it waits for a route gets it nearer now and then, but nowhere
+        final boolean onTheWay = route == SwarmBot.Route.READY || route == SwarmBot.Route.LANDING;
+        if (left < this.nearest - PROGRESS && (onTheWay || this.nearest == Double.POSITIVE_INFINITY)) {
             this.nearest = left;
             this.nearestAt = now;
             this.tries = 0;
         }
         if (!body.gliding()) {
-            return this.notGliding(body, route, left, roof);
+            return this.notGliding(body, now, route, left, roof);
         }
         if (this.glidingSince == Long.MIN_VALUE) {
             this.glidingSince = now;
@@ -159,6 +179,11 @@ final class SwarmTrip {
                 if (this.tries == TRIES) {
                     return this.fail("finds no way there");
                 }
+                if (!roof && this.climbs(body, now)) {
+                    return this.fly(Do.FLY, "up", new Vec3(this.start.x, pos.y + CLIMB, this.start.z));
+                }
+                this.climbingSince = Long.MIN_VALUE;
+                this.handedOver = false;
                 this.tries++;
                 this.asked = now;
                 this.nearestAt = Math.max(this.nearestAt, now);
@@ -175,14 +200,52 @@ final class SwarmTrip {
                 if (now - this.nearestAt > PATIENCE_TICKS) {
                     return this.fail("gets no nearer");
                 }
+                // it went round and sank a little since it asked
+                if (!roof && !this.handedOver && route == SwarmBot.Route.READY && this.climbs(body, now)) {
+                    return this.fly(Do.FLY_MEANWHILE, "search", new Vec3(this.start.x, pos.y + CLIMB, this.start.z));
+                }
+                this.climbingSince = Long.MIN_VALUE;
+                this.handedOver = true;
                 this.routed = true;
                 this.stage = route == SwarmBot.Route.LANDING ? "down" : "way";
                 return Do.ROUTE;
         }
     }
 
-    private Do notGliding(final SwarmBot.Body body, final SwarmBot.Route route, final double left, final boolean roof) {
+    /**
+     * Whether it has to get higher before the pathfinder can have it
+     */
+    private boolean climbs(final SwarmBot.Body body, final long now) {
+        final Vec3 pos = body.position();
+        if (this.climbingSince == Long.MIN_VALUE) {
+            this.climbingSince = now;
+            this.start = pos; // up from here
+        }
+        final long climbing = now - this.climbingSince;
+        if (climbing >= CLIMB_TICKS || pos.y >= HIGHEST) {
+            return false;
+        }
+        return climbing % CLEAR_EVERY != 0 || !this.isClear(body, pos);
+    }
+
+    private boolean isClear(final SwarmBot.Body body, final Vec3 pos) {
+        if (body.touches(pos, new Vec3(0, -CLEAR_BELOW, 0))) {
+            return false;
+        }
+        final double far = Math.min(CLEAR_AHEAD, flat(pos, this.to));
+        final Vec3 way = SwarmPilot.unit(new Vec3(this.to.x - pos.x, 0, this.to.z - pos.z));
+        for (double gone = 0; gone < far; gone += CLEAR_STEP) {
+            // all that is between the two corners, so in short pieces
+            if (body.touches(pos.add(way.scale(gone)), way.scale(Math.min(CLEAR_STEP, far - gone)).add(0, -CLEAR_UNDER_WAY, 0))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Do notGliding(final SwarmBot.Body body, final long now, final SwarmBot.Route route, final double left, final boolean roof) {
         this.glidingSince = Long.MIN_VALUE;
+        this.climbingSince = Long.MIN_VALUE;
         if (route == SwarmBot.Route.LANDING) {
             return Do.ROUTE; // it sits down, and says when it's done
         }
@@ -203,6 +266,13 @@ final class SwarmTrip {
         }
         if (this.start == null || body.onGround()) {
             this.start = body.position();
+        }
+        if (this.stuckAt == null || body.position().distanceTo(this.stuckAt) > STUCK_NEAR) {
+            this.stuckAt = body.position();
+            this.stuckSince = now;
+        }
+        if (now - this.stuckSince > STUCK_TICKS) {
+            return this.fail("can't take off here");
         }
         return this.fly(Do.FLY, "up", this.start.add(0, roof ? CLIMB_UNDER_ROOF : CLIMB, 0));
     }
