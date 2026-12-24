@@ -18,6 +18,9 @@
 package baritone.utils;
 
 import baritone.Baritone;
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.process.MineProcess;
 import it.unimi.dsi.fastutil.objects.Object2DoubleOpenHashMap;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
@@ -26,6 +29,8 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -106,10 +111,14 @@ public class ToolSet {
             return cost;
         }
         // a sword breaks these at once, but not because it's any faster at them, so calculateSpeedVsBlock doesn't know
-        if (b == Blocks.BAMBOO || b == Blocks.BAMBOO_SAPLING) {
+        if ((b == Blocks.BAMBOO || b == Blocks.BAMBOO_SAPLING) && itemStack.is(ItemTags.SWORDS)) {
             return cost;
         }
         return cost + (long) Integer.MAX_VALUE;
+    }
+
+    private static boolean isWeapon(ItemStack stack) {
+        return stack.is(ItemTags.SWORDS) || stack.getItem() instanceof TridentItem || stack.getItem() instanceof MaceItem;
     }
 
     public boolean hasSilkTouch(ItemStack stack) {
@@ -137,6 +146,21 @@ public class ToolSet {
     }
 
     public int getBestSlot(Block b, boolean preferSilkTouch, boolean pathingCalculation) {
+        return getBestSlot(b, preferSilkTouch, pathingCalculation, b.defaultBlockState().requiresCorrectToolForDrops() && isMined(b));
+    }
+
+    /**
+     * Whether #mine is after this block. Then it's not only about getting it out of the way
+     */
+    private boolean isMined(Block b) {
+        IBaritone baritone = BaritoneAPI.getProvider().getBaritoneForPlayer(player);
+        return baritone != null && ((MineProcess) baritone.getMineProcess()).isMining(b);
+    }
+
+    /**
+     * @param forDrops Whether a tool that the block drops something for goes before a faster one
+     */
+    int getBestSlot(Block b, boolean preferSilkTouch, boolean pathingCalculation, boolean forDrops) {
 
         /*
         If we actually want know what efficiency our held item has instead of the best one
@@ -150,6 +174,7 @@ public class ToolSet {
         double highestSpeed = Double.NEGATIVE_INFINITY;
         long lowestCost = Integer.MIN_VALUE;
         boolean bestSilkTouch = false;
+        boolean bestDrops = false;
         BlockState blockState = b.defaultBlockState();
         for (int i = 0; i < 9; i++) {
             ItemStack itemStack = player.getInventory().getItem(i);
@@ -164,9 +189,17 @@ public class ToolSet {
             if (Baritone.settings().itemSaver.value && (itemStack.getDamageValue() + Baritone.settings().itemSaverThreshold.value) >= itemStack.getMaxDamage() && itemStack.getMaxDamage() > 1) {
                 continue;
             }
+            if (isWeapon(itemStack) && player.getAbilities().instabuild) {
+                continue; // in creative these don't break anything, however long we click
+            }
             double speed = calculateSpeedVsBlock(itemStack, blockState);
             boolean silkTouch = hasSilkTouch(itemStack);
-            if (speed > highestSpeed) {
+            boolean drops = !forDrops || itemStack.isCorrectToolForDrops(blockState);
+            if (bestDrops && !drops) {
+                continue;
+            }
+            if (speed > highestSpeed || (drops && !bestDrops)) {
+                bestDrops = drops;
                 highestSpeed = speed;
                 best = i;
                 lowestCost = getCost(itemStack, b);

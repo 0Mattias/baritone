@@ -1,0 +1,131 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.pathing.movement.movements;
+
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import baritone.TestWorld;
+import baritone.api.Settings;
+import baritone.api.pathing.movement.ActionCosts;
+import baritone.api.pathing.movement.MovementStatus;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.input.Input;
+import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MovementState;
+import baritone.utils.BlockStateInterface;
+import baritone.utils.pathing.BetterWorldBorder;
+import baritone.utils.pathing.MutableMoveResult;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.phys.AABB;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Diagonally up and down a block, both off by default.
+ */
+public class DiagonalStepTest {
+
+    private Settings settings;
+
+    @Before
+    public void setUp() {
+        settings = TestSettings.get();
+        settings.allowDiagonalAscend.value = true;
+        settings.allowWalkOnMagmaBlocks.value = true;
+    }
+
+    @After
+    public void putBack() {
+        settings.allowDiagonalAscend.value = false;
+        settings.allowWalkOnMagmaBlocks.value = false;
+    }
+
+    /**
+     * What it costs to go from this floor onto that block, one up around the corner, with nothing else around
+     */
+    private static double ascend(Block from, Block onto) {
+        BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
+            @Override
+            protected BlockState getUncached(int x, int y, int z) {
+                Block block = x == 0 && z == 0 && y + minY == 60 ? from : x == 1 && z == 1 && y + minY == 61 ? onto : Blocks.AIR;
+                return block.defaultBlockState();
+            }
+
+            @Override
+            public boolean isLoaded(int x, int z) {
+                return true;
+            }
+
+            @Override
+            public boolean worldContainsLoadedChunk(int blockX, int blockZ) {
+                return true;
+            }
+        };
+        MutableMoveResult result = new MutableMoveResult();
+        result.reset();
+        MovementDiagonal.cost(new CalculationContext(null, true, null, null, bsi, null, false, false, true, 0, 0) {}, 0, 61, 0, 1, 1, result);
+        return result.cost;
+    }
+
+    @Test
+    public void notAFullBlockUpFromABottomSlab() {
+        assertTrue(ascend(Blocks.STONE, Blocks.STONE) < ActionCosts.COST_INF);
+        assertTrue(ascend(Blocks.STONE, Blocks.OAK_SLAB) < ActionCosts.COST_INF);
+        assertTrue(ascend(Blocks.OAK_SLAB, Blocks.OAK_SLAB) < ActionCosts.COST_INF);
+        assertEquals("one and a half up", ActionCosts.COST_INF, ascend(Blocks.OAK_SLAB, Blocks.STONE), 0);
+    }
+
+    /**
+     * Whether we sneak this far along the diagonal from the middle of a magma block
+     */
+    private static boolean sneaks(int dy, double along) {
+        TestWorld world = new TestWorld();
+        world.set(5, 60, 5, Blocks.MAGMA_BLOCK.defaultBlockState());
+        world.set(6, 60 + dy, 6, Blocks.STONE.defaultBlockState());
+        double pos = 5.5 + along;
+        world.standAt(pos, 61, pos);
+        TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(pos, 61, pos));
+        world.player().setBoundingBox(new AABB(pos - 0.3, 61, pos - 0.3, pos + 0.3, 62.8, pos + 0.3));
+        MovementState state = new MovementDiagonal(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), Direction.SOUTH, Direction.EAST, dy)
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        return state.getInputStates().getOrDefault(Input.SNEAK, false);
+    }
+
+    @Test
+    public void letsGoOfTheEdgeOfMagma() {
+        assertTrue("on it", sneaks(-1, 0.2));
+        assertEquals("over the edge, where sneaking holds us", false, sneaks(-1, 0.7));
+    }
+
+    @Test
+    public void sneaksOffMagmaOnTheLevel() {
+        assertTrue(sneaks(0, 0.2));
+        assertTrue("touching it", sneaks(0, 0.45));
+    }
+}

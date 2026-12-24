@@ -23,7 +23,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
 import java.util.concurrent.atomic.AtomicReferenceArray;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 @Mixin(targets = "net.minecraft.client.multiplayer.ClientChunkCache$Storage")
@@ -35,25 +34,10 @@ public abstract class MixinChunkArray implements IChunkArray {
     @Shadow
     int chunkRadius;
 
-    @Final
-    @Shadow
-    private int viewRange;
     @Shadow
     int viewCenterX;
     @Shadow
     int viewCenterZ;
-    @Shadow
-    int chunkCount;
-
-    @Shadow
-    abstract boolean inRange(int x, int z);
-
-    @Shadow
-    abstract int getIndex(int x, int z);
-
-    @Shadow
-    protected abstract void replace(int index, LevelChunk chunk);
-
     @Override
     public int centerX() {
         return viewCenterX;
@@ -72,26 +56,5 @@ public abstract class MixinChunkArray implements IChunkArray {
     @Override
     public AtomicReferenceArray<LevelChunk> getChunks() {
         return chunks;
-    }
-
-    @Override
-    public void copyFrom(IChunkArray other) {
-        viewCenterX = other.centerX();
-        viewCenterZ = other.centerZ();
-
-        AtomicReferenceArray<LevelChunk> copyingFrom = other.getChunks();
-        for (int k = 0; k < copyingFrom.length(); ++k) {
-            LevelChunk chunk = copyingFrom.get(k);
-            if (chunk != null) {
-                ChunkPos chunkpos = chunk.getPos();
-                if (inRange(chunkpos.x, chunkpos.z)) {
-                    int index = getIndex(chunkpos.x, chunkpos.z);
-                    if (chunks.get(index) != null) {
-                        throw new IllegalStateException("Doing this would mutate the client's REAL loaded chunks?!");
-                    }
-                    replace(index, chunk);
-                }
-            }
-        }
     }
 }

@@ -23,8 +23,15 @@ import baritone.api.utils.Helper;
 import baritone.api.utils.IPlayerContext;
 import baritone.pathing.movement.CalculationContext;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Shulker;
 
 public final class Favoring {
+
+    /**
+     * A movement that runs into one times out after five seconds, or never gets past. That's worth a detour of this many blocks
+     */
+    private static final double SOLID_ENTITY = 50;
 
     private final Long2DoubleOpenHashMap favorings;
 
@@ -32,6 +39,14 @@ public final class Favoring {
         this(previous, context);
         for (Avoidance avoid : Avoidance.create(ctx)) {
             avoid.applySpherical(favorings);
+        }
+        for (Entity entity : ctx.entities()) {
+            if (entity instanceof Shulker) {
+                // as solid as a block and it doesn't step aside, but the movements know nothing of it. so go round it if possible
+                BetterBlockPos pos = new BetterBlockPos(entity.blockPosition());
+                favor(BetterBlockPos.longHash(pos), SOLID_ENTITY);
+                favor(BetterBlockPos.longHash(pos.below()), SOLID_ENTITY); // it's in the way of our head there
+            }
         }
         Helper.HELPER.logDebug("Favoring size: " + favorings.size());
     }
@@ -43,6 +58,10 @@ public final class Favoring {
         if (coeff != 1D && previous != null) {
             previous.positions().forEach(pos -> favorings.put(BetterBlockPos.longHash(pos), coeff));
         }
+    }
+
+    private void favor(long hash, double coefficient) {
+        favorings.put(hash, favorings.get(hash) * coefficient);
     }
 
     public boolean isEmpty() {

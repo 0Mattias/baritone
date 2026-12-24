@@ -20,14 +20,18 @@ package baritone.cache;
 import baritone.Baritone;
 import baritone.api.cache.IWorldProvider;
 import baritone.api.utils.IPlayerContext;
+import baritone.utils.accessor.IBiomeManager;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.resources.Identifier;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.Connection;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import org.apache.commons.lang3.SystemUtils;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +49,8 @@ public class WorldProvider implements IWorldProvider {
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
-    private WorldData currentWorld;
+    private volatile WorldData currentWorld;
+    private WeakReference<Connection> connection = new WeakReference<>(null); // that we were last on
 
     /**
      * This lets us detect a broken load/unload hook.
@@ -60,7 +65,11 @@ public class WorldProvider implements IWorldProvider {
 
     @Override
     public final WorldData getCurrentWorld() {
-        this.detectAndHandleBrokenLoading();
+        // CachedWorld asks from its own thread while it saves a world that was left. if that thread opens the next one, the
+        // game can already be on its way to the one after that, and then the wrong one stays open
+        if (ctx.minecraft().isSameThread()) {
+            this.detectAndHandleBrokenLoading();
+        }
         return this.currentWorld;
     }
 
@@ -91,11 +100,24 @@ public class WorldProvider implements IWorldProvider {
             } catch (IOException ignored) {}
 
             System.out.println("Baritone world data dir: " + worldDataDir);
-            synchronized (worldCache) {
-                this.currentWorld = worldCache.computeIfAbsent(worldDataDir, d -> new WorldData(d, world.dimensionType(), world.dimension()));
-            }
+            this.currentWorld = open(worldDataDir, world.dimensionType(), world.dimension());
             this.mcWorld = ctx.world();
         });
+    }
+
+    /**
+     * @return The data that is saved in the directory, the same object as long as it's the same world
+     */
+    static WorldData open(Path directory, DimensionType dimension, ResourceKey<Level> dimensionId) {
+        synchronized (worldCache) {
+            WorldData known = worldCache.get(directory);
+            if (known != null && Files.notExists(directory.resolve("cache"))) {
+                // it made that directory, so that world was deleted, and this is a new one with the same name
+                known.cache.close();
+                worldCache.remove(directory);
+            }
+            return worldCache.computeIfAbsent(directory, d -> new WorldData(d, dimension, dimensionId));
+        }
     }
 
     public final void closeWorld() {
@@ -111,7 +133,35 @@ public class WorldProvider implements IWorldProvider {
     private Path getWorldDataDirectory(Path parent, Level world) {
         Identifier dimId = world.dimension().identifier();
         int height = world.dimensionType().logicalHeight();
-        return parent.resolve(dimId.getNamespace()).resolve(dimId.getPath() + "_" + height);
+        Path directory = parent.resolve(dimId.getNamespace()).resolve(dimId.getPath() + "_" + height);
+        ServerData server = ctx.minecraft().getCurrentServer();
+        if (ctx.minecraft().hasSingleplayerServer() || server == null || server.isRealm() || !(world.getBiomeManager() instanceof IBiomeManager)) {
+            return directory;
+        }
+        // a network moves us from one server to the next over the same connection
+        LocalPlayer player = ctx.minecraft().player;
+        Connection connection = player == null ? null : player.connection.getConnection();
+        boolean joined = connection != null && connection != this.connection.get();
+        if (joined) {
+            this.connection = new WeakReference<>(connection);
+        }
+        return ServerWorlds.directory(directory, ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed(), joined);
+    }
+
+    /**
+     * The game opens a world to the LAN on another port each time, and the address of a friend's computer can change as
+     * well. What it's called in the list has their name and that of the world in it
+     */
+    static String folderFor(ServerData server) {
+        if (server.isRealm()) {
+            return "realms";
+        }
+        String name = server.isLan() && server.name != null ? server.name.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim() : "";
+        return name.isEmpty() ? server.ip : "LAN " + name;
+    }
+
+    private static String fileName(String folder) {
+        return SystemUtils.IS_OS_WINDOWS ? folder.replace(":", "_") : folder;
     }
 
     /**
@@ -139,7 +189,10 @@ public class WorldProvider implements IWorldProvider {
             String folderName;
             final ServerData serverData = ctx.minecraft().getCurrentServer();
             if (serverData != null) {
-                folderName = serverData.isRealm() ? "realms" : serverData.ip;
+                folderName = folderFor(serverData);
+                if (serverData.isLan() && Files.exists(baritone.getDirectory().resolve(fileName(serverData.ip)))) {
+                    folderName = serverData.ip; // always on the same port, so there is a map already
+                }
             } else {
                 //replaymod causes null currentServer and false singleplayer.
                 System.out.println("World seems to be a replay. Not loading Baritone cache.");
@@ -147,9 +200,7 @@ public class WorldProvider implements IWorldProvider {
                 mcWorld = ctx.world();
                 return Optional.empty();
             }
-            if (SystemUtils.IS_OS_WINDOWS) {
-                folderName = folderName.replace(":", "_");
-            }
+            folderName = fileName(folderName);
             // TODO: This should probably be in "baritone/servers"
             worldDir = baritone.getDirectory().resolve(folderName);
             // Just write the readme to the baritone directory instead of each server save in it

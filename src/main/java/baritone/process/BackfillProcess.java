@@ -67,6 +67,9 @@ public final class BackfillProcess extends BaritoneProcessHelper {
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        if (baritone.getPathingControlManager().isPausedBehind(this)) {
+            return new PathingCommand(null, PathingCommandType.DEFER); // #pause has a lower priority than we have, but means us too
+        }
         if (!isSafeToCancel) {
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }

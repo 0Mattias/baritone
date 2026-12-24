@@ -1,0 +1,72 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.process.swarm.SwarmBox;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
+
+/**
+ * What a bot of a swarm leaves alone while it works on foot. Never changes once it's made, because paths are looked for on
+ * another thread.
+ */
+public final class SwarmLimits {
+
+    /**
+     * What is right the way it is
+     */
+    public interface Plan {
+        boolean isRight(int x, int y, int z, BlockState current);
+    }
+
+    private final SwarmBox[] off;
+    private final SwarmBox site;
+    private final Plan plan;
+
+    /**
+     * @param off  parts that others are at work on. nothing there is dug away, and nothing is put there
+     * @param site where something to stand on may be put, because somebody takes it away again there. {@code null} for anywhere
+     * @param plan what isn't dug away because it's right, or {@code null}
+     */
+    public SwarmLimits(final List<SwarmBox> off, final SwarmBox site, final Plan plan) {
+        this.off = off.toArray(new SwarmBox[0]);
+        this.site = site;
+        this.plan = plan;
+    }
+
+    /**
+     * Whether others are at work there
+     */
+    public boolean isOff(final int x, final int y, final int z) {
+        for (final SwarmBox box : this.off) {
+            if (box.has(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean mayPlace(final int x, final int y, final int z) {
+        return (this.site == null || this.site.has(x, y, z)) && !this.isOff(x, y, z);
+    }
+
+    public boolean mayBreak(final int x, final int y, final int z, final BlockState current) {
+        return !this.isOff(x, y, z) && (this.plan == null || !this.plan.isRight(x, y, z, current));
+    }
+}
