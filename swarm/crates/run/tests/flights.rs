@@ -263,13 +263,13 @@ fn whoever_ran_out_of_fireworks_flies_again_once_refilled() {
 /// With one bot more than it needs, everybody waited for the one that had run out, and that one waited for an order.
 #[test]
 fn one_bot_too_many_holds_nobody_up() {
-    for left in [0, 2] { for from in [1, 30, 77] {
-        let mut w = World::with(set(Start::Ring, vec![How::Net; 6]), 5 + from as u64, 4);
+    for need in [2, 3] { for left in [0, 2] { for from in [1, 30, 77] {
+        let mut w = World::with(Setup { bots: need, ..set(Start::Ring, vec![How::Net; 6]) }, 5 + from as u64, need + 1);
         while !w.show.news.iter().any(|n| n == "closing in") { w.tick(); }
         (w.left, w.empty) = (left, Some((2, w.t + from, w.t + from + 200)));
         w.all_flights();
         assert_eq!(w.show.flown.len(), 6);
-    } }
+    } } }
 }
 
 /// A clock that nobody moved on while everybody was away used to shut them all out.

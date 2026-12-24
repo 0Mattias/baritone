@@ -19,12 +19,17 @@ learns from one flight to the next, and none of these does.
 | The same | mountains, from a camp | 20 | 20 | 0, and no wall was hit |
 | `320ca561` | flat, in place | 20 | 19 | 0 |
 | `320ca561` | mountains, three places, from a camp | 3 x 20 | 19, 20 and 19 | 0 |
+| `bf0ec113` | A, B, D and G below | 120 | 120 | 0, and no wall was hit |
 
 **`320ca561` passed A and B.** One bot hit a wall, came down and lived, and another lost half its health to the ground. Nobody died in a
 flight, so with that version the real rate is below 5%, at 95% confidence. Between flights players were teleported to the start five
 times, and three of them fell to their deaths from there. That is not the bots' flying, and it's mended below.
 
-**What comes next**, with `bf0ec113`, in this order. It changes how the bots aim, so A and B start again:
+**`bf0ec113` passed A, B, D and G**, on December 23. `low` and `dive` flew only 10 times each, on one mountainside, so a rare death there can't
+be ruled out. C, E and F haven't been flown. The changes after it, for landing, `#stop` and coming back, leave the flights as they are, so
+the 60 in B still count. They have their own test, [THIRD-TEST.md](THIRD-TEST.md).
+
+**The stages**, with the marks for `bf0ec113`:
 
 | | World | Runner | Bots start | Flights | Pass |
 | --- | --- | --- | --- | --- | --- |
