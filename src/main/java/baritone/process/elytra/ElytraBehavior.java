@@ -876,7 +876,7 @@ public final class ElytraBehavior implements Helper {
                     }
 
                     if (augment != 0) {
-                        if (i + lookahead >= path.size()) {
+                        if (i + lookahead >= path.size() || !canAimAbove(start, candidate.first(), augment)) {
                             continue;
                         }
                         if (start.distanceTo(dest) < 40) {
@@ -931,6 +931,20 @@ public final class ElytraBehavior implements Helper {
             }
         }
         return solution;
+    }
+
+    /**
+     * Whether to aim this much above a point of the path to make use of a firework. Not where the path goes down and the
+     * height would have to be gained on the spot: above the bottom of a shaft is where the flight came in, and aiming
+     * there kept it going round in circles at the top for as long as the firework lasted
+     *
+     * @param start Where the player is
+     * @param point The point of the path, without the height
+     */
+    static boolean canAimAbove(final Vec3 start, final Vec3 point, final int height) {
+        final double x = point.x - start.x;
+        final double z = point.z - start.z;
+        return point.y >= start.y || x * x + z * z >= height * height;
     }
 
     private void tickUseFireworks(final SolverContext context, final Vec3 goingTo, final Rotation rotation,
