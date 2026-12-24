@@ -132,6 +132,9 @@ public class MovementDiagonal extends Movement {
             }
             destWalkOn = destInto;
             fromDown = context.get(x, y - 1, z);
+            if (MovementHelper.isBottomSlab(fromDown) && !MovementHelper.isBottomSlab(destInto)) {
+                return; // same as MovementAscend, that's one and a half up
+            }
         } else {
             destWalkOn = context.get(destX, y - 1, destZ);
             fromDown = context.get(x, y - 1, z);
@@ -318,9 +321,17 @@ public class MovementDiagonal extends Movement {
         if (sprint()) {
             state.setInput(Input.SPRINT, true);
         }
-        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && MovementHelper.steppingOnBlocks(ctx).stream().anyMatch(block -> ctx.world().getBlockState(block).is(Blocks.MAGMA_BLOCK)) && !MovementHelper.hasFrostWalker(ctx));
+        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && isOnMagma() && !MovementHelper.hasFrostWalker(ctx));
         MovementHelper.moveTowards(ctx, state, dest);
         return state;
+    }
+
+    private boolean isOnMagma() {
+        if (dest.y < src.y) {
+            // sneaking holds us on the edge, so to get down we have to let go of it while we still touch the magma
+            return ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK);
+        }
+        return MovementHelper.steppingOnBlocks(ctx).stream().anyMatch(block -> ctx.world().getBlockState(block).is(Blocks.MAGMA_BLOCK));
     }
 
     private boolean isCornerClear(BetterBlockPos corner) {
