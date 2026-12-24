@@ -617,4 +617,39 @@ public class BuilderForbiddenBlocksTest {
             }
         }
     }
+
+    // what's to be dug out: water at x 3, with dirt beside it at 4 and 5
+    private static Block[] pond() {
+        Block[] row = row(Blocks.AIR);
+        row[3] = Blocks.WATER;
+        row[4] = Blocks.DIRT;
+        row[5] = Blocks.DIRT;
+        return row;
+    }
+
+    /**
+     * The dirt may be what we've just filled it with, and once that's gone the water beside it is back
+     */
+    @Test
+    public void digsNothingBesideWaterThatIsStillToBeFilledIn() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(pond()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue("to the water", goal.isInGoal(3, 65, 0));
+        assertFalse("not to the dirt beside it", goal.isInGoal(4, 64, 1));
+        assertTrue("the next one doesn't matter", goal.isInGoal(5, 64, 1));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", false);
+        assertTrue("with nothing to fill it, why wait", ((Goal) goal(bcc)).isInGoal(4, 64, 1));
+    }
+
+    @Test
+    public void fillsADeepPondFromTheTop() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(pond(), pond()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue(goal.isInGoal(3, 66, 0));
+        assertFalse("we'd be swimming there", goal.isInGoal(3, 65, 0));
+    }
 }

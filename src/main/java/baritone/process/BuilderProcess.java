@@ -407,6 +407,35 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return true;
     }
 
+    /**
+     * Whether there is still water beside or above it that has to go too. It would only run back in here, so fill that in
+     * first. Without anything to fill it with, there's nothing to wait for
+     */
+    private boolean waterFirst(BuilderCalculationContext bcc, int x, int y, int z) {
+        if (!bcc.hasThrowaway) {
+            return false;
+        }
+        for (Direction side : Direction.values()) {
+            if (side == Direction.DOWN) {
+                continue;
+            }
+            if (isToBeFilled(bcc, x + side.getStepX(), y + side.getStepY(), z + side.getStepZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // with a throwaway that we take out again later. a block of ours goes right into the water, and stays
+    private static boolean isToBeFilled(BuilderCalculationContext bcc, int x, int y, int z) {
+        BlockState there = bcc.bsi.get0(x, y, z);
+        if (!(there.getBlock() instanceof LiquidBlock) || !there.getFluidState().isSource() || bcc.isPossiblyProtected(x, y, z)) {
+            return false;
+        }
+        BlockState desired = bcc.getSchematic(x, y, z, there);
+        return desired != null && desired.getBlock() instanceof AirBlock && !valid(there, desired, false);
+    }
+
     private Optional<Tuple<BetterBlockPos, Rotation>> toBreakNearPlayer(BuilderCalculationContext bcc) {
         BetterBlockPos center = ctx.playerFeet();
         BetterBlockPos pathStart = baritone.getPathingBehavior().pathStart();
@@ -424,7 +453,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired)) {
+                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && !waterFirst(bcc, x, y, z)) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
                         if (rot.isPresent()) {
@@ -1077,7 +1106,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         });
         incorrectPositions.removeAll(outOfBounds);
         List<Goal> toBreak = new ArrayList<>();
-        breakable.forEach(pos -> toBreak.add(breakGoal(pos, bcc)));
+        breakable.stream()
+                .filter(pos -> sourceLiquids.isEmpty() || !waterFirst(bcc, pos.x, pos.y, pos.z))
+                .forEach(pos -> toBreak.add(breakGoal(pos, bcc)));
         List<Goal> toPlace = new ArrayList<>();
         // List.contains for every position was quadratic, and placeable is in the thousands on a big build
         Set<BetterBlockPos> placeableSet = new HashSet<>(placeable);
@@ -1086,7 +1117,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 toPlace.add(placementGoal(pos, bcc));
             }
         });
-        sourceLiquids.forEach(pos -> toPlace.add(new GoalBlock(pos.above())));
+        // what is only filled in, from the top down. above one that has water on it we'd be swimming, with nothing to place
+        Set<BetterBlockPos> surface = new HashSet<>();
+        sourceLiquids.forEach(pos -> {
+            int y = pos.y;
+            while (isToBeFilled(bcc, pos.x, y, pos.z) && isToBeFilled(bcc, pos.x, y + 1, pos.z)) {
+                y++;
+            }
+            surface.add(new BetterBlockPos(pos.x, y + 1, pos.z));
+        });
+        surface.forEach(pos -> toPlace.add(new GoalBlock(pos)));
 
         if (!toPlace.isEmpty()) {
             return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreak.toArray(new Goal[0])));
