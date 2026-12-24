@@ -1,0 +1,303 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.Baritone;
+import baritone.api.schematic.ISchematic;
+import baritone.api.schematic.IStaticSchematic;
+import baritone.process.swarm.SwarmBox;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.SlabType;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * One bot's part of a building: a box in the world, and what the plan wants there. As a schematic it's that box alone, for
+ * {@link BuilderProcess#buildPart}, and what is right in the rest of the building is to be left as it is.
+ * <p>
+ * Around the plan nothing should be left of what bots stand on while they build. Everything else out there is none of our
+ * business.
+ */
+final class SwarmPlan implements ISchematic {
+
+    /**
+     * How far around the plan and above it bots may put something to stand on
+     */
+    static final int RIM = 2;
+
+    private final IStaticSchematic plan;
+    /**
+     * Where the plan is
+     */
+    private final SwarmBox building;
+    final SwarmBox area;
+
+    SwarmPlan(final IStaticSchematic plan, final int[] corner, final SwarmBox area) {
+        this.plan = plan;
+        this.building = new SwarmBox(corner[0], corner[1], corner[2], corner[0] + plan.widthX() - 1, corner[1] + plan.heightY() - 1, corner[2] + plan.lengthZ() - 1);
+        this.area = area;
+    }
+
+    /**
+     * The box that bots may put something to stand on in: the building and a rim, and this part of it in any case
+     */
+    SwarmBox site() {
+        final SwarmBox rim = this.building.withRim(RIM, RIM);
+        return new SwarmBox(Math.min(rim.minX, this.area.minX), Math.min(rim.minY, this.area.minY), Math.min(rim.minZ, this.area.minZ),
+                Math.max(rim.maxX, this.area.maxX), Math.max(rim.maxY, this.area.maxY), Math.max(rim.maxZ, this.area.maxZ));
+    }
+
+    /**
+     * What should be somewhere in the world, or {@code null} where that doesn't matter
+     *
+     * @param current what is there, or {@code null} if it isn't loaded
+     */
+    BlockState wanted(final int x, final int y, final int z, final BlockState current) {
+        final int px = x - this.building.minX;
+        final int py = y - this.building.minY;
+        final int pz = z - this.building.minZ;
+        if (this.building.has(x, y, z)) {
+            if (!this.plan.inSchematic(px, py, pz, current)) {
+                return null;
+            }
+            final BlockState wanted = this.plan.desiredState(px, py, pz, current, Collections.emptyList());
+            return wanted == null || Baritone.settings().buildSkipBlocks.value.contains(wanted.getBlock()) ? null : wanted;
+        }
+        return current != null && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !current.isAir() ? Blocks.AIR.defaultBlockState() : null;
+    }
+
+    /**
+     * Whether that's what the builder would leave as it is
+     */
+    static boolean isRight(final BlockState current, final BlockState wanted) {
+        if (current.getBlock() instanceof LiquidBlock && wanted.isAir() && !current.getFluidState().isSource()) {
+            return true; // it's gone once its source is, and nobody can take it away before
+        }
+        final List<Block> instead = Baritone.settings().buildSubstitutes.value.get(wanted.getBlock());
+        return instead != null && instead.contains(current.getBlock()) || BuilderProcess.valid(current, wanted, false);
+    }
+
+    /**
+     * Whether a block of the building is there already. Not for air, that is no block to be careful with
+     */
+    boolean isRightThere(final int x, final int y, final int z, final BlockState current) {
+        if (current == null || current.isAir() || !this.building.has(x, y, z)) {
+            return false;
+        }
+        final BlockState wanted = this.wanted(x, y, z, current);
+        return wanted != null && !wanted.isAir() && isRight(current, wanted);
+    }
+
+    /**
+     * The name of the item that makes this block, without {@code minecraft:}. A block that no item makes has its own name, so
+     * that the planner says what is missing
+     */
+    static String name(final BlockState wanted) {
+        final List<Block> instead = Baritone.settings().buildSubstitutes.value.get(wanted.getBlock());
+        final Block block = instead == null || instead.isEmpty() ? wanted.getBlock() : instead.get(0);
+        final Item item = block.asItem();
+        return brief(item == Items.AIR ? BuiltInRegistries.BLOCK.getKey(block).toString() : BuiltInRegistries.ITEM.getKey(item).toString());
+    }
+
+    static String name(final Item item) {
+        return brief(BuiltInRegistries.ITEM.getKey(item).toString());
+    }
+
+    private static String brief(final String name) {
+        return name.startsWith("minecraft:") ? name.substring("minecraft:".length()) : name;
+    }
+
+    /**
+     * How many items it takes
+     */
+    static int items(final BlockState wanted) {
+        if (wanted.hasProperty(SlabBlock.TYPE)) {
+            return wanted.getValue(SlabBlock.TYPE) == SlabType.DOUBLE ? 2 : 1;
+        }
+        for (final IntegerProperty many : new IntegerProperty[]{
+                BlockStateProperties.CANDLES, BlockStateProperties.PICKLES, BlockStateProperties.LAYERS, BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT}) {
+            if (wanted.hasProperty(many)) {
+                return wanted.getValue(many);
+            }
+        }
+        return 1;
+    }
+
+    /**
+     * Where the other half of it is, if it comes with that one, or {@code null}
+     */
+    static BlockPos comesWith(final BlockState wanted, final int x, final int y, final int z) {
+        if (wanted.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            return wanted.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER ? new BlockPos(x, y - 1, z) : null;
+        }
+        if (wanted.hasProperty(BlockStateProperties.BED_PART)) {
+            final Direction facing = wanted.getValue(BedBlock.FACING);
+            return wanted.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD ? new BlockPos(x, y, z).relative(facing.getOpposite()) : null;
+        }
+        return null;
+    }
+
+    /**
+     * What there is to do in a box, counted a few blocks at a time
+     */
+    static final class Count {
+
+        private final SwarmPlan plan;
+        private final BlockGetter world;
+        private long next;
+        private final Map<String, Integer> need = new TreeMap<>();
+        private int extra;
+        private int left;
+        private boolean unseen;
+
+        interface BlockGetter {
+            /**
+             * What is there, or {@code null} if it isn't loaded
+             */
+            BlockState get(int x, int y, int z);
+        }
+
+        Count(final SwarmPlan plan, final BlockGetter world) {
+            this.plan = plan;
+            this.world = world;
+        }
+
+        /**
+         * @return how many blocks it didn't use up, 0 when it isn't through yet
+         */
+        int go(int blocks) {
+            final SwarmBox box = this.plan.area;
+            while (blocks > 0 && this.next < box.volume() && !this.unseen) {
+                blocks--;
+                final int x = box.minX + (int) (this.next % box.widthX());
+                final int z = box.minZ + (int) (this.next / box.widthX() % box.lengthZ());
+                final int y = box.minY + (int) (this.next / box.widthX() / box.lengthZ());
+                this.next++;
+                final BlockState current = this.world.get(x, y, z);
+                if (current == null) {
+                    this.unseen = true;
+                    break;
+                }
+                this.one(x, y, z, current);
+            }
+            return this.isOver() ? blocks : 0;
+        }
+
+        private void one(final int x, final int y, final int z, final BlockState current) {
+            final BlockState wanted = this.plan.wanted(x, y, z, current);
+            if (wanted == null || isRight(current, wanted)) {
+                return;
+            }
+            this.left++;
+            if (!current.isAir() && !(current.canBeReplaced() && !wanted.isAir())) {
+                this.extra++;
+            }
+            if (wanted.isAir()) {
+                return;
+            }
+            final BlockPos half = comesWith(wanted, x, y, z);
+            if (half != null) {
+                final BlockState there = this.world.get(half.getX(), half.getY(), half.getZ());
+                final BlockState other = there == null ? null : this.plan.wanted(half.getX(), half.getY(), half.getZ(), there);
+                if (other != null && other.getBlock() == wanted.getBlock() && !isRight(there, other)) {
+                    return; // counted there
+                }
+            }
+            this.need.merge(name(wanted), items(wanted), Integer::sum);
+        }
+
+        /**
+         * Through with all of it, or some of it can't be seen
+         */
+        boolean isOver() {
+            return this.unseen || this.next >= this.plan.area.volume();
+        }
+
+        /**
+         * Whether all of it could be seen
+         */
+        boolean isWhole() {
+            return this.isOver() && !this.unseen;
+        }
+
+        Map<String, Integer> need() {
+            return this.need;
+        }
+
+        int extra() {
+            return this.extra;
+        }
+
+        int left() {
+            return this.left;
+        }
+    }
+
+    // as a schematic, from the lowest corner of the area
+
+    @Override
+    public boolean inSchematic(final int x, final int y, final int z, final BlockState current) {
+        return ISchematic.super.inSchematic(x, y, z, current) && this.wanted(x + this.area.minX, y + this.area.minY, z + this.area.minZ, current) != null;
+    }
+
+    @Override
+    public BlockState desiredState(final int x, final int y, final int z, final BlockState current, final List<BlockState> approxPlaceable) {
+        final BlockState wanted = this.wanted(x + this.area.minX, y + this.area.minY, z + this.area.minZ, current);
+        return wanted == null ? Blocks.AIR.defaultBlockState() : wanted;
+    }
+
+    /**
+     * Also asked outside of the box
+     */
+    @Override
+    public boolean isKept(final int x, final int y, final int z, final BlockState current) {
+        return this.isRightThere(x + this.area.minX, y + this.area.minY, z + this.area.minZ, current);
+    }
+
+    @Override
+    public int widthX() {
+        return this.area.widthX();
+    }
+
+    @Override
+    public int heightY() {
+        return this.area.heightY();
+    }
+
+    @Override
+    public int lengthZ() {
+        return this.area.lengthZ();
+    }
+}

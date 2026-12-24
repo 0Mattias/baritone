@@ -1,0 +1,475 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process.swarm;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.world.phys.Vec3;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Work on foot, with a made-up game that does what a test says.
+ */
+public class SwarmWorkTest {
+
+    private static final String HALT = "{\"do\":\"halt\"}";
+    private static final String GO = "{\"do\":\"go\",\"to\":[10,64,10],\"near\":2}";
+
+    private static final class Game implements SwarmWork.Ground {
+        final List<String> log = new ArrayList<>();
+        SwarmTask on;
+        SwarmTask updated;
+        SwarmWork.Progress progress = new SwarmWork.Progress();
+        final Map<String, Integer> bag = new HashMap<>();
+        String refusal;
+        boolean canWork = true;
+        /**
+         * Ticks until what was dropped is over
+         */
+        int jump;
+
+        @Override
+        public boolean canWork() {
+            return this.canWork;
+        }
+
+        @Override
+        public String begin(final SwarmTask task) {
+            assertNull("begins " + task.job + " while on " + (this.on == null ? null : this.on.job), this.on);
+            assertEquals("still in the last one's jump", 0, Math.max(0, this.jump));
+            this.log.add("begin " + task.job);
+            if (this.refusal == null) {
+                this.on = task;
+            }
+            return this.refusal;
+        }
+
+        @Override
+        public void update(final SwarmTask task) {
+            this.updated = task;
+        }
+
+        @Override
+        public SwarmWork.Progress look(final SwarmTask task) {
+            assertEquals(this.on.job, task.job);
+            return this.progress;
+        }
+
+        @Override
+        public void drop() {
+            this.log.add("drop");
+            this.on = null;
+        }
+
+        @Override
+        public boolean quiet() {
+            return --this.jump < 0;
+        }
+
+        @Override
+        public void force() {
+            this.log.add("force");
+            this.jump = 0;
+        }
+
+        @Override
+        public Map<String, Integer> bag() {
+            return this.bag;
+        }
+
+        @Override
+        public int room() {
+            return 7;
+        }
+
+        @Override
+        public void ask(final long id, final JsonObject what) {
+            this.log.add("look " + id);
+        }
+
+        @Override
+        public JsonObject answer() {
+            return null;
+        }
+    }
+
+    private final Game game = new Game();
+    private final SwarmBot bot = new SwarmBot("a", 1, this.game);
+    private final SwarmSky sky = new SwarmSky(32, 120, new Vec3(0, 32, 0));
+    private long now = 1000;
+    private long n;
+    private final List<JsonObject> said = new ArrayList<>();
+
+    private static String build(final String off) {
+        return "{\"do\":\"build\",\"file\":\"house.schem\",\"corner\":[0,64,0],\"area\":[[0,64,0],[4,68,4]],\"off\":[" + off + "]}";
+    }
+
+    private void order(final String job, final long goodFor, final String act) {
+        assertTrue(act, this.bot.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":" + ++this.n + ",\"t\":" + this.now + ",\"until\":" + (this.now + goodFor) + ",\"job\":\"" + job + "\",\"act\":" + act + "}", this.now));
+    }
+
+    private void tick(final int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            this.sky.move(this.bot.tick(this.sky, this.now));
+            this.bot.lines().forEach(l -> this.said.add(JsonParser.parseString(l).getAsJsonObject()));
+            this.now++;
+        }
+    }
+
+    private List<JsonObject> said(final String kind) {
+        return this.said.stream().filter(l -> l.get("k").getAsString().equals(kind)).collect(Collectors.toList());
+    }
+
+    private JsonObject work() {
+        final List<JsonObject> work = this.said("work");
+        return work.get(work.size() - 1);
+    }
+
+    private void assertHow(final String job, final String how) {
+        assertEquals(job, this.work().get("job").getAsString());
+        assertEquals(JsonParser.parseString(how), this.work().get("how"));
+        assertEquals(this.n, this.work().get("n").getAsLong());
+    }
+
+    private static SwarmWork.Progress left(final int left, final int extra, final Map<String, Integer> need) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        progress.counted = true;
+        progress.left = left;
+        progress.extra = extra;
+        progress.need = need;
+        progress.done = left == 0;
+        return progress;
+    }
+
+    @Test
+    public void aBotThatOnlyFliesSaysNothingNew() {
+        final SwarmBot flies = new SwarmBot("a", 1);
+        flies.connected();
+        assertEquals("[\"fly\",\"meet\",\"glide\",\"land\",\"travel\"]", JsonParser.parseString(flies.lines().get(0)).getAsJsonObject().get("can").toString());
+        for (int t = 0; t < 40; t++) {
+            flies.tick(this.sky, t);
+        }
+        assertTrue(flies.lines().stream().noneMatch(l -> l.contains("\"k\":\"work\"")));
+        assertTrue(flies.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":1,\"t\":0,\"until\":99,\"job\":\"x\",\"act\":" + build("") + "}", 40));
+        flies.tick(this.sky, 41);
+        assertTrue(flies.lines().stream().anyMatch(l -> l.contains("don't know how")));
+    }
+
+    @Test
+    public void saysWhatItCarriesBeforeItsFirstOrder() {
+        this.bot.connected();
+        this.game.bag.put("dirt", 3);
+        this.tick(20);
+        assertTrue(this.said("hello").get(0).get("can").toString().contains("\"build\""));
+        assertHow("", "{\"is\":\"going\"}");
+        assertEquals("{\"dirt\":3}", this.work().get("bag").toString());
+        assertEquals(7, this.work().get("room").getAsInt());
+        assertTrue("one every ten ticks", this.said("work").size() <= 3);
+    }
+
+    @Test
+    public void buildsItsPartAndSaysHowMuchIsLeft() {
+        this.game.bag.put("oak_planks", 64);
+        this.game.progress = left(31, 2, Map.of("oak_planks", 29));
+        this.order("w1", 40, build("[[5,64,0],[9,68,4]]"));
+        this.tick(11);
+        assertHow("w1", "{\"is\":\"going\"}");
+        assertEquals("{\"oak_planks\":29}", this.work().get("need").toString());
+        assertEquals(2, this.work().get("extra").getAsInt());
+        assertEquals(1, this.game.on.off.size());
+        assertEquals("building", this.bot.doing());
+        assertTrue(this.bot.working());
+        assertFalse("flying is something else", this.bot.busy());
+        // the same work in a newer order only changes what others do
+        this.order("w1", 40, build(""));
+        this.tick(1);
+        assertEquals(0, this.game.updated.off.size());
+        this.tick(10);
+        this.game.progress = left(0, 0, Map.of());
+        this.game.jump = 3;
+        this.tick(3);
+        assertHow("w1", "{\"is\":\"going\"}"); // not before the jump is over
+        this.tick(1);
+        assertHow("w1", "{\"is\":\"done\"}");
+        assertEquals("{}", this.work().get("need").toString());
+        assertEquals(List.of("begin w1", "drop"), this.game.log);
+        this.order("w1", 40, build(""));
+        this.tick(5);
+        assertEquals("done is done", 2, this.game.log.size());
+        this.order("w2", 40, build(""));
+        this.tick(1);
+        assertEquals("begin w2", this.game.log.get(2));
+    }
+
+    @Test
+    public void saysThatItIsOnTheOldWorkUntilItHasLetGoOfIt() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 400, build(""));
+        this.tick(5);
+        this.game.jump = 10;
+        this.order("w2", 400, GO);
+        this.tick(1);
+        final int before = this.said.size();
+        this.tick(8);
+        assertTrue(this.said.subList(before, this.said.size()).stream().filter(l -> l.has("job")).allMatch(l -> l.get("job").getAsString().equals("w1")));
+        this.game.progress = new SwarmWork.Progress();
+        this.tick(3);
+        assertHow("w2", "{\"is\":\"going\"}");
+        assertEquals(List.of("begin w1", "drop", "begin w2"), this.game.log);
+    }
+
+    @Test
+    public void whatIsNeverSafeToBreakOffIsBrokenOffInTheEnd() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 400, build(""));
+        this.tick(5);
+        this.game.jump = 10_000;
+        this.order("h", 400, HALT);
+        this.tick(34);
+        assertFalse(this.game.log.contains("force"));
+        this.tick(2);
+        assertTrue(this.game.log.contains("force"));
+        assertHow("h", "{\"is\":\"done\"}");
+    }
+
+    @Test
+    public void haltsWhenNobodyTellsItAnyMore() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 40, build(""));
+        this.tick(41);
+        assertTrue(this.bot.working());
+        this.tick(1);
+        assertFalse(this.bot.working());
+        assertEquals(List.of("begin w1", "drop"), this.game.log);
+        assertHow("", "{\"is\":\"going\"}");
+        // the planner is back, and nobody else has got it meanwhile
+        this.order("w1", 40, build(""));
+        this.tick(1);
+        assertEquals("begin w1", this.game.log.get(2));
+    }
+
+    @Test
+    public void anOrderThatHasRunOutBeforeItCouldBeginIsForgotten() {
+        this.game.canWork = false;
+        this.order("w1", 40, build(""));
+        this.tick(60);
+        this.game.canWork = true;
+        this.tick(5);
+        assertEquals(List.of(), this.game.log);
+    }
+
+    @Test
+    public void saysWhyItCantGoOn() {
+        // none left of what it needs. that takes a moment, because what it has just placed may not show yet
+        this.game.bag.put("dirt", 64);
+        this.game.progress = left(9, 0, Map.of("glass", 9));
+        this.order("w1", 10_000, build(""));
+        this.tick(5);
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.tick(10);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"out\"}");
+        assertNull(this.game.on);
+
+        // it has some, and Baritone still can't
+        this.game.bag.put("glass", 1);
+        this.game.progress = left(9, 0, Map.of("glass", 9));
+        this.game.progress.gaveUp = true;
+        this.order("w2", 10_000, build(""));
+        this.tick(3);
+        assertHow("w2", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+
+        // nothing gets any better
+        this.game.progress = left(9, 1, Map.of("glass", 9));
+        this.order("w3", 10_000, build(""));
+        this.tick(590);
+        assertHow("w3", "{\"is\":\"going\"}");
+        this.game.progress = left(8, 1, Map.of("glass", 8));
+        this.tick(590);
+        assertHow("w3", "{\"is\":\"going\"}");
+        this.tick(20);
+        assertHow("w3", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+
+        // somebody stands there
+        this.game.progress = left(1, 0, Map.of("glass", 1));
+        this.game.progress.inTheWay = "Bravo";
+        this.game.progress.inTheWayAt = new int[]{1, 65, 2};
+        this.order("w4", 10_000, build(""));
+        this.tick(50);
+        assertHow("w4", "{\"is\":\"going\"}");
+        this.tick(20);
+        assertHow("w4", "{\"is\":\"stuck\",\"why\":\"blocked\",\"who\":\"Bravo\",\"at\":[1,65,2]}");
+        assertEquals("nothing of that is something it doesn't know", 0, this.said("cannot").size());
+    }
+
+    @Test
+    public void aLongWayIsNoReasonToGiveUp() {
+        this.game.bag.put("glass", 9);
+        this.order("w1", 100_000, build(""));
+        for (int away = 300; away > 0; away--) {
+            this.game.progress = left(9, 0, Map.of("glass", 9));
+            this.game.progress.away = away;
+            this.tick(10);
+        }
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.tick(600);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
+    @Test
+    public void walks() {
+        this.order("g", 40, GO);
+        this.tick(1);
+        assertEquals("walking", this.bot.doing());
+        this.game.progress = new SwarmWork.Progress();
+        this.game.progress.done = true;
+        this.tick(1);
+        assertHow("g", "{\"is\":\"done\"}");
+        assertFalse("that is for building", this.work().has("need"));
+        this.game.progress = new SwarmWork.Progress();
+        this.game.progress.noWay = true;
+        this.order("g2", 40, GO);
+        this.tick(2);
+        assertHow("g2", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
+    @Test
+    public void whatItCantEvenStartIsStuckAndSaidOnce() {
+        this.game.refusal = "has no plan called house.schem";
+        this.order("w1", 40, build(""));
+        this.tick(5);
+        this.order("w1", 40, build(""));
+        this.tick(10);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+        assertEquals(1, this.said("cannot").size());
+        assertEquals("has no plan called house.schem", this.said("cannot").get(0).get("why").getAsString());
+        assertEquals(List.of("begin w1"), this.game.log);
+    }
+
+    @Test
+    public void takesFilesFromOneFolderOnly() {
+        for (final String name : new String[]{"../house.schem", "/etc/passwd", "a\\\\b.schem", "C:house.schem", ".hidden", "", "a\\nb.schem"}) {
+            this.game.log.clear();
+            this.order("w" + this.n, 40, build("").replace("house.schem", name));
+            this.tick(1);
+            assertEquals(name, List.of(), this.game.log);
+            assertEquals("{\"is\":\"stuck\",\"why\":\"noway\"}", this.work().get("how").toString());
+        }
+        assertTrue(SwarmTask.isPlainName("My house (2).schem"));
+    }
+
+    @Test
+    public void flyingEndsWorkAndWorkWaitsForTheLanding() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 400, build(""));
+        this.tick(5);
+        this.order("1", 400, "{\"do\":\"fly\",\"at\":[0,80,0],\"vel\":[0,0,0],\"from\":0}");
+        this.tick(60);
+        assertEquals(List.of("begin w1", "drop"), this.game.log);
+        assertTrue(this.sky.gliding);
+        assertHow("", "{\"is\":\"going\"}");
+        this.order("w2", 4000, build(""));
+        this.tick(5);
+        assertEquals("landing", this.bot.doing());
+        for (int i = 0; i < 2000 && this.bot.busy(); i++) {
+            assertEquals("not in the air", 2, this.game.log.size());
+            this.tick(1);
+        }
+        this.tick(2);
+        assertEquals("begin w2", this.game.log.get(2));
+        // and a landing on foot is a halt
+        this.order("1", 400, "{\"do\":\"land\"}");
+        this.tick(2);
+        assertEquals("drop", this.game.log.get(3));
+        assertFalse(this.bot.working());
+    }
+
+    @Test
+    public void anOrderFromTheFutureEndsTheOneBeforeToo() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 400, build(""));
+        this.tick(5);
+        this.order("w2", 400, "{\"do\":\"dance\"}");
+        this.tick(2);
+        assertEquals(List.of("begin w1", "drop"), this.game.log);
+        assertEquals("don't know how", this.said("cannot").get(0).get("why").getAsString());
+    }
+
+    @Test
+    public void anotherWorldAnotherPlannerAndItsPlayerEndIt() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 4000, build(""));
+        this.tick(5);
+        this.sky.place = new SwarmPlace("test", "minecraft:the_nether", false);
+        this.tick(2);
+        assertEquals(List.of("begin w1", "drop"), this.game.log);
+        this.order("w2", 4000, build(""));
+        this.tick(5);
+        this.bot.connected();
+        this.n = 0;
+        this.tick(2);
+        assertEquals(4, this.game.log.size());
+        this.order("w2", 4000, build(""));
+        this.tick(2);
+        assertEquals("another planner may call something else that", "begin w2", this.game.log.get(4));
+        this.bot.stop("stopped by its player", this.now);
+        assertEquals("drop", this.game.log.get(5));
+        // dead
+        this.order("w3", 4000, build(""));
+        this.tick(2);
+        this.game.canWork = false;
+        this.tick(2);
+        assertEquals("drop", this.game.log.get(7));
+        assertHow("", "{\"is\":\"going\"}");
+    }
+
+    @Test
+    public void looksWhileItWorks() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 4000, build(""));
+        this.tick(1);
+        assertTrue(this.bot.hear("{\"k\":\"look\",\"bot\":\"a\",\"id\":7,\"what\":{\"at\":\"build\"}}", this.now));
+        assertTrue("for somebody else", this.bot.hear("{\"k\":\"look\",\"bot\":\"b\",\"id\":8,\"what\":{\"at\":\"build\"}}", this.now));
+        assertFalse(this.bot.hear("{\"k\":\"look\",\"bot\":\"a\",\"id\":9}", this.now));
+        this.tick(1);
+        assertEquals(List.of("begin w1", "look 7"), this.game.log);
+    }
+
+    @Test
+    public void whatMakesNoSenseChangesNothing() {
+        this.game.progress = left(5, 1, Map.of());
+        this.order("w1", 4000, build(""));
+        this.tick(1);
+        for (final String act : new String[]{"{\"do\":\"go\",\"to\":[1.5,64,0],\"near\":2}", "{\"do\":\"go\",\"to\":[1e9,64,0],\"near\":2}", "{\"do\":\"go\",\"near\":2}",
+                "{\"do\":\"build\",\"file\":\"a.schem\",\"corner\":[0,64,0],\"area\":[[0,64,0]]}", "{\"do\":\"build\",\"corner\":[0,64,0],\"area\":[[0,64,0],[1,1,1]]}"}) {
+            assertFalse(act, this.bot.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":99,\"t\":0,\"until\":9999,\"job\":\"w9\",\"act\":" + act + "}", this.now));
+        }
+        this.tick(1);
+        assertEquals(List.of("begin w1"), this.game.log);
+    }
+}

@@ -67,6 +67,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private static final double GLIDING_WIDTH = 0.6;
     private static final double GLIDING_HEIGHT = 0.6;
 
+    private final SwarmGround ground;
     private SwarmBot bot;
     private SwarmLink link;
     private String address = "";
@@ -83,12 +84,27 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     public SwarmProcess(final Baritone baritone) {
         super(baritone);
+        this.ground = new SwarmGround(baritone);
         baritone.getGameEventHandler().registerEventListener(this);
     }
 
     @Override
     public boolean isActive() {
         return this.bot != null && this.bot.busy();
+    }
+
+    /**
+     * Whether the bot builds or walks somewhere for the planner. That's done by other processes, this one isn't active then
+     */
+    public boolean isWorkingOnFoot() {
+        return this.ground.isWorking();
+    }
+
+    /**
+     * What a path has to leave alone because of other bots, or {@code null}
+     */
+    public SwarmLimits limits() {
+        return this.ground.limits();
     }
 
     @Override
@@ -150,6 +166,12 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     private SwarmBot.Move step() {
         this.steppedThisTick = true;
+        if (this.ground.wasPushedAside()) {
+            this.ground.forget(); // whoever that was has the controls now
+            this.leave("its player had something else to do"); // or the next order would take over again
+            return null;
+        }
+        this.ground.tick();
         this.connect();
         if (this.link == null || !this.link.isOpen()) {
             // the last order still counts until it runs out, and then the bot lands
@@ -165,7 +187,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.greeted = true;
             this.saidTrouble = false;
             if (this.bot == null) { // else it's in the air with an order, and stays there while the planner comes back
-                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value);
+                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value, this.ground);
             }
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
@@ -214,6 +236,12 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.link.close();
             this.link = null;
         }
+        if (this.ground.isWorking()) {
+            this.ground.drop();
+            if (!this.ground.quiet()) {
+                this.ground.forget(); // it finishes its jump, and then nobody wants that path any more
+            }
+        }
         this.bot = null;
         this.hands = SwarmBot.Hands.OWN;
         this.routeAsked = false;
@@ -233,9 +261,13 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             return;
         }
         // without an order as well: the next one would take over again
+        this.leave("stopped by its player");
+    }
+
+    private void leave(final String why) {
         final boolean flying = this.isActive();
         if (this.bot != null && this.link != null) {
-            this.bot.stop("stopped by its player", ctx.world().getGameTime());
+            this.bot.stop(why, ctx.world().getGameTime());
             this.bot.lines().forEach(this.link::send);
         }
         this.disconnect();

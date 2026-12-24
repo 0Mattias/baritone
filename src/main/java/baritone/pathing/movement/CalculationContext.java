@@ -22,6 +22,7 @@ import baritone.api.IBaritone;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.cache.WorldData;
 import baritone.pathing.precompute.PrecomputedData;
+import baritone.process.SwarmLimits;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.ToolSet;
 import baritone.utils.pathing.BetterWorldBorder;
@@ -92,6 +93,11 @@ public class CalculationContext {
 
     public final PrecomputedData precomputedData;
 
+    /**
+     * What the other bots of a swarm are at work on, while this one works with them. Nearly always {@code null}
+     */
+    protected final SwarmLimits swarmLimits;
+
     // memo for getMiningDurationTicks by position
     // the block under you gets its break cost worked out by four descends, a downward, and then all your neighbours' descends
     // and every one of those reads five more blocks for avoidBreaking. the answer doesn't change mid search so just remember it
@@ -130,6 +136,7 @@ public class CalculationContext {
         this.precomputedData = PrecomputedData.forCurrentSettings();
         this.safeForThreadedUse = forUseOnAnotherThread;
         this.baritone = baritone;
+        this.swarmLimits = baritone instanceof Baritone && ((Baritone) baritone).getSwarmProcess() != null ? ((Baritone) baritone).getSwarmProcess().limits() : null;
         this.world = world;
         this.worldData = worldData;
         this.bsi = bsi;
@@ -264,7 +271,7 @@ public class CalculationContext {
         if (!hasThrowaway) { // only true if allowPlace is true, see constructor
             return COST_INF;
         }
-        if (isPossiblyProtected(x, y, z)) {
+        if (!mayPlaceAt(x, y, z)) {
             return COST_INF;
         }
         if (!worldBorder.canPlaceAt(x, z)) {
@@ -283,7 +290,7 @@ public class CalculationContext {
         if (!allowBreak && !allowBreakAnyway.contains(current.getBlock())) {
             return COST_INF;
         }
-        if (isPossiblyProtected(x, y, z)) {
+        if (isPossiblyProtected(x, y, z) || swarmLimits != null && !swarmLimits.mayBreak(x, y, z, current)) {
             return COST_INF;
         }
         return 1;
@@ -295,6 +302,10 @@ public class CalculationContext {
 
     public boolean isPossiblyProtected(int x, int y, int z) {
         // TODO more protection logic here; see #220
-        return false;
+        return swarmLimits != null && swarmLimits.isOff(x, y, z);
+    }
+
+    protected final boolean mayPlaceAt(int x, int y, int z) {
+        return !isPossiblyProtected(x, y, z) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
     }
 }

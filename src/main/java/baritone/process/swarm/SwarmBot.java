@@ -231,6 +231,7 @@ public final class SwarmBot {
 
     private final String name;
     private final int sightDelay;
+    private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
@@ -257,8 +258,20 @@ public final class SwarmBot {
      * @param sightDelay how many ticks old another player's place is when it shows up on this client
      */
     public SwarmBot(final String name, final int sightDelay) {
+        this(name, sightDelay, null);
+    }
+
+    /**
+     * @param ground for work on foot, or {@code null} for a bot that only flies
+     */
+    public SwarmBot(final String name, final int sightDelay, final SwarmWork.Ground ground) {
         this.name = name;
         this.sightDelay = sightDelay;
+        this.work = ground == null ? null : new SwarmWork(ground, line -> {
+            line.addProperty("bot", this.name);
+            line.addProperty("t", this.clock);
+            this.out.add(line.toString());
+        });
     }
 
     /**
@@ -277,15 +290,29 @@ public final class SwarmBot {
         can.add("glide");
         can.add("land");
         can.add("travel");
+        if (this.work != null) {
+            this.work.connected();
+            can.add("halt");
+            can.add("go");
+            can.add("build");
+            can.add("look");
+        }
         hello.add("can", can);
         this.out.add(hello.toString());
     }
 
     /**
-     * Whether there is an order, or a landing to finish
+     * Whether there is an order to fly, or a landing to finish
      */
     public boolean busy() {
         return this.order != null;
+    }
+
+    /**
+     * Whether it works on something on foot, or isn't rid of that yet
+     */
+    public boolean working() {
+        return this.work != null && this.work.busy();
     }
 
     /**
@@ -293,7 +320,8 @@ public final class SwarmBot {
      */
     public String doing() {
         if (this.order == null) {
-            return "waiting for the planner";
+            final String working = this.work == null ? null : this.work.doing();
+            return working == null ? "waiting for the planner" : working;
         }
         switch (this.order.kind) {
             case FLY:
@@ -317,14 +345,34 @@ public final class SwarmBot {
     public boolean hear(final String text, final long now) {
         try {
             final JsonObject line = JsonParser.parseString(text).getAsJsonObject();
-            if (!"order".equals(line.get("k").getAsString()) || !this.name.equals(line.get("bot").getAsString())) {
+            final String kind = line.get("k").getAsString();
+            if (!"order".equals(kind) && !"look".equals(kind) || !this.name.equals(line.get("bot").getAsString())) {
                 return true;
             }
+            if ("look".equals(kind)) {
+                if (this.work != null) {
+                    line.get("id").getAsLong();
+                    line.getAsJsonObject("what").get("at").getAsString();
+                    this.work.ask(line);
+                }
+                return true;
+            }
+            final SwarmTask task = this.work == null ? null : SwarmTask.read(line);
             final SwarmOrder read = SwarmOrder.read(line);
             if (read.n <= this.newest) {
                 return true;
             }
             this.newest = read.n;
+            if (task != null) {
+                if (this.order != null && this.order.kind != SwarmOrder.Kind.LAND) {
+                    this.order = SwarmOrder.land(read.n); // the work waits until it's down
+                }
+                this.work.hear(task, read.until);
+                return true;
+            }
+            if (this.work != null) {
+                this.work.drop(); // whatever this order is, it ends the one before
+            }
             if (read.kind == SwarmOrder.Kind.UNKNOWN) {
                 this.cannot(read.n, "don't know how", now);
                 return true;
@@ -357,6 +405,9 @@ public final class SwarmBot {
         this.order = null;
         this.trip = null;
         this.landingHeading = null;
+        if (this.work != null) {
+            this.work.drop();
+        }
         final JsonObject bye = this.line("bye");
         bye.addProperty("t", now);
         bye.addProperty("why", why);
@@ -367,6 +418,17 @@ public final class SwarmBot {
      * To be called once a tick, with or without an order: the planner needs to know about a bot before it can give it one
      */
     public Move tick(final Body body, final long now) {
+        final Move move = this.flyTick(body, now);
+        if (this.work != null) {
+            final String problem = this.work.tick(this.order == null, this.newest, now);
+            if (problem != null) {
+                this.cannot(this.newest, problem, now);
+            }
+        }
+        return move;
+    }
+
+    private Move flyTick(final Body body, final long now) {
         if (now + CLOCK_BACK_TICKS < this.clock) {
             // a proxy can move a player to another server without a disconnect. what was to happen at some tick never would
             this.nextFirework = Long.MIN_VALUE;
@@ -377,6 +439,9 @@ public final class SwarmBot {
             this.routeLandingSince = Long.MIN_VALUE;
             if (this.order != null) {
                 this.order = SwarmOrder.land(this.order.n); // until the planner has a new one
+            }
+            if (this.work != null) {
+                this.work.drop();
             }
         }
         this.clock = now;
@@ -434,6 +499,9 @@ public final class SwarmBot {
                 this.placeSaid = false;
                 if (this.order != null) {
                     this.order = SwarmOrder.land(this.order.n);
+                }
+                if (this.work != null) {
+                    this.work.drop();
                 }
             }
             this.place = place;

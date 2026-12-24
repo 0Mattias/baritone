@@ -96,6 +96,8 @@ public class Baritone implements IBaritone {
     private final FarmProcess farmProcess;
     private final InventoryPauserProcess inventoryPauserProcess;
     private final IElytraProcess elytraProcess;
+    private final SwarmWalkProcess swarmWalkProcess;
+    private final SwarmProcess swarmProcess;
 
     private final PathingControlManager pathingControlManager;
     private final SelectionManager selectionManager;
@@ -140,7 +142,8 @@ public class Baritone implements IBaritone {
             this.inventoryPauserProcess  = this.registerProcess(InventoryPauserProcess::new);
             this.elytraProcess           = this.registerProcess(ElytraProcess::create);
             this.registerProcess(BackfillProcess::new);
-            this.registerProcess(SwarmProcess::new);
+            this.swarmWalkProcess        = this.registerProcess(SwarmWalkProcess::new);
+            this.swarmProcess            = this.registerProcess(SwarmProcess::new);
         }
 
         this.worldProvider = new WorldProvider(this);
@@ -162,6 +165,17 @@ public class Baritone implements IBaritone {
         final T behavior = constructor.apply(this);
         this.pathingControlManager.registerProcess(behavior);
         return behavior;
+    }
+
+    public SwarmWalkProcess getSwarmWalkProcess() {
+        return this.swarmWalkProcess;
+    }
+
+    /**
+     * {@code null} until everything before it is made
+     */
+    public SwarmProcess getSwarmProcess() {
+        return this.swarmProcess;
     }
 
     @Override

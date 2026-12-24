@@ -38,6 +38,7 @@ import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
+import baritone.process.elytra.ElytraBehavior;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PathingCommandContext;
@@ -85,6 +86,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.io.File;
 import java.io.FileInputStream;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -128,6 +130,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BlockState, Integer> inTheWay = new HashMap<>(); // and what has to stay, as of the last fullRecalc
     private boolean leftHoles; // some of what's missing is a hole already, so breaking more would only leave more of them
     private boolean onlyNewLayer; // the ones before it have just been gone over in this same tick, all there is to say is in the two above
+    private boolean part; // of what several bots build together. see buildPart
+    private boolean pushedAside; // the part was dropped, and not by whoever wanted it
+    private boolean noWayForPart; // not even one that breaks what is kept
     public int stopAtHeight = 0;
 
     public BuilderProcess(Baritone baritone) {
@@ -144,7 +149,64 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         build(name, schematic, origin, true, false);
     }
 
+    /**
+     * One bot's part of a building, for {@link SwarmProcess}. The settings on how to go about a whole build, like layers and
+     * repeats, don't apply to it, and neither does allowInventory: with blocks that it may not take into its hand it would
+     * stand still for ever. It says nothing in chat, the planner hears of all of it.
+     */
+    void buildPart(String name, ISchematic schematic, Vec3i origin) {
+        build(name, schematic, origin, true, false);
+        this.part = true;
+        this.pushedAside = false;
+        this.layer = 0;
+    }
+
+    /**
+     * Forgets the part, if it has one
+     */
+    void dropPart() {
+        if (part) {
+            onLostControl();
+        }
+        pushedAside = false;
+    }
+
+    boolean isBuildingPart() {
+        return part;
+    }
+
+    /**
+     * Whether something else took over since the last {@link #buildPart}, like a command of the player
+     */
+    boolean wasPushedAside() {
+        return pushedAside;
+    }
+
+    /**
+     * Whether a search has found no way since the last call, not even with everything allowed that ever is
+     */
+    boolean pollNoWayForPart() {
+        boolean noWay = noWayForPart;
+        noWayForPart = false;
+        return noWay;
+    }
+
+    private boolean inLayers() {
+        return Baritone.settings().buildInLayers.value && !part;
+    }
+
+    private void say(String message) {
+        if (part) {
+            logDebug(message);
+        } else {
+            logDirect(message);
+        }
+    }
+
     private void build(String name, ISchematic schematic, Vec3i origin, boolean inPlace, boolean onlySelection) {
+        this.pushedAside = this.part;
+        this.part = false;
+        this.noWayForPart = false;
         this.name = name;
         this.schematic = schematic;
         this.realSchematic = null;
@@ -527,6 +589,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        if (calcFailed && mayBreakKept) {
+            noWayForPart = true;
+        }
         if (calcFailed && !mayBreakKept) {
             logDebug("Found no way that leaves everything else as it is");
             mayBreakKept = true;
@@ -554,7 +619,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (paused) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        if (Baritone.settings().buildInLayers.value) {
+        if (inLayers()) {
             if (realSchematic == null) {
                 realSchematic = schematic;
             }
@@ -609,7 +674,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         BuilderCalculationContext bcc = new BuilderCalculationContext();
         if (!recalc(bcc)) {
-            if (Baritone.settings().buildInLayers.value && layer * Baritone.settings().layerHeight.value < stopAtHeight) {
+            if (inLayers() && layer * Baritone.settings().layerHeight.value < stopAtHeight) {
                 logDirect("Starting layer " + layer);
                 layer++;
                 onlyNewLayer = true;
@@ -618,6 +683,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             Vec3i repeat = Baritone.settings().buildRepeat.value;
             int max = Baritone.settings().buildRepeatCount.value;
             numRepeats++;
+            if (part) {
+                onLostControl();
+                pushedAside = false;
+                return null;
+            }
             if (repeat.equals(new Vec3i(0, 0, 0)) || (max != -1 && numRepeats >= max)) {
                 logDirect("Done building");
                 if (Baritone.settings().notificationOnBuildFinished.value) {
@@ -671,7 +741,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
 
-        if (Baritone.settings().allowInventory.value) {
+        if (Baritone.settings().allowInventory.value || part) {
             ArrayList<Integer> usefulSlots = new ArrayList<>();
             List<BlockState> noValidHotbarOption = new ArrayList<>();
             outer:
@@ -689,7 +759,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             for (int i = 9; i < 36; i++) {
                 for (BlockState desired : noValidHotbarOption) {
                     if (valid(approxPlaceable.get(i), desired, true)) {
-                        if (!baritone.getInventoryBehavior().attemptToPutOnHotbar(i, usefulSlots::contains)) {
+                        if (!baritone.getInventoryBehavior().attemptToPutOnHotbar(i, part ? keepingFireworks(usefulSlots) : usefulSlots::contains)) {
                             // awaiting inventory move, so pause
                             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
                         }
@@ -714,18 +784,26 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 goal = assemble(bcc, approxPlaceable, true);
             }
             if (goal == null) {
-                if (Baritone.settings().skipFailedLayers.value && Baritone.settings().buildInLayers.value && layer * Baritone.settings().layerHeight.value < realSchematic.heightY()) {
+                if (Baritone.settings().skipFailedLayers.value && inLayers() && layer * Baritone.settings().layerHeight.value < realSchematic.heightY()) {
                     logDirect("Skipping layer that I cannot construct! Layer #" + layer);
                     layer++;
                     onlyNewLayer = incorrectPositions.isEmpty(); // or there's something on the list that we'd lose
                     return onTick(calcFailed, isSafeToCancel, recursions + 1);
                 }
-                logDirect("Unable to do it. Pausing. resume to resume, cancel to cancel");
+                say("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 paused = true;
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
         }
         return new PathingCommandContext(goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, bcc);
+    }
+
+    /**
+     * Blocks go to any other slot first, because whoever may have to fly later needs fireworks at hand
+     */
+    private Predicate<Integer> keepingFireworks(List<Integer> usefulSlots) {
+        Predicate<Integer> keep = slot -> usefulSlots.contains(slot) || ElytraBehavior.isFireworks(ctx.player().getInventory().items.get(slot));
+        return baritone.getInventoryBehavior().getTempHotbarSlot(keep).isPresent() ? keep : usefulSlots::contains;
     }
 
     private boolean recalc(BuilderCalculationContext bcc) {
@@ -819,7 +897,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean hadLeftHoles = leftHoles;
         Map<BetterBlockPos, BlockState> onlyAHole = new LinkedHashMap<>(); // what we could break, but have nothing to put there
         // unless we're asked to go on without, don't look for work on the roof when we have nothing for the walls
-        boolean goOnWithout = Baritone.settings().buildInLayers.value && Baritone.settings().skipFailedLayers.value;
+        boolean goOnWithout = inLayers() && Baritone.settings().skipFailedLayers.value;
         int notHad = 0;
         for (int y = fromY; y < toY && (goOnWithout || incorrectPositions.size() + notHad <= Baritone.settings().incorrectSize.value); y++) {
             for (int z = 0; z < schematic.lengthZ(); z++) {
@@ -898,6 +976,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (desired == null || isHopeless(bcc, pos.x, pos.y, pos.z, state, desired)) {
                 // no longer part of it, like what turned out not to be a block to replace once we could see it
                 outOfBounds.add(pos);
+            } else if (part && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && valid(state, desired, false)) {
+                outOfBounds.add(pos); // somebody else did it. without this it would walk there to see that
             } else if (state.getBlock() instanceof AirBlock) {
                 // air where we want air is a block we haven't seen, not one we are missing
                 if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired)) {
@@ -944,20 +1024,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (toBreak.isEmpty()) {
             if (logMissing && !missing.isEmpty()) {
-                logDirect("Missing materials for at least:");
-                logDirect(missing.entrySet().stream()
+                say("Missing materials for at least:");
+                say(missing.entrySet().stream()
                         .map(e -> String.format("%sx %s", e.getValue(), e.getKey()))
                         .collect(Collectors.joining("\n")));
             }
             if (logMissing && !inTheWay.isEmpty()) {
-                logDirect("Not allowed or unable to break at least:");
-                logDirect(inTheWay.entrySet().stream()
+                say("Not allowed or unable to break at least:");
+                say(inTheWay.entrySet().stream()
                         .map(e -> String.format("%sx %s", e.getValue(), e.getKey()))
                         .collect(Collectors.joining("\n")));
             }
             if (logMissing && !flowingLiquids.isEmpty()) {
-                logDirect("Unreplaceable liquids at at least:");
-                logDirect(flowingLiquids.stream()
+                say("Unreplaceable liquids at at least:");
+                say(flowingLiquids.stream()
                         .map(p -> String.format("%s %s %s", p.x, p.y, p.z))
                         .collect(Collectors.joining("\n")));
             }
@@ -1172,6 +1252,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public void onLostControl() {
+        pushedAside |= part;
+        part = false;
         incorrectPositions = null;
         name = null;
         schematic = null;
@@ -1194,7 +1276,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public Optional<Integer> getMinLayer() {
-        if (Baritone.settings().buildInLayers.value) {
+        if (inLayers()) {
             return Optional.of(this.layer);
         }
         return Optional.empty();
@@ -1202,7 +1284,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public Optional<Integer> getMaxLayer() {
-        if (Baritone.settings().buildInLayers.value) {
+        if (inLayers()) {
             return Optional.of(this.stopAtHeight);
         }
         return Optional.empty();
@@ -1290,7 +1372,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return false;
     }
 
-    private static boolean valid(BlockState current, BlockState desired, boolean itemVerify) {
+    static boolean valid(BlockState current, BlockState desired, boolean itemVerify) {
         if (desired == null) {
             return true;
         }
@@ -1357,7 +1439,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         @Override
         public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-            if (isPossiblyProtected(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
+            if (!mayPlaceAt(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
                 return COST_INF;
             }
             BlockState sch = getSchematic(x, y, z, current);
