@@ -35,6 +35,7 @@ import baritone.utils.accessor.IFireworkRocketEntity;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.floats.FloatIterator;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -966,6 +967,10 @@ public final class ElytraBehavior implements Helper {
                 logVerbose("holding a firework that would fly into a wall");
                 return;
             }
+            if (!forceUseFirework && this.isEating()) {
+                logVerbose("holding a firework until the player has eaten");
+                return;
+            }
             final InteractionHand hand = this.selectFirework();
             if (hand == null) {
                 return;
@@ -977,6 +982,16 @@ public final class ElytraBehavior implements Helper {
             this.unansweredFireworkTicks = FIREWORK_ANSWER_TICKS;
             this.deployedFireworkLastTick = true;
         }
+    }
+
+    /**
+     * Whether the player is in the middle of using what the firework would take the place of. That ends it, and a right
+     * click that is still held then uses one firework after the other. Not for longer than a meal takes, up to 40 ticks
+     * and the server's word that it's done, as a shield can be up for any time
+     */
+    private boolean isEating() {
+        final LocalPlayer player = ctx.player();
+        return player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND && player.getTicksUsingItem() < 45;
     }
 
     /**

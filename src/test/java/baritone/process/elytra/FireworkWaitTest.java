@@ -48,20 +48,50 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 /**
- * When a firework has to wait: for the server to answer to the last one.
+ * When a firework has to wait: for the server to answer to the last one, and for the player to finish a meal.
  */
 public class FireworkWaitTest {
 
-    private LocalPlayer player;
+    /**
+     * Never made with this constructor
+     */
+    private static final class TestPlayer extends LocalPlayer {
+
+        private int eating = -1; // for how many ticks, -1 for not at all
+        private InteractionHand hand;
+
+        private TestPlayer() {
+            super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public boolean isUsingItem() {
+            return eating >= 0;
+        }
+
+        @Override
+        public InteractionHand getUsedItemHand() {
+            return hand;
+        }
+
+        @Override
+        public int getTicksUsingItem() {
+            return Math.max(eating, 0);
+        }
+    }
+
+    private TestPlayer player;
     private ElytraBehavior elytra;
     private int used;
 
     @Before
     public void setUp() {
         TestSettings.get();
-        player = TestBaritone.allocate(LocalPlayer.class);
+        player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Entity.class, player, "position", new Vec3(0, 100, 0));
         TestBaritone.set(Entity.class, player, "deltaMovement", Vec3.ZERO);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
@@ -126,5 +156,26 @@ public class FireworkWaitTest {
         elytra.onReceivePacket(new PacketEvent(null, EventState.PRE, new ClientboundBlockChangedAckPacket(1)));
         assertEquals("the server said no to the first", 2, useAnother());
         assertEquals(2, useAnother());
+    }
+
+    private boolean isEating() throws Exception {
+        Method method = ElytraBehavior.class.getDeclaredMethod("isEating");
+        method.setAccessible(true);
+        return (Boolean) method.invoke(elytra);
+    }
+
+    @Test
+    public void waitsForAMeal() throws Exception {
+        assertFalse(isEating());
+        player.hand = InteractionHand.MAIN_HAND;
+        player.eating = 0;
+        assertTrue(isEating());
+        player.eating = 40; // honey, when the server is a moment late
+        assertTrue(isEating());
+        player.eating = 200; // that's no meal
+        assertFalse(isEating());
+        player.eating = 5;
+        player.hand = InteractionHand.OFF_HAND; // the firework doesn't get in its way
+        assertFalse(isEating());
     }
 }
