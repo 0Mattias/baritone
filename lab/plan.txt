@@ -1,13 +1,37 @@
-# the other four versions: do they start and fly at all?
-start-1.21.5 | versions | v1.21.5 | start
-start-1.21.8 | versions | v1.21.8 | start
-start-1.21.11 | versions | v1.21.11 | start
-start-26.1 | versions | v26.1 | start
-# and what TESTS.md asks of them once 26.2 and 1.21.10 have passed
-1.21.5-short | versions | v1.21.5 | 1 3 10
-1.21.8-short | versions | v1.21.8 | 1 3 10
-1.21.11-short | versions | v1.21.11 | 1 3 10
-26.1-short | versions | v26.1 | 1 3 10
-# what the lab's own scripts got wrong
-G-again | batch34 | second | 3.7,4.3,4.4,4.11
-A-worn-2 | bots | second | A7
+# part D again, and what came out odd
+D-one | together | second | 5.2 --rounds 4
+D-four | together | second | 5.3
+D-chests-2 | together | second | 5.9
+H-behind | soar | second | C
+H-camp | soar | second | D
+H-ring | soar | second | E
+H-without | soar | second | B
+H-hills-1 | soar | second | F:1
+H-hills-2 | soar | second | F:2
+H-hills-3 | soar | second | F:3
+circle-1 | circling | circling vs second | 1
+circle-2 | circling | circling vs second | 2
+circle-3 | circling | circling | 3
+circle-4 | circling | circling | 4
+circle-5 | circling | circling vs second | 5
+circle-6 | circling | circling | 6
+circle-7 | circling | circling | 7
+circle-8a | circling | circling | 8 --only H1,H2,H3,H4,H5,H6,H7
+circle-8b | circling | circling | 8 --only H8,H9,H10,H11,H12,N1,N2,N3
+circle-8c | circling | circling | 8 --only R1,R2,R3,R4,R5
+circle-8d | circling | circling | 8 --only S2-1,S2-2,S2-3b,S2-4,S2-5,S2-6,S2-7,S2-8b
+circle-8e | circling | circling | 8 --only S3-1,S3-2,S3-3,S3-4,S3-5,S3-6,S3-7,S3-8
+G-56-again | batch56 | second | 5.1,5.7,5.11,5.13,6.2,6.3,6.13
+G-789-again | batch789 | second | 9.8,8.1,7.1,7.2,7.4,7.6,7.10
+G-10-again | batch10 | second | 10.1,10.11,10.22,10.26,10.28
+G-old-56 | batch56 | second vs first | 6.2 --build old
+G-old-789 | batch789 | second vs first | 8.1 --build old
+A-sea-3 | bots | second | A8 --controller
+26.2-note | versions | v26.2 | 12
+I-landing-2 | flights | second vs first | routes --only H1,H7,N1 --n 5 --vs --view 20 --warm
+N1-many*2 | flights | second vs first | routes --only N1 --n 10 --vs --view 20 --warm
+B-stops | ways | second | 4.4 4.9
+B-rest | ways | second | B1 B2 4.8 4.12
+E-search | moves | second | search
+E-escort | moves | second | escort
+E-swap | moves | second | swap
