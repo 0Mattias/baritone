@@ -24,6 +24,7 @@ import baritone.cache.WorldData;
 import baritone.pathing.precompute.PrecomputedData;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.ToolSet;
+import baritone.utils.Refused;
 import baritone.utils.pathing.BetterWorldBorder;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -94,6 +95,7 @@ public class CalculationContext {
 
     // memo for getMiningDurationTicks by position
     // the block under you gets its break cost worked out by four descends, a downward, and then all your neighbours' descends
+    private final Refused.Known refused; // null when nothing was
     // and every one of those reads five more blocks for avoidBreaking. the answer doesn't change mid search so just remember it
     // two of everything because includeFalling is part of the question
     // only exists while a search has claimed it, see claimSearchCaches
@@ -171,6 +173,7 @@ public class CalculationContext {
         // because if some movements are calculated one way and others are calculated another way,
         // then you get a wildly inconsistent path that isn't optimal for either scenario.
         this.worldBorder = bsi.worldBorder;
+        this.refused = baritone instanceof Baritone ? ((Baritone) baritone).getInputOverrideHandler().getRefused().known() : null;
     }
 
     private static int frostWalkerLevel(LocalPlayer player) {
@@ -295,7 +298,6 @@ public class CalculationContext {
     }
 
     public boolean isPossiblyProtected(int x, int y, int z) {
-        // TODO more protection logic here; see #220
-        return false;
+        return refused != null && refused.contains(x, y, z); // see #220
     }
 }

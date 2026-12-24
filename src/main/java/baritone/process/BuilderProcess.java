@@ -387,7 +387,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         long hash = BetterBlockPos.longHash(x, y, z);
         BlockState there = bcc.bsi.worldContainsLoadedChunk(x, z) ? current : hopeless.get(hash);
-        if (there == null || there.getBlock() instanceof LiquidBlock || (there.getBlock() instanceof AirBlock || isPartOf(there, desired) ? carried.contains(desired.getBlock()) : mayBreakFor(bcc, x, y, z, there, desired))) {
+        if (there == null || !bcc.isPossiblyProtected(x, y, z) && (there.getBlock() instanceof LiquidBlock || (there.getBlock() instanceof AirBlock || isPartOf(there, desired) ? carried.contains(desired.getBlock()) : mayBreakFor(bcc, x, y, z, there, desired)))) {
             hopeless.remove(hash);
             return false;
         }
@@ -415,7 +415,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired)) {
+                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && !bcc.isPossiblyProtected(x, y, z)) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
                         if (rot.isPresent()) {
@@ -456,7 +456,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired)) {
+                    if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired) && !bcc.isPossiblyProtected(x, y, z)) {
                         if (dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) {
                             continue;
                         }
@@ -978,7 +978,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             missing.merge(desired, 1, Integer::sum);
                             notHad++;
                         } else {
-                            inTheWay.merge(there, 1, Integer::sum);
+                            // a hole is only in here when the server doesn't let us fill it
+                            inTheWay.merge(there.getBlock() instanceof AirBlock ? desired : there, 1, Integer::sum);
                         }
                         continue;
                     }

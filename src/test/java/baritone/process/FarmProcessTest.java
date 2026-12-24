@@ -28,6 +28,7 @@ import baritone.api.utils.IPlayerController;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.Refused;
 import baritone.utils.accessor.IPalettedContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -74,6 +75,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -466,6 +468,29 @@ public class FarmProcessTest {
         field(2, 2);
         farm.farm();
         staysAndWaits();
+    }
+
+    /**
+     * In somebody else's claim, or in the protected area around the spawn
+     */
+    @Test
+    public void whatTheServerPutsBackIsLeftAlone() throws Exception {
+        wheat(8, 8, 7);
+        wheat(3, 3, 7);
+        farm.farm();
+        Goal goal = whereTo();
+        assertTrue(goal.isInGoal(8, 70, 8) && goal.isInGoal(3, 70, 3));
+        Refused refused = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getInputOverrideHandler().getRefused();
+        BlockState ripe = world.getBlockState(new BlockPos(8, 70, 8));
+        for (int i = 0; i < 2; i++) {
+            refused.changed(new BlockPos(8, 70, 8), ripe);
+            for (int j = 0; j < 10; j++) {
+                refused.tick(pos -> ripe, (pos, ticks) -> false);
+            }
+        }
+        goal = tick();
+        assertTrue(goal.isInGoal(3, 70, 3));
+        assertFalse(goal.isInGoal(8, 70, 8));
     }
 
     @Test

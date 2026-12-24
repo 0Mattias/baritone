@@ -29,8 +29,10 @@ import baritone.api.utils.IPlayerController;
 import baritone.pathing.movement.CalculationContext;
 import baritone.process.BuilderProcess.BuilderCalculationContext;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.Refused;
 import baritone.utils.pathing.BetterWorldBorder;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -290,6 +292,47 @@ public class BuilderForbiddenBlocksTest {
     public void creativeModeBreaksBedrock() throws Exception {
         gameType = GameType.CREATIVE;
         assertBreaks(clear(new World(row(Blocks.BEDROCK))));
+    }
+
+    // as in somebody's claim, for the first three of the row
+    private static void putBack(BuilderCalculationContext bcc, BlockState state) {
+        Refused refused = new Refused();
+        for (int i = 0; i < 2 * 3; i++) {
+            refused.changed(new BlockPos(i % 3, 64, 0), state);
+            for (int j = 0; j < 10; j++) {
+                refused.tick(pos -> state, (pos, ticks) -> false);
+            }
+        }
+        TestBaritone.set(CalculationContext.class, bcc, "refused", refused.known());
+    }
+
+    @Test
+    public void whatTheServerPutsBackIsLeftAlone() throws Exception {
+        Block[] row = row(Blocks.DIRT);
+        BuilderCalculationContext bcc = clear(new World(row));
+        putBack(bcc, Blocks.DIRT.defaultBlockState());
+        assertBreaks(bcc);
+        for (BetterBlockPos pos : toDo()) {
+            assertTrue("at " + pos.x, pos.x >= 3);
+        }
+        Arrays.fill(row, 3, LENGTH, Blocks.AIR);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+        assertEquals(Collections.singletonMap(Blocks.DIRT.defaultBlockState(), 3), told("inTheWay"));
+    }
+
+    @Test
+    public void holesThatTheServerKeepsOpenStayOpen() throws Exception {
+        Block[] row = row(Blocks.STONE);
+        Arrays.fill(row, 0, 3, Blocks.AIR);
+        carry(Blocks.STONE);
+        BuilderCalculationContext bcc = start(new World(row), row(Blocks.STONE));
+        assertTrue(isLeft(bcc));
+        assertEquals(3, toDo().size());
+        putBack(bcc, Blocks.AIR.defaultBlockState());
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+        assertEquals(Collections.singletonMap(Blocks.STONE.defaultBlockState(), 3), told("inTheWay"));
     }
 
     @Test
