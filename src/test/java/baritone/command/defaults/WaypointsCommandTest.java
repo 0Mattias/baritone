@@ -33,6 +33,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.cache.TestWaypoints;
 import baritone.command.argument.ArgConsumer;
 import baritone.command.argument.CommandArguments;
+import baritone.command.manager.CommandManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Blocks;
@@ -113,5 +114,16 @@ public class WaypointsCommandTest {
         }
         run("restore 5");
         assertEquals(1, waypoints.getAllWaypoints().size());
+    }
+
+    @Test
+    public void homeIsTheOneSavedLast() throws CommandException {
+        // the commands have to be made anew, these are for a player who isn't in a game
+        TestBaritone.set(Baritone.class, baritone, "commandManager", new CommandManager(baritone));
+        for (int i = 1; i <= 3; i++) {
+            waypoints.addWaypoint(new Waypoint("", IWaypoint.Tag.HOME, new BetterBlockPos(i, 64, 8), 1000 * (i % 3 + 1)));
+        }
+        baritone.getCommandManager().execute("home");
+        assertEquals(new GoalBlock(2, 64, 8), baritone.getCustomGoalProcess().getGoal());
     }
 }
