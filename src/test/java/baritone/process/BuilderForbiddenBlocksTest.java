@@ -20,6 +20,7 @@ package baritone.process;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
+import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerController;
@@ -298,6 +299,24 @@ public class BuilderForbiddenBlocksTest {
         assertEquals(5, toDo().size());
         settings.allowBreak.value = true;
         assertBreaks(clear(world));
+    }
+
+    // what it costs to put something at x 0, the first of the row
+    private double costOfPlacing(BuilderCalculationContext bcc, boolean hasThrowaway) {
+        TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", hasThrowaway);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Collections.singletonList(Blocks.OAK_PLANKS.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 40D);
+        return bcc.costOfPlacingAt(0, 64, 0, Blocks.AIR.defaultBlockState());
+    }
+
+    @Test
+    public void doesNotPlanToPillarWithNothingToPlace() {
+        World world = new World(row(Blocks.AIR));
+        assertEquals("up to the ceiling of what we clear", ActionCosts.COST_INF, costOfPlacing(clear(world), false), 0);
+        assertEquals(40, costOfPlacing(clear(world), true), 0);
+        assertEquals("a block of the build itself", 0, costOfPlacing(start(world, row(Blocks.OAK_PLANKS)), false), 0);
+        assertEquals("one that we lack", ActionCosts.COST_INF, costOfPlacing(start(world, row(Blocks.GLASS)), false), 0);
     }
 
     @Test
