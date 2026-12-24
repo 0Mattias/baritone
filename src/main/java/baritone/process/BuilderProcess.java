@@ -1436,7 +1436,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), there);
         if (desired != null && isPartOf(there, desired)) {
-            return new GoalStack(pos);
+            return new GoalStack(pos, MovementHelper.isReplaceable(pos.getX(), pos.getY() + 1, pos.getZ(), bcc.bsi.get0(pos.above()), bcc.bsi));
         }
         if (!(ctx.world().getBlockState(pos).getBlock() instanceof AirBlock)) {  // TODO can this even happen?
             return new GoalPlace(pos);
@@ -1537,13 +1537,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     public static class GoalStack extends GoalGetToBlock {
 
-        public GoalStack(BlockPos pos) {
+        private final boolean fromAbove; // there's nothing on it yet that would hide the top
+
+        public GoalStack(BlockPos pos, boolean fromAbove) {
             super(pos);
+            this.fromAbove = fromAbove;
         }
 
         @Override
         public boolean isInGoal(int x, int y, int z) {
-            return Math.abs(x - this.x) + Math.abs(z - this.z) == 1 && (y == this.y || y == this.y + 1);
+            return Math.abs(x - this.x) + Math.abs(z - this.z) == 1 && (y == this.y || fromAbove && y == this.y + 1);
         }
 
         @Override
@@ -1553,8 +1556,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         @Override
+        public boolean equals(Object o) {
+            return super.equals(o) && fromAbove == ((GoalStack) o).fromAbove;
+        }
+
+        @Override
         public int hashCode() {
-            return super.hashCode() * 1244187961;
+            return super.hashCode() * 1244187961 + (fromAbove ? 1 : 0);
         }
 
         @Override
@@ -1702,7 +1710,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     )
                 );
             if (itemState != null) {
-                result.add(itemState);
+                // while we stand in some snow this is one layer more than there is, not what one of them gives elsewhere
+                result.add(itemState.getBlock() instanceof SnowLayerBlock ? itemState.getBlock().defaultBlockState() : itemState);
             } else {
                 result.add(Blocks.AIR.defaultBlockState());
             }
@@ -1898,7 +1907,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (sch.getBlock() instanceof AirBlock) {
                     // we want this to be air, but they're asking if they can place here
                     // this won't be a schematic block, this will be a throwaway
-                    return hasThrowaway ? placeIncorrectCost : COST_INF; // we're going to have to break it eventually
+                    // we're going to have to break it eventually. with nothing to place it can't be done either, but when there's
+                    // no other way it still gets us near what we want to place, and we place that as soon as it's in reach
+                    return hasThrowaway || mayBreakKept ? placeIncorrectCost : COST_INF;
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (placeable.contains(sch) && holdsUs(sch) && !wouldFallWrong(x, y, z, sch)) {
@@ -1936,7 +1947,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // it should be a real block
                 // is it already that block?
-                if (valid(bsi.get0(x, y, z), sch, false)) {
+                // or some of it, then the way through it would only undo what we've come for
+                if (valid(bsi.get0(x, y, z), sch, false) || isPartOf(bsi.get0(x, y, z), sch)) {
                     if (!mayBreakKept && schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current))) {
                         return COST_INF;
                     }
