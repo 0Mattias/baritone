@@ -3,7 +3,9 @@
 Bots can now be given one part of a building, a plot of a field, a place at a pond or a chest. This tests that in the real game. **The marks
 were set on December 24, before anybody played it.** So far it only ran without Minecraft, with made-up hands.
 
-It needs nobody in the air, so it doesn't matter how the flying tests end. The flying code is the one of `claude/real-bots`.
+It needs nobody in the air, so it doesn't matter how the flying tests end. The flying code is the one of `claude/real-bots` at
+`3d36c850`, with the landing fix for hillsides. Build from `cafaeab4` on this branch or later: a build from before it has the older landing and
+doesn't count, because in test 8 and between the rounds somebody may well fly.
 
 ## What it needs
 
