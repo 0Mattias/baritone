@@ -29,6 +29,7 @@ import net.minecraft.world.level.dimension.DimensionType;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Optional;
 import java.util.OptionalLong;
 
 import static org.junit.Assert.assertSame;
@@ -45,7 +46,7 @@ public class CachedGroundTest {
 
     private static Block solid(boolean natural, boolean ultraWarm, ResourceLocation effects) {
         DimensionType dimension = new DimensionType(OptionalLong.empty(), true, false, ultraWarm, natural, 1, true,
-                false, 0, 256, 256, BlockTags.INFINIBURN_OVERWORLD, effects, 0,
+                false, 0, 256, 256, BlockTags.INFINIBURN_OVERWORLD, effects, 0, Optional.empty(),
                 new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0));
         return ChunkPacker.pathingTypeToBlock(PathingBlockType.SOLID, dimension).getBlock();
     }
