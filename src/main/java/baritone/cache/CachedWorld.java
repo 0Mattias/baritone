@@ -146,6 +146,25 @@ public final class CachedWorld implements ICachedWorld, Helper {
         }
     }
 
+    /**
+     * The last chunks can still be waiting to be packed when the world is left. Saves at once, as the game can be closed
+     * any time now, and again when they are done
+     */
+    final void saveAfterLeaving() {
+        save();
+        try {
+            for (int i = 0; i < 100 && !closed; i++) {
+                Thread.sleep(100); // also for the one that isn't in the queue anymore
+                if (toPackQueue.isEmpty()) {
+                    break;
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        save();
+    }
+
     @Override
     public final void queueForPacking(LevelChunk chunk) {
         if (toPackMap.put(chunk.getPos(), chunk) == null) {

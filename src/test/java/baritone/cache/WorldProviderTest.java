@@ -142,17 +142,45 @@ public class WorldProviderTest {
         new GameEventHandler(baritone).onChunkEvent(new ChunkEvent(EventState.PRE, ChunkEvent.Type.UNLOAD, 0, 0));
 
         // they are packed in order, so when this one is done that one would be too
-        LevelChunk marker = TestBaritone.allocate(LevelChunk.class);
-        TestBaritone.set(ChunkAccess.class, marker, "chunkPos", new ChunkPos(5, 5));
-        TestBaritone.set(ChunkAccess.class, marker, "sections", nether.getChunk(0, 0).getSections());
-        TestBaritone.set(ChunkAccess.class, marker, "levelHeightAccessor", LevelHeightAccessor.create(-64, 384));
-        TestBaritone.set(LevelChunk.class, marker, "level", nether);
-        overworld.queueForPacking(marker);
+        overworld.queueForPacking(chunk(nether, 5, 5));
         for (int i = 0; i < 500 && !overworld.isCached(80, 80); i++) {
             Thread.sleep(20);
         }
         assertTrue(overworld.isCached(80, 80));
         assertFalse(overworld.isCached(0, 0));
+    }
+
+    // a chunk with the blocks of the one at 0, 0
+    private static LevelChunk chunk(ClientLevel level, int x, int z) {
+        LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
+        TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(x, z));
+        TestBaritone.set(ChunkAccess.class, chunk, "sections", level.getChunk(0, 0).getSections());
+        TestBaritone.set(ChunkAccess.class, chunk, "levelHeightAccessor", LevelHeightAccessor.create(-64, 384));
+        TestBaritone.set(LevelChunk.class, chunk, "level", level);
+        return chunk;
+    }
+
+    @Test
+    public void leavingSavesTheChunksThatWaitToBePacked() throws InterruptedException {
+        TestWorld blocks = new TestWorld();
+        for (int y = -64; y < 64; y++) {
+            for (int xz = 0; xz < 256; xz++) {
+                blocks.set(xz & 15, y, xz >> 4, Blocks.STONE.defaultBlockState());
+            }
+        }
+        WorldData data = join();
+        for (int i = 0; i < 1024; i++) {
+            data.cache.queueForPacking(chunk((ClientLevel) blocks.world(), i >> 5, i & 31));
+        }
+        data.onClose();
+
+        CachedRegion saved = null;
+        for (int i = 0; i < 100 && (saved == null || !saved.isCached(511, 511)); i++) {
+            Thread.sleep(100);
+            saved = new CachedRegion(0, 0, dimension());
+            saved.load(folder.getRoot().toPath().resolve("cache").toString());
+        }
+        assertTrue(saved.isCached(511, 511));
     }
 
     @Test
