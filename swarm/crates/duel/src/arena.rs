@@ -8,8 +8,8 @@ use swarm_link::Vec3;
 use swarm_pilot::{Fix, air::{Rng, boost, glide}, geo::*, rules::{self, FLYING, PLATED}, strike::{Do, Eye, Item, Me, gap}};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Kit { pub totems: u32, pub apples: u32, pub arrows: u32, pub rockets: u32, pub density: f64, pub wind: u32 }
-impl Default for Kit { fn default() -> Self { Kit { totems: 2, apples: 8, arrows: 0, rockets: 192, density: 5., wind: 0 } } }
+pub struct Kit { pub totems: u32, pub apples: u32, pub arrows: u32, pub rockets: u32, pub density: f64, pub wind: u32, /** Flight duration of the fireworks. */ pub flight: u32 }
+impl Default for Kit { fn default() -> Self { Kit { totems: 2, apples: 8, arrows: 0, rockets: 192, density: 5., wind: 0, flight: 3 } } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum End { Up, /** Killed by somebody. */ Slain, /** By the ground, lava or the void. */ Fell, /** Dug itself in, out of reach. */ Dug }
@@ -52,7 +52,7 @@ impl Fighter {
 }
 
 #[derive(Clone, Debug)]
-enum Mail { Hit { by: usize, on: usize, from: Vec3, raw: f64, smash: bool }, Push { on: usize, v: Vec3 }, Lift { on: usize }, Unwing { on: usize }, Wing { on: usize } }
+enum Mail { Hit { by: usize, on: usize, from: Vec3, raw: f64, smash: bool }, Push { on: usize, v: Vec3 }, Blast { on: usize, v: Vec3 }, Lift { on: usize }, Unwing { on: usize }, Wing { on: usize } }
 #[derive(Clone, Debug)]
 pub struct Arrow { pub p: Vec3, pub v: Vec3, by: usize, age: i32 }
 
@@ -128,10 +128,13 @@ impl<'a> Arena<'a> {
             Mail::Unwing { on } => self.f[on].glides = false,
             Mail::Wing { on } => self.f[on].glides = true,
             Mail::Push { on, v } => self.f[on].v = add(mul([self.f[on].v[0], 0., self.f[on].v[2]], 0.5), [v[0], self.f[on].v[1], v[2]]),
+            Mail::Blast { on, v } => self.f[on].v = add(self.f[on].v, v),
             Mail::Lift { on } => self.f[on].v[1] = [0.01, 1.21, 1.76, 2.21][self.f[on].kit.wind.min(3) as usize],
             Mail::Hit { by, on, from, raw, smash } => if self.f[on].up() {
                 let there = self.f[on].served();
-                if gap(from, there, self.f[on].tall()) <= rules::SERVER_REACH { self.hurt(by, on, raw, if smash { "mace" } else { "hand" }, sub(there, from)); }
+                if gap(from, there, self.f[on].tall()) <= rules::SERVER_REACH { self.hurt(by, on, raw, if smash { "mace" } else { "hand" }, sub(there, from));
+                    // Wind Burst throws the target the other way.
+                    if smash && self.f[by].kit.wind > 0 { let late = (self.f[on].ping / 2) as i64 + 1; self.mail.push((now + late, Mail::Blast { on, v: mul(unit(sub(there, sub(from, [0., 1.2, 0.]))), 1.1) })); } }
             },
         } }
         self.arrows();
@@ -222,7 +225,7 @@ impl<'a> Arena<'a> {
         if f.gliding && f.winged && !f.glides && f.plated_at == -100 && self.mail.iter().all(|m| !matches!(m.1, Mail::Unwing { on } if on == i)) { f.gliding = false; f.burn = 0; }
         if jump && !f.gliding && f.winged && !f.grounded { f.gliding = true; self.mail.push((now + (ping / 2) as i64, Mail::Wing { on: i })); }
         let f = &mut self.f[i];
-        if f.lit > 0 { f.lit -= 1; if f.lit == 0 && f.gliding { f.burn = 20 + self.g.below(6) as i32 + self.g.below(7) as i32; } }
+        if f.lit > 0 { f.lit -= 1; if f.lit == 0 && f.gliding { f.burn = 10 * (1 + f.kit.flight as i32) + self.g.below(6) as i32 + self.g.below(7) as i32; } }
         if f.grounded && !f.gliding {
             // On the ground it digs, and hardly moves.
             let l = unit([f.look[0], 0., f.look[2]]);

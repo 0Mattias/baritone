@@ -47,6 +47,8 @@ pub struct Eye { pub fix: Fix, pub steady: Fix, pub gliding: bool }
 pub enum Role {
     /// Go for it. With `due`, don't hit before that tick, and use the time to climb.
     Strike,
+    /// Stay at its side and hit it with a sword. Every hit takes half its speed, and that's what the others need.
+    Hold,
     /// Get away from everybody, eat, and come back when told to.
     Rest,
 }
@@ -92,7 +94,7 @@ impl Default for Set {
 
 const EYES: f64 = 0.4; // over the feet of somebody who glides
 const STANDING: f64 = 1.62;
-const BURNS: i32 = 22;
+const BURNS: i32 = 44;
 
 /// How far eyes at `e` are from the body of a player with its feet at `p`.
 pub fn gap(e: Vec3, p: Vec3, tall: f64) -> f64 {
@@ -100,7 +102,7 @@ pub fn gap(e: Vec3, p: Vec3, tall: f64) -> f64 {
 }
 fn tip(way: Vec3, deg: f64) -> Vec3 { let l = way[0].hypot(way[2]).max(1e-9); let (s, c) = deg.to_radians().sin_cos(); [way[0] / l * c, s, way[2] / l * c] }
 
-/// One way to fly: climb at this pitch for so many ticks, then down, first shallow until the target is seen this steep below.
+/// One way to fly: climb at this pitch for so many ticks, then down, first shallow until the target is so many blocks lower for each that it is off.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Way { climb: f64, ticks: i32, steep: f64, flat: f64, fire: bool }
 #[derive(Clone, Copy, Debug)]
@@ -118,10 +120,10 @@ pub struct Strike {
     jumped: bool,
     /// What the target will do, as far as this bot can tell.
     pub reader: Reader,
-    path: Vec<Vec3>,
+    path: Vec<Vec3>, path_t: i64,
 }
 impl Strike {
-    pub fn new(set: Set) -> Self { Strike { set, way: None, fell: -1, tried: 0, evade: None, aimed: false, jumped: false, reader: Reader::new(), path: vec![] } }
+    pub fn new(set: Set) -> Self { Strike { set, way: None, fell: -1, tried: 0, evade: None, aimed: false, jumped: false, reader: Reader::new(), path: vec![], path_t: 0 } }
 
     pub fn tick(&mut self, me: &Me, o: &Order, eye: Option<&Eye>, others: &[Eye], now: i64) -> (Do, Say) {
         let level = [me.vel[0], 0., me.vel[2]];
@@ -129,7 +131,8 @@ impl Strike {
         let f = eye.map(|e| e.fix).filter(|e| e.t >= o.told.t || now - e.t <= 10).unwrap_or(o.told);
         let f = soar::lost(f, now);
         self.reader.see(f.t, f.at);
-        self.reader.path(&mut self.path);
+        // The guess is good for some ticks.
+        if self.path.is_empty() || self.way.is_none_or(|w| now >= w.0) || f.t - self.path_t > 6 || f.t < self.path_t { self.reader.path(&mut self.path); self.path_t = f.t; }
         if !me.gliding || !me.winged { return self.falling(me, o, eye, f, now, d); }
         self.fell = -1;
         self.tried = 0;
@@ -149,12 +152,12 @@ impl Strike {
             let up = if me.at[1] - f.at[1] < 60. && me.room > 40. { 25. } else { 2. };
             (d.look, fire) = (tip(away, up), far < 200. || len(level) < 0.9);
             self.way = None;
-        } else if far > self.set.near {
+        } else if far > self.set.near || o.role == Role::Hold {
             self.way = None;
             let act = Act::Meet { other: String::new(), at: o.told.at, vel: o.told.vel, from: o.told.t, alone: false };
             let m = soar::Me { at: me.at, vel: me.vel, burning: me.burning > 0, ground: me.ground, room: me.room };
             // Above it, not at it: what comes next is a dive.
-            let up = |f: Fix| Fix { at: add(f.at, [0., (far * 0.25).min(30.).min((me.room + me.at[1] - f.at[1] - 8.).max(0.)), 0.]), ..f };
+            let up = |f: Fix| if o.role == Role::Hold { f } else { Fix { at: add(f.at, [0., (far * 0.25).min(30.).min((me.room + me.at[1] - f.at[1] - 8.).max(0.)), 0.]), ..f } };
             if let Some(s) = soar::steer(&m, &act, Some(up(f)), eye.map(|e| up(soar::lost(e.steady, now))), now, &self.set.soar) { (d.look, fire) = (s.look, !s.coast); }
         } else {
             let t = self.think(me, o, f, now);
@@ -171,6 +174,12 @@ impl Strike {
                 self.fell = 0;
                 return (d, Say { doing: "letting go", ..say });
             }
+        }
+
+        if o.role == Role::Hold && far <= self.set.near {
+            say.doing = "holding";
+            let seen = eye.is_some_and(|e| gap(eyes, e.fix.at, if e.gliding { 0.6 } else { 1.8 }) < self.set.reach && gap(eyes, on(&self.path, self.ahead(f, now, me) * 2.), 0.6) < rules::SERVER_REACH - 0.5);
+            if seen && me.hold == Item::Sword && me.charge > 0.93 && me.busy.is_none() { d.look = unit(sub(add(f.at, [0., 0.3, 0.]), eyes)); d.hit = true; return (d, say); }
         }
 
         // The hands.
@@ -195,14 +204,14 @@ impl Strike {
         else if weak && me.apples > 0 && !close && (o.role == Role::Rest || !must) { d.hold = Some(Item::Apple); d.click = true; d.keep = true; }
         else if must { d.hold = Some(Item::Rocket); d.click = true; }
         else if o.role == Role::Rest && me.apples > 0 && me.extra < 1. && me.hp < 18. { d.hold = Some(Item::Apple); d.click = true; d.keep = true; }
-        else if o.shoot && me.arrows > 0 && !diving && far > self.set.shot.0 && far < self.set.shot.1 && (me.burning > 21 || !fire) && say.eta.is_none_or(|e| e - now > 28) { d.hold = Some(Item::Bow); d.click = true; d.keep = true; }
-        else { d.hold = Some(Item::Mace); }
+        else if o.shoot && me.arrows > 0 && !diving && far > self.set.shot.0 && far < self.set.shot.1 && (me.burning > 21 || !fire) && say.eta.is_none_or(|e| e - now > 28 && o.role != Role::Hold) { d.hold = Some(Item::Bow); d.click = true; d.keep = true; }
+        else { d.hold = Some(if o.role == Role::Hold && far < 30. { Item::Sword } else { Item::Mace }); }
         (d, say)
     }
 
     /// How many ticks after the last place that was seen the target counts for a hit. A game shows others late, and the server judges
     /// by where they are by then. This is in between.
-    fn ahead(&self, f: Fix, now: i64, me: &Me) -> f64 { let old = (now - f.t) as f64; (old * 0.5 + me.ping as f64 * 0.25).min(old + 1.) }
+    fn ahead(&self, f: Fix, now: i64, me: &Me) -> f64 { let old = (now - f.t) as f64; (old * 0.5 + me.ping as f64 * 0.25).min(old + 1.) + (f.t - self.path_t) as f64 }
 
     /// After the plate went on, until it glides again.
     fn falling(&mut self, me: &Me, o: &Order, eye: Option<&Eye>, f: Fix, now: i64, mut d: Do) -> (Do, Say) {
@@ -265,7 +274,7 @@ impl Strike {
         if me.ground < 4. + 2.2 * k as f64 && me.fall > 8. { return false; }
         if k <= 2 { return true; }
         // One more tick of gliding.
-        let look = down(me.at, me.vel, &self.path, self.ahead(f, now, me), 30., -15.);
+        let look = down(me.at, me.vel, &self.path, self.ahead(f, now, me), 0.6, -15.);
         let v = glide(me.vel, look);
         falls(add(me.at, v), v, add(seen, f.vel), 1).is_none()
     }
@@ -274,14 +283,13 @@ impl Strike {
         if let Some((at, _, t)) = self.way { if now < at { return Try { eta: t.eta - (now - (at - self.every(&t))) as i32, ..t }; } }
         let mut best: Option<Try> = None;
         let begun = self.way.map_or(now, |w| w.1);
-        let mut keep = |t: Try| if best.is_none_or(|b| t.cost < b.cost) { best = Some(t); };
         // What it is doing already gets a head start, so that it doesn't change its mind for nothing.
         let old = self.way.map(|(_, _, t)| Way { ticks: (t.way.ticks - (now - begun) as i32).max(0), ..t.way });
-        if let Some(w) = old { let t = self.imagine(me, o, f, now, w); keep(Try { cost: t.cost - self.set.firm, ..t }); }
-        for (steep, flat, fire) in [(30., -15., false), (50., -15., false), (65., -35., false), (45., -35., false), (30., -10., true), (55., -10., true)] { keep(self.imagine(me, o, f, now, Way { climb: 0., ticks: 0, steep, flat, fire })); }
+        if let Some(w) = old { let t = self.imagine(me, o, f, now, w, f64::INFINITY); best = Some(Try { cost: t.cost - self.set.firm, ..t }); }
+        for (steep, flat, fire) in [(0.58, -15., false), (1.19, -15., false), (2.14, -35., false), (1.00, -35., false), (0.58, -10., true), (1.43, -10., true)] { let t = self.imagine(me, o, f, now, Way { climb: 0., ticks: 0, steep, flat, fire }, best.map_or(f64::INFINITY, |b| b.cost)); if best.is_none_or(|b| t.cost < b.cost) { best = Some(t); } }
         for climb in [18f64, 40., 65.] { for ticks in [6, 14, 26, 42, 60] {
             if me.room < 12. || climb.to_radians().sin() * 1.6 * ticks as f64 > me.room - 6. { continue; }
-            for (steep, flat, fire) in [(50., -35., false), (40., -10., true)] { keep(self.imagine(me, o, f, now, Way { climb, ticks, steep, flat, fire })); }
+            for (steep, flat, fire) in [(1.19, -35., false), (0.84, -10., true)] { let t = self.imagine(me, o, f, now, Way { climb, ticks, steep, flat, fire }, best.map_or(f64::INFINITY, |b| b.cost)); if best.is_none_or(|b| t.cost < b.cost) { best = Some(t); } }
         } }
         let t = best.expect("some were tried");
         self.way = Some((now + self.every(&t), now, t));
@@ -290,7 +298,7 @@ impl Strike {
     fn every(&self, t: &Try) -> i64 { if t.eta < 10 && t.miss < 3. { 1 } else if t.eta < 25 { 2 } else { 4 } }
 
     /// Flies one way in the head.
-    fn imagine(&self, me: &Me, o: &Order, f: Fix, now: i64, way: Way) -> Try {
+    fn imagine(&self, me: &Me, o: &Order, f: Fix, now: i64, way: Way, best: f64) -> Try {
         let (mut p, mut v, mut fall) = (me.at, me.vel, me.fall);
         let from = self.ahead(f, now, me);
         let mut burn = me.burning;
@@ -306,6 +314,7 @@ impl Strike {
         let mut place = 1e6f64;
         let mut climb = [1., 0., 0.];
         for k in 0..self.set.far as i32 {
+            if k as f64 > best { break; } // it can't get better than that any more
             if k < way.ticks && k % 4 == 0 { climb = tip(lead(p, &self.path, from + k as f64, CRUISE), way.climb); }
             let look = if k < way.ticks { climb } else { down(p, v, &self.path, from + k as f64, way.steep, way.flat) };
             if burn > 0 { burn -= 1; } else if k < way.ticks || way.fire { burn = BURNS; }
@@ -374,7 +383,7 @@ fn down(p: Vec3, v: Vec3, path: &[Vec3], from: f64, steep: f64, flat: f64) -> Ve
     let mut to = d;
     for _ in 0..2 { to = sub(on(path, from + (len(to) / speed).min(60.)), p); }
     let level = to[0].hypot(to[2]);
-    if d[1] < -4. && -to[1] < level * steep.to_radians().tan() { return tip(if level < 0.5 { v } else { to }, flat); }
+    if d[1] < -4. && -to[1] < level * steep { return tip(if level < 0.5 { v } else { to }, flat); }
     // A glide sinks later than it looks. So look past it by what the movement still lacks.
     let want = unit(to);
     unit(add(want, mul(sub(want, unit(v)), 2.)))

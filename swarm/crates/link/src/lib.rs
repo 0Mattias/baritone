@@ -212,8 +212,8 @@ pub enum Act {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         alone: bool,
     },
-    /// Come down on `other` from above with a mace and get away again, over and over. `role` is `strike`, or `rest` for getting away
-    /// and eating. Don't hit before the tick `due`. `need` is the blow that is wanted, before armor. `shoot` allows the bow in between.
+    /// Come down on `other` from above with a mace and get away again, over and over. `role` is `strike`, `hold`
+    /// for staying at its side with a sword, or `rest` for getting away and eating. Don't hit before the tick `due`. `need` is the blow that is wanted, before armor. `shoot` allows the bow in between.
     Strike {
         other: String,
         #[serde(serialize_with = "milli", deserialize_with = "finite")]

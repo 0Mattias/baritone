@@ -8,17 +8,16 @@ use std::collections::BTreeMap;
 use swarm_link::{Act, Vec3};
 use swarm_pilot::{Fix, geo::*, rules::{self, FLYING}};
 
-/// How the bots share out their hits.
+/// How the bots share out the work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Play {
-    /// Everybody as soon as he can, but not while the target is safe.
-    Rolling,
-    /// Two at a time, the smaller blow first and the bigger one right after.
-    Pairs,
-    /// All at once, from as many sides as there are bots, in rising order.
-    Hammer,
+pub struct Play {
+    /// How many come down together, the smaller blows first and the bigger ones right after. With 1 everybody comes as soon as he can,
+    /// but not while the target is safe.
+    pub group: u8,
+    /// Of ten bots, how many stay at its side with a sword and slow it down.
+    pub hold: u8,
 }
-pub const PLAYS: [Play; 3] = [Play::Rolling, Play::Pairs, Play::Hammer];
+pub const PLAYS: [Play; 5] = [Play { group: 1, hold: 3 }, Play { group: 1, hold: 0 }, Play { group: 2, hold: 3 }, Play { group: 3, hold: 5 }, Play { group: 1, hold: 6 }];
 
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -49,10 +48,10 @@ pub struct Foe { pub hurt: Option<i64>, pub blow: f64, pub pops: u32, pub over: 
 #[derive(Clone, Copy, Debug, Default)]
 struct Score { ticks: f64, gain: f64 }
 
-pub struct Fight { pub set: Settings, begun: Option<i64>, foes: BTreeMap<String, Foe>, resting: Vec<String>, waits: BTreeMap<String, Vec3>, play: usize, since: i64, last: i64, scores: Vec<Score>, pub log: Vec<(i64, Play)> }
+pub struct Fight { pub set: Settings, begun: Option<i64>, foes: BTreeMap<String, Foe>, resting: Vec<String>, holding: Vec<String>, waits: BTreeMap<String, Vec3>, play: usize, since: i64, last: i64, scores: Vec<Score>, pub log: Vec<(i64, Play)> }
 
 impl Fight {
-    pub fn new(set: Settings) -> Self { let n = set.plays.len(); Fight { set, begun: None, foes: BTreeMap::new(), resting: vec![], waits: BTreeMap::new(), play: 0, since: 0, last: 0, scores: vec![Score::default(); n], log: vec![] } }
+    pub fn new(set: Settings) -> Self { let n = set.plays.len(); Fight { set, begun: None, foes: BTreeMap::new(), resting: vec![], holding: vec![], waits: BTreeMap::new(), play: 0, since: 0, last: 0, scores: vec![Score::default(); n], log: vec![] } }
     fn end(stage: Stage) -> Plan { Plan { stage, acts: BTreeMap::new(), net: vec![] } }
     pub fn play(&self) -> Play { self.set.plays[self.play] }
     /// What came of the play so far: a totem or a kill counts most, a hit a little, a lost bot against it.
@@ -135,12 +134,20 @@ impl Job for Fight {
         // Never all at the same time out of it.
         while !self.resting.is_empty() && self.resting.len() * 2 > v.crew.len() { self.resting.remove(0); }
 
+        // Who stays at its side: whoever is nearest and not high above it. Once there, he keeps at it.
+        let fit: Vec<&Bot> = v.crew.iter().filter(|b| !self.resting.contains(&b.id)).copied().collect();
+        let want = if fit.len() < 2 { 0 } else { ((fit.len() * self.play().hold as usize) as f64 / 10.).round().min(fit.len() as f64 - 1.) as usize };
+        let here = fix.on(v.now);
+        let mut cost: Vec<(f64, String)> = fit.iter().filter_map(|b| { let d = sub(b.fix()?.on(v.now), here); Some((len(d) + 0.7 * d[1].max(0.) - if self.holding.contains(&b.id) { 12. } else { 0. }, b.id.clone())) }).collect();
+        cost.sort_by(|a, b| a.0.total_cmp(&b.0));
+        self.holding = cost.into_iter().take(want).map(|c| c.1).collect();
+
         // When everybody would hit.
-        let mut ready: Vec<(i64, f64, &Bot)> = v.crew.iter().filter(|b| !self.resting.contains(&b.id)).filter_map(|b| { let f = b.state.as_ref()?.fit.as_ref()?; Some((f.eta?, f.blow as f64, *b)) }).filter(|r| r.0 >= v.now - 2).collect();
+        let mut ready: Vec<(i64, f64, &Bot)> = v.crew.iter().filter(|b| !self.resting.contains(&b.id) && !self.holding.contains(&b.id)).filter_map(|b| { let f = b.state.as_ref()?.fit.as_ref()?; Some((f.eta?, f.blow as f64, *b)) }).filter(|r| r.0 >= v.now - 2).collect();
         ready.sort_by_key(|r| r.0);
         let mut due: BTreeMap<String, i64> = BTreeMap::new();
         let free = foe.hurt.map_or(i64::MIN / 2, |h| h + rules::SAFE);
-        let group = match self.play() { Play::Rolling => 1, Play::Pairs => 2, Play::Hammer => 8 };
+        let group = self.play().group as usize;
         let mut from = free;
         let mut k = 0;
         while k < ready.len() {
@@ -154,7 +161,7 @@ impl Job for Fight {
             from = last + (g.len() as i64 - 1) * self.set.beat + rules::SAFE;
         }
         let acts = v.crew.iter().map(|b| {
-            let role = if self.resting.contains(&b.id) { "rest" } else { "strike" };
+            let role = if self.resting.contains(&b.id) { "rest" } else if self.holding.contains(&b.id) { "hold" } else { "strike" };
             (b.id.clone(), Act::Strike { other: target.clone(), at: fix.at, vel: fix.vel, from: fix.t, role: role.into(), due: due.get(&b.id).copied().unwrap_or(free.max(0)), need: need as f32, shoot: self.set.shoot })
         }).collect();
         Plan { stage: Stage::Going(format!("fighting {target}")), acts, net: vec![] }

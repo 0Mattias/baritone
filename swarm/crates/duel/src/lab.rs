@@ -16,7 +16,7 @@ pub enum Plan { /** Today's swarm, which goes on after a hit, with a sword. */ T
 #[derive(Clone, Debug, Default)]
 pub struct Outcome {
     pub first: Option<i64>, /** Everybody they were after was killed by a bot, off the ground. */ pub out: bool, pub ended: i64, /** Killed, on the ground too or by the ground. */ pub dead: bool, pub dug: bool,
-    pub lost: u32, pub fell: u32, pub hits: u32, pub smashes: u32, pub pops: u32, pub won_pops: u32, pub rockets: f64, pub apples: f64, pub dealt: f64, pub took: f64, pub whys: Vec<&'static str>, pub plays: Vec<(i64, Play)>, pub kill: &'static str,
+    pub lost: u32, pub fell: u32, pub hits: u32, pub shots: u32, pub smashes: u32, pub pops: u32, pub won_pops: u32, pub rockets: f64, pub apples: f64, pub dealt: f64, pub took: f64, pub whys: Vec<&'static str>, pub plays: Vec<(i64, Play)>, pub kill: &'static str,
 }
 pub struct Frame { pub t: i64, pub who: Vec<(Vec3, Vec3, Vec3, f64, f64, bool, bool, bool, &'static str)>, pub arrows: Vec<Vec3> }
 
@@ -71,6 +71,7 @@ pub fn fight(s: &Setup, plan: &Plan, w: &World, seed: u64, ways: &[Vec3], mut fi
     let mut swings = vec![0i64; n];
     let mut told = (0usize, vec![0u32; all]);
     let mut out = Outcome::default();
+    let mut near = vec![(1e3f64, String::new()); n];
     let sees = |a: &Arena, i: usize, j: usize| -> Option<Eye> { a.eye(i, j) };
 
     for t in 1..=s.ticks {
@@ -85,7 +86,7 @@ pub fn fight(s: &Setup, plan: &Plan, w: &World, seed: u64, ways: &[Vec3], mut fi
             let mut d = match order.map(|o| &o.act) {
                 Some(Act::Strike { other, at, vel, from, role, due, need, shoot }) => {
                     let j = n + other[3..].parse::<usize>().expect("a name from here") - 1;
-                    let o = Order { role: if role == "rest" { Role::Rest } else { Role::Strike }, told: Fix { at: *at, vel: *vel, t: *from }, due: *due, need: *need as f64, shoot: *shoot };
+                    let o = Order { role: match role.as_str() { "rest" => Role::Rest, "hold" => Role::Hold, _ => Role::Strike }, told: Fix { at: *at, vel: *vel, t: *from }, due: *due, need: *need as f64, shoot: *shoot };
                     let others: Vec<Eye> = (n..all).filter(|k| a.f[*k].up()).filter_map(|k| sees(&a, i, k)).collect();
                     let (d, say) = pilots[i].tick(&me, &o, sees(&a, i, j).as_ref(), &others, t);
                     says[i] = say;
@@ -141,6 +142,9 @@ pub fn fight(s: &Setup, plan: &Plan, w: &World, seed: u64, ways: &[Vec3], mut fi
         if planner.stage(job).is_none_or(|x| x.over()) && !matches!(plan, Plan::Fight(..)) { job = planner.add(Intercept::new(net(w))); }
 
         if let Some(f) = film.as_deref_mut() { f.push(Frame { t, who: a.f.iter().enumerate().map(|(i, x)| (x.p, x.v, x.look, x.hp, x.extra, x.gliding, x.burn > 0, x.up(), says[i].doing)).collect(), arrows: a.arrows.iter().map(|x| x.p).collect() }); }
+        if crate::env("DIVES", 0.) > 0. { for i in 0..n { let (x, e) = (&a.f[i], &a.f[n]); let g = swarm_pilot::strike::gap(x.eyes(), e.p, e.tall()); let d = sub(e.p, x.p); let m = &mut near[i]; if says[i].doing == "hitting" { println!("HIT  t {t} bot{i} {:4} gap {g:4.1} fall {:4.1} v {:4.2}/{:5.2} foe v {:4.2}/{:5.2} due {:?}", "", x.fall, x.v[0].hypot(x.v[2]), x.v[1], e.v[0].hypot(e.v[2]), e.v[1], have[i].as_ref().map(|o| if let Act::Strike { due, .. } = o.act { due - t } else { 0 })); m.0 = 1e3; }
+            if g < m.0 { *m = (g, format!("t {t} bot{i} {:<14} gap {g:4.1} below {:5.1} level {:4.1} fall {:4.1} v {:4.2}/{:5.2} foe v {:4.2}/{:5.2} eta {:?} gliding {}", says[i].doing, -d[1], d[0].hypot(d[2]), x.fall, x.v[0].hypot(x.v[2]), x.v[1], e.v[0].hypot(e.v[2]), e.v[1], says[i].eta.map(|e| e - t), x.gliding)); }
+            else if g > m.0 + 8. { if m.0 < 9. { println!("MISS {}", m.1); } *m = (1e3, String::new()); } if g > 25. { m.0 = 1e3; } } }
         out.ended = t;
         if a.f[n..].iter().all(|x| !x.up()) || a.f[..n].iter().all(|x| !x.up()) { break; }
     }
@@ -153,6 +157,7 @@ pub fn fight(s: &Setup, plan: &Plan, w: &World, seed: u64, ways: &[Vec3], mut fi
     out.lost = bots.iter().filter(|x| !x.up()).count() as u32;
     out.fell = bots.iter().filter(|x| x.end == End::Fell).count() as u32;
     out.whys = bots.iter().filter(|x| !x.up()).map(|x| x.why).collect();
+    out.shots = bots.iter().map(|x| x.shots).sum();
     out.pops = bots.iter().map(|x| x.pops).sum();
     out.rockets = bots.iter().map(|x| (s.kit.rockets - x.kit.rockets) as f64).sum::<f64>();
     out.apples = bots.iter().map(|x| x.ate as f64).sum::<f64>();

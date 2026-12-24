@@ -32,7 +32,8 @@ impl Reader {
         if self.seen.len() < 4 { return; }
         let n = self.now();
         for (k, a) in AHEAD.iter().enumerate() {
-            let p = std::array::from_fn(|w| guess(&n, w, *a as f64));
+            let (sink, pull) = curves();
+            let p = std::array::from_fn(|w| guess(&n, w, *a as f64, sink[*a], pull[*a]));
             let when = t + *a as i64;
             // In the order in which they come true.
             let i = self.bets.iter().rposition(|b| b.0 <= when).map_or(0, |i| i + 1);
@@ -63,11 +64,12 @@ impl Reader {
         let n = self.now();
         let trust = |k: usize| { let mut w: [f64; WAYS] = std::array::from_fn(|i| (self.off[k][i] + 0.3).powi(-3)); let s: f64 = w.iter().sum(); for x in &mut w { *x /= s; } w };
         let w = [trust(0), trust(1), trust(2), trust(3)];
+        let (sink, pull) = curves();
         for t in 0..FAR {
             let k = AHEAD.iter().position(|a| t <= *a).unwrap_or(3);
             let part = if k == 0 || t >= AHEAD[3] { 0. } else { (AHEAD[k] - t) as f64 / (AHEAD[k] - AHEAD[k - 1]) as f64 };
             let mut p = [0.; 3];
-            for i in 0..WAYS { let x = if k == 0 { w[0][i] } else { w[k][i] * (1. - part) + w[k - 1][i] * part }; p = add(p, mul(guess(&n, i, t as f64), x)); }
+            for i in 0..WAYS { let x = if k == 0 { w[0][i] } else { w[k][i] * (1. - part) + w[k - 1][i] * part }; p = add(p, mul(guess(&n, i, t as f64, sink[t], pull[t]), x)); }
             out.push(p);
         }
     }
@@ -75,16 +77,21 @@ impl Reader {
     pub fn doubt(&self, k: usize) -> f64 { self.off[k].iter().copied().fold(f64::INFINITY, f64::min) }
 }
 
+/// For how long somebody goes on up or down, because nobody does for ever, and how much of the way back to the middle is done by then.
+fn curves() -> &'static ([f64; FAR], [f64; FAR]) {
+    static CURVES: std::sync::OnceLock<([f64; FAR], [f64; FAR])> = std::sync::OnceLock::new();
+    CURVES.get_or_init(|| (std::array::from_fn(|t| (1. - 0.97f64.powi(t as i32)) / 0.03), std::array::from_fn(|t| 1. - 0.94f64.powi(t as i32))))
+}
+
 /// Where it will be `t` ticks on, by one of the simple ways.
-fn guess(n: &Now, way: usize, t: f64) -> Vec3 {
-    // Nobody goes on up or down for ever.
-    let sink = |v: f64| v * (1. - 0.97f64.powf(t)) / 0.03;
+fn guess(n: &Now, way: usize, t: f64, sink: f64, pull: f64) -> Vec3 {
+    let sink = |v: f64| v * sink;
     match way {
         0 => [n.at[0] + n.vel[0] * t, n.at[1] + sink(n.vel[1]), n.at[2] + n.vel[2] * t],
         1 => {
             // Round, for as long as people turn, and then straight on.
             let r = t.min(20.);
-            if n.turn.abs() < 0.005 { return guess(n, 0, t); }
+            if n.turn.abs() < 0.005 { return [n.at[0] + n.vel[0] * t, n.at[1] + sink(n.vel[1]), n.at[2] + n.vel[2] * t]; }
             let (s, c) = (n.turn * r).sin_cos();
             let (v, k) = (n.vel, 1. / n.turn);
             let x = [k * (v[0] * s + v[2] * (c - 1.)), k * (v[2] * s - v[0] * (c - 1.))];
@@ -94,7 +101,7 @@ fn guess(n: &Now, way: usize, t: f64) -> Vec3 {
         2 => [n.at[0] + n.steady[0] * t, n.at[1] + sink(n.steady[1]), n.at[2] + n.steady[2] * t],
         3 => [n.at[0] + n.slow[0] * t, n.at[1] + sink(n.slow[1]), n.at[2] + n.slow[2] * t],
         // Back towards the middle of where it has been.
-        _ => { let k = 1. - 0.94f64.powf(t); [n.at[0] + (n.mid[0] - n.at[0]) * k + n.slow[0] * t * 0.5, n.at[1] + sink(n.slow[1]), n.at[2] + (n.mid[2] - n.at[2]) * k + n.slow[2] * t * 0.5] }
+        _ => { let k = pull; [n.at[0] + (n.mid[0] - n.at[0]) * k + n.slow[0] * t * 0.5, n.at[1] + sink(n.slow[1]), n.at[2] + (n.mid[2] - n.at[2]) * k + n.slow[2] * t * 0.5] }
     }
 }
 
