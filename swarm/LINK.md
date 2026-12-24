@@ -161,6 +161,7 @@ goes for them too. **Baritone knows no recipe, no plan and no next step.** It do
 | `hit` | `id`, `with`, `stay` | Go after what has that number in `near` and hit it until it's gone, with `with` in its hand. With `stay` true it waits where it is, looks it in the eye, and hits it when it comes: that is for endermen, from under a roof. Once one is angry it looks at the ground, because an enderman stands still while somebody stares at it. **It never hits a player**, nor a tame animal, one with a name, or what isn't alive. An item frame is the exception, for what is in it |
 | `respawn` | | Come back after dying. The dead do nothing else, and nobody comes back without this order. It also ends the credits after the End, which count as dead |
 | `step` | `to` | Into the portal block at `to`, of the Nether or the End, and stand in it. Into nothing else |
+| `out` | | Swim out of lava to the nearest place where it can stand, or up to where there is air. No path begins in lava, so `go` can't do that |
 | `shut` | `what` | Put these blocks into every opening around it and over its head, `open` in `me` counts them. Not under its feet, where it stands on something anyway. It needs something to put them against, so out in the open it can't make a roof: dig down 3 first |
 
 - Names are Minecraft's without `minecraft:`. In `blocks` and `grid` one with a `#` in front is a tag, like `#logs` or `#planks`. In `blocks`

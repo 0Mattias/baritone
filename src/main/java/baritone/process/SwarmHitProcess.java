@@ -24,19 +24,28 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
+import baritone.api.utils.input.Input;
+import baritone.pathing.movement.MovementHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.PolarBear;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.WitherSkeleton;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -67,7 +76,13 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     private static final float SHIELD_UP = 0.4F;
     private static final float SHIELD_DOWN = 0.85F;
 
+    private static final int DRAW_TICKS = 3;
+    private static final double LET_COME = 6;
+    private static final int WAIT_TICKS = 60;
+    private static final double SHORT_ARMS = 1.6;
+
     private double last;
+    private int drawn;
     private boolean backsOff;
     private boolean blocks;
     private float health;
@@ -87,6 +102,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         this.nearest = Double.MAX_VALUE;
         this.quiet = 0;
         this.backsOff = false;
+        this.drawn = 0;
     }
 
     @Override
@@ -144,8 +160,13 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         }
         if (this.task.what != null) {
             final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
+            final ItemStack before = ctx.player().getMainHandItem();
             this.take(what); // and with bare hands if it has none, because standing there is worse
+            if (!ItemStack.isSameItem(before, ctx.player().getMainHandItem())) {
+                this.drawn = DRAW_TICKS; // the server takes the next hit for one with what it had before
+            }
         }
+        this.drawn--;
         if (target instanceof Creeper) {
             final PathingCommand careful = this.mind((Creeper) target, isSafeToCancel);
             if (careful != null) {
@@ -161,6 +182,14 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         final PathingCommand after = new PathingCommand(new GoalNear(target.blockPosition(), target instanceof ItemFrame ? 2 : 1), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
         if (!inReach) {
             this.shield(false);
+        }
+        // whoever has to come close to hurt it can be left to come, and every blow throws it back again
+        final boolean comes = !this.task.stay && isSafeToCancel && isMelee(target) && this.last < LET_COME && this.quiet < WAIT_TICKS && !this.hasShield();
+        if (comes && (!inReach || ctx.player().getAttackStrengthScale(0) < READY)) {
+            final Rotation at = RotationUtils.calcRotationFromVec3d(eyes, target.getBoundingBox().getCenter(), ctx.playerRotations());
+            baritone.getLookBehavior().updateTarget(at, true);
+            this.stepBack(at);
+            return STAY;
         }
         if (!inReach && this.task.stay) {
             if (isSafeToCancel) {
@@ -183,7 +212,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         // between two blows there is time to hold up the shield, against whoever hits or shoots back
         final boolean covers = target instanceof Enemy && this.hasShield() && strength < SHIELD_DOWN;
         this.shield(covers);
-        if (!covers && strength >= READY) {
+        if (!covers && strength >= READY && this.drawn <= 0) {
             this.looking(look, () -> {
                 ctx.minecraft().gameMode.attack(ctx.player(), target);
                 ctx.player().swing(InteractionHand.MAIN_HAND);
@@ -219,6 +248,29 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             return new PathingCommand(new GoalRunAway(CREEPER_FAR + 1, creeper.blockPosition()), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
         }
         return null;
+    }
+
+    private static boolean isMelee(final Entity entity) {
+        return entity instanceof Zombie || entity instanceof WitherSkeleton || entity instanceof AbstractPiglin && !((AbstractPiglin) entity).isHolding(Items.CROSSBOW) || entity instanceof PolarBear;
+    }
+
+    /**
+     * Their arms are shorter than its own. So with a step back between two blows nobody gets to hit it, as long as there is somewhere
+     * to step
+     */
+    private void stepBack(final Rotation look) {
+        final boolean close = !ctx.world().getEntities(ctx.player(), ctx.player().getBoundingBox().inflate(SHORT_ARMS), other -> isMelee(other) && other.isAlive()).isEmpty();
+        if (!close) {
+            return;
+        }
+        final Vec3 back = RotationUtils.calcLookDirectionFromRotation(new Rotation(look.getYaw(), 0)).scale(-0.8);
+        final BlockPos to = BlockPos.containing(ctx.playerFeetAsVec().add(back).add(0, 0.1, 0));
+        final BlockState floor = ctx.world().getBlockState(to.below());
+        if (ctx.world().getBlockState(to).getCollisionShape(ctx.world(), to).isEmpty() && ctx.world().getFluidState(to).isEmpty() && !MovementHelper.avoidWalkingInto(ctx.world().getBlockState(to))
+                && ctx.world().getBlockState(to.above()).getCollisionShape(ctx.world(), to.above()).isEmpty()
+                && floor.isFaceSturdy(ctx.world(), to.below(), Direction.UP) && !MovementHelper.avoidWalkingInto(floor)) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_BACK, true);
+        }
     }
 
     private boolean hasShield() {

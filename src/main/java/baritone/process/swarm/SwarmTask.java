@@ -110,7 +110,11 @@ public final class SwarmTask {
         /**
          * Put a block into every opening around it
          */
-        SHUT;
+        SHUT,
+        /**
+         * Out of lava, to the nearest place where it can stand
+         */
+        OUT;
 
         /**
          * Whether it's over at once when it says so. The others count again, because the server may take something back
@@ -531,6 +535,8 @@ public final class SwarmTask {
                 return at(Kind.RESPAWN, job, null);
             case "step":
                 return at(Kind.STEP, job, SwarmBox.readSpot(act.getAsJsonArray("to")));
+            case "out":
+                return at(Kind.OUT, job, null);
             case "shut":
                 return shut(job, act.get("what").getAsString());
             default:

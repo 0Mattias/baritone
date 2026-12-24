@@ -237,6 +237,14 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         return STAY;
     }
 
+    /**
+     * A furnace takes its time, and it says so itself when nothing comes of that
+     */
+    @Override
+    boolean isGettingOn() {
+        return this.task != null && this.task.kind == SwarmTask.Kind.SMELT && this.opened instanceof AbstractFurnaceMenu;
+    }
+
     private boolean isRightWindow(final AbstractContainerMenu menu) {
         return this.task.kind == SwarmTask.Kind.SMELT ? menu instanceof AbstractFurnaceMenu : menu instanceof CraftingMenu;
     }
