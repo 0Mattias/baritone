@@ -131,7 +131,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
     private int noWayAround; // how often that was
     private int finished;
-    private List<BlockState> approxPlaceable;
+    private List<BlockState> approxPlaceable = Collections.emptyList(); // nothing we know of before the first tick
     private Set<Block> carried = Collections.emptySet(); // every block we have an item of, whichever way it would be placed
     private Long2ObjectOpenHashMap<BlockState> hopeless = new Long2ObjectOpenHashMap<>(); // see isHopeless, with what was there when we saw it
     private final Map<BlockState, Integer> missing = new HashMap<>(); // of those, what we don't have

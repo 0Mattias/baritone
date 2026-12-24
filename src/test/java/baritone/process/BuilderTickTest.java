@@ -348,6 +348,16 @@ public class BuilderTickTest {
         assertFalse(builder.isPaused());
     }
 
+    /**
+     * Something else can have the first tick, and a path that is still being followed asks where the build wants a block
+     */
+    @Test
+    public void canBeAskedBeforeItsFirstTick() {
+        assertEquals(Collections.emptyList(), builder.getApproxPlaceable());
+        builder.build("cube", new FillSchematic(SIZE, SIZE, SIZE, Blocks.STONE.defaultBlockState()), new Vec3i(0, 64, 0));
+        assertEquals(Blocks.STONE.defaultBlockState(), builder.placeAt(0, 65, 1, Blocks.AIR.defaultBlockState()));
+    }
+
     // what it clicks on
 
     // in the cube, right in front of us and under the crosshair
