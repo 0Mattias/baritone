@@ -1,2 +1,4 @@
 # NAME | PART | build [vs old build] | more
 first-look | skills | first | --only craft,eat,light,step_end,step_nether
+shaft-look | flights | first | shaft --n 4
+routes-look | flights | first | routes --only H1,H7 --n 2

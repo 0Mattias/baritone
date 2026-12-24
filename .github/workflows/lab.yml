@@ -53,7 +53,7 @@ jobs:
     - uses: actions/setup-java@v5
       with: {java-version: '21', distribution: temurin}
     - if: steps.mod.outputs.cache-hit != 'true'
-      run: lab/build.sh 11d196ba$(python3 -c "print(open('lab/builds.txt').read().split('second')[1].split()[0][8:])") tools/labtool.jar mod
+      run: lab/build.sh $(awk '$1 == "second" {print $2}' lab/builds.txt) tools/labtool.jar mod
     - uses: actions/upload-artifact@v7
       with: {name: labtool, path: tools, retention-days: 7}
     - id: mc

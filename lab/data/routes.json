@@ -1,0 +1,760 @@
+{
+"H1": {
+"seed": 7770001,
+"start": [
+207.5,
+65.0,
+953.5
+],
+"goal": [
+-812.0,
+688.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 20,
+"of": 21,
+"ticks_middle": 1654,
+"rockets_middle": 26
+}
+},
+"H10": {
+"seed": 7770001,
+"start": [
+1073.5,
+100.0,
+-875.5
+],
+"goal": [
+932.0,
+133.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1006,
+"rockets_middle": 12
+}
+},
+"H11": {
+"seed": 7770001,
+"start": [
+925.5,
+100.0,
+91.5
+],
+"goal": [
+114.0,
+-1047.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1199,
+"rockets_middle": 17
+}
+},
+"H12": {
+"seed": 7770001,
+"start": [
+1013.5,
+83.0,
+275.5
+],
+"goal": [
+1259.0,
+-708.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 892,
+"rockets_middle": 13
+}
+},
+"H2": {
+"seed": 7770001,
+"start": [
+-470.5,
+97.0,
+-373.5
+],
+"goal": [
+43.0,
+417.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1132,
+"rockets_middle": 15
+}
+},
+"H3": {
+"seed": 7770001,
+"start": [
+832.5,
+100.0,
+1082.5
+],
+"goal": [
+2327.0,
+1070.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 20,
+"of": 21,
+"ticks_middle": 1582,
+"rockets_middle": 21
+}
+},
+"H4": {
+"seed": 7770001,
+"start": [
+124.5,
+100.0,
+881.5
+],
+"goal": [
+556.0,
+247.0
+],
+"mac": {
+"outcomes": {
+"TIMEOUT": 17,
+"DIED": 4
+},
+"clean": 0,
+"of": 21,
+"ticks_middle": 6002,
+"rockets_middle": 7
+}
+},
+"H5": {
+"seed": 7770001,
+"start": [
+-74.5,
+74.0,
+-255.5
+],
+"goal": [
+-105.0,
+-1266.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 821,
+"rockets_middle": 11
+}
+},
+"H6": {
+"seed": 7770001,
+"start": [
+271.5,
+100.0,
+-709.5
+],
+"goal": [
+408.0,
+82.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 680,
+"rockets_middle": 7
+}
+},
+"H7": {
+"seed": 7770001,
+"start": [
+719.5,
+60.0,
+-813.5
+],
+"goal": [
+1466.0,
+-1795.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1469,
+"rockets_middle": 24
+}
+},
+"H8": {
+"seed": 7770001,
+"start": [
+-1178.5,
+100.0,
+537.5
+],
+"goal": [
+-2538.0,
+-50.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1315,
+"rockets_middle": 18
+}
+},
+"H9": {
+"seed": 7770001,
+"start": [
+-754.5,
+60.0,
+-413.5
+],
+"goal": [
+-2141.0,
+95.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1261,
+"rockets_middle": 18
+}
+},
+"N1": {
+"seed": 8675309,
+"start": [
+-506.5,
+100.0,
+194.5
+],
+"goal": [
+700.0,
+-400.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1407,
+"rockets_middle": 19
+}
+},
+"N2": {
+"seed": 8675309,
+"start": [
+794.5,
+67.0,
+-106.5
+],
+"goal": [
+-300.0,
+500.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1084,
+"rockets_middle": 14
+}
+},
+"N3": {
+"seed": 8675309,
+"start": [
+282.5,
+90.0,
+-618.5
+],
+"goal": [
+100.0,
+700.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1110,
+"rockets_middle": 13
+}
+},
+"R1": {
+"seed": 8675309,
+"start": [
+14.5,
+77.0,
+20.5
+],
+"goal": [
+1500.0,
+0.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1262,
+"rockets_middle": 17
+}
+},
+"R2": {
+"seed": 8675309,
+"start": [
+14.5,
+77.0,
+20.5
+],
+"goal": [
+0.0,
+-1500.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1472,
+"rockets_middle": 20
+}
+},
+"R3": {
+"seed": 8675309,
+"start": [
+14.5,
+77.0,
+20.5
+],
+"goal": [
+800.0,
+800.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 908,
+"rockets_middle": 11
+}
+},
+"R4": {
+"seed": 8675309,
+"start": [
+14.5,
+77.0,
+20.5
+],
+"goal": [
+-1200.0,
+300.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1055,
+"rockets_middle": 15
+}
+},
+"R5": {
+"seed": 8675309,
+"start": [
+14.5,
+77.0,
+20.5
+],
+"goal": [
+-600.0,
+-900.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 952,
+"rockets_middle": 12
+}
+},
+"S2-1": {
+"seed": 424242,
+"start": [
+12.5,
+83.0,
+-12.5
+],
+"goal": [
+1200.0,
+300.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1071,
+"rockets_middle": 16
+}
+},
+"S2-2": {
+"seed": 424242,
+"start": [
+12.5,
+83.0,
+-12.5
+],
+"goal": [
+-800.0,
+-900.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1064,
+"rockets_middle": 14
+}
+},
+"S2-3b": {
+"seed": 424242,
+"start": [
+-300.5,
+100.0,
+-500.5
+],
+"goal": [
+-700.0,
+400.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 20,
+"of": 21,
+"ticks_middle": 824,
+"rockets_middle": 10
+}
+},
+"S2-4": {
+"seed": 424242,
+"start": [
+-500.5,
+99.0,
+200.5
+],
+"goal": [
+600.0,
+-500.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1189,
+"rockets_middle": 15
+}
+},
+"S2-5": {
+"seed": 424242,
+"start": [
+300.5,
+100.0,
+-600.5
+],
+"goal": [
+300.0,
+700.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1360,
+"rockets_middle": 20
+}
+},
+"S2-6": {
+"seed": 424242,
+"start": [
+-900.5,
+100.0,
+-300.5
+],
+"goal": [
+400.0,
+100.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 20,
+"TIMEOUT": 1
+},
+"clean": 20,
+"of": 21,
+"ticks_middle": 1322,
+"rockets_middle": 19
+}
+},
+"S2-7": {
+"seed": 424242,
+"start": [
+112.5,
+100.0,
+882.5
+],
+"goal": [
+-200.0,
+-500.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1058,
+"rockets_middle": 12
+}
+},
+"S2-8b": {
+"seed": 424242,
+"start": [
+794.5,
+100.0,
+-94.5
+],
+"goal": [
+1500.0,
+-400.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 622,
+"rockets_middle": 6
+}
+},
+"S3-1": {
+"seed": 20260101,
+"start": [
+0.5,
+100.0,
+0.5
+],
+"goal": [
+1300.0,
+-200.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1299,
+"rockets_middle": 21
+}
+},
+"S3-2": {
+"seed": 20260101,
+"start": [
+0.5,
+100.0,
+0.5
+],
+"goal": [
+-600.0,
+1000.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1035,
+"rockets_middle": 14
+}
+},
+"S3-3": {
+"seed": 20260101,
+"start": [
+300.5,
+79.0,
+-606.5
+],
+"goal": [
+-800.0,
+300.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1107,
+"rockets_middle": 15
+}
+},
+"S3-4": {
+"seed": 20260101,
+"start": [
+-306.5,
+53.0,
+-506.5
+],
+"goal": [
+900.0,
+200.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 20,
+"of": 21,
+"ticks_middle": 1693,
+"rockets_middle": 27
+}
+},
+"S3-5": {
+"seed": 20260101,
+"start": [
+800.5,
+72.0,
+-100.5
+],
+"goal": [
+-400.0,
+-700.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1435,
+"rockets_middle": 22
+}
+},
+"S3-6": {
+"seed": 20260101,
+"start": [
+-900.5,
+68.0,
+-294.5
+],
+"goal": [
+300.0,
+300.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1112,
+"rockets_middle": 14
+}
+},
+"S3-7": {
+"seed": 20260101,
+"start": [
+100.5,
+87.0,
+900.5
+],
+"goal": [
+200.0,
+-600.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1462,
+"rockets_middle": 23
+}
+},
+"S3-8": {
+"seed": 20260101,
+"start": [
+400.5,
+100.0,
+300.5
+],
+"goal": [
+-1000.0,
+-200.0
+],
+"mac": {
+"outcomes": {
+"LANDED": 21
+},
+"clean": 21,
+"of": 21,
+"ticks_middle": 1467,
+"rockets_middle": 19
+}
+}
+}
