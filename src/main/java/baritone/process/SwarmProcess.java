@@ -22,16 +22,20 @@ import baritone.api.event.events.PacketEvent;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.event.listener.AbstractGameEventListener;
+import baritone.api.process.IElytraProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.swarm.SwarmBot;
 import baritone.process.swarm.SwarmLink;
+import baritone.process.swarm.SwarmPlace;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.accessor.IFireworkRocketEntity;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
@@ -72,6 +76,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     // the player said stop. that holds until the setting changes, or the planner would take over again on the next tick
     private boolean stopped;
     private boolean steppedThisTick;
+    private SwarmBot.Hands hands = SwarmBot.Hands.OWN;
+    // the elytra process is flying, or about to, because the bot asked it to
+    private boolean routeAsked;
 
     public SwarmProcess(final Baritone baritone) {
         super(baritone);
@@ -88,10 +95,25 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         return 1; // over the elytra process, which can't share the controls with this
     }
 
+    /**
+     * Only while the elytra process looks for a route: whoever isn't temporary makes it forget what it was asked
+     */
+    @Override
+    public boolean isTemporary() {
+        return this.hands == SwarmBot.Hands.MEANWHILE;
+    }
+
     @Override
     public PathingCommand onTick(final boolean calcFailed, final boolean isSafeToCancel) {
         final SwarmBot.Move move = this.step();
         baritone.getInputOverrideHandler().clearAllKeys();
+        this.hands = move == null ? SwarmBot.Hands.OWN : move.hands;
+        if (this.hands == SwarmBot.Hands.ROUTE) {
+            return new PathingCommand(null, PathingCommandType.DEFER); // the elytra process is next
+        }
+        if (this.hands == SwarmBot.Hands.OWN) {
+            this.routeAsked = false; // and it loses what it had, because this one takes the controls
+        }
         if (move == null || move.done) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
@@ -192,6 +214,8 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.link = null;
         }
         this.bot = null;
+        this.hands = SwarmBot.Hands.OWN;
+        this.routeAsked = false;
         this.greeted = false;
         this.saidTrouble = false;
         this.ticksToReconnect = 0;
@@ -375,6 +399,68 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             }
         }
         return Double.NaN;
+    }
+
+    @Override
+    public SwarmPlace place() {
+        final String server;
+        if (ctx.minecraft().hasSingleplayerServer()) {
+            // a world of its own, unless it's open to others. what address they have for it isn't known here
+            server = ctx.minecraft().getSingleplayerServer().isPublished() ? "" : "singleplayer of " + ctx.player().getGameProfile().getName();
+        } else {
+            final ServerData data = ctx.minecraft().getCurrentServer();
+            server = data == null || data.ip == null ? "" : data.ip;
+        }
+        return new SwarmPlace(server, ctx.world().dimension().location().toString(), ctx.world().dimensionType().hasCeiling());
+    }
+
+    @Override
+    public SwarmBot.Route route() {
+        final ElytraProcess elytra = (ElytraProcess) baritone.getElytraProcess();
+        if (!this.routeAsked || !elytra.isActive()) {
+            return SwarmBot.Route.NONE;
+        }
+        if (elytra.state == ElytraProcess.State.LANDING) {
+            return SwarmBot.Route.LANDING;
+        }
+        return elytra.getPath().isEmpty() ? SwarmBot.Route.SEARCHING : SwarmBot.Route.READY;
+    }
+
+    @Override
+    public String findRoute(final Vec3 to) {
+        final IElytraProcess elytra = baritone.getElytraProcess();
+        if (!elytra.isLoaded()) {
+            return "has no elytra pathfinder on this computer";
+        }
+        try {
+            elytra.pathTo(BlockPos.containing(to));
+        } catch (IllegalArgumentException e) { // the goal or the player is above or below the world
+            return "can't fly there: " + e.getMessage();
+        }
+        this.routeAsked = true;
+        return null;
+    }
+
+    @Override
+    public void landByRoute() {
+        ((ElytraProcess) baritone.getElytraProcess()).landHere();
+    }
+
+    @Override
+    public List<Vec3> routeAhead() {
+        final List<BetterBlockPos> path = baritone.getElytraProcess().getPath();
+        final BetterBlockPos feet = ctx.playerFeet();
+        int nearest = 0;
+        for (int i = 1; i < path.size(); i++) {
+            if (path.get(i).distanceSq(feet) < path.get(nearest).distanceSq(feet)) {
+                nearest = i;
+            }
+        }
+        final List<Vec3> ahead = new ArrayList<>();
+        for (int i = nearest; i < path.size(); i++) {
+            ahead.add(path.get(i).getCenter());
+        }
+        return ahead;
     }
 
     @Override

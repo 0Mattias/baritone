@@ -65,6 +65,29 @@ final class SwarmSky implements SwarmBot.Body {
     double fallen;
     int falls;
     List<SwarmBot.Other> others = new ArrayList<>();
+    SwarmPlace place = new SwarmPlace("test", "minecraft:overworld", false);
+    /**
+     * Baritone's pathfinder, or {@code null} while it has nothing to do. It goes along a line and never crashes, so it can't
+     * show how a real one flies, only what the bot does before and after
+     */
+    Route route;
+    int routesAsked;
+    /**
+     * What the next routes do: how long the search takes, and after how many ticks of flying the pathfinder is gone
+     */
+    int searchTicks = 10;
+    int routeBreaks = Integer.MAX_VALUE;
+    boolean lowOnFireworks;
+    String refusal;
+
+    static final class Route {
+        Vec3 to;
+        int searching;
+        int breaks;
+        boolean here;
+        boolean landing;
+        int sitting = 5;
+    }
 
     SwarmSky(final double floor, final double roof, final Vec3 pos) {
         this.floor = floor;
@@ -73,6 +96,16 @@ final class SwarmSky implements SwarmBot.Body {
     }
 
     void move(final SwarmBot.Move move) {
+        if (this.route != null && --this.route.searching < 0 && move.hands == SwarmBot.Hands.ROUTE) {
+            this.follow();
+            return;
+        }
+        if (move.hands == SwarmBot.Hands.ROUTE) {
+            throw new AssertionError("nobody flies");
+        }
+        if (move.hands == SwarmBot.Hands.OWN) {
+            this.route = null;
+        }
         final boolean jump = move.jump && !this.jumpHeld;
         if (jump && this.onGround()) {
             this.motion = new Vec3(this.motion.x, 0.42, this.motion.z);
@@ -143,6 +176,49 @@ final class SwarmSky implements SwarmBot.Body {
         }
         this.pos = to;
         this.burnt |= to.y < this.lava.applyAsInt((int) Math.floor(to.x), (int) Math.floor(to.z));
+    }
+
+    private void follow() {
+        final Vec3 before = this.pos;
+        this.jumpHeld = false;
+        this.burning = 0;
+        if (!this.gliding) {
+            this.motion = Vec3.ZERO;
+            if (!this.route.landing || --this.route.sitting == 0) {
+                this.route = null;
+            }
+            return;
+        }
+        if (--this.route.breaks < 0) {
+            this.route = null;
+            return;
+        }
+        final double left = Math.hypot(this.route.to.x - this.pos.x, this.route.to.z - this.pos.z);
+        this.route.landing |= this.route.here || this.lowOnFireworks || left < 3;
+        Vec3 way = new Vec3(this.route.to.x - this.pos.x, 0, this.route.to.z - this.pos.z);
+        way = left < 1.6 ? way : way.scale(1.6 / left);
+        double top = this.floor;
+        for (int i = 0; i < 40; i++) {
+            final Vec3 there = this.pos.add(way.scale(i));
+            top = Math.max(top, this.ground.applyAsInt((int) Math.floor(there.x), (int) Math.floor(there.z)));
+        }
+        if (this.route.landing) {
+            final double ground = this.dryGround(this.pos);
+            if (Double.isNaN(ground) && left < 3) {
+                this.route.to = this.route.to.add(48, 0, 0); // on until there is something dry
+            }
+            this.landed = !Double.isNaN(ground) && this.pos.y - 0.4 <= ground;
+            this.pos = this.landed ? new Vec3(this.pos.x, ground, this.pos.z) : Double.isNaN(ground) ? this.pos.add(way) : this.pos.add(0, -0.4, 0);
+            this.gliding = !this.landed;
+        } else {
+            this.pos = this.pos.add(way.x, Math.max(-1, Math.min(1, Math.min(top + 20, this.roof - 5) - this.pos.y)), way.z);
+            if (++this.used % 30 == 0) {
+                this.fireworks--;
+            }
+        }
+        this.motion = this.pos.subtract(before);
+        this.look = SwarmPilot.unit(this.motion);
+        this.fallen = 0;
     }
 
     /**
@@ -242,5 +318,43 @@ final class SwarmSky implements SwarmBot.Body {
         final int z = (int) Math.floor(from.z);
         final double top = Math.max(this.floor, this.ground.applyAsInt(x, z));
         return this.lava.applyAsInt(x, z) > top ? Double.NaN : top;
+    }
+
+    @Override
+    public SwarmPlace place() {
+        return this.place;
+    }
+
+    @Override
+    public SwarmBot.Route route() {
+        return this.route == null ? SwarmBot.Route.NONE : this.route.searching > 0 ? SwarmBot.Route.SEARCHING
+                : this.route.landing ? SwarmBot.Route.LANDING : SwarmBot.Route.READY;
+    }
+
+    @Override
+    public String findRoute(final Vec3 to) {
+        this.routesAsked++;
+        if (this.refusal != null) {
+            return this.refusal;
+        }
+        this.route = new Route();
+        this.route.to = to;
+        this.route.searching = this.searchTicks;
+        this.route.breaks = this.routeBreaks;
+        return null;
+    }
+
+    @Override
+    public void landByRoute() {
+        this.route.here = true;
+    }
+
+    @Override
+    public List<Vec3> routeAhead() {
+        final List<Vec3> ahead = new ArrayList<>();
+        for (int i = 0; i <= 100; i++) {
+            ahead.add(this.pos.add(this.route.to.subtract(this.pos).scale(i / 100.0)));
+        }
+        return ahead;
     }
 }

@@ -116,6 +116,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     // the health on the last tick that the flight had nowhere to go, to see it being hurt. -1 before one
     private float healthWithNowhereToGo = -1;
+    // told to land now, wherever this is, see landHere()
+    private boolean landHere;
+
     // flew into a wall with nowhere to go, see orbitTooTight()
     private boolean hitWallWithNowhereToGo;
 
@@ -136,6 +139,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingCandidate = null;
         this.landingCandidatePath = null;
         this.reachedGoal = false;
+        this.landHere = false;
         this.goal = null;
         destroyBehaviorAsync();
         if (destroyNpf) {
@@ -212,7 +216,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         boolean safetyLanding = false;
-        if (ctx.player().isFallFlying() && shouldLandForSafety()) {
+        if (ctx.player().isFallFlying() && this.landHere) {
+            safetyLanding = true;
+        } else if (ctx.player().isFallFlying() && shouldLandForSafety()) {
             safetyLanding = Baritone.settings().elytraAllowEmergencyLand.value;
             if (!this.safetyLandingAnnounced) {
                 if (safetyLanding) {
@@ -523,6 +529,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSpot = null;
         this.landingSearchState = null;
         this.state = State.FLYING;
+    }
+
+    /**
+     * Lands at the nearest safe spot instead of flying on, the way it does when it's nearly out of fireworks. Has to be
+     * asked again after the path was changed, so whoever wants this asks on every tick.
+     */
+    public void landHere() {
+        this.landHere = true;
     }
 
     private void destroyBehaviorAsync() {

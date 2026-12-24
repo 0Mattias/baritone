@@ -36,6 +36,10 @@ public final class SwarmOrder {
          */
         MEET,
         /**
+         * Go to a place however far off, by Baritone's own pathfinder
+         */
+        TRAVEL,
+        /**
          * Hold a look and light no fireworks. Only a test's runner is told to
          */
         GLIDE,
@@ -53,7 +57,7 @@ public final class SwarmOrder {
     public final long until;
     public final Kind kind;
     /**
-     * The point to be at, or where the planner has the player. For a glide, its {@code vel} is the look to hold
+     * The point to be at or to go to, or where the planner has the player. For a glide, its {@code vel} is the look to hold
      */
     public final SwarmFix told;
     /**
@@ -64,14 +68,35 @@ public final class SwarmOrder {
      * With nowhere to cut the player off, turn in behind it instead of flying alongside. Only there to compare with.
      */
     public final boolean alone;
+    /**
+     * Come down at the end of a journey, instead of circling there
+     */
+    public final boolean land;
+    /**
+     * The dimension that a journey's end is in, or {@code null} if the planner didn't say
+     */
+    public final String dimension;
 
     public SwarmOrder(final long n, final long until, final Kind kind, final SwarmFix told, final String other, final boolean alone) {
+        this(n, until, kind, told, other, alone, false, null);
+    }
+
+    private SwarmOrder(final long n, final long until, final Kind kind, final SwarmFix told, final String other, final boolean alone, final boolean land, final String dimension) {
         this.n = n;
         this.until = until;
         this.kind = kind;
         this.told = told;
         this.other = other;
         this.alone = alone;
+        this.land = land;
+        this.dimension = dimension;
+    }
+
+    /**
+     * This order, but to wait around a point
+     */
+    SwarmOrder waitingAt(final Vec3 at, final long now) {
+        return new SwarmOrder(this.n, this.until, Kind.FLY, new SwarmFix(at, Vec3.ZERO, now), null, false);
     }
 
     public static SwarmOrder land(final long n) {
@@ -93,6 +118,9 @@ public final class SwarmOrder {
                 return new SwarmOrder(n, until, Kind.MEET, readFix(act, "from"), act.get("other").getAsString(), act.has("alone") && act.get("alone").getAsBoolean());
             case "glide":
                 return new SwarmOrder(n, until, Kind.GLIDE, new SwarmFix(Vec3.ZERO, readVec(act.getAsJsonArray("way")), 0), null, false);
+            case "travel":
+                return new SwarmOrder(n, until, Kind.TRAVEL, new SwarmFix(readVec(act.getAsJsonArray("to")), Vec3.ZERO, 0), null, false,
+                        act.has("land") && act.get("land").getAsBoolean(), act.has("dim") ? act.get("dim").getAsString() : null);
             case "land":
                 return new SwarmOrder(n, until, Kind.LAND, null, null, false);
             default:

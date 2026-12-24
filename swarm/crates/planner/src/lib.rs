@@ -100,7 +100,7 @@ impl Note {
 
 /// An order in words, for whoever is watching.
 fn words(act: &Act) -> String {
-    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Land => "landing".into(), Act::Unknown => "unknown order".into() }
+    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Land => "landing".into(), Act::Unknown => "unknown order".into() }
 }
 
 struct Running { id: JobId, job: Box<dyn Job>, stage: Stage, net: Vec<Vec3> }
@@ -190,7 +190,7 @@ impl Planner {
                 self.soon = true;
             }
             Up::Bye { bot, why, .. } => { self.quiet.remove(&bot); self.lose(&bot, if why.is_empty() { "left" } else { &why }) }
-            Up::Unknown => {}
+            Up::Where { .. } | Up::Route { .. } | Up::Unknown => {}
         }
         Ok(())
     }

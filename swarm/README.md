@@ -22,6 +22,19 @@ elytra intercept.
 2. **Close.** When there is a bot on every side, all go for it at once. From here each bot steers by its own eyes.
 3. **Stop.** After a touch, when it got out, when too few bots are left, or when nobody sees it. Bots land.
 
+## Journeys
+
+The planner's own jobs don't use this. It is for a controller that sends bots over long ways: the order `travel` in [LINK.md](LINK.md).
+
+`fly` goes straight at a point and looks half a second ahead, which is right for a fight and wrong for a mountain range. With `travel` the
+bot takes off, asks Baritone's own elytra pathfinder for a way, and lets that fly. From 100 blocks before the end it takes over again and
+circles. In the Nether there is no room to circle, so it lands there, and `land` goes by the pathfinder too. A bot also says which server and
+dimension it is in, because places in two of them have nothing to do with each other.
+
+The code is `SwarmTrip` and `SwarmPlace`, and `SwarmProcess` hands the controls over to `ElytraProcess` and takes them back. How bots fly
+for `fly`, `meet` and `glide` is the same as before, tick for tick: 280,000 simulated ticks came out identical. **None of this has been in the
+real game yet.** [FOURTH-TEST.md](FOURTH-TEST.md) is the test for that.
+
 ## What the real game says
 
 December 22 and 23, 2026, on one Mac: Minecraft 1.21.4, view distance 20, three bots and one runner. The world is flat and empty

@@ -11,9 +11,11 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 | `k` | When | Fields |
 | --- | --- | --- |
 | `hello` | first | `v` 1, `bot` its id, `name`, `can` the orders it knows (empty means all) |
-| `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has |
+| `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has, `trip` how far it is with a `travel`: `up`, `search`, `way`, `there`, `down` or `failed` |
 | `saw` | whenever the server sends a new place of another player | `bot`, `t`, `other` the player's name, `p`, `gliding` |
 | `touch` | its hit landed | `bot`, `t`, `other` |
+| `where` | after `hello`, and when it changes | `bot`, `t`, `server` the address its game has for the server, or empty when it doesn't know, `dim` for instance `minecraft:the_nether`, `roof` whether there is rock overhead everywhere |
+| `route` | about once a second while Baritone's pathfinder flies it, and once with nothing in it when that is over | `bot`, `t`, `at` up to 48 places of the way ahead. For showing, nobody steers by it |
 | `cannot` | it will not follow an order | `bot`, `t`, `n` the order, `why` |
 | `bye` | it stops | `bot`, `t`, `why` |
 
@@ -42,10 +44,14 @@ more than 200 ticks off is refused.
 | `fly` | `at`, `vel`, `from` | Be at a point that is `at` on tick `from` and moves by `vel`. With `vel` zero, wait around it |
 | `meet` | `other`, `at`, `vel`, `from`, `alone` | Cut that player off and hit it. Steer by its own sight, and by these fields only while it sees nothing. With `alone` true, turn in behind it instead of flying alongside; that is only for comparing, and may be left out |
 | `glide` | `way` | Hold this look and light no fireworks. Only a test's runner gets it, to slow down on purpose |
-| `land` | | Come down on dry ground. Over lava, water or land that isn't loaded it flies on to the nearest dry spot, for as long as it has fireworks |
+| `travel` | `to`, `land`, `dim` | Go there however far it is, by Baritone's own elytra pathfinder: take off, look for a way, fly it, and circle there. With `land` true, or under a roof, land there instead, within 150 blocks of `to`, and be done. With `dim`, only while it is in that dimension. Only for bots with `travel` in `can` |
+| `land` | | Come down on dry ground. Over lava, water or land that isn't loaded it flies on to the nearest dry spot, for as long as it has fireworks. Under a roof Baritone's pathfinder does the landing |
 
 - An order with a lower `n` than the last is ignored.
 - After `until`, with nothing newer, the bot lands by itself. So nobody keeps flying when the planner dies.
+- The same `travel` sent again carries on with the journey. One to another place starts a new one.
+- When a journey can't go on, the bot says `cannot` with the reason, once, and comes down where it is.
+- A bot that changes server or dimension drops its order and says `where`. Nobody seen before the change is in what it sees after it.
 - `crates/pilot` is the exact rule for `fly` and `meet`. `pilot-cases.jsonl` holds examples: `me`, `act`, `eye` (what the bot
   sees itself, or null) and `now` go in, and `look`, a direction one block long, has to come out. Walls are the bot's own business.
 
@@ -53,6 +59,8 @@ more than 200 ticks off is refused.
 {"k":"hello","v":1,"bot":"bot1","name":"Dev1","can":["fly","meet","land"]}
 {"k":"state","bot":"bot1","t":100,"p":[80.5,76,0.5],"v":[1.68,0,0],"look":[-90,0],"hp":20,"gliding":true,"rockets":64,"wing":431,"order":6}
 {"k":"saw","bot":"bot1","t":97,"other":"Runner","p":[0.5,76,0.5],"gliding":true}
+{"k":"where","bot":"bot1","t":99,"server":"127.0.0.1:25565","dim":"minecraft:overworld","roof":false}
+{"k":"order","bot":"bot1","n":6,"t":60,"until":100,"job":"2","act":{"do":"travel","to":[4000,200,-3000],"dim":"minecraft:overworld"}}
 {"k":"order","bot":"bot1","n":7,"t":101,"until":141,"job":"1","act":{"do":"meet","other":"Runner","at":[0.5,76,0.5],"vel":[1.683,0,0],"from":97}}
 ```
 

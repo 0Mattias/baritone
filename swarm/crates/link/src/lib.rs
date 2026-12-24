@@ -24,6 +24,23 @@ pub enum Up {
     /// Order `n` will not be followed.
     Cannot { bot: String, t: i64, n: u64, #[serde(default)] why: String },
     Bye { bot: String, t: i64, #[serde(default)] why: String },
+    /// After `hello`, and whenever it changes: bots in different places never meet, whatever their coordinates say.
+    Where {
+        bot: String,
+        #[serde(default)]
+        t: i64,
+        /// Its address as that game has it, or empty when it doesn't know.
+        #[serde(default)]
+        server: String,
+        /// For instance `minecraft:the_nether`.
+        #[serde(default)]
+        dim: String,
+        /// Rock overhead everywhere. Nobody can fly straight at anything there, or circle.
+        #[serde(default)]
+        roof: bool,
+    },
+    /// What is ahead on a journey, now and then, and nothing when it is over. To look at, not to steer by.
+    Route { bot: String, #[serde(default)] t: i64, #[serde(default)] at: Vec<Vec3> },
     #[serde(other)]
     Unknown,
 }
@@ -53,6 +70,9 @@ pub struct State {
     /// The newest order that arrived, 0 for none.
     #[serde(default)]
     pub order: u64,
+    /// How far it is with a journey: `up`, `search`, `way`, `there`, `down` or `failed`. Not said without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trip: Option<String>,
 }
 
 /// Another player, as this bot's client shows it.
@@ -119,6 +139,17 @@ pub enum Act {
         #[serde(serialize_with = "milli", deserialize_with = "finite")]
         way: Vec3,
     },
+    /// Go to a place however far off, with the bot's own pathfinder, and circle there. Under a roof it always lands instead.
+    Travel {
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        to: Vec3,
+        /// Come down at the end.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        land: bool,
+        /// The dimension that `to` is in. A bot that is in another one refuses.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dim: Option<String>,
+    },
     /// Stop flying where it is safe.
     Land,
     #[serde(other)]
@@ -127,7 +158,7 @@ pub enum Act {
 
 impl Act {
     pub fn name(&self) -> &'static str {
-        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Land => "land", Act::Unknown => "unknown" }
+        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Unknown => "unknown" }
     }
 }
 
@@ -154,15 +185,17 @@ mod tests {
     #[test]
     fn every_message_survives_the_trip() {
         let act = Act::Meet { other: "runner".into(), at: [1.5, 80., -3.25], vel: [1.683, 0., 0.], from: 40, alone: true };
-        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act }), Down::Order(Order { bot: "a".into(), n: 8, t: 42, until: 82, job: "run".into(), act: Act::Glide { way: [0., 0.6, -0.8] } })];
+        let downs = [Down::Welcome { v: VERSION, bot: "a".into() }, Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "1".into(), act }), Down::Order(Order { bot: "a".into(), n: 8, t: 42, until: 82, job: "run".into(), act: Act::Glide { way: [0., 0.6, -0.8] } }), Down::Order(Order { bot: "a".into(), n: 9, t: 43, until: 83, job: "2".into(), act: Act::Travel { to: [3000., 200., -5.5], land: true, dim: Some("minecraft:overworld".into()) } })];
         for d in downs { assert_eq!(Down::read(&d.line()).unwrap(), d); }
         let ups = [
             Up::Hello { v: VERSION, bot: "a".into(), name: "Dev".into(), can: vec!["fly".into()] },
-            Up::State(State { bot: "a".into(), t: 3, p: [0.5, 80., 0.5], v: [1., 0., 0.], look: Some([-90., 3.5]), hp: 20., gliding: true, rockets: 64, wing: 400, order: 2 }),
+            Up::State(State { bot: "a".into(), t: 3, p: [0.5, 80., 0.5], v: [1., 0., 0.], look: Some([-90., 3.5]), hp: 20., gliding: true, rockets: 64, wing: 400, order: 2, trip: Some("way".into()) }),
             Up::Saw(Saw { bot: "a".into(), t: 3, other: "runner".into(), p: [9., 80., 0.], gliding: true }),
             Up::Touch { bot: "a".into(), t: 4, other: "runner".into() },
             Up::Cannot { bot: "a".into(), t: 5, n: 7, why: "no rockets".into() },
             Up::Bye { bot: "a".into(), t: 6, why: "stopping".into() },
+            Up::Where { bot: "a".into(), t: 3, server: "localhost".into(), dim: "minecraft:the_nether".into(), roof: true },
+            Up::Route { bot: "a".into(), t: 3, at: vec![[1., 2., 3.], [4., 5., 6.]] },
         ];
         for u in ups { assert_eq!(Up::read(&u.line()).unwrap(), u); }
     }

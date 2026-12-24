@@ -80,6 +80,59 @@ public final class SwarmBot {
          * the void or land that isn't loaded
          */
         double dryGround(Vec3 from);
+
+        SwarmPlace place();
+
+        /**
+         * How far Baritone's own elytra pathfinder is with what {@link #findRoute} asked for
+         */
+        Route route();
+
+        /**
+         * Asks the pathfinder for a route to a place however far off. It has one once {@link #route} says so, and loses it on
+         * the first tick on which the bot has {@link Hands#OWN}
+         *
+         * @return why it can't be asked, or {@code null}
+         */
+        String findRoute(Vec3 to);
+
+        /**
+         * Tells the pathfinder, which has a route, to land at the nearest place that it finds safe
+         */
+        void landByRoute();
+
+        /**
+         * The points of the route that are still ahead, from the nearest on
+         */
+        List<Vec3> routeAhead();
+    }
+
+    public enum Route {
+        NONE,
+        SEARCHING,
+        READY,
+        /**
+         * The pathfinder is coming down, or on the ground and not done yet
+         */
+        LANDING
+    }
+
+    /**
+     * Who flies on a tick
+     */
+    public enum Hands {
+        /**
+         * This bot, and a route that there was is of no use any more
+         */
+        OWN,
+        /**
+         * This bot, while the pathfinder looks for a route
+         */
+        MEANWHILE,
+        /**
+         * The pathfinder. The rest of the {@link Move} means nothing
+         */
+        ROUTE
     }
 
     /**
@@ -107,6 +160,7 @@ public final class SwarmBot {
      * What to do on this tick
      */
     public static final class Move {
+        public Hands hands = Hands.OWN;
         /**
          * Where to look, one block long, or {@code null} to leave that alone
          */
@@ -162,6 +216,14 @@ public final class SwarmBot {
     private static final double FALL_BLOCKS = 8;
     private static final double FALL_SEARCH = 16;
 
+    // under a roof the pathfinder has this long to land, and then the bot does it without
+    private static final int ROUTE_LANDING_TICKS = 1200;
+    private static final double ROUTE_LANDING_AHEAD = 40;
+    // orders for a journey that failed are on their way for a moment after the planner was told
+    private static final int FAILED_TICKS = 40;
+    private static final int ROUTE_REPORT_TICKS = 20;
+    private static final int ROUTE_POINTS = 48;
+
     private final String name;
     private final int sightDelay;
     private final Map<String, SwarmSight> sights = new HashMap<>();
@@ -177,6 +239,13 @@ public final class SwarmBot {
     private boolean jumped;
     private long nextFirework = Long.MIN_VALUE;
     private long nextHit = Long.MIN_VALUE;
+    private SwarmPlace place;
+    private boolean placeSaid;
+    private SwarmTrip trip;
+    private long tripFailed = Long.MIN_VALUE;
+    private SwarmTrip routeLanding;
+    private long routeLandingSince = Long.MIN_VALUE;
+    private boolean routeShown;
 
     /**
      * @param sightDelay how many ticks old another player's place is when it shows up on this client
@@ -192,6 +261,7 @@ public final class SwarmBot {
     public void connected() {
         this.newest = 0;
         this.out.clear();
+        this.placeSaid = false;
         final JsonObject hello = this.line("hello");
         hello.addProperty("v", VERSION);
         hello.addProperty("name", this.name);
@@ -200,6 +270,7 @@ public final class SwarmBot {
         can.add("meet");
         can.add("glide");
         can.add("land");
+        can.add("travel");
         hello.add("can", can);
         this.out.add(hello.toString());
     }
@@ -225,6 +296,8 @@ public final class SwarmBot {
                 return "going for " + this.order.other;
             case GLIDE:
                 return "gliding";
+            case TRAVEL:
+                return "travelling";
             default:
                 return "landing";
         }
@@ -276,6 +349,7 @@ public final class SwarmBot {
      */
     public void stop(final String why, final long now) {
         this.order = null;
+        this.trip = null;
         this.landingHeading = null;
         final JsonObject bye = this.line("bye");
         bye.addProperty("t", now);
@@ -292,11 +366,15 @@ public final class SwarmBot {
             this.nextFirework = Long.MIN_VALUE;
             this.nextHit = Long.MIN_VALUE;
             this.sights.clear();
+            this.trip = null;
+            this.tripFailed = Long.MIN_VALUE;
+            this.routeLandingSince = Long.MIN_VALUE;
             if (this.order != null) {
                 this.order = SwarmOrder.land(this.order.n); // until the planner has a new one
             }
         }
         this.clock = now;
+        this.where(body, now);
         this.look(body, now);
         this.fall(body);
         if (Math.floorMod(now, REPORT_TICKS) == 0) {
@@ -312,14 +390,141 @@ public final class SwarmBot {
             // the planner is gone. nobody keeps flying because of that
             this.order = SwarmOrder.land(this.order.n);
         }
-        if (this.order.kind == SwarmOrder.Kind.LAND) {
-            this.land(body, now, move);
+        if (this.order.kind == SwarmOrder.Kind.TRAVEL) {
+            this.travel(body, now, move);
+        } else if (this.tripFailed == Long.MIN_VALUE || now - this.tripFailed >= FAILED_TICKS) {
+            this.trip = null;
+            this.tripFailed = Long.MIN_VALUE;
+        }
+        if (this.order == null || this.order.kind == SwarmOrder.Kind.TRAVEL) {
+            this.landingHeading = null; // travel has said what to do
+        } else if (this.order.kind == SwarmOrder.Kind.LAND) {
+            if (!this.landUnderRoof(body, now, move)) {
+                this.land(body, now, move);
+            }
         } else {
             this.landingHeading = null;
-            this.fly(body, now, move);
+            this.fly(body, now, move, this.order);
+        }
+        if (this.order == null || this.order.kind != SwarmOrder.Kind.LAND) {
+            this.routeLandingSince = Long.MIN_VALUE;
         }
         this.jumped = move.jump;
+        if (move.hands == Hands.ROUTE ? Math.floorMod(now, ROUTE_REPORT_TICKS) == 0 : this.routeShown) {
+            this.showRoute(body, now, move.hands == Hands.ROUTE);
+        }
         return move;
+    }
+
+    /**
+     * Another server or dimension. The numbers in the order mean another place there, and nobody seen before is around
+     */
+    private void where(final Body body, final long now) {
+        final SwarmPlace place = body.place();
+        if (!place.isSame(this.place)) {
+            if (this.place != null) {
+                this.sights.clear();
+                this.trip = null;
+                this.placeSaid = false;
+                if (this.order != null) {
+                    this.order = SwarmOrder.land(this.order.n);
+                }
+            }
+            this.place = place;
+        }
+        if (!this.placeSaid) {
+            this.placeSaid = true;
+            final JsonObject where = this.line("where");
+            where.addProperty("t", now);
+            where.addProperty("server", place.server);
+            where.addProperty("dim", place.dimension);
+            where.addProperty("roof", place.roof);
+            this.out.add(where.toString());
+        }
+    }
+
+    /**
+     * One tick of a journey. Afterwards there is no order when it's over, and one to land when it can't go on
+     */
+    private void travel(final Body body, final long now, final Move move) {
+        final SwarmOrder order = this.order;
+        final boolean land = order.land || body.place().roof; // there is no circling in a cave
+        final boolean same = this.trip != null && this.trip.goesTo(order.told.at, land);
+        if (same && this.tripFailed != Long.MIN_VALUE && now - this.tripFailed < FAILED_TICKS) {
+            this.giveUp(body, move);
+            return;
+        }
+        if (!same || this.tripFailed != Long.MIN_VALUE) {
+            this.trip = new SwarmTrip(order.told.at, land);
+            this.tripFailed = Long.MIN_VALUE;
+        }
+        if (order.dimension != null && !order.dimension.equals(body.place().dimension)) {
+            this.trip.problem = "is in another dimension";
+        }
+        final SwarmTrip.Do what = this.trip.problem != null ? SwarmTrip.Do.FAILED : this.trip.tick(body, now);
+        switch (what) {
+            case ARRIVED:
+                this.order = null;
+                move.done = true;
+                return;
+            case FAILED:
+                this.tripFailed = now;
+                this.trip.stage = "failed";
+                this.cannot(order.n, this.trip.problem, now);
+                this.giveUp(body, move);
+                return;
+            case ROUTE:
+                move.hands = Hands.ROUTE;
+                return;
+            default:
+                this.fly(body, now, move, order.waitingAt(this.trip.at, now));
+                move.hands = what == SwarmTrip.Do.FLY_MEANWHILE ? Hands.MEANWHILE : Hands.OWN;
+        }
+    }
+
+    private void giveUp(final Body body, final Move move) {
+        this.order = body.gliding() ? SwarmOrder.land(this.order.n) : null;
+        move.done = this.order == null;
+    }
+
+    /**
+     * In a cave a dry spot is not enough, there has to be a way down to it. Baritone's own flights find both, so they land
+     * there.
+     *
+     * @return false when this bot has to do it by itself
+     */
+    private boolean landUnderRoof(final Body body, final long now, final Move move) {
+        if (!body.place().roof || now - ROUTE_LANDING_TICKS > this.routeLandingSince && this.routeLandingSince != Long.MIN_VALUE) {
+            return false;
+        }
+        if (!body.gliding()) {
+            if (body.route() == Route.LANDING) {
+                move.hands = Hands.ROUTE; // sitting down
+                return true;
+            }
+            return false;
+        }
+        if (this.routeLandingSince == Long.MIN_VALUE) {
+            this.routeLandingSince = now;
+            final Vec3 ahead = SwarmPilot.unit(new Vec3(body.motion().x, 0, body.motion().z)).scale(ROUTE_LANDING_AHEAD);
+            this.routeLanding = new SwarmTrip(body.position().add(ahead), true, true);
+        }
+        switch (this.routeLanding.tick(body, now)) {
+            case ROUTE:
+                body.landByRoute();
+                move.hands = Hands.ROUTE;
+                return true;
+            case FLY:
+                this.fly(body, now, move, this.order.waitingAt(this.routeLanding.at, now));
+                return true;
+            case FLY_MEANWHILE:
+                this.fly(body, now, move, this.order.waitingAt(this.routeLanding.at, now));
+                move.hands = Hands.MEANWHILE;
+                return true;
+            default:
+                this.routeLandingSince = now - ROUTE_LANDING_TICKS - 1; // not again
+                return false;
+        }
     }
 
     /**
@@ -331,11 +536,11 @@ public final class SwarmBot {
         return lines;
     }
 
-    private void fly(final Body body, final long now, final Move move) {
+    private void fly(final Body body, final long now, final Move move, final SwarmOrder order) {
         if (!body.gliding()) {
             // one that is worn out keeps its last point of durability, and doesn't glide
             if (body.elytra() <= 1 || body.fireworks() == 0) {
-                this.cannot(this.order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", now);
+                this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", now);
                 this.order = null;
                 move.done = true;
                 return;
@@ -345,15 +550,15 @@ public final class SwarmBot {
             move.jump = !this.jumped && (body.onGround() || body.motion().y < 0);
             return;
         }
-        final SwarmSight sight = this.order.kind == SwarmOrder.Kind.MEET ? this.sights.get(this.order.other) : null;
-        final Vec3 steered = SwarmPilot.steer(body.position(), this.order, sight == null ? null : sight.fix(), now);
-        final boolean waiting = this.order.kind == SwarmOrder.Kind.FLY && this.order.told.vel.length() < 0.3;
+        final SwarmSight sight = order.kind == SwarmOrder.Kind.MEET ? this.sights.get(order.other) : null;
+        final Vec3 steered = SwarmPilot.steer(body.position(), order, sight == null ? null : sight.fix(), now);
+        final boolean waiting = order.kind == SwarmOrder.Kind.FLY && order.told.vel.length() < 0.3;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        move.firework = canFire && this.order.kind != SwarmOrder.Kind.GLIDE && (!waiting
+        move.firework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
-                || this.order.told.at.y > pos.y + CLIMB_BLOCKS);
+                || order.told.at.y > pos.y + CLIMB_BLOCKS);
         final Vec3 wanted = this.fallen > FALL_BLOCKS && this.nearGround(body) ? SwarmAir.level(motion, steered, body.boosted() || move.firework, SINK) : steered;
         move.look = SwarmAir.avoid(pos, motion, wanted, body.boosted() || move.firework, body);
         if (canFire && !move.firework) {
@@ -371,9 +576,9 @@ public final class SwarmBot {
             this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
         }
 
-        if (this.order.kind == SwarmOrder.Kind.MEET && now >= this.nextHit) {
+        if (order.kind == SwarmOrder.Kind.MEET && now >= this.nextHit) {
             for (final Other other : body.others()) {
-                if (other.inReach && other.name.equals(this.order.other)) {
+                if (other.inReach && other.name.equals(order.other)) {
                     move.hit = other.name;
                     this.nextHit = now + MISS_COOLDOWN_TICKS;
                 }
@@ -522,7 +727,27 @@ public final class SwarmBot {
         state.addProperty("rockets", body.fireworks());
         state.addProperty("wing", body.elytra());
         state.addProperty("order", this.newest);
+        if (this.trip != null) {
+            state.addProperty("trip", this.trip.stage);
+        }
         this.out.add(state.toString());
+    }
+
+    /**
+     * For whoever watches the planner. Nobody steers by it
+     */
+    private void showRoute(final Body body, final long now, final boolean there) {
+        this.routeShown = there;
+        final JsonObject route = this.line("route");
+        route.addProperty("t", now);
+        final JsonArray at = new JsonArray();
+        final List<Vec3> ahead = there ? body.routeAhead() : new ArrayList<>();
+        final int points = Math.min(ahead.size(), ROUTE_POINTS);
+        for (int i = 0; i < points; i++) {
+            at.add(vec(ahead.get(points == 1 ? 0 : i * (ahead.size() - 1) / (points - 1))));
+        }
+        route.add("at", at);
+        this.out.add(route.toString());
     }
 
     private void cannot(final long n, final String why, final long now) {

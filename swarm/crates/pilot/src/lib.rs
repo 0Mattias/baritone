@@ -44,7 +44,7 @@ pub fn steer(me: Vec3, act: &Act, eye: Option<Fix>, now: i64) -> Option<Vec3> {
             Some(cut_off(me, eye.filter(|e| e.t >= told.t || now - e.t <= 10).unwrap_or(told), now, if *alone { f64::INFINITY } else { TURN_IN }))
         }
         Act::Glide { way } => Some(unit(*way)),
-        Act::Land | Act::Unknown => None,
+        Act::Travel { .. } | Act::Land | Act::Unknown => None,
     }
 }
 
