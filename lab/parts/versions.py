@@ -292,9 +292,14 @@ def spear(b):
 
 def note(b):
     "A note block on copper from 1.21.4"
-    plan(b, "note.schem", (1, 2, 1), ["minecraft:copper_block", "minecraft:note_block[instrument=harp,note=0,powered=false]"], [0, 1]); b.clean(); b.c("scoreboard objectives add unote minecraft.used:minecraft.note_block", "scoreboard objectives add mnote minecraft.mined:minecraft.note_block", "scoreboard players set @p unote 0", "scoreboard players set @p mnote 0", "forceload add 0 31000 31 31031", "(3 s)",
-        "item replace entity @p hotbar.0 with copper_block 64", "item replace entity @p hotbar.1 with note_block 64", "item replace entity @p hotbar.8 with diamond_axe", "tp @p 24.5 -60 31005.5", "(3 s)"); b.t("#build note.schem 24 -60 31002"); d = b.wait("Done building", 60); time.sleep(5); b.t("#stop"); u, m, up = b.score("unote"), b.score("mnote"), b.passed("block 24 -59 31002 note_block")
-    b.check("12 note block", note.__doc__, bool(d) and u == 1 and m == 0 and up, f"done {bool(d)}, placed {u} times, broken {m} times, stands {up}, it is {'copper below' if b.passed('block 24 -60 31002 copper_block') else 'no copper below'}", "placed once and not broken again")
+    plan(b, "note.schem", (1, 2, 1), ["minecraft:copper_block", "minecraft:note_block[instrument=harp,note=0,powered=false]"], [0, 1]); b.c("scoreboard objectives add unote minecraft.used:minecraft.note_block", "scoreboard objectives add mnote minecraft.mined:minecraft.note_block", "forceload add 0 31000 31 31031", "(3 s)")
+    # he stands on the copper that he has just placed, and has to go up on the note block. With nothing else to build with that doesn't work, because the one in his hand would sound of copper
+    # and isn't exactly the one in the plan (BuilderProcess.costOfPlacingAt, placeable.contains). With cobblestone he finds the way, and then it shows what TESTS.md asks for
+    for number, more in (("12 note block", ()), ("12 note block and cobblestone", ("item replace entity @p hotbar.2 with cobblestone 64",))):
+        b.clean(); b.c("fill 23 -60 31001 25 -57 31003 air", "scoreboard players set @p unote 0", "scoreboard players set @p mnote 0", "item replace entity @p hotbar.0 with copper_block 64", "item replace entity @p hotbar.1 with note_block 64", "item replace entity @p hotbar.8 with diamond_axe", *more, "tp @p 24.5 -60 31005.5", "(3 s)")
+        ready = b.sees((24, -60, 31002, 24, -59, 31002), "air", 2); b.t("#build note.schem 24 -60 31002"); d = b.wait("Done building", 60); time.sleep(5); b.t("#stop"); u, m, up = b.score("unote"), b.score("mnote"), b.passed("block 24 -59 31002 note_block"); s = b.g.state()["pos"]
+        b.check(number, note.__doc__ + (", with cobblestone in the hotbar" if more else ""), bool(d) and u == 1 and m == 0 and up if ready else None, f"done {bool(d)}, placed {u} times, broken {m} times, stands {up}, it is {'copper below' if b.passed('block 24 -60 31002 copper_block') else 'no copper below'}, {len(b.said('No path found'))} times 'No path found'", "placed once and not broken again",
+            [f"he is at {tuple(round(v, 1) for v in s)}, there is: {b.differ((23, -60, 31001, 25, -57, 31003), 'air')}"])
 
 
 def beam(b):

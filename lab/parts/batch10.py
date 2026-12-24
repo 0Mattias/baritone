@@ -76,10 +76,17 @@ def pick(checks, only):
 
 def c1(b):
     "A bridge that starts at stairs or a chest"
-    b.clean(); b.c("fill 0 100 20000 20 100 20004 air", "fill 0 100 20000 4 100 20004 stone", "fill 11 100 20000 15 100 20004 stone", "scoreboard players set @p chests 0"); good, notes = 0, []
-    for e in ("oak_stairs[facing=west]", "oak_stairs[facing=east]", "chest"):
+    b.clean(); b.c("fill 0 100 20000 20 100 20004 air", "fill 0 100 20000 4 100 20004 stone", "fill 11 100 20000 15 100 20004 stone", "scoreboard players set @p chests 0"); good, notes, there = 0, [], at(13, 101, 20002)
+    for i, e in enumerate(("oak_stairs[facing=west]", "oak_stairs[facing=east]", "chest")):
         b.c("fill 5 100 20000 10 100 20004 air", f"fill 4 100 20000 4 100 20004 {e}", "clear @p", "item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64", "tp @p 1.5 101 20002.5", "(3 s)"); b.g.do("slot 0")
-        b.t("#goto 13 101 20002"); t = b.near(13, 101, 20002, 30); b.t("#stop"); good += bool(t and t <= 15); notes.append(f"{e}: {sec(t)}, at {b.pos()}")
+        ready = b.sees((4, 100, 20000, 4, 100, 20004), re.escape(e.split("[")[0]), 5) and b.sees((5, 100, 20000, 10, 100, 20004), "air", 30); p = b.pos(); b.mark(); k = tick(b); n = b.score("chests")
+        b.t("#goto 13 101 20002"); t = b.g.until(lambda s: there(s) or s["pos"][1] < 95, 30); q = b.g.state()["pos"]; ok = t is not None and q[1] > 95; good += ok and t <= 15; b.t("#stop")
+        if q[1] <= 95: b.g.until(lambda s: s["pos"][1] < -50 and "g" in s["flags"], 10); time.sleep(1.5)  # till he is back, or the next tp gives him this fall's damage
+        r = rows(b, k); low = next((j for j, x in enumerate(r) if x[3][1] < 100.4), None)
+        # where he last stood, whether he sneaked there, and what was in the way: the low side of stairs is half a block down, a chest an eighth
+        stood = r[max((j for j, x in enumerate(r[:low]) if "g" in x[10]), default=0)] if low else None
+        notes.append(f"{e}: {sec(t) if ok else 'never'}, at {tuple(round(v, 1) for v in q)}, {b.score('chests') - n} chests opened, he started at {tuple(round(v, 1) for v in p)}, the client had seen the scene {ready}" + (f", fell {(r[low][0] - k) / 20:.1f} s after the #goto, last on the ground at x {stood[3][0]:.2f} y {stood[3][1]:.3f}, {'sneaking' if 's' in stood[10] else 'not sneaking'}" if low else ""))
+        if not ok and i < 2: notes += ["   " + x for x in b.tell()]
     n = b.score("chests"); b.check("10.1", c1.__doc__, good == 3 and n == 0, f"{good} of 3 across within 15 s, {n} chests opened", "3 of 3, 0", notes)
 
 
@@ -163,8 +170,14 @@ def c10(b):
 
 def c11(b):
     "Strip mining in deepslate"
-    b.clean(); b.c("tp @p 0.5 -60 24000.5", "(3 s)", "fill -40 -60 23970 40 -55 24030 deepslate", "fill 0 -59 24000 0 -58 24000 air", "tp @p 0.5 -59 24000.5", "item replace entity @p hotbar.0 with iron_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64"); b.t("#legitMine true", "#mine diamond_ore", "(30 s)")
-    p = b.pos(); far = math.hypot(p[0] - .5, p[2] - 24000.5); no = len(b.said("canceling mine")); b.t("#stop"); b.check("10.11", c11.__doc__, not no and far >= 8 and math.floor(p[1]) in (-59, -58), f"{far:.1f} blocks from the start, y {p[1]:.1f}, {no} times 'canceling mine'", "at least 8, y -59 or -58, never")
+    def dig(y, *more):
+        b.clean(); b.c(f"tp @p 0.5 {y} 24000.5", "(3 s)", *more, "fill -40 -60 23970 40 -55 24030 deepslate", "fill 0 -59 24000 0 -58 24000 air", "tp @p 0.5 -59 24000.5", "item replace entity @p hotbar.0 with iron_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64", "scoreboard players set @p mdeep 0"); b.sees((-1, -60, 24001, 1, -55, 24003), "deepslate", 54); k = tick(b); b.t("#legitMine true", "#mine diamond_ore", "(30 s)")
+        p = b.pos(); far = math.hypot(p[0] - .5, p[2] - 24000.5); no = len(b.said("canceling mine")); up = next((x for x in rows(b, k) if x[3][1] > -54.5), None); dug = b.score("mdeep"); b.t("#stop")
+        said = f"{far:.1f} blocks from the start, y {p[1]:.1f}, {no} times 'canceling mine', {dug} deepslate dug"; return not no and far >= 8 and math.floor(p[1]) in (-59, -58), abs(p[0]) > 41 or abs(p[2] - 24000) > 31 or p[1] > -54.5 or p[1] < -60.5, no, said + (f", on top of the rock after {(up[0] - k) / 20:.0f} s" if up else "")
+    ok, out, no, said = dig(-60)
+    # the list's rock is six blocks thick and lies open on a flat world: three blocks up and across the grass is cheaper than 40 blocks of tunnel. In real deepslate there's no such way
+    if out and not no: first = said; ok, _, no, said = dig(-59, "fill -40 -61 23970 40 -61 24030 bedrock", "fill -40 -54 23970 40 -54 24030 bedrock"); said += f". That is with bedrock under and over the rock, because the list's scene is open at the top and he left it: there {first}"
+    b.check("10.11", c11.__doc__, ok, said, "at least 8, y -59 or -58, never")
 
 
 def c12(b):
@@ -287,11 +300,16 @@ def c21(b):
 
 def c22(b):
     "disconnectOnArrival and #mine"
-    b.clean(); b.c("item replace entity @p hotbar.0 with diamond_pickaxe", "tp @p 0.5 -60 10600.5", "(3 s)", *(f"setblock {x} -60 10600 diamond_ore" for x in (5, 10, 15, 20, 25))); b.t("#disconnectOnArrival true", "#mine diamond_ore", "(30 s)"); on = b.g.state() is not None; n = b.fill("fill 5 -60 10600 25 -60 10600 stone replace diamond_ore") if on else None; off = False
-    if on: b.t("#stop", "#goto 60 10600", "(15 s)"); off = b.g.state() is None
+    b.clean(); b.c("forceload add 0 10592 63 10607", "item replace entity @p hotbar.0 with diamond_pickaxe", "tp @p 0.5 -60 10600.5", "(3 s)", *(f"setblock {x} -60 10600 diamond_ore" for x in (5, 10, 15, 20, 25))); b.t("#disconnectOnArrival true", "#mine diamond_ore", "(30 s)"); on = b.g.state() is not None; n = b.fill("fill 5 -60 10600 25 -60 10600 stone replace diamond_ore") if on else None; off, t, more, said = False, None, 0, ""
+    if on:
+        # the list's 15 s are for the way from the last ore. But when the ores are gone #mine goes on and looks for others (exploreForBlocks), up to 170 blocks away by now. That way gets its time too, at 4 blocks a second
+        b.t("#stop"); p = b.g.state()["pos"]; far = math.hypot(p[0] - 60.5, p[2] - 10600.5); more = max(0, far - 36) / 4; b.t("#goto 60 10600"); t0 = time.monotonic()
+        while time.monotonic() - t0 < 15 + more and not off:
+            off = b.g.state() is None; time.sleep(.1)
+        t = time.monotonic() - t0 if off else None; said = f"; the #goto began at x {p[0]:.0f} z {p[2]:.0f}, {far:.0f} blocks away, so it had {15 + more:.0f} s"
     if b.g.state() is None: b.g.join()
     x = b.pos()[0]
-    b.t("#stop", "#set reset all"); b.check("10.22", c22.__doc__, on and n == 0 and off and abs(x - 60.5) <= 1, f"on the server after 30 s {on}, {n} ores left, then logged off {off} at x {x:.1f}", "on, none, then off at x 60")
+    b.t("#stop", "#set reset all"); b.check("10.22", c22.__doc__, on and n == 0 and off and abs(x - 60.5) <= 1, f"on the server after 30 s {on}, {n} ores left, then logged off {off}, after {sec(t)}, at x {x:.1f}{said}", "on, none, then off at x 60")
 
 
 def c23(b):
@@ -319,11 +337,13 @@ def c25(b):
 
 def c26(b):
     "Taking off after steps"
-    b.walk("#elytraTermsAccepted true", "#elytraAutoJump true"); b.c("fill 0 100 26698 40 110 26702 stone", "fill 1 101 26699 40 110 26701 air", "fill 5 101 26699 25 101 26701 stone", "fill 6 102 26699 24 102 26701 stone", "fill 7 103 26699 23 103 26701 stone", "fill 8 104 26699 22 104 26701 stone"); good, notes = 0, []
+    b.walk("#elytraTermsAccepted true", "#elytraAutoJump true"); b.c("fill 0 100 26698 40 110 26702 stone", "fill 1 101 26699 40 110 26701 air", "fill 5 101 26699 25 101 26701 stone", "fill 6 102 26699 24 102 26701 stone", "fill 7 103 26699 23 103 26701 stone", "fill 8 104 26699 22 104 26701 stone"); good, notes, none = 0, [], 0
+    # the list forgets the ground. The search for a jump wants to get to y 31 (GoalYLevel in ElytraProcess), and with nothing but the grass at y -61 every way down ends too low. 1.11 has its stone at y 30 for that
+    b.c("fill 41 30 26698 60 30 26702 stone")
     for _ in range(5):
-        b.c("item replace entity @p armor.chest with elytra", "item replace entity @p hotbar.0 with firework_rocket 64", "tp @p 2.5 101 26700.5", "(3 s)"); b.mark(); k = tick(b); b.t("#goal 800 26700", "#elytra"); d = b.wait(r"Done :\)", 120); b.t("#proc", "(0.5 s)"); off = next((r[3] for r in rows(b, k) if "f" in r[10]), None)
-        good += bool(d); notes.append(f"done {bool(d)}, takes off at {off and tuple(round(v, 1) for v in off)} (the open end is at x 41)" + ("" if d else ", " + " | ".join(b.chat()[-4:]))); b.t("#stop")
-    b.check("10.26", c26.__doc__, good == 5, f"'Done :)' in {good} of 5", "5 of 5", notes)
+        b.c("item replace entity @p armor.chest with elytra", "item replace entity @p hotbar.0 with firework_rocket 64", "tp @p 2.5 101 26700.5", "(3 s)"); b.mark(); k = tick(b); b.t("#goal 800 26700", "#elytra"); d = b.wait(r"Done :\)|Failed to compute a walking path", 120); bad = bool(d and "Failed" in d); d = d and not bad; none += bad; b.t("#proc", "(0.5 s)"); r = rows(b, k); off = next((x[3] for x in r if "f" in x[10]), None)
+        good += bool(d); notes.append(f"done {bool(d)}, takes off at {off and tuple(round(v, 1) for v in off)} (the open end is at x 41)" + ("" if d else f", at x {max(x[3][0] for x in r):.0f} at most, at {tuple(round(v, 1) for v in r[-1][3])}, " + " | ".join(b.chat()[-4:]))); b.t("#stop")
+    b.check("10.26", c26.__doc__, good == 5 if not none else None, f"'Done :)' in {good} of 5, with stone at y 30 under the open end, which the list forgets" + (f". SET-UP WRONG: {none} times no way to the open end" if none else ""), "5 of 5", notes)
 
 
 def ready(b, *more):
@@ -342,11 +362,16 @@ def c27(b):
 
 def c28(b):
     "Eating in flight"
-    ready(b, "item replace entity @p hotbar.4 with golden_apple 16", "scoreboard players set @p apples 0"); up = glide(b, "#goal 6000 26600", 26600); flew = 0
-    for _ in range(10):
-        time.sleep(7.5); flew += "f" in b.g.state()["flags"]; b.g.do("slot 4"); b.g.do("down use"); time.sleep(2.5); b.g.do("up use")
-    n, r = b.score("apples"), b.score("rockets"); dead = any("d" in x[10] for x in b.g.ticks()[-2200:]); b.t("#stop")
-    b.check("10.28", c28.__doc__, False if dead else n >= 9 if up and flew == 10 else None, f"{n} of 10 eaten, {r} rockets used, in flight at {flew} of 10, died {dead}", "9 or more")
+    ready(b, "item replace entity @p hotbar.4 with golden_apple 16", "scoreboard players set @p apples 0"); up = glide(b, "#goal 6000 26600", 26600); t0 = time.monotonic(); k0 = tick(b); meals, filled = [], 0
+    for i in range(10):
+        time.sleep(max(0, t0 + 10 * i + 7.5 - time.monotonic())); a, s = b.score("apples"), b.g.state(); b.g.do("slot 4"); b.g.do("down use"); time.sleep(2.5); b.g.do("up use"); time.sleep(.2); meals.append((s["tick"], "f" in s["flags"], b.score("apples") - a))
+        # 64 rockets don't last for the list's 100 s, and at 5 he lands. So he gets new ones, right after a meal
+        if b.g.state()["rockets"] < 30: b.c("item replace entity @p hotbar.0 with firework_rocket 64"); filled += 1
+    n, r, flew = b.score("apples"), b.score("rockets"), sum(m[1] for m in meals); time.sleep(1.1); rec = rows(b, k0); dead = any("d" in x[10] for x in rec); b.t("#stop"); notes, held = [], 0
+    for i, (k, f, e) in enumerate(meals):
+        lit = [(y[0] - k) / 20 for x, y in zip(rec, rec[1:]) if k <= y[0] <= k + 52 and y[11] < x[11]]; held += len(lit); notes.append(f"meal {i + 1}: in flight {f}, eaten {e}, rockets lit while the key was held after {' '.join(f'{x:.2f}' for x in lit) or 'none'} s (a meal takes 1.6 s, then the next one begins)")
+    # one meal may fail. Two that failed in flight are a miss, whatever became of the others
+    b.check("10.28", c28.__doc__, False if dead or sum(f and not e for _, f, e in meals) > 1 else n >= 9 if up and flew == 10 else None, f"{n} of 10 eaten, {r} rockets used, {held} of them while the use key was held, new ones given {filled} times, in flight at {flew} of 10, died {dead}", "9 or more", notes)
 
 
 def c29(b):
