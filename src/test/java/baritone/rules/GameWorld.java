@@ -86,6 +86,8 @@ public final class GameWorld {
         init.setAccessible(true);
         System.out.println("SIGN init " + init.invoke(server));
         level = server.overworld();
+        System.out.println("SIGN pvp " + server.isPvpAllowed());
+        server.setPvpAllowed(true);
         for (int x = -6; x <= 40; x++) {
             for (int z = -3; z <= 3; z++) {
                 level.setChunkForced(x, z, true);
@@ -199,6 +201,7 @@ public final class GameWorld {
             this.vel = Vec3.ZERO;
             this.p.setDeltaMovement(Vec3.ZERO);
             this.p.resetFallDistance();
+            this.p.stopFallFlying();
         }
 
         void heal() {
