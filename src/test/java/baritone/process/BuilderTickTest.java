@@ -41,6 +41,8 @@ import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
 import baritone.utils.schematic.StaticSchematic;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -203,6 +205,14 @@ public class BuilderTickTest {
         Minecraft mc = Minecraft.getInstance();
         TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameThread", null));
+        // how far a rotation is off goes by how the mouse is set
+        OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class);
+        TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
+        Options options = TestBaritone.allocate(Options.class);
+        TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
+        Object optionsBefore = TestBaritone.get(Minecraft.class, mc, "options");
+        TestBaritone.set(Minecraft.class, mc, "options", options);
+        restore.add(() -> TestBaritone.set(Minecraft.class, mc, "options", optionsBefore));
 
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
@@ -275,6 +285,7 @@ public class BuilderTickTest {
         baritone = TestBaritone.with(ctx);
         TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
         TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", ctx);
+        TestBaritone.set(baritone.getLookBehavior().getAimProcessor().getClass().getSuperclass(), baritone.getLookBehavior().getAimProcessor(), "ctx", ctx);
         builder = new BuilderProcess(baritone);
         TestWorld.joinGame(player); // what can be reached is asked of the one in the game
         restore.add(TestWorld::leaveGame);
