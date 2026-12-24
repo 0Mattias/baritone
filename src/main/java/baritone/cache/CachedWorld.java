@@ -172,6 +172,14 @@ public final class CachedWorld implements ICachedWorld, Helper {
         }
     }
 
+    /**
+     * Whether one of {@link CachedChunk#BLOCKS_TO_KEEP_TRACK_OF} was at this position when its chunk was last packed
+     */
+    public final boolean remembers(BlockPos pos) {
+        CachedRegion region = getRegion(pos.getX() >> 9, pos.getZ() >> 9);
+        return region != null && region.remembers(pos);
+    }
+
     @Override
     public final boolean isCached(int blockX, int blockZ) {
         CachedRegion region = getRegion(blockX >> 9, blockZ >> 9);
