@@ -768,7 +768,8 @@ public interface MovementHelper extends ActionCosts, Helper {
      * @return Whether or not the block is a waterlogged block that is in the way
      */
     static boolean isWaterloggedObstacle(BlockState state) {
-        return !state.getFluidState().isEmpty() && !(state.getBlock() instanceof LiquidBlock) && !state.isPathfindable(PathComputationType.LAND);
+        return !state.getFluidState().isEmpty() && !(state.getBlock() instanceof LiquidBlock) && !state.isPathfindable(PathComputationType.LAND)
+                && state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).max(Direction.Axis.Y) > 0.6; // the step height
     }
 
     /**

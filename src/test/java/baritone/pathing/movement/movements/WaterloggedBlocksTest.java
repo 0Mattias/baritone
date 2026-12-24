@@ -26,6 +26,9 @@ import baritone.pathing.precompute.Ternary;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.pathing.BetterWorldBorder;
 import baritone.utils.pathing.MutableMoveResult;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -87,7 +90,8 @@ public class WaterloggedBlocksTest {
 
     private static BlockState[] notInTheWay() {
         return new BlockState[]{water, Blocks.KELP.defaultBlockState(), Blocks.SEAGRASS.defaultBlockState(),
-                waterlogged(Blocks.RAIL), waterlogged(Blocks.OAK_SIGN), waterlogged(Blocks.LADDER)};
+                waterlogged(Blocks.RAIL), waterlogged(Blocks.OAK_SIGN), waterlogged(Blocks.LADDER),
+                waterlogged(Blocks.SEA_PICKLE), waterlogged(Blocks.CAMPFIRE)};
     }
 
     /**
@@ -144,7 +148,10 @@ public class WaterloggedBlocksTest {
         for (BlockState state : Block.BLOCK_STATE_REGISTRY) {
             if (state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED)) {
                 boolean dry = MovementHelper.canWalkThroughBlockState(state.setValue(BlockStateProperties.WATERLOGGED, false)) == Ternary.NO;
-                assertEquals(state.toString(), dry, MovementHelper.canWalkThroughBlockState(state) == Ternary.NO);
+                boolean wet = MovementHelper.canWalkThroughBlockState(state) == Ternary.NO;
+                // dry ones we could step over get mined, which doesn't work under water. there we do step over them
+                boolean low = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).max(Direction.Axis.Y) <= 0.6;
+                assertTrue(state.toString(), wet == dry || low && !wet);
                 count++;
             }
         }
