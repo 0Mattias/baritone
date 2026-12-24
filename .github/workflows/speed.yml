@@ -2,7 +2,7 @@ name: Speed
 
 on:
   push:
-    branches: [claude/speed-bench]
+    branches: [claude/joined-2-bench]
 
 jobs:
   plan:
