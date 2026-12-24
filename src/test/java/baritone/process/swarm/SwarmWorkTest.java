@@ -764,4 +764,35 @@ public class SwarmWorkTest {
         this.tick(1);
         assertEquals(List.of("begin w1"), this.game.log);
     }
+
+    /**
+     * There it keeps its last order, to stay afloat or to sneak, and that mustn't keep it from anything
+     */
+    @Test
+    public void worksOnFootFromTheSeaAndFromMagma() {
+        for (final boolean sea : new boolean[]{true, false}) {
+            for (final String before : new String[]{"{\"do\":\"land\"}", "{\"do\":\"fly\",\"at\":[0,90,0],\"vel\":[0,0,0],\"from\":0}"}) {
+                final Game game = new Game();
+                final SwarmBot other = new SwarmBot("a", 1, false, game);
+                final SwarmSky where = new SwarmSky(32, 320, new Vec3(0, 90, 0));
+                where.sea = sea ? 62.9 : where.sea;
+                where.hot = (x, z) -> true;
+                where.fireworks = 0;
+                where.gliding = true;
+                other.cutOff();
+                long t = 0;
+                for (; t < 4000; t++) {
+                    where.move(other.tick(where, t));
+                }
+                assertTrue(other.busy());
+                where.fireworks = 64;
+                assertTrue(other.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":1,\"t\":" + t + ",\"until\":" + (t + 5) + ",\"job\":\"x\",\"act\":" + before + "}", t));
+                assertTrue(other.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":2,\"t\":" + t + ",\"until\":" + (t + 900) + ",\"job\":\"y\",\"act\":" + build("") + "}", t));
+                for (final long until = t + 200; t < until && !other.working(); t++) {
+                    where.move(other.tick(where, t));
+                }
+                assertTrue("from the sea: " + sea + " after " + before, other.working());
+            }
+        }
+    }
 }

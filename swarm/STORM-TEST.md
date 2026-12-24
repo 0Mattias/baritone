@@ -1,11 +1,11 @@
 # The storm test: what broke in the stress test
 
 On December 24 the real bots, `swarm-run` and the controller flew 2,400 made-up cases of five minutes through lag, stalls, crashes, restarts,
-cliffs, lava and worn gear. This tests what was fixed after that in the real game, in about 50 minutes. **The marks were set before anybody
+cliffs, lava and worn gear. This tests what was fixed after that in the real game, in about 75 minutes. **The marks were set before anybody
 flew it.** The chase is the same to the last digit, so the 60 mountain flights of [SECOND-TEST.md](SECOND-TEST.md) go on counting.
 
 It needs a build with this file in it, all four games on it, and `swarm-run` from the same build. Parts 2 to 6 also need the controller of
-`baritone-control`, branch `claude/swarm-storm-fixes`. `CONTROL` is
+`baritone-control`, branch `claude/swarm-storm-fixes`, or version 4.2 with the joined build. `CONTROL` is
 `./target/release/baritone-control run --listen 4747` there. "Before" means `5bca6cde`, and `fix-silence` for the controller. The set-up, `G` (the height
 to stand at on the flat world) and "refill" are those of [THIRD-TEST.md](THIRD-TEST.md). [SLOW-TEST.md](SLOW-TEST.md) comes first.
 
@@ -17,8 +17,10 @@ to stand at on the flat world) and "refill" are those of [THIRD-TEST.md](THIRD-T
 | 4 | An elytra that is nearly worn out, 180 blocks up | 2 rounds, 8 bots | 8 of 8 land alive, with 1 point or more left on the elytra |
 | 5 | Joining again after a server was slow for minutes | 1 before, 3 after | After: the controller never says "Is it on another server?", and the bot takes an order within 10 seconds, 3 of 3 |
 | 6 | Four bots that hold side by side | 2 | Each two are 10 blocks apart in height or 24 to the side |
+| 7 | Landing at sea with no fireworks | 2 rounds, 8 landings | 8 of 8 are at the surface two minutes later, alive, having lost no health to drowning. With new fireworks 8 of 8 are in the air within 60 seconds |
+| 8 | The server and the planner go down together | 3 rounds with `swarm-run`, 12 bots | 12 of 12 stand on dry ground within 90 seconds of joining, alive, with `swarm-run` still off |
 
-Stop at the first death after the fix, and keep the recording and the game's log. If time is short, 1, 2 and 3 matter most.
+Stop at the first death after the fix, and keep the recording and the game's log. If time is short, 1, 2, 3 and 8 matter most.
 
 **2.** Put the folder `storm-pack` into the test world's `datapacks`, then in the server's console, with all players within 100 blocks of the middle:
 `reload`, and `execute positioned 0 G 0 run function storm:pillars`. The pillars are up to 59 blocks high.
@@ -42,6 +44,13 @@ and nothing else. The controller sends each of them down by itself. `data get en
 Its log has to say "Can't keep up!" at least 6 times, or it doesn't count. Then `/kick Bot1`, which joins again at once. Wait 30 seconds, then `goto Bot1 200 0`.
 
 **6.** Everybody on the ground, side by side. `goto all 0 0`, and right after the last one has taken off `hold all`. Ten seconds later `who` says where they are.
+
+**7.** In a normal world, over the middle of a big deep ocean (`/locate biome minecraft:deep_ocean`). Players start from a raft of 9 by 9 blocks there.
+`goto all X Z Y+60` with the controller, a place 300 blocks further out over water, and once they are there
+`/clear @a firework_rocket`, then `stop`. Two minutes later `/give` 64 fireworks to each, and `hold all`.
+
+**8.** On the flat world with the pillars gone. Start `swarm-run` as in part 3, and 20 seconds after "go" stop the server and then `swarm-run`. Start only the server
+again, and let all four games join. Nobody may touch their keys.
 
 **Not tested here,** because it can't be brought about at will: a bot that hopped on the spot for ever after being put on the ground while it fell. A
 test of the bot covers that. A landing that slides off a ledge has a fix and a test of its own.

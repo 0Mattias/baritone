@@ -47,6 +47,14 @@ class SwarmSky implements SwarmBot.Body {
      */
     IntBinaryOperator lava = (x, z) -> Integer.MIN_VALUE;
     /**
+     * How high the water stands, everywhere that the ground is lower
+     */
+    double sea = Double.NEGATIVE_INFINITY;
+    /**
+     * Ticks with the eyes under water
+     */
+    int held;
+    /**
      * Where the ground hurts
      */
     BiPredicate<Integer, Integer> hot = (x, z) -> false;
@@ -137,6 +145,11 @@ class SwarmSky implements SwarmBot.Body {
         if (move.hands == SwarmBot.Hands.OWN) {
             this.route = null;
         }
+        if (this.inWater()) {
+            this.swim(move);
+            return;
+        }
+        this.held = 0;
         final boolean jump = move.jump && !this.jumpHeld;
         final boolean low = !Double.isNaN(this.ceiling);
         if (low && this.refused) {
@@ -245,6 +258,18 @@ class SwarmSky implements SwarmBot.Body {
         }
         this.pos = to;
         this.burnt |= to.y < this.lava.applyAsInt((int) Math.floor(to.x), (int) Math.floor(to.z));
+    }
+
+    private void swim(final SwarmBot.Move move) {
+        this.held = this.pos.y + (this.gliding ? 0.4 : 1.62) < this.sea ? this.held + 1 : 0;
+        this.jumpHeld = move.jump;
+        final Vec3 way = this.motion.add(0, move.jump ? 0.04 : 0, 0);
+        final Vec3 to = this.slide(this.pos, way);
+        this.landed = to == null || to.y <= this.floor;
+        this.gliding &= !this.landed && !move.fold;
+        this.pos = this.landed ? new Vec3(this.pos.x, Math.max(this.pos.y, this.floor), this.pos.z) : to;
+        this.motion = this.landed ? Vec3.ZERO : way.scale(0.8).subtract(0, 0.005, 0);
+        this.fallen = 0;
     }
 
     private void follow() {
@@ -373,7 +398,7 @@ class SwarmSky implements SwarmBot.Body {
                 return true;
             }
         }
-        return feet.y < this.floor + 0.3 || feet.y + 0.9 > this.roof || feet.x + 0.6 > this.wall || this.inGround(feet, 0.3) || under(this.lava, feet, 0.3);
+        return feet.y < Math.max(this.floor, this.sea) + 0.3 || feet.y + 0.9 > this.roof || feet.x + 0.6 > this.wall || this.inGround(feet, 0.3) || under(this.lava, feet, 0.3);
     }
 
     @Override
@@ -404,6 +429,20 @@ class SwarmSky implements SwarmBot.Body {
     @Override
     public boolean onGround() {
         return this.landed || this.pos.y <= this.floor;
+    }
+
+    @Override
+    public boolean inDeepWater() {
+        return this.inWater() && this.sea - this.floor > 1.5;
+    }
+
+    private boolean inWater() {
+        return this.pos.y < this.sea;
+    }
+
+    @Override
+    public boolean onMagma() {
+        return this.onGround() && this.hurts(this.pos);
     }
 
     @Override
@@ -444,7 +483,7 @@ class SwarmSky implements SwarmBot.Body {
         if (from.x >= this.wall) {
             return Math.floor(from.y) + 1; // in the rock
         }
-        return this.lava.applyAsInt(x, z) > top ? Double.NaN : top;
+        return Math.max(this.sea, this.lava.applyAsInt(x, z)) > top ? Double.NaN : top;
     }
 
     @Override
