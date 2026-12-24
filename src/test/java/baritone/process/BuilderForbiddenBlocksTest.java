@@ -702,4 +702,33 @@ public class BuilderForbiddenBlocksTest {
         assertTrue(goal.isInGoal(3, 66, 0));
         assertFalse("we'd be swimming there", goal.isInGoal(3, 65, 0));
     }
+
+    /**
+     * At the edge of the area, where the water from outside is back as soon as it's dug out again
+     */
+    @Test
+    public void whatHoldsBackTheWaterIsLeftStanding() throws Exception {
+        Block[] row = row(Blocks.AIR);
+        World world = new World(row);
+        BuilderCalculationContext bcc = clear(world);
+        BetterBlockPos edge = new BetterBlockPos(2, 64, 0);
+        for (int round = 1; round <= 2; round++) {
+            row[2] = Blocks.WATER;
+            assertTrue(isLeft(bcc));
+            assertTrue("round " + round, toDo().contains(edge));
+            row[2] = Blocks.DIRT;
+            if (round == 1) {
+                assertTrue(isLeft(bcc));
+                assertTrue("filled in once, that can come out again", toDo().contains(edge));
+            } else {
+                assertFalse("still digs in it", isLeft(bcc) && toDo().contains(edge));
+            }
+        }
+        // with nobody near it either
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertFalse(isLeft(bcc));
+        row[2] = Blocks.WATER; // somebody else has dug it out
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertTrue(isLeft(bcc));
+    }
 }
