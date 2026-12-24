@@ -8,7 +8,7 @@ RULES = ("gamerule keepInventory true", "gamerule doImmediateRespawn true", "gam
 
 
 def flat(lab, view=20, **props):
-    s = lab.server("flat", props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "generate-structures": "false", "difficulty": "normal", "view-distance": view, "simulation-distance": 10, **props}, heap="3G").start()
+    s = lab.server("flat", props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "generate-structures": "false", "difficulty": "normal", "level-seed": 7770001, "view-distance": view, "simulation-distance": 10, **props}, heap="3G").start()
     s(*RULES, f"setworldspawn 0 {G} 0")
     return s
 

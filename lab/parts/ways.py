@@ -74,20 +74,22 @@ def burns(g, k):
 
 
 def nether(lab, a):
-    """A stone room with a roof in the Nether, and everybody in it"""
-    s, gs = world(lab, a); N = "execute in minecraft:the_nether run "
+    """Everybody on a floor of stone in an open cave of the Nether, where route H2 starts, with a roof of blocks over it"""
+    s, gs = world(lab, a); N = "execute in minecraft:the_nether run "; x, y, z = -470, 97, -373
     if not hasattr(lab, "room"):
-        s(N + "forceload add -8 -8 24 8"); time.sleep(8); lab.room = (0, 70, 0); s(N + "fill -6 69 -6 12 75 6 netherrack hollow", N + "fill -5 70 -5 11 74 5 air", N + "fill -6 69 -6 12 69 6 stone", N + "fill 12 70 -4 12 73 4 air", N + "fill 13 69 -5 30 69 5 stone", N + "fill 13 70 -5 30 80 5 air")
+        lab.room = (x, y, z); s(N + f"forceload add {x - 16} {z - 16} {x + 16} {z + 16}"); time.sleep(8); wet = s.filled(N + f"fill {x - 12} {y - 6} {z - 12} {x + 12} {y + 12} {z + 12} air replace lava"); s(N + f"fill {x - 6} {y - 1} {z - 6} {x + 6} {y - 1} {z + 6} stone", N + f"fill {x - 6} {y} {z - 6} {x + 6} {y + 5} {z + 6} air", N + f"fill {x - 6} {y + 6} {z - 6} {x + 6} {y + 6} {z + 6} stone"); lab.say(f"  the floor is at {lab.room}, {wet} blocks of lava taken away round it")
     refill(s)
-    for i, g in enumerate(gs): s(N + f"tp {g.name} {8 + i}.5 70 {-2 + i}.5 -90 0")
-    time.sleep(5); return s, gs
+    for i, g in enumerate(gs): s(N + f"tp {g.name} {x + 2 * i - 3}.5 {y} {z}.5 -90 0")
+    time.sleep(5)
+    if any("l" in g.state()["flags"] or "b" in g.state()["flags"] for g in gs): raise RuntimeError("the floor isn't a safe place to start")
+    return s, gs
 
 
 def b45(lab, a):
     "The Nether, 1,000 blocks"
     good, notes, died, n = 0, [], [], a.rounds or 5
     for i in range(n):
-        s, gs = nether(lab, a); m = marks(gs); ang = i * 2 * math.pi / 5; x, z = round(1000 * math.cos(ang)), round(1000 * math.sin(ang))
+        s, gs = nether(lab, a); m = marks(gs); ang = i * 2 * math.pi / 5; x, z = lab.room[0] + round(1000 * math.cos(ang)), lab.room[2] + round(1000 * math.sin(ang))
         p = control(lab, s, f"wait bots 4 60; goto all {x} {z}; wait done 300; who", "--record", f"b45-{i}.jsonl"); p.end(420); time.sleep(5)
         for g, k in zip(gs, m):
             st = g.state(); d = math.dist(st["pos"][::2], (x, z)); ok = "g" in st["flags"] and st["dim"].endswith("the_nether") and d <= 150; good += ok; notes += [] if ok else [f"round {i + 1}: {g.name} {d:.0f} from the place at {st['pos']}, {st['flags']}, {st['hp']} health"]
@@ -100,7 +102,7 @@ def b46(lab, a):
     "Stop on the way in the Nether"
     good, notes, bad, waits = 0, [], [], (10, 17, 25, 32, 40)[:a.rounds or 5]
     for w in waits:
-        s, gs = nether(lab, a); m = marks(gs); p = control(lab, s, f"wait bots 4 60; goto all 1000 300; wait {w}; stop; wait down 180; who"); p.end(420); time.sleep(3)
+        s, gs = nether(lab, a); m = marks(gs); p = control(lab, s, f"wait bots 4 60; goto all {lab.room[0] + 1000} {lab.room[2] + 300}; wait {w}; stop; wait down 180; who"); p.end(420); time.sleep(3)
         for g, k in zip(gs, m):
             r = [q for q in g.ticks() if q[0] >= k]; ok = "g" in r[-1][10] and not any(c in q[10] for q in r for c in "dbl"); good += ok; notes += [] if ok else [f"after {w} s: {g.name} at {r[-1][3]} {r[-1][10]}, burned or died {any(c in q[10] for q in r for c in 'dbl')}"]
         notes += [w for g, k in zip(gs, m) if (w := burns(g, k))]
@@ -114,7 +116,7 @@ def b412(lab, a):
         if hell: s, gs = nether(lab, a)
         else: s, gs = world(lab, a); refill(s); home(s, 0, G, 0)
         for g in gs: g.say("#set disconnectOnArrival true")
-        p = control(lab, s, "wait bots 4 60; goto all 800 0; wait there 200; wait 5; stop; wait down 120; who"); p.end(450); time.sleep(3); st = [g.state() for g in gs]; r.append([bool(x) and "g" in x["flags"] for x in st])
+        p = control(lab, s, "wait bots 4 60; goto all %d %d; wait there 200; wait 5; stop; wait down 120; who" % ((lab.room[0] + 800, lab.room[2]) if hell else (800, 0))); p.end(450); time.sleep(3); st = [g.state() for g in gs]; r.append([bool(x) and "g" in x["flags"] for x in st])
         for g, x in zip(gs, st):
             if not x: rejoin(g)
             g.say("#set disconnectOnArrival false")
