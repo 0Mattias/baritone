@@ -29,7 +29,7 @@ version = tuple(map(int, re.search(r"(?m)^minecraft_version\s*=\s*([\d.]+)", (pa
 if sys.argv[1] == "put":
     to = pathlib.Path(sys.argv[2]) / "src/launch/java/labtool"
     (to / "mixins").mkdir(parents=True)
-    shutil.copy(here / "Lab.java", to)
+    for f in ("Lab.java", "Clock.java"): shutil.copy(here / f, to)
     for f in here.glob("Mixin*.java"): shutil.copy(f, to / "mixins")
     if version > (1, 21, 4): shutil.copy(here / "newer/Fit.java", to)
     for since, name, pairs in NEWER:

@@ -4,7 +4,9 @@
  * time to be worked out.
  * LAB_CLOCK names a file of one page that everybody shares: the speed, and where the clock stood when it was last changed. Without it nothing changes.
  *     cc -O2 -shared -fPIC -o clock.so clock.c -ldl
- * lab_clock_set(speed) changes the speed for everybody, lab_clock_real() is the real time in seconds. */
+ * lab_clock_set(speed) changes the speed for everybody, lab_clock_real() is the real time in seconds.
+ * A game that can't keep up may slow the clock down for everybody, down to a quarter of the real one, and let it get faster again up to that
+ * speed: lab_clock_pace(factor), which the lab's mod calls after each tick. So a tick is hardly ever late, however slow the computer is. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -28,7 +30,7 @@
 #include <unistd.h>
 
 typedef int64_t ns;
-struct page { _Atomic uint32_t turn; uint32_t pad; ns real0, test0, wall; double speed; }; /* wall: from the test's steady clock to its time of day */
+struct page { _Atomic uint32_t turn; uint32_t pad; ns real0, test0, wall; double speed, most; }; /* wall: from the test's steady clock to its time of day */
 static struct page *page;
 static int ready;
 
@@ -49,7 +51,7 @@ static void start(void) {
             struct page *m = ftruncate(fd, 4096) ? MAP_FAILED : mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
             close(fd);
             if (m != MAP_FAILED) {
-                if (m->speed == 0) { m->real0 = m->test0 = real(CLOCK_MONOTONIC); m->wall = real(CLOCK_REALTIME) - m->real0; m->speed = 1; }
+                if (m->speed == 0) { m->real0 = m->test0 = real(CLOCK_MONOTONIC); m->wall = real(CLOCK_REALTIME) - m->real0; m->speed = m->most = 1; }
                 page = m;
             }
         }
@@ -69,13 +71,20 @@ static double speed(void) { double s; now(&s); return s; }
 static int steady(clockid_t c) { return c == CLOCK_MONOTONIC || c == CLOCK_MONOTONIC_RAW || c == CLOCK_MONOTONIC_COARSE || c == CLOCK_BOOTTIME; }
 static int daytime(clockid_t c) { return c == CLOCK_REALTIME || c == CLOCK_REALTIME_COARSE; }
 
-void lab_clock_set(double s) {
-    if (!on()) return;
-    ns t = now(0), r = real(CLOCK_MONOTONIC);
-    atomic_fetch_add(&page->turn, 1); atomic_thread_fence(memory_order_release);
+static void change(double most, double factor) { /* most 0: as it is. Several may want to at once, whoever makes the turn odd is the one */
+    uint32_t a;
+    do { while ((a = atomic_load(&page->turn)) & 1); } while (!atomic_compare_exchange_weak(&page->turn, &a, a + 1));
+    ns r = real(CLOCK_MONOTONIC), t = page->test0 + (ns) ((r - page->real0) * page->speed);
+    double s = page->speed * factor;
+    if (most > 0) s = page->most = most;
+    if (s > page->most) s = page->most;
+    if (s < .25) s = .25;
     page->real0 = r; page->test0 = t; page->speed = s;
-    atomic_thread_fence(memory_order_release); atomic_fetch_add(&page->turn, 1);
+    atomic_store(&page->turn, a + 2);
 }
+void lab_clock_set(double s) { if (on()) change(s, 1); }
+void lab_clock_pace(double factor) { if (on()) change(0, factor); }
+void Java_labtool_Clock_pace(void *env, void *type, double factor) { lab_clock_pace(factor); }
 double lab_clock_speed(void) { return on() ? speed() : 1; }
 double lab_clock_real(void) { return real(CLOCK_MONOTONIC) / 1e9; }
 

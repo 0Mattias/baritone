@@ -69,6 +69,10 @@ public final class Lab {
         return Minecraft.getInstance().level == null ? 1 : timer;
     }
 
+    public static void begin() {
+        Clock.begin();
+    }
+
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (!started) {
@@ -83,6 +87,7 @@ public final class Lab {
         long now = System.nanoTime();
         long gap = (now - lastNanos) / 1000;
         lastNanos = now;
+        Clock.tick(mc, gap / 1000F * timer(), timer());
         if (p == null || mc.level == null) {
             return;
         }

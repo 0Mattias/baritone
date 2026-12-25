@@ -182,7 +182,7 @@ class Game:
         out = open(self.lab.out / f"{stem}.log", "wb"); self.log = Log(out.name)
         info = json.loads((self.lab.mc / "launch.json").read_text())
         (self.dir / "natives").mkdir(parents=True, exist_ok=True)
-        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dlab.timer={timer(self.name)}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
+        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dlab.timer={timer(self.name)}", *([f"-Dlab.clock={os.environ['LD_PRELOAD']}"] if CLOCK.c else []), f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
                "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
                "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT)
@@ -363,7 +363,7 @@ class Lab:
 
     def speed(self):
         """How well the machine kept up: the game's ticks, and the server's own complaints. All in the test's own time"""
-        self.say(f"SPEED the test's clock ran {CLOCK.speed:g} times as fast: {time.monotonic() - self.t0:.0f} s of the test in {CLOCK.real() - self.r0:.0f} real seconds")
+        self.say(f"SPEED the test's clock ran up to {CLOCK.speed:g} times as fast: {time.monotonic() - self.t0:.0f} s of the test in {CLOCK.real() - self.r0:.0f} real seconds")
         for g in self.games:
             for rec in sorted(self.out.glob(f"{g.name}-*.rec")):
                 gaps = sorted(int(l.split()[3]) / 1000 for l in open(rec, errors="replace") if l.startswith("T ") and len(l.split()) > 4)[:-1]
