@@ -1697,6 +1697,14 @@ public final class Settings {
     public final Setting<Boolean> swarmLand = new Setting<>(false);
 
     /**
+     * Whether a swarm's planner may send this player out as a scout. It then flies high over the land with hardly any
+     * fireworks, and tells the planner about each chunk that the server sends: a tiny map, and which blocks and things in it aren't
+     * plain nature, also below the ground. Text on signs, names of pets and what is in chests is never told. Some servers
+     * don't allow players to know what they can't see. To change it later, reset {@link #swarmPlanner} and set it again.
+     */
+    public final Setting<Boolean> swarmScout = new Setting<>(false);
+
+    /**
      * Sneak when magma blocks are under feet
      */
     public final Setting<Boolean> allowWalkOnMagmaBlocks = new Setting<>(false);
