@@ -77,6 +77,7 @@ public class BuilderForbiddenBlocksTest {
     private final class World extends BlockStateInterface {
 
         private final Block[][] rows;
+        private Block beside = Blocks.AIR; // west of the rows
 
         private World(Block[]... rows) {
             super(new BetterWorldBorder(new WorldBorder()), -64, 384);
@@ -86,6 +87,9 @@ public class BuilderForbiddenBlocksTest {
         @Override
         protected BlockState getUncached(int x, int y, int z) {
             int row = y + minY - 64;
+            if (row >= 0 && row < rows.length && z == 0 && x == -1) {
+                return beside.defaultBlockState();
+            }
             if (row < 0 || row >= rows.length || z != 0 || x < 0 || x >= LENGTH) {
                 return Blocks.AIR.defaultBlockState();
             }
@@ -701,5 +705,55 @@ public class BuilderForbiddenBlocksTest {
         Goal goal = (Goal) goal(bcc);
         assertTrue(goal.isInGoal(3, 66, 0));
         assertFalse("we'd be swimming there", goal.isInGoal(3, 65, 0));
+    }
+
+    /**
+     * At the edge of the area, where the water from outside is back as soon as it's dug out again
+     */
+    @Test
+    public void whatHoldsBackTheWaterIsLeftStanding() throws Exception {
+        Block[] row = row(Blocks.AIR);
+        World world = new World(row);
+        world.beside = Blocks.WATER;
+        BuilderCalculationContext bcc = clear(world);
+        BetterBlockPos edge = new BetterBlockPos(0, 64, 0);
+        BetterBlockPos inside = new BetterBlockPos(3, 64, 0);
+        row[0] = row[3] = Blocks.WATER;
+        assertTrue(isLeft(bcc));
+        assertTrue(toDo().contains(edge) && toDo().contains(inside));
+        row[0] = row[3] = Blocks.DIRT;
+        assertTrue(isLeft(bcc));
+        assertTrue("that can come out again", toDo().contains(inside));
+        assertFalse("still digs in it", toDo().contains(edge));
+        row[3] = Blocks.AIR;
+        assertFalse(isLeft(bcc));
+        // with nobody near it either
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertFalse(isLeft(bcc));
+        assertFalse("it's needed", (boolean) call("takeOutDryDams", bcc));
+        world.beside = Blocks.AIR;
+        assertTrue("nothing left to hold back", (boolean) call("takeOutDryDams", bcc));
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertTrue(isLeft(bcc));
+        assertTrue(toDo().contains(edge));
+    }
+
+    @Test
+    public void noDamWhereTheWaterMayStay() throws Exception {
+        settings.okIfWater.value = true;
+        try {
+            Block[] row = row(Blocks.AIR);
+            World world = new World(row);
+            world.beside = Blocks.WATER;
+            BuilderCalculationContext bcc = clear(world);
+            row[0] = Blocks.WATER;
+            row[1] = Blocks.STONE;
+            assertTrue(isLeft(bcc));
+            row[0] = Blocks.DIRT; // a bridge
+            assertTrue(isLeft(bcc));
+            assertTrue(toDo().contains(new BetterBlockPos(0, 64, 0)));
+        } finally {
+            settings.okIfWater.reset();
+        }
     }
 }

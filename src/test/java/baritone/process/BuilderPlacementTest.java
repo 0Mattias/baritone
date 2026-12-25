@@ -123,9 +123,9 @@ public class BuilderPlacementTest {
     }
 
     private boolean places(BlockState desired, BlockHitResult click, float yaw) throws Exception {
-        Method method = BuilderProcess.class.getDeclaredMethod("hasAnyItemThatWouldPlace", BlockState.class, HitResult.class, Rotation.class);
+        Method method = BuilderProcess.class.getDeclaredMethod("hasAnyItemThatWouldPlace", BlockState.class, HitResult.class, Rotation.class, int.class, boolean.class);
         method.setAccessible(true);
-        return ((OptionalInt) method.invoke(builder, desired, click, new Rotation(yaw, 30))).isPresent();
+        return ((OptionalInt) method.invoke(builder, desired, click, new Rotation(yaw, 30), 9, true)).isPresent();
     }
 
     /**
