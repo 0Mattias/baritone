@@ -116,7 +116,7 @@ fn players_are_kept_only_by_scouts_and_not_for_long() {
     s.fleet.scouted_done();
     assert!(seen(&s) > 0 && all().contains("Somebody") && std::fs::read_to_string(dir.join("test.finds.txt")).unwrap().contains("Somebody"), "{:?} {}", s.news, seen(&s));
     let land = s.fleet.scouted().lock().unwrap().dims.values().map(|d| d.cells.len()).sum::<usize>();
-    assert!(s.fleet.forget_players().unwrap().contains("forgotten"));
+    assert!(s.fleet.forget_players().unwrap().contains("forgotten. Every other"));
     s.fleet.scouted_done();
     assert!(!all().contains("Somebody") && dir.join("test.finds.txt").exists() && dir.join("test.png").exists() && seen(&s) == 0);
     assert!(!s.fleet.snapshot().finds.iter().any(|f| f.what == scouts::finds::What::Player));

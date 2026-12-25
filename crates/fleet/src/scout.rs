@@ -79,8 +79,8 @@ impl Fleet {
         self.scouts.met.clear();
         self.scouts.list.retain(|f| f.what != What::Player);
         self.write_without(u64::MAX, true);
-        let here = count(n, "sighting of another player is", "sightings of other players are");
-        Ok(match (&self.scouts.folder, &self.scouts.file) { (None, _) => format!("{here} forgotten"), (_, None) => "all sightings of other players in the folder are being taken out".into(), _ => format!("{here} forgotten, and so are those of every other server in the folder. The lists and maps are written without them") })
+        let here = match n { 0 => "nothing was kept of other players here".to_string(), 1 => "one sighting of another player here is forgotten".into(), n => format!("{n} sightings of other players here are forgotten") };
+        Ok(match (&self.scouts.folder, &self.scouts.file) { (None, _) => here, (_, None) => "all sightings of other players in the folder are being taken out".into(), _ => format!("{here}. Every other server in the folder is cleared too, and the lists and maps are written without players") })
     }
     /// On its own, after whatever is still being written: takes older sightings out of the other files, and out of the list and the map beside this one.
     fn write_without(&mut self, before: u64, this: bool) {
