@@ -103,6 +103,13 @@ public final class ElytraBehavior implements Helper {
     private static final int FIREWORK_ANSWER_TICKS = 60;
 
     /**
+     * Ticks since the server sent anything at all. It says what time it is every second, so much more than that means that
+     * it hangs
+     */
+    private volatile int silentTicks;
+    private static final int SILENT_TICKS = 40;
+
+    /**
      * Remaining cool-down ticks after the player's position and rotation are reset by the server
      */
     private int remainingSetBackTicks;
@@ -651,6 +658,7 @@ public final class ElytraBehavior implements Helper {
     }
 
     public void onReceivePacket(PacketEvent event) {
+        this.silentTicks = 0;
         if (event.getPacket() instanceof ClientboundBlockChangedAckPacket) {
             // comes for every item that is used, right after what it did. so either the firework is there, or it won't be
             ctx.minecraft().execute(() -> this.unansweredFireworkTicks = 0);
@@ -739,7 +747,8 @@ public final class ElytraBehavior implements Helper {
         if (this.remainingFireworkTicks > 0) {
             this.remainingFireworkTicks--;
         }
-        if (this.unansweredFireworkTicks > 0) {
+        this.silentTicks++;
+        if (this.unansweredFireworkTicks > 0 && !this.serverHangs()) {
             this.unansweredFireworkTicks--;
         }
         if (this.remainingSetBackTicks > 0) {
@@ -1074,7 +1083,7 @@ public final class ElytraBehavior implements Helper {
         ).lengthSqr();
 
         final double elytraFireworkSpeed = Baritone.settings().elytraFireworkSpeed.value;
-        if (this.remainingFireworkTicks <= 0 && this.unansweredFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
+        if (this.remainingFireworkTicks <= 0 && this.unansweredFireworkTicks <= 0 && !this.serverHangs() && (forceUseFirework || (!context.boost.isBoosted()
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
@@ -1103,6 +1112,14 @@ public final class ElytraBehavior implements Helper {
             this.unansweredFireworkTicks = (int) (FIREWORK_ANSWER_TICKS * this.baritone.ticksPerServerTick());
             this.deployedFireworkLastTick = true;
         }
+    }
+
+    /**
+     * Whether the server sends nothing at all. Then a firework does nothing before it's back, and all that are used until
+     * then burn at once. Whoever waits loses no more than the way there and back
+     */
+    private boolean serverHangs() {
+        return this.silentTicks > SILENT_TICKS * this.baritone.ticksPerServerTick();
     }
 
     /**
