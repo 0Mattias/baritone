@@ -162,6 +162,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private Hop hop = new Hop();
     private boolean jumpedInLava;
 
+    private WayOut wayOut; // on foot, see walkOut()
+
     // see watchForWayOn()
     private int ticksWithWayOn;
     private static final int WAY_ON_TICKS = 100;
@@ -195,6 +197,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingShort = false;
         this.waitingOnGround = false;
         this.hasFlown = false;
+        this.wayOut = null;
         this.reachedGoal = false;
         this.landHere = false;
         this.goal = null;
@@ -304,7 +307,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (calcFailed) {
-            return noSpotToJumpOff();
+            return this.wayOut != null ? noWayOut() : noSpotToJumpOff();
         }
 
         boolean safetyLanding = false;
@@ -376,6 +379,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (ctx.player().isFallFlying()) {
             this.hasFlown = true;
             this.hop.letGo();
+            this.wayOut = null;
             if (this.state == State.PAUSE || this.state == State.GET_TO_JUMP) {
                 this.state = State.FLYING; // before it got to the jump. back on the ground it has to look for one again
             }
@@ -408,6 +412,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             baritone.getInputOverrideHandler().clearAllKeys();
             this.logOffOnceDown();
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
+
+        if (this.walkOut()) {
+            return new PathingCommand(this.wayOut, PathingCommandType.SET_GOAL_AND_PATH);
         }
 
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
@@ -505,6 +513,49 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (disconnect) {
             ctx.world().disconnect(); // nobody may be there to look after the player, wherever this is
         }
+    }
+
+    /**
+     * Powder snow holds on to whoever stands in it. A jump goes half a block up, and the way to a place to jump off from
+     * can't lead out of there, since nothing gets broken on it. So first get out as anybody on foot would
+     *
+     * @return Whether we're walking
+     */
+    private boolean walkOut() {
+        final boolean pathing = baritone.getPathingBehavior().getCurrent() != null;
+        if (this.wayOut == null) {
+            if (pathing || !this.isStuckInSnow()) {
+                return false;
+            }
+            logDirect("In powder snow, getting out of it first");
+            this.wayOut = WayOut.ofSnow(ctx.playerFeet(), this::isPowderSnow);
+            this.state = State.LOCATE_JUMP;
+            this.goal = null;
+            baritone.getInputOverrideHandler().clearAllKeys();
+        } else if (!pathing && this.wayOut.isInGoal(ctx.playerFeet())) {
+            this.wayOut = null;
+            this.state = State.START_FLYING;
+            return false;
+        }
+        return true;
+    }
+
+    private boolean isStuckInSnow() {
+        return (this.hasFlown || Baritone.settings().elytraAutoJump.value) && ctx.player().onGround() && !isForSwarm()
+                && (this.isPowderSnow(ctx.playerFeet()) || this.isPowderSnow(ctx.playerFeet().above()));
+    }
+
+    private boolean isPowderSnow(BlockPos pos) {
+        return ctx.world().getBlockState(pos).is(Blocks.POWDER_SNOW);
+    }
+
+    private PathingCommand noWayOut() {
+        logDirect("Found no way out of the powder snow, stopping. Dig yourself out, or you'll freeze");
+        if (Baritone.settings().notificationOnPathComplete.value) {
+            logNotification("Stuck in powder snow", true);
+        }
+        onLostControl();
+        return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
     }
 
     private PathingCommand noSpotToJumpOff() {
@@ -624,7 +675,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * place to take off from instead, which can be a way out.
      */
     private boolean isStuckOnGround() {
-        if (ctx.player().onGround() && this.hasGivenUp() && !Baritone.settings().elytraAutoJump.value
+        if (ctx.player().onGround() && this.hasGivenUp() && !Baritone.settings().elytraAutoJump.value && !this.isStuckInSnow()
                 && ctx.playerMotion().multiply(1, 0, 1).length() < 0.05) { // or they walk on by themselves
             this.ticksOnGroundWithNowhereToGo++;
         } else {

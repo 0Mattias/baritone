@@ -1,0 +1,132 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.api.pathing.goals.Goal;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import baritone.process.elytra.ElytraBehavior;
+import baritone.process.elytra.NetherPathfinderContext;
+import baritone.TestBaritone;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * What #elytra does while the player stands on the ground, one tick after the other.
+ */
+public class ElytraOnFootTest {
+
+    private TestYard yard;
+    private ElytraProcess process;
+    private NetherPathfinderContext terrain;
+
+    @Before
+    public void setUp() {
+        yard = new TestYard();
+        yard.set(yard.settings.notificationOnPathComplete, false);
+        yard.set(yard.settings.elytraUseCache, false);
+        yard.set(yard.settings.elytraAutoJump, true);
+        yard.inventory.armor.set(2, new ItemStack(Items.ELYTRA));
+        yard.inventory.items.set(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
+        TestBaritone.set(Entity.class, yard.me(), "deltaMovement", Vec3.ZERO);
+        TestBaritone.set(Entity.class, yard.me(), "chunkPosition", new net.minecraft.world.level.ChunkPos(0, 0));
+        process = (ElytraProcess) ElytraProcess.create(yard.baritone);
+        terrain = new NetherPathfinderContext(yard.settings.elytraNetherSeed.value, null, yard.world());
+        TestBaritone.set(ElytraProcess.class, process, "npfContext", terrain);
+        TestBaritone.set(ElytraProcess.class, process, "allowTight", yard.settings.elytraAllowTightSpaces.value);
+        TestBaritone.set(ElytraProcess.class, process, "allowAboveBuildLimit", yard.settings.elytraAllowAboveBuildLimit.value);
+        TestBaritone.set(ElytraProcess.class, process, "allowAboveRoof", yard.settings.elytraAllowAboveRoof.value);
+        process.state = ElytraProcess.State.START_FLYING;
+        TestBaritone.set(ElytraProcess.class, process, "behavior", new ElytraBehavior(yard.baritone, process, terrain, new BlockPos(1000, 80, 8), false));
+        yard.stand(8, 64, 8);
+    }
+
+    @After
+    public void tearDown() {
+        process.onLostControl();
+        yard.close();
+    }
+
+    private PathingCommand tick() {
+        return process.onTick(false, true);
+    }
+
+    private void fillWithSnow() {
+        for (int x = 7; x <= 9; x++) {
+            for (int z = 7; z <= 9; z++) {
+                for (int y = 64; y <= 66; y++) {
+                    yard.put(x, y, z, Blocks.POWDER_SNOW);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void getsOutOfPowderSnowFirst() {
+        fillWithSnow();
+        PathingCommand command = tick();
+        assertEquals(PathingCommandType.SET_GOAL_AND_PATH, command.commandType);
+        Goal out = command.goal;
+        assertFalse(out.isInGoal(8, 64, 8));
+        assertFalse("still in it, one further", out.isInGoal(9, 64, 8));
+        assertFalse("head in it", out.isInGoal(8, 63, 9));
+        assertTrue(out.isInGoal(10, 64, 8));
+        assertTrue(out.isInGoal(8, 67, 8));
+        yard.put(8, 64, 8, Blocks.AIR);
+        yard.put(8, 65, 8, Blocks.AIR);
+        assertSame("a new one every tick would never get a path", out, tick().goal);
+        assertEquals("said once: " + yard.chat, 1, yard.chat.stream().filter(line -> line.contains("powder snow")).count());
+
+        yard.stand(12, 64, 8);
+        command = tick();
+        assertEquals(ElytraProcess.State.LOCATE_JUMP, process.state);
+        assertEquals(PathingCommandType.SET_GOAL_AND_PAUSE, command.commandType);
+    }
+
+    @Test
+    public void saysThatThereIsNoWayOutOfPowderSnow() {
+        fillWithSnow();
+        tick();
+        process.onTick(true, true);
+        assertFalse(process.isActive());
+        assertTrue(yard.chat.toString(), yard.chat.get(yard.chat.size() - 1).contains("no way out of the powder snow"));
+    }
+
+    @Test
+    public void whoStandsInPowderSnowWithoutHavingFlownJumpsByHand() {
+        yard.set(yard.settings.elytraAutoJump, false);
+        fillWithSnow();
+        tick();
+        assertEquals(ElytraProcess.State.START_FLYING, process.state);
+        TestBaritone.set(ElytraProcess.class, process, "hasFlown", true);
+        assertNotNull(tick().goal);
+    }
+}
