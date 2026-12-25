@@ -23,7 +23,7 @@ LAB_TIMER=Runner:3 python3 lab/local.py fly "bots | 1a2b3c... | A1"        # onl
 | Test | Ask for | You get | Same results as at normal speed |
 |---|---|---|---|
 | `pace`: jobs on foot, one game | `LAB_FASTER=10` | about 5 times | yes, 60 of 60 right and the times within 3% |
-| `core` | `LAB_FASTER=5` | 2.5 times | 24 of 26, see below |
+| `core` | `LAB_FASTER=5` | 2.5 times | all but two, see below |
 | `flights`: elytra in the Nether | `LAB_FASTER=4` | about 1.2 times | yes, 10 of 10 landed unhurt |
 | `bots`: four games at once | nothing | | the computer is busy with them already |
 
