@@ -47,6 +47,9 @@ import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -157,6 +160,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final long DRY_GROUND_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(10);
     // that's from anywhere in the search's range, with time to spare
     private static final int COMING_DOWN_TIMEOUT_TICKS = 400;
+    private Vec3 onTheWayDownAt; // in the last tick
+    private static final double PUT_ELSEWHERE_DISTANCE = 16; // nobody flies that far in a tick
 
     // touched down on the way and stood there, see tickHop()
     private boolean hasFlown;
@@ -629,7 +634,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final boolean standing = player.onGround() && !wet && ctx.playerMotion().multiply(1, 0, 1).length() < 0.001;
         // looking into a chest, mining or eating, they're busy here
         final boolean busy = player.isUsingItem() || player.swinging || player.containerMenu != player.inventoryMenu;
-        boolean wanted = !busy && !isForSwarm() && !this.hasGivenUp()
+        // the menu that comes up when the window loses focus is no reason to wait
+        final Screen screen = ctx.minecraft().screen;
+        final boolean inChatOrBag = screen instanceof ChatScreen || screen instanceof AbstractContainerScreen;
+        boolean wanted = !busy && !inChatOrBag && !isForSwarm() && !this.hasGivenUp()
                 && !this.waitingForChunks // in the air there would be nothing to steer by
                 && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
         if (player.isInLava() && !busy && !isForSwarm() && !this.hasGivenUp() && !this.behavior.pathManager.getPath().isEmpty()) {
@@ -757,6 +765,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.ticksUntilDryGroundSearch = DRY_GROUND_SEARCH_INTERVAL;
         if (!path.isEmpty()) {
             this.comingDown = true;
+            this.onTheWayDownAt = ctx.player().position();
             this.glidingDown = DryGround.canGlide(ctx.playerFeet(), path);
             this.ticksComingDown = 0;
             this.nothingDryBelow = false;
@@ -772,6 +781,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     private void tickOnTheWayDown() {
+        final Vec3 pos = ctx.player().position();
+        if (this.onTheWayDownAt.distanceToSqr(pos) > PUT_ELSEWHERE_DISTANCE * PUT_ELSEWHERE_DISTANCE) {
+            // by the server, with a home or a warp. what we gave up on was about another place
+            this.behavior.pathManager.dropLastPath();
+            this.forgetDeadEnd();
+            return;
+        }
+        this.onTheWayDownAt = pos;
         if (ctx.player().onGround()) {
             if (Baritone.settings().elytraAutoJump.value) {
                 // it walks to another place to take off from, and gets a new path from there

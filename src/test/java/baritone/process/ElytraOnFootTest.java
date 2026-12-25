@@ -25,6 +25,10 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.NetherPathfinderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -83,6 +87,7 @@ public class ElytraOnFootTest {
 
     @After
     public void tearDown() {
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", null);
         process.onLostControl();
         yard.close();
     }
@@ -228,4 +233,35 @@ public class ElytraOnFootTest {
         assertTrue(hops(60));
     }
 
+    @Test
+    public void doesNotHopWhileSomebodyTypes() {
+        touchDown();
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", TestBaritone.allocate(ChatScreen.class));
+        assertFalse(hops(200));
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", TestBaritone.allocate(InventoryScreen.class));
+        assertFalse(hops(200));
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", TestBaritone.allocate(PauseScreen.class));
+        assertTrue("it comes up by itself when the window loses focus", hops(60));
+    }
+
+    private void giveUp() {
+        TestBaritone.set(ElytraProcess.class, process, "comingDown", true);
+        TestBaritone.set(ElytraProcess.class, process, "onTheWayDownAt", yard.me().position());
+        flight.pathManager.setLastPath(Arrays.asList(new BetterBlockPos(8, 70, 8), new BetterBlockPos(8, 65, 8)));
+    }
+
+    @Test
+    public void aHomeOnTheWayDownIsNoticedAtOnce() {
+        touchDown();
+        giveUp();
+        move(false, new Vec3(0.2, -0.3, 0));
+        yard.stand(4, 80, 8);
+        TestBaritone.set(ElytraProcess.class, process, "onTheWayDownAt", new Vec3(8, 81, 8));
+        tick();
+        assertEquals("only gliding", true, TestBaritone.get(ElytraProcess.class, process, "comingDown"));
+        yard.stand(4, 64, 8);
+        TestBaritone.set(ElytraProcess.class, process, "onTheWayDownAt", new Vec3(500, 80, 8));
+        tick();
+        assertEquals(false, TestBaritone.get(ElytraProcess.class, process, "comingDown"));
+    }
 }
