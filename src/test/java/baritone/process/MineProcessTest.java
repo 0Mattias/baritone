@@ -604,6 +604,29 @@ public class MineProcessTest {
     }
 
     /**
+     * Over the bottom of the nether lie open caves, and walking there costs next to nothing
+     */
+    @Test
+    public void staysOnItsLevelWithLegitMine() {
+        set(settings.exploreForBlocks, true);
+        settings.legitMineYLevel.value = 60;
+        MineProcess process = afterTheLastOre();
+        Goal goal = process.onTick(false, true).goal; // at y 64
+        assertTrue("a cave far away finds as much for who sees through walls", goal.heuristic(300, 95, 5) < goal.heuristic(5, 64, 5));
+
+        settings.legitMine.value = true;
+        goal = process.onTick(false, true).goal;
+        assertTrue("goes up into the caves", goal.heuristic(300, 95, 5) > goal.heuristic(5, 64, 5));
+        assertTrue("can't get around lava", goal.heuristic(50, 68, 5) < goal.heuristic(5, 64, 5));
+
+        settings.legitMineYLevel.value = -50; // the way down is long, and there may be a hill on it
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        goal = process.onTick(false, true).goal;
+        assertTrue(goal.heuristic(50, 68, 5) - goal.heuristic(50, 64, 5) < 40);
+        assertTrue(goal.heuristic(5, 0, 5) < goal.heuristic(5, 64, 5));
+    }
+
+    /**
      * That's what it's turned on for in the middle of a #mine
      */
     @Test
