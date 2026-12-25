@@ -52,6 +52,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.WaterFluid;
 import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -979,6 +980,35 @@ public interface MovementHelper extends ActionCosts, Helper {
             // if we can't get the collision shape, assume it's bad and add to blocksToAvoid
         }
         return false;
+    }
+
+    /**
+     * Whether a player who leans over the edge of this block, that way, still stands as high as a full block. Any lower, as on
+     * a chest or on the low side of stairs, it's in the way of the block that would go next to it, or steps down there
+     */
+    static boolean isFullAtTheEdge(BlockState state, int dx, int dz) {
+        if (isBlockNormalCube(state)) {
+            return true;
+        }
+        try {
+            // what is below its feet there
+            double minX = dx > 0 ? 0.7 : 0.2;
+            double maxX = dx < 0 ? 0.3 : 0.8;
+            double minZ = dz > 0 ? 0.7 : 0.2;
+            double maxZ = dz < 0 ? 0.3 : 0.8;
+            List<AABB> boxes = state.getCollisionShape(null, null).toAabbs();
+            if (boxes.isEmpty()) {
+                return true; // nothing yet, as in the middle of a bridge or on top of a pillar: what we place there will be full
+            }
+            for (AABB box : boxes) {
+                if (box.maxY >= 1 && box.minX < maxX && box.maxX > minX && box.minZ < maxZ && box.maxZ > minZ) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception ignored) {
+            return true; // depends on where it is, as for moving pistons
+        }
     }
 
     static boolean openDoors(IPlayerContext ctx, MovementState state, BetterBlockPos from, BetterBlockPos to) {
