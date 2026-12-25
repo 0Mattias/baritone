@@ -363,6 +363,7 @@ public class LayeredBuildTest {
      */
     @Test
     public void pausesAfterADeath() {
+        goTo(Level.OVERWORLD);
         tower(0);
         put(2, 64 + 10, 3, Blocks.DIRT);
         assertGoesTo(2, 64 + 10, 3, start());
@@ -395,6 +396,7 @@ public class LayeredBuildTest {
      */
     @Test
     public void aPartOfASwarmIsNotOursToPause() {
+        goTo(Level.OVERWORLD);
         put(2, 64, 3, Blocks.DIRT);
         builder.buildPart("part", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(2, 64, 3));
         assertNotNull(builder.onTick(false, true));
