@@ -10,6 +10,7 @@ mod plan;
 
 use crate::order::{Order, Skill};
 use crate::sight::{Dim, How, Kind, Sight, Why};
+use crate::things::Item;
 use memory::{Lost, Memory};
 use std::collections::BTreeMap;
 
@@ -181,6 +182,9 @@ impl Brain {
         } else {
             s
         };
+        if s.bag.count(Item::Eye) >= 6 {
+            self.keep.blocks = self.keep.blocks.max(640);
+        }
         if self.policy.guard
             && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, s.t - self.lurks, &mut self.why)
             && s.can.may(&order)
@@ -247,6 +251,11 @@ impl Brain {
             self.again += 1;
         } else if s.how == How::Done && !was_guard {
             self.again = 0;
+        }
+        // no path begins in water that runs downhill, so it leaves that by hand
+        if self.again == 4 && s.how == How::Stuck(Why::NoWay) && matches!(self.order, Order::Go { .. }) && s.can.may(&Order::GetOut) {
+            self.say("no way from here at all");
+            return Order::GetOut;
         }
         if self.again >= 5 {
             self.again = 0;

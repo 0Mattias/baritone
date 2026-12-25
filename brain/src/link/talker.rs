@@ -133,6 +133,8 @@ pub struct Talker {
     obsidian: u32,
     /// Chunks whose obsidian it couldn't get to
     out_of_reach: Vec<(i32, i32)>,
+    /// Which part of a shore it pours on
+    shore: usize,
     /// What it has poured itself and not dug yet
     made: u32,
     // the order that it is on
@@ -225,6 +227,7 @@ impl Talker {
             roof: None,
             obsidian: 0,
             out_of_reach: Vec::new(),
+            shore: 0,
             made: 0,
             order: Order::Wait,
             how: How::Done,
@@ -637,6 +640,10 @@ impl Talker {
         let (dim, at) = (self.dim, self.at);
         let near = |p: &Place, r: f64| (p[0] - at[0]).hypot(p[2] - at[2]) < r;
         let burning: Vec<Place> = self.burning_portals.iter().filter(|p| p.0 == dim).map(|p| p.1).collect();
+        // the drowned swim better than it does, and some throw tridents. so in the water it goes on, away from them
+        let trident = |a: &Alive| a.what == "drowned" && a.holds.as_deref() == Some("trident");
+        let in_water = self.me.get("wet").is();
+        let swims = |a: &Alive| in_water && a.what == "drowned" && (a.at[0] - at[0]).hypot(a.at[2] - at[2]) > 2.5;
         Sight {
             t: self.now as f64 / 20.0,
             day: self.me.get("day").f() / 20.0,
@@ -660,10 +667,10 @@ impl Talker {
             mobs: self
                 .alive
                 .iter()
-                .filter_map(|a| Some((a, names::kind(&a.what, a.holds.as_deref())?)))
+                .filter_map(|a| Some((a, if trident(a) { Kind::Skeleton } else { names::kind(&a.what, a.holds.as_deref())? })))
                 // one far below or above, in a cave or on a hill, takes a long way round
                 .filter(|(a, kind)| (a.at[1] - at[1]).abs() < 12.0 || matches!(kind, Kind::Ghast | Kind::Blaze))
-                .map(|(a, kind)| Mob { id: a.id, kind, x: a.at[0], z: a.at[2], hp: a.hp, up: a.at[1] - at[1], angry: self.after_us.get(&a.id).is_some_and(|t| self.now - t < 60) })
+                .map(|(a, kind)| Mob { id: a.id, kind, x: a.at[0], z: a.at[2], hp: a.hp, up: a.at[1] - at[1], angry: !swims(a) && self.after_us.get(&a.id).is_some_and(|t| self.now - t < 60) })
                 .collect(),
             things: self.own.iter().filter(|o| o.0 == dim && near(&o.2, 128.0)).map(|o| Thing { item: o.1, x: o.2[0] + 0.5, z: o.2[2] + 0.5, deep: (top - o.2[1]).max(0.0) }).collect(),
             portal: burning.iter().find(|p| near(p, 128.0)).map(|p| (p[0], p[2])),
@@ -1204,8 +1211,10 @@ impl Talker {
                         return stuck(Why::Lacks);
                     }
                     // the shore, where it stands. what is poured there runs down over the lava
-                    let far = self.far(at).max(0.1);
-                    self.spot = spot([at[0] + 0.5 + (me[0] - at[0]) / far * 1.5, at[1], at[2] + 0.5 + (me[2] - at[2]) / far * 1.5]);
+                    // where that's no ground to pour on it tries the shore further along
+                    let turn = [0.0, 0.8, -0.8, 1.6, -1.6, 2.4][self.shore % 6];
+                    let a = (me[2] - at[2]).atan2(me[0] - at[0]) + turn;
+                    self.spot = spot([at[0] + 0.5 + a.cos() * 1.5, at[1], at[2] + 0.5 + a.sin() * 1.5]);
                     Act(act("use").with("what", "water_bucket").with("on", self.spot).with("side", "up"))
                 }
                 2 => match last {
@@ -1214,13 +1223,23 @@ impl Talker {
                         self.phase = 4;
                         Sleep(30)
                     }
+                    Some(Err(why)) if why == "noway" && self.shore < 5 => {
+                        self.shore += 1;
+                        self.tries = self.tries.saturating_sub(1);
+                        self.phase = 1;
+                        Ask(&["lava[level=0]", "obsidian"])
+                    }
                     Some(Err(why)) => {
                         if let Some(at) = self.nearest("lava[level=0]") {
                             self.hopeless.push((self.dim, at));
                         }
+                        self.shore = 0;
                         stuck(failed(&why))
                     }
-                    _ => Sleep(40),
+                    _ => {
+                        self.shore = 0;
+                        Sleep(40)
+                    }
                 },
                 3 => Act(act("use").with("what", "bucket").with("on", [self.spot[0], self.spot[1] + 1.0, self.spot[2]])),
                 _ => Sleep(2),

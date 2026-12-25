@@ -549,7 +549,9 @@ impl Brain {
             return self.want(s, Item::Meat, s.bag.count(Item::Meat) + s.bag.count(Item::RawMeat));
         }
         // a bed, as soon as there are sheep or a village. it doesn't go out of its way for long
-        if !s.bag.has(Item::Bed) && (self.mem.bed.is_none() || self.home_bed_stays.is_some()) {
+        // with one at the stronghold it has come far enough
+        let arrived = self.mem.stronghold.is_some() && self.home_bed_stays.is_some_and(|b| s.far(b.0, b.1) < 300.0);
+        if !s.bag.has(Item::Bed) && !arrived && (self.mem.bed.is_none() || self.home_bed_stays.is_some()) {
             if let Some(k) = self.mem.near(s, Spot::Beds, 1).filter(|k| s.far(k.x, k.z) < 500.0) {
                 self.say("a bed from the village");
                 if s.deep > 4.0 {
@@ -928,7 +930,9 @@ impl Brain {
         let blocks = if self.policy.route == Route::Bridge { self.policy.bridge } else { 256 };
         self.keep.blocks = blocks + 64;
         // at sea there is nothing to pack, and nowhere to put a table down
-        if !s.wet && (!there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0) {
+        // half of the bridge is enough to go with. the rest it digs in the End, and here it's deep down, with lava around it and all its eyes on it
+        let fit = self.policy.route == Route::Bridge && s.bag.blocks() >= 512 && s.bag.uses(Item::DiamondPick) >= 500 && s.armour() >= 18.0 && s.bag.food() >= self.policy.food && s.bag.best_sword().is_some();
+        if !s.wet && !fit && (!there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0) {
             if let Some(order) = self.ready(s, blocks) {
                 return order;
             }
