@@ -115,10 +115,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int AUTO_JUMP_AIR_TICKS = 200; // of 300, enough to get up again from as deep as it sinks meanwhile
     private static final int AFLOAT_AIR_TICKS = 250; // sooner, there's nothing on the bottom to go for
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(15); // it starts over every ten ticks or so while the player flies on, and has to get through by then
-    // so much further away a landing spot may be if no lava can flow onto that one
-    private static final int FURTHER_FOR_NO_LAVA = 32;
-    // or if there's nothing else wrong with it, see LandingSearchState.flawOf
-    private static final int FURTHER_FOR_NO_FLAW = 16;
+    // so much further away a landing spot may be if nothing burns around that one and no lava can flow onto it
+    private static final int FURTHER_FOR_SAFETY = 32;
+    // or if it isn't on a tree or beside a field
+    private static final int FURTHER_FOR_OPEN_GROUND = 16;
     // now and then the way down ends on a ledge beside the shaft, this far from the middle of it
     private static final int LANDING_DRIFT = 6;
     private static final int LANDING_DRIFT_DOWN = 2;
@@ -1538,10 +1538,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // the least of them first
     private enum Flaw {
         /** On a tree, or beside somebody's field */
-        TREADS_ON_SOMETHING(FURTHER_FOR_NO_FLAW),
+        TREADS_ON_SOMETHING(FURTHER_FOR_OPEN_GROUND),
         /** Fire or the like where he touches down if he misses the middle */
-        DANGER_AROUND(FURTHER_FOR_NO_FLAW),
-        LAVA_FLOWS(FURTHER_FOR_NO_LAVA);
+        DANGER_AROUND(FURTHER_FOR_SAFETY),
+        LAVA_FLOWS(FURTHER_FOR_SAFETY);
 
         /** How much further away a better spot may be */
         private final int further;
