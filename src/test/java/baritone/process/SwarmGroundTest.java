@@ -301,6 +301,39 @@ public class SwarmGroundTest {
         assertFalse(this.ground.wasPushedAside());
     }
 
+    /**
+     * With nothing to put under its feet it dug itself out of the roof it had just helped to finish, and nobody looked there again
+     */
+    @Test
+    public void jumpsOffARoofBeforeItDigsAHoleInIt() {
+        this.fill(LEFT);
+        this.start(build(LEFT));
+        this.yard.stand(1, 67, 1);
+        final SwarmTask near = SwarmTask.go("n", new int[]{9, 64, 1}, 1);
+        assertNull(this.ground.begin(near));
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(near).noWay);
+        assertEquals("three down is what it does anyway", 3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+
+        this.yard.put(1, 67, 1, Blocks.OAK_PLANKS);
+        this.yard.stand(1, 68, 1);
+        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1);
+        assertNull(this.ground.begin(go));
+        CalculationContext context = new CalculationContext(this.yard.baritone);
+        assertEquals(3, context.maxFallHeightNoWater);
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(go).noWay);
+        context = new CalculationContext(this.yard.baritone);
+        assertEquals(7, context.maxFallHeightNoWater);
+        assertEquals(COST_INF, context.breakCostMultiplierAt(1, 66, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(go).noWay);
+        context = new CalculationContext(this.yard.baritone);
+        assertEquals("unless there's no other way", 1, context.breakCostMultiplierAt(1, 66, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        this.walk.onTick(true, true);
+        assertTrue(this.ground.look(go).noWay);
+    }
+
     @Test
     public void itsPlayerComesFirst() {
         this.start(build(LEFT));

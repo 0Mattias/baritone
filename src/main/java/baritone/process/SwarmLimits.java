@@ -38,6 +38,7 @@ public final class SwarmLimits {
     private final SwarmBox[] off;
     private final SwarmBox site;
     private final Plan plan;
+    private final int fall;
 
     /**
      * @param off  parts that others are at work on. nothing there is dug away, and nothing is put there
@@ -45,9 +46,28 @@ public final class SwarmLimits {
      * @param plan what isn't dug away because it's right, or {@code null}
      */
     public SwarmLimits(final List<SwarmBox> off, final SwarmBox site, final Plan plan) {
-        this.off = off.toArray(new SwarmBox[0]);
+        this(off.toArray(new SwarmBox[0]), site, plan, 0);
+    }
+
+    private SwarmLimits(final SwarmBox[] off, final SwarmBox site, final Plan plan, final int fall) {
+        this.off = off;
         this.site = site;
         this.plan = plan;
+        this.fall = fall;
+    }
+
+    /**
+     * The same, but it may jump down this far, even if that hurts a little
+     */
+    SwarmLimits falling(final int blocks) {
+        return new SwarmLimits(this.off, this.site, this.plan, blocks);
+    }
+
+    /**
+     * How far down it may jump, or 0 for as far as always
+     */
+    public int fall() {
+        return this.fall;
     }
 
     /**
