@@ -245,6 +245,8 @@ public class MineProcessTest {
     @Test
     public void endsAfterADeath() {
         MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        goTo(Level.OVERWORLD, process);
+        TestBaritone.set(MineProcess.class, process, "dimension", Level.OVERWORLD);
         assertNotNull(process.onTick(false, true));
         baritone.getGameEventHandler().onPlayerDeath();
         assertNotNull("not before it's clear where that is", process.onTick(false, true));
@@ -256,12 +258,15 @@ public class MineProcessTest {
 
     @Test
     public void whatIsAskedForAfterADeathGoesOn() {
+        set(settings.exploreForBlocks, true);
         MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        goTo(Level.OVERWORLD, process);
         baritone.getGameEventHandler().onPlayerDeath();
         wakeUp();
         player.getInventory().setItem(3, TestBaritone.toolFor(Items.IRON_PICKAXE, Blocks.DIAMOND_ORE));
         settings.legitMine.value = true; // or it would scan the chunk for ores right away
         process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        settings.legitMine.value = false;
         assertNotNull(process.onTick(false, true));
         assertEquals(0, said("I died"));
     }
@@ -272,6 +277,8 @@ public class MineProcessTest {
     @Test
     public void whatASwarmMinesIsNotOursToEnd() {
         MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        goTo(Level.OVERWORLD, process);
+        TestBaritone.set(MineProcess.class, process, "dimension", Level.OVERWORLD);
         TestBaritone.set(MineProcess.class, process, "onlyKnown", true);
         baritone.getGameEventHandler().onPlayerDeath();
         wakeUp();
