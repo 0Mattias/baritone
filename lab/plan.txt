@@ -1,2 +1,2 @@
 # claude/town-flights: bots build a hamlet that came out of one sentence. lab/parts/town.py
-hamlet-1 | town | 873c9108f314178c6e24877e43c33531985e1c52 | --bots 3 --minutes 60 --film
+hamlet-1 | town | 021b891c18de1343360f1e293ef296b1bdec2494 | --bots 3 --minutes 60 --film
