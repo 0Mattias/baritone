@@ -131,6 +131,7 @@ public class TakingOverTest {
         intervalBefore = settings.mineGoalUpdateInterval.value;
         settings.mineGoalUpdateInterval.value = 0;
         settings.mineScanDroppedItems.value = false; // nothing lies around
+        settings.considerPotionEffects.value = false; // the player is never made, so there's no telling
         ClientLevel world = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(Level.class, world, "dimension", Level.OVERWORLD);
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
@@ -167,6 +168,7 @@ public class TakingOverTest {
     public void restore() {
         TestSettings.get().mineGoalUpdateInterval.value = intervalBefore;
         TestSettings.get().mineScanDroppedItems.reset();
+        TestSettings.get().considerPotionEffects.reset();
     }
 
     private Process process(boolean temporary) {
@@ -297,6 +299,7 @@ public class TakingOverTest {
         // whether the game lets it break anything depends on the mode, and on what there is in the inventory
         player = TestBaritone.allocate(LocalPlayer.class);
         TestBaritone.giveInventory(player);
+        player.getInventory().setItem(0, TestBaritone.toolFor(net.minecraft.world.item.Items.IRON_PICKAXE, Blocks.IRON_ORE, Blocks.DIAMOND_ORE));
         // it explores, and how deep depends on how deep the world is
         Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", net.minecraft.data.registries.VanillaRegistries.createLookup()

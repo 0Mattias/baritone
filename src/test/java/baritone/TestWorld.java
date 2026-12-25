@@ -35,6 +35,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -49,6 +51,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -135,6 +138,11 @@ public final class TestWorld implements IPlayerContext {
         }
 
         @Override
+        public boolean isDeadOrDying() {
+            return false;
+        }
+
+        @Override
         public boolean onClimbable() {
             return false;
         }
@@ -171,6 +179,7 @@ public final class TestWorld implements IPlayerContext {
         TestBaritone.set(Entity.class, player, "eyeHeight", 1.62F);
         TestBaritone.set(Entity.class, player, "deltaMovement", Vec3.ZERO);
         TestBaritone.giveInventory(player);
+        TestBaritone.set(Player.class, player, "abilities", new Abilities());
     }
 
     public void set(int x, int y, int z, BlockState state) {
@@ -194,6 +203,7 @@ public final class TestWorld implements IPlayerContext {
 
     public void standAt(double x, double y, double z) {
         TestBaritone.set(Entity.class, player, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
         player.xo = x;
         player.yo = y;
         player.zo = z;

@@ -34,6 +34,7 @@ import baritone.utils.BlockStateInterface;
 import baritone.utils.PlacedBlocks;
 import com.google.common.collect.ImmutableSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -239,6 +240,9 @@ public class MovementTraverse extends Movement {
         BlockPos feet = ctx.playerFeet();
         if (feet.getY() != dest.getY() && !ladder) {
             logDebug("Wrong Y coordinate");
+            if (feet.getY() < src.getY() && ctx.player().onGround() && BlockStateInterface.getBlock(ctx, src.below()) instanceof AirBlock) {
+                return state.setStatus(MovementStatus.UNREACHABLE); // the server has taken back what we stood on. hopping down here leads over the edge
+            }
             if (feet.getY() < dest.getY()) {
                 System.out.println("In movement traverse");
                 return state.setInput(Input.JUMP, true);
@@ -249,10 +253,7 @@ public class MovementTraverse extends Movement {
         PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
         if (isTheBridgeBlockThere && !Baritone.settings().assumeSafeWalk.value && placedBlocks.mustWaitFor(positionToPlace)) {
             // so far only we say that it's there. if the server takes it back we'd better still be on the last one
-            double fromSrc = Math.max(Math.abs(ctx.player().position().x - (src.getX() + 0.5D)), Math.abs(ctx.player().position().z - (src.getZ() + 0.5D)));
-            if (fromSrc > 0.65) { // we still slide, and sneaking doesn't stop us where there's no edge to be seen
-                MovementHelper.moveTowards(ctx, state, src);
-            }
+            stayAtTheEdge(state);
             return state.setInput(Input.SNEAK, true);
         }
 
@@ -291,7 +292,14 @@ public class MovementTraverse extends Movement {
             if (isRefused(positionToPlace)) {
                 return state.setStatus(MovementStatus.UNREACHABLE);
             }
+            if (!Baritone.settings().assumeSafeWalk.value && placedBlocks.mustWaitOn(src.below(), positionToPlace)) {
+                return state.setInput(Input.SNEAK, true);
+            }
             placedBlocks.aboutToPlace(positionToPlace);
+            double side = Math.abs(dest.x == src.x ? ctx.player().position().x - (src.x + 0.5D) : ctx.player().position().z - (src.z + 0.5D));
+            if (side > 0.5) { // out over the edge beside this one, where the last movement gave up
+                state.setInput(Input.SNEAK, true);
+            }
             Block standingOn = BlockStateInterface.get(ctx, feet.below()).getBlock();
             if (standingOn.equals(Blocks.SOUL_SAND) || standingOn.equals(Blocks.MUD) || standingOn instanceof SlabBlock) { // see issue #118
                 double dist = Math.max(Math.abs(dest.getX() + 0.5 - ctx.player().position().x), Math.abs(dest.getZ() + 0.5 - ctx.player().position().z));
@@ -314,10 +322,9 @@ public class MovementTraverse extends Movement {
             switch (p) {
                 case READY_TO_PLACE: {
                     if (ctx.player().isCrouching() || Baritone.settings().assumeSafeWalk.value) {
-                        state.setInput(Input.CLICK_RIGHT, true);
-                        if (!Baritone.settings().assumeSafeWalk.value && placedBlocks.isDoubtful(positionToPlace)) {
-                            leanBack(state);
-                        }
+                        // once we've clicked, sneaking doesn't hold us at the edge any more
+                        boolean doubtful = !Baritone.settings().assumeSafeWalk.value && placedBlocks.isDoubtful(positionToPlace);
+                        state.setInput(Input.CLICK_RIGHT, !doubtful || stayAtTheEdge(state));
                     }
                     return state;
                 }
@@ -376,14 +383,41 @@ public class MovementTraverse extends Movement {
 
     /**
      * From the moment that the block is there for us, there's no edge that sneaking would hold us at. If we were still on
-     * the way out we'd be too far out to stay on the last one when the server takes this one back
+     * the way out we'd be too far out to stay on the last one when the server takes this one back. But we go no further in
+     * than that takes, or we'd have to come all the way back
+     *
+     * @return Whether we'd stay on the last one if nothing was next to it from the next tick on
      */
-    private void leanBack(MovementState state) {
-        double fromSrc = Math.max(Math.abs(ctx.player().position().x - (src.getX() + 0.5D)), Math.abs(ctx.player().position().z - (src.getZ() + 0.5D)));
-        float back = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.getBlockPosCenter(src), ctx.playerRotations()).getYaw();
-        if (fromSrc > 0.7 && Math.abs(Rotation.normalizeYaw(ctx.playerRotations().getYaw() - back)) < 30) { // only if we look at it anyway
-            state.setInput(Input.MOVE_FORWARD, true);
+    private boolean stayAtTheEdge(MovementState state) {
+        int dx = dest.x - src.x;
+        int dz = dest.z - src.z;
+        Vec3 pos = ctx.player().position();
+        Vec3 motion = ctx.player().getDeltaMovement();
+        double out = (pos.x - (src.x + 0.5D)) * dx + (pos.z - (src.z + 0.5D)) * dz;
+        double speed = motion.x * dx + motion.z * dz;
+        float friction = BlockStateInterface.getBlock(ctx, src.below()).getFriction();
+        double kept = friction * 0.91; // of the speed, from one tick to the next
+        double end = out + speed / (1 - kept); // where we'd come to a stop
+        boolean tooFar = end > 0.77;
+        if (tooFar || end < 0.7) {
+            // straight back, or to the middle of the edge. we may lean out over the one beside it, from the last movement
+            double x = tooFar ? -dx : src.x + 0.5D + dx * 0.73 - pos.x;
+            double z = tooFar ? -dz : src.z + 0.5D + dz * 0.73 - pos.z;
+            float yaw = state.getTarget().getRotation().orElse(ctx.playerRotations()).getYaw(); // we turn first, then we walk
+            MovementHelper.moveTowardsWithoutRotation(state, yaw, (float) Math.toDegrees(Mth.atan2(-x, z)));
         }
+        if (!tooFar) {
+            return true;
+        }
+        do {
+            speed -= 0.0054 / (friction * friction * friction); // as much as we can slow down while sneaking, or a bit less
+            out += speed;
+            if (out > 0.79) { // at 0.8 nothing is left under us
+                return false;
+            }
+            speed *= kept;
+        } while (speed > 0);
+        return true;
     }
 
     @Override
