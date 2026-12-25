@@ -212,7 +212,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             calcFailedLastTick = false; // it looked for a place to jump off, but someone has jumped by hand
         }
 
-        if (calcFailedLastTick && ticksLeftInLava == 0 && isSwimmingInLava()) {
+        if (calcFailedLastTick && ticksLeftInLava == 0 && (isSwimmingInLava() || isInAStream())) {
             startToSwimOutOfLava();
         }
 
@@ -469,13 +469,17 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 || !ctx.player().onGround() && MovementHelper.isLava(ctx.world().getBlockState(feet.below())); // bobbing up and down
     }
 
+    private boolean isInAStream() {
+        return !ctx.player().getAbilities().flying && LavaSwim.isStream(ctx, ctx.playerFeet());
+    }
+
     /**
      * There's no path from in there, but that's not the end of it
      */
     private void startToSwimOutOfLava() {
         outOfLava = LavaSwim.findShore(ctx);
         if (!outOfLava.isEmpty()) {
-            logDebug("No path from in here, swimming out of the lava first");
+            logDebug("No path from in here, swimming out of the " + (isSwimmingInLava() ? "lava" : "water") + " first");
             ticksLeftInLava = 200 + 40 * outOfLava.size(); // it takes about 25 for a block
             calcFailedLastTick = false;
         }
@@ -485,7 +489,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (ticksLeftInLava == 0) {
             return;
         }
-        boolean out = !isSwimmingInLava() && (ctx.player().onGround() || ctx.player().getAbilities().flying);
+        boolean out = !isSwimmingInLava() && !isInAStream() && (ctx.player().onGround() || ctx.player().getAbilities().flying);
         if (ticksLeftInLava < 0) {
             ticksLeftInLava = out ? 0 : -1;
             return;
@@ -502,7 +506,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             return;
         }
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
-        if (ctx.playerFeet().y < outOfLava.get(0).y) {
+        BetterBlockPos feet = ctx.playerFeet();
+        BetterBlockPos surface = outOfLava.get(0);
+        if (feet.y < surface.y && (isSwimmingInLava() || feet.x == surface.x && feet.z == surface.z)) {
             return; // there can be anything around us down here
         }
         Vec3 ahead = LavaSwim.next(outOfLava, ctx.player().position());
