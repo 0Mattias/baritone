@@ -712,6 +712,22 @@ public class BuilderTickTest {
     }
 
     /**
+     * What we've put there only to climb on is gone again before we get around to click on it. If that counted, we'd get
+     * down, take it away, find nothing to click on, climb up there and so on for ever
+     */
+    @Test
+    public void doesNotCountOnWhatItTakesAwayAgain() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState(); // faces the way it would from here
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        for (Block below : new Block[]{Blocks.AIR, Blocks.DIRT}) {
+            put(11, 64, 11, below);
+            builder.build("furnace", new StaticSchematic(new BlockState[][][]{{{Blocks.AIR.defaultBlockState(), furnace}}}), new Vec3i(11, 64, 11));
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue("on " + below + " goes to " + command.goal, goesInto(command, 11, 66, 11));
+        }
+    }
+
+    /**
      * Something above and around a hole, and the way to it leads through the ground
      */
     @Test

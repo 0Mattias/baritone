@@ -1717,7 +1717,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     toTurn.add(stand.get());
                 } else if (stand != null && hasSomethingBeside(pos)) {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0)); // it would only stand there and not get to place it
-                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOn(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
+                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
                         || !turns && isWorthATry(bcc, pos, desired)) {
                     if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
                         placeable.add(pos);
@@ -1917,7 +1917,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Goal goalToPlace(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        if (isPartOf(there, desired) || !mayDependOnTheSpot(desired) || containsBlockState(approxPlaceable, desired) && !canBeClickedOn(bcc, pos, desired)) {
+        if (isPartOf(there, desired) || !mayDependOnTheSpot(desired) || containsBlockState(approxPlaceable, desired) && !canBeClickedOnWhatStays(bcc, pos, desired)) {
             return placementGoal(pos, bcc);
         }
         GoalBeside beside = beside(bcc, pos, desired);
@@ -1999,16 +1999,35 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * The same as below, but not on what we take away again. We may only have put it there to climb on, and if we got down
+     * to click on it, it would be gone, and we'd have to climb up there again
+     */
+    private static boolean canBeClickedOnWhatStays(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        return sidesToClickOn(bcc, pos, desired).stream().anyMatch(side -> !isToGo(bcc, pos.relative(side)));
+    }
+
+    private static boolean isToGo(BuilderCalculationContext bcc, BlockPos pos) {
+        BlockState there = bcc.bsi.get0(pos);
+        BlockState desired = bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), there);
+        return desired != null && desired.getBlock() instanceof AirBlock && !valid(there, desired, false);
+    }
+
+    /**
      * Whether there's a block next to it that we could click on to get it like this
      */
     private static boolean canBeClickedOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        return !sidesToClickOn(bcc, pos, desired).isEmpty();
+    }
+
+    private static Set<Direction> sidesToClickOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        Set<Direction> sides = EnumSet.noneOf(Direction.class);
         for (Direction side : Direction.values()) {
             BlockPos against = pos.relative(side);
             if (isRightSide(side, desired) && !MovementHelper.isReplaceable(against.getX(), against.getY(), against.getZ(), bcc.bsi.get0(against), bcc.bsi)) {
-                return true;
+                sides.add(side);
             }
         }
-        return false;
+        return sides;
     }
 
     /**
