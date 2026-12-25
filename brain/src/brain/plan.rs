@@ -536,6 +536,14 @@ impl Brain {
                 return Some(Order::Mine { what: Find::Iron, n: 36 - s.bag.count(Item::Iron) }).filter(|_| s.how != How::Stuck(Why::NoneSeen));
             }
         }
+        // enough of it already: then it makes its armour in here, and is out again before the morning
+        if s.armour() < 13.0
+            && s.hp >= 8.0
+            && let Some(order) = self.iron(s)
+            && matches!(order, Order::Craft { .. } | Order::Smelt { .. } | Order::Place(_) | Order::Hide)
+        {
+            return Some(order);
+        }
         // with a pickaxe it can go down there, and one is made in a moment. who has nothing has nothing to lose either
         if s.bag.best_pick().is_none_or(|t| t.item.pick() < 2 || t.left <= 60) && s.bag.free() > 4 && !s.shut_in {
             let poor = s.armour() < 1.0 && s.bag.best_pick().is_none() && !s.mobs.iter().any(|m| m.kind != Kind::Enderman && s.far(m.x, m.z) < 24.0);
