@@ -423,6 +423,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         boolean any = false;
         for (BlockOptionalMeta bom : filter.blocks()) {
             Block block = bom.getBlock();
+            if (!allowsBreaking(block)) {
+                continue; // it isn't after that one, with a tool or without, and may well be after nothing else
+            }
             if (block.defaultBlockState().requiresCorrectToolForDrops()
                     && !hasToolFor(tools, block)) {
                 without.add(block);
@@ -466,8 +469,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return outOfReach.isEmpty() || !outOfReach.contains(baritone.bsi.get0(pos).getBlock());
     }
 
-    private BlockOptionalMetaLookup withinReach(BlockOptionalMetaLookup filter) {
-        Set<Block> without = this.outOfReach;
+    private static BlockOptionalMetaLookup withinReach(BlockOptionalMetaLookup filter, Set<Block> without) {
         return without.isEmpty() ? filter : new BlockOptionalMetaLookup(filter.blocks().stream()
                 .filter(bom -> !without.contains(bom.getBlock()))
                 .toArray(BlockOptionalMeta[]::new));
@@ -497,7 +499,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (Baritone.settings().legitMine.value) {
             return;
         }
-        filter = withinReach(filter);
+        Set<Block> without = outOfReach; // the pickaxe can break while this looks, and the next tick says so
+        filter = withinReach(filter, without);
         if (filter.blocks().isEmpty()) {
             return; // the next tick says so
         }
@@ -505,7 +508,6 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped, longScan);
         leaveOut(locs, dropped);
         locs.addAll(dropped);
-        Set<Block> without = outOfReach;
         locs.removeIf(pos -> without.contains(context.bsi.get0(pos).getBlock())); // an item can lie in snow that there's no shovel for
         synchronized (this) {
             if (this.filter != lookedFor) {
@@ -1022,6 +1024,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         locs.removeIf(pos -> off.test(pos) && !dropped.contains(pos));
     }
 
+    private static boolean allowsBreaking(Block block) {
+        return Baritone.settings().allowBreak.value || Baritone.settings().allowBreakAnyway.value.contains(block);
+    }
+
     private BlockOptionalMetaLookup filterFilter() {
         if (this.filter == null) {
             return null;
@@ -1033,7 +1039,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (!Baritone.settings().allowBreak.value) {
             BlockOptionalMetaLookup f = new BlockOptionalMetaLookup(this.filter.blocks()
                     .stream()
-                    .filter(e -> Baritone.settings().allowBreakAnyway.value.contains(e.getBlock()))
+                    .filter(e -> allowsBreaking(e.getBlock()))
                     .toArray(BlockOptionalMeta[]::new));
             if (f.blocks().isEmpty()) {
                 logDirect("Unable to mine when allowBreak is false and target block is not in allowBreakAnyway!");
