@@ -1634,7 +1634,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
          * then runs down whatever steps there are, so it gets further than over flat ground
          */
         private boolean canLavaFlowTo(BetterBlockPos ground) {
-            final int reach = ctx.world().dimensionType().ultraWarm() ? 12 : 6;
+            final int reach = MovementHelper.lavaIsFast(ctx.world()) ? 12 : 6;
             for (int x = ground.x - reach; x <= ground.x + reach; x++) {
                 final int left = reach - Math.abs(x - ground.x);
                 for (int z = ground.z - left; z <= ground.z + left; z++) {
