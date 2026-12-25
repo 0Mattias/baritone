@@ -86,3 +86,10 @@ h1.21.11 1892baed685e57b67a4f78f75860ac15e6722dcc 1.21.11 claude/fork-next-17-1.
 h26.1 f703f6e4616245c2fdf70527453c2657b0dd0c56 26.1.2 claude/fork-next-17-26.1
 h26.2 1f66d5f43b4c3e68425c37004e164d824563c510 26.2 claude/fork-next-17-26.2
 look 70b6679992b7eba30c96adaf6ead05e911b25474 26.1.2 claude/look-silence: h26.1 that says when the server is silent, never to be merged
+seventeenb e367ab8a968b34e3d96382ebf0d05caf7b2bac8d claude/fork-next-17 with claude/second-look-17: legitMine leaves its level when there's no other way on
+i1.21.5 2a48ef3d1810fda45db3654189498ee411c14387 1.21.5 claude/fork-next-17-1.21.5
+i1.21.8 c2585806cc18cdc9477be7058ff1fc192527727c 1.21.8 claude/fork-next-17-1.21.8
+i1.21.10 39c19f5355e1c322c16dab00cfbad445fb3daaa2 1.21.10 claude/fork-next-17-1.21.10
+i1.21.11 1a2eb4682f9adcc61fe132ae6c46f486813bf887 1.21.11 claude/fork-next-17-1.21.11
+i26.1 a58d61d3ae33eb8b418ce38ab2a4270636d239ff 26.1.2 claude/fork-next-17-26.1
+i26.2 2e5483b9dd26b14912fbc9f5436a990845b514a6 26.2 claude/fork-next-17-26.2

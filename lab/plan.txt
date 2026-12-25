@@ -1,4 +1,12 @@
-# twenty-eighth run: how often the server is silent for a second or two on an ordinary Nether flight on 26.1, and more flights with and without group 17
-Q-look*3 | versions | look | 3
-Q-with*4 | versions | h26.1 | 3
-Q-without*4 | versions | g26.1 | 3
+# twenty-ninth run: the last one before the merge of group 17, with the way out of a hole
+R-bowl | second_look_bowl | seventeenb vs sixteen |
+R-fast*2 | batch10 | seventeenb | 10.12fast
+R-ten | batch10 | seventeenb | 10.10,10.11,10.12,10.14,10.27
+R-mine | batch56 | seventeenb | 5
+R-level | level | seventeenb | --n 3 --fast
+S26.2 | versions | i26.2 | 1 2 5
+S26.1 | versions | i26.1 | 1 2 5
+S1.21.11 | versions | i1.21.11 | 1 2 5
+S1.21.10 | versions | i1.21.10 | 1 2 5
+S1.21.8 | versions | i1.21.8 | 1 2 5
+S1.21.5 | versions | i1.21.5 | 1 2 5
