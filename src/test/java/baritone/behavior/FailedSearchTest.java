@@ -508,6 +508,7 @@ public class FailedSearchTest {
         for (int x = 2; x <= 8; x++) {
             world.set(x, 60, 5, Blocks.NETHERRACK.defaultBlockState());
         }
+        betweenWalls();
         TestBaritone.set(Entity.class, world.player(), "onGround", true);
         goals.setGoalAndPath(FIRST);
         tick();
@@ -524,6 +525,18 @@ public class FailedSearchTest {
         assertTrue(goals.isActive());
     }
 
+    // or the lava would run down there, and not to us
+    private void betweenWalls() {
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 4; z <= 6; z++) {
+                if (z != 5 || x == 7) {
+                    world.set(x, 61, z, Blocks.NETHERRACK.defaultBlockState());
+                    world.set(x, 62, z, Blocks.NETHERRACK.defaultBlockState());
+                }
+            }
+        }
+    }
+
     @Test
     public void jumpsAwayFromLavaOntoALedge() {
         TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
@@ -531,6 +544,7 @@ public class FailedSearchTest {
         world.set(5, 60, 5, Blocks.NETHERRACK.defaultBlockState());
         world.set(4, 60, 5, Blocks.NETHERRACK.defaultBlockState());
         world.set(3, 61, 5, Blocks.NETHERRACK.defaultBlockState());
+        betweenWalls();
         TestBaritone.set(Entity.class, world.player(), "onGround", true);
         goals.setGoalAndPath(FIRST);
         tick();

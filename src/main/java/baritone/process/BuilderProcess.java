@@ -434,6 +434,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return paused;
     }
 
+    public boolean isWaitingForTheHotbar() {
+        return hotbarThatLacksIt != null;
+    }
+
     @Override
     public boolean build(String name, File schematic, Vec3i origin) {
         Optional<ISchematicFormat> format = SchematicSystem.INSTANCE.getByFile(schematic);
@@ -1381,15 +1385,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 goal = assemble(bcc, approxPlaceable, !saidItsInTheBackpack);
             }
             if (goal == null) {
-                if (Baritone.settings().skipFailedLayers.value && inLayers() && layer * layerHeight() < realSchematic.heightY()) {
-                    logDirect("Skipping layer that I cannot construct! Layer #" + layer);
-                    layer++;
-                    onlyNewLayer = incorrectPositions.isEmpty(); // or there's something on the list that we'd lose
-                    return onTick(calcFailed, isSafeToCancel, recursions + 1);
-                }
-                if (turnedUnknown) {
-                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
-                }
                 if (!part && !Baritone.settings().allowInventory.value && ctx.player().getInventory().items.stream().skip(9)
                         .anyMatch(stack -> stack.getItem() instanceof BlockItem && missing.keySet().stream().anyMatch(state -> state.getBlock() == ((BlockItem) stack.getItem()).getBlock()))) {
                     // the last of a stack is gone. whoever plays, or another mod, puts the next one there
@@ -1399,6 +1394,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                     hotbarThatLacksIt = hotbar();
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                }
+                if (Baritone.settings().skipFailedLayers.value && inLayers() && layer * layerHeight() < realSchematic.heightY()) {
+                    logDirect("Skipping layer that I cannot construct! Layer #" + layer);
+                    layer++;
+                    onlyNewLayer = incorrectPositions.isEmpty(); // or there's something on the list that we'd lose
+                    return onTick(calcFailed, isSafeToCancel, recursions + 1);
+                }
+                if (turnedUnknown) {
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
                 }
                 say("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;
