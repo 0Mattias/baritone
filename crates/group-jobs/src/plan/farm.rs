@@ -20,13 +20,15 @@ pub struct Field {
 }
 impl Field { pub fn wheat(area: Area, forever: bool) -> Field { Field { area, seeds: "wheat_seeds".into(), crop: "wheat".into(), any: false, forever, plot: 7, all: false } } }
 
-struct Plot { area: Area, ripe: u32, growing: u32, bare: u32, /** Of those, where nobody can plant anything. It may be too dark. */ dead: u32, /** Somebody has planted all they could since the last look. */ tried: bool, seen: Option<i64>, by: Option<(String, Task)>, asked: Option<(u64, i64)>, not_before: i64 }
+struct Plot { area: Area, ripe: u32, /** When somebody first saw something ripe there. */ since: Option<i64>, growing: u32, bare: u32, /** Of those, where nobody can plant anything. It may be too dark. */ dead: u32, /** Somebody has planted all they could since the last look. */ tried: bool, seen: Option<i64>, by: Option<(String, Task)>, asked: Option<(u64, i64)>, not_before: i64 }
 struct Hand { task: Task, act: Act, plot: Option<usize> }
 
 pub struct Farm { field: Field, plots: Vec<Plot>, hands: BTreeMap<String, Hand>, /** Out of seeds, and none in the chests. */ bare: bool, /** Who couldn't pick up what it had cut. */ full: BTreeSet<String> }
 
 /// Ticks between looks at a plot that nobody is on.
 const LOOK: i64 = 100;
+/// Ticks after which a single ripe plant is worth a walk, too.
+const OLD: i64 = 600;
 /// What grows, what to plant for it and what comes of it.
 const CROPS: [(&str, &str, &str); 5] = [("wheat", "wheat_seeds", "wheat"), ("carrots", "carrot", "carrot"), ("potatoes", "potato", "potato"), ("beetroots", "beetroot_seeds", "beetroot"), ("nether_wart", "nether_wart", "nether_wart")];
 /// Seeds that a farmer keeps.
@@ -38,21 +40,21 @@ impl Farm {
         let wide = if field.all { i32::MAX / 4 } else { field.plot };
         let steps = |from: i32, to: i32| { let w = to - from + 1; let n = (f64::from(w) / f64::from(wide)).round().max(1.) as i32; (0..n).map(move |i| (from + w * i / n, from + w * (i + 1) / n - 1)).collect::<Vec<_>>() };
         let plots = steps(a.min.z, a.max.z).into_iter().flat_map(|(z0, z1)| steps(a.min.x, a.max.x).into_iter().map(move |(x0, x1)| Area { min: Pos { x: x0, y: a.min.y, z: z0 }, max: Pos { x: x1, y: a.max.y, z: z1 } }))
-            .map(|area| Plot { area, ripe: 0, growing: 0, bare: 0, dead: 0, tried: false, seen: None, by: None, asked: None, not_before: 0 }).collect();
+            .map(|area| Plot { area, ripe: 0, since: None, growing: 0, bare: 0, dead: 0, tried: false, seen: None, by: None, asked: None, not_before: 0 }).collect();
         Farm { field, plots, hands: BTreeMap::new(), bare: false, full: BTreeSet::new() }
     }
     pub fn plot_count(&self) -> usize { self.plots.len() }
     /// Worth going there. While hardly any of a plot is ripe it isn't, or a bot would run after every single plant. With two fifths,
     /// three bots at a small field stood there for a minute with a third of it ripe.
-    fn worth(&self, p: &Plot, seeds: bool) -> bool {
+    fn worth(&self, p: &Plot, seeds: bool, now: i64) -> bool {
         let bare = p.bare - p.dead;
         let work = p.ripe + if seeds { bare } else { 0 };
-        p.seen.is_some() && work > 0 && (!self.field.forever || p.growing == 0 || work * 5 >= p.ripe + bare + p.growing)
+        p.seen.is_some() && work > 0 && (!self.field.forever || p.growing == 0 || work * 5 >= p.ripe + bare + p.growing || p.since.is_some_and(|t| now - t > OLD))
     }
     fn seeds(&self, desk: &Desk) -> bool { have(&desk.stores.all_free(), &self.field.seeds) > 0 || desk.stores.unknown() || desk.bots.values().any(|b| self.hands.contains_key(&b.id) && have(b.bag(), &self.field.seeds) > 0) }
     fn open(&self, desk: &Desk) -> Vec<usize> {
         let seeds = self.seeds(desk);
-        (0..self.plots.len()).filter(|i| { let p = &self.plots[*i]; (self.field.all || p.by.is_none()) && p.not_before <= desk.now && self.worth(p, seeds) }).collect()
+        (0..self.plots.len()).filter(|i| { let p = &self.plots[*i]; (self.field.all || p.by.is_none()) && p.not_before <= desk.now && self.worth(p, seeds, desk.now) }).collect()
     }
 
     fn follow(&mut self, desk: &mut Desk, id: &str) -> bool {
@@ -70,6 +72,7 @@ impl Farm {
             if !self.field.all { p.by = None; }
             // Somebody has to look before anybody goes there again.
             p.seen = None;
+            p.since = None;
             p.asked = None;
             if on == On::Stuck(Why::NoWay) { p.not_before = desk.now + 200; }
             if on == On::Stuck(Why::Full) { self.full.insert(id.into()); }
@@ -122,6 +125,7 @@ impl Job for Farm {
         let Seen::Crops { ripe, growing, bare, most } = what else { return };
         for p in self.plots.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) {
             (p.ripe, p.growing, p.bare, p.seen, p.asked) = (*ripe, *growing, *bare, Some(now), None);
+            p.since = if *ripe == 0 { None } else { p.since.or(Some(now)) };
             // What is bare right after somebody planted all they could stays bare.
             p.dead = if std::mem::take(&mut p.tried) { *bare } else { p.dead.min(*bare) };
         }
