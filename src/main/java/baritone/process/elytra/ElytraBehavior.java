@@ -649,6 +649,10 @@ public final class ElytraBehavior implements Helper {
 
     public void onChunkEvent(ChunkEvent event) {
         if (event.isPostPopulate() && this.npfContext != null) {
+            final long key = ChunkPos.asLong(event.getX(), event.getZ());
+            final long now = System.nanoTime();
+            SEEN.put(key, new long[]{now});
+            npfContext.lookPacked = SEEN;
             final LevelChunk chunk = ctx.world().getChunk(event.getX(), event.getZ());
             npfContext.queueForPacking(chunk);
         }
@@ -660,6 +664,14 @@ public final class ElytraBehavior implements Helper {
 
     public void onReceivePacket(PacketEvent event) {
         this.silentTicks = 0;
+        final long nanos = System.nanoTime();
+        this.worstGap = Math.max(this.worstGap, nanos - this.lastPacketNanos);
+        this.lastPacketNanos = nanos;
+        if (event.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundSetTimePacket t) {
+            this.tps = String.format("SERVER %d ticks in %d ms", t.gameTime() - this.timeTicks, (nanos - this.timeNanos) / 1000000);
+            this.timeTicks = t.gameTime();
+            this.timeNanos = nanos;
+        }
         if (event.getPacket() instanceof ClientboundBlockChangedAckPacket) {
             // comes for every item that is used, right after what it did. so either the firework is there, or it won't be
             ctx.minecraft().execute(() -> this.unansweredFireworkTicks = 0);
@@ -812,6 +824,7 @@ public final class ElytraBehavior implements Helper {
         }
 
         final SolverContext solverContext = this.new SolverContext(false);
+        final boolean gotLast = this.pendingSolution != null;
         this.solveNextTick = true;
 
         // If there's no previously calculated solution to use, or the context used at the end of last tick doesn't match this tick
@@ -823,6 +836,8 @@ public final class ElytraBehavior implements Helper {
         } else {
             solution = null;
         }
+
+        this.look(solverContext, solution, gotLast, canSolve);
 
         if (this.deployedFireworkLastTick) {
             this.nextTickBoostCounter[solverContext.boost.isBoosted() ? 1 : 0]++;
@@ -896,6 +911,63 @@ public final class ElytraBehavior implements Helper {
                 solution.forceUseFirework || inLava,
                 canSolve
         );
+    }
+
+    private static final Map<Long, long[]> SEEN = new ConcurrentHashMap<>();
+    private Vec3 expected;
+    private float lastHealth = 20;
+    private long lastPacketNanos = System.nanoTime();
+    private long worstGap;
+    private long timeNanos;
+    private long timeTicks;
+    private String tps = "";
+
+    private void look(final SolverContext c, final Solution s, final boolean gotLast, final boolean canSolve) {
+        final var p = ctx.player();
+        final Vec3 v = c.motion;
+        final AABB b = c.boundingBox;
+        final BlockTest world = (x, y, z) -> this.bsi.get0(x, y, z).getBlock() instanceof AirBlock;
+        final BlockTest known = (x, y, z) -> !c.boi.get0(x, y, z);
+        final String copy = (canSolve ? stoppedSideways(b, v, 0, known) ? "K" : stoppedSideways(b, v, SERVER_COPY_MARGIN, known) ? "k" : "-" : "?") + (stoppedSideways(b, v, 0, world) ? "W" : "-");
+        final double err = this.expected == null ? -1 : this.expected.distanceTo(c.start);
+        String next = "";
+        this.expected = null;
+        if (s != null) {
+            final Vec3 look = RotationUtils.calcLookDirectionFromRotation(s.rotation);
+            this.expected = c.start.add(step(v, look, s.rotation.getPitch()));
+            next = String.format("%.0f/%.0f %s%s%s to %s", s.rotation.getYaw(), s.rotation.getPitch(), s.solvedPitch ? "" : "NOPITCH ", s.escape ? "ESCAPE " : "", s.how, s.goingTo == null ? "-" : String.format("%.0f %.0f %.0f", s.goingTo.x, s.goingTo.y, s.goingTo.z));
+        }
+        System.out.println(String.format("EL %d %.3f %.3f %.3f v %.3f %.3f %.3f sp %.2f boost %s/%d copy %s err %.3f %s%s %s near %d of %d%s path %x fw %d gap %d ms %s", p.tickCount, c.start.x, c.start.y, c.start.z, v.x, v.y, v.z, v.length(),
+                c.boost.fireworkTicksExisted, c.boost.minimumBoostTicks, copy, err, canSolve ? "" : "NOLOCK ", gotLast ? "" : "nolast", next, c.playerNear, c.path.size(), this.pathManager.recalculating ? " recalc" : "",
+                System.identityHashCode(c.path) & 0xffff, this.remainingFireworkTicks, this.worstGap / 1000000, this.tps));
+        this.worstGap = 0;
+        this.tps = "";
+        if (p.getHealth() < this.lastHealth) {
+            final StringBuilder o = new StringBuilder(String.format("ELHIT %d lost %.1f %s%s;", p.tickCount, this.lastHealth - p.getHealth(), p.horizontalCollision ? "h" : "", p.verticalCollision ? "v" : ""));
+            final int x = fastFloor(c.start.x);
+            final int y = fastFloor(c.start.y);
+            final int z = fastFloor(c.start.z);
+            for (int i = -1; i <= 1; i++) {
+                for (int k = -1; k <= 1; k++) {
+                    final int cx = (x >> 4) + i;
+                    final int cz = (z >> 4) + k;
+                    final long[] seen = SEEN.get(ChunkPos.asLong(cx, cz));
+                    o.append(" ").append(cx).append(',').append(cz).append(seen == null ? ":never" : ":" + (System.nanoTime() - seen[0]) / 50000000 + (seen.length > 1 ? "/" + (System.nanoTime() - seen[1]) / 50000000 : "/unpacked"));
+                }
+            }
+            int off = 0;
+            for (int i = -24; i <= 24; i++) for (int j = -12; j <= 12; j++) for (int k = -24; k <= 24; k++) if (known.passable(x + i, y + j, z + k) != world.passable(x + i, y + j, z + k)) off++;
+            o.append(" differs ").append(off).append(" blocks around, z down x right from ").append(x - 5).append(' ').append(z - 5);
+            for (int j = -2; j <= 3; j++) {
+                o.append(" y").append(y + j).append(' ');
+                for (int k = -5; k <= 5; k++) {
+                    for (int i = -5; i <= 5; i++) o.append(world.passable(x + i, y + j, z + k) ? '.' : '#');
+                    o.append('/');
+                }
+            }
+            System.out.println(o);
+        }
+        this.lastHealth = p.getHealth();
     }
 
     public void onPostTick(TickEvent event) {
@@ -1027,12 +1099,15 @@ public final class ElytraBehavior implements Helper {
                             if (pitch.survival > longestTicks) {
                                 longestTicks = pitch.survival;
                                 longest = new Solution(context, new Rotation(yaw, pitch.pitch), dest, true, pitch.forceUseFirework);
+                                longest.how = attempt + "," + pass[1] + " i" + (i - playerNear) + " surv" + pitch.survival;
                             }
                             continue;
                         }
 
                         // A solution was found with yaw AND pitch, so just immediately return it.
-                        return new Solution(context, new Rotation(yaw, pitch.pitch), dest, true, pitch.forceUseFirework);
+                        final Solution found = new Solution(context, new Rotation(yaw, pitch.pitch), dest, true, pitch.forceUseFirework);
+                        found.how = attempt + "," + pass[1] + " i" + (i - playerNear);
+                        return found;
                     }
                 }
             }
@@ -1106,6 +1181,7 @@ public final class ElytraBehavior implements Helper {
                 return;
             }
             logVerbose("attempting to use firework" + (forceUseFirework ? " (forced)" : ""));
+            System.out.println("ELROCKET " + ctx.player().tickCount + (forceUseFirework ? " forced" : "") + " at " + rotation.getYaw() + " " + rotation.getPitch() + " hits " + this.fireworkHitsWall(context, rotation));
             this.useFirework(rotation, hand);
             // it burns for the server's ticks, not for ours
             this.minimumBoostTicks = (int) (10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0)) * this.baritone.ticksPerServerTick());
@@ -1339,6 +1415,7 @@ public final class ElytraBehavior implements Helper {
     }
 
     private static final class Solution {
+        String how = "";
 
         public final SolverContext context;
         public final Rotation rotation;

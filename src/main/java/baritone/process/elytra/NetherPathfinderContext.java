@@ -79,6 +79,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
     // Visible for access in BlockStateOctreeInterface
     final NetherPathfinder context;
     private final long seed;
+    volatile Map<Long, long[]> lookPacked;
     // write locked operations
     private final ExecutorService writeExecutor = Executors.newSingleThreadExecutor();
     // operations that don't make changes to the chunk cache. could use multiple threads but i'm not sure if it would cause problems.
@@ -178,6 +179,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                 writeLock.lock();
                 try {
                     this.context.insertChunk(chunk.getPos().x, chunk.getPos().z, packed);
+                    if (this.lookPacked != null) this.lookPacked.computeIfPresent(chunk.getPos().toLong(), (k, was) -> new long[]{was[0], System.nanoTime()});
                 } finally {
                     writeLock.unlock();
                 }
