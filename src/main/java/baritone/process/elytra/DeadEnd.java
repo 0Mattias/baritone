@@ -26,7 +26,7 @@ import java.util.function.Predicate;
 /**
  * Circling in one place with no way on and no safe landing spot. A flight that gets out of such a place
  * does so within seconds, so after half a minute there is no way, and circling on only uses up the fireworks. Then the
- * flight comes down where it is, unless there is lava below.
+ * flight comes down where it is, unless there is lava or water below.
  */
 public final class DeadEnd {
 
@@ -42,8 +42,8 @@ public final class DeadEnd {
         CIRCLE,
         /** There is no way on, and it's safe to come down here */
         GLIDE_DOWN,
-        /** There is no way on, and there is lava below */
-        ABOVE_LAVA
+        /** There is no way on, and there is lava or water below */
+        NOT_DRY_BELOW
     }
 
     private Vec3 start;
@@ -69,7 +69,7 @@ public final class DeadEnd {
         }
         final int over = ++this.ticksInAir - GIVE_UP_TICKS;
         if (over >= 0 && over % LAVA_CHECK_INTERVAL == 0) {
-            this.verdict = lavaBelow.getAsBoolean() ? Verdict.ABOVE_LAVA : Verdict.GLIDE_DOWN;
+            this.verdict = lavaBelow.getAsBoolean() ? Verdict.NOT_DRY_BELOW : Verdict.GLIDE_DOWN;
         }
         return this.verdict;
     }

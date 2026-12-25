@@ -75,8 +75,8 @@ public class DeadEndTest {
 
     @Test
     public void keepsCirclingAboveLavaUntilItIsPastIt() {
-        assertEquals(Verdict.ABOVE_LAVA, circle(DeadEnd.GIVE_UP_TICKS, true));
-        assertEquals(Verdict.ABOVE_LAVA, circle(DeadEnd.LAVA_CHECK_INTERVAL - 1, false));
+        assertEquals(Verdict.NOT_DRY_BELOW, circle(DeadEnd.GIVE_UP_TICKS, true));
+        assertEquals(Verdict.NOT_DRY_BELOW, circle(DeadEnd.LAVA_CHECK_INTERVAL - 1, false));
         assertEquals(Verdict.GLIDE_DOWN, circle(1, false));
     }
 
