@@ -160,6 +160,8 @@ public final class ElytraBehavior implements Helper {
     private static final int MIN_CACHE_CULL_DISTANCE = 1024; // the corner of 32 chunks view distance is at 724
 
     private static final long SEGMENT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(1);
+    // no flight strays this far from its path by itself
+    private static final double LOST_DISTANCE = 192;
 
     public final class PathManager {
 
@@ -180,6 +182,9 @@ public final class ElytraBehavior implements Helper {
         // like ticksNearUnchanged, but asking for a new segment or touching the ground doesn't start it over
         private int ticksWithoutProgress;
         private long saidRecomputeFailedAt;
+        // see lookFromHereWhenLost
+        private boolean lost;
+        private long lookFromHereAt = System.nanoTime();
         private int playerNear;
         // see setLastPath
         private boolean lastPath;
@@ -208,6 +213,9 @@ public final class ElytraBehavior implements Helper {
             }
 
             if (this.lastPath) {
+                return;
+            }
+            if (this.lookFromHereWhenLost()) {
                 return;
             }
 
@@ -259,6 +267,36 @@ public final class ElytraBehavior implements Helper {
                             }
                         }
                     });
+        }
+
+        /**
+         * The server can put the player somewhere else altogether, and the path stays where it was: with a home or a
+         * warp, or because it had something to say about where they are. Nothing else here asks for another one then. The
+         * chunks around the old one aren't there any more, which looks like they aren't there yet.
+         *
+         * @return Whether the path is somewhere else
+         */
+        private boolean lookFromHereWhenLost() {
+            final BetterBlockPos nearest = this.path.get(this.playerNear);
+            final BetterBlockPos feet = ctx.playerFeet();
+            // not the height: a path above the build limit is that far above somebody who fell off it
+            final double x = nearest.x - feet.x;
+            final double z = nearest.z - feet.z;
+            if (process.state == ElytraProcess.State.LANDING || process.state == ElytraProcess.State.GET_TO_JUMP || process.state == ElytraProcess.State.PAUSE
+                    || x * x + z * z < LOST_DISTANCE * LOST_DISTANCE) {
+                this.lost = false;
+                return false;
+            }
+            if (!this.recalculating && System.nanoTime() - this.lookFromHereAt >= 0) {
+                this.lookFromHereAt = System.nanoTime() + SEGMENT_RETRY_DELAY_NANOS;
+                if (!this.lost) {
+                    logDirect("A long way off the path, looking for a new one from here");
+                    this.lost = true;
+                }
+                this.recalculating = true;
+                this.pathToDestination();
+            }
+            return true;
         }
 
         /**

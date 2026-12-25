@@ -186,4 +186,23 @@ public class ElytraPathManagerTest {
         }
         assertFalse("still goes through the rock: " + flight.pathManager.getPath(), goesThroughRock(flight.pathManager.getPath(), flight.pathManager.getNear()));
     }
+
+    @Test
+    public void whoIsTeleportedAwayGetsAPathFromThere() throws Exception {
+        // #home, or a server that teleports a tick after #elytra was typed. the path stayed where it was, and the player
+        // glided into the ground and stood there
+        game.standAt(new Vec3(8.5, 80, 8.5));
+        game.player.gliding = true;
+        game.await(flight.pathManager.pathToDestination());
+        loadChunks();
+        final Vec3 home = new Vec3(8.5, 80, 1008.5);
+        game.standAt(home);
+        assertTrue(flight.pathManager.getPath().get(0).z < 100);
+        for (long end = System.nanoTime() + 10_000_000_000L; flight.pathManager.getPath().get(0).z < 900 && System.nanoTime() < end; Thread.sleep(5)) {
+            flight.pathManager.tick();
+            game.runQueue();
+        }
+        assertTrue("still starts where the player was: " + flight.pathManager.getPath().get(0), flight.pathManager.getPath().get(0).z > 900);
+        assertTrue("still leads to the goal", flight.pathManager.getPath().getLast().x > 90);
+    }
 }
