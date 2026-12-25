@@ -21,11 +21,16 @@ import baritone.TestBaritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.NetherPathfinderContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -34,6 +39,8 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+
+import java.util.Arrays;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -49,6 +56,7 @@ public class ElytraOnFootTest {
     private TestYard yard;
     private ElytraProcess process;
     private NetherPathfinderContext terrain;
+    private ElytraBehavior flight;
 
     @Before
     public void setUp() {
@@ -60,6 +68,7 @@ public class ElytraOnFootTest {
         yard.inventory.items.set(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
         TestBaritone.set(Entity.class, yard.me(), "deltaMovement", Vec3.ZERO);
         TestBaritone.set(Entity.class, yard.me(), "chunkPosition", new ChunkPos(0, 0));
+        TestBaritone.set(LivingEntity.class, yard.me(), "attributes", new AttributeMap(DefaultAttributes.getSupplier(EntityType.PLAYER)));
         process = (ElytraProcess) ElytraProcess.create(yard.baritone);
         terrain = new NetherPathfinderContext(yard.settings.elytraNetherSeed.value, null, yard.world());
         TestBaritone.set(ElytraProcess.class, process, "npfContext", terrain);
@@ -67,7 +76,8 @@ public class ElytraOnFootTest {
         TestBaritone.set(ElytraProcess.class, process, "allowAboveBuildLimit", yard.settings.elytraAllowAboveBuildLimit.value);
         TestBaritone.set(ElytraProcess.class, process, "allowAboveRoof", yard.settings.elytraAllowAboveRoof.value);
         process.state = ElytraProcess.State.START_FLYING;
-        TestBaritone.set(ElytraProcess.class, process, "behavior", new ElytraBehavior(yard.baritone, process, terrain, new BlockPos(1000, 80, 8), false));
+        flight = new ElytraBehavior(yard.baritone, process, terrain, new BlockPos(1000, 80, 8), false);
+        TestBaritone.set(ElytraProcess.class, process, "behavior", flight);
         yard.stand(8, 64, 8);
     }
 
@@ -84,6 +94,28 @@ public class ElytraOnFootTest {
     private void move(boolean onGround, Vec3 motion) {
         TestBaritone.set(Entity.class, yard.me(), "onGround", onGround);
         TestBaritone.set(Entity.class, yard.me(), "deltaMovement", motion);
+    }
+
+    private boolean says(String what) {
+        return yard.chat.stream().anyMatch(line -> line.contains(what));
+    }
+
+    // on the way, with a path that goes on, and in a world where all of it is loaded
+    private void touchDown() {
+        yard.surround();
+        yard.set(yard.settings.elytraAutoJump, false);
+        TestBaritone.set(ElytraProcess.class, process, "hasFlown", true);
+        flight.pathManager.setLastPath(Arrays.asList(new BetterBlockPos(8, 70, 8), new BetterBlockPos(12, 70, 8)));
+    }
+
+    private boolean hops(int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            tick();
+            if (process.isTakingOff()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void fillWithSnow() {
@@ -169,4 +201,31 @@ public class ElytraOnFootTest {
         TestBaritone.set(ElytraProcess.class, process, "hasFlown", true);
         assertNotNull(tick().goal);
     }
+
+    @Test
+    public void takesOffAgainWhereItTouchedDown() {
+        touchDown();
+        assertTrue(yard.chat.toString(), hops(60));
+        assertTrue(says("Touched down on the way"));
+    }
+
+    @Test
+    public void healsBeforeItTakesOffAgain() {
+        touchDown();
+        yard.health(3);
+        assertFalse(hops(200));
+        assertEquals(yard.chat.toString(), 1, yard.chat.stream().filter(line -> line.contains("3 health left")).count());
+        yard.health(8);
+        assertTrue(hops(60));
+    }
+
+    @Test
+    public void takesOffHurtWhereSomethingGoesOnHurtingIt() {
+        touchDown();
+        yard.health(6);
+        assertFalse(hops(100));
+        yard.health(4);
+        assertTrue(hops(60));
+    }
+
 }

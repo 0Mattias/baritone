@@ -51,6 +51,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -161,6 +162,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean hasFlown;
     private Hop hop = new Hop();
     private boolean jumpedInLava;
+    private boolean saidHealing; // since the last time in the air
 
     private WayOut wayOut; // on foot, see walkOut()
     private static final int MIN_TAKEOFF_FALL = 8;
@@ -380,6 +382,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (ctx.player().isFallFlying()) {
             this.hasFlown = true;
             this.hop.letGo();
+            this.saidHealing = false;
             this.wayOut = null;
             if (this.state == State.PAUSE || this.state == State.GET_TO_JUMP) {
                 this.state = State.FLYING; // before it got to the jump. back on the ground it has to look for one again
@@ -626,7 +629,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final boolean standing = player.onGround() && !wet && ctx.playerMotion().multiply(1, 0, 1).length() < 0.001;
         // looking into a chest, mining or eating, they're busy here
         final boolean busy = player.isUsingItem() || player.swinging || player.containerMenu != player.inventoryMenu;
-        final boolean wanted = !busy && !isForSwarm() && !this.hasGivenUp()
+        boolean wanted = !busy && !isForSwarm() && !this.hasGivenUp()
                 && !this.waitingForChunks // in the air there would be nothing to steer by
                 && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
         if (player.isInLava() && !busy && !isForSwarm() && !this.hasGivenUp() && !this.behavior.pathManager.getPath().isEmpty()) {
@@ -635,6 +638,17 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.jumpedInLava = !this.jumpedInLava;
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, this.jumpedInLava);
             return true;
+        }
+        final float enough = Math.min(Hop.ENOUGH_HEALTH, player.getMaxHealth());
+        if (wanted && standing && !this.hop.isInHop() && this.hop.waitsToHeal(player.getHealth(), enough, this::isLavaClose)) {
+            wanted = false;
+            if (!this.saidHealing) {
+                this.saidHealing = true;
+                logDirect("Touched down with " + Mth.ceil(player.getHealth()) + " health left. Taking off again once it's " + Mth.ceil(enough) + ", or jump yourself");
+                if (Baritone.settings().notificationOnPathComplete.value) {
+                    logNotification("Waiting on the ground, low on health", true);
+                }
+            }
         }
         final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position(), this::isLavaClose);
         if (action == Hop.Action.JUMP && this.hop.isFirst()) {
