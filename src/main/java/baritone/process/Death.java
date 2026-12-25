@@ -21,7 +21,10 @@ import baritone.Baritone;
 import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.utils.IPlayerContext;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+
+import java.lang.ref.WeakReference;
 
 /**
  * Notices when the player has died and woken up in another dimension, as after a death in the nether. The coordinates
@@ -32,6 +35,7 @@ final class Death implements AbstractGameEventListener {
 
     private final IPlayerContext ctx;
     private ResourceKey<Level> diedIn; // since the last look at where we woke up
+    private WeakReference<Player> died = new WeakReference<>(null); // waking up makes a new player
 
     Death(Baritone baritone) {
         this.ctx = baritone.getPlayerContext();
@@ -42,6 +46,7 @@ final class Death implements AbstractGameEventListener {
     public void onPlayerDeath() {
         Level world = ctx.world();
         diedIn = world == null ? null : world.dimension();
+        died = new WeakReference<>(ctx.player());
     }
 
     /**
@@ -55,13 +60,12 @@ final class Death implements AbstractGameEventListener {
      * @return Whether we have died since the last order and are in another dimension because of that. Says so once
      */
     boolean tookUsToAnotherDimension() {
-        if (diedIn == null) {
+        // the news of the death can come a tick before that of the health, so being alive says nothing yet
+        if (diedIn == null || ctx.player() == died.get()) {
             return false;
         }
         boolean moved = ctx.world().dimension() != diedIn;
-        if (moved || !ctx.player().isDeadOrDying()) {
-            diedIn = null;
-        }
+        diedIn = null;
         return moved;
     }
 }
