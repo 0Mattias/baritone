@@ -366,6 +366,7 @@ public class BuilderForbiddenBlocksTest {
         TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
         TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", hasThrowaway);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Arrays.asList(Blocks.OAK_PLANKS.defaultBlockState(), Blocks.WHITE_CARPET.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 2D);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 40D);
         return bcc.costOfPlacingAt(0, 64, 0, Blocks.AIR.defaultBlockState());
     }
@@ -527,6 +528,27 @@ public class BuilderForbiddenBlocksTest {
             world.rows[0][0] = block;
             assertFalse("lies on " + block, waits(world, Blocks.SAND, 65));
         }
+    }
+
+    /**
+     * Free is only what stays there when we step on it
+     */
+    @Test
+    public void sandOverLavaIsNoStep() throws Exception {
+        World world = new World(row(Blocks.STONE), row(Blocks.LAVA), row(Blocks.AIR));
+        BuilderCalculationContext bcc = start(world, row(Blocks.STONE), row(Blocks.LAVA), row(Blocks.SAND));
+        carry(Blocks.SAND);
+        assertTrue(isLeft(bcc));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", false);
+        TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", List.of(Blocks.SAND.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 2D);
+        lowest = 2; // what's below is nobody's, so it may fall there
+        assertEquals("with nothing but sand", ActionCosts.COST_INF, bcc.costOfPlacingAt(0, 66, 0, Blocks.AIR.defaultBlockState()), 0);
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue("dirt does it", bcc.costOfPlacingAt(0, 66, 0, Blocks.AIR.defaultBlockState()) > 0);
+        world.rows[1][0] = Blocks.STONE;
+        assertEquals(0, bcc.costOfPlacingAt(0, 66, 0, Blocks.AIR.defaultBlockState()), 0);
     }
 
     @Test

@@ -509,6 +509,13 @@ public interface MovementHelper extends ActionCosts, Helper {
         return state.getBlock() == Blocks.TRIPWIRE && state.getValue(TripWireBlock.ATTACHED);
     }
 
+    /**
+     * Whether it's sand or the like with nothing to lie on, so nobody can stand on it there
+     */
+    static boolean fallsAway(BlockState state, BlockState below) {
+        return state.getBlock() instanceof FallingBlock && FallingBlock.isFree(below);
+    }
+
     static boolean avoidWalkingInto(BlockState state) {
         Block block = state.getBlock();
         return !state.getFluidState().isEmpty()
