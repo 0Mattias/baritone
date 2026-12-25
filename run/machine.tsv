@@ -1,0 +1,7 @@
+[00:43:07] on=True load=5.6 The game is running normallyTarget tick rate: 40.0 per second. Average time per tick: 14.1ms (Target: 25.0ms)Percentiles: P50: 12.0ms P95: 30.0ms P99: 73.7ms, sample: 100
+[00:44:07] on=True load=4.4 The game is running normallyTarget tick rate: 40.0 per second. Average time per tick: 9.2ms (Target: 25.0ms)Percentiles: P50: 8.1ms P95: 17.3ms P99: 20.3ms, sample: 100
+[00:45:06] on=True load=4.9 The game is running normallyTarget tick rate: 40.0 per second. Average time per tick: 9.9ms (Target: 25.0ms)Percentiles: P50: 8.6ms P95: 22.0ms P99: 26.8ms, sample: 100
+[00:46:06] on=True load=4.8 The game is running normallyTarget tick rate: 40.0 per second. Average time per tick: 8.9ms (Target: 25.0ms)Percentiles: P50: 7.5ms P95: 21.3ms P99: 25.4ms, sample: 100
+[00:47:06] on=True load=4.2 The game is running normallyTarget tick rate: 40.0 per second. Average time per tick: 7.0ms (Target: 25.0ms)Percentiles: P50: 5.5ms P95: 13.1ms P99: 24.7ms, sample: 100
+[00:48:06] on=True load=3.2 The game is running normallyTarget tick rate: 40.0 per second. Average time per tick: 7.5ms (Target: 25.0ms)Percentiles: P50: 6.4ms P95: 12.9ms P99: 18.6ms, sample: 100
+[00:49:06] on=True load=3.6 The game is running normallyTarget tick rate: 40.0 per second. Average time per tick: 5.5ms (Target: 25.0ms)Percentiles: P50: 5.2ms P95: 8.8ms P99: 10.3ms, sample: 100
