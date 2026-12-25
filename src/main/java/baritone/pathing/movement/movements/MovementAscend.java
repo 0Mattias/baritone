@@ -244,6 +244,7 @@ public class MovementAscend extends Movement {
                     return state;
                 }
                 state.setInput(Input.MOVE_BACK, true);
+                state.setInput(Input.SNEAK, true); // there can be a drop behind us
             }
 
             return state;

@@ -261,6 +261,13 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         anticipatedDrops = copy;
     }
 
+    /**
+     * #pause and #resume. Whoever says so knows of a death in between, as with a build
+     */
+    public void resume() {
+        death.forget();
+    }
+
     @Override
     public void onLostControl() {
         mine(0, (BlockOptionalMetaLookup) null);
@@ -271,7 +278,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return "Mine " + filter;
     }
 
-    private PathingCommand updateGoal() {
+    // synchronized as a rescan can find nothing and end this in the middle of it, and then there's no filter
+    private synchronized PathingCommand updateGoal() {
         BlockOptionalMetaLookup filter = filterFilter();
         if (filter == null) {
             return null;
@@ -286,7 +294,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         locs.addAll(dropped);
         if (!locs.isEmpty()) {
             CalculationContext context = new CalculationContext(baritone);
-            knownOreLocations = prune(context, locs, filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, dropped);
+            knownOreLocations = pruneKnown(context, locs, filter, dropped);
             // it still knows of the others, a tool can come back
             List<BlockPos> locs2 = knownOreLocations.stream().filter(this::isWithinReach).collect(Collectors.toList());
             // when that was the last of them there is nothing to path to. a search with no goals fails, and that cancels the mine
@@ -316,7 +324,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
         if (!legit && !Baritone.settings().exploreForBlocks.value) {
-            return null;
+            // it can still know of some that it has no tool for, and nothing of the others behind those. the next scan does
+            boolean scansAgain = !knownOreLocations.isEmpty() && Baritone.settings().mineGoalUpdateInterval.value != 0;
+            return scansAgain ? new PathingCommand(null, PathingCommandType.REQUEST_PAUSE) : null;
         }
         // only when we should explore for blocks or are in legit mode we do this
         int y = exploringLevel(Baritone.settings().legitMineYLevel.value, ctx.world().dimensionType().minY());
@@ -472,6 +482,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped, longScan);
         leaveOut(locs, dropped);
         locs.addAll(dropped);
+        Set<Block> without = outOfReach;
+        locs.removeIf(pos -> without.contains(context.bsi.get0(pos).getBlock())); // an item can lie in snow that there's no shovel for
         synchronized (this) {
             if (this.filter != lookedFor) {
                 return; // we're mining something else now (or nothing), this answer is for the old one
@@ -841,9 +853,20 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 }
             }
         }
-        knownOreLocations = prune(new CalculationContext(baritone), knownOreLocations, filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, dropped);
+        knownOreLocations = pruneKnown(new CalculationContext(baritone), knownOreLocations, filter, dropped);
         leaveOut(knownOreLocations, dropped);
         return true;
+    }
+
+    /**
+     * As many as there may be of those that it has a tool for, and then of the others, which must not take their place
+     */
+    private List<BlockPos> pruneKnown(CalculationContext context, List<BlockPos> locs, BlockOptionalMetaLookup filter, List<BlockPos> dropped) {
+        int max = Baritone.settings().mineMaxOreLocationsCount.value;
+        List<BlockPos> all = prune(context, locs, filter, Integer.MAX_VALUE, blacklist, dropped);
+        List<BlockPos> known = all.stream().filter(this::isWithinReach).limit(max).collect(Collectors.toList());
+        all.stream().filter(pos -> !isWithinReach(pos)).limit(max).forEach(known::add);
+        return known;
     }
 
     private static List<BlockPos> prune(CalculationContext ctx, List<BlockPos> locs2, BlockOptionalMetaLookup filter, int max, List<BlockPos> blacklist, List<BlockPos> dropped) {
