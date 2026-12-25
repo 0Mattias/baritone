@@ -41,25 +41,33 @@ def spring(b, each_n, only=None):
         report(b, name, spring.__doc__, runs)
 
 
-def poured(b, n, onto="pink_petals"):
+PLANTS = ["air", "short_grass", "pink_petals"]  # in the way of the click, whole or only a quarter of the block. On stone they'd break off before he comes
+
+
+def knows(b, block):
+    "Whether this version has the block"
+    return "Unknown block" not in b.s(f"execute if block 97 -60 97 {block}")
+
+
+def poured(b, n, onto):
     "20 blocks down with a bucket, onto something flat that the water takes along"
     from parts.versions import fall
     b.walk(); b.c("forceload add 96 96 111 111", "(3 s)", "fill 98 -42 98 102 -41 102 air", "setblock 100 -41 100 stone"); got = []
     for i in range(n):
-        t, hp = fall(b, "100.5 -40 100.5", "fill 97 -61 97 103 -61 103 stone", f"fill 97 -60 97 103 -60 103 {onto}")
-        w = {k: len(b.said(v)) for k, v in (("changed", "Something has changed"), ("no path", "No path found"), ("swims", "swimming out of the water"))}; got.append((t, hp)); w["ran off"] = sum("water" in v for v in b.cells(97, -60, 97, 104, -59, 103).values()); b.lab.say(f"      {i + 1}: {t if t is None else round(t, 1)} s, health {hp}, {w}")
-    b.check("poured", poured.__doc__, all(t is not None and hp == 20 for t, hp in got), f"{sum(t is not None for t, _ in got)} of {n} there, health {[hp for _, hp in got]}", "all, unhurt")
+        t, hp = fall(b, f"100.5 -40 {(100.5, 100.3, 100.7)[i % 3]}", "fill 97 -61 97 103 -61 103 grass_block", f"fill 97 -60 97 103 -60 103 {onto}")
+        w = {k: len(b.said(v)) for k, v in (("changed", "Something has changed"), ("no path", "No path found"), ("swims", "swimming out of the water"))}; w["water left"] = sum("water" in v for v in b.cells(97, -60, 97, 104, -59, 103).values()); got.append((t, hp, w["water left"])); b.lab.say(f"      {i + 1}: {t if t is None else round(t, 1)} s, health {hp}, {w}")
+    b.check(f"poured {onto}", f"20 blocks down with a bucket, onto {onto}", all(t is not None and hp == 20 and not left for t, hp, left in got), f"{sum(t is not None for t, _, _ in got)} of {n} there, {sum(hp == 20 for _, hp, _ in got)} unhurt, {sum(not left for _, _, left in got)} took all the water back", "all three, each time")
 
 
 def run(lab, more):
-    p = argparse.ArgumentParser(); p.add_argument("--each", type=int, default=2); p.add_argument("--only"); p.add_argument("--fall", type=int, default=0); p.add_argument("--onto", default="pink_petals"); p.add_argument("--away", type=int, default=0, help="ms to the server, each way"); p.add_argument("--uneven", type=int, default=0, help="and up to this many more"); q = p.parse_args(more)
+    p = argparse.ArgumentParser(); p.add_argument("--each", type=int, default=2); p.add_argument("--only"); p.add_argument("--fall", type=int, default=0); p.add_argument("--onto", default="", help="one plant or several, short_grass,pink_petals. Otherwise all that the version has"); p.add_argument("--away", type=int, default=0, help="ms to the server, each way"); p.add_argument("--uneven", type=int, default=0, help="and up to this many more"); q = p.parse_args(more)
     for build in ("new", "old"):
         if not lab.jars[build]: continue
         if len([j for j in lab.jars.values() if j]) > 1: lab.say(f"===== the {'first' if build == 'new' else 'second'} build named =====")
         b = Batch(lab, build); awake(b)
         d = Uneven(lab, q.away, q.uneven) if q.uneven else Slow(lab, q.away) if q.away else None
         if d: b.g.leave(); b.g.join(d.address)
-        if q.fall: each(b, [("poured", lambda b: poured(b, q.fall, q.onto))])
+        if q.fall: each(b, [(f"poured {o}", lambda b, o=o: poured(b, q.fall, o)) for o in (q.onto.split(",") if q.onto else PLANTS + ["leaf_litter"] * knows(b, "leaf_litter"))])
         else: each(b, [("spring", lambda b: spring(b, q.each, q.only))], ["spring"])
         b.g.stop(); b.s.stop()
         if d: d.close()
