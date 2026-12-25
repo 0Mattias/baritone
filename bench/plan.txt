@@ -1,2 +1,2 @@
-builds=["next@2e78c84c2808e03373c64c74c003621ab62130e7","nextfast@6b4a213f05508b26bec89f0ded7da600c522f574"]
-runs=["0:next,nextfast:proof:standalone:no","1:next,nextfast:fixed:standalone:no","1:next,nextfast:walk+mine+build+farm:standalone:no","2:nextfast,next:walk+mine+build+farm:standalone:no","1:nextfast,next:explore+elytra:standalone:no"]
+builds=["upstream@1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9","fork@3363f0600fb22e694fe53f58c9e02be5420f1ca0"]
+runs=["1:upstream,fork:walk+mine+build+farm:standalone:no","2:fork,upstream:walk+mine+build+farm:standalone:no","3:upstream,fork:walk+mine+build+farm:standalone:no","4:fork,upstream:walk+mine+build+farm:standalone:no","5:upstream,fork:walk+mine+build+farm:standalone:no","6:fork,upstream:explore+elytra:standalone:no","7:upstream,fork:explore+elytra:standalone:no","8:fork,upstream:explore+elytra:standalone:no"]

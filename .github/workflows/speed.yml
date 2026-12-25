@@ -2,7 +2,7 @@ name: Speed
 
 on:
   push:
-    branches: [claude/speed-bench]
+    branches: [claude/readme-speed]
 
 jobs:
   plan:
@@ -90,6 +90,7 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         order: ${{ fromJSON(needs.plan.outputs.runs) }}
     steps:
