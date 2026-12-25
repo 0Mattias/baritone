@@ -90,7 +90,7 @@ public final class PathRenderer implements IRenderer {
         }
 
         if (goal != null && settings.renderGoal.value) {
-            drawGoal(event.getModelViewStack(), ctx, goal, partialTicks, settings.colorGoalBox.value);
+            drawGoal(null, event.getModelViewStack(), ctx, goal, partialTicks, settings.colorGoalBox.value, true, new InView(event.getProjectionMatrix(), event.getModelViewStack().last().pose()));
         }
 
         if (!settings.renderPath.value) {
@@ -224,10 +224,10 @@ public final class PathRenderer implements IRenderer {
     }
 
     public static void drawGoal(PoseStack stack, IPlayerContext ctx, Goal goal, float partialTicks, Color color) {
-        drawGoal(null, stack, ctx, goal, partialTicks, color, true);
+        drawGoal(null, stack, ctx, goal, partialTicks, color, true, null);
     }
 
-    private static void drawGoal(@Nullable BufferBuilder bufferBuilder, PoseStack stack, IPlayerContext ctx, Goal goal, float partialTicks, Color color, boolean setupRender) {
+    private static void drawGoal(@Nullable BufferBuilder bufferBuilder, PoseStack stack, IPlayerContext ctx, Goal goal, float partialTicks, Color color, boolean setupRender, @Nullable InView inView) {
         if (!setupRender && bufferBuilder == null) {
             throw new RuntimeException("BufferBuilder must not be null if setupRender is false");
         }
@@ -321,7 +321,16 @@ public final class PathRenderer implements IRenderer {
                 buf = IRenderer.startLines(color, settings.goalRenderLineWidthPixels.value, settings.renderGoalIgnoreDepth.value);
             }
             for (Goal g : ((GoalComposite) goal).goals()) {
-                drawGoal(buf, stack, ctx, g, partialTicks, color, !batch);
+                if (inView != null && g instanceof IGoalRenderPos) {
+                    BlockPos pos = ((IGoalRenderPos) g).getGoalPos();
+                    double x = pos.getX() - renderPosX;
+                    double bottom = pos.getY() - renderPosY; // all of these are two blocks high at most, see above
+                    double z = pos.getZ() - renderPosZ;
+                    if (!inView.canSee(x, bottom, z, x + 1, bottom + 2, z + 1)) {
+                        continue;
+                    }
+                }
+                drawGoal(buf, stack, ctx, g, partialTicks, color, !batch, inView);
             }
             if (batch) {
                 IRenderer.endLines(buf, settings.renderGoalIgnoreDepth.value);
