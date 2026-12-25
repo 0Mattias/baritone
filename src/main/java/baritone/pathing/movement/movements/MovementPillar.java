@@ -78,8 +78,9 @@ public class MovementPillar extends Movement {
             return COST_INF;
         }
         BlockState srcUp = null;
-        // the last block up to the surface has air above it. not with assumeWalkOnWater, we'd have to stand on it then
-        boolean roomToSwim = MovementHelper.isWater(toBreak) ? !MovementHelper.isWaterloggedObstacle(toBreak) : toBreakBlock instanceof AirBlock && !context.assumeWalkOnWater;
+        // the last block up to the surface has air above it, or a ladder, a vine or a torch. not with assumeWalkOnWater, we'd have to stand on it then
+        boolean roomToSwim = MovementHelper.isWater(toBreak) ? !MovementHelper.isWaterloggedObstacle(toBreak)
+                : !context.assumeWalkOnWater && (toBreakBlock instanceof AirBlock || toBreakBlock != Blocks.LILY_PAD && MovementHelper.canWalkThrough(context, x, y + 2, z, toBreak));
         if (roomToSwim && MovementHelper.isWater(fromState)) {
             srcUp = context.get(x, y + 1, z);
             if (MovementHelper.isWater(srcUp) && !MovementHelper.isWaterloggedObstacle(srcUp)) {

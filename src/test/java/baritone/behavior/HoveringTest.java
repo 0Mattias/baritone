@@ -21,6 +21,9 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.TestWorld;
+import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.IPlayerContext;
@@ -105,6 +108,10 @@ public class HoveringTest {
 
     // what every process does in every tick until there is a path
     private boolean searches() {
+        return searches(new GoalXZ(300, 5));
+    }
+
+    private boolean searches(Goal goal) {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
@@ -118,7 +125,7 @@ public class HoveringTest {
         };
         CalculationContext context = new CalculationContext(baritone, true, null, null, bsi, null, false, false, true, 0, 0) {};
         TestBaritone.set(PathingBehavior.class, pathing, "expectedSegmentStart", world.playerFeet());
-        pathing.secretInternalSetGoalAndPath(new PathingCommandContext(new GoalXZ(300, 5), PathingCommandType.SET_GOAL_AND_PATH, context));
+        pathing.secretInternalSetGoalAndPath(new PathingCommandContext(goal, PathingCommandType.SET_GOAL_AND_PATH, context));
         return pathing.getInProgress().isPresent();
     }
 
@@ -182,5 +189,46 @@ public class HoveringTest {
         gameType = GameType.SURVIVAL; // the server allows it, or it's /fly. that fall would hurt
         goesOnFlying(10);
         assertEquals(GameType.SURVIVAL, gameType);
+    }
+
+    // a roof right beside us, that many blocks below our feet
+    private Goal onTheRoofBeside(int down) {
+        hover(20);
+        world.set(6, GROUND + 20 - down, 5, Blocks.STONE.defaultBlockState());
+        return new GoalComposite(new GoalBlock(6, GROUND + 21 - down, 5));
+    }
+
+    @Test
+    public void stepsDownOntoTheRoofBeside() {
+        assertTrue(searches(onTheRoofBeside(1)));
+        assertTrue(abilities.flying);
+    }
+
+    @Test
+    public void alsoAsFarAsItLetsItselfFall() {
+        assertTrue(searches(onTheRoofBeside(TestSettings.get().maxFallHeightNoWater.value)));
+        assertTrue(abilities.flying);
+    }
+
+    @Test
+    public void landsWhenTheRoofBesideIsTooFarDown() {
+        Goal goal = onTheRoofBeside(TestSettings.get().maxFallHeightNoWater.value + 1);
+        assertFalse(searches(goal));
+        assertFalse(abilities.flying);
+    }
+
+    @Test
+    public void landsWhenThereIsNoRoomOnTheRoof() {
+        Goal goal = onTheRoofBeside(1);
+        world.set(6, GROUND + 21, 5, Blocks.STONE.defaultBlockState());
+        assertFalse(searches(goal));
+        assertFalse(abilities.flying);
+    }
+
+    @Test
+    public void landsWhenItIsOnlyTheRoofThatIsNear() {
+        onTheRoofBeside(2);
+        assertFalse(searches(new GoalComposite(new GoalBlock(5, GROUND + 1, 30))));
+        assertFalse(abilities.flying);
     }
 }

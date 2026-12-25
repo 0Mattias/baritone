@@ -37,7 +37,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PaletteResize;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.ref.SoftReference;
@@ -94,11 +93,11 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
     }
 
     /**
-     * Whether a world is a nether, with its roof at 128. A server can have more than one, and each has a name of its own
+     * Whether a world is the nether, with its roof at 128. One of the same kind under another name may have no roof, and
+     * nothing lands above where that would be
      */
     public static boolean isNether(Level world) {
-        final DimensionType type = world.dimensionType();
-        return world.dimension() == Level.NETHER || type.hasCeiling() && type.logicalHeight() == 128 && type.minY() == 0;
+        return world.dimension() == Level.NETHER;
     }
 
     /**
