@@ -1365,7 +1365,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         boolean onlyHopeless = incorrectPositions.isEmpty();
-        Goal goal = assemble(bcc, approxPlaceable.subList(0, 9));
+        // with only the hotbar, what lies deeper in the bag isn't there to place, and all that's left to do is to take down
+        // the pillar we've just come up on. then it's to be placed after all, and we put the pillar there again, for ever
+        Goal goal = assemble(bcc, Baritone.settings().allowInventory.value || part ? approxPlaceable : approxPlaceable.subList(0, 9));
         if (goal == null) {
             if (incorrectPositions.isEmpty() && !onlyHopeless) {
                 // nothing on the list turned out to be part of it, so look for more. that isn't being unable to do it
