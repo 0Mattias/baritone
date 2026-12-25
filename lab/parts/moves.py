@@ -40,7 +40,7 @@ def close_look(gs, marks, seconds=30):
 def run(lab, more):
     a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("what"); a.add_argument("--runs", type=int); a.add_argument("--first", type=int, default=0); a.add_argument("--minutes", type=int, default=15); a.add_argument("--view", type=int, default=20); a = a.parse_args(more)
     runs = a.runs or {"search": 3, "escort": 3, "swap": 1, "pack": 5}[a.what]
-    exe = build_run(lab) / "swarm-go"; s = flat(lab, a.view); gs = lab.gs = games(lab, s, view=a.view, settings={"allowInventory": "true", "swarmMoves": "true", "swarmSoar": "true"})
+    exe = build_run(lab) / "swarm-go"; s = flat(lab, a.view); gs = lab.gs = games(lab, s, view=a.view, settings={"allowInventory": "true", "swarmMoves": "true", "swarmSoar": "true", "elytraChatSpam": "true"})
     good, notes = [], []
     for i in range(a.first, a.first + runs):
         refill(s); home(s, 0, G, 0); marks = {g.name: g.state()["tick"] for g in gs}; out = f"{a.what}-{i + 1}.jsonl"
