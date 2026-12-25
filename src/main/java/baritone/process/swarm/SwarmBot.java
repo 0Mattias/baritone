@@ -287,6 +287,7 @@ public final class SwarmBot {
     private static final double FALL_WET = 2;
     // slower than this it doesn't get anywhere any more, only down
     private static final double STALLED = 0.2;
+    private static final double SLOW = 0.5;
     private static final double STEEP = 0.05;
     // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
     private static final double CATCH_TICKS = 14;
@@ -351,6 +352,9 @@ public final class SwarmBot {
     private boolean jumped;
     private boolean glided;
     private long nextFirework = Long.MIN_VALUE;
+    // how many ticks after it was lit the last firework began to push. that's the way to the server and back
+    private int pushLate = SwarmAir.LATE_TICKS;
+    private boolean pushed;
     private long nextHit = Long.MIN_VALUE;
     private SwarmPlace place;
     private boolean placeSaid;
@@ -933,6 +937,7 @@ public final class SwarmBot {
                 : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
                 : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
         final Vec3 steered = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
+        final int late = this.late(body, now);
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
         final boolean wantsFirework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast) && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
@@ -940,15 +945,15 @@ public final class SwarmBot {
         final boolean falls = this.fallen > FALL_BLOCKS && this.nearGround(body);
         SwarmAir.Way way = null;
         if (wantsFirework) {
-            way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, SwarmAir.LATE_TICKS, body);
+            way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, this.pushLate, body);
             move.firework = true;
         }
-        if (way == null || !way.isClear()) {
-            final int late = body.boosted() ? 0 : now < this.nextFirework ? (int) Math.max(0, SwarmAir.LATE_TICKS - FIREWORK_COOLDOWN_TICKS + this.nextFirework - now) : SwarmAir.NO_FIREWORK;
+        // one that hardly moves lights it all the same. a slow glide stays clear for long, and gets nowhere
+        if (way == null || !way.isClear() && flat(motion) > SLOW) {
             final SwarmAir.Way without = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, body.boosted(), SINK) : steered, late, body);
             if (way == null && canFire && !without.isClear()) {
                 // too slow or too low to glide clear of everything, a firework may still do it
-                way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, SwarmAir.LATE_TICKS, body);
+                way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, this.pushLate, body);
             }
             move.firework = way != null && (wantsFirework ? !without.isBetterThan(way) : way.isBetterThan(without));
             way = move.firework ? way : without;
@@ -988,6 +993,25 @@ public final class SwarmBot {
         } else if (sink > 0) {
             this.fallen += sink;
         }
+    }
+
+    /**
+     * In how many ticks a firework that is lit pushes, see {@link SwarmAir#fly}. One that should have begun by now may never do it,
+     * and then only the server's copy is taken to have it
+     */
+    private int late(final Body body, final long now) {
+        final boolean lit = now < this.nextFirework;
+        final int since = lit ? (int) (now - this.nextFirework) + FIREWORK_COOLDOWN_TICKS : 0;
+        // the firework is there before the player moves on this tick, and pushes after that. so it shows in the next move
+        final boolean begins = body.boosted() && !this.pushed;
+        if (begins && lit) {
+            this.pushLate = since + 1;
+        }
+        this.pushed = body.boosted();
+        if (this.pushed || !lit) {
+            return begins ? 1 : this.pushed ? 0 : SwarmAir.NO_FIREWORK;
+        }
+        return since <= this.pushLate + 1 ? Math.max(0, this.pushLate - since) : SwarmAir.LOOKAHEAD_TICKS;
     }
 
     private boolean nearGround(final Body body) {

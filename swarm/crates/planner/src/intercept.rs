@@ -196,10 +196,11 @@ impl Intercept {
         let still = Fix { vel: if sure { mul(f.vel, (FASTEST / len(f.vel).max(1e-9)).min(1.)) } else { [0.; 3] }, ..f };
         if f.t != self.by.0 { (self.by, self.fled) = ((f.t, nearest(f.at)?), None); }
         if v.now - f.t <= UNSEEN { return Some(still); }
-        let gone = off(&self.by.1, f.at);
+        // It can have been a bot outside the crew that saw it.
+        let seen = v.others.get(&self.set.target).and_then(|t| t.off).unwrap_or(MOST_VIEW);
+        let gone = seen.min(off(&self.by.1, f.at)).min(MOST_VIEW);
         let far = v.far.max(gone);
-        // From so far away it was somebody else who saw it.
-        if gone < far * EDGE || gone > MOST_VIEW { return (v.now - f.t <= self.set.trust.min(NEARBY)).then_some(still); }
+        if gone < far * EDGE { return (v.now - f.t <= self.set.trust.min(NEARBY)).then_some(still); }
         let went = self.fled.unwrap_or(still);
         let here = went.on(v.now);
         if (sure || self.fled.is_some()) && off(&nearest(here)?, here) > far - INSIDE { return Some(Fix { at: here, vel: went.vel, t: v.now }); }

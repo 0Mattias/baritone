@@ -76,3 +76,20 @@ fn a_jump_in_its_places_is_no_speed() {
     let mut s = Scene::new(3);
     for t in 0..500i64 { if let Some(p) = s.tick(&row(0.), (t <= 20).then(|| (t, [if t < 20 { 100. } else { 250. }, 100., 0.]))) { assert!(p[0] < 251. + 3.1 * (t - 20).max(0) as f64); } }
 }
+
+#[test]
+fn what_a_bot_outside_the_crew_saw_is_not_the_crews_own_sight() {
+    // The scout sees 96 blocks far. The crew is 350 away, and the runner flies on as it did, across.
+    let mut s = Scene::new(3);
+    s.p.hear(Up::Hello { v: VERSION, bot: "scout".into(), name: String::new(), can: vec!["fly".into()] }, 0).unwrap();
+    let mut x = 0.;
+    for t in 0..260i64 {
+        let r = [350., 100., 1.5 * t as f64];
+        if t <= 60 {
+            s.p.hear(Up::State(State { bot: "scout".into(), t, p: [370., 100., r[2]], hp: 20., gliding: true, rockets: 64, wing: 400, ..Default::default() }), t).unwrap();
+            s.p.hear(Up::Saw(Saw { bot: "scout".into(), t, other: "runner".into(), p: r, gliding: true }), t).unwrap();
+        }
+        if t > 60 { x += 1.; }
+        if let Some(p) = s.tick(&row(x), None) { assert!(t < 10 || len(sub(p, r)) < 5., "at {t}: {:.0}", len(sub(p, r))); }
+    }
+}

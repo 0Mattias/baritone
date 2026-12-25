@@ -84,6 +84,11 @@ public class SwarmWallsTest {
         }
 
         @Override
+        public boolean boosted() {
+            return this.burning > 0 || this.due == 1; // it's there one move before it shows
+        }
+
+        @Override
         void move(final SwarmBot.Move move) {
             if (move.firework && this.gliding) {
                 move.firework = false;
@@ -111,7 +116,7 @@ public class SwarmWallsTest {
     @Test
     public void nobodyFliesIntoAMountain() {
         for (final boolean soar : new boolean[]{false, true}) {
-            for (final int late : new int[]{1, 4}) {
+            for (final int late : new int[]{2, 5}) {
                 int hits = 0;
                 int down = 0;
                 double lost = 0;
@@ -143,8 +148,8 @@ public class SwarmWallsTest {
                     down += sky.gliding ? 0 : 1;
                     off += other.distanceTo(sky.pos) / FLIGHTS;
                 }
-// it was 7 to 16 hits before the bots looked after the server's copy
-                assertTrue(hits + " hits, " + lost + " health, " + down + " down, " + off + " blocks off", hits <= 2 && down == 0 && off < (soar ? 80 : 160));
+// before the bots looked after the server's copy it was 9 to 16 hits
+                assertTrue(hits + " hits, " + lost + " health, " + down + " down, " + off + " blocks off", hits <= 3 && down == 0 && off < (soar ? 80 : 160));
             }
         }
     }

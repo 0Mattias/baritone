@@ -43,7 +43,7 @@ impl Bot {
 
 /// Another player, put together from what all bots see.
 #[derive(Clone, Debug, Default)]
-pub struct Track { seen: VecDeque<(i64, Vec3)>, pub gliding: bool }
+pub struct Track { seen: VecDeque<(i64, Vec3)>, pub gliding: bool, /** How far off, over the ground, the bot was that saw it last. */ pub off: Option<f64> }
 impl Track {
     /// True when it came into sight, or was seen long enough to know how it moves.
     pub fn see(&mut self, t: i64, p: Vec3, gliding: bool) -> bool {
@@ -55,6 +55,7 @@ impl Track {
         while self.seen.len() > 24 { self.seen.pop_front(); }
         self.seen.len() == 1 || self.span() >= 6 && self.seen.iter().rev().nth(1).is_some_and(|(o, _)| *o - self.seen[0].0 < 6)
     }
+    pub(crate) fn seen_at(&self, t: i64) -> bool { self.seen.back().is_some_and(|s| s.0 == t) }
     fn span(&self) -> i64 { self.seen.back().map_or(0, |(t, _)| t - self.seen[0].0) }
     /// Moving is only judged after 6 ticks of watching.
     pub fn known(&self) -> bool { self.span() >= 6 }

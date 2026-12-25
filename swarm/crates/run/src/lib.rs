@@ -288,6 +288,8 @@ impl Show {
             for n in notes.iter().filter(|n| !matches!(n, swarm_planner::Note::Stage { stage, .. } if stage.text().is_empty())) {
                 if self.flying() && !matches!(n, swarm_planner::Note::Joined { .. }) { n.show(now, &mut self.feed); }
                 if let swarm_planner::Note::Stage { stage, .. } = n { self.news.push(stage.text().into()); }
+                // One that refused an order has said so itself.
+                if let swarm_planner::Note::Lost { bot, why } = n && !why.starts_with("could not") { self.news.push(format!("{bot} is out: {why}")); }
             }
             self.run(now);
         }

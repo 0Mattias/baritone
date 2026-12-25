@@ -142,7 +142,7 @@ public final class SwarmAir {
         return nearest(wanted, LOOKAHEAD_TICKS, (look, longest) -> clearTicks(from, motion, look, boosted, blocks, stuck, longest)).look;
     }
 
-    // a firework pushes the player about so many ticks after it's lit. the server has it at once
+    // a firework pushes the player about so many ticks after it's lit, until the bot knows better. the server has it at once
     static final int LATE_TICKS = 3;
     static final int NO_FIREWORK = -1;
 
@@ -190,6 +190,10 @@ public final class SwarmAir {
         int copyClear = 0;
         boolean copyFlies = true;
         for (int tick = 0; tick < LOOKAHEAD_TICKS; tick++) {
+            final int left = LOOKAHEAD_TICKS - tick;
+            if ((copyFlies ? Math.min(clear, copyClear) + left : copyClear) * 2 * LOOKAHEAD_TICKS + clear + left <= best) {
+                break; // it can't be the best any more
+            }
             final boolean pushed = late != NO_FIREWORK && tick >= late;
             move = glide(move, look, pushed);
             copy = pushed && tick == 0 ? move : glide(copy, look, late != NO_FIREWORK);
@@ -199,13 +203,10 @@ public final class SwarmAir {
                 break;
             }
             pos = pos.add(move);
-            if (copyFlies && !blocks.touches(pos, new Vec3(copy.x, 0, copy.z))) { // a floor does it no harm
+            if (copyFlies && !blocks.touchesMoving(pos, new Vec3(copy.x, 0, copy.z))) { // a floor does it no harm
                 copyClear++;
             } else if (!stuck) {
                 copyFlies = false;
-                if (copyClear * 2 * LOOKAHEAD_TICKS + LOOKAHEAD_TICKS <= best) {
-                    break;
-                }
             }
             if (late == NO_FIREWORK || pushed) {
                 copy = move;
