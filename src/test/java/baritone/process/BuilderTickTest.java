@@ -659,6 +659,30 @@ public class BuilderTickTest {
         assertFalse("that's nothing new", goesInto(builder.onTick(false, true), SIZE + 1, 64, 1));
     }
 
+    /**
+     * One block up with nothing beside it, so we put dirt there to climb on. That is to go again, but not before there's a
+     * furnace on it, or we'd put it back for ever
+     */
+    @Test
+    public void keepsWhatThereIsToClickOnUntilItIsPlaced() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState(); // the way we look, it turns out like this
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        put(10, 64, 10, Blocks.DIRT);
+        standAt(3, 64, 14); // too far away to place it
+        builder.build("furnace", new StaticSchematic(new BlockState[][][]{{{Blocks.AIR.defaultBlockState(), furnace}}}), new Vec3i(10, 64, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 10));
+        assertFalse("digs it out", goesInto(command, 10, 64, 10));
+        assertEquals("digs through it", ActionCosts.COST_INF, ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(10, 64, 10, Blocks.DIRT.defaultBlockState()), 0);
+        standAt(11, 64, 9);
+        lookingAt = new BlockPos(10, 64, 10);
+        builder.onTick(false, true);
+        assertFalse("breaks it", clicks());
+        put(10, 65, 10, furnace);
+        builder.onTick(false, true);
+        assertTrue("leaves it there", clicks());
+    }
+
     // in the middle of still water, that many blocks deep
     private PathingCommand wantInAPond(int deep, BlockState state, Item item, BlockState beside) {
         for (int x = 9; x < 16; x++) {
