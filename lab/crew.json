@@ -1,12 +1,12 @@
 {
- "at": 1798165124,
+ "at": 1798170205,
  "runs": [
   {
-   "slot": 1,
-   "bots": 4,
-   "seed": "32",
-   "bot": "6ba05b3bf4645aee4e345ef0e890e6a845a63fee",
-   "minutes": 120,
+   "slot": 9,
+   "bots": 1,
+   "seed": "33,34,35,36",
+   "bot": "09cc697265beb5d874581685b2057038088471c9",
+   "minutes": 60,
    "rate": 20,
    "kit": ""
   }

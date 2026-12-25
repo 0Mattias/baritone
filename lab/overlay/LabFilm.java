@@ -277,22 +277,16 @@ public final class LabFilm {
             this.heading = Double.isNaN(this.heading) ? to : this.heading + Mth.wrapDegrees(to - this.heading) * 0.05;
         }
         final double base = s.rig.equals("fixed") ? 0 : this.heading;
-        final double at = Math.toRadians(base + s.yaw + s.turn * done);
+        if (this.center == null) {
+            this.aside = s.through || s.rig.equals("fixed") ? 0 : this.sight(s, base);
+        }
+        final double at = Math.toRadians(base + this.aside + s.yaw + s.turn * done);
         final double ease = done * done * (3 - 2 * done);
         final double far = s.far + (s.farTo - s.far) * ease;
         final double up = Math.toRadians(s.high);
         final Vec3 way = new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up));
         final Vec3 focus = mid.add(ahead.x * 0.12, 0, ahead.z * 0.12);
-        double free = far;
-        for (int i = 0; i < 9 && !s.through; i++) {
-            // the whole little window of the camera has to fit through, not only its middle
-            final Vec3 off = new Vec3((i % 3 - 1) * 0.15, (i / 3 - 1) * 0.15, 0);
-            final BlockHitResult hit = this.mc.level.clip(new ClipContext(mid.add(off), mid.add(off).add(way.scale(far)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this.mc.player));
-            if (hit.getType() != HitResult.Type.MISS) {
-                free = Math.min(free, hit.getLocation().distanceTo(mid.add(off)) - 0.25);
-            }
-        }
-        free = Math.max(0.6, free);
+        final double free = Math.max(0.6, s.through ? far : this.free(mid, way, far));
         this.reach = this.center == null ? free : Math.min(free, this.reach + (free - this.reach) * 0.06);
         this.center = mid;
         this.eye = mid.add(way.scale(this.reach));
@@ -300,6 +294,49 @@ public final class LabFilm {
         this.yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
         this.pitch = (float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance()));
         this.pose = keep;
+    }
+
+    /** How far the camera can go that way before there is something in between */
+    private double free(final Vec3 mid, final Vec3 way, final double far) {
+        double free = far;
+        for (int i = 0; i < 9; i++) {
+            // the whole little window of the camera has to fit through, not only its middle
+            final Vec3 off = new Vec3((i % 3 - 1) * 0.15, (i / 3 - 1) * 0.15, 0);
+            final BlockHitResult hit = this.mc.level.clip(new ClipContext(mid.add(off), mid.add(off).add(way.scale(far)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this.mc.player));
+            if (hit.getType() != HitResult.Type.MISS) {
+                free = Math.min(free, hit.getLocation().distanceTo(mid.add(off)) - 0.25);
+            }
+        }
+        return free;
+    }
+
+    private double aside;
+
+    /** The side from which nothing stands in front of it for the whole shot, as near as can be to the one that was asked for */
+    private double sight(final Shot s, final double base) {
+        double best = -1e9;
+        double side = 0;
+        for (int k = 0; k < 24; k++) {
+            final double off = (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 15.0;
+            double sum = 0;
+            double least = 1e9;
+            for (int j = 0; j <= 5; j++) {
+                final double done = j / 5.0;
+                final double far = s.far + (s.farTo - s.far) * done * done * (3 - 2 * done);
+                final double at = Math.toRadians(base + off + s.yaw + s.turn * done);
+                final double up = Math.toRadians(s.high);
+                final Vec3 mid = this.smooth(this.time + done * s.seconds * s.speed * 1000, 350).add(0, 1.2, 0);
+                final double free = Math.min(1, this.free(mid, new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up)), far) / far);
+                sum += free / 6;
+                least = Math.min(least, free);
+            }
+            final double score = sum + least - Math.abs(off) * 0.001;
+            if (score > best) {
+                best = score;
+                side = off;
+            }
+        }
+        return side;
     }
 
     /** After a picture has been drawn */
