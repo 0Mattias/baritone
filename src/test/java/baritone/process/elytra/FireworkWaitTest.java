@@ -32,8 +32,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -166,7 +166,7 @@ public class FireworkWaitTest {
         TestBaritone.set(ElytraBehavior.class, elytra, "unansweredFireworkTicks", 0);
         TestBaritone.set(ElytraBehavior.class, elytra, "silentTicks", 60);
         assertEquals("nothing comes from the server", 1, useAnother());
-        elytra.onReceivePacket(new PacketEvent(null, EventState.PRE, new ClientboundSetTimePacket(1, 1, true)));
+        elytra.onReceivePacket(new PacketEvent(null, EventState.PRE, new ClientboundKeepAlivePacket(1)));
         assertEquals("it's back", 2, useAnother());
     }
 
