@@ -667,7 +667,7 @@ public final class ElytraBehavior implements Helper {
         final long nanos = System.nanoTime();
         this.worstGap = Math.max(this.worstGap, nanos - this.lastPacketNanos);
         this.lastPacketNanos = nanos;
-        if (event.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundSetTimePacket t) {
+        if (event.getPacket() instanceof net.minecraft.network.protocol.game.ClientboundSetTimePacket t && t.gameTime() != this.timeTicks) {
             this.tps = String.format("SERVER %d ticks in %d ms", t.gameTime() - this.timeTicks, (nanos - this.timeNanos) / 1000000);
             this.timeTicks = t.gameTime();
             this.timeNanos = nanos;
