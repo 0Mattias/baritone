@@ -72,6 +72,8 @@ public class MineCommand extends Command {
                 "",
                 "The specified blocks can be ores, or any other block.",
                 "",
+                "It stops after a death, and when no tool on the hotbar gets anything out of what it's after.",
+                "",
                 "Also see the legitMine settings (see #set l legitMine).",
                 "",
                 "Usage:",

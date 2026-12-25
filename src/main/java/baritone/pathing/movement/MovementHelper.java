@@ -77,6 +77,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         // same as the one below except the "is this block ever ok to break" bit is precomputed instead of a list scan every time
         return !context.bsi.worldBorder.canPlaceAt(x, z)
                 || context.precomputedData.neverBreak(context.bsi, state)
+                || isTrap(context.bsi, x, y, z, state)
                 || avoidAdjacentBreaking(context.bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(context.bsi, x + 1, y, z, false)
                 || avoidAdjacentBreaking(context.bsi, x - 1, y, z, false)
@@ -93,6 +94,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
                 || isArmedTripwire(state)
+                || isTrap(bsi, x, y, z, state)
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason
                 || avoidAdjacentBreaking(bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(bsi, x + 1, y, z, false)
@@ -205,7 +207,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block == Blocks.SCULK_SHRIEKER || block == Blocks.TURTLE_EGG) {
             return NO; // low enough to step on, but that calls the warden, or breaks the eggs
         }
-        if (isLowObstacle(block)) {
+        if (isLowObstacle(block) || block instanceof BasePressurePlateBlock) {
             return MAYBE;
         }
         if (state.isPathfindable(PathComputationType.LAND)) {
@@ -237,6 +239,23 @@ public interface MovementHelper extends ActionCosts, Helper {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether this is a pressure plate with TNT at it, as in the chest room of a desert pyramid. It gives power to whatever
+     * is beside it and to whatever touches the block that it stands on. Breaking it wouldn't set it off, but whoever comes running to do that ends up on it
+     */
+    static boolean isTrap(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
+        if (!(state.getBlock() instanceof BasePressurePlateBlock)) {
+            return false;
+        }
+        for (Direction side : Direction.values()) {
+            if (bsi.get0(x + side.getStepX(), y + side.getStepY(), z + side.getStepZ()).getBlock() == Blocks.TNT
+                    || bsi.get0(x + side.getStepX(), y - 1 + side.getStepY(), z + side.getStepZ()).getBlock() == Blocks.TNT) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean canWalkThroughPosition(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
@@ -282,6 +301,10 @@ public interface MovementHelper extends ActionCosts, Helper {
             return canWalkOn(bsi, x, y - 1, z) && canStepOver(bsi, x, y, z);
         }
 
+        if (isTrap(bsi, x, y, z, state)) {
+            return false;
+        }
+
         return state.isPathfindable(PathComputationType.LAND);
     }
 
@@ -322,6 +345,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         // at least in 1.12.2 vanilla, that is.....
         // and what we don't walk through, or only in some places, we don't jump through either. except carpets, those are no obstacle
         Ternary canWalkThrough = canWalkThroughBlockState(state);
+        if (canWalkThrough == MAYBE && block instanceof BasePressurePlateBlock) {
+            return MAYBE; // not when it's a trap
+        }
         return canWalkThrough == YES || canWalkThrough == MAYBE && block instanceof CarpetBlock ? YES : NO;
     }
 
@@ -353,7 +379,7 @@ public interface MovementHelper extends ActionCosts, Helper {
      * params retained for backwards compatibility
      */
     static boolean fullyPassablePosition(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
-        return state.isPathfindable(PathComputationType.LAND);
+        return state.isPathfindable(PathComputationType.LAND) && !isTrap(bsi, x, y, z, state);
     }
 
     static boolean isReplaceable(int x, int y, int z, BlockState state, BlockStateInterface bsi) {

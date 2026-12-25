@@ -55,9 +55,11 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
     private ResourceKey<Level> dimension; // where the known locations are
     private boolean exploreAtAnyCost; // as in MineProcess
     private volatile boolean rescanning; // on another thread
+    private final Death death;
 
     public GetToBlockProcess(Baritone baritone) {
         super(baritone);
+        death = new Death(baritone);
     }
 
     @Override
@@ -68,6 +70,7 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         }
         onLostControl();
         gettingTo = block;
+        death.forget();
         start = ctx.playerFeet();
         blacklist = new ArrayList<>();
         arrivalTickCount = 0;
@@ -83,6 +86,11 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
 
     @Override
     public synchronized PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        if (death.tookUsToAnotherDimension()) {
+            logDirect("I died on the way and woke up in another dimension, so I stopped. Say goto again to look for " + gettingTo.getBlock().getName().getString() + " here");
+            onLostControl();
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
         if (knownLocations == null) {
             rescan(new ArrayList<>(), new GetToBlockCalculationContext(false));
         }
