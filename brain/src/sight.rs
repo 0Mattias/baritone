@@ -1,7 +1,7 @@
 //! What a bot tells the brain. Nothing in here is something that a real client couldn't know.
 
 use crate::order::Can;
-use crate::things::{Bag, Tool};
+use crate::things::{Bag, Item, Tool};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub enum Dim {
@@ -105,7 +105,7 @@ pub enum Why {
 /// Something of our own that stands somewhere
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Thing {
-    pub item: crate::things::Item,
+    pub item: Item,
     pub x: f64,
     pub z: f64,
     pub deep: f64,
@@ -154,12 +154,18 @@ pub struct Sight {
     pub gateway: bool,
     /// What the open chest holds, when it stands at one
     pub chest: Option<Bag>,
+    /// What is still in the furnaces close by, by what comes of it. It was called away from there
+    pub cooking: Vec<(Item, u32)>,
     pub can: Can,
 }
 
 impl Sight {
     pub fn dark(&self) -> bool {
         self.dim == Dim::Overworld && (650.0..1150.0).contains(&self.day)
+    }
+
+    pub fn cooks(&self, item: Item) -> u32 {
+        self.cooking.iter().filter(|c| c.0 == item).map(|c| c.1).sum()
     }
 
     pub fn far(&self, x: f64, z: f64) -> f64 {
@@ -170,7 +176,7 @@ impl Sight {
         self.worn.iter().flatten().filter_map(|t| t.item.armour()).map(|a| a.0).sum()
     }
 
-    pub fn wears(&self, item: crate::things::Item) -> bool {
+    pub fn wears(&self, item: Item) -> bool {
         self.worn.iter().flatten().any(|t| t.item == item) || self.shield.is_some_and(|t| t.item == item)
     }
 }

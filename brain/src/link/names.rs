@@ -75,10 +75,10 @@ pub fn item(name: &str) -> Item {
     if name.ends_with("_bed") {
         return Bed;
     }
-    if matches!(name, "mutton" | "porkchop") {
+    if matches!(name, "mutton" | "porkchop" | "chicken") {
         return RawMeat;
     }
-    if matches!(name, "cooked_mutton" | "cooked_porkchop") {
+    if matches!(name, "cooked_mutton" | "cooked_porkchop" | "cooked_chicken") {
         return Meat;
     }
     Item::ALL.iter().copied().find(|&i| self::name(i) == name).unwrap_or(Junk)

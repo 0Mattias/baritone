@@ -13,9 +13,17 @@ pub struct Keep {
     pub bow: bool,
 }
 
+/// So many seconds it waits under its roof for an enderman
+pub const PATIENCE: f64 = 40.0;
+
+/// Whether it is fit to go to an enderman, away from its roof
+pub fn after_endermen(s: &Sight) -> bool {
+    s.armour() >= 15.0 && s.hp >= 17.0 && s.bag.best_sword().is_some()
+}
+
 /// The first rule that has something to say, in order of how fast it kills. `keep` is what the plan has a use for. Without that
 /// this threw away for hours what the plan dug up again
-pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut String) -> Option<Order> {
+pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f64, why: &mut String) -> Option<Order> {
     let mut say = |order, w: &str| {
         w.clone_into(why);
         Some(order)
@@ -51,8 +59,14 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut
             Order::Flee { x, z } if s.far(*x, *z) > 6.0 && nearest < 20.0 => return Some(now.clone()),
             // half a fight is the worst of all: it takes the blows and deals none
             Order::Fight { id } if s.hp > 4.0 && (close.len() < 3 || s.deep > 4.0) && close.iter().any(|m| m.id == *id && s.far(m.x, m.z) < 5.0) => return Some(now.clone()),
-            // under its roof it hits by itself
-            Order::Ambush if close.iter().all(|m| m.kind == Kind::Enderman) && s.hp > 9.0 && !close.is_empty() => return Some(Order::Ambush),
+            // under its roof it hits by itself. but some are angry and never come, and then it goes to them
+            Order::Ambush if close.iter().all(|m| m.kind == Kind::Enderman) && s.hp > 9.0 && !close.is_empty() => {
+                if lurks > PATIENCE && after_endermen(s) && close.len() < 3 {
+                    let m = close.iter().min_by(|a, b| s.far(a.x, a.z).total_cmp(&s.far(b.x, b.z))).unwrap();
+                    return say(Order::Fight { id: m.id }, "an enderman that is angry and doesn't come");
+                }
+                return Some(Order::Ambush);
+            }
             _ => {}
         }
         // somebody has to be near enough, or be shooting. the others may just as well fall behind

@@ -35,6 +35,31 @@ struct Lies {
     at: Place,
 }
 
+/// A furnace, and how many in there are still to be made or taken out
+#[derive(Clone, Debug)]
+struct Oven {
+    dim: Dim,
+    at: Place,
+    make: String,
+    from: String,
+    n: u32,
+    /// When they should be done
+    due: i64,
+}
+
+/// It is at a furnace, with so much in its bag when it began
+#[derive(Clone, Debug)]
+struct Cook {
+    oven: Oven,
+    raw: u32,
+    made: u32,
+    coal: u32,
+    /// Only fills it and goes on to the next one
+    leaves: bool,
+    /// Since when all of it is in there
+    inside: Option<i64>,
+}
+
 /// What a script wants next
 enum Next {
     Act(Json),
@@ -117,6 +142,9 @@ pub struct Talker {
     spot: Place,
     /// Where the thing stands that it has just put down
     put: Option<Place>,
+    /// The furnaces that it has filled and not come back to
+    ovens: Vec<Oven>,
+    cook: Option<Cook>,
     pub acts: HashMap<String, u32>,
     pub stuck: HashMap<String, u32>,
     said: String,
@@ -199,6 +227,8 @@ impl Talker {
             last: None,
             spot: [0.0; 3],
             put: None,
+            ovens: vec![],
+            cook: None,
             acts: HashMap::new(),
             stuck: HashMap::new(),
             said: String::new(),
@@ -441,7 +471,7 @@ impl Talker {
         let mut there: HashMap<(Spot, i32, i32), (u32, Place)> = HashMap::new();
         for a in &self.alive {
             let sheep = a.what == "sheep";
-            if !sheep && !matches!(&*a.what, "cow" | "pig" | "mooshroom") {
+            if !sheep && !matches!(&*a.what, "cow" | "pig" | "mooshroom" | "chicken") {
                 continue;
             }
             for spot in [Spot::Animals, Spot::Sheep] {
@@ -555,6 +585,11 @@ impl Talker {
         (p[0] - self.at[0]).hypot(p[2] - self.at[2])
     }
 
+    /// Close enough to pick it up, and not only on the map
+    fn is_at(&self, p: Place) -> bool {
+        self.far(p) < 1.5 && (p[1] - self.at[1]).abs() < 2.0
+    }
+
     fn mine(&self, item: Item, within: f64) -> Option<Place> {
         let far = |p: &Place| self.far(*p) + 1.5 * (p[1] - self.at[1]).abs();
         self.own.iter().filter(|o| o.0 == self.dim && o.1 == item).map(|o| o.2).min_by(|a, b| far(a).total_cmp(&far(b))).filter(|p| self.far(*p) < within)
@@ -624,6 +659,7 @@ impl Talker {
                 }
                 b
             }),
+            cooking: self.ovens.iter().filter(|o| o.dim == dim && near(&o.at, 40.0)).map(|o| (names::item(&o.make), o.n)).collect(),
             can: Can::ALL,
             bag,
         }
@@ -641,6 +677,7 @@ impl Talker {
         if *order == self.order && self.how == How::Going {
             return;
         }
+        self.leave_oven();
         self.order = order.clone();
         self.how = How::Going;
         self.state = State::Ready;
@@ -671,6 +708,10 @@ impl Talker {
                 let names: Vec<Json> = names.iter().map(|n| n.0.into()).collect();
                 self.ask(Asked::Chunks, Json::map().with("at", "near").with("far", 1).with("blocks", names).with("chunks", true).with("most", 256));
             }
+        }
+        if self.state == State::Acting && self.is_filled() {
+            self.last = Some(Ok(()));
+            self.look_again();
         }
         for _ in 0..8 {
             match self.state {
@@ -739,12 +780,10 @@ impl Talker {
             Order::Wait => if phase == 0 && self.act.is_some() { Act(act("halt")) } else { End(How::Done) },
             Order::Respawn => once(act("respawn")),
             Order::Go { x, z } | Order::Bridge { x, z } => {
-                if phase == 0 && self.deep() > 4.0 {
+                // straight up first, and if that doesn't work, along down there
+                if phase == 0 && self.deep() > 4.0 && self.tries < 1 {
                     self.phase = 0;
                     self.tries += 1;
-                    if self.tries > 3 {
-                        return stuck(Why::NoWay);
-                    }
                     return Act(go([me[0], top, me[2]], 3, 2));
                 }
                 if phase == 0 {
@@ -836,7 +875,7 @@ impl Talker {
                     Some(at) => {
                         self.goal = 1;
                         self.tries += 1;
-                        if self.far(at) < 1.5 { Sleep(20) } else { Act(go(at, 1, 1)) }
+                        if self.is_at(at) { Sleep(20) } else { Act(go(at, 1, 1)) }
                     }
                 }
             }
@@ -900,41 +939,7 @@ impl Talker {
                 }
             }
             Order::Craft { item, n } => self.craft(item, n, phase, last),
-            Order::Smelt { item, n } => {
-                let Some(r) = recipe(item) else { return stuck(Why::Refused) };
-                let Some(at) = self.mine(Item::Furnace, 48.0) else { return stuck(Why::NoneSeen) };
-                if phase == 0 {
-                    self.goal = self.count(item) + n;
-                }
-                if last == Some(Ok(())) || self.count(item) >= self.goal {
-                    return End(How::Done);
-                }
-                if let Some(Err(why)) = &last
-                    && why != "out"
-                {
-                    if why == "noway" {
-                        self.own.retain(|o| o.2 != at);
-                    }
-                    return stuck(failed(why));
-                }
-                let from = self.holds(r.from[0].0);
-                let fuel: Vec<String> = [Item::Coal, Item::Planks, Item::Log].into_iter().flat_map(|i| self.holds(i)).map(|h| h.0).collect();
-                let (Some(from), Some(fuel)) = (from.first(), fuel.get(self.tries as usize)) else {
-                    return if phase > 1 && from.is_empty() { End(How::Done) } else { stuck(Why::Lacks) };
-                };
-                // each kind of meat becomes its own kind of food, and the bot counts by name
-                let make = match &*from.0 {
-                    raw @ ("beef" | "porkchop" | "mutton") => format!("cooked_{raw}"),
-                    _ => names::name(item).into(),
-                };
-                let has = self.me.get("bag").get(&make).f() as u32;
-                let some = (self.goal - self.count(item)).min(from.1);
-                let a = act("smelt").with("make", &*make).with("n", has + some).with("from", &*from.0).with("fuel", &**fuel).with("at", at);
-                if last.is_some() {
-                    self.tries += (self.tries < 6) as u32;
-                }
-                Act(a)
-            }
+            Order::Smelt { item, n } => self.smelt(item, n, phase, last),
             Order::Eat(item) => {
                 let Some(name) = self.holds(item).first().map(|h| h.0.clone()) else { return stuck(Why::Lacks) };
                 once(act("eat").with("what", name))
@@ -994,10 +999,12 @@ impl Talker {
                 }
             }
             Order::Hunt { wool } => {
-                let good = |a: &&Alive| a.what == "sheep" || !wool && matches!(&*a.what, "cow" | "pig" | "mooshroom");
+                let good = |a: &&Alive| a.what == "sheep" || !wool && matches!(&*a.what, "cow" | "pig" | "mooshroom" | "chicken");
+                // there is less on a chicken
+                let far = |a: &Alive| self.far(a.at) + if a.what == "chicken" { 16.0 } else { 0.0 };
                 match phase {
                     0 => {
-                        let Some(a) = self.alive.iter().filter(good).min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at))) else { return stuck(Why::NoneSeen) };
+                        let Some(a) = self.alive.iter().filter(good).min_by(|a, b| far(a).total_cmp(&far(b))) else { return stuck(Why::NoneSeen) };
                         let mut a = act("hit").with("id", a.id);
                         if let Some(s) = sword {
                             a = a.with("with", s);
@@ -1009,7 +1016,7 @@ impl Talker {
                     _ => {
                         let loot = self.lies.iter().filter(|l| self.far(l.at) < 8.0 && matches!(names::item(&l.what), Item::RawMeat | Item::Wool | Item::Feather)).min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at)));
                         match loot {
-                            Some(l) if phase < 8 => if self.far(l.at) < 1.5 { Sleep(10) } else { Act(go(l.at, 1, 1)) },
+                            Some(l) if phase < 8 => if self.is_at(l.at) { Sleep(10) } else { Act(go(l.at, 1, 1)) },
                             Some(_) if self.me.get("bag").entries().len() >= 30 => stuck(Why::Full),
                             _ => End(How::Done),
                         }
@@ -1223,7 +1230,7 @@ impl Talker {
                     return stuck(if none { Why::Lacks } else { failed(why) });
                 }
                 if let Some(l) = self.lies.iter().find(|l| l.what == "elytra") {
-                    return if self.far(l.at) < 1.5 { Sleep(10) } else { Act(go(l.at, 1, 1)) };
+                    return if self.is_at(l.at) { Sleep(10) } else { Act(go(l.at, 1, 1)) };
                 }
                 if let Some(&(id, at)) = self.frames.first() {
                     return if self.spot == at { Act(act("hit").with("id", id)) } else {
@@ -1253,6 +1260,100 @@ impl Talker {
         // up and down it has to dig
         let cost = |p: &Place| self.far(*p) + 3.0 * (p[1] - self.at[1]).abs() + if self.hopeless.contains(&(self.dim, *p)) { 1e4 } else { 0.0 };
         self.exact.get(name)?.iter().copied().filter(|p| cost(p) < 1e4).min_by(|a, b| cost(a).total_cmp(&cost(b)))
+    }
+
+    fn named(&self, name: &str) -> u32 {
+        self.me.get("bag").get(name).f() as u32
+    }
+
+    /// Whether the furnace that it only fills has all of it and burns. While it clicks, the rest of the stack is out of the bag as well, so
+    /// the number is right only in the end
+    fn is_filled(&mut self) -> bool {
+        let (now, me) = (self.now, self.me_at);
+        let Some(c) = self.cook.as_ref().filter(|c| c.leaves) else { return false };
+        let (all, coal) = (self.named(&c.oven.from) + c.oven.n == c.raw, self.named("coal") + 1 == c.coal);
+        let c = self.cook.as_mut().unwrap();
+        c.inside = c.inside.filter(|_| all).or(all.then_some(now));
+        // still warm from the last time, it takes no coal
+        c.inside.is_some_and(|t| me > t + if coal { 5 } else { 40 })
+    }
+
+    /// What is gone from the bag and hasn't come back as something else is still in there
+    fn leave_oven(&mut self) {
+        let Some(c) = self.cook.take() else { return };
+        let mut o = c.oven;
+        let before = self.ovens.iter().position(|k| k.dim == o.dim && k.at == o.at).map_or(0, |i| self.ovens.swap_remove(i).n);
+        o.n = (before + c.raw + c.made).saturating_sub(self.named(&o.from) + self.named(&o.make));
+        o.due = self.now + 200 * o.n as i64;
+        if o.n > 0 {
+            self.ovens.push(o);
+        }
+    }
+
+    /// In as many furnaces as stand here and there is coal for. One piece does eight, and while the bot is away nobody puts in the next
+    fn smelt(&mut self, item: Item, n: u32, phase: u32, last: Option<Result<(), String>>) -> Next {
+        let stuck = |w: Why| Next::End(How::Stuck(w));
+        let Some(r) = recipe(item) else { return stuck(Why::Refused) };
+        if phase == 0 {
+            self.goal = self.count(item) + n;
+        }
+        let was = self.cook.as_ref().map(|c| (c.oven.dim, c.oven.at));
+        self.leave_oven();
+        if let (Some(Err(why)), Some(was)) = (&last, was) {
+            // whatever it was, there is no more to be had from that one
+            self.ovens.retain(|o| (o.dim, o.at) != was);
+            match &**why {
+                "out" => self.tries += (self.tries < 6) as u32,
+                "noway" => {
+                    self.own.retain(|o| (o.0, o.2) != was);
+                    return stuck(Why::NoWay);
+                }
+                why => return stuck(if why == "full" { Why::Full } else { Why::Refused }),
+            }
+        }
+        let have = self.count(item);
+        let mut full: Vec<Oven> = self.ovens.iter().filter(|o| o.dim == self.dim && self.far(o.at) < 48.0 && names::item(&o.make) == item).cloned().collect();
+        full.sort_by_key(|o| o.due);
+        if have >= self.goal && full.is_empty() {
+            return Next::End(How::Done);
+        }
+        let mut empty: Vec<Place> = self
+            .own
+            .iter()
+            .filter(|o| o.0 == self.dim && o.1 == Item::Furnace && self.far(o.2) < 8.0 && (o.2[1] - self.at[1]).abs() < 4.0)
+            .map(|o| o.2)
+            .filter(|p| !self.ovens.iter().any(|o| o.dim == self.dim && o.at == *p))
+            .collect();
+        empty.sort_by(|a, b| self.far(*a).total_cmp(&self.far(*b)));
+        let left = self.goal.saturating_sub(have + full.iter().map(|o| o.n).sum::<u32>());
+        let raw = self.holds(r.from[0].0).into_iter().max_by_key(|h| h.1).filter(|_| left > 0);
+        let coal = self.named("coal");
+        let fuel = [Item::Coal, Item::Planks, Item::Log].into_iter().flat_map(|i| self.holds(i)).map(|h| h.0).nth(self.tries as usize);
+        let soon = full.first().is_some_and(|o| o.due < self.now + 60);
+        let (oven, k, leaves) = match (raw, full.first()) {
+            // several at once, or one more while the others burn
+            (Some((from, has)), _) if !soon && coal > 1 && !empty.is_empty() && (!full.is_empty() || empty.len() > 1 && left > 1) => {
+                let each = left.div_ceil(coal.min(empty.len() as u32)).min(8).min(has);
+                (Oven { dim: self.dim, at: empty[0], make: String::new(), from, n: each, due: 0 }, each, true)
+            }
+            // the one that was filled first
+            (_, Some(o)) => (o.clone(), o.n, false),
+            (Some((from, has)), None) => {
+                let Some(at) = self.mine(Item::Furnace, 48.0) else { return stuck(Why::NoneSeen) };
+                (Oven { dim: self.dim, at, make: String::new(), from, n: left.min(has), due: 0 }, left.min(has), false)
+            }
+            (None, None) => return if phase > 1 { Next::End(How::Done) } else { stuck(Why::Lacks) },
+        };
+        let Some(fuel) = fuel.or(full.first().map(|_| "coal".into())) else { return stuck(Why::Lacks) };
+        // each kind of meat becomes its own kind of food, and the bot counts by name
+        let make = match &*oven.from {
+            raw @ ("beef" | "porkchop" | "mutton" | "chicken") => format!("cooked_{raw}"),
+            _ => names::name(item).into(),
+        };
+        let (raw, made) = (self.named(&oven.from), self.named(&make));
+        let a = act("smelt").with("make", &*make).with("n", made + k).with("from", &*oven.from).with("fuel", &*fuel).with("at", oven.at);
+        self.cook = Some(Cook { oven: Oven { make, ..oven }, raw, made, coal, leaves, inside: None });
+        Next::Act(a)
     }
 
     fn craft(&mut self, item: Item, n: u32, phase: u32, last: Option<Result<(), String>>) -> Next {

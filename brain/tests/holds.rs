@@ -3,9 +3,9 @@
 use baritone_brain::brain::{Brain, Policy};
 use baritone_brain::order::{Can, Order, Skill, Status};
 use baritone_brain::play::{Mark, Watch, many, play};
-use baritone_brain::sight::Dim;
+use baritone_brain::sight::{Dim, How, Kind, Mob, Seen, Sight, Spot};
 use baritone_brain::steps::{ALWAYS, STEPS};
-use baritone_brain::things::{At, Bag, Item, RECIPES, recipe};
+use baritone_brain::things::{At, Bag, Item, RECIPES, Tool, recipe};
 use baritone_brain::world::{Rules, World};
 use std::collections::{HashMap, HashSet};
 
@@ -149,4 +149,74 @@ fn a_bag_has_36_slots() {
     assert_eq!(bag.take(Item::Cobble, 65), 65);
     assert_eq!(bag.fits(Item::Pearl), 16);
     assert_eq!(bag.take(Item::Pearl, 3), 0);
+}
+
+/// What a bot with these things sees that stands on the grass at noon, with nothing about
+fn plain(things: &[Item]) -> Sight {
+    let mut s = World::new(1, Rules::default()).sight();
+    (s.dim, s.day, s.hp, s.food, s.deep, s.wet) = (Dim::Overworld, 300.0, 20.0, 20.0, 0.0, false);
+    s.mobs.clear();
+    for &i in things {
+        match i.lasts() {
+            Some(left) if i.armour().is_some() => s.worn[i.armour().unwrap().1] = Some(Tool { item: i, left }),
+            Some(left) => s.bag.tools.push(Tool { item: i, left }),
+            None => {
+                s.bag.add(i, 64);
+            }
+        }
+    }
+    s
+}
+
+/// It dug down beside the sea, came up for air and dug down again, a dozen times over
+#[test]
+fn it_leaves_where_holes_run_full() {
+    let mut b = Brain::new(Policy::default());
+    let mut s = plain(&[Item::StonePick, Item::StoneSword, Item::Cobble]);
+    s.day = 800.0;
+    let water: Vec<Seen> = (-3..=0).flat_map(|i| (-6..6).map(move |j| (i, j))).map(|(i, j)| Seen { spot: Spot::Water, x: s.x + 16.0 * i as f64, z: s.z + 16.0 * j as f64, n: 64 }).collect();
+    s.fresh = water;
+    let mut wet = 0;
+    for _ in 0..4 {
+        let order = b.think(&s);
+        s.fresh.clear();
+        s.how = How::Going;
+        if let Order::Go { x, z } = order {
+            assert_eq!(wet, 2, "after two times");
+            assert!(s.far(x, z) > 40.0 && x > s.x + 20.0, "to dry land, not {:.0} {:.0} from here", x - s.x, z - s.z);
+            return;
+        }
+        assert!(matches!(order, Order::Mine { .. }), "{order:?}");
+        s.t += 15.0;
+        (s.deep, s.wet, s.air, s.how) = (6.0, true, 3.0, How::Going);
+        assert_eq!(b.think(&s), Order::GetOut);
+        wet += 1;
+        s.t += 5.0;
+        s.x += 1.0;
+        (s.deep, s.wet, s.air, s.how) = (0.0, false, 15.0, How::Done);
+    }
+    panic!("it goes on and on");
+}
+
+/// Some of them are angry and stay where they are
+#[test]
+fn it_goes_to_the_enderman_that_never_comes() {
+    let mut s = plain(&[Item::DiamondSword, Item::DiamondHelmet, Item::DiamondChest, Item::DiamondLegs, Item::DiamondBoots, Item::Meat, Item::Cobble]);
+    s.dim = Dim::Nether;
+    s.fresh = vec![Seen { spot: Spot::Warped, x: s.x, z: s.z, n: 64 }];
+    for far in [12.0, 30.0] {
+        let mut b = Brain::new(Policy::default());
+        s.mobs.clear();
+        s.how = How::Done;
+        assert_eq!(b.think(&s), Order::Ambush);
+        s.how = How::Going;
+        s.mobs = vec![Mob { id: 7, kind: Kind::Enderman, x: s.x + far, z: s.z, hp: 40.0, angry: true }];
+        let began = s.t;
+        while b.think(&s) != (Order::Fight { id: 7 }) {
+            s.t += 0.25;
+            assert!(s.t - began < 60.0, "{far} blocks away, and it waits");
+        }
+        assert!(s.t - began > 30.0, "{far} blocks away, and it goes at once");
+        s.t += 100.0;
+    }
 }
