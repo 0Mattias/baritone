@@ -1522,11 +1522,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSearchState.nanos += System.nanoTime() - before;
         // a spot we can't get to is skipped and the search goes on from where it was
         if (this.landingSearchState.exhausted) {
-            if (landingSpot == null) { // or one with something wrong, if there's no better one anywhere. the next search passes over it if we can't get there
-                this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
-                if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
-                    this.landingSearchRest.end(); // those are worth a look right away
-                }
+            this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
+            if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
+                this.landingSearchRest.end(); // those are worth a look right away
             }
             this.landingSearchState = null;
         }
@@ -1553,6 +1551,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
     }
 
+    private record FlawedSpot(BetterBlockPos top, int column, double distance, Flaw flaw) {}
+
     private final class LandingSearchState {
         private final BetterBlockPos origin;
         private final boolean useHeightmap;
@@ -1570,11 +1570,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final boolean aroundOrigin;
         // whether it passed over a position because its chunk wasn't loaded yet
         private boolean skippedUnloaded;
-        // the nearest spot with the least wrong with it, for when there's no better one nearby
-        private BetterBlockPos flawed;
-        private int flawedColumn;
-        private double flawedDistance;
-        private Flaw flaw;
+        // spots with something wrong with them, for when there's no better one nearby. the nearest first, and all of them:
+        // often there's no way to the first only because the land around it has just come in
+        private final Map<Flaw, Deque<FlawedSpot>> flawed = new EnumMap<>(Flaw.class);
+        private FlawedSpot bestFlawed;
         private final BetterBlockPos target;
         private final Long2ObjectOpenHashMap<int[]> lava = new Long2ObjectOpenHashMap<>(); // by chunk, see looseLava
         private final Long2IntOpenHashMap bastionBricks = new Long2IntOpenHashMap(); // by chunk section
@@ -1629,11 +1628,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     final long next = this.queue.poll();
                     final int x = BlockPos.getX(next);
                     final int z = BlockPos.getZ(next);
-                    if (this.flawed != null && Math.hypot(x - this.target.x, z - this.target.z) > this.flawedDistance + this.flaw.further) {
+                    if (this.bestFlawed != null && Math.hypot(x - this.target.x, z - this.target.z) > this.bestFlawed.distance + this.bestFlawed.flaw.further) {
                         this.visited.remove(next); // for when that spot is refused
                         this.visit(x, BlockPos.getY(next), z);
-                        final BetterBlockPos spot = this.flawedSpot();
-                        this.flawed = null;
+                        final BetterBlockPos spot = this.takeBestFlawed();
                         if (spot != null) {
                             return spot;
                         }
@@ -1651,8 +1649,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             } finally {
                 landingTerrain = null; // the blocks can change until we're here again
             }
-            this.exhausted = true;
-            return this.flawedSpot();
+            final BetterBlockPos spot = this.takeBestFlawed();
+            this.exhausted = spot == null;
+            return spot;
         }
 
         private BetterBlockPos advanceUnderground(int x, int y, int z) {
@@ -1702,12 +1701,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return false;
         }
 
-        private BetterBlockPos flawedSpot() {
-            if (this.flawed == null || badLandingSpots.contains(this.flawed)) {
-                return null;
+        private BetterBlockPos takeBestFlawed() {
+            while (this.bestFlawed != null) {
+                final FlawedSpot spot = this.flawed.get(this.bestFlawed.flaw).poll();
+                this.bestFlawed = this.flawed.values().stream().map(Deque::peek).filter(Objects::nonNull).findFirst().orElse(null);
+                if (!badLandingSpots.contains(spot.top)) {
+                    landingColumnHeight = spot.column;
+                    return spot.top;
+                }
             }
-            landingColumnHeight = this.flawedColumn;
-            return this.flawed;
+            return null;
         }
 
         /**
@@ -1770,11 +1773,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private BetterBlockPos unlessFlawed(BetterBlockPos ground, BetterBlockPos top, int column) {
             final Flaw flaw = this.flawOf(ground);
             if (flaw != null) {
-                if (this.flawed == null || flaw.compareTo(this.flaw) < 0) {
-                    this.flawed = top;
-                    this.flawedColumn = column;
-                    this.flawedDistance = Math.hypot(top.x - this.target.x, top.z - this.target.z);
-                    this.flaw = flaw;
+                final FlawedSpot spot = new FlawedSpot(top, column, Math.hypot(top.x - this.target.x, top.z - this.target.z), flaw);
+                this.flawed.computeIfAbsent(flaw, key -> new ArrayDeque<>()).add(spot);
+                if (this.bestFlawed == null || flaw.compareTo(this.bestFlawed.flaw) < 0) {
+                    this.bestFlawed = spot;
                 }
                 return null;
             }

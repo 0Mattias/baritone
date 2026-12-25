@@ -336,4 +336,28 @@ public class ElytraLandingSpotTest {
         }
         assertNotNull("beside a ruined portal, which has a few of them", landsOnAfresh());
     }
+
+    /**
+     * Right after the land has come in there's often no way to the nearest spot yet, and a moment later there is
+     */
+    @Test
+    public void triesTheOtherTreesNearbyFirst() throws Exception {
+        floor(0, 15, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
+        TestBaritone.set(ChunkAccess.class, world.world().getChunk(0, 0), "heightmaps", new EnumMap<>(Heightmap.Types.class));
+        Method search = ElytraProcess.class.getDeclaredMethod("findSafeLandingSpot", BetterBlockPos.class, BetterBlockPos.class, BetterBlockPos.class, boolean.class);
+        search.setAccessible(true);
+        RefusedLandingSpots refused = (RefusedLandingSpots) TestBaritone.get(ElytraProcess.class, process, "badLandingSpots");
+        BetterBlockPos start = new BetterBlockPos(1, 90, 1);
+        Set<BetterBlockPos> tried = new HashSet<>();
+        for (int i = 0; i < 20; i++) {
+            BetterBlockPos spot = null;
+            for (int tick = 0; tick < 50 && spot == null; tick++) {
+                spot = (BetterBlockPos) search.invoke(process, start, start, start, true);
+            }
+            assertNotNull(spot);
+            assertTrue(spot + " after " + i + " others", Math.hypot(spot.x - 1, spot.z - 1) <= 6);
+            assertTrue(tried.add(spot));
+            refused.refuse(spot, System.nanoTime());
+        }
+    }
 }
