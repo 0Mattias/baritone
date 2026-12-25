@@ -347,7 +347,7 @@ fn main() {
                 eprintln!("{e}");
             }
         }
-        Some("replay") => replay::run(&args[1], 25566).unwrap(),
+        Some("replay") => replay::run(&args[1], arg(2, 25566.0) as u16).unwrap(),
         Some("poses") => replay::poses(&args[1], &mut std::io::BufWriter::new(std::io::stdout().lock())).unwrap(),
         _ => println!("one SEED HOURS | many N HOURS | live PORT HOURS LOG | joint CLASSES GSON SEEDS"),
     }
