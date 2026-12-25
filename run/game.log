@@ -1,0 +1,957 @@
+[00:08:15] [main/INFO]: Loading Minecraft 1.21.4 with Fabric Loader 0.16.9
+[00:08:15] [main/INFO]: Fabric is preparing JARs on first launch, this may take a few seconds...
+[00:08:15] [main/INFO]: Loading 5 mods:
+	- baritone 1.0.0
+	- fabricloader 0.16.9
+	   \-- mixinextras 0.4.1
+	- java 21
+	- minecraft 1.21.4
+[00:08:15] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[00:08:15] [main/INFO]: Compatibility level set to JAVA_17
+[00:08:17] [Datafixer Bootstrap/INFO]: 243 Datafixer optimizations took 356 milliseconds
+[00:08:17] [main/INFO]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.4.1).
+[00:08:21] [Render thread/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[00:08:21] [Render thread/INFO]: Setting user: Bot
+[00:08:21] [Render thread/INFO]: Backend library: LWJGL version 3.3.3-snapshot
+[00:08:23] [Render thread/ERROR]: Error while loading the narrator
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+	at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:69) ~[text2speech-1.17.9.jar:?]
+	at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+	at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+	at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+	at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+libflite.so: cannot open shared object file: No such file or directory
+libflite.so: cannot open shared object file: No such file or directory
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-annotations/2.13.4/jackson-annotations-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-core/2.13.4/jackson-core-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-databind/2.13.4.2/jackson-databind-2.13.4.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/oshi/oshi-core/6.6.5/oshi-core-6.6.5.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/stephenc/jcip/jcip-annotations/1.0-1/jcip-annotations-1.0-1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar:/home/runner/work/baritone/baritone/mc/libraries/com/ibm/icu/icu4j/76.1/icu4j-76.1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/microsoft/azure/msal4j/1.17.2/msal4j-1.17.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/authlib/6.0.57/authlib-6.0.57.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/logging/1.5.10/logging-1.5.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/content-type/2.3/content-type-2.3.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/lang-tag/1.7/lang-tag-1.7.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/nimbus-jose-jwt/9.40/nimbus-jose-jwt-9.40.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/oauth2-oidc-sdk/11.18/oauth2-oidc-sdk-11.18.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-io/commons-io/2.17.0/commons-io-2.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-logging/commons-logging/1.3.4/commons-logging-1.3.4.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-buffer/4.1.115.Final/netty-buffer-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-codec/4.1.115.Final/netty-codec-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-common/4.1.115.Final/netty-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-handler/4.1.115.Final/netty-handler-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-resolver/4.1.115.Final/netty-resolver-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-classes-epoll/4.1.115.Final/netty-transport-classes-epoll-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-aarch_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-x86_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-unix-common/4.1.115.Final/netty-transport-native-unix-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport/4.1.115.Final/netty-transport-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna-platform/5.15.0/jna-platform-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna/5.15.0/jna-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/accessors-smart/2.5.1/accessors-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/json-smart/2.5.1/json-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-core/2.24.1/log4j-core-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.24.1/log4j-slf4j2-impl-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/baritone/baritone/mc/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/home/runner/work/baritone/baritone/mc/client.jar)
+	at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:325) ~[jna-5.15.0.jar:?]
+	at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+	at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+	at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+	... 8 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot/com.sun.jna.Native.open(Native Method) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:213) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot/com.sun.jna.Native.open(Native Method) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:226) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-annotations/2.13.4/jackson-annotations-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-core/2.13.4/jackson-core-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-databind/2.13.4.2/jackson-databind-2.13.4.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/oshi/oshi-core/6.6.5/oshi-core-6.6.5.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/stephenc/jcip/jcip-annotations/1.0-1/jcip-annotations-1.0-1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar:/home/runner/work/baritone/baritone/mc/libraries/com/ibm/icu/icu4j/76.1/icu4j-76.1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/microsoft/azure/msal4j/1.17.2/msal4j-1.17.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/authlib/6.0.57/authlib-6.0.57.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/logging/1.5.10/logging-1.5.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/content-type/2.3/content-type-2.3.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/lang-tag/1.7/lang-tag-1.7.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/nimbus-jose-jwt/9.40/nimbus-jose-jwt-9.40.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/oauth2-oidc-sdk/11.18/oauth2-oidc-sdk-11.18.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-io/commons-io/2.17.0/commons-io-2.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-logging/commons-logging/1.3.4/commons-logging-1.3.4.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-buffer/4.1.115.Final/netty-buffer-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-codec/4.1.115.Final/netty-codec-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-common/4.1.115.Final/netty-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-handler/4.1.115.Final/netty-handler-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-resolver/4.1.115.Final/netty-resolver-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-classes-epoll/4.1.115.Final/netty-transport-classes-epoll-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-aarch_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-x86_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-unix-common/4.1.115.Final/netty-transport-native-unix-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport/4.1.115.Final/netty-transport-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna-platform/5.15.0/jna-platform-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna/5.15.0/jna-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/accessors-smart/2.5.1/accessors-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/json-smart/2.5.1/json-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-core/2.24.1/log4j-core-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.24.1/log4j-slf4j2-impl-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/baritone/baritone/mc/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/home/runner/work/baritone/baritone/mc/client.jar)
+		at knot/com.sun.jna.Native.extractFromResourcePath(Native.java:1141) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+[00:08:23] [Render thread/INFO]: Reloading ResourceManager: vanilla
+[00:08:23] [Worker-Main-2/INFO]: Found unifont_all_no_pua-16.0.01.hex, loading
+[00:08:24] [Worker-Main-2/INFO]: Found unifont_jp_patch-16.0.01.hex, loading
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[00:08:25] [Render thread/ERROR]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at knot/net.minecraft.class_4225.method_38501(class_4225.java:302) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4225.method_19661(class_4225.java:154) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4846(class_1140.java:116) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4837(class_1140.java:106) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18182(class_1144.java:125) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18788(class_1144.java:43) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4080.method_18790(class_4080.java:14) ~[client-intermediary.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at knot/net.minecraft.class_4014.method_18365(class_4014.java:68) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_18859(class_1255.java:164) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_4093.method_18859(class_4093.java:23) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_16075(class_1255.java:138) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_5383(class_1255.java:123) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1523(class_310.java:1296) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1514(class_310.java:922) [client-intermediary.jar:?]
+	at knot/net.minecraft.client.main.Main.main(Main.java:267) [client-intermediary.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+[00:08:25] [Render thread/INFO]: Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/signs.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/banner_patterns.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/shield_patterns.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 2048x1024x4 minecraft:textures/atlas/armor_trims.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/chest.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 128x64x4 minecraft:textures/atlas/decorated_pot.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/beds.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/shulker_boxes.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 64x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[00:08:25] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[00:08:26] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[00:08:26] [Render thread/INFO]: Created: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas
+[00:08:26] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/gui.png-atlas
+[00:08:26] [Render thread/INFO]: Connecting to 127.0.0.1, 25566
+[00:08:28] [Render thread/INFO]: [STDOUT]: World seems to be a replay. Not loading Baritone cache.
+[00:08:28] [Render thread/INFO]: Loaded 2 advancements
+[00:08:28] [Render thread/INFO]: [STDOUT]: Retrying to load Baritone cache
+[00:08:28] [Render thread/INFO]: [STDOUT]: Baritone world data dir: /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384
+[00:08:28] [Render thread/INFO]: [STDOUT]: Cached world directory: /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:08:28] [Render thread/INFO]: [STDOUT]: Would save waypoints to /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/waypoints
+[00:08:28] [Render thread/INFO]: [CHAT] [Baritone] Joined the swarm at 127.0.0.1:4747
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: 69877 movements considered
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: Open set size: 1950
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 5132
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: 7039 nodes per second
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: Path goes for 12.649110640673518 blocks
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: 53812 movements considered
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: Open set size: 1301
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 3753
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: 21699 nodes per second
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:08:29] [Baritone-7/INFO]: [STDOUT]: Path goes for 28.178005607210743 blocks
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: 124012 movements considered
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: Open set size: 3853
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 9500
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: 59442 nodes per second
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: Path goes for 27.730849247724095 blocks
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: 78393 movements considered
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:31] [Baritone-7/INFO]: [STDOUT]: 63767 nodes per second
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: 42511 nodes per second
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:31] [Baritone-10/INFO]: [STDOUT]: 52514 nodes per second
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 43548 nodes per second
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 59516 nodes per second
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 54106 nodes per second
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 53298 nodes per second
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: 47613 nodes per second
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-7/INFO]: [STDOUT]: 42011 nodes per second
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 96513 nodes per second
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 74395 nodes per second
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-10/INFO]: [STDOUT]: 63767 nodes per second
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: 48256 nodes per second
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: 78393 movements considered
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: 54106 nodes per second
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:32] [Baritone-6/INFO]: [STDOUT]: 198388 nodes per second
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 91564 nodes per second
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 93973 nodes per second
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 108212 nodes per second
+[00:08:33] [Baritone-10/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-10/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-10/INFO]: [STDOUT]: 74395 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 45202 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 56682 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 68673 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 72877 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 83046 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 81159 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 64927 nodes per second
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 51014 nodes per second
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-6/INFO]: [STDOUT]: 89275 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 79355 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 108212 nodes per second
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:33] [Baritone-7/INFO]: [STDOUT]: 93973 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 93973 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 119033 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 79355 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 115193 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 119033 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 83046 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 102028 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 91564 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 96513 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 81159 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 78407 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2908
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6478
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 210058 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 71876 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2778
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6051
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 148818 nodes per second
+[00:08:34] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 71876 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 2778
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6051
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 136416 nodes per second
+[00:08:34] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 71876 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 2778
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6051
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 125923 nodes per second
+[00:08:34] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 69811 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 2737
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 5916
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 132499 nodes per second
+[00:08:34] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 34912 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 1522
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 3115
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 132749 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Path goes for 29.68164415931166 blocks
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 11699 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 268999 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 11699 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 59777 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 76857 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 67249 nodes per second
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:34] [Baritone-7/INFO]: [STDOUT]: 268999 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 268999 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 48909 nodes per second
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:34] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 59777 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 67249 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 67249 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 38428 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 44833 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 53800 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 268999 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 89666 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 38428 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 59777 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 44833 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 59777 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 53800 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 76857 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 89666 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 268999 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 67249 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 59777 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 107600 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 76857 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 76857 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 48909 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 67249 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 67249 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 41384 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 67249 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 59777 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 59777 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 89666 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 11700 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 638
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 1176
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 76857 nodes per second
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 71871 movements considered
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: Open set size: 3116
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 6389
+[00:08:35] [Baritone-7/INFO]: [STDOUT]: 66816 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 72085 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 3113
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6394
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 49727 nodes per second
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 72085 movements considered
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: Open set size: 3113
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6394
+[00:08:35] [Baritone-6/INFO]: [STDOUT]: 46225 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 72085 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 3113
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6394
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 55627 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 72085 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 3113
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6394
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 54700 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 72085 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 3113
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6394
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 66979 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 72085 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 3113
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6394
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 65639 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 72085 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 3113
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6394
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 78142 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 72824 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 3144
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 6458
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 48043 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 190409 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 6857
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15517
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 41440 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 190673 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 6851
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15523
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 62395 nodes per second
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 190673 movements considered
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: Open set size: 6851
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15523
+[00:08:36] [Baritone-6/INFO]: [STDOUT]: 93258 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 190673 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6851
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15523
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 96366 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 190673 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6851
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15523
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 99689 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 196253 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6989
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15914
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 70841 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 196253 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6989
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15914
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 67621 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 196253 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6989
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15914
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 80414 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 196253 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6989
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15914
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 100292 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 196253 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6989
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15914
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 103790 nodes per second
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 196253 movements considered
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: Open set size: 6989
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 15914
+[00:08:37] [Baritone-6/INFO]: [STDOUT]: 98087 nodes per second
+[00:08:37] [Baritone-7/INFO]: [STDOUT]: 196253 movements considered
+[00:08:37] [Baritone-7/INFO]: [STDOUT]: Open set size: 6989
+[00:08:37] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 15914
+[00:08:37] [Baritone-7/INFO]: [STDOUT]: 55440 nodes per second
+[00:08:38] [Baritone-7/INFO]: [STDOUT]: 413083 movements considered
+[00:08:38] [Baritone-7/INFO]: [STDOUT]: Open set size: 11383
+[00:08:38] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 30164
+[00:08:38] [Baritone-7/INFO]: [STDOUT]: 62816 nodes per second
+[00:08:38] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:38] [Baritone-6/INFO]: [STDOUT]: 387519 movements considered
+[00:08:38] [Baritone-6/INFO]: [STDOUT]: Open set size: 11048
+[00:08:38] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 28667
+[00:08:38] [Baritone-6/INFO]: [STDOUT]: 127681 nodes per second
+[00:08:38] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: 456335 movements considered
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: Open set size: 12110
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 32856
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: 123500 nodes per second
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:08:39] [Baritone-7/INFO]: [STDOUT]: Path goes for 28.035691537752374 blocks
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: 628307 movements considered
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: Open set size: 14332
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 42896
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: 136023 nodes per second
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: 628307 movements considered
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: Open set size: 14332
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 42896
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: 174176 nodes per second
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: 690621 movements considered
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: Open set size: 15020
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 46417
+[00:08:39] [Baritone-6/INFO]: [STDOUT]: 133042 nodes per second
+[00:08:40] [Baritone-6/INFO]: [STDOUT]: 726721 movements considered
+[00:08:40] [Baritone-6/INFO]: [STDOUT]: Open set size: 15335
+[00:08:40] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:40] [Baritone-6/INFO]: [STDOUT]: 155107 nodes per second
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: 726721 movements considered
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: Open set size: 15335
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: 120576 nodes per second
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: 726721 movements considered
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: Open set size: 15335
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: 117992 nodes per second
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: 726721 movements considered
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: Open set size: 15335
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:40] [Baritone-10/INFO]: [STDOUT]: 116330 nodes per second
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: 726721 movements considered
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: Open set size: 15335
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: 84930 nodes per second
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: 726721 movements considered
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: Open set size: 15335
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: 133757 nodes per second
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: 726721 movements considered
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: Open set size: 15335
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:41] [Baritone-6/INFO]: [STDOUT]: 96040 nodes per second
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: 726721 movements considered
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: Open set size: 15335
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 48372
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: 181527 nodes per second
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: 1109936 movements considered
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: Open set size: 19534
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 69991
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: 142542 nodes per second
+[00:08:42] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: 1109958 movements considered
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: Open set size: 19534
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 69991
+[00:08:42] [Baritone-7/INFO]: [STDOUT]: 168199 nodes per second
+[00:08:42] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: 1109958 movements considered
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: Open set size: 19534
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 69991
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: 241435 nodes per second
+[00:08:43] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: 1107784 movements considered
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: Open set size: 19515
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 69873
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: 179860 nodes per second
+[00:08:43] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:43] [Baritone-7/INFO]: [STDOUT]: 988559 movements considered
+[00:08:43] [Baritone-7/INFO]: [STDOUT]: Open set size: 18164
+[00:08:43] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 63101
+[00:08:43] [Baritone-7/INFO]: [STDOUT]: 224699 nodes per second
+[00:08:43] [Baritone-7/INFO]: [STDOUT]: Path goes for 28.0178514522438 blocks
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:43] [Baritone-10/INFO]: [STDOUT]: 142385 nodes per second
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: 111098 nodes per second
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:44] [Baritone-10/INFO]: [STDOUT]: 170274 nodes per second
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: 107251 nodes per second
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: 163531 nodes per second
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:45] [Baritone-10/INFO]: [STDOUT]: 152461 nodes per second
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: 140368 nodes per second
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: 140368 nodes per second
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: 1089989 movements considered
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: Open set size: 18403
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 67950
+[00:08:46] [Baritone-10/INFO]: [STDOUT]: 133198 nodes per second
+[00:08:46] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: 1050873 movements considered
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: Open set size: 18142
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 65911
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: 199050 nodes per second
+[00:08:47] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_log},properties={}}, BlockOptionalMeta{block=Block{minecraft:oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_spruce_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_birch_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_jungle_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_acacia_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_cherry_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_dark_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_pale_oak_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_mangrove_wood},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_warped_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_stem},properties={}}, BlockOptionalMeta{block=Block{minecraft:crimson_hyphae},properties={}}, BlockOptionalMeta{block=Block{minecraft:stripped_crimson_hyphae},properties={}}]}, blacklisting presumably unreachable closest instance...
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: 600072 movements considered
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: Open set size: 19506
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 46780
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: 61866 nodes per second
+[00:08:47] [Baritone-10/INFO]: [STDOUT]: Path goes for 161.5982673174437 blocks
+[00:08:53] [Render thread/INFO]: Loaded 12 advancements
+[00:08:58] [ForkJoinPool.commonPool-worker-2/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:08:58] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:08:58] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:08:58] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:08:58] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saved region successfully
+[00:08:58] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:08:58] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saved region successfully
+[00:08:58] [ForkJoinPool.commonPool-worker-2/INFO]: [STDOUT]: Saved region successfully
+[00:08:58] [Baritone-2/INFO]: [STDOUT]: World save took 196ms
+[00:09:24] [Render thread/INFO]: Loaded 15 advancements
+[00:09:38] [Render thread/INFO]: [CHAT] [Baritone] Have 8 valid items
+[00:09:38] [Render thread/INFO]: Loaded 26 advancements
+[00:09:39] [Render thread/INFO]: Loaded 33 advancements
+[00:09:40] [Render thread/INFO]: Loaded 36 advancements
+[00:09:45] [Render thread/INFO]: Loaded 37 advancements
+[00:09:50] [Render thread/INFO]: Loaded 38 advancements
+[00:09:50] [Render thread/INFO]: Loaded 39 advancements
+[00:09:51] [Render thread/INFO]: Loaded 51 advancements
+[00:09:56] [Render thread/INFO]: [System] [CHAT] Bot was slain by Zombie
+[00:09:56] [Render thread/INFO]: [CHAT] [Baritone] Death position saved.
+[00:09:56] [Render thread/INFO]: Loaded 87 advancements
+[00:09:58] [Baritone-1/INFO]: [STDERR]: net.minecraft.class_148: Getting fluid state
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_2818.method_12234(class_2818.java:240)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_2818.method_8316(class_2818.java:223)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_1937.method_8316(class_1937.java:388)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_3609.method_15782(class_3609.java:64)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_3610.method_15758(class_3610.java:96)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//baritone.cache.ChunkPacker.getWaterType(ChunkPacker.java:219)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//baritone.cache.ChunkPacker.pack(ChunkPacker.java:111)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//baritone.cache.ChunkPacker.pack(ChunkPacker.java:54)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//baritone.cache.CachedWorld$PackerThread.run(CachedWorld.java:433)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at java.base/java.lang.Thread.run(Thread.java:1583)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: Caused by: net.minecraft.class_6558: Missing Palette entry for index 4.
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_2814.method_12288(class_2814.java:65)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_2841.method_12331(class_2841.java:164)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_2841.method_12321(class_2841.java:158)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_2826.method_12255(class_2826.java:55)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	at knot//net.minecraft.class_2818.method_12234(class_2818.java:232)
+[00:09:58] [Baritone-1/INFO]: [STDERR]: 	... 11 more
+[00:11:10] [Baritone-11/INFO]: [STDOUT]: 2689280 movements considered
+[00:11:10] [Baritone-11/INFO]: [STDOUT]: Open set size: 25168
+[00:11:10] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 147404
+[00:11:10] [Baritone-11/INFO]: [STDOUT]: 243992 nodes per second
+[00:11:10] [Baritone-11/INFO]: [STDOUT]: Path goes for 34.36568055487916 blocks
+[00:11:16] [Render thread/INFO]: Loaded 87 advancements
+[00:11:46] [Render thread/INFO]: [CHAT] [Baritone] Have 8 valid items
+[00:11:50] [Render thread/INFO]: Loaded 88 advancements
+[00:11:51] [Render thread/INFO]: Loaded 89 advancements
+[00:11:53] [Render thread/INFO]: Loaded 105 advancements
+[00:11:55] [Render thread/INFO]: Loaded 106 advancements
+[00:11:58] [Render thread/INFO]: [System] [CHAT] Bot has made the advancement [Stone Age]
+[00:11:58] [Render thread/INFO]: Loaded 121 advancements
+[00:12:10] [Render thread/INFO]: [CHAT] [Baritone] Have 16 valid items
+[00:12:13] [Render thread/INFO]: [System] [CHAT] Bot has made the advancement [Getting an Upgrade]
+[00:12:13] [Render thread/INFO]: Loaded 125 advancements
+[00:12:29] [Baritone-6/INFO]: [STDOUT]: 2503424 movements considered
+[00:12:29] [Baritone-6/INFO]: [STDOUT]: Open set size: 40903
+[00:12:29] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 154695
+[00:12:29] [Baritone-6/INFO]: [STDOUT]: 227584 nodes per second
+[00:12:29] [Baritone-6/INFO]: [STDOUT]: Path goes for 127.25957724273643 blocks
+[00:12:46] [Baritone-10/INFO]: [STDOUT]: 11503360 movements considered
+[00:12:46] [Baritone-10/INFO]: [STDOUT]: Open set size: 79436
+[00:12:46] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 602316
+[00:12:46] [Baritone-10/INFO]: [STDOUT]: 130720 nodes per second
+[00:12:46] [Baritone-10/INFO]: [STDOUT]: Path goes for 6.164414002968976 blocks
+[00:12:50] [Baritone-10/INFO]: [STDOUT]: 13197184 movements considered
+[00:12:50] [Baritone-10/INFO]: [STDOUT]: Open set size: 87425
+[00:12:50] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 687297
+[00:12:50] [Baritone-10/INFO]: [STDOUT]: 149968 nodes per second
+[00:12:50] [Baritone-10/INFO]: [STDOUT]: Path goes for 21.470910553583888 blocks
+[00:13:16] [Render thread/INFO]: Loaded 125 advancements
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: 2654080 movements considered
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: Open set size: 25659
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 146299
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: 241280 nodes per second
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:13:20] [Baritone-10/INFO]: [STDOUT]: Path goes for 29.698484809834994 blocks
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: 9546474 movements considered
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: Open set size: 97817
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 531752
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: 169109 nodes per second
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:13:26] [Baritone-10/INFO]: [STDOUT]: Path goes for 191.0026177831079 blocks
+[00:13:29] [Render thread/INFO]: Loaded 125 advancements
+[00:13:53] [Render thread/INFO]: Loaded 143 advancements
+[00:14:05] [Render thread/INFO]: Loaded 153 advancements
+[00:14:07] [Render thread/INFO]: Loaded 163 advancements
+[00:14:14] [Render thread/INFO]: Loaded 166 advancements
+[00:14:38] [Render thread/INFO]: [CHAT] [Baritone] No usable tool on the hotbar gets anything out of Iron Ore, so it will only be destroyed
+[00:16:47] [Render thread/INFO]: Loaded 187 advancements
+[00:16:49] [Render thread/INFO]: [CHAT] [Baritone] No usable tool on the hotbar gets anything out of Deepslate Iron Ore, so it will only be destroyed
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: 3162368 movements considered
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: Open set size: 26868
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: PathNode map size: 170612
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: 287488 nodes per second
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:17:27] [Baritone-13/INFO]: [STDOUT]: Path goes for 99.0 blocks
+[00:17:56] [Render thread/INFO]: Loaded 207 advancements
+[00:17:57] [Baritone-11/INFO]: [STDOUT]: 2744192 movements considered
+[00:17:57] [Baritone-11/INFO]: [STDOUT]: Open set size: 37618
+[00:17:57] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 162354
+[00:17:57] [Baritone-11/INFO]: [STDOUT]: 249472 nodes per second
+[00:17:57] [Baritone-11/INFO]: [STDOUT]: Path goes for 170.79519899575632 blocks
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: 2715963 movements considered
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: Open set size: 19980
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: PathNode map size: 143438
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: 258821 nodes per second
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:18:37] [Baritone-13/INFO]: [STDOUT]: Path goes for 192.89893727027115 blocks
+[00:18:58] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:18:58] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:18:58] [ForkJoinPool.commonPool-worker-5/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:18:58] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saving region 0,-2 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:18:58] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:18:58] [Baritone-2/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:18:58] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saved region successfully
+[00:18:58] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saving region -1,-2 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:18:58] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saved region successfully
+[00:18:58] [ForkJoinPool.commonPool-worker-5/INFO]: [STDOUT]: Saved region successfully
+[00:18:58] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:18:59] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saved region successfully
+[00:18:59] [Baritone-2/INFO]: [STDOUT]: World save took 340ms
+[00:19:41] [Baritone-11/INFO]: [STDOUT]: 1264211 movements considered
+[00:19:41] [Baritone-11/INFO]: [STDOUT]: Open set size: 12315
+[00:19:41] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 69785
+[00:19:41] [Baritone-11/INFO]: [STDOUT]: 189669 nodes per second
+[00:19:41] [Baritone-11/INFO]: [STDOUT]: Path goes for 191.49151417229956 blocks
+[00:20:31] [Baritone-15/INFO]: [STDOUT]: 2387968 movements considered
+[00:20:31] [Baritone-15/INFO]: [STDOUT]: Open set size: 38117
+[00:20:31] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 146661
+[00:20:31] [Baritone-15/INFO]: [STDOUT]: 217088 nodes per second
+[00:20:31] [Baritone-15/INFO]: [STDOUT]: Path goes for 41.48493702538308 blocks
+[00:20:33] [Baritone-11/INFO]: [STDOUT]: 4202609 movements considered
+[00:20:33] [Baritone-11/INFO]: [STDOUT]: Open set size: 55254
+[00:20:33] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 246286
+[00:20:33] [Baritone-11/INFO]: [STDOUT]: 229055 nodes per second
+[00:20:33] [Baritone-11/INFO]: [STDOUT]: Path goes for 174.96856860590705 blocks
+[00:20:44] [Render thread/INFO]: Loaded 207 advancements
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: 2900480 movements considered
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: Open set size: 26874
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 158714
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: 263680 nodes per second
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:21:07] [Baritone-11/INFO]: [STDOUT]: Path goes for 101.67103815738285 blocks
+[00:21:21] [Baritone-11/INFO]: [STDOUT]: 3369833 movements considered
+[00:21:21] [Baritone-11/INFO]: [STDOUT]: Open set size: 33894
+[00:21:21] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 187073
+[00:21:21] [Baritone-11/INFO]: [STDOUT]: 257011 nodes per second
+[00:21:21] [Baritone-11/INFO]: [STDOUT]: Path goes for 139.02877400020472 blocks
+[00:21:27] [Baritone-11/INFO]: [STDOUT]: 2934272 movements considered
+[00:21:27] [Baritone-11/INFO]: [STDOUT]: Open set size: 30372
+[00:21:27] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 163748
+[00:21:27] [Baritone-11/INFO]: [STDOUT]: 266752 nodes per second
+[00:21:27] [Baritone-11/INFO]: [STDOUT]: Path goes for 46.06517122512408 blocks
+[00:21:39] [Baritone-11/INFO]: [STDOUT]: 2068352 movements considered
+[00:21:39] [Baritone-11/INFO]: [STDOUT]: Open set size: 26399
+[00:21:39] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 120415
+[00:21:39] [Baritone-11/INFO]: [STDOUT]: 188032 nodes per second
+[00:21:39] [Baritone-11/INFO]: [STDOUT]: Path goes for 158.93709447451215 blocks
+[00:22:02] [Render thread/INFO]: Loaded 209 advancements
+[00:22:04] [Render thread/INFO]: [CHAT] [Baritone] Have 4 valid items
+[00:22:06] [Render thread/INFO]: Loaded 211 advancements
+[00:22:10] [Render thread/INFO]: Loaded 211 advancements
+[00:22:12] [Render thread/INFO]: Loaded 212 advancements
+[00:22:13] [Render thread/INFO]: [CHAT] [Baritone] Have 1 valid items
+[00:22:14] [Render thread/INFO]: Loaded 213 advancements
+[00:22:22] [Render thread/INFO]: [System] [CHAT] Bot has made the advancement [Acquire Hardware]
+[00:22:22] [Render thread/INFO]: Loaded 240 advancements
+[00:22:40] [Render thread/INFO]: [System] [CHAT] Bot has made the advancement [Isn't It Iron Pick]
+[00:22:40] [Render thread/INFO]: Loaded 244 advancements
+[00:22:43] [Render thread/INFO]: Loaded 248 advancements
+[00:22:51] [Render thread/INFO]: [CHAT] [Baritone] Have 30 valid items
+[00:22:56] [Render thread/INFO]: Loaded 249 advancements
+[00:23:02] [Render thread/INFO]: [CHAT] [Baritone] Have 10 valid items
+[00:25:48] [Render thread/INFO]: [System] [CHAT] Bot has made the advancement [Suit Up]
+[00:25:48] [Render thread/INFO]: Loaded 249 advancements
+[00:25:56] [Render thread/INFO]: Loaded 260 advancements
+[00:26:09] [Render thread/INFO]: [CHAT] [Baritone] Have 7 valid items
+[00:26:12] [Render thread/INFO]: Loaded 260 advancements
+[00:26:21] [Render thread/INFO]: [System] [CHAT] Bot has made the advancement [Monster Hunter]
+[00:26:21] [Render thread/INFO]: Loaded 263 advancements
+[00:26:22] [Render thread/INFO]: Loaded 270 advancements
+[00:26:29] [Render thread/INFO]: Loaded 270 advancements
+[00:26:39] [Render thread/INFO]: Loaded 271 advancements
+[00:26:47] [Render thread/INFO]: Loaded 271 advancements
+[00:26:48] [Render thread/INFO]: Loaded 272 advancements
+[00:27:14] [Render thread/INFO]: Loaded 273 advancements
+[00:27:20] [Render thread/INFO]: Loaded 276 advancements
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: 2606208 movements considered
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: Open set size: 25487
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: PathNode map size: 143950
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: 236928 nodes per second
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:28:02] [Baritone-13/INFO]: [STDOUT]: Path goes for 29.0 blocks
+[00:28:59] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:28:59] [Baritone-2/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:28:59] [ForkJoinPool.commonPool-worker-9/INFO]: [STDOUT]: Saving region -2,0 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:28:59] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saving region -2,-1 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:28:59] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saved region successfully
+[00:28:59] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:28:59] [ForkJoinPool.commonPool-worker-9/INFO]: [STDOUT]: Saved region successfully
+[00:28:59] [ForkJoinPool.commonPool-worker-9/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:28:59] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saved region successfully
+[00:28:59] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:28:59] [ForkJoinPool.commonPool-worker-9/INFO]: [STDOUT]: Saved region successfully
+[00:28:59] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saved region successfully
+[00:28:59] [Baritone-2/INFO]: [STDOUT]: World save took 453ms
+[00:29:25] [Render thread/INFO]: Loaded 277 advancements
+[00:29:55] [Baritone-11/INFO]: [STDOUT]: 2616064 movements considered
+[00:29:55] [Baritone-11/INFO]: [STDOUT]: Open set size: 23241
+[00:29:55] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 142153
+[00:29:55] [Baritone-11/INFO]: [STDOUT]: 237824 nodes per second
+[00:29:55] [Baritone-11/INFO]: [STDOUT]: Path goes for 15.329709716755891 blocks
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: 13728000 movements considered
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: Open set size: 79210
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 703112
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: 156000 nodes per second
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:29:59] [Baritone-11/INFO]: [STDOUT]: Path goes for 104.75686135046239 blocks
+[00:30:26] [Render thread/INFO]: [System] [CHAT] Bot has made the advancement [Diamonds!]
+[00:30:26] [Render thread/INFO]: Loaded 288 advancements
+[00:30:33] [Render thread/INFO]: Loaded 305 advancements
+[00:30:38] [Render thread/INFO]: [CHAT] [Baritone] Have 5 valid items
