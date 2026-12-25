@@ -37,7 +37,7 @@ public final class Clock {
         // the server says every second what time it is. a game that is ahead of it by some ticks has a server that's behind
         boolean serverIsBehind = timer == 1 && time < gameTime - 1 && time > gameTime - 200;
         gameTime = time;
-        float late = gap - 50 / timer;
+        float late = gap - Math.max(50, mc.level.tickRateManager().millisecondsPerTick()) / timer; // /tick rate 12 is slow on purpose
         double now = late > 40 || serverIsBehind ? .6 : late > 20 || busy > 25 ? .85 : busy > 15 ? 1 : 1.004;
         // the clock is everybody's, so not on every tick for next to nothing
         factor *= now;

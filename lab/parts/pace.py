@@ -92,7 +92,11 @@ def house(b, i):
     b.clean(); b.c("fill 0 -60 28000 47 -47 28047 air", "fill 0 -63 28000 47 -61 28047 stone", "tp @p 10.5 -60 28010.5", "(2 s)")
     for k, x in enumerate(("cobblestone 64", "cobblestone 64", "oak_planks 64", "oak_planks 64", "oak_slab 64", "oak_slab 64", "dirt 64", "diamond_pickaxe", "diamond_axe")): b.c(f"item replace entity @p hotbar.{k} with {x}")
     time.sleep(1); b.mark(); b.t("#build house.schem 20 -60 28020"); t = b.wait("Done building", 420) and round(time.monotonic() - b.since, 1); b.t("#stop"); b.c("execute positioned 20 -60 28020 run function swarm:house")
-    n = [int((re.search(r"has (-?\d+)", b.c(f"scoreboard players get {x} swarm")) or [0, -1])[1]) for x in ("right", "left_over")]; return t, (n[0] - max(0, n[1])) / 226
+    n = [int((re.search(r"has (-?\d+)", b.c(f"scoreboard players get {x} swarm")) or [0, -1])[1]) for x in ("right", "left_over")]
+    if n != [226, 0]:
+        off = [l.split(" run ")[0].split(" block ")[1] for l in (b.lab.plans() / "datapack/data/swarm/function/house.mcfunction").read_text().split("\n") if " block " in l and "passed" not in b.c(("execute positioned 20 -60 28020 " + l.split(" run ")[0].replace("execute ", "").replace("unless", "if"))).lower()]
+        b.lab.say(f"house: {n[0]} of 226 right, {n[1]} left over, wrong at {off[:9]}")
+    return t, (n[0] - max(0, n[1])) / 226
 
 
 ALL = {f.__name__: f for f in (down, ice, bucket, goto, bridge, pillar, mine, dig, hard, tunnel, farm, house)}
