@@ -1121,9 +1121,10 @@ public interface MovementHelper extends ActionCosts, Helper {
 
     private static Optional<Rotation> aimToPlace(IPlayerContext ctx, IBaritone baritone, BlockPos placeAt, BlockPos against, boolean wouldSneak) {
         // when we've only just got over the edge we look down so steeply that one more bit of a step makes us miss a low
-        // point on the side. but on the upper half a slab or stairs would turn out the wrong way
+        // point on the side. but on the upper half a slab or stairs would turn out the wrong way. and in the middle of a jump
+        // we've moved on so far until we click that what was high on the side is over it
         BlockState held = Block.byItem(ctx.player().getInventory().getItem(ctx.player().getInventory().selected).getItem()).defaultBlockState();
-        boolean low = against.getY() != placeAt.getY() || held.hasProperty(SlabBlock.TYPE) || held.hasProperty(StairBlock.HALF);
+        boolean low = !ctx.player().onGround() || against.getY() != placeAt.getY() || held.hasProperty(SlabBlock.TYPE) || held.hasProperty(StairBlock.HALF);
         for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
             double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
             double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
