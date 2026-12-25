@@ -41,6 +41,7 @@ import java.util.stream.Stream;
  * come back through a portal, and the same dimension has another number than before. From then on nothing on that server is
  * told apart, and what was saved until then is put back together. It's as good as sure when we have joined a few times and
  * never came to a world that we knew. Until one of them has come back, each one that we join has all that the last one had.
+ * And where a lobby comes back but what is behind it never does, the third one there has what the two before it had.
  */
 final class ServerWorlds {
 
@@ -63,6 +64,7 @@ final class ServerWorlds {
      */
     private static final long MOST_TO_COPY = 100_000_000;
 
+    private static final String OTHER = "other"; // all that came after so many
     private static final String MIXED = "mixed"; // the shared folder has things from other worlds in it as well
     private static final String LAST = "last ";
 
@@ -94,9 +96,20 @@ final class ServerWorlds {
     }
 
     /**
+     * Nobody makes up the number of a realm. So one that we haven't seen is another one, and starts without the home of the last
+     */
+    static Path realm(Path shared, long seed) {
+        return directory(shared, seed, false, false, false);
+    }
+
+    /**
      * @param portal Whether it's not the first one, but we came there from the last one, and not from another server
      */
     static Path directory(Path shared, long seed, boolean joined, boolean portal) {
+        return directory(shared, seed, joined, portal, true);
+    }
+
+    private static Path directory(Path shared, long seed, boolean joined, boolean portal, boolean mayBeMadeUp) {
         Path file = shared.resolve(FILE);
         Map<Long, Seen> worlds = new LinkedHashMap<>(); // in the order that they were first seen in
         Long last = null;
@@ -123,8 +136,16 @@ final class ServerWorlds {
 
         boolean wasRandom = isRandom(worlds);
         if (!worlds.containsKey(seed) && (wasRandom || worlds.size() >= MOST_FOLDERS)) {
-            return wasRandom ? shared : beside(shared, "other");
+            if (wasRandom) {
+                return shared;
+            }
+            Path other = beside(shared, OTHER);
+            if (mayBeMadeUp && Files.notExists(other)) {
+                neverBack(worlds).stream().limit(1).forEach(before -> copyInto(folder(shared, worlds, before), other, true));
+            }
+            return other;
         }
+        List<Long> neverBack = neverBack(worlds);
         boolean knowsNone = !worlds.isEmpty() && !worlds.containsValue(Seen.AGAIN);
         if (joined || portal || last == null || last != seed) { // and not only back from another dimension
             worlds.merge(seed, joined ? Seen.JOINED : Seen.ONCE, (before, now) -> Seen.AGAIN);
@@ -145,13 +166,28 @@ final class ServerWorlds {
         if (Files.notExists(own)) {
             if ((joined || portal) && knowsNone && last != null) {
                 // for all we know it's the same world as last time
-                copyInto(worlds.keySet().iterator().next().equals(last) ? shared : own(shared, last), own, true);
+                copyInto(folder(shared, worlds, last), own, true);
+            } else if (mayBeMadeUp && neverBack.size() >= 2) {
+                // the same behind a lobby, or on a server that has only begun with it. the first time that could as well be one
+                // more server, so nothing was taken along then
+                copyInto(folder(shared, worlds, neverBack.get(0)), own, true);
+                copyInto(folder(shared, worlds, neverBack.get(1)), own, true);
             }
             if (mixed) {
                 copyInto(shared, own, true);
             }
         }
         return own;
+    }
+
+    private static List<Long> neverBack(Map<Long, Seen> worlds) {
+        List<Long> newestFirst = worlds.entrySet().stream().filter(entry -> entry.getValue() != Seen.AGAIN).map(Map.Entry::getKey).collect(Collectors.toList());
+        Collections.reverse(newestFirst);
+        return newestFirst;
+    }
+
+    private static Path folder(Path shared, Map<Long, Seen> worlds, long seed) {
+        return worlds.keySet().iterator().next() == seed ? shared : own(shared, seed);
     }
 
     static boolean isRandom(Path server) {
@@ -194,6 +230,7 @@ final class ServerWorlds {
     private static void putTogether(Path shared, Collection<Long> seeds) {
         List<Long> newestFirst = new ArrayList<>(seeds);
         Collections.reverse(newestFirst);
+        copyInto(beside(shared, OTHER), shared, true);
         for (long seed : newestFirst) {
             copyInto(own(shared, seed), shared, true);
         }
