@@ -81,6 +81,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.entity.TransientEntitySectionManager;
 import net.minecraft.world.phys.AABB;
@@ -116,7 +117,7 @@ public class BuilderWaterElsewhereTest {
     private static final class TestPlayer extends LocalPlayer {
 
         private TestPlayer() {
-            super(null, null, null, null, null, false, false);
+            super(null, null, null, null, null, net.minecraft.world.entity.player.Input.EMPTY, false);
         }
 
         @Override
@@ -244,7 +245,7 @@ public class BuilderWaterElsewhereTest {
 
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
-            sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
+            sections[i] = new LevelChunkSection(new PalettedContainer<>(Blocks.AIR.defaultBlockState(), Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null);
         }
         world = TestBaritone.allocate(TestLevel.class);
         chunk = TestBaritone.allocate(LevelChunk.class);

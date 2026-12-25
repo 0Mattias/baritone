@@ -479,7 +479,7 @@ public class ChunkPackerTest {
         private BlockState[] palette = {water, Blocks.STONE.defaultBlockState()};
 
         private Kept() {
-            super(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
+            super(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY));
         }
 
         @Override
