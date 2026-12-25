@@ -79,7 +79,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private static final int MAX_OPENS = 5;
     private static final int BLIND_TICKS = 60;
     // if the server doesn't agree with a click it sends all of the chest again
-    private static final int SETTLE_TICKS = 5;
+    private static final int SETTLE_TICKS = 20;
 
     private State state = State.NONE;
     private BlockPos chest;
