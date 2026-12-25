@@ -128,7 +128,7 @@ class Game:
     def __init__(self, lab, name, jar, view, settings, port, heap, jvm, server, render):
         self.lab, self.name, self.jar, self.port, self.view, self.heap, self.jvm, self.server, self.render = lab, name, jar, port, view, heap, jvm, server, render
         self.dir = lab.work / f"game-{name}"
-        self.starts, self.p = 0, None
+        self.starts, self.p, self.size, self.options = 0, None, (854, 480), {}
         (self.dir / "mods").mkdir(parents=True, exist_ok=True)
         (self.dir / "baritone").mkdir(exist_ok=True)
         (self.dir / "baritone/settings.txt").write_text("".join(f"{k} {v}\n" for k, v in (settings or {}).items()))
@@ -136,7 +136,7 @@ class Game:
     def start(self, seconds=180):
         for old in (self.dir / "mods").glob("*.jar"): old.unlink()
         shutil.copy(self.jar, self.dir / "mods/baritone.jar"); shutil.copy(self.lab.mod, self.dir / "mods/labtool.jar")
-        (self.dir / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in {**OPTIONS, "renderDistance": self.view, **({"preferredGraphicsBackend": '"opengl"'} if self.lab.since(26, 2) else {})}.items()))
+        (self.dir / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in {**OPTIONS, "renderDistance": self.view, **self.options, **({"preferredGraphicsBackend": '"opengl"'} if self.lab.since(26, 2) else {})}.items()))
         self.starts += 1
         stem = f"{self.name}-{self.starts}"
         self.rec = self.lab.out / f"{stem}.rec"
@@ -144,7 +144,7 @@ class Game:
         info = json.loads((self.lab.mc / "launch.json").read_text())
         cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", *self.jvm,
                "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
-               "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
+               "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", str(self.size[0]), "--height", str(self.size[1])]
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT)
         end = time.monotonic() + seconds
         while True:

@@ -275,6 +275,9 @@ public final class Lab {
             case "render":
                 render = rest.equals("on");
                 return "ok";
+            case "gui":
+                mc.options.hideGui = rest.equals("off");
+                return "ok";
             case "shot":
                 Screenshot.grab(mc.gameDirectory, rest, mc.getMainRenderTarget(), m -> {});
                 return "ok";

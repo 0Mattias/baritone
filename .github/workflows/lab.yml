@@ -3,10 +3,10 @@ name: Flight lab
 # Flies Baritone's tests in real Minecraft, on GitHub's machines. A push to this branch runs what lab/plan.txt says. lab/README.md explains it.
 on:
   push:
-    branches: [claude/flight-lab]
+    branches: [claude/town-flights]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   plan:
@@ -83,7 +83,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 1
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     steps:
@@ -100,7 +100,7 @@ jobs:
       env:
         RUNS: ${{ toJSON(matrix.run.runs) }}
       run: |
-        (sudo apt-get update -q; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0) > /dev/null 2>&1
+        (sudo apt-get update -q; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 ffmpeg) > /dev/null 2>&1
         mkdir -p mc; python3 lab/mc.py setup mc ${{ matrix.run.version }}
         lscpu | grep "Model name"; free -g | head -2
         ulimit -c 0; chmod +x tools/baritone-control
@@ -111,6 +111,15 @@ jobs:
         cd out 2>/dev/null || exit 0
         find . -name "*.rec" -size +200k -exec gzip -9 {} +
         ls -la
+    - name: Push
+      if: always()
+      env: {GITHUB_TOKEN: "${{ github.token }}"}
+      run: |
+        cd out 2>/dev/null || exit 0
+        d=$(mktemp -d); find . \( -name "town*" -o -name "film.txt" -o -name "*.gz" ! -name "*.rec.gz" -o -name "t*.png" -o -name "results.jsonl" -o -name "trace.txt" \) -size -60M -exec cp --parents {} $d \;
+        cd $d; find . -name "film.txt" -exec xz {} +; find . -name "trace.txt" -exec xz {} +; ls -laR . | head -60
+        git init -q; git config user.name lab; git config user.email lab@users.noreply.github.com; git add -A; git commit -qm "${{ matrix.run.name }}, run ${{ github.run_id }}"
+        timeout 200 git push -qf "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/claude/town-out-${{ matrix.run.name }}
     - uses: actions/upload-artifact@v7
       if: always()
       with: {name: "out-${{ matrix.run.name }}", path: out, retention-days: 30}
