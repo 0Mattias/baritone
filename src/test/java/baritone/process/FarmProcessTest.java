@@ -26,6 +26,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.api.utils.Rotation;
+import baritone.behavior.PathingBehavior;
 import baritone.api.utils.input.Input;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.Refused;
@@ -74,6 +75,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -693,6 +695,45 @@ public class FarmProcessTest {
             assertTrue(whereTo().isInGoal(8, 70, 8));
             assertNull(farm.onTick(true, true).goal);
             assertFalse(farm.isActive());
+        } finally {
+            settings.notificationOnFarmFail.reset();
+        }
+    }
+
+    // walking has ended at the same step over and over, or a search has found no way
+    private void failed(boolean atAStep) {
+        PathingBehavior pathing = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getPathingBehavior();
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedLastTick", true);
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedAtAStep", atAStep);
+    }
+
+    @Test
+    public void whatStandsInTheWayCanBeGoneLater() throws Exception {
+        settings.notificationOnFarmFail.value = false;
+        try {
+            field(0, 2);
+            wheat(8, 8, 7);
+            farm.farm();
+            assertTrue(whereTo().isInGoal(8, 70, 8));
+            int tries = 0;
+            while (tries < 100) {
+                failed(true);
+                farm.onTick(true, true);
+                if (!farm.isActive()) {
+                    break;
+                }
+                tries++;
+                for (int i = 1; i < 600; i++) {
+                    assertNull("walks into it again right away", farm.onTick(false, true).goal);
+                }
+                assertTrue("never tries again", farm.onTick(false, true).goal.isInGoal(8, 70, 8));
+            }
+            assertEquals("some time it has to end", 20, tries);
+            farm.farm();
+            assertTrue(whereTo().isInGoal(8, 70, 8));
+            failed(false);
+            farm.onTick(true, true);
+            assertFalse("there is no way at all", farm.isActive());
         } finally {
             settings.notificationOnFarmFail.reset();
         }

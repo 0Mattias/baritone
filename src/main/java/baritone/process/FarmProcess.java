@@ -95,6 +95,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     // where they lay when the first search since the last failed one can have started, by entity id. null before that
     private Map<Integer, BlockPos> lookedFor;
 
+    private final InTheWay inTheWay;
+
     private int range;
     private BlockPos center;
 
@@ -146,6 +148,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
     public FarmProcess(Baritone baritone) {
         super(baritone);
+        inTheWay = new InTheWay(baritone);
     }
 
     @Override
@@ -173,6 +176,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         plantingTicks.clear();
         cocoaAround.clear();
         drops.clear();
+        inTheWay.forget();
         lookedFor = null;
     }
 
@@ -555,6 +559,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        boolean waits = part == null && inTheWay.waits(calcFailed); // what's in reach can be done meanwhile
         if (scan != null && scan.isDone()) {
             List<BlockPos> found = scan.join();
             if (found != null) {
@@ -720,6 +725,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
         }
 
+        if (waits) {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
         if (calcFailed && part != null) {
             noWayForPart = true;
         } else if (calcFailed && !giveUpClosestDrop()) {

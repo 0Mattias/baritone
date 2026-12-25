@@ -51,10 +51,12 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
     private int distanceCompleted;
 
     private final Death death;
+    private final InTheWay inTheWay;
 
     public ExploreProcess(Baritone baritone) {
         super(baritone);
         death = new Death(baritone);
+        inTheWay = new InTheWay(baritone);
     }
 
     @Override
@@ -66,6 +68,7 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
     public void explore(int centerX, int centerZ) {
         baritone.getPathingControlManager().orderGiven(this);
         death.forget();
+        inTheWay.forget();
         explorationOrigin = new BlockPos(centerX, 0, centerZ);
         distanceCompleted = 0;
     }
@@ -91,6 +94,9 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
             logDirect("I died while exploring and woke up in another dimension, so I stopped. Say explore again to go on here");
             onLostControl();
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
+        if (inTheWay.waits(calcFailed)) {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
         if (calcFailed) {
             logDirect("Failed");

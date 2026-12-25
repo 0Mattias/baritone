@@ -24,6 +24,7 @@ import baritone.api.Settings;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
+import baritone.behavior.PathingBehavior;
 import baritone.cache.CachedChunk;
 import baritone.cache.CachedWorld;
 import baritone.cache.WorldData;
@@ -181,5 +182,22 @@ public class ExploreProcessTest {
         for (int x = 1; x <= 40; x++) {
             assertTrue(x + "", goal.isInGoal(x * 16 + 8, 64, 8) == x <= settings.exploreChunkSetMinimumSize.value);
         }
+    }
+
+    @Test(timeout = 60_000)
+    public void whatStandsInTheWayCanBeGoneLater() throws Exception {
+        onlyThese("[{\"x\":3,\"z\":2}]");
+        explore.explore(0, 0);
+        assertTrue(whereTo().isInGoal(3 * 16 + 8, 64, 2 * 16 + 8));
+        TestBaritone.set(PathingBehavior.class, baritone.getPathingBehavior(), "calcFailedLastTick", true);
+        TestBaritone.set(PathingBehavior.class, baritone.getPathingBehavior(), "calcFailedAtAStep", true);
+        assertNull(explore.onTick(true, true).goal);
+        for (int i = 1; i < 600; i++) {
+            assertNull("walks into it again right away", explore.onTick(false, true).goal);
+        }
+        assertNotNull("never tries again", explore.onTick(false, true).goal);
+        TestBaritone.set(PathingBehavior.class, baritone.getPathingBehavior(), "calcFailedAtAStep", false);
+        assertNull("there is no way at all", explore.onTick(true, true));
+        assertFalse(explore.isActive());
     }
 }
