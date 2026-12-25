@@ -19,6 +19,9 @@ to stand at on the flat world) and "refill" are those of [THIRD-TEST.md](THIRD-T
 | 6 | Four bots that hold side by side | 2 | Each two are 10 blocks apart in height or 24 to the side |
 | 7 | Landing at sea with no fireworks | 2 rounds, 8 landings | 8 of 8 are at the surface two minutes later, alive, having lost no health to drowning. With new fireworks 8 of 8 are in the air within 60 seconds |
 | 8 | The server and the planner go down together | 3 rounds with `swarm-run`, 12 bots | 12 of 12 stand on dry ground within 90 seconds of joining, alive, with `swarm-run` still off |
+| 9 | A game crashes in the air, and the controller with it | 3 | 3 of 3 on dry ground, alive, at most 5 health lost |
+| 10 | The runner runs low on fireworks over a lake of lava | 3 | 3 of 3 on dry ground, alive |
+| 11 | Down from 200 blocks up | 2 rounds, 8 bots | 8 of 8 alive, nobody loses more than 5. Write down how long it takes |
 
 Stop at the first death after the fix, and keep the recording and the game's log. If time is short, 1, 2, 3 and 8 matter most.
 
@@ -51,6 +54,10 @@ Its log has to say "Can't keep up!" at least 6 times, or it doesn't count. Then 
 
 **8.** On the flat world with the pillars gone. Start `swarm-run` as in part 3, and 20 seconds after "go" stop the server and then `swarm-run`. Start only the server
 again, and let all four games join. Nobody may touch their keys.
+
+**9 to 11** are for what was cured in the evening of December 24, after the storm had been counted again. The cloud's flight lab flies the whole list
+as its part `storm`. For 9, kill the game and the controller 15 seconds into `goto all 1500 0`, start both again and join; the controller gets no
+goal. For 10, `/clear` the runner's fireworks two seconds after "closing in" and give it 4. For 11, `goto all 0 0 G+200` and then `stop`.
 
 **Not tested here,** because it can't be brought about at will: a bot that hopped on the spot for ever after being put on the ground while it fell. A
 test of the bot covers that. A landing that slides off a ledge has a fix and a test of its own.
