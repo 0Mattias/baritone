@@ -104,6 +104,13 @@ public final class ElytraBehavior implements Helper {
     private static final int FIREWORK_ANSWER_TICKS = 60;
 
     /**
+     * Ticks since the server sent anything at all. It says what time it is every second, so much more than that means that
+     * it hangs, and then the answer to a firework still comes, however long it takes
+     */
+    private volatile int silentTicks;
+    private static final int SILENT_TICKS = 40;
+
+    /**
      * Remaining cool-down ticks after the player's position and rotation are reset by the server
      */
     private int remainingSetBackTicks;
@@ -652,6 +659,7 @@ public final class ElytraBehavior implements Helper {
     }
 
     public void onReceivePacket(PacketEvent event) {
+        this.silentTicks = 0;
         if (event.getPacket() instanceof ClientboundBlockChangedAckPacket) {
             // comes for every item that is used, right after what it did. so either the firework is there, or it won't be
             ctx.minecraft().execute(() -> this.unansweredFireworkTicks = 0);
@@ -740,9 +748,7 @@ public final class ElytraBehavior implements Helper {
         if (this.remainingFireworkTicks > 0) {
             this.remainingFireworkTicks--;
         }
-        if (this.unansweredFireworkTicks > 0) {
-            this.unansweredFireworkTicks--;
-        }
+        this.unansweredFireworkTicks = ticksToAnswer(this.unansweredFireworkTicks, ++this.silentTicks, this.baritone.ticksPerServerTick());
         if (this.remainingSetBackTicks > 0) {
             this.remainingSetBackTicks--;
         }
@@ -1104,6 +1110,16 @@ public final class ElytraBehavior implements Helper {
             this.unansweredFireworkTicks = (int) (FIREWORK_ANSWER_TICKS * this.baritone.ticksPerServerTick());
             this.deployedFireworkLastTick = true;
         }
+    }
+
+    /**
+     * @param ticksLeft   The ticks that were left to wait for the server's answer to the last firework
+     * @param silentTicks The ticks since the server sent anything
+     * @return The ticks that are left now. None go by while the server hangs, or one firework after the other would wait
+     * for it and all would burn at once
+     */
+    static int ticksToAnswer(final int ticksLeft, final int silentTicks, final double ticksPerServerTick) {
+        return ticksLeft > 0 && silentTicks <= SILENT_TICKS * ticksPerServerTick ? ticksLeft - 1 : ticksLeft;
     }
 
     /**

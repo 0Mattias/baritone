@@ -158,6 +158,29 @@ public class FireworkWaitTest {
         assertEquals(2, useAnother());
     }
 
+    /**
+     * @param silence The ticks between two packets of the server
+     * @return The ticks until the next firework goes without an answer to the last one, 1000 for never
+     */
+    private static int waits(int silence, double pace) {
+        int left = 60;
+        for (int tick = 1; tick < 1000; tick++) {
+            left = ElytraBehavior.ticksToAnswer(left, tick % silence, pace);
+            if (left == 0) {
+                return tick;
+            }
+        }
+        return 1000;
+    }
+
+    @Test
+    public void waitsForAsLongAsTheServerHangs() {
+        assertEquals("the time comes every second, but no answer", 60, waits(20, 1));
+        assertEquals("the server hangs", 1000, waits(1001, 1));
+        assertEquals("with a game that runs twice as fast", 60, waits(80, 2));
+        assertEquals(0, ElytraBehavior.ticksToAnswer(0, 500, 1));
+    }
+
     private boolean isEating() throws Exception {
         Method method = ElytraBehavior.class.getDeclaredMethod("isEating");
         method.setAccessible(true);
