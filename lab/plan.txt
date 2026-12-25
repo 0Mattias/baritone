@@ -1,5 +1,5 @@
-# take-off with #elytra: powder snow, two of them in one take-off, y 31
-B-known*2 | known_B | kB1 vs fork17 |
-B-411 | batch34 | kB1 | 4.11
-B-core | core | kB1 | 1.9,1.10,1.11
-B-steps | batch10 | kB1 | 10.26
+# take-off with #elytra: hurt, under a ceiling, nowhere to land at the goal, a home on the way down. And what it could make worse
+B-new*2 | known_B | kB2 vs fork17 | --only hurt,roof,shut,there,home
+B-circling | circling | kB2 |
+B-routes | flights | kB2 | routes --only H1,H2,H3,H5,H7,H9,H12,N1,N3,R1,S2-1,S3-5
+B-H9 | flights | kB2 | routes --only H9 --n 12 --fresh

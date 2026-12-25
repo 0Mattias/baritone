@@ -1,4 +1,4 @@
-"""Known faults of the take-off with #elytra: known_B [--times 5] [--only pit,down,twice,level]"""
+"""Known faults of the take-off with #elytra: known_B [--times 5] [--only pit,down,twice,level,hurt,roof,shut,there,home]"""
 import argparse, time
 from batch import Batch, each
 from parts.second_look import awake, shown, watch
@@ -58,7 +58,59 @@ def level(b):
     b.check("B31", level.__doc__, good == ARGS[0].times, f"{good} of {ARGS[0].times} glide", "all within 40 s", notes)
 
 
-SCENES = {f.__name__: f for f in (pit, down, twice, level)}
+def touch(b, z, x=7.5):
+    "In the air first, and then down on the table"
+    b.t(f"#goal 900 {z + 7}"); b.c(f"tp @p 7.5 120 {z + 7}.5 0 0"); b.t("#elytra"); up = b.g.until(flies, 5) is not None; b.c("(1 s)"); return up
+
+
+def hurt(b):
+    "Touched down with 3 health left"
+    z, good, went, notes = 2200, 0, 0, []
+    for i in range(ARGS[0].times):
+        ready(b, z, "#elytraAutoJump false"); table(b, z); up = touch(b, z); b.c("damage @p 17", f"tp @p 7.5 61.2 {z + 7}.5 0 90"); b.g.do(f"mark hurt {i}"); b.mark(); sat = b.g.until(lambda s: "g" in s["flags"] and not flies(s), 5) is not None; hp = b.hp()
+        early = b.g.until(flies, 8); went += early is not None; b.c(HEAL); later = early is None and b.g.until(flies, 10) is not None; ok = up and sat and later; good += ok; notes.append(f"stood {sat} with {hp:.0f} health, " + (f"took off after {early:.1f} s" if early else "waited") + f", took off once healed {later}; chat {b.chat()[-3:]}"[:400])
+    b.check("B5", hurt.__doc__, good == ARGS[0].times, f"{went} of {ARGS[0].times} took off with 3 health, {good} waited and took off once healed", "0, all", notes)
+
+
+def roof(b):
+    "Touched down under a ceiling two high, open to all sides"
+    z, good, notes = 2300, 0, []
+    for i in range(ARGS[0].times):
+        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 3 63 {z + 3} 11 63 {z + 11} stone"); up = touch(b, z); b.c(f"tp @p {5.5 + i % 5} 61 {z + 7}.5 0 90"); b.g.do(f"mark roof {i}"); b.mark(); b.g.until(lambda s: "g" in s["flags"] and not flies(s), 5)
+        s = watch(b, 60, STOPS, also=lambda s: flies(s) and s["pos"][1] > 62); ok = s.line == "there" and s.hp > 14; good += ok; notes.append(f"glided before {up}: {s}; chat {b.chat()[-4:]}"[:600])
+    b.check("B13a", roof.__doc__, good == ARGS[0].times, f"{good} of {ARGS[0].times}", "glides again within 60 s", notes)
+
+
+def shut(b):
+    "The same with walls all round: he says that he can't, and nothing gets dug"
+    z, good, notes = 2300, 0, []; box = f"3 61 {z + 3} 11 62 {z + 11}"
+    for i in range(2):
+        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 3 61 {z + 3} 11 63 {z + 11} stone", f"fill 4 61 {z + 4} 10 62 {z + 10} air"); up = touch(b, z); b.c(f"tp @p 7.5 61 {z + 7}.5 0 90"); b.mark(); s = watch(b, 60, STOPS); whole = b.fill(f"fill {box} stone replace stone"); ok = bool(s.line and "Can't take off" in s.line); good += ok; notes.append(f"glided before {up}: {s}; chat {b.chat()[-4:]}"[:600])
+    b.check("B13b", shut.__doc__, good == 2, f"{good} of 2", "'Can't take off from here' within 60 s", notes)
+
+
+def wool(b):
+    "Nothing to land on at the goal and 100 blocks around it, and a flight of stairs up to a ledge"
+    if b.passed("block 300 -61 3120 white_wool"): return
+    b.c("forceload add 176 2996 424 3244", "(5 s)", "fill 180 -61 3000 420 -61 3120 white_wool", "fill 180 -61 3121 420 -61 3240 white_wool", *(f"fill {296 + i} -60 3110 {296 + i} {-60 + i} 3112 white_wool" for i in range(13)), "fill 309 -60 3108 316 -48 3114 white_wool")
+
+
+def there(b):
+    "At the goal, nowhere to land, elytraAutoJump on"
+    wool(b); ready(b, 3120, "#elytraAutoJump true"); b.t("#goal 300 3120"); b.c("tp @p 0.5 100 3120.5"); b.t("#elytra"); up = b.g.until(flies, 3) is not None; s = watch(b, 240, r"Stuck|Down near the goal|Done :|Failed"); b.c("(2 s)"); n, again = len(b.said("gliding down")), b.g.until(flies, 8) is not None
+    b.check("B14", there.__doc__, None if not up or not n else bool(s.line and "Down near" in s.line and n == 1 and not again), f"{n} times down, {s}", "comes down once and says so", [f"chat {b.chat()[-12:]}"[:1500]])
+
+
+def home(b):
+    "Put 600 blocks away while he glides down"
+    wool(b); good, notes = 0, []
+    for i in range(2):
+        ready(b, 3120, "#elytraAutoJump false"); b.t("#goal 300 3120"); b.c("tp @p 0.5 100 3120.5"); b.t("#elytra"); up = b.g.until(flies, 3) is not None; down = b.wait("gliding down", 120); time.sleep(1.5); high = b.pos()[1]; b.mark(); r = b.g.state()["rockets"]; b.c("tp @p -300.5 160 3120.5"); t0 = time.monotonic(); on = b.wait("A long way off the path", 25); t = time.monotonic() - t0
+        ok = on and t < 4; good += bool(ok); notes.append(f"glided {up}, on the way down {bool(down)} at y {high:.0f}, " + (f"on to the goal after {t:.1f} s" if on else "nothing for 25 s") + f"; chat {b.chat()[-3:]}"[:400]); b.t("#stop")
+    b.check("B34", home.__doc__, good == 2, f"{good} of 2", "looks for a new path within 4 s", notes)
+
+
+SCENES = {f.__name__: f for f in (pit, down, twice, level, hurt, roof, shut, there, home)}
 
 
 def run(lab, more):
@@ -66,5 +118,5 @@ def run(lab, more):
     for build in ("new", "old"):
         if not lab.jars[build]: continue
         if len([j for j in lab.jars.values() if j]) > 1: lab.say(f"===== the {'first' if build == 'new' else 'second'} build named =====")
-        b = Batch(lab, build); awake(b); b.c("forceload add -16 1970 48 2130", "forceload add -16 2380 95 2430", "(3 s)")
+        b = Batch(lab, build); awake(b); b.c("forceload add -16 1970 48 2130", "forceload add -16 2170 48 2330", "forceload add -16 2380 95 2430", "(3 s)")
         each(b, list(SCENES.items()), ARGS[0].only.split(",")); b.g.stop(); b.s.stop()
