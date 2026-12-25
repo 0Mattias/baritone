@@ -6,10 +6,44 @@
     g.join(); g.say("#goto 5 64 5"); g.wait("Test passed", 20)
     lab.result("C4", "Off the ice", ok, "20 of 20", ...)
 """
-import json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
+import contextlib, ctypes, functools, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
 import mc as minecraft
 
 PASSWORD = "lab"  # of a console that only this machine can reach
+
+
+class Clock:
+    """The clock of the whole test, see clock/clock.c. LAB_FASTER is how many times as fast as the real one it runs while nothing starts, and starting takes real time"""
+    def __init__(self):
+        self.c = ctypes.CDLL(None) if os.environ.get("LAB_CLOCK") else None; self.speed = float(os.environ.get("LAB_FASTER") or 1) if self.c else 1.0; self.held = 0; self.lock = threading.Lock()
+        if self.c: self.c.lab_clock_set.argtypes = [ctypes.c_double]; self.c.lab_clock_real.restype = ctypes.c_double; self.c.lab_clock_set(self.speed)
+    def real(self): return self.c.lab_clock_real() if self.c else time.monotonic()
+    @contextlib.contextmanager
+    def slowly(self):
+        """Real time for everybody, as long as somebody needs it"""
+        with self.lock:
+            self.held += 1
+            if self.c: self.c.lab_clock_set(1.0)
+        try: yield
+        finally:
+            with self.lock:
+                self.held -= 1
+                if self.c and not self.held: self.c.lab_clock_set(self.speed)
+
+
+CLOCK = Clock()
+
+
+def timer(name):
+    """How fast this game ticks against a server that runs as always, as with a player's timer mod: LAB_TIMER=3 for every game, LAB_TIMER=Runner:3,Bot1:2 for some"""
+    given = dict(([None, *x.split(":")])[-2:] for x in os.environ.get("LAB_TIMER", "").split(",") if x); return given.get(name, given.get(None, 1))
+
+
+def slowly(f):
+    @functools.wraps(f)
+    def g(*a, **k):
+        with CLOCK.slowly(): return f(*a, **k)
+    return g
 
 
 class Rcon:
@@ -71,6 +105,7 @@ class Server:
     @property
     def world(self): return self.dir / self.props["level-name"]
 
+    @slowly
     def start(self, seconds=240):
         for port in (self.props["server-port"], self.props["rcon.port"]):
             with socket.socket() as q:
@@ -136,6 +171,7 @@ class Game:
         (self.dir / "baritone").mkdir(exist_ok=True)
         (self.dir / "baritone/settings.txt").write_text("".join(f"{k} {v}\n" for k, v in (settings or {}).items()))
 
+    @slowly
     def start(self, seconds=180):
         for old in (self.dir / "mods").glob("*.jar"): old.unlink()
         shutil.copy(self.jar, self.dir / "mods/baritone.jar"); shutil.copy(self.lab.mod, self.dir / "mods/labtool.jar")
@@ -146,7 +182,7 @@ class Game:
         out = open(self.lab.out / f"{stem}.log", "wb"); self.log = Log(out.name)
         info = json.loads((self.lab.mc / "launch.json").read_text())
         (self.dir / "natives").mkdir(parents=True, exist_ok=True)
-        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
+        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dlab.timer={timer(self.name)}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
                "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
                "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT)
@@ -170,6 +206,7 @@ class Game:
         if said.startswith("error"): self.lab.trace(f"{self.name}: {line} => {said}")
         return said
 
+    @slowly
     def join(self, address=None, seconds=60):
         to = "join " + (address or f"127.0.0.1:{self.server.props['server-port']}"); mark = self.mark(); self.do(to)
         end = time.monotonic() + seconds; again = 0
@@ -289,7 +326,7 @@ class Lab:
         self.out, self.mc, self.mod, self.jars, self.work = pathlib.Path(out).resolve(), pathlib.Path(mc).resolve(), pathlib.Path(mod).resolve(), jars, pathlib.Path(work).resolve()
         self.out.mkdir(parents=True, exist_ok=True); self.work.mkdir(parents=True, exist_ok=True)
         f = self.mc / "launch.json"; self.version = json.loads(f.read_text()).get("version", minecraft.VERSION) if f.exists() else minecraft.VERSION
-        self.games, self.servers, self.results, self.t0 = [], [], [], time.monotonic()
+        self.games, self.servers, self.results, self.t0, self.r0 = [], [], [], time.monotonic(), CLOCK.real()
         self.tr = open(self.out / "trace.txt", "a", encoding="utf-8")
 
     def since(self, *version): return minecraft.num(self.version) >= version
@@ -325,16 +362,20 @@ class Lab:
         return ok
 
     def speed(self):
-        """How well the machine kept up: the game's ticks, and the server's own complaints"""
+        """How well the machine kept up: the game's ticks, and the server's own complaints. All in the test's own time"""
+        self.say(f"SPEED the test's clock ran {CLOCK.speed:g} times as fast: {time.monotonic() - self.t0:.0f} s of the test in {CLOCK.real() - self.r0:.0f} real seconds")
         for g in self.games:
             for rec in sorted(self.out.glob(f"{g.name}-*.rec")):
                 gaps = sorted(int(l.split()[3]) / 1000 for l in open(rec, errors="replace") if l.startswith("T ") and len(l.split()) > 4)[:-1]
                 if gaps: self.say(f"SPEED {rec.stem}: {len(gaps)} ticks, middle {gaps[len(gaps) // 2]:.0f} ms, 99% under {gaps[int(len(gaps) * .99)]:.0f} ms, {sum(x > 100 for x in gaps)} over 100 ms, {sum(x > 250 for x in gaps)} over 250 ms")
         for s in sorted(self.out.glob("server-*.log")):
             late = re.findall(r"Can't keep up.*?Running (\d+)ms", s.read_text(errors="replace"))
+            said = s.read_text(errors="replace"); back = len(re.findall(r"moved too quickly", said)), len(re.findall(r"moved wrongly", said))
+            if any(back): self.say(f"SPEED {s.stem}: put a player back {back[0]} times for moving too quickly and {back[1]} times for moving wrongly")
             self.say(f"SPEED {s.stem}: says {len(late)} times that it can't keep up, {sum(map(int, late))} ms in all")
 
     def close(self):
-        for g in self.games: g.stop()
-        for s in self.servers: s.stop()
+        with CLOCK.slowly():
+            for g in self.games: g.stop()
+            for s in self.servers: s.stop()
         self.speed()

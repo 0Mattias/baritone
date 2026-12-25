@@ -54,6 +54,8 @@ public final class Lab {
     private static long ticks;
     private static String dim = "";
     private static long lastNanos;
+    /** How many times as fast as it should this game ticks, as a player's timer mod makes it. The server doesn't */
+    private static volatile float timer = Float.parseFloat(System.getProperty("lab.timer", "1"));
 
     private Lab() {}
 
@@ -61,6 +63,10 @@ public final class Lab {
         Minecraft mc = Minecraft.getInstance();
         // the loading screen only goes away once the ground around the player has been drawn
         return !render && mc.level != null && mc.player != null && !(mc.screen instanceof ReceivingLevelScreen);
+    }
+
+    public static float timer() {
+        return Minecraft.getInstance().level == null ? 1 : timer;
     }
 
     public static void tick() {
@@ -274,6 +280,10 @@ public final class Lab {
                 return "ok";
             case "render":
                 render = rest.equals("on");
+                return "ok";
+            case "timer":
+                timer = Float.parseFloat(rest);
+                event("M " + ticks + " timer " + timer);
                 return "ok";
             case "shot":
                 Screenshot.grab(mc.gameDirectory, rest, mc.getMainRenderTarget(), m -> {});

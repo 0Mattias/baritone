@@ -4,6 +4,8 @@
     local.py fly "PART | BUILD | MORE"   flies a line of the plan here: BUILD is a name out of builds.txt or a commit, "A vs B" two of them
     local.py fly --dir CHECKOUT "PART | MORE"   the same with the build of a checkout on this computer, not pushed yet
 LAB_CONTROL=FILE in front takes a controller of your own for the parts with several bots.
+LAB_FASTER=3 in front lets the test's clock run three times as fast, for the server, the games and the scripts alike. See clock/README.md.
+LAB_TIMER=3 in front lets only the games run three times as fast, as a player's timer mod does, and the server as always. LAB_TIMER=Runner:3 only that one.
 Everything lies in ~/flight-lab. The servers listen on 127.0.0.1 only."""
 import fcntl, hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
 here = pathlib.Path(__file__).parent; sys.path.insert(0, str(here)); home = pathlib.Path(os.environ.get("LAB_HOME", pathlib.Path.home() / "flight-lab"))
@@ -60,6 +62,14 @@ def setup(version=mc.VERSION):
     finally: os.killpg(p.pid, 15); s.stop()
 
 
+def clock():
+    """The clock that a whole test shares, out of its source"""
+    c = here / "clock/clock.c"; f = home / f"clock-{hashlib.sha256(c.read_bytes()).hexdigest()[:8]}.so"
+    if not f.exists():
+        cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang") or sys.exit("a C compiler is missing, LAB_FASTER needs one"); t = f.with_suffix(f".{os.getpid()}"); sh(cc, "-O2", "-shared", "-fPIC", "-o", t, c, "-ldl", check=True); t.rename(f)
+    return f
+
+
 def sh_bg(c, cwd, out): return subprocess.Popen(c, cwd=cwd, stdout=open(out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
 
 
@@ -76,7 +86,9 @@ def fly(a):
     if not mod.exists():
         m = home / "mod-src"; shutil.rmtree(m, ignore_errors=True); m.mkdir(parents=True); shutil.copy(src / "gradle.properties", m); sh(sys.executable, here / "mod.py", "put", m, check=True); gradle(m, mod, True)
     n = f"{part}-{time.strftime('%H%M%S')}-{os.getpid()}"; out = home / f"out/{n}"
-    c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
+    fast = []
+    if os.environ.get("LAB_FASTER"): out.mkdir(parents=True); fast = ["env", f"LD_PRELOAD={clock()}", f"LAB_CLOCK={out / 'clock'}"]
+    c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", *fast, sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
     if "lab.control" in (here / f"parts/{part}.py").read_text() or re.search("from swarm|import swarm", (here / f"parts/{part}.py").read_text()): c += ["--control", os.environ.get("LAB_CONTROL") or controller()]
     if os.geteuid() == 0 and shutil.which("unshare"): c = ["unshare", "-n", sys.executable, here / "lo.py", *c]  # so two flights at once don't take each other's ports, and nobody else reaches the server
     e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}"); sys.exit(e)
