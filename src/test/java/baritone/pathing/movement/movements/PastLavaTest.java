@@ -32,6 +32,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * One step to the east, with something to the south of where it ends. We're wider than half a block, so from the southern
@@ -106,12 +107,17 @@ public class PastLavaTest {
      * The way that he looks to walk, down a step to the east
      */
     private static float yawDown(Block beside, int up, double z) {
+        return yawDown(beside, up, z, 0);
+    }
+
+    private static float yawDown(Block beside, int up, double z, double speed) {
         TestWorld world = new TestWorld();
         world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
         world.set(6, 59, 5, Blocks.STONE.defaultBlockState());
         world.set(6, 60 + up, 6, beside.defaultBlockState());
         world.standAt(5.5, 61, z);
         TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        world.player().setDeltaMovement(0, -0.0784, speed);
         MovementState state = new MovementDescend(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), new BetterBlockPos(6, 60, 5))
                 .updateState(new MovementState().setStatus(MovementStatus.WAITING));
         assertEquals(MovementStatus.RUNNING, state.getStatus());
@@ -124,6 +130,8 @@ public class PastLavaTest {
             assertEquals("lava " + up + " up", 180, Math.abs(yawDown(Blocks.LAVA, up, 5.85)), 1);
             assertEquals("in the middle", -90, yawDown(Blocks.LAVA, up, 5.5), 1);
         }
+        assertTrue("from around a corner, on the way back from there he turns at once", Math.abs(yawDown(Blocks.LAVA, 0, 5.75, -0.2)) < 125);
+        assertEquals("on the way there", 180, Math.abs(yawDown(Blocks.LAVA, 0, 5.6, 0.1)), 1);
         assertEquals("nothing there", -100, yawDown(Blocks.AIR, 0, 5.85), 3);
     }
 }
