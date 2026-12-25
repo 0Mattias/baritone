@@ -1,5 +1,6 @@
-# take-off with #elytra: hurt, under a ceiling, nowhere to land at the goal, a home on the way down. And what it could make worse
-B-new*2 | known_B | kB2 vs fork17 | --only hurt,roof,shut,there,home
-B-circling | circling | kB2 |
-B-routes | flights | kB2 | routes --only H1,H2,H3,H5,H7,H9,H12,N1,N3,R1,S2-1,S3-5
-B-H9 | flights | kB2 | routes --only H9 --n 12 --fresh
+# take-off with #elytra, the last build: snow, hurt, a ceiling, and the circling test's touch-downs
+B-last*2 | known_B | kB3 vs fork17 | --only pit,down,hurt,roof,shut
+B-touch | circling | kB3 | 5
+& B-chest | circling | kB3 | 6
+B-cave | circling | kB3 | 4
+B-snow | snow | kB3 | --times 3

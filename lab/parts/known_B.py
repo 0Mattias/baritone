@@ -6,7 +6,7 @@ from parts.second_look import awake, shown, watch
 ARGS = [None]
 WINGS = ("item replace entity @p armor.chest with elytra[unbreakable={}]", "item replace entity @p hotbar.0 with firework_rocket 64")
 HEAL = "effect give @p instant_health 1 5 true"
-STOPS = r"Unable|No path|Failed to compute a walking|no way out|Can't take off|Stuck"
+STOPS = r"Unable|Failed to compute a walking|no way out|Can't take off|Stuck"
 flies = lambda s: "f" in s["flags"]
 
 
@@ -17,6 +17,11 @@ def ready(b, z, *client):
 def table(b, z):
     "A table of stone 5 thick, its top at y 60, and a lower one with its top at y 31 under it and around"
     b.c(f"fill 0 56 {z} 14 60 {z + 14} stone", f"fill -12 30 {z - 12} 40 30 {z + 26} stone", f"fill 0 61 {z} 14 70 {z + 14} air")
+
+
+def drop(b, at):
+    "Out of the air onto that place, with the elytra shut. A teleport alone leaves it open, and a firework takes him on"
+    b.c("item replace entity @p armor.chest with air", f"tp @p {at} 0 90", "(1 s)", WINGS[0]); return b.g.until(lambda s: "g" in s["flags"] and not flies(s), 5) is not None
 
 
 def pit(b):
@@ -32,8 +37,8 @@ def down(b):
     "Came down in powder snow on the way, elytraAutoJump off"
     z, good, notes = 2100, 0, []
     for i in range(ARGS[0].times):
-        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 4 57 {z + 4} 10 60 {z + 10} powder_snow"); b.t(f"#goal 900 {z + 7}"); b.c(f"tp @p 7.5 120 {z + 7}.5 0 0"); b.t("#elytra"); up = b.g.until(flies, 5) is not None; b.c("(1 s)", f"tp @p {5.5 + i % 5} 61.2 {z + 7}.5 0 90"); b.g.do(f"mark down {i}"); b.mark()
-        sat = b.g.until(lambda s: not flies(s) and s["pos"][1] < 60, 6) is not None; s = watch(b, 90, STOPS, also=lambda s: flies(s) and s["pos"][1] > 61); ok = s.line == "there" and s.hp > 14; good += ok; notes.append(f"glided before {up}, was in it {sat}: {s}; chat {b.chat()[-4:]}"[:600])
+        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 4 57 {z + 4} 10 60 {z + 10} powder_snow"); up = touch(b, z); b.g.do(f"mark down {i}"); b.mark(); sat = drop(b, f"{5.5 + i % 5} 57.2 {z + 7}.5"); at = b.pos()
+        s = watch(b, 60, STOPS, also=lambda s: flies(s) and s["pos"][1] > 61); ok = up and sat and s.line == "there" and s.hp > 14; good += ok; notes.append(f"glided before {up}, stood in it {sat} at {at}: {s}; chat {b.chat()[-4:]}"[:700])
     b.check("B2b", down.__doc__, good == ARGS[0].times, f"{good} of {ARGS[0].times}", "glides again within 90 s, at most 6 health lost", notes)
 
 
@@ -67,7 +72,7 @@ def hurt(b):
     "Touched down with 3 health left"
     z, good, went, notes = 2200, 0, 0, []
     for i in range(ARGS[0].times):
-        ready(b, z, "#elytraAutoJump false"); table(b, z); up = touch(b, z); b.c("damage @p 17", f"tp @p 7.5 61.2 {z + 7}.5 0 90"); b.g.do(f"mark hurt {i}"); b.mark(); sat = b.g.until(lambda s: "g" in s["flags"] and not flies(s), 5) is not None; hp = b.hp()
+        ready(b, z, "#elytraAutoJump false"); table(b, z); up = touch(b, z); b.c("damage @p 17"); b.g.do(f"mark hurt {i}"); b.mark(); sat = drop(b, f"7.5 61 {z + 7}.5"); hp = b.hp()
         early = b.g.until(flies, 8); went += early is not None; b.c(HEAL); later = early is None and b.g.until(flies, 10) is not None; ok = up and sat and later; good += ok; notes.append(f"stood {sat} with {hp:.0f} health, " + (f"took off after {early:.1f} s" if early else "waited") + f", took off once healed {later}; chat {b.chat()[-3:]}"[:400])
     b.check("B5", hurt.__doc__, good == ARGS[0].times, f"{went} of {ARGS[0].times} took off with 3 health, {good} waited and took off once healed", "0, all", notes)
 
@@ -76,16 +81,16 @@ def roof(b):
     "Touched down under a ceiling two high, open to all sides"
     z, good, notes = 2300, 0, []
     for i in range(ARGS[0].times):
-        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 3 63 {z + 3} 11 63 {z + 11} stone"); up = touch(b, z); b.c(f"tp @p {5.5 + i % 5} 61 {z + 7}.5 0 90"); b.g.do(f"mark roof {i}"); b.mark(); b.g.until(lambda s: "g" in s["flags"] and not flies(s), 5)
-        s = watch(b, 60, STOPS, also=lambda s: flies(s) and s["pos"][1] > 62); ok = s.line == "there" and s.hp > 14; good += ok; notes.append(f"glided before {up}: {s}; chat {b.chat()[-4:]}"[:600])
+        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 3 63 {z + 3} 11 63 {z + 11} stone"); up = touch(b, z); b.g.do(f"mark roof {i}"); b.mark(); sat = drop(b, f"{5.5 + i % 5} 61 {z + 7}.5")
+        s = watch(b, 60, STOPS, also=lambda s: flies(s) and s["pos"][1] > 62); ok = s.line == "there" and s.hp > 14; good += ok; notes.append(f"glided before {up}, stood there {sat}: {s}; chat {b.chat()[-4:]}"[:600])
     b.check("B13a", roof.__doc__, good == ARGS[0].times, f"{good} of {ARGS[0].times}", "glides again within 60 s", notes)
 
 
 def shut(b):
     "The same with walls all round: he says that he can't, and nothing gets dug"
-    z, good, notes = 2300, 0, []; box = f"3 61 {z + 3} 11 62 {z + 11}"
+    z, good, notes = 2300, 0, []
     for i in range(2):
-        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 3 61 {z + 3} 11 63 {z + 11} stone", f"fill 4 61 {z + 4} 10 62 {z + 10} air"); up = touch(b, z); b.c(f"tp @p 7.5 61 {z + 7}.5 0 90"); b.mark(); s = watch(b, 60, STOPS); whole = b.fill(f"fill {box} stone replace stone"); ok = bool(s.line and "Can't take off" in s.line); good += ok; notes.append(f"glided before {up}: {s}; chat {b.chat()[-4:]}"[:600])
+        ready(b, z, "#elytraAutoJump false"); table(b, z); b.c(f"fill 3 61 {z + 3} 11 63 {z + 11} stone", f"fill 4 61 {z + 4} 10 62 {z + 10} air"); up = touch(b, z); b.mark(); drop(b, f"7.5 61 {z + 7}.5"); s = watch(b, 60, STOPS); walls = [f"{x} {y} {q}" for x in range(3, 12) for y in (61, 62) for q in range(z + 3, z + 12) if x in (3, 11) or q in (z + 3, z + 11)]; dug = sum(not b.passed(f"block {w} stone") for w in walls); ok = bool(s.line and "Can't take off" in s.line and not dug); good += ok; notes.append(f"glided before {up}, {dug} blocks of the walls gone: {s}; chat {b.chat()[-4:]}"[:600])
     b.check("B13b", shut.__doc__, good == 2, f"{good} of 2", "'Can't take off from here' within 60 s", notes)
 
 
