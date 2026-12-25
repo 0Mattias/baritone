@@ -83,11 +83,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-<<<<<<< HEAD
-      max-parallel: 3
-=======
-      max-parallel: 10
->>>>>>> origin/claude/flight-lab
+      max-parallel: 4
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     steps:
