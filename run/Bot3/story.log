@@ -1,0 +1,350 @@
+[00:23:38] the bot has connected
+[00:23:48] 0:00:00 Overworld -2 -10 -0 hp 20 food 20 | mine logs until 8 (mine logs until 8 for it)
+[00:23:48] 0:00:00     {"do":"mine","blocks":["#logs"],"n":8}
+[00:23:49] 0:00:00 BAG [] wears []
+[00:23:53] 0:00:00 BAG [] wears []
+[00:24:01] 0:00:05 MARK wood at -3 -10, 0 deaths
+[00:24:34] 0:00:39 Overworld -7 -12 -0 hp 20 food 20 | craft 3 planks (make planks)
+[00:24:35] 0:00:39     {"do":"craft","make":"oak_planks","n":3,"grid":["oak_log","","",""]}
+[00:24:36] 0:00:40 Overworld -7 -12 -0 hp 20 food 20 | craft 2 sticks (make sticks)
+[00:24:36] 0:00:40     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[00:24:37] 0:00:41 Overworld -7 -12 -0 hp 20 food 20 | craft 1 planks (make planks)
+[00:24:37] 0:00:42     {"do":"craft","make":"oak_planks","n":3,"grid":["oak_log","","",""]}
+[00:24:38] 0:00:43 Overworld -7 -12 -0 hp 20 food 20 | craft 1 wooden pickaxe (make wooden pickaxe)
+[00:24:38] 0:00:43     {"do":"craft","make":"wooden_pickaxe","n":1,"grid":["#planks","#planks","#planks","","stick","","","stick",""],"at":[-5,66,-12]}
+[00:24:41] 0:00:46 Overworld -7 -12 -0 hp 20 food 20 | mine stone until 16 (dig stone)
+[00:24:41] 0:00:46     {"do":"mine","blocks":["stone","cobblestone"],"n":16}
+[00:26:11] 0:02:16 Overworld -11 -12 -19 hp 20 food 20 | craft 1 stone pickaxe (make stone pickaxe)
+[00:26:11] 0:02:16     {"do":"craft","make":"stone_pickaxe","n":1,"grid":["cobblestone","cobblestone","cobblestone","","stick","","","stick",""],"at":[-14,49,-15]}
+[00:26:14] 0:02:18 MARK stone pickaxe at -11 -12, 0 deaths
+[00:26:14] 0:02:18 Overworld -11 -12 -19 hp 20 food 20 | craft 1 sticks (make sticks)
+[00:26:14] 0:02:19     {"do":"craft","make":"stick","n":1,"grid":["#planks","","#planks",""]}
+[00:26:15] 0:02:20 Overworld -11 -12 -19 hp 20 food 20 | craft 1 stone sword (make stone sword)
+[00:26:15] 0:02:20     {"do":"craft","make":"stone_sword","n":1,"grid":["","cobblestone","","","cobblestone","","","stick",""],"at":[-14,49,-15]}
+[00:26:19] 0:02:23 Overworld -11 -12 -19 hp 20 food 20 | craft 1 stone axe (make stone axe)
+[00:26:19] 0:02:24     {"do":"craft","make":"stone_axe","n":1,"grid":["cobblestone","cobblestone","","cobblestone","stick","","","stick",""],"at":[-14,49,-15]}
+[00:26:23] 0:02:27 Overworld -11 -12 -19 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:26:24] 0:02:29 STUCK NoneSeen hunt animals, 
+[00:26:24] 0:02:29 Overworld -11 -12 -19 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:26:24] 0:02:29     {"do":"go","to":[-12,67,-12],"near":1,"high":1}
+[00:26:46] 0:02:51 Overworld -13 -12 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:26:46] 0:02:51     {"do":"hit","id":46,"with":"stone_sword"}
+[00:27:07] 0:03:11     {"do":"go","to":[-62,68,-54],"near":1,"high":1}
+[00:27:07] 0:03:12 Overworld -60 -53 -0 hp 20 food 20 | go to 72 40 (hunt animals for it)
+[00:27:08] 0:03:12     {"do":"go","to":[72,64,40],"near":2,"high":4096}
+[00:27:19] 0:03:24 Overworld -28 -46 -1 hp 20 food 20 | go to 56 24 (hunt animals for it)
+[00:27:20] 0:03:24     {"do":"go","to":[56,64,24],"near":2,"high":4096}
+[00:27:23] 0:03:28 Overworld -12 -39 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:27:24] 0:03:28 STUCK NoneSeen hunt animals, 
+[00:27:24] 0:03:28 Overworld -12 -39 -0 hp 20 food 20 | go to 88 8 (hunt animals for it)
+[00:27:24] 0:03:28     {"do":"go","to":[88,64,8],"near":2,"high":4096}
+[00:27:28] 0:03:32 Overworld 4 -26 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:27:28] 0:03:32 STUCK NoneSeen hunt animals, 
+[00:27:28] 0:03:32 Overworld 4 -26 -0 hp 20 food 20 | go to 246 39 (look for animals)
+[00:27:28] 0:03:33     {"do":"go","to":[246,64,39],"near":2,"high":4096}
+[00:27:34] 0:03:38 Overworld 26 -10 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:27:34] 0:03:39     {"do":"hit","id":14,"with":"stone_sword"}
+[00:27:35] 0:03:39     {"do":"hit","id":12,"with":"stone_sword"}
+[00:27:39] 0:03:44     {"do":"hit","id":9,"with":"stone_sword"}
+[00:27:49] 0:03:54     {"do":"go","to":[71,70,33],"near":1,"high":1}
+[00:27:50] 0:03:54     {"do":"hit","id":16,"with":"stone_sword"}
+[00:27:53] 0:03:58     {"do":"go","to":[56,69,28],"near":1,"high":1}
+[00:27:54] 0:03:59 Overworld 58 29 -0 hp 20 food 18 | craft 3 planks (make planks)
+[00:27:54] 0:03:59     {"do":"craft","make":"oak_planks","n":4,"grid":["oak_log","","",""]}
+[00:27:55] 0:04:00 Overworld 58 29 -0 hp 20 food 18 | craft 1 crafting table (make crafting table)
+[00:27:56] 0:04:00     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:27:57] 0:04:01 Overworld 58 29 -0 hp 20 food 18 | place a crafting table (put down a crafting table)
+[00:27:57] 0:04:02     {"do":"use","what":"crafting_table"}
+[00:27:58] 0:04:02 Overworld 58 29 -0 hp 20 food 18 | craft 1 furnace (make furnace)
+[00:27:58] 0:04:03     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[57,69,29]}
+[00:28:02] 0:04:06 Overworld 58 29 -0 hp 20 food 18 | place a furnace (put down a furnace)
+[00:28:02] 0:04:07     {"do":"use","what":"furnace"}
+[00:28:03] 0:04:07 Overworld 58 29 -0 hp 20 food 18 | smelt 4 cooked meat (smelt cooked meat)
+[00:28:03] 0:04:08     {"do":"smelt","make":"cooked_porkchop","n":4,"from":"porkchop","fuel":"oak_planks","at":[58,69,28]}
+[00:28:17] 0:04:21 MARK cooked food at 58 29, 0 deaths
+[00:28:22] 0:04:27     {"do":"smelt","make":"cooked_porkchop","n":4,"from":"porkchop","fuel":"oak_log","at":[58,69,28]}
+[00:28:59] 0:05:03 Overworld 58 29 -0 hp 20 food 18 | go to 120 40 (a mine of its own, mine iron until 4)
+[00:28:59] 0:05:04     {"do":"go","to":[120,64,40],"near":2,"high":4096}
+[00:29:07] 0:05:11 Overworld 98 27 -0 hp 20 food 17 | go to 120 56 (a mine of its own, mine iron until 4)
+[00:29:07] 0:05:12     {"do":"go","to":[120,64,56],"near":2,"high":4096}
+[00:29:09] 0:05:13 Overworld 104 34 -0 hp 20 food 17 | go to 136 40 (a mine of its own, mine iron until 4)
+[00:29:09] 0:05:14     {"do":"go","to":[136,64,40],"near":2,"high":4096}
+[00:29:13] 0:05:17 Overworld 122 36 -0 hp 20 food 17 | mine iron until 4 (mine iron until 4 for it)
+[00:29:13] 0:05:18     {"do":"mine","blocks":["#iron_ores"],"n":4}
+[00:29:47] 0:05:52 Overworld 118 42 -27 hp 20 food 16 | mine coal until 10 (mine coal until 10 for it)
+[00:29:48] 0:05:52     {"do":"mine","blocks":["#coal_ores"],"n":10}
+[00:30:32] 0:06:37 Overworld 125 33 -21 hp 20 food 16 | craft 4 planks (make planks)
+[00:30:32] 0:06:37     {"do":"craft","make":"oak_planks","n":4,"grid":["oak_log","","",""]}
+[00:30:33] 0:06:38 Overworld 125 33 -21 hp 20 food 16 | craft 1 crafting table (make crafting table)
+[00:30:34] 0:06:38     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:30:35] 0:06:39 Overworld 125 33 -21 hp 20 food 16 | place a crafting table (put down a crafting table)
+[00:30:35] 0:06:40     {"do":"use","what":"crafting_table"}
+[00:30:36] 0:06:40 Overworld 125 33 -21 hp 20 food 16 | craft 1 furnace (make furnace)
+[00:30:36] 0:06:41     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[124,47,33]}
+[00:30:40] 0:06:44 Overworld 125 33 -21 hp 20 food 16 | place a furnace (put down a furnace)
+[00:30:40] 0:06:45     {"do":"use","what":"furnace"}
+[00:30:41] 0:06:45 Overworld 125 33 -21 hp 20 food 16 | hide (close the hole before it cooks)
+[00:30:41] 0:06:46     {"do":"shut","what":"cobblestone"}
+[00:30:42] 0:06:46 Overworld 125 33 -21 hp 20 food 16 | smelt 4 iron ingots (smelt iron ingots)
+[00:30:42] 0:06:46     {"do":"smelt","make":"iron_ingot","n":4,"from":"raw_iron","fuel":"coal","at":[125,48,32]}
+[00:30:55] 0:06:59 MARK iron at 125 33, 0 deaths
+[00:31:25] 0:07:29 Overworld 125 33 -21 hp 20 food 16 | craft 2 planks (make planks)
+[00:31:25] 0:07:29     {"do":"craft","make":"oak_planks","n":2,"grid":["oak_log","","",""]}
+[00:31:26] 0:07:30 Overworld 125 33 -21 hp 20 food 16 | craft 1 sticks (make sticks)
+[00:31:26] 0:07:30     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[00:31:27] 0:07:31 Overworld 125 33 -21 hp 20 food 16 | craft 1 iron pickaxe (make iron pickaxe)
+[00:31:27] 0:07:32     {"do":"craft","make":"iron_pickaxe","n":1,"grid":["iron_ingot","iron_ingot","iron_ingot","","stick","","","stick",""],"at":[124,47,33]}
+[00:31:30] 0:07:34 Overworld 125 33 -21 hp 20 food 16 | mine logs until 8 (mine logs until 8 for it)
+[00:31:30] 0:07:35     {"do":"mine","blocks":["#logs"],"n":8}
+[00:32:14] 0:08:19 Overworld 122 46 -0 hp 20 food 15 | craft 4 planks (make planks)
+[00:32:15] 0:08:19     {"do":"craft","make":"oak_planks","n":6,"grid":["oak_log","","",""]}
+[00:32:16] 0:08:20 Overworld 122 46 -0 hp 20 food 15 | craft 1 crafting table (make crafting table)
+[00:32:16] 0:08:20     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:32:17] 0:08:22 Overworld 122 46 -0 hp 20 food 15 | craft 4 planks (make planks)
+[00:32:17] 0:08:22     {"do":"craft","make":"oak_planks","n":6,"grid":["oak_log","","",""]}
+[00:32:18] 0:08:23 Overworld 122 46 -0 hp 20 food 15 | place a crafting table (put down a crafting table)
+[00:32:19] 0:08:23     {"do":"use","what":"crafting_table"}
+[00:32:19] 0:08:24 Overworld 122 46 -0 hp 20 food 15 | craft 1 shield (make shield)
+[00:32:20] 0:08:24     {"do":"craft","make":"shield","n":1,"grid":["#planks","iron_ingot","#planks","#planks","#planks","#planks","","#planks",""],"at":[122,69,46]}
+[00:32:23] 0:08:28 Overworld 122 46 -0 hp 20 food 15 | put on shield (put it on)
+[00:32:23] 0:08:28     {"do":"wear","what":"shield"}
+[00:32:24] 0:08:28 Overworld 122 46 -0 hp 20 food 15 | mine iron until 30 (mine iron until 30 for it)
+[00:32:24] 0:08:28     {"do":"mine","blocks":["#iron_ores"],"n":30}
+[00:33:14] 0:09:18 Overworld 123 36 -39 hp 20 food 14 | eat cooked meat (hungry)
+[00:33:14] 0:09:18     {"do":"eat","what":"cooked_porkchop"}
+[00:33:16] 0:09:20 Overworld 123 36 -39 hp 20 food 20 | mine iron until 30 (mine iron until 30 for it)
+[00:33:16] 0:09:20     {"do":"mine","blocks":["#iron_ores"],"n":30}
+[00:33:56] 0:10:00 BAG [(Log, 6), (Stick, 3), (Cobble, 96), (Junk, 61), (Coal, 9), (RawIron, 23), (Meat, 3), (WoodPick, 1), (StonePick, 1), (IronPick, 1), (StoneAxe, 1), (StoneSword, 1)] wears []
+[00:34:09] 0:10:13 Overworld 114 42 -45 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:34:09] 0:10:13     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[77,23,29]}
+[00:35:15] 0:11:19 Overworld 80 30 -46 hp 20 food 20 | place a furnace (put down a furnace)
+[00:35:15] 0:11:20     {"do":"use","what":"furnace"}
+[00:35:16] 0:11:20 Overworld 80 30 -46 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:35:16] 0:11:21     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[77,23,29]}
+[00:35:19] 0:11:23 Overworld 80 30 -46 hp 20 food 20 | place a furnace (put down a furnace)
+[00:35:19] 0:11:24     {"do":"use","what":"furnace"}
+[00:35:20] 0:11:24 Overworld 80 30 -46 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:35:20] 0:11:25     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[77,23,29]}
+[00:35:24] 0:11:29 Overworld 80 30 -47 hp 20 food 20 | place a furnace (put down a furnace)
+[00:35:24] 0:11:29     {"do":"use","what":"furnace"}
+[00:35:25] 0:11:30 Overworld 80 30 -47 hp 20 food 20 | hide (close the hole before it cooks)
+[00:35:25] 0:11:30     {"do":"shut","what":"cobblestone"}
+[00:35:26] 0:11:30 Overworld 80 31 -47 hp 20 food 20 | smelt 30 iron ingots (smelt iron ingots)
+[00:35:26] 0:11:30     {"do":"smelt","make":"iron_ingot","n":30,"from":"raw_iron","fuel":"coal","at":[79,23,31]}
+[00:40:31] 0:16:35 Overworld 80 31 -47 hp 20 food 20 | craft 1 iron sword (make iron sword)
+[00:40:31] 0:16:35     {"do":"craft","make":"iron_sword","n":1,"grid":["","iron_ingot","","","iron_ingot","","","stick",""],"at":[77,23,29]}
+[00:40:36] 0:16:41 Overworld 79 30 -48 hp 20 food 20 | craft 1 bucket (make bucket)
+[00:40:36] 0:16:41     {"do":"craft","make":"bucket","n":1,"grid":["iron_ingot","","iron_ingot","","iron_ingot","","","",""],"at":[77,23,29]}
+[00:40:40] 0:16:44 Overworld 79 30 -48 hp 20 food 20 | craft 1 iron chestplate (make iron chestplate)
+[00:40:40] 0:16:44     {"do":"craft","make":"iron_chestplate","n":1,"grid":["iron_ingot","","iron_ingot","iron_ingot","iron_ingot","iron_ingot","iron_ingot","iron_ingot","iron_ingot"],"at":[77,23,29]}
+[00:40:43] 0:16:48 Overworld 79 30 -48 hp 20 food 20 | put on iron chestplate (put it on)
+[00:40:43] 0:16:48     {"do":"wear","what":"iron_chestplate"}
+[00:40:44] 0:16:49 Overworld 79 30 -48 hp 20 food 20 | craft 1 iron leggings (make iron leggings)
+[00:40:44] 0:16:49     {"do":"craft","make":"iron_leggings","n":1,"grid":["iron_ingot","iron_ingot","iron_ingot","iron_ingot","","iron_ingot","iron_ingot","","iron_ingot"],"at":[77,23,29]}
+[00:40:48] 0:16:52 Overworld 79 30 -48 hp 20 food 20 | put on iron leggings (put it on)
+[00:40:48] 0:16:52     {"do":"wear","what":"iron_leggings"}
+[00:40:48] 0:16:53 Overworld 79 30 -48 hp 20 food 20 | mine iron until 7 (mine iron until 7 for it)
+[00:40:48] 0:16:53     {"do":"mine","blocks":["#iron_ores"],"n":7}
+[00:41:23] 0:17:28 Overworld 71 26 -39 hp 20 food 20 | craft 4 planks (make planks)
+[00:41:23] 0:17:28     {"do":"craft","make":"oak_planks","n":4,"grid":["oak_log","","",""]}
+[00:41:24] 0:17:29 Overworld 71 26 -39 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:41:25] 0:17:29     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:41:26] 0:17:30 Overworld 71 26 -39 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:41:26] 0:17:31     {"do":"use","what":"crafting_table"}
+[00:41:27] 0:17:31 Overworld 71 26 -39 hp 20 food 20 | craft 1 iron pickaxe (make iron pickaxe)
+[00:41:27] 0:17:32     {"do":"craft","make":"iron_pickaxe","n":1,"grid":["iron_ingot","iron_ingot","iron_ingot","","stick","","","stick",""],"at":[70,30,25]}
+[00:41:31] 0:17:35 Overworld 71 26 -39 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:41:31] 0:17:35     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[70,30,25]}
+[00:41:35] 0:17:39 Overworld 71 26 -39 hp 20 food 20 | place a furnace (put down a furnace)
+[00:41:35] 0:17:39     {"do":"use","what":"furnace"}
+[00:41:36] 0:17:40 Overworld 71 26 -39 hp 20 food 20 | hide (close the hole before it cooks)
+[00:41:36] 0:17:40     {"do":"shut","what":"cobblestone"}
+[00:41:37] 0:17:41 Overworld 71 26 -39 hp 20 food 20 | smelt 3 iron ingots (smelt iron ingots)
+[00:41:37] 0:17:41     {"do":"smelt","make":"iron_ingot","n":10,"from":"raw_iron","fuel":"coal","at":[72,29,25]}
+[00:42:11] 0:18:16 Overworld 71 26 -40 hp 20 food 20 | craft 1 iron helmet (make iron helmet)
+[00:42:12] 0:18:16     {"do":"craft","make":"iron_helmet","n":1,"grid":["iron_ingot","iron_ingot","iron_ingot","iron_ingot","","iron_ingot","","",""],"at":[70,30,25]}
+[00:42:14] 0:18:18 Overworld 71 26 -40 hp 20 food 20 | put on iron helmet (put it on)
+[00:42:14] 0:18:18     {"do":"wear","what":"iron_helmet"}
+[00:42:14] 0:18:19 Overworld 71 26 -40 hp 20 food 20 | mine iron until 5 (mine iron until 5 for it)
+[00:42:14] 0:18:19     {"do":"mine","blocks":["#iron_ores"],"n":5}
+[00:42:15] 0:18:19 MARK iron armour at 71 26, 0 deaths
+[00:42:16] 0:18:21 Overworld 71 26 -39 hp 20 food 20 | craft 1 iron boots (make iron boots)
+[00:42:17] 0:18:21     {"do":"craft","make":"iron_boots","n":1,"grid":["iron_ingot","","iron_ingot","iron_ingot","","iron_ingot","","",""],"at":[70,30,25]}
+[00:42:19] 0:18:23 Overworld 71 26 -39 hp 20 food 20 | put on iron boots (put it on)
+[00:42:19] 0:18:23     {"do":"wear","what":"iron_boots"}
+[00:42:19] 0:18:24 Overworld 71 26 -39 hp 20 food 20 | hide (close the hole before it cooks)
+[00:42:19] 0:18:24     {"do":"shut","what":"cobblestone"}
+[00:42:20] 0:18:24 Overworld 71 26 -39 hp 20 food 20 | mine gravel until 1 (mine gravel until 1 for it)
+[00:42:20] 0:18:24     {"do":"mine","blocks":["gravel"],"n":1,"of":"flint"}
+[00:43:45] 0:19:50 Overworld 73 26 -107 hp 20 food 20 | craft 1 flint and steel (make flint and steel)
+[00:43:45] 0:19:50     {"do":"craft","make":"flint_and_steel","n":1,"grid":["iron_ingot","flint","",""]}
+[00:43:46] 0:19:51 Overworld 73 26 -107 hp 20 food 20 | craft 4 planks (make planks)
+[00:43:47] 0:19:51     {"do":"craft","make":"birch_planks","n":4,"grid":["birch_log","","",""]}
+[00:43:48] 0:19:52 Overworld 73 26 -107 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:43:48] 0:19:52     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:43:49] 0:19:54 Overworld 73 26 -107 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:43:49] 0:19:54     {"do":"use","what":"crafting_table"}
+[00:43:50] 0:19:55 Overworld 73 26 -107 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:43:50] 0:19:55     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[72,-37,25]}
+[00:43:54] 0:19:59 Overworld 73 26 -107 hp 20 food 20 | place a furnace (put down a furnace)
+[00:43:54] 0:19:59     {"do":"use","what":"furnace"}
+[00:43:56] 0:20:00 Overworld 73 26 -107 hp 20 food 20 | hide (close the hole before it cooks)
+[00:43:56] 0:20:00 BAG [(Log, 4), (Cobble, 153), (Junk, 162), (Coal, 5), (RawIron, 5), (FlintSteel, 1), (Bucket, 1), (Meat, 3), (WoodPick, 1), (StonePick, 1), (IronPick, 1), (StoneAxe, 1), (StoneSword, 1), (IronSword, 1)] wears [IronHelmet, IronChest, IronLegs, IronBoots]
+[00:43:56] 0:20:01     {"do":"shut","what":"cobblestone"}
+[00:43:56] 0:20:01 Overworld 73 26 -107 hp 20 food 20 | smelt 3 iron ingots (smelt iron ingots)
+[00:43:57] 0:20:01     {"do":"smelt","make":"iron_ingot","n":3,"from":"raw_iron","fuel":"coal","at":[72,-38,25]}
+[00:44:30] 0:20:35 Overworld 73 26 -107 hp 20 food 20 | craft 2 planks (make planks)
+[00:44:31] 0:20:35     {"do":"craft","make":"oak_planks","n":2,"grid":["oak_log","","",""]}
+[00:44:32] 0:20:36 Overworld 73 26 -107 hp 20 food 20 | craft 2 sticks (make sticks)
+[00:44:32] 0:20:36     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[00:44:33] 0:20:37 Overworld 73 26 -107 hp 20 food 20 | craft 1 iron pickaxe (make iron pickaxe)
+[00:44:33] 0:20:38     {"do":"craft","make":"iron_pickaxe","n":2,"grid":["iron_ingot","iron_ingot","iron_ingot","","stick","","","stick",""],"at":[72,-37,25]}
+[00:44:36] 0:20:40 Overworld 73 26 -107 hp 20 food 20 | mine diamond until 24 (mine diamond until 24 for it)
+[00:44:36] 0:20:40     {"do":"mine","blocks":["#diamond_ores"],"n":24}
+[00:44:48] 0:20:53 MARK diamonds at 71 27, 0 deaths
+[00:44:59] 0:21:04 Overworld 68 6 -98 hp 20 food 20 | fight (creeper)
+[00:45:00] 0:21:04 Overworld 68 6 -98 hp 20 food 20 | mine diamond until 24 (mine diamond until 24 for it)
+[00:45:00] 0:21:04     {"do":"hit","id":7166,"with":"iron_sword"}
+[00:45:00] 0:21:04 Overworld 68 6 -98 hp 20 food 20 | fight (creeper)
+[00:45:00] 0:21:04     {"do":"mine","blocks":["#diamond_ores"],"n":24}
+[00:45:00] 0:21:05     {"do":"hit","id":7166,"with":"iron_sword"}
+[00:45:04] 0:21:09 Overworld 63 11 -91 hp 20 food 20 | mine diamond until 24 (mine diamond until 24 for it)
+[00:45:05] 0:21:09     {"do":"mine","blocks":["#diamond_ores"],"n":24}
+[00:45:45] 0:21:49 Overworld 35 -0 -102 hp 20 food 20 | fight (creeper)
+[00:45:45] 0:21:49     {"do":"hit","id":7348,"with":"iron_sword"}
+[00:45:45] 0:21:50 Overworld 34 -1 -102 hp 20 food 20 | fight (skeleton)
+[00:45:45] 0:21:50     {"do":"hit","id":7615,"with":"iron_sword"}
+[00:45:46] 0:21:50 Overworld 31 -0 -102 hp 20 food 20 | fight (creeper)
+[00:45:46] 0:21:51     {"do":"hit","id":7348,"with":"iron_sword"}
+[00:45:48] 0:21:52 Overworld 30 0 -102 hp 20 food 20 | fight (skeleton)
+[00:45:48] 0:21:52     {"do":"hit","id":7615,"with":"iron_sword"}
+[00:45:48] 0:21:53 Overworld 28 0 -102 hp 20 food 20 | fight (creeper)
+[00:45:49] 0:21:53     {"do":"hit","id":7613,"with":"iron_sword"}
+[00:45:50] 0:21:55 Overworld 27 1 -101 hp 19 food 20 | fight (creeper)
+[00:45:50] 0:21:55     {"do":"hit","id":7614,"with":"iron_sword"}
+[00:45:52] 0:21:56 Overworld 27 1 -101 hp 20 food 20 | fight (skeleton)
+[00:45:52] 0:21:57     {"do":"hit","id":7615,"with":"iron_sword"}
+[00:45:55] 0:22:00 Overworld 17 7 -100 hp 18 food 20 | fight (skeleton)
+[00:45:55] 0:22:00     {"do":"hit","id":7616,"with":"iron_sword"}
+[00:46:01] 0:22:05 Overworld 11 18 -103 hp 17 food 19 | mine diamond until 24 (mine diamond until 24 for it)
+[00:46:01] 0:22:05     {"do":"mine","blocks":["#diamond_ores"],"n":24}
+[00:46:03] 0:22:08 Overworld 15 17 -101 hp 18 food 17 | fight (spider)
+[00:46:03] 0:22:08     {"do":"hit","id":6898,"with":"iron_sword"}
+[00:46:05] 0:22:10 Overworld 15 18 -101 hp 18 food 17 | mine diamond until 24 (mine diamond until 24 for it)
+[00:46:06] 0:22:10     {"do":"mine","blocks":["#diamond_ores"],"n":24}
+[00:46:53] 0:22:58 Overworld 19 34 -108 hp 18 food 16 | go to 184 56 (hunt sheep for it)
+[00:46:53] 0:22:58     {"do":"go","to":[18,65,34],"near":3,"high":2}
+[00:46:57] 0:23:02 Overworld 19 34 -102 hp 18 food 16 | go to 184 72 (hunt sheep for it)
+[00:47:07] 0:23:11 Overworld 19 34 -89 hp 18 food 16 | eat cooked meat (hungry)
+[00:47:07] 0:23:11     {"do":"eat","what":"cooked_porkchop"}
+[00:47:09] 0:23:13 Overworld 19 34 -89 hp 18 food 20 | hide (get well first)
+[00:47:10] 0:23:14 Overworld 19 34 -89 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:47:10] 0:23:15 STUCK NoneSeen hunt animals, smelt out
+[00:47:10] 0:23:15 Overworld 19 34 -89 hp 20 food 20 | go to 184 72 (hunt animals for it)
+[00:47:11] 0:23:15     {"do":"go","to":[18,65,34],"near":3,"high":2}
+[00:47:14] 0:23:19 Overworld 19 34 -87 hp 20 food 20 | go to 184 56 (hunt animals for it)
+[00:47:28] 0:23:33 Overworld 20 32 -79 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:47:29] 0:23:33 STUCK NoneSeen hunt animals, smelt out
+[00:47:29] 0:23:33 Overworld 20 32 -79 hp 20 food 20 | go to 184 56 (hunt animals for it)
+[00:47:29] 0:23:33     {"do":"go","to":[20,64,31],"near":3,"high":2}
+[00:47:45] 0:23:49 Overworld 20 26 -73 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:47:45] 0:23:49 STUCK NoneSeen hunt animals, smelt out
+[00:47:45] 0:23:49 Overworld 20 26 -73 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:47:45] 0:23:50     {"do":"go","to":[20,63,25],"near":1,"high":1}
+[00:47:57] 0:24:01 Overworld 21 25 -60 hp 20 food 20 | fight (spider)
+[00:47:57] 0:24:02     {"do":"hit","id":8146,"with":"iron_sword"}
+[00:48:03] 0:24:07 Overworld 22 25 -63 hp 20 food 20 | fight (zombie)
+[00:48:03] 0:24:08     {"do":"hit","id":8013,"with":"iron_sword"}
+[00:48:05] 0:24:10 Overworld 23 27 -65 hp 19 food 20 | fight (zombie)
+[00:48:06] 0:24:10     {"do":"hit","id":7938,"with":"iron_sword"}
+[00:48:08] 0:24:12 Overworld 22 24 -66 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:48:09] 0:24:13 STUCK NoneSeen hunt animals, smelt out
+[00:48:09] 0:24:13 Overworld 22 24 -66 hp 20 food 20 | go to 136 120 (hunt animals for it)
+[00:48:09] 0:24:13     {"do":"go","to":[22,64,23],"near":3,"high":2}
+[00:48:10] 0:24:14 Overworld 23 24 -66 hp 20 food 20 | fight (zombie)
+[00:48:10] 0:24:15     {"do":"hit","id":8086,"with":"iron_sword"}
+[00:48:13] 0:24:17 Overworld 25 16 -64 hp 19 food 20 | fight (spider)
+[00:48:13] 0:24:18     {"do":"hit","id":7811,"with":"iron_sword"}
+[00:48:15] 0:24:19 Overworld 25 16 -64 hp 19 food 20 | hunt animals (hunt animals for it)
+[00:48:15] 0:24:20 STUCK NoneSeen hunt animals, smelt out
+[00:48:15] 0:24:20 Overworld 25 16 -64 hp 19 food 20 | fight (zombie)
+[00:48:15] 0:24:20     {"do":"hit","id":8014,"with":"iron_sword"}
+[00:48:18] 0:24:23 Overworld 25 26 -64 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:48:19] 0:24:23 STUCK NoneSeen hunt animals, smelt out
+[00:48:19] 0:24:23 Overworld 25 26 -64 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:48:19] 0:24:23     {"do":"go","to":[25,64,26],"near":1,"high":1}
+[00:49:17] 0:25:22 STUCK NoWay surface, go noway
+[00:49:17] 0:25:22 Overworld 35 6 -34 hp 20 food 18 | go to -120 -120 (hunt animals for it)
+[00:49:18] 0:25:22     {"do":"go","to":[34,67,5],"near":3,"high":2}
+[00:49:19] 0:25:24 Overworld 39 5 -31 hp 20 food 18 | go to -88 -152 (hunt animals for it)
+[00:49:20] 0:25:24     {"do":"go","to":[39,67,4],"near":3,"high":2}
+[00:49:39] 0:25:44 Overworld 49 8 -0 hp 20 food 17 | go to 200 104 (hunt animals for it)
+[00:49:40] 0:25:44     {"do":"go","to":[200,64,104],"near":2,"high":4096}
+[00:49:43] 0:25:48 Overworld 55 21 -0 hp 20 food 16 | go to 184 72 (hunt animals for it)
+[00:49:44] 0:25:48     {"do":"go","to":[184,64,72],"near":2,"high":4096}
+[00:49:47] 0:25:52 Overworld 76 24 -0 hp 20 food 16 | go to 200 104 (hunt animals for it)
+[00:49:48] 0:25:52     {"do":"go","to":[200,64,104],"near":2,"high":4096}
+[00:49:49] 0:25:54 Overworld 85 26 -0 hp 20 food 16 | go to 184 56 (hunt animals for it)
+[00:49:50] 0:25:54     {"do":"go","to":[184,64,56],"near":2,"high":4096}
+[00:49:51] 0:25:56 Overworld 94 27 -0 hp 20 food 15 | hunt animals (hunt animals for it)
+[00:49:52] 0:25:56 STUCK NoneSeen hunt animals, go noway
+[00:49:52] 0:25:56 Overworld 97 27 -0 hp 20 food 15 | go to 200 104 (hunt animals for it)
+[00:49:52] 0:25:57     {"do":"go","to":[200,64,104],"near":2,"high":4096}
+[00:49:58] 0:26:02 Overworld 122 41 -0 hp 20 food 14 | eat cooked meat (hungry)
+[00:49:58] 0:26:02     {"do":"eat","what":"cooked_porkchop"}
+[00:50:00] 0:26:04 Overworld 124 42 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:50:00] 0:26:04     {"do":"hit","id":1325,"with":"iron_sword"}
+[00:50:13] 0:26:18     {"do":"go","to":[186,66,52],"near":1,"high":1}
+[00:50:14] 0:26:19     {"do":"hit","id":1326,"with":"iron_sword"}
+[00:50:19] 0:26:23     {"do":"go","to":[191,64,67],"near":1,"high":1}
+[00:50:19] 0:26:24 Overworld 190 67 -0 hp 20 food 20 | throw away 262 junk (bag is full)
+[00:50:19] 0:26:24     {"do":"go","to":[192,64,68],"near":1,"high":1}
+[00:50:20] 0:26:24     {"do":"drop","goods":{"andesite":57,"cobbled_deepslate":79,"diorite":29,"dirt":2,"granite":25,"gravel":25,"gray_wool":1,"oak_sapling":1,"raw_copper":5,"tuff":38}}
+[00:50:20] 0:26:25 Overworld 191 68 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:50:20] 0:26:25     {"do":"hit","id":1324,"with":"iron_sword"}
+[00:50:23] 0:26:27     {"do":"go","to":[190,64,59],"near":1,"high":1}
+[00:50:24] 0:26:28     {"do":"go","to":[188,64,59],"near":1,"high":1}
+[00:50:24] 0:26:29 Overworld 190 60 -0 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:50:24] 0:26:29     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[185,65,100]}
+[00:50:35] 0:26:39 Overworld 189 99 -0 hp 20 food 20 | place a furnace (put down a furnace)
+[00:50:35] 0:26:39     {"do":"use","what":"furnace"}
+[00:50:36] 0:26:40 Overworld 189 99 -0 hp 20 food 20 | smelt 2 cooked meat (smelt cooked meat)
+[00:50:36] 0:26:40     {"do":"smelt","make":"cooked_mutton","n":2,"from":"mutton","fuel":"coal","at":[188,65,99]}
+[00:51:00] 0:27:04 Overworld 189 99 -0 hp 20 food 20 | craft 1 diamond chestplate (make diamond chestplate)
+[00:51:00] 0:27:04     {"do":"craft","make":"diamond_chestplate","n":1,"grid":["diamond","","diamond","diamond","diamond","diamond","diamond","diamond","diamond"],"at":[185,65,100]}
+[00:51:02] 0:27:07 Overworld 189 99 -0 hp 20 food 20 | put on diamond chestplate (put it on)
+[00:51:02] 0:27:07     {"do":"wear","what":"diamond_chestplate"}
+[00:51:03] 0:27:08 Overworld 189 99 -0 hp 20 food 20 | craft 1 diamond leggings (make diamond leggings)
+[00:51:03] 0:27:08     {"do":"craft","make":"diamond_leggings","n":1,"grid":["diamond","diamond","diamond","diamond","","diamond","diamond","","diamond"],"at":[185,65,100]}
+[00:51:07] 0:27:11 Overworld 189 99 -0 hp 20 food 20 | put on diamond leggings (put it on)
+[00:51:07] 0:27:11     {"do":"wear","what":"diamond_leggings"}
+[00:51:07] 0:27:12 Overworld 189 99 -0 hp 20 food 20 | craft 1 diamond helmet (make diamond helmet)
+[00:51:07] 0:27:12     {"do":"craft","make":"diamond_helmet","n":1,"grid":["diamond","diamond","diamond","diamond","","diamond","","",""],"at":[185,65,100]}
+[00:51:11] 0:27:15 Overworld 189 99 -0 hp 20 food 20 | put on diamond helmet (put it on)
+[00:51:11] 0:27:15     {"do":"wear","what":"diamond_helmet"}
+[00:51:11] 0:27:16 Overworld 189 99 -0 hp 20 food 20 | craft 1 diamond boots (make diamond boots)
+[00:51:11] 0:27:16     {"do":"craft","make":"diamond_boots","n":1,"grid":["diamond","","diamond","diamond","","diamond","","",""],"at":[185,65,100]}
+[00:51:15] 0:27:19 Overworld 189 99 -0 hp 20 food 20 | put on diamond boots (put it on)
+[00:51:15] 0:27:19     {"do":"wear","what":"diamond_boots"}
+[00:51:15] 0:27:20 Overworld 189 99 -0 hp 20 food 20 | go to -120 -120 (hunt animals for it)
+[00:51:15] 0:27:20     {"do":"go","to":[-120,64,-120],"near":2,"high":4096}
+[00:51:35] 0:27:40 Overworld 126 30 -0 hp 20 food 20 | go to 200 120 (hunt animals for it)
+[00:51:35] 0:27:40     {"do":"go","to":[200,64,120],"near":2,"high":4096}
+[00:51:39] 0:27:44 Overworld 139 42 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:51:39] 0:27:44 STUCK NoneSeen hunt animals, go noway
+[00:51:39] 0:27:44 Overworld 140 43 -0 hp 20 food 20 | go to -120 -120 (hunt animals for it)
+[00:51:40] 0:27:44     {"do":"go","to":[-120,64,-120],"near":2,"high":4096}
+[00:51:43] 0:27:48 Overworld 130 34 -0 hp 20 food 20 | fight (an enderman, for its pearl)
+[00:51:44] 0:27:48     {"do":"hit","id":4581,"with":"iron_sword"}
+[00:51:51] 0:27:55 Overworld 99 48 -0 hp 20 food 20 | go to 99 -202 (look for animals)
+[00:51:51] 0:27:55     {"do":"go","to":[99,64,-202],"near":2,"high":4096}
+[00:52:09] 0:28:13 Overworld 91 -36 -0 hp 20 food 20 | go to -88 -152 (hunt animals for it)
+[00:52:09] 0:28:13     {"do":"go","to":[-88,64,-152],"near":2,"high":4096}
+[00:52:27] 0:28:31 Overworld 19 -77 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:52:27] 0:28:31     {"do":"hit","id":120,"with":"iron_sword"}
+[00:52:43] 0:28:47     {"do":"go","to":[57,63,-132],"near":1,"high":1}
+[00:52:47] 0:28:51     {"do":"hit","id":122,"with":"iron_sword"}
+[00:52:49] 0:28:54     {"do":"go","to":[49,63,-138],"near":1,"high":1}
+[00:52:51] 0:28:55     {"do":"hit","id":121,"with":"iron_sword"}
+[00:52:53] 0:28:58     {"do":"go","to":[44,63,-148],"near":1,"high":1}
+[00:52:54] 0:28:59     {"do":"hit","id":10042,"with":"iron_sword"}
