@@ -217,4 +217,21 @@ public class BucketFallTest {
         }
         assertTrue("it costs more from higher up", intoWater(1, 8).cost < intoWater(2, 8).cost && intoWater(2, 8).cost < intoWater(3, 8).cost);
     }
+
+    @Test
+    public void theLidOfAPoolIsNotDugOpenToGetIn() {
+        for (int depth : new int[]{2, 3, 8}) {
+            Map<BlockPos, BlockState> pool = new HashMap<>();
+            for (int i = 1; i <= depth; i++) {
+                pool.put(new BlockPos(1, GROUND + i, 0), Blocks.WATER.defaultBlockState());
+            }
+            int feet = GROUND + depth + 2;
+            for (double frontBreak : new double[]{0, 20}) { // nothing over the water, or a block that we'd have to break
+                MutableMoveResult result = new MutableMoveResult();
+                result.reset();
+                MovementDescend.dynamicFallCost(context(Blocks.STONE.defaultBlockState(), pool), 0, feet, 0, 1, 0, frontBreak, Blocks.WATER.defaultBlockState(), result);
+                assertEquals(depth + " deep, " + frontBreak, frontBreak == 0, result.cost < ActionCosts.COST_INF);
+            }
+        }
+    }
 }
