@@ -1,0 +1,652 @@
+[08:43:01] [main/INFO]: Loading Minecraft 1.21.4 with Fabric Loader 0.16.9
+[08:43:01] [main/INFO]: Fabric is preparing JARs on first launch, this may take a few seconds...
+[08:43:01] [main/INFO]: Loading 5 mods:
+	- baritone 1.0.0
+	- fabricloader 0.16.9
+	   \-- mixinextras 0.4.1
+	- java 21
+	- minecraft 1.21.4
+[08:43:02] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[08:43:02] [main/INFO]: Compatibility level set to JAVA_17
+[08:43:08] [Datafixer Bootstrap/INFO]: 243 Datafixer optimizations took 1347 milliseconds
+[08:43:10] [main/INFO]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.4.1).
+[08:43:35] [Render thread/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[08:43:35] [Render thread/INFO]: Setting user: Bot4
+[08:43:36] [Render thread/INFO]: Backend library: LWJGL version 3.3.3-snapshot
+[08:43:40] [Render thread/ERROR]: Error while loading the narrator
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+	at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:69) ~[text2speech-1.17.9.jar:?]
+	at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+	at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+	at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+	at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+libflite.so: cannot open shared object file: No such file or directory
+libflite.so: cannot open shared object file: No such file or directory
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-annotations/2.13.4/jackson-annotations-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-core/2.13.4/jackson-core-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-databind/2.13.4.2/jackson-databind-2.13.4.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/oshi/oshi-core/6.6.5/oshi-core-6.6.5.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/stephenc/jcip/jcip-annotations/1.0-1/jcip-annotations-1.0-1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar:/home/runner/work/baritone/baritone/mc/libraries/com/ibm/icu/icu4j/76.1/icu4j-76.1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/microsoft/azure/msal4j/1.17.2/msal4j-1.17.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/authlib/6.0.57/authlib-6.0.57.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/logging/1.5.10/logging-1.5.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/content-type/2.3/content-type-2.3.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/lang-tag/1.7/lang-tag-1.7.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/nimbus-jose-jwt/9.40/nimbus-jose-jwt-9.40.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/oauth2-oidc-sdk/11.18/oauth2-oidc-sdk-11.18.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-io/commons-io/2.17.0/commons-io-2.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-logging/commons-logging/1.3.4/commons-logging-1.3.4.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-buffer/4.1.115.Final/netty-buffer-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-codec/4.1.115.Final/netty-codec-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-common/4.1.115.Final/netty-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-handler/4.1.115.Final/netty-handler-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-resolver/4.1.115.Final/netty-resolver-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-classes-epoll/4.1.115.Final/netty-transport-classes-epoll-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-aarch_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-x86_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-unix-common/4.1.115.Final/netty-transport-native-unix-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport/4.1.115.Final/netty-transport-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna-platform/5.15.0/jna-platform-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna/5.15.0/jna-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/accessors-smart/2.5.1/accessors-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/json-smart/2.5.1/json-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-core/2.24.1/log4j-core-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.24.1/log4j-slf4j2-impl-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/baritone/baritone/mc/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/home/runner/work/baritone/baritone/mc/client.jar)
+	at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:325) ~[jna-5.15.0.jar:?]
+	at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+	at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+	at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+	... 8 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot/com.sun.jna.Native.open(Native Method) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:213) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot/com.sun.jna.Native.open(Native Method) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:226) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-annotations/2.13.4/jackson-annotations-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-core/2.13.4/jackson-core-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-databind/2.13.4.2/jackson-databind-2.13.4.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/oshi/oshi-core/6.6.5/oshi-core-6.6.5.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/stephenc/jcip/jcip-annotations/1.0-1/jcip-annotations-1.0-1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar:/home/runner/work/baritone/baritone/mc/libraries/com/ibm/icu/icu4j/76.1/icu4j-76.1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/microsoft/azure/msal4j/1.17.2/msal4j-1.17.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/authlib/6.0.57/authlib-6.0.57.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/logging/1.5.10/logging-1.5.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/content-type/2.3/content-type-2.3.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/lang-tag/1.7/lang-tag-1.7.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/nimbus-jose-jwt/9.40/nimbus-jose-jwt-9.40.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/oauth2-oidc-sdk/11.18/oauth2-oidc-sdk-11.18.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-io/commons-io/2.17.0/commons-io-2.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-logging/commons-logging/1.3.4/commons-logging-1.3.4.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-buffer/4.1.115.Final/netty-buffer-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-codec/4.1.115.Final/netty-codec-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-common/4.1.115.Final/netty-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-handler/4.1.115.Final/netty-handler-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-resolver/4.1.115.Final/netty-resolver-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-classes-epoll/4.1.115.Final/netty-transport-classes-epoll-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-aarch_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-x86_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-unix-common/4.1.115.Final/netty-transport-native-unix-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport/4.1.115.Final/netty-transport-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna-platform/5.15.0/jna-platform-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna/5.15.0/jna-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/accessors-smart/2.5.1/accessors-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/json-smart/2.5.1/json-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-core/2.24.1/log4j-core-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.24.1/log4j-slf4j2-impl-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/baritone/baritone/mc/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/home/runner/work/baritone/baritone/mc/client.jar)
+		at knot/com.sun.jna.Native.extractFromResourcePath(Native.java:1141) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+[08:43:40] [Render thread/INFO]: Reloading ResourceManager: vanilla
+[08:43:41] [Worker-Main-2/INFO]: Found unifont_all_no_pua-16.0.01.hex, loading
+[08:43:43] [Worker-Main-2/INFO]: Found unifont_jp_patch-16.0.01.hex, loading
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[08:43:48] [Render thread/ERROR]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at knot/net.minecraft.class_4225.method_38501(class_4225.java:302) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4225.method_19661(class_4225.java:154) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4846(class_1140.java:116) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4837(class_1140.java:106) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18182(class_1144.java:125) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18788(class_1144.java:43) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4080.method_18790(class_4080.java:14) ~[client-intermediary.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at knot/net.minecraft.class_4014.method_18365(class_4014.java:68) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_18859(class_1255.java:164) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_4093.method_18859(class_4093.java:23) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_16075(class_1255.java:138) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_5383(class_1255.java:123) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1523(class_310.java:1296) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1514(class_310.java:922) [client-intermediary.jar:?]
+	at knot/net.minecraft.client.main.Main.main(Main.java:267) [client-intermediary.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+[08:43:48] [Render thread/INFO]: Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/signs.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/shield_patterns.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/banner_patterns.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 2048x1024x4 minecraft:textures/atlas/armor_trims.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/chest.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 128x64x4 minecraft:textures/atlas/decorated_pot.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/shulker_boxes.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/beds.png-atlas
+[08:43:48] [Render thread/INFO]: Created: 64x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[08:43:49] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[08:43:49] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[08:43:49] [Render thread/INFO]: Created: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas
+[08:43:49] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/gui.png-atlas
+[08:43:49] [Render thread/INFO]: Connecting to 127.0.0.1, 25569
+[08:43:55] [Render thread/INFO]: [STDOUT]: World seems to be a replay. Not loading Baritone cache.
+[08:43:55] [Render thread/INFO]: Loaded 2 advancements
+[08:43:55] [Render thread/INFO]: [STDOUT]: Retrying to load Baritone cache
+[08:43:55] [Render thread/INFO]: [STDOUT]: Baritone world data dir: /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384
+[08:43:55] [Render thread/INFO]: [STDOUT]: Cached world directory: /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:43:55] [Render thread/INFO]: [STDOUT]: Would save waypoints to /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/waypoints
+[08:43:56] [Render thread/INFO]: [CHAT] [Baritone] Joined the swarm at 127.0.0.1:4747
+[08:43:59] [Baritone-7/INFO]: [STDOUT]: 1408 movements considered
+[08:43:59] [Baritone-7/INFO]: [STDOUT]: Open set size: 168
+[08:43:59] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 232
+[08:43:59] [Baritone-7/INFO]: [STDOUT]: 73 nodes per second
+[08:43:59] [Baritone-7/INFO]: [STDOUT]: Path goes for 18.0 blocks
+[08:44:01] [Baritone-10/INFO]: [STDOUT]: 182707 movements considered
+[08:44:01] [Baritone-10/INFO]: [STDOUT]: Open set size: 4713
+[08:44:01] [Baritone-10/INFO]: [STDOUT]: PathNode map size: 13022
+[08:44:01] [Baritone-10/INFO]: [STDOUT]: 7206 nodes per second
+[08:44:01] [Baritone-10/INFO]: [STDOUT]: Path goes for 70.73895673530957 blocks
+[08:44:08] [Render thread/INFO]: [CHAT] [Baritone] The server puts back what I break or place here, so I'll leave that alone for five minutes
+[08:44:14] [Render thread/INFO]: Loaded 5 advancements
+[08:44:25] [ForkJoinPool.commonPool-worker-2/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:44:25] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:44:25] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:44:25] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:44:25] [ForkJoinPool.commonPool-worker-2/INFO]: [STDOUT]: Saved region successfully
+[08:44:25] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saved region successfully
+[08:44:25] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saved region successfully
+[08:44:25] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[08:44:25] [Baritone-2/INFO]: [STDOUT]: World save took 284ms
+[08:44:40] [Render thread/INFO]: Loaded 7 advancements
+[08:44:40] [Render thread/INFO]: [CHAT] [Baritone] Have 8 valid items
+[08:44:41] [Render thread/INFO]: Loaded 18 advancements
+[08:44:42] [Render thread/INFO]: Loaded 25 advancements
+[08:44:52] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Stone Age]
+[08:44:59] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Stone Age]
+[08:45:03] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Stone Age]
+[08:45:03] [Render thread/INFO]: Loaded 43 advancements
+[08:45:15] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Stone Age]
+[08:45:24] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Getting an Upgrade]
+[08:45:32] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Getting an Upgrade]
+[08:45:43] [Render thread/INFO]: [CHAT] [Baritone] Have 16 valid items
+[08:45:46] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Getting an Upgrade]
+[08:45:59] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Getting an Upgrade]
+[08:45:59] [Render thread/INFO]: Loaded 47 advancements
+[08:46:07] [Render thread/INFO]: Loaded 48 advancements
+[08:47:03] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:48:02] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:49:03] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:49:57] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:50:50] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:51:52] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:52:59] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:54:04] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:54:04] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:iron_ore},properties={}}, BlockOptionalMeta{block=Block{minecraft:deepslate_iron_ore},properties={}}]}, blacklisting presumably unreachable closest instance...
+[08:54:25] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:54:25] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:54:25] [ForkJoinPool.commonPool-worker-5/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:54:25] [ForkJoinPool.commonPool-worker-4/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[08:54:26] [ForkJoinPool.commonPool-worker-4/INFO]: [STDOUT]: Saved region successfully
+[08:54:26] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[08:54:26] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saved region successfully
+[08:54:26] [ForkJoinPool.commonPool-worker-5/INFO]: [STDOUT]: Saved region successfully
+[08:54:26] [Baritone-2/INFO]: [STDOUT]: World save took 303ms
+[08:54:58] [Baritone-12/INFO]: [STDOUT]: 1606528 movements considered
+[08:54:58] [Baritone-12/INFO]: [STDOUT]: Open set size: 22998
+[08:54:58] [Baritone-12/INFO]: [STDOUT]: PathNode map size: 96022
+[08:54:58] [Baritone-12/INFO]: [STDOUT]: 146048 nodes per second
+[08:54:58] [Baritone-12/INFO]: [STDOUT]: Path goes for 105.77806956075536 blocks
+[08:55:04] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:55:05] [Baritone-12/INFO]: [STDOUT]: 1821952 movements considered
+[08:55:05] [Baritone-12/INFO]: [STDOUT]: Open set size: 25959
+[08:55:05] [Baritone-12/INFO]: [STDOUT]: PathNode map size: 108775
+[08:55:05] [Baritone-12/INFO]: [STDOUT]: 165301 nodes per second
+[08:55:05] [Baritone-12/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[08:55:11] [Baritone-12/INFO]: [STDOUT]: 1215104 movements considered
+[08:55:11] [Baritone-12/INFO]: [STDOUT]: Open set size: 18109
+[08:55:11] [Baritone-12/INFO]: [STDOUT]: PathNode map size: 73341
+[08:55:11] [Baritone-12/INFO]: [STDOUT]: 110243 nodes per second
+[08:55:11] [Baritone-12/INFO]: [STDOUT]: Path goes for 85.14105942493316 blocks
+[08:55:18] [Baritone-12/INFO]: [STDOUT]: 1968384 movements considered
+[08:55:18] [Baritone-12/INFO]: [STDOUT]: Open set size: 27877
+[08:55:18] [Baritone-12/INFO]: [STDOUT]: PathNode map size: 117349
+[08:55:18] [Baritone-12/INFO]: [STDOUT]: 178586 nodes per second
+[08:55:18] [Baritone-12/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[08:55:25] [Baritone-12/INFO]: [STDOUT]: 1636096 movements considered
+[08:55:25] [Baritone-12/INFO]: [STDOUT]: Open set size: 23542
+[08:55:25] [Baritone-12/INFO]: [STDOUT]: PathNode map size: 97910
+[08:55:25] [Baritone-12/INFO]: [STDOUT]: 148439 nodes per second
+[08:55:25] [Baritone-12/INFO]: [STDOUT]: Path goes for 105.77806956075536 blocks
+[08:55:59] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:55:59] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:iron_ore},properties={}}, BlockOptionalMeta{block=Block{minecraft:deepslate_iron_ore},properties={}}]}, blacklisting presumably unreachable closest instance...
+[08:57:02] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:57:02] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:iron_ore},properties={}}, BlockOptionalMeta{block=Block{minecraft:deepslate_iron_ore},properties={}}]}, blacklisting presumably unreachable closest instance...
+[08:57:58] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:57:58] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:iron_ore},properties={}}, BlockOptionalMeta{block=Block{minecraft:deepslate_iron_ore},properties={}}]}, blacklisting presumably unreachable closest instance...
+[08:58:28] [Baritone-11/INFO]: [STDOUT]: 2147200 movements considered
+[08:58:28] [Baritone-11/INFO]: [STDOUT]: Open set size: 29728
+[08:58:28] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 127328
+[08:58:28] [Baritone-11/INFO]: [STDOUT]: 195200 nodes per second
+[08:58:28] [Baritone-11/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[08:58:35] [Baritone-11/INFO]: [STDOUT]: 2052864 movements considered
+[08:58:35] [Baritone-11/INFO]: [STDOUT]: Open set size: 28768
+[08:58:35] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 122080
+[08:58:35] [Baritone-11/INFO]: [STDOUT]: 186251 nodes per second
+[08:58:35] [Baritone-11/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[08:58:42] [Baritone-11/INFO]: [STDOUT]: 2112000 movements considered
+[08:58:42] [Baritone-11/INFO]: [STDOUT]: Open set size: 29304
+[08:58:42] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 125304
+[08:58:42] [Baritone-11/INFO]: [STDOUT]: 192000 nodes per second
+[08:58:42] [Baritone-11/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[08:58:49] [Baritone-11/INFO]: [STDOUT]: 2033152 movements considered
+[08:58:49] [Baritone-11/INFO]: [STDOUT]: Open set size: 28507
+[08:58:49] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 120923
+[08:58:49] [Baritone-11/INFO]: [STDOUT]: 184463 nodes per second
+[08:58:49] [Baritone-11/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[08:58:55] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:58:55] [Baritone-11/INFO]: [STDOUT]: 2103552 movements considered
+[08:58:55] [Baritone-11/INFO]: [STDOUT]: Open set size: 29256
+[08:58:55] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 124872
+[08:58:55] [Baritone-11/INFO]: [STDOUT]: 191232 nodes per second
+[08:58:55] [Baritone-11/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[08:59:54] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[08:59:55] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:iron_ore},properties={}}, BlockOptionalMeta{block=Block{minecraft:deepslate_iron_ore},properties={}}]}, blacklisting presumably unreachable closest instance...
+[09:00:57] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[09:00:57] [Render thread/INFO]: [CHAT] [Baritone] Unable to find any path to BlockOptionalMetaLookup{[BlockOptionalMeta{block=Block{minecraft:iron_ore},properties={}}, BlockOptionalMeta{block=Block{minecraft:deepslate_iron_ore},properties={}}]}, blacklisting presumably unreachable closest instance...
+[09:01:26] [Baritone-11/INFO]: [STDOUT]: 2021888 movements considered
+[09:01:26] [Baritone-11/INFO]: [STDOUT]: Open set size: 28392
+[09:01:26] [Baritone-11/INFO]: [STDOUT]: PathNode map size: 120296
+[09:01:26] [Baritone-11/INFO]: [STDOUT]: 183441 nodes per second
+[09:01:26] [Baritone-11/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[09:01:33] [Baritone-14/INFO]: [STDOUT]: 2100736 movements considered
+[09:01:33] [Baritone-14/INFO]: [STDOUT]: Open set size: 29232
+[09:01:33] [Baritone-14/INFO]: [STDOUT]: PathNode map size: 124720
+[09:01:33] [Baritone-14/INFO]: [STDOUT]: 190594 nodes per second
+[09:01:33] [Baritone-14/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[09:01:40] [Baritone-14/INFO]: [STDOUT]: 2050048 movements considered
+[09:01:40] [Baritone-14/INFO]: [STDOUT]: Open set size: 28748
+[09:01:40] [Baritone-14/INFO]: [STDOUT]: PathNode map size: 121932
+[09:01:40] [Baritone-14/INFO]: [STDOUT]: 186368 nodes per second
+[09:01:40] [Baritone-14/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[09:01:47] [Baritone-14/INFO]: [STDOUT]: 2126080 movements considered
+[09:01:47] [Baritone-14/INFO]: [STDOUT]: Open set size: 29457
+[09:01:47] [Baritone-14/INFO]: [STDOUT]: PathNode map size: 126097
+[09:01:47] [Baritone-14/INFO]: [STDOUT]: 190611 nodes per second
+[09:01:47] [Baritone-14/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[09:01:53] [Render thread/INFO]: [CHAT] [Baritone] I get stuck at the same step again and again, so there's no way on
+[09:01:54] [Baritone-14/INFO]: [STDOUT]: 2076800 movements considered
+[09:01:54] [Baritone-14/INFO]: [STDOUT]: Open set size: 28988
+[09:01:54] [Baritone-14/INFO]: [STDOUT]: PathNode map size: 123388
+[09:01:54] [Baritone-14/INFO]: [STDOUT]: 188423 nodes per second
+[09:01:54] [Baritone-14/INFO]: [STDOUT]: Path goes for 113.74972527439353 blocks
+[09:02:36] [Render thread/INFO]: [System] [CHAT] Bot2 was blown up by Creeper
+[09:03:14] [Render thread/INFO]: Loaded 51 advancements
+[09:04:26] [Baritone-2/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:04:26] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[09:04:26] [Baritone-2/INFO]: [STDOUT]: World save took 115ms
+[09:04:33] [Render thread/INFO]: Loaded 61 advancements
+[09:04:44] [Render thread/INFO]: Loaded 71 advancements
+[09:05:35] [Render thread/INFO]: [CHAT] [Baritone] No usable tool on the hotbar gets anything out of Iron Ore, so it will only be destroyed
+[09:05:48] [Render thread/INFO]: [CHAT] [Baritone] Have 36 valid items
+[09:06:01] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Acquire Hardware]
+[09:06:14] [Render thread/INFO]: Loaded 82 advancements
+[09:06:25] [Render thread/WARN]: Received passengers for unknown entity
+[09:06:36] [Baritone-17/INFO]: [STDOUT]: 1476992 movements considered
+[09:06:36] [Baritone-17/INFO]: [STDOUT]: Open set size: 23432
+[09:06:36] [Baritone-17/INFO]: [STDOUT]: PathNode map size: 90568
+[09:06:36] [Baritone-17/INFO]: [STDOUT]: 133471 nodes per second
+[09:06:36] [Baritone-17/INFO]: [STDOUT]: Path goes for 20.273134932713294 blocks
+[09:06:37] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Isn't It Iron Pick]
+[09:06:46] [Render thread/INFO]: Loaded 92 advancements
+[09:07:01] [Render thread/INFO]: Loaded 128 advancements
+[09:07:02] [Render thread/INFO]: Loaded 131 advancements
+[09:07:05] [Render thread/INFO]: Loaded 135 advancements
+[09:07:06] [Render thread/INFO]: Loaded 138 advancements
+[09:07:10] [Render thread/INFO]: Loaded 141 advancements
+[09:07:15] [Render thread/INFO]: Loaded 141 advancements
+[09:07:20] [Render thread/INFO]: Loaded 142 advancements
+[09:07:36] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Not Today, Thank You]
+[09:07:37] [Render thread/INFO]: Loaded 162 advancements
+[09:07:51] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Monster Hunter]
+[09:07:55] [Render thread/INFO]: [System] [CHAT] Bot1 was shot by Skeleton
+[09:08:39] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Acquire Hardware]
+[09:09:11] [Render thread/INFO]: Loaded 162 advancements
+[09:09:14] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Isn't It Iron Pick]
+[09:09:17] [Render thread/INFO]: Loaded 165 advancements
+[09:10:30] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Acquire Hardware]
+[09:10:40] [Render thread/INFO]: [CHAT] [Baritone] Have 16 valid items
+[09:11:02] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Acquire Hardware]
+[09:11:02] [Render thread/INFO]: Loaded 192 advancements
+[09:11:14] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Not Today, Thank You]
+[09:11:16] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Monster Hunter]
+[09:11:49] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Isn't It Iron Pick]
+[09:11:50] [Render thread/INFO]: Loaded 196 advancements
+[09:11:51] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Isn't It Iron Pick]
+[09:12:04] [Render thread/INFO]: Loaded 197 advancements
+[09:12:14] [Render thread/INFO]: [CHAT] [Baritone] Have 10 valid items
+[09:12:51] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Monster Hunter]
+[09:14:26] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:14:26] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:14:26] [ForkJoinPool.commonPool-worker-10/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:14:26] [ForkJoinPool.commonPool-worker-12/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:14:26] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[09:14:26] [ForkJoinPool.commonPool-worker-12/INFO]: [STDOUT]: Saved region successfully
+[09:14:26] [ForkJoinPool.commonPool-worker-10/INFO]: [STDOUT]: Saved region successfully
+[09:14:26] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saved region successfully
+[09:14:26] [Baritone-2/INFO]: [STDOUT]: World save took 235ms
+[09:15:13] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Suit Up]
+[09:15:13] [Render thread/INFO]: Loaded 197 advancements
+[09:15:37] [Render thread/INFO]: Loaded 214 advancements
+[09:16:05] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Suit Up]
+[09:16:12] [Render thread/INFO]: Loaded 217 advancements
+[09:16:14] [Baritone-14/INFO]: [STDOUT]: 1695232 movements considered
+[09:16:14] [Baritone-14/INFO]: [STDOUT]: Open set size: 18592
+[09:16:14] [Baritone-14/INFO]: [STDOUT]: PathNode map size: 95648
+[09:16:14] [Baritone-14/INFO]: [STDOUT]: 153498 nodes per second
+[09:16:14] [Baritone-14/INFO]: [STDOUT]: Path goes for 9.486832980505138 blocks
+[09:16:20] [Baritone-20/INFO]: [STDOUT]: 1426304 movements considered
+[09:16:20] [Baritone-20/INFO]: [STDOUT]: Open set size: 16705
+[09:16:20] [Baritone-20/INFO]: [STDOUT]: PathNode map size: 81536
+[09:16:20] [Baritone-20/INFO]: [STDOUT]: 129664 nodes per second
+[09:16:20] [Baritone-20/INFO]: [STDOUT]: Path goes for 11.445523142259598 blocks
+[09:16:56] [Render thread/INFO]: Loaded 220 advancements
+[09:16:58] [Render thread/INFO]: [CHAT] [Baritone] Have 3 valid items
+[09:18:09] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Diamonds!]
+[09:18:09] [Render thread/INFO]: Loaded 231 advancements
+[09:18:14] [Render thread/INFO]: [CHAT] [Baritone] Have 5 valid items
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: 4405632 movements considered
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: Open set size: 32860
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: PathNode map size: 233116
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: 116292 nodes per second
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:18:16] [Baritone-22/INFO]: [STDOUT]: Path goes for 37.17526059088221 blocks
+[09:18:18] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Diamonds!]
+[09:19:26] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Monster Hunter]
+[09:19:26] [Render thread/INFO]: Loaded 234 advancements
+[09:19:40] [Render thread/INFO]: Loaded 235 advancements
+[09:19:51] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Not Today, Thank You]
+[09:19:51] [Render thread/INFO]: Loaded 235 advancements
+[09:19:55] [Render thread/INFO]: Loaded 235 advancements
+[09:19:56] [Render thread/INFO]: Loaded 236 advancements
+[09:20:02] [Render thread/INFO]: [STDOUT]: FAR AWAY FROM PATH FOR 1 TICKS. Current distance: 2.4048465290950447. Threshold: 2.0
+[09:20:02] [Render thread/INFO]: Loaded 236 advancements
+[09:20:03] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Suit Up]
+[09:20:29] [Render thread/INFO]: Loaded 236 advancements
+[09:20:40] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Not Today, Thank You]
+[09:20:48] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Cover Me with Diamonds]
+[09:21:28] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Ice Bucket Challenge]
+[09:21:28] [Render thread/INFO]: Loaded 240 advancements
+[09:23:19] [Render thread/INFO]: [CHAT] [Baritone] Have 10 valid items
+[09:23:55] [Render thread/INFO]: [System] [CHAT] Bot3 was shot by Skeleton
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: 1741696 movements considered
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: Open set size: 18499
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: PathNode map size: 97667
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: 158336 nodes per second
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:24:08] [Baritone-22/INFO]: [STDOUT]: Path goes for 54.230987451824994 blocks
+[09:24:26] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:24:26] [ForkJoinPool.commonPool-worker-13/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:24:26] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:24:26] [ForkJoinPool.commonPool-worker-10/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:24:26] [ForkJoinPool.commonPool-worker-13/INFO]: [STDOUT]: Saved region successfully
+[09:24:26] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[09:24:26] [ForkJoinPool.commonPool-worker-10/INFO]: [STDOUT]: Saved region successfully
+[09:24:26] [ForkJoinPool.commonPool-worker-11/INFO]: [STDOUT]: Saved region successfully
+[09:24:26] [Baritone-2/INFO]: [STDOUT]: World save took 254ms
+[09:25:09] [Render thread/INFO]: Loaded 261 advancements
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: 1572736 movements considered
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: Open set size: 13688
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 85176
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: 142123 nodes per second
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:25:10] [Baritone-24/INFO]: [STDOUT]: Path goes for 41.10960958218893 blocks
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: 2165504 movements considered
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: Open set size: 17410
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 115842
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: 196864 nodes per second
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:25:15] [Baritone-24/INFO]: [STDOUT]: Path goes for 40.22437072223753 blocks
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: 1337600 movements considered
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: Open set size: 12211
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 73011
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: 121600 nodes per second
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:25:16] [Baritone-24/INFO]: [STDOUT]: Path goes for 11.575836902790225 blocks
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: 2028928 movements considered
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: Open set size: 16336
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: PathNode map size: 108560
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: 180124 nodes per second
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:25:28] [Baritone-21/INFO]: [STDOUT]: Path goes for 34.07345007480164 blocks
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: 2371072 movements considered
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: Open set size: 18076
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 125852
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: 215552 nodes per second
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:25:30] [Baritone-24/INFO]: [STDOUT]: Path goes for 35.0 blocks
+[09:25:40] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Suit Up]
+[09:26:47] [Render thread/INFO]: Loaded 261 advancements
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: 778624 movements considered
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: Open set size: 10488
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 45877
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: 69944 nodes per second
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:26:58] [Baritone-24/INFO]: [STDOUT]: Path goes for 22.64950330581225 blocks
+[09:27:27] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Diamonds!]
+[09:29:52] [Render thread/INFO]: [CHAT] [Baritone] Have 24 valid items
+[09:29:59] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Cover Me with Diamonds]
+[09:29:59] [Render thread/INFO]: Loaded 261 advancements
+[09:30:32] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Cover Me with Diamonds]
+[09:30:39] [Render thread/INFO]: Loaded 278 advancements
+[09:31:17] [Render thread/INFO]: [CHAT] [Baritone] Have 16 valid items
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: 5005440 movements considered
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: Open set size: 35320
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 262840
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: 161247 nodes per second
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:31:32] [Baritone-25/INFO]: [STDOUT]: Path goes for 36.013886210738214 blocks
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: 1645952 movements considered
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: Open set size: 17618
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 92434
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: 149333 nodes per second
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:31:37] [Baritone-25/INFO]: [STDOUT]: Path goes for 10.04987562112089 blocks
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: 1917696 movements considered
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: Open set size: 19676
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 106844
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: 174336 nodes per second
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:31:39] [Baritone-25/INFO]: [STDOUT]: Path goes for 9.273618495495704 blocks
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: 2295040 movements considered
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: Open set size: 22141
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 126461
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: 208640 nodes per second
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:31:40] [Baritone-25/INFO]: [STDOUT]: Path goes for 8.48528137423857 blocks
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: 10657152 movements considered
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: Open set size: 59742
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 544158
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: 121104 nodes per second
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:31:44] [Baritone-25/INFO]: [STDOUT]: Path goes for 39.0 blocks
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: 2259840 movements considered
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: Open set size: 22338
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 125058
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: 182127 nodes per second
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:31:46] [Baritone-25/INFO]: [STDOUT]: Path goes for 25.199206336708304 blocks
+[09:32:23] [Baritone-24/INFO]: [STDOUT]: 1079936 movements considered
+[09:32:23] [Baritone-24/INFO]: [STDOUT]: Open set size: 15229
+[09:32:23] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 64317
+[09:32:23] [Baritone-24/INFO]: [STDOUT]: 97011 nodes per second
+[09:32:23] [Baritone-24/INFO]: [STDOUT]: Path goes for 34.79942528261063 blocks
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: 9122432 movements considered
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: Open set size: 69984
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 484640
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: 103664 nodes per second
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:32:30] [Baritone-25/INFO]: [STDOUT]: Path goes for 98.45303448853164 blocks
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: 1836032 movements considered
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: Open set size: 20414
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 103869
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: 166912 nodes per second
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:32:52] [Baritone-25/INFO]: [STDOUT]: Path goes for 29.0 blocks
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: 1731840 movements considered
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: Open set size: 18907
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 97627
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: 156500 nodes per second
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:09] [Baritone-24/INFO]: [STDOUT]: Path goes for 29.0 blocks
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: 1150336 movements considered
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: Open set size: 12655
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 64943
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: 102124 nodes per second
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:23] [Baritone-24/INFO]: [STDOUT]: Path goes for 17.804493814764857 blocks
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: 1920512 movements considered
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: Open set size: 17725
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 105021
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: 174243 nodes per second
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:35] [Baritone-24/INFO]: [STDOUT]: Path goes for 24.0 blocks
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: 1154560 movements considered
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: Open set size: 11302
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 63782
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: 104333 nodes per second
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:38] [Baritone-25/INFO]: [STDOUT]: Path goes for 21.02379604162864 blocks
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: 1431936 movements considered
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: Open set size: 13202
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: PathNode map size: 78290
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: 129916 nodes per second
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:44] [Baritone-25/INFO]: [STDOUT]: Path goes for 22.0 blocks
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: 1330560 movements considered
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: Open set size: 12291
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: PathNode map size: 72771
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: 119762 nodes per second
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: Path goes for 23.021728866442675 blocks
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: 2200704 movements considered
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: Open set size: 20335
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: PathNode map size: 120367
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: 200064 nodes per second
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:47] [Baritone-27/INFO]: [STDOUT]: Path goes for 43.68065933568311 blocks
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: 1871232 movements considered
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: Open set size: 17656
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: PathNode map size: 102712
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: 170112 nodes per second
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[09:33:54] [Baritone-24/INFO]: [STDOUT]: Path goes for 50.941142507800116 blocks
+[09:34:26] [ForkJoinPool.commonPool-worker-15/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:34:26] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:34:26] [ForkJoinPool.commonPool-worker-17/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:34:26] [ForkJoinPool.commonPool-worker-16/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:34:26] [ForkJoinPool.commonPool-worker-16/INFO]: [STDOUT]: Saved region successfully
+[09:34:26] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[09:34:26] [ForkJoinPool.commonPool-worker-15/INFO]: [STDOUT]: Saved region successfully
+[09:34:26] [ForkJoinPool.commonPool-worker-17/INFO]: [STDOUT]: Saved region successfully
+[09:34:26] [Baritone-2/INFO]: [STDOUT]: World save took 244ms
+[09:35:47] [Render thread/INFO]: Loaded 284 advancements
+[09:35:47] [Render thread/INFO]: Loaded 287 advancements
+[09:36:24] [Render thread/INFO]: Loaded 287 advancements
+[09:36:34] [Render thread/INFO]: Loaded 289 advancements
+[09:38:26] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Diamonds!]
+[09:39:49] [Render thread/INFO]: Loaded 290 advancements
+[09:39:50] [Baritone-27/INFO]: [STDOUT]: 1032064 movements considered
+[09:39:50] [Baritone-27/INFO]: [STDOUT]: Open set size: 26831
+[09:39:50] [Baritone-27/INFO]: [STDOUT]: PathNode map size: 73743
+[09:39:50] [Baritone-27/INFO]: [STDOUT]: 93636 nodes per second
+[09:39:50] [Baritone-27/INFO]: [STDOUT]: Path goes for 260.911862512995 blocks
+[09:40:04] [Baritone-28/INFO]: [STDOUT]: 1109471 movements considered
+[09:40:04] [Baritone-28/INFO]: [STDOUT]: Open set size: 24089
+[09:40:04] [Baritone-28/INFO]: [STDOUT]: PathNode map size: 74524
+[09:40:04] [Baritone-28/INFO]: [STDOUT]: 115676 nodes per second
+[09:40:04] [Baritone-28/INFO]: [STDOUT]: Path goes for 223.5799633240868 blocks
+[09:40:28] [Baritone-27/INFO]: [STDOUT]: 1014978 movements considered
+[09:40:28] [Baritone-27/INFO]: [STDOUT]: Open set size: 28904
+[09:40:28] [Baritone-27/INFO]: [STDOUT]: PathNode map size: 75044
+[09:40:28] [Baritone-27/INFO]: [STDOUT]: 184560 nodes per second
+[09:40:28] [Baritone-27/INFO]: [STDOUT]: Path goes for 203.0098519776811 blocks
+[09:40:32] [Baritone-28/INFO]: [STDOUT]: 209822 movements considered
+[09:40:32] [Baritone-28/INFO]: [STDOUT]: Open set size: 11146
+[09:40:32] [Baritone-28/INFO]: [STDOUT]: PathNode map size: 20688
+[09:40:32] [Baritone-28/INFO]: [STDOUT]: 62776 nodes per second
+[09:40:32] [Baritone-28/INFO]: [STDOUT]: Path goes for 203.75475454575286 blocks
+[09:40:36] [Baritone-29/INFO]: [STDOUT]: 1005312 movements considered
+[09:40:36] [Baritone-29/INFO]: [STDOUT]: Open set size: 19743
+[09:40:36] [Baritone-29/INFO]: [STDOUT]: PathNode map size: 65439
+[09:40:36] [Baritone-29/INFO]: [STDOUT]: 91209 nodes per second
+[09:40:36] [Baritone-29/INFO]: [STDOUT]: Path goes for 120.17071190602142 blocks
+[09:40:40] [Baritone-29/INFO]: [STDOUT]: 2075392 movements considered
+[09:40:40] [Baritone-29/INFO]: [STDOUT]: Open set size: 29080
+[09:40:40] [Baritone-29/INFO]: [STDOUT]: PathNode map size: 123416
+[09:40:40] [Baritone-29/INFO]: [STDOUT]: 187546 nodes per second
+[09:40:40] [Baritone-29/INFO]: [STDOUT]: Path goes for 124.39051410778879 blocks
+[09:40:59] [Render thread/INFO]: [STDOUT]: FAR AWAY FROM PATH FOR 1 TICKS. Current distance: 2.273420281563391. Threshold: 2.0
+[09:41:28] [Render thread/INFO]: Loaded 290 advancements
+[09:42:04] [Render thread/WARN]: Client disconnected with reason: Server closed
+[09:42:04] [Render thread/INFO]: [STDOUT]: mc.world unloaded unnoticed! Unloading Baritone cache now.
+[09:42:04] [Baritone-28/INFO]: [STDOUT]: Started saving the world in a new thread
+[09:42:04] [Baritone-28/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:42:04] [ForkJoinPool.commonPool-worker-18/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:42:04] [ForkJoinPool.commonPool-worker-19/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:42:04] [ForkJoinPool.commonPool-worker-20/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game4/baritone/127.0.0.1:25569/minecraft/overworld_384/cache
+[09:42:05] [Baritone-28/INFO]: [STDOUT]: Saved region successfully
+[09:42:05] [ForkJoinPool.commonPool-worker-20/INFO]: [STDOUT]: Saved region successfully
+[09:42:05] [ForkJoinPool.commonPool-worker-18/INFO]: [STDOUT]: Saved region successfully
+[09:42:06] [ForkJoinPool.commonPool-worker-19/INFO]: [STDOUT]: Saved region successfully
+[09:42:06] [Baritone-28/INFO]: [STDOUT]: World save took 1234ms
+[09:42:06] [Baritone-28/INFO]: [STDOUT]: World save took 0ms
