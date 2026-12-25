@@ -137,6 +137,8 @@ public class LayeredBuildTest {
     private TestChunks chunks;
     private BetterBlockPos feet;
     private BuilderProcess builder;
+    private Baritone baritone;
+    private TestPlayer player;
 
     private <T> void set(Settings.Setting<T> setting, T value) {
         T before = setting.value;
@@ -152,6 +154,7 @@ public class LayeredBuildTest {
         set(settings.allowWaterBucketFall, false);
         set(settings.allowSprint, false);
         set(settings.considerPotionEffects, false);
+        set(settings.doDeathWaypoints, false);
         set(settings.distanceTrim, false); // the player has no position, only feet
         set(settings.notificationOnBuildFinished, false);
         set(settings.logger, message -> chat.add(message.getString()));
@@ -174,8 +177,7 @@ public class LayeredBuildTest {
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
         TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
-        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
-        TestBaritone.giveInventory(player);
+        wakeUp();
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             if (method.getName().equals("getGameType")) {
                 return GameType.SURVIVAL;
@@ -208,7 +210,7 @@ public class LayeredBuildTest {
                     throw new UnsupportedOperationException(method.getName());
             }
         });
-        Baritone baritone = TestBaritone.with(ctx);
+        baritone = TestBaritone.with(ctx);
         TestBaritone.set(Behavior.class, baritone.getPathingBehavior(), "ctx", ctx);
         builder = new BuilderProcess(baritone);
     }
@@ -336,6 +338,61 @@ public class LayeredBuildTest {
         // and one that's started in the other dimension belongs there
         goTo(Level.OVERWORLD);
         assertGoesTo(2, 64 + 10, 3, start());
+    }
+
+    // the game makes a new player for that
+    private void wakeUp() {
+        player = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.giveInventory(player);
+    }
+
+    /**
+     * It would go on from the bed without its blocks and tools, and tear down with its hands what it can't put back
+     */
+    @Test
+    public void pausesAfterADeath() {
+        goTo(Level.OVERWORLD);
+        tower(0);
+        put(2, 64 + 10, 3, Blocks.DIRT);
+        assertGoesTo(2, 64 + 10, 3, start());
+        baritone.getGameEventHandler().onPlayerDeath();
+        assertGoesTo(2, 64 + 10, 3, builder.onTick(false, true)); // until it's clear where that is
+        wakeUp();
+        int said = chat.size();
+        for (int i = 0; i < 5; i++) {
+            assertNull("goes on from the bed", builder.onTick(false, true).goal);
+            assertTrue(builder.isPaused());
+        }
+        assertEquals(said + 1, chat.size());
+        assertTrue(chat.get(said).contains("I died, so I paused the build. resume to go on"));
+        builder.resume();
+        assertGoesTo(2, 64 + 10, 3, builder.onTick(false, true));
+
+        // when it's resumed before it had a chance to say so, that's known
+        baritone.getGameEventHandler().onPlayerDeath();
+        wakeUp();
+        builder.resume();
+        assertGoesTo(2, 64 + 10, 3, builder.onTick(false, true));
+        // and so it is with one that's started after it
+        baritone.getGameEventHandler().onPlayerDeath();
+        wakeUp();
+        assertGoesTo(2, 64 + 10, 3, start());
+    }
+
+    /**
+     * The swarm's planner knows of the death and says what comes next. A paused part is one that was given up
+     */
+    @Test
+    public void aPartOfASwarmIsNotOursToPause() {
+        goTo(Level.OVERWORLD);
+        put(2, 64, 3, Blocks.DIRT);
+        builder.buildPart("part", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(2, 64, 3));
+        assertNotNull(builder.onTick(false, true));
+        baritone.getGameEventHandler().onPlayerDeath();
+        wakeUp();
+        builder.onTick(false, true);
+        assertFalse(builder.isPaused());
+        assertTrue(chat.toString(), chat.stream().noneMatch(line -> line.contains("I died")));
     }
 
     @Test

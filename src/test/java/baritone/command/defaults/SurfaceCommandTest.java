@@ -18,6 +18,7 @@
 package baritone.command.defaults;
 
 import baritone.TestWorld;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.utils.BetterBlockPos;
 import baritone.utils.BlockStateInterface;
@@ -87,6 +88,70 @@ public class SurfaceCommandTest {
         fill(41, 62, Blocks.WATER);
         assertEquals(new GoalBlock(5, 62, 5), from(41));
         assertNull("swimming there already", from(62));
+    }
+
+    // the same in all of the one chunk that there is
+    private void layers(int fromX, int toX, int fromY, int toY, Block block) {
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = fromY; y <= toY; y++) {
+                    world.set(x, y, z, block.defaultBlockState());
+                }
+            }
+        }
+    }
+
+    private Goal closestFrom(int feetY) {
+        return SurfaceCommand.closestSurface(new BlockStateInterface(world), new BetterBlockPos(5, feetY, 5), 63, MAX_Y);
+    }
+
+    @Test
+    public void outFromUnderAPlatformAndNotOntoIt() {
+        layers(0, 15, 63, 63, Blocks.STONE);
+        layers(0, 11, 90, 90, Blocks.STONE);
+        assertEquals(new GoalBlock(12, 64, 5), closestFrom(64));
+        assertNull("nothing over the head", SurfaceCommand.closestSurface(new BlockStateInterface(world), new BetterBlockPos(13, 64, 5), 63, MAX_Y));
+    }
+
+    @Test
+    public void outOfABarnAndNotOntoTheRoof() {
+        layers(0, 15, 63, 63, Blocks.STONE);
+        layers(0, 9, 68, 68, Blocks.STONE);
+        layers(9, 9, 64, 67, Blocks.STONE);
+        assertEquals(new GoalBlock(10, 64, 5), closestFrom(64));
+    }
+
+    @Test
+    public void aBranchIsNotClimbed() {
+        layers(0, 15, 63, 63, Blocks.STONE);
+        layers(0, 15, 71, 73, Blocks.OAK_LEAVES);
+        world.set(5, 70, 5, Blocks.OAK_LOG.defaultBlockState());
+        GoalBlock goal = (GoalBlock) closestFrom(64);
+        assertEquals(64, goal.y);
+        assertEquals("right beside it", 1, Math.abs(goal.x - 5) + Math.abs(goal.z - 5));
+    }
+
+    @Test
+    public void straightUpOutOfACave() {
+        layers(0, 15, 25, 70, Blocks.STONE);
+        layers(1, 9, 30, 32, Blocks.AIR);
+        assertEquals(new GoalBlock(5, 71, 5), closestFrom(30));
+    }
+
+    @Test
+    public void notToTheBottomOfARavine() {
+        layers(0, 15, 25, 70, Blocks.STONE);
+        layers(1, 13, 30, 32, Blocks.AIR);
+        layers(10, 13, 30, 70, Blocks.AIR);
+        assertEquals(new GoalBlock(5, 71, 5), closestFrom(30));
+    }
+
+    @Test
+    public void notOntoTheLavaOverhead() {
+        layers(0, 15, 60, 70, Blocks.STONE);
+        layers(1, 9, 62, 63, Blocks.AIR);
+        layers(0, 9, 70, 70, Blocks.LAVA);
+        assertEquals(new GoalBlock(10, 71, 5), closestFrom(62));
     }
 
     @Test
