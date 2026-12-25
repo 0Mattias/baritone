@@ -66,6 +66,7 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FurnaceBlock;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -114,6 +115,9 @@ public class BuilderTickTest {
      */
     private static final class TestPlayer extends LocalPlayer {
 
+        private boolean inTheAir;
+        private boolean sneaks;
+
         private TestPlayer() {
             super(null, null, null, null, null, false, false);
         }
@@ -125,12 +129,12 @@ public class BuilderTickTest {
 
         @Override
         public boolean onGround() {
-            return true;
+            return !inTheAir;
         }
 
         @Override
         public boolean isCrouching() {
-            return false;
+            return sneaks;
         }
 
         @Override
@@ -753,6 +757,29 @@ public class BuilderTickTest {
         command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
         assertFalse("leaves the dirt until then " + command.goal, command.goal.toString().contains("GoalBreak"));
+    }
+
+    /**
+     * It slid down before there was time to place anything, and climbed up again for ever
+     */
+    @Test
+    public void placesFromALadder() {
+        for (int y = 64; y < 67; y++) {
+            put(10, y, 10, Blocks.STONE);
+            put(11, y, 10, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
+        }
+        put(12, 65, 10, Blocks.STONE);
+        standAt(11, 66, 10);
+        player.inTheAir = true;
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("stone", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(12, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 10));
+        assertTrue("holds on", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        player.sneaks = true;
+        command = builder.onTick(false, true);
+        assertEquals("places it", PathingCommandType.CANCEL_AND_SET_GOAL, command.commandType);
+        assertTrue("and still holds on", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
     }
 
     // in the middle of still water, that many blocks deep

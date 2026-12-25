@@ -1259,7 +1259,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         Optional<Tuple<Placement, BlockState>> underDam = searchUnderDam(bcc);
-        if (underDam.isPresent() && isSafeToCancel && ctx.player().onGround()) {
+        if (underDam.isPresent() && isSafeToCancel && stands()) {
             if (ticks <= 0) {
                 place(underDam.get().getA(), underDam.get().getB());
             }
@@ -1267,14 +1267,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, goingToPlace); // we may only just have put it there
         Optional<Tuple<BetterBlockPos, Rotation>> toBreak = toBreakNearPlayer(bcc);
-        if (toBreak.isPresent() && isSafeToCancel && ctx.player().onGround()) {
+        if (toBreak.isPresent() && isSafeToCancel && stands()) {
             // we'd like to pause to break this block
             // only change look direction if it's safe (don't want to fuck up an in progress parkour for example
             Rotation rot = toBreak.get().getB();
             BetterBlockPos pos = toBreak.get().getA();
             baritone.getLookBehavior().updateTarget(rot, true);
             MovementHelper.switchToBestToolFor(ctx, bcc.get(pos));
-            if (breaksSneaking || ctx.player().isCrouching() || ctx.player().isShiftKeyDown()) {
+            if (breaksSneaking || isOnLadder() || ctx.player().isCrouching() || ctx.player().isShiftKeyDown()) {
                 // really horrible bug where a block is visible for breaking while sneaking but not otherwise
                 // so you can't see it, it goes to place something else, sneaks, then the next tick it tries to break
                 // and is unable since it's unsneaked in the intermediary tick
@@ -1287,12 +1287,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         List<BlockState> desirableOnHotbar = new ArrayList<>();
         Optional<Placement> toPlace = searchForPlacables(bcc, desirableOnHotbar);
-        if (toPlace.isPresent() && isSafeToCancel && ctx.player().onGround() && ticks <= 0) {
+        if (toPlace.isPresent() && isSafeToCancel && stands() && ticks <= 0) {
             waitedToPlace = 0;
             place(toPlace.get(), desirableOnHotbar.get(desirableOnHotbar.size() - 1)); // the search ended with that one
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        if (toPlace.isPresent() && closesHoleAbove && isSafeToCancel && ctx.player().onGround()) {
+        if (toPlace.isPresent() && closesHoleAbove && isSafeToCancel && stands()) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL); // if we set off to close it from above, we'd have to get back down for what we climb on
         }
 
@@ -1389,17 +1389,33 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         waitedToDry = 0;
         saidItsInTheBackpack = false;
         BetterBlockPos feet = ctx.playerFeet();
-        if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !ctx.player().onGround() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
+        if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !stands() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
             stoodInVain = 0;
             ticksToTheMiddle = 0;
-        } else if (stoodInVain > 1 && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(feet)) {
+        } else if (stoodInVain > 1 && ctx.player().onGround() && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(feet)) {
             ticksToTheMiddle++;
         } else if (++stoodInVain > MAX_STAND_IN_VAIN) {
             stoodInVain = 0;
             notFrom(bcc, feet);
         }
+        if (goal.isInGoal(feet.x, feet.y, feet.z) && isOnLadder()) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+        }
         checkPretending(bcc, feet, toBreak.isPresent() || toPlace.isPresent() || goal.isInGoal(feet.x, feet.y, feet.z));
         return new PathingCommandContext(goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, bcc);
+    }
+
+    /**
+     * Whether we stay where we are. Halfway up a ladder that takes sneaking. We'd slide down before there's time to place
+     * anything, and climb up to the same place again, for ever
+     */
+    private boolean stands() {
+        return ctx.player().onGround() || ctx.player().isCrouching() && isOnLadder();
+    }
+
+    private boolean isOnLadder() {
+        BetterBlockPos feet = ctx.playerFeet();
+        return !ctx.player().onGround() && (MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, feet)) || MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, feet.below())));
     }
 
     /**
@@ -1424,7 +1440,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void place(Placement placement, BlockState what) {
         baritone.getLookBehavior().updateTarget(placement.rot, true);
         ctx.player().getInventory().selected = placement.hotbarSelection;
-        baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, placement.sneaks);
+        baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, placement.sneaks || isOnLadder());
         if (mayClick(placement, what)) {
             baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
         }
