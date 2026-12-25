@@ -517,8 +517,8 @@ public class FailedSearchTest {
         assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
         world.standAt(4.5, 61, 5.5);
         tick();
-        assertTrue("one block is not enough, it flows on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
-        world.standAt(3.5, 61, 5.5);
+        assertTrue("it gets to the next two as well", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        world.standAt(2.5, 61, 5.5);
         tick();
         assertFalse("runs on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
         assertTrue(goals.isActive());

@@ -55,12 +55,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.stream.Stream;
 import net.minecraft.client.KeyMapping;
@@ -87,6 +85,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     /*eta*/
     private int ticksElapsedSoFar;
+    private int ticks; // that one starts over with every path
     private BetterBlockPos startPosition;
 
     private boolean safeToCancel;
@@ -130,7 +129,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private List<BetterBlockPos> dodging = Collections.emptyList(); // lava or fire, see LavaDodge
     private int ticksDodging; // left. below 0 until we try again
     private int ticksBurning;
-    private final Set<BetterBlockPos> dodged = new HashSet<>(); // where lava seemed to come in
+    private final Map<BetterBlockPos, Integer> alarms = new HashMap<>(); // where lava seemed to come in, and when we'll look whether it did
+    private final Map<BetterBlockPos, Integer> falseAlarms = new HashMap<>(); // until when
 
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
@@ -195,7 +195,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (event.getType() == TickEvent.Type.OUT) {
             ticksLeftInLava = 0;
             dodging = Collections.emptyList();
-            dodged.clear();
+            alarms.clear();
+            falseAlarms.clear();
             secretInternalSegmentCancel();
             baritone.getPathingControlManager().cancelEverything();
             return;
@@ -261,10 +262,19 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      * @return true if this tick is handled
      */
     private boolean dodgeLava() {
+        ticks++;
         LocalPlayer player = ctx.player();
         if (ticksDodging < 0) {
             ticksDodging++;
         }
+        // it can also stay where it is, and flow off to another side. then we may come back
+        alarms.entrySet().removeIf(alarm -> {
+            if (alarm.getValue() <= ticks && !LavaDodge.isLava(ctx.world(), alarm.getKey())) {
+                falseAlarms.put(alarm.getKey(), ticks + 1200);
+            }
+            return alarm.getValue() <= ticks;
+        });
+        falseAlarms.values().removeIf(until -> until <= ticks);
         if (dodging.isEmpty() && !LavaDodge.isClose(ctx)) {
             ticksBurning = 0;
             return false;
@@ -279,7 +289,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         ticksBurning = burns ? ticksBurning + 1 : 0;
         if (dodging.isEmpty()) {
             boolean stands = current == null || pausedThisTick;
-            boolean comes = !burns && stands && player.onGround() && !dodged.contains(feet) && LavaDodge.lavaIsComing(ctx.world(), feet);
+            boolean comes = !burns && stands && player.onGround() && !falseAlarms.containsKey(feet) && LavaDodge.lavaIsComing(ctx.world(), feet);
             // on a path that leads out of it we're better off
             if (ticksDodging < 0 || !comes && !(burns && (stands || ticksBurning > 10))) {
                 return false;
@@ -293,7 +303,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 return false;
             }
             if (comes) {
-                dodged.add(feet); // it can also stay where it is, and flow off to another side. then we may come back
+                alarms.putIfAbsent(feet, ticks + 70);
             }
             logDebug((burns ? "Out of the fire first, to " : "Lava is coming, off to ") + way.get(way.size() - 1));
             if (current != null || inProgress != null) {
@@ -309,7 +319,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         double x = middle.x - player.getX();
         double z = middle.z - player.getZ();
         double distance = Math.sqrt(x * x + z * z);
-        if (--ticksDodging <= 0 || !LavaDodge.isSafe(ctx, last) || feet.equals(last) && player.onGround() && !burns && distance < 0.25) {
+        if (--ticksDodging <= 0 || !LavaDodge.isDry(ctx, last) || feet.equals(last) && player.onGround() && !burns && distance < 0.25) {
             boolean late = ticksDodging <= 0;
             stopDodging();
             ticksDodging = late ? -20 : 0;
