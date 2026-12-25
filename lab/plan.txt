@@ -1,6 +1,6 @@
-# known faults, I: ten new random worlds
-I-world-1 | worlds | I0 vs fork17 | 7720001,7720002
-I-world-2 | worlds | I0 vs fork17 | 7720003,7720004
-I-world-3 | worlds | I0 vs fork17 | 7720005,7720006
-I-world-4 | worlds | I0 vs fork17 | 7720007,7720008
-I-world-5 | worlds | I0 vs fork17 | 7720009,7720010
+# known faults, I: what he remembers of a place
+I-bag | known_I | I1 vs fork17 | --only bag
+I-logins | known_I | I1 vs fork17 | --only logins
+I-roofless | known_I | I1 vs fork17 | --only roofless --n 8
+I-routes | flights | I1 | routes --n 1
+I-core | core | I1 |
