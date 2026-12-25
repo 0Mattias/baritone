@@ -8,7 +8,7 @@ from swarm import FLAT, G
 here = pathlib.Path(__file__).parent.parent / "town"
 OY = G - 28  # the town's street lies at 27 in the plan, and at 63 in the world
 AIR = "air"
-SETTINGS = {"chatDebug": "true", "allowInventory": "true", "buildIgnoreProperties": "open,north,south,east,west,up,down", "allowParkour": "false", "renderPath": "false", "renderGoal": "false"}
+SETTINGS = {"chatDebug": "true", "allowInventory": "true", "buildIgnoreProperties": "open,north,south,east,west,up,down,signal_fire,lit", "allowParkour": "false", "renderPath": "false", "renderGoal": "false"}
 
 
 # ---- files
@@ -193,6 +193,21 @@ class Town:
         for p in bad[:12]: self.say(f"    {p}: {now[p]}, planned {self.want(p)}")
         g.say("#stop"); return name, len(full), len(bad), len(turned), time.monotonic() - t0
 
+    def lying(self, g):
+        """A log that lies on the ground alone can only be placed against something beside it. So he puts dirt there first, and takes it away again"""
+        bad, now = self.wrong(g, self.box); todo = {p: split(self.want(p))[1]["axis"] for p in bad if split(self.want(p))[1].get("axis") in ("x", "z")}
+        while todo:
+            p = min(todo); a = todo[p]; d = (1, 0) if a == "x" else (0, 1); row = [p]
+            while (q := (row[-1][0] + d[0], p[1], row[-1][2] + d[1])) in todo: row.append(q)
+            for q in row: del todo[q]
+            ends = [(p[0] - d[0], p[1], p[2] - d[1]), (row[-1][0] + d[0], p[1], row[-1][2] + d[1])]; put = next((e for e in ends if now.get(e) == AIR), None)
+            box = tuple(min(q[i] for q in row + ends) - (i != 1) for i in range(3)) + tuple(max(q[i] for q in row + ends) + (i != 1) for i in range(3))
+            for what in ({put: "dirt"} if put else {}, {**({put: "dirt"} if put else {}), **{q: self.want(q) for q in row}}, {**{q: self.want(q) for q in row}, **({put: AIR} if put else {})}):
+                if not what: continue
+                n = {**self.dump(g, box), **what}; self.count += 1; f = f"lying-{self.count}.schem"; schem(g.dir / "schematics" / f, tuple(box[i + 3] - box[i] + 1 for i in range(3)), lambda x, y, z: n[x + box[0], y + box[1], z + box[2]])
+                self.s(f"clear {g.name}", f"give {g.name} diamond_shovel", f"give {g.name} dirt 16", f"give {g.name} {item(self.want(p))} 16"); time.sleep(.5); m = g.mark(); g.say(f"#build {f} {box[0]} {box[1] + OY} {box[2]}"); g.wait("Done building|Unable to do it", 20, m); g.say("#stop")
+        self.say(f"logs that lie: {[(p, self.want(p)) for p in self.wrong(g, self.box)[0] if 'axis' in self.want(p)]} still missing")
+
     # ---- the pictures and the record
     def watch(self, cam):
         n = 0; b = self.look; cx, cz = (b[0] + b[3]) / 2, (b[2] + b[5]) / 2; r = max(b[3] - b[0], b[5] - b[2]) * .5 + 14; clock = 1000.0; went = None; (cam.dir / "screenshots").mkdir(exist_ok=True)
@@ -228,13 +243,20 @@ class Town:
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(); a.add_argument("--bots", type=int, default=3); a.add_argument("--only", default=""); a.add_argument("--minutes", type=float, default=240); a.add_argument("--film", action="store_true"); a.add_argument("--shutters", action="store_true"); a = a.parse_args(more)
+    a = argparse.ArgumentParser(); a.add_argument("--bots", type=int, default=3); a.add_argument("--only", default=""); a.add_argument("--minutes", type=float, default=240); a.add_argument("--film", action="store_true"); a.add_argument("--shutters", action="store_true"); a.add_argument("--resume", default=""); a = a.parse_args(more)
     t = Town(lab, a); t.say(f"{len(t.changed)} blocks to change in {t.box}"); t.land(); gs = []
     for i in range(a.bots):
         g = lab.game(f"Bot{i + 1}", view=8, settings=SETTINGS, server=t.s, heap="1900M"); (g.dir / "schematics").mkdir(exist_ok=True); g.start().join(); t.s(f"gamemode survival {g.name}", f"tp {g.name} {t.middle[0] - 2 + 2 * i}.5 {t.middle[1] + OY + 3} {t.middle[2] + 4}.5"); gs.append(g)
     cam = lab.game("Camera", view=11, server=t.s, heap="2300M"); cam.size = (1280, 720); cam.options = {"graphicsMode": "1", "ao": "true", "entityShadows": "true", "mipmapLevels": "4", "maxFps": "30", "fov": "0.0"}; cam.start().join(); t.s("gamemode spectator Camera", f"tp Camera {t.middle[0]} {t.middle[1] + OY + 25} {t.middle[2]}"); time.sleep(8)
     t.base = t.dump(cam, t.box); t.real = dict(t.base); odd = [p for p, b in t.base.items() if fits(b, t.old[p]) != "same"]; t.say(f"the land differs from the plan's in {len(odd)} of {len(t.base)} blocks: " + "; ".join(f"{p} {t.base[p]} for {t.old[p]}" for p in odd[:8]))
     f = gzip.open(lab.out / "base.txt.gz", "wt"); f.writelines(f"{p[0]} {p[1]} {p[2]} {b}\n" for p, b in t.base.items() if b != AIR); f.close()
+    if a.resume:  # where an earlier run has stopped: its recording says what stood where
+        last = {}; loose = re.compile("trapdoor|door|torch|lantern|carpet|ladder|pane|fence|wall|poppy|cornflower|dandelion|allium|daisy|bluet|tulip|grass$|fern|campfire")
+        for l in open(a.resume):
+            if l[0] == "C": q = l.rstrip().split(" ", 5); last[int(q[2]), int(q[3]), int(q[4])] = q[5]
+        s = t.s; s("gamerule doTileDrops false"); both = sorted(last.items(), key=lambda e: (bool(loose.search(split(e[1])[0])), e[0][1]))
+        for _ in range(2): s(*(f"setblock {x} {y + OY} {z} {b}" for (x, y, z), b in both))
+        s("gamerule doTileDrops true", "kill @e[type=item]"); time.sleep(5); now = t.dump(cam, t.box); t.real = dict(now); t.say(f"goes on where the run before has stopped, {sum(now.get(p) != b for p, b in last.items())} of {len(last)} blocks differ from there")
     t.end = time.monotonic() + a.minutes * 60; ts = [threading.Thread(target=t.record, args=(cam, gs), daemon=True)] + ([threading.Thread(target=t.watch, args=(cam,), daemon=True)] if a.film else [])
     houses, rest = t.tiles(); t.look = tuple(min(b[1][i] for b in (houses[:1] if a.only == 'house' else houses)) for i in range(3)) + tuple(max(b[1][i] for b in (houses[:1] if a.only == 'house' else houses)) for i in range(3, 6)); t.say(f"houses {houses}, the rest in {len(rest)} tiles"); told = []; start = time.monotonic()
     for q in ts: q.start()
@@ -254,15 +276,16 @@ def run(lab, more):
         ws = [threading.Thread(target=go, args=(g,)) for g in gs]
         for w in ws: w.start()
         for w in ws: w.join()
+    if a.resume: todo.clear(); busy.clear()
     all_go()
-    for i in range(4):  # what somebody has trodden down or left behind
+    for i in range(8):  # what somebody has trodden down or left behind
         if a.only: break
         bad, now = t.wrong(cam, t.box)
         if not bad: break
         t.say(f"once more around: {len(bad)} blocks, " + "; ".join(f"{p} {split(now[p])[0]} for {split(t.want(p))[0]}" for p in bad[:12])); k = collections.defaultdict(list)
         for p in bad: k[p[0] // 14, p[2] // 14].append(p)
         for c, ps in k.items(): todo.append((f"round {i + 1}, {c[0]}-{c[1]}", tuple(min(q[i] for q in ps) for i in range(3)) + tuple(max(q[i] for q in ps) for i in range(3))))
-        all_go()
+        all_go(); t.lying(gs[0])
     took = time.monotonic() - start; time.sleep(4); bad, now = t.wrong(cam, t.box); own = set(t.changed); kinds = collections.Counter(); turned = collections.Counter()
     for p in bad: kinds[("instead of " + split(t.want(p))[0] + ": " + split(now[p])[0]) if t.want(p) != AIR else "too many: " + split(now[p])[0]] += 1
     for p, b in now.items():

@@ -44,7 +44,7 @@ def setup(version=mc.VERSION):
     tools(); d = game(version); sys.path.insert(0, str(here)); from lab import Lab, OPTIONS
     w = home / "try"; shutil.rmtree(w, ignore_errors=True); lab = Lab(w / "out", d, "/dev/null", {}, w / "work"); t = time.monotonic(); s = lab.server("try", props={"level-type": "minecraft\\:flat"}).start(); print(f"the server started in {time.monotonic() - t:.0f} s")
     g = lab.work / "game"; g.mkdir(); (g / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items())); i = json.loads((d / "launch.json").read_text()); t = time.monotonic()
-    p = sh_bg(["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", "java", "-Xmx2G", "-cp", ":".join(str(d / q) for q in i["cp"]), i["main"], "--username", "Tester", "--version", version, "--gameDir", str(g), "--assetsDir", str(d / "assets"), "--assetIndex", i["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--quickPlayMultiplayer", "127.0.0.1:25565"], g, w / "game.log")
+    p = sh_bg(["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", "java", "-Xmx2G", "-cp", ":".join(str(d / q) for q in i["cp"]), i["main"], "--username", "Tester", "--version", version, "--gameDir", str(g), "--assetsDir", str(d / "assets"), "--assetIndex", i["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--quickPlayMultiplayer", "127.0.0.1:25565"], g, w / "game.log")
     try: ok = s.log.wait("Tester joined the game", 120); print(f"a game joined it after {time.monotonic() - t:.0f} s" if ok else "the game didn't get in, see " + str(w / "game.log"))
     finally: os.killpg(p.pid, 15); s.stop()
 
@@ -65,7 +65,7 @@ def fly(a):
     if not mod.exists():
         m = home / "mod-src"; shutil.rmtree(m, ignore_errors=True); m.mkdir(parents=True); shutil.copy(src / "gradle.properties", m); sh(sys.executable, here / "mod.py", "put", m, check=True); gradle(m, mod, True)
     n = f"{part}-{time.strftime('%H%M%S')}"; out = home / f"out/{n}"
-    c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
+    c = ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24", sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
     if (home / "baritone-control").exists(): c += ["--control", home / "baritone-control"]
     e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}"); sys.exit(e)
 

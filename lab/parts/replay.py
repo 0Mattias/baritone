@@ -1,6 +1,6 @@
 """Plays what bots built in real Minecraft once more in real Minecraft, for the film: replay FILM.txt SCRIPT.txt [--size 1920x1080] [--every 1] [--from 0] [--to 999].
 Block changes and places come from the recording of parts/town.py. The players that stand in for the bots are moved to where the bots were."""
-import argparse, bisect, collections, gzip, math, pathlib, re, time
+import argparse, bisect, collections, math, re, shutil, time
 import parts.town as T
 from swarm import FLAT, G
 OY = T.OY
@@ -89,7 +89,7 @@ def run(lab, more):
     d = cam.dump(98, 22 + OY, 47, 141, 47 + OY, 106); end = {}
     for _, p, b in events: end[p] = b
     off = [(p, b, d.get((p[0], p[1] + OY, p[2]))) for p, b in end.items() if T.fits(d.get((p[0], p[1] + OY, p[2]), T.AIR), b) != "same"]; lab.result("replay", "The film shows what the bots built", len(off) == 0 if done == len(events) else None, f"{len(off)} of {len(end)} blocks differ from the recording", "none", off[:20])
-    lab.say(f"pictures in {cam.dir / 'screenshots'}")
+    time.sleep(3); shutil.move(cam.dir / "screenshots", lab.out / "frames"); lab.say(f"pictures in {lab.out / 'frames'}")
 
 
 def curve_track(k, t):
