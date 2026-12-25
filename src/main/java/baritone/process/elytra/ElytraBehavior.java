@@ -162,6 +162,7 @@ public final class ElytraBehavior implements Helper {
     private static final long SEGMENT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(1);
     // no flight strays this far from its path by itself
     private static final double LOST_DISTANCE = 192;
+    private static final double NEAR_GOAL_DISTANCE = 192;
 
     public final class PathManager {
 
@@ -367,7 +368,12 @@ public final class ElytraBehavior implements Helper {
                         if (ex != null) {
                             final Throwable cause = ex.getCause();
                             if (cause instanceof PathCalculationException) {
-                                if (pathStart.equals(this.failedSegmentStart)) {
+                                final double x = pathStart.x - ElytraBehavior.this.destination.x;
+                                final double z = pathStart.z - ElytraBehavior.this.destination.z;
+                                if (x * x + z * z < NEAR_GOAL_DISTANCE * NEAR_GOAL_DISTANCE) {
+                                    // the goal itself is often in rock, or the way to it is too narrow. it lands beside it
+                                    logVerbose("Failed to compute the last segment");
+                                } else if (pathStart.equals(this.failedSegmentStart)) {
                                     logVerbose("Failed to compute next segment again");
                                 } else {
                                     logDirect("Failed to compute next segment");
