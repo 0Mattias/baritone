@@ -740,11 +740,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (current.getFluidState().isSource() && !valid(current, desired, false)) {
                 wet.add(pos);
             }
-        } else if (!wet.isEmpty() && !(current.getBlock() instanceof AirBlock) && wet.remove(pos) && isHeldBack(bcc, x, y, z)) {
+        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) || isBesideADam(bcc, x, y, z)) && isHeldBack(bcc, x, y, z)) {
             LongOpenHashSet more = new LongOpenHashSet(dams);
             more.add(pos);
             dams = more;
             return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether it's beside water that stays because it's below a dam
+     */
+    private boolean isBesideADam(BuilderCalculationContext bcc, int x, int y, int z) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockState there = dams.isEmpty() ? null : bcc.bsi.get0(x + side.getStepX(), y, z + side.getStepZ());
+            if (there != null && there.getBlock() instanceof LiquidBlock && isDam(dams, x + side.getStepX(), y, z + side.getStepZ(), there)) {
+                return true;
+            }
         }
         return false;
     }
