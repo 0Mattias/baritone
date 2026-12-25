@@ -1,0 +1,61 @@
+0:15:43	1.4	18.6	Overworld	fight	hit	-2	zombie!2
+0:37:03	1.2	18.8	Nether	fight	hit	-2	blaze:3 blaze:3 blaze:5 skeleton:18
+0:37:04	1.0	19.0	Nether	fight	hit	-2	blaze:5 skeleton:17 burns
+0:37:05	1.0	19.0	Nether	fight	hit	-2	blaze:3 skeleton:19 blaze:23 burns
+0:37:06	1.0	18.8	Nether	go	go	-2	skeleton:19 blaze:23 burns
+0:37:07	1.0	18.2	Nether	go	go	7	skeleton:18 burns
+0:37:30	1.2	18.8	Nether	fight	nothing	-2	skeleton:15 skeleton:19
+0:37:31	1.0	17.8	Nether	wait	nothing	-2	skeleton:15 skeleton:19 burns
+0:37:32	1.0	16.8	Nether	wait	nothing	-2	skeleton:15 skeleton:21 burns
+0:37:33	1.0	15.8	Nether	eat	eat	-2	skeleton:15 skeleton:24 burns
+0:37:34	1.0	14.8	Nether	eat	nothing	-2	skeleton:15 burns
+0:38:05	1.2	18.8	Nether	fight	hit	-2	blaze:3 blaze:4 blaze:5 skeleton:17
+0:38:06	1.2	18.1	Nether	fight	hit	-2	blaze:3 blaze:4 blaze:5 skeleton:17 burns
+0:38:07	1.0	17.9	Nether	fight	hit	2	blaze:5 blaze:5 skeleton:17 skeleton:22 burns
+0:38:08	1.0	17.3	Nether	fight	hit	-2	blaze:3 blaze:3 skeleton:15 wither_skeleton:20 burns
+0:38:09	1.0	16.6	Nether	fight	hit	-2	blaze:2 blaze:3 skeleton:15 wither_skeleton:20 burns
+0:38:10	1.0	15.9	Nether	fight	hit	-2	blaze:3 skeleton:15 wither_skeleton:20 skeleton:20 burns
+0:38:29	1.2	16.6	Nether	fight	hit	-2	blaze:3 skeleton:18 wither_skeleton:23
+0:38:30	1.0	15.6	Nether	eat	eat	-2	skeleton:18 burns
+0:38:31	1.0	14.6	Nether	eat	nothing	-2	skeleton:18 burns
+0:38:32	1.0	15.6	Nether	wait	nothing	-2	skeleton:18 burns
+0:38:33	1.0	16.6	Nether	wait	nothing	-2	skeleton:18 burns
+0:39:00	1.6	18.4	Nether	fight	hit	-2	blaze:1 blaze:2 blaze:3 skeleton:21
+0:40:38	1.2	18.8	Nether	fight	hit	-2	blaze:3 wither_skeleton:8 wither_skeleton:9 wither_skeleton:10
+0:40:39	1.0	17.8	Nether	go	go	-2	wither_skeleton:8 wither_skeleton:9 wither_skeleton:9 wither_skeleton:10 burns
+0:40:40	1.0	16.8	Nether	go	go	-2	wither_skeleton:6 wither_skeleton:6 wither_skeleton:9 wither_skeleton:10 burns
+0:40:41	1.0	15.8	Nether	eat	eat	-2	wither_skeleton:5 wither_skeleton:6 wither_skeleton:10 wither_skeleton:11 burns
+0:40:42	1.0	14.8	Nether	eat	eat	-2	wither_skeleton:5 wither_skeleton:6 wither_skeleton:11 wither_skeleton:11 burns
+0:41:00	2.2	17.8	Nether	fight	hit	-2	wither_skeleton!3 wither_skeleton!3 blaze:4
+0:41:01	1.2	16.5	Nether	fight	hit	-2	wither_skeleton!3 wither_skeleton!4 blaze:5
+0:41:01	1.3	15.3	Nether	fight	hit	-2	wither_skeleton!3 wither_skeleton!3 blaze:5 burns
+0:41:02	1.0	14.3	Nether	fight	hit	-2	wither_skeleton!4 blaze:6 burns
+0:41:03	1.0	13.3	Nether	fight	hit	-2	blaze:6 burns
+0:41:05	1.0	12.3	Nether	fight	hit	-2	blaze:3 burns
+0:41:06	1.0	11.3	Nether	eat	eat	-2	burns
+0:41:08	1.0	11.3	Nether	hide	go	-2	
+0:42:38	1.2	18.8	Nether	ambush	nothing	-2	enderman:12 zombified_piglin:12 zombified_piglin:16 zombified_piglin:20
+0:42:41	1.0	17.8	Nether	ambush	build	2	zombified_piglin:9 enderman:11 zombified_piglin:15 zombified_piglin:19 burns
+0:42:42	1.0	16.8	Nether	ambush	build	-2	zombified_piglin:10 enderman:11 zombified_piglin:14 zombified_piglin:19 burns
+0:42:43	1.0	15.8	Nether	ambush	build	-2	enderman:10 zombified_piglin:10 zombified_piglin:12 zombified_piglin:18 burns
+0:42:43	1.5	14.3	Nether	hide	go	-2	enderman:10 zombified_piglin:11 zombified_piglin:12 zombified_piglin:18 burns
+0:42:45	1.0	14.3	Nether	hide	go	-2	enderman:9 zombified_piglin:10 zombified_piglin:10 zombified_piglin:16 burns
+0:42:46	1.0	13.3	Nether	hide	shut	-2	zombified_piglin:10 zombified_piglin:11 enderman:12 zombified_piglin:17 burns
+0:42:47	1.0	12.3	Nether	hide	go	-2	zombified_piglin:10 enderman:12 zombified_piglin:14 zombified_piglin:17 burns
+0:42:48	1.0	11.3	Nether	hide	go	-2	zombified_piglin:10 enderman:12 zombified_piglin:16 zombified_piglin:17 burns
+0:42:49	1.0	11.3	Nether	eat	eat	-2	zombified_piglin:10 enderman:12 zombified_piglin:17 zombified_piglin:18 burns
+0:42:50	1.0	10.3	Nether	eat	eat	-2	zombified_piglin:10 enderman:12 zombified_piglin:17 zombified_piglin:20 burns
+0:42:51	1.0	10.3	Nether	hide	go	-2	zombified_piglin:8 enderman:12 zombified_piglin:17 zombified_piglin:20 burns
+0:42:52	1.0	11.3	Nether	hide	go	-2	zombified_piglin:7 enderman:12 zombified_piglin:17 zombified_piglin:20 burns
+0:44:37	1.8	18.2	Nether	fight	hit	-2	enderman!3
+0:48:03	1.9	18.1	Nether	fight	hit	3	enderman:12 enderman!13
+0:48:04	1.9	17.2	Nether	fight	hit	-2	enderman!2 enderman:12
+0:48:11	1.9	18.1	Nether	fight	hit	-2	enderman!2
+0:49:50	1.9	18.1	Nether	fight	hit	-5	enderman!3 enderman:4
+0:50:41	1.9	16.2	Nether	fight	hit	-2	enderman!2 magma_cube:22 wither_skeleton:24
+0:51:37	1.9	18.1	Nether	fight	hit	-2	enderman!3
+0:52:27	1.9	18.1	Nether	fight	hit	-2	enderman!3
+0:52:30	1.9	16.2	Nether	fight	hit	-2	enderman!5
+0:55:42	1.9	15.3	Nether	fight	hit	-2	enderman!3
+0:57:27	1.9	18.1	Nether	fight	hit	-2	enderman!3
+0:57:38	1.9	17.2	Nether	fight	hit	-2	enderman!2 magma_cube:17
