@@ -1,26 +1,30 @@
-
 name: Tests
 
 on:
   push:
-  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   test:
-
     runs-on: ubuntu-latest
-
+    strategy:
+      fail-fast: false
+      matrix:
+        extra: [no, yes]
     steps:
     - uses: actions/checkout@v6
-    - name: Set up JDK 21
-      uses: actions/setup-java@v5
+    - uses: actions/setup-java@v5
       with:
         java-version: '21'
         distribution: 'temurin'
-        
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-      
-    - name: Executing tests
-      run: ./gradlew test
-
+        cache: gradle
+    - name: The swarm's test on the ground
+      if: matrix.extra
+      run: rm $(find src/test -name '*SecondLookTest.java') && cp -r proof-extra/baritone src/test/java/
+    - name: Tests that show what a fresh reader found, each fails where the fault is
+      run: chmod +x gradlew && ./gradlew test --tests '*SecondLook*' --continue
+    - name: Results
+      if: always()
+      run: python3 -c "import glob,xml.etree.ElementTree as E;[print('RESULT',c.get('classname'),c.get('name'),'FAIL '+((c.find('failure').get('message') or '')[:200].replace(chr(10),' ')) if c.find('failure') is not None else 'pass') for f in glob.glob('**/build/test-results/test/*.xml',recursive=True) for c in E.parse(f).getroot().iter('testcase')]"

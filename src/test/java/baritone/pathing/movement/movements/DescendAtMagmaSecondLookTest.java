@@ -1,0 +1,81 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.pathing.movement.movements;
+
+import baritone.TestBaritone;
+import baritone.TestSettings;
+import baritone.TestWorld;
+import baritone.api.pathing.movement.MovementStatus;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.input.Input;
+import baritone.pathing.movement.MovementState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+
+/**
+ * One step down to the east at magma, with allowWalkOnMagmaBlocks, and lava right behind where we come down
+ */
+public class DescendAtMagmaSecondLookTest {
+
+    @Before
+    public void setUp() {
+        TestSettings.get().allowWalkOnMagmaBlocks.value = true;
+    }
+
+    @After
+    public void putBack() {
+        TestSettings.get().allowWalkOnMagmaBlocks.value = false;
+    }
+
+    private static boolean sneaks(Block from, Block onto, double x, double y) {
+        TestWorld world = new TestWorld();
+        world.set(5, 61, 5, from.defaultBlockState());
+        world.set(6, 60, 5, onto.defaultBlockState());
+        world.set(7, 60, 5, Blocks.STONE.defaultBlockState());
+        world.set(7, 61, 5, Blocks.LAVA.defaultBlockState());
+        world.standAt(x, y, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(x, y, 5.5));
+        world.player().setBoundingBox(new AABB(x - 0.3, y, 5.2, x + 0.3, y + 1.8, 5.8));
+        MovementState state = new MovementDescend(TestBaritone.with(world), new BetterBlockPos(5, 62, 5), new BetterBlockPos(6, 61, 5))
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        return state.getInputStates().getOrDefault(Input.SNEAK, false);
+    }
+
+    @Test
+    public void getsDownFromSoulSandOntoMagma() {
+        // soul sand is a bit lower, so once our middle is off it, the block below the one we're in is the magma that we've
+        // yet to come down on. it's 0.875 down, sneaking holds us there for ever
+        assertFalse("over the edge", sneaks(Blocks.SOUL_SAND, Blocks.MAGMA_BLOCK, 6.25, 61.875));
+    }
+
+    @Test
+    public void noCreepingToTheEdgeWithLavaBehind() {
+        // released only over the edge, we speed up right there, and land in the lava one time in three
+        assertFalse("on the magma", sneaks(Blocks.MAGMA_BLOCK, Blocks.STONE, 5.7, 62));
+    }
+}
