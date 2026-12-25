@@ -233,10 +233,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean turnedUnknown;
     private boolean lookForStandsAgain;
     private boolean turnedWasUnknown;
+    private final Death death;
     public int stopAtHeight = 0;
 
     public BuilderProcess(Baritone baritone) {
         super(baritone);
+        this.death = new Death(baritone);
     }
 
     @Override
@@ -350,6 +352,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         };
         this.paused = false;
+        this.death.forget();
         this.layer = Baritone.settings().startAtLayer.value;
         this.stopAtHeight = schematic.heightY();
         if (onlySelection) {
@@ -416,6 +419,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         hotbarThatLacksIt = null;
         saidItsInTheBackpack = false;
         paused = false;
+        death.forget(); // whoever says so knows of it
     }
 
     public void pause() {
@@ -1106,6 +1110,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (!paused && ctx.world().dimension() != dimension) { // died, or went through a portal
             say("I was building in another dimension. Pausing. resume to resume once you're back there, cancel to cancel");
+            paused = true;
+        }
+        // from a bed it would go on without its blocks and tools. whoever gave us a part decides about that
+        if (death.isBehindUs() && !paused && !part) {
+            say("I died, so I paused the build. resume to go on once you have your things back, cancel to cancel");
             paused = true;
         }
         if (paused) {

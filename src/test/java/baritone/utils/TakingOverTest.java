@@ -299,6 +299,7 @@ public class TakingOverTest {
         // whether the game lets it break anything depends on the mode, and on what there is in the inventory
         player = TestBaritone.allocate(LocalPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        player.getInventory().setItem(0, TestBaritone.toolFor(net.minecraft.world.item.Items.IRON_PICKAXE, Blocks.IRON_ORE, Blocks.DIAMOND_ORE));
         // it explores, and how deep depends on how deep the world is
         Level world = ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world();
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", net.minecraft.data.registries.VanillaRegistries.createLookup()
