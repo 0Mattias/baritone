@@ -1075,7 +1075,12 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
      * What to dig away beside it so that there is something to climb onto: a floor just above the lava, with room for it
      */
     static BlockPos bankToCut(final Level world, final BlockPos feet, final Set<BlockPos> hopeless) {
-        for (final BlockPos level : new BlockPos[]{feet.above(), feet}) {
+        // it bobs up and down in there, and has to stay at the same block all the while
+        for (int up = 0; up <= 2; up++) {
+            final BlockPos level = feet.above(up);
+            if (!isFree(world, level)) {
+                break;
+            }
             if (isWet(world, level)) {
                 continue; // further down it would only run in there
             }

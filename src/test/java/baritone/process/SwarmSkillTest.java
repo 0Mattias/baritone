@@ -1022,8 +1022,10 @@ public class SwarmSkillTest {
         // one deeper, the bank down there is no way out
         this.yard.put(7, 60, 8, Blocks.LAVA);
         final BlockPos below = new BlockPos(7, 60, 8);
-        assertNull("the lava would run in", SwarmUseProcess.bankToCut(this.yard.world(), below, Set.of()));
-        assertEquals("up first", below.above(), SwarmUseProcess.wayToBank(this.yard.world(), below, Set.of()).get(1));
+        final BlockPos cut = SwarmUseProcess.bankToCut(this.yard.world(), below.above(), Set.of());
+        assertEquals("above the lava, or it would run in", 63, cut.getY());
+        assertEquals("the same one when it sinks", cut, SwarmUseProcess.bankToCut(this.yard.world(), below, Set.of()));
+        assertEquals("and when it comes up", cut, SwarmUseProcess.bankToCut(this.yard.world(), below.above(2), Set.of()));
     }
 
     /**
