@@ -108,3 +108,4 @@ n26.2 e731b5bcc32ebd68e179502a0e9eb61b37ccf449 26.2 claude/fork-next-19-26.2
 kB1 569a234d97d9b78464316f8555dcd64766dd5886 claude/known-B: out of powder snow before a take-off, and a second #elytra at the edge
 kB2 34a23daaafc3525882c04052ba49837e6b806565 claude/known-B: and heals, notices a home, gives up, walks out from under a ceiling
 kB3 3881b6bf2a2252af6decf72e6814f8c5188c1395 claude/known-B: kB2, and out of the snow onto its edge
+kB4 35b8cc1803fdcb77cbfb04379f37a0e4c8b6fe73 claude/known-B: kB3, and taps the key until the elytra opens

@@ -1,4 +1,4 @@
-"""Known faults of the take-off with #elytra: known_B [--times 5] [--only pit,down,twice,level,hurt,roof,shut,there,home]"""
+"""Known faults of the take-off with #elytra: known_B [--times 5] [--only pit,down,twice,level,hurt,roof,shut,air,there,home]"""
 import argparse, time
 from batch import Batch, each
 from parts.second_look import awake, shown, watch
@@ -95,9 +95,19 @@ def shut(b):
 
 
 def wool(b):
-    "Nothing to land on at the goal and 100 blocks around it, and a flight of stairs up to a ledge"
+    "Nothing to land on at the goal and 200 blocks around it, and a flight of stairs up to a ledge"
     if b.passed("block 300 -61 3120 white_wool"): return
-    b.c("forceload add 176 2996 424 3244", "(5 s)", "fill 180 -61 3000 420 -61 3120 white_wool", "fill 180 -61 3121 420 -61 3240 white_wool", *(f"fill {296 + i} -60 3110 {296 + i} {-60 + i} 3112 white_wool" for i in range(13)), "fill 309 -60 3108 316 -48 3114 white_wool")
+    b.c("forceload add 90 2910 299 3119", "forceload add 300 2910 510 3119", "forceload add 90 3120 299 3330", "forceload add 300 3120 510 3330", "(10 s)", *(f"fill 100 -61 {z} 500 -61 {z + 79} white_wool" for z in range(2920, 3320, 80)), *(f"fill {296 + i} -60 3110 {296 + i} {-60 + i} 3112 white_wool" for i in range(13)), "fill 309 -60 3108 316 -48 3114 white_wool")
+
+
+def air(b):
+    "Put high up and #elytra at once, as the routes start: does the elytra open?"
+    for auto in ("true", "false"):
+        n, up, notes = 6 * ARGS[0].times, 0, []; ready(b, 3120, f"#elytraAutoJump {auto}"); b.c("effect give @p resistance infinite 4 true"); b.t("#goal 900 3120")
+        for i in range(n):
+            b.t("#stop"); b.c(WINGS[1], f"tp @p 0.5 -60 {3080 + i % 3}.5", "(1 s)"); b.mark(); b.c("tp @p 0.5 60 3120.5"); b.t("#elytra"); t = b.g.until(flies, 5, .03); up += t is not None
+            if t is None: notes.append(f"try {i + 1}: at y {b.pos()[1]:.0f}, chat {b.chat()[-3:]}"[:300])
+        b.t("#stop"); b.check("H9" + ("a" if auto == "true" else "b"), air.__doc__ + f" elytraAutoJump {auto}", up == n, f"{up} of {n} glide", "all", notes[:8])
 
 
 def there(b):
@@ -115,7 +125,7 @@ def home(b):
     b.check("B34", home.__doc__, good == 2, f"{good} of 2", "looks for a new path within 4 s", notes)
 
 
-SCENES = {f.__name__: f for f in (pit, down, twice, level, hurt, roof, shut, there, home)}
+SCENES = {f.__name__: f for f in (pit, down, twice, level, hurt, roof, shut, air, there, home)}
 
 
 def run(lab, more):

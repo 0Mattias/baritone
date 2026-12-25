@@ -1,6 +1,5 @@
-# take-off with #elytra, the last build: snow, hurt, a ceiling, and the circling test's touch-downs
-B-last*2 | known_B | kB3 vs fork17 | --only pit,down,hurt,roof,shut
-B-touch | circling | kB3 | 5
-& B-chest | circling | kB3 | 6
-B-cave | circling | kB3 | 4
-B-snow | snow | kB3 | --times 3
+# take-off with #elytra, the last build: put high up and #elytra at once, nowhere to land at the goal, a home on the way down
+B-end*2 | known_B | kB4 vs fork17 | --only air,there,home,roof
+B-411 | batch34 | kB4 | 4.11
+B-H9 | flights | kB4 | routes --only H9,H2,H7,N1,S3-5 --n 3
+B-touch | circling | kB4 | 5
