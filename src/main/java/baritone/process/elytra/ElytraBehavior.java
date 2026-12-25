@@ -748,6 +748,9 @@ public final class ElytraBehavior implements Helper {
             this.remainingFireworkTicks--;
         }
         this.silentTicks++;
+        if (this.silentTicks >= 20 && this.silentTicks % 10 == 0) {
+            logDirect("SILENT " + this.silentTicks + " at " + ctx.playerFeet());
+        }
         if (this.unansweredFireworkTicks > 0 && !this.serverHangs()) {
             this.unansweredFireworkTicks--;
         }
