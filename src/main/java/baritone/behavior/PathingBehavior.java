@@ -61,6 +61,7 @@ import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
@@ -647,8 +648,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     }
 
     /**
-     * In creative, hovering higher up than we would let ourselves fall, there's no way to go anywhere. The first movement
-     * of a path ends the flight in any case, so do that now, and look for the path from where we land
+     * In creative, hovering higher up than we would let ourselves fall, there's no way to go anywhere, unless there is a
+     * roof right beside us. The first movement of a path ends the flight in any case, so do that now, and look for the path
+     * from where we land
      */
     private boolean landsFirst() {
         LocalPlayer player = ctx.player();
@@ -664,7 +666,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
         }
         ticksLanding = 0;
-        if (!isHighAboveGround() || !player.getAbilities().flying || !ctx.playerController().getGameType().isCreative()) {
+        if (!hasToLand() || !player.getAbilities().flying || !ctx.playerController().getGameType().isCreative()) {
             return false;
         }
         logDebug("There's no way to walk from up here. Landing first...");
@@ -676,7 +678,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     /**
      * Not over the void, lava or a chunk that isn't there. And not over water, there is a path down into that
      */
-    private boolean isHighAboveGround() {
+    private boolean hasToLand() {
         BlockStateInterface bsi = new BlockStateInterface(ctx);
         BetterBlockPos feet = ctx.playerFeet();
         if (!bsi.worldContainsLoadedChunk(feet.x, feet.z)) {
@@ -687,7 +689,30 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 return false;
             }
             if (MovementHelper.canWalkOn(bsi, feet.x, y, feet.z)) {
-                return feet.y - 1 - y > Baritone.settings().maxFallHeightNoWater.value;
+                return feet.y - 1 - y > Baritone.settings().maxFallHeightNoWater.value && !stepsDownBeside(bsi, feet, new BetterBlockPos(feet.x, y + 1, feet.z));
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether we only have to step down onto a roof or a ledge beside us, and the goal is rather up there than on the ground.
+     * From down there the way up may well go right through the building. A floor level with our feet is no good, by the time
+     * we're over the edge we've dropped too far for it
+     */
+    private boolean stepsDownBeside(BlockStateInterface bsi, BetterBlockPos feet, BetterBlockPos ground) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BetterBlockPos beside = feet.relative(side);
+            if (!bsi.worldContainsLoadedChunk(beside.x, beside.z) || !MovementHelper.canWalkThrough(bsi, beside.x, beside.y + 1, beside.z)) {
+                continue;
+            }
+            for (int fall = 0; fall <= Baritone.settings().maxFallHeightNoWater.value && MovementHelper.canWalkThrough(bsi, beside.x, beside.y - fall, beside.z); fall++) {
+                if (MovementHelper.canWalkOn(bsi, beside.x, beside.y - fall - 1, beside.z)) {
+                    if (fall > 0 && goal.heuristic(feet.x, feet.y - fall, feet.z) < goal.heuristic(ground.x, ground.y, ground.z)) {
+                        return true;
+                    }
+                    break;
+                }
             }
         }
         return false;
