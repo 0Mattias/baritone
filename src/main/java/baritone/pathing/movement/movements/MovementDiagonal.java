@@ -113,6 +113,19 @@ public class MovementDiagonal extends Movement {
         return ImmutableSet.of(src, dest, diagA, diagB);
     }
 
+    /**
+     * Whether we'd step onto something like a candle at this height, on any of the four blocks that we touch, with one of
+     * them only two high
+     */
+    private static boolean hitsHeadOnLowObstacle(CalculationContext context, int x, int y, int z, int destX, int destZ) {
+        if (!MovementHelper.isLowObstacle(context.getBlock(x, y, z)) && !MovementHelper.isLowObstacle(context.getBlock(destX, y, destZ))
+                && !MovementHelper.isLowObstacle(context.getBlock(x, y, destZ)) && !MovementHelper.isLowObstacle(context.getBlock(destX, y, z))) {
+            return false;
+        }
+        return MovementHelper.isTooLowToStepUp(context.bsi, x, y, z) || MovementHelper.isTooLowToStepUp(context.bsi, destX, y, destZ)
+                || MovementHelper.isTooLowToStepUp(context.bsi, x, y, destZ) || MovementHelper.isTooLowToStepUp(context.bsi, destX, y, z);
+    }
+
     public static void cost(CalculationContext context, int x, int y, int z, int destX, int destZ, MutableMoveResult res) {
         BlockState destIntoUpper = context.get(destX, y + 1, destZ);
         if (!MovementHelper.canWalkThrough(context, destX, y + 1, destZ, destIntoUpper)) {
@@ -200,6 +213,14 @@ public class MovementDiagonal extends Movement {
         }
         BlockState pb0 = context.get(x, y, destZ);
         BlockState pb2 = context.get(destX, y, z);
+        if (MovementHelper.isBetterNotSteppedOn(destInto.getBlock())) {
+            return;
+        }
+        if (hitsHeadOnLowObstacle(context, x, y, z, destX, destZ)
+                || ascend && hitsHeadOnLowObstacle(context, x, y + 1, z, destX, destZ)
+                || descend && hitsHeadOnLowObstacle(context, x, y - 1, z, destX, destZ)) {
+            return; // going straight breaks it first
+        }
         if (ascend) {
             boolean ATop = MovementHelper.canWalkThrough(context, x, y + 2, destZ);
             boolean AMid = MovementHelper.canWalkThrough(context, x, y + 1, destZ);

@@ -106,6 +106,7 @@ public class MovementTraverse extends Movement {
                 }
             }
             double hardness1 = MovementHelper.getMiningDurationTicks(context, destX, y, destZ, pb1, false);
+            hardness1 += MovementHelper.costOfLowObstacles(context, x, y, z, destX, y, destZ);
             if (hardness1 >= COST_INF) {
                 return COST_INF;
             }
@@ -139,6 +140,7 @@ public class MovementTraverse extends Movement {
                     return COST_INF;
                 }
                 double hardness1 = MovementHelper.getMiningDurationTicks(context, destX, y, destZ, pb1, false);
+                hardness1 += MovementHelper.costOfLowObstacles(context, x, y, z, destX, y, destZ);
                 if (hardness1 >= COST_INF) {
                     return COST_INF;
                 }
