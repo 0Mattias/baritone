@@ -73,6 +73,8 @@ import static baritone.pathing.precompute.Ternary.*;
  */
 public interface MovementHelper extends ActionCosts, Helper {
 
+    double STEP_ON_EGGS_COST = 200; // or on a sculk shrieker. a detour of about forty blocks is better
+
     static boolean avoidBreaking(CalculationContext context, int x, int y, int z, BlockState state) {
         // same as the one below except the "is this block ever ok to break" bit is precomputed instead of a list scan every time
         return !context.bsi.worldBorder.canPlaceAt(x, z)
@@ -204,9 +206,6 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block instanceof CauldronBlock) {
             return NO;
         }
-        if (block == Blocks.SCULK_SHRIEKER || block == Blocks.TURTLE_EGG) {
-            return NO; // low enough to step on, but that calls the warden, or breaks the eggs
-        }
         if (isLowObstacle(block) || block instanceof BasePressurePlateBlock) {
             return MAYBE;
         }
@@ -220,25 +219,74 @@ public interface MovementHelper extends ActionCosts, Helper {
     /**
      * Higher than a carpet, so we step onto it instead of walking through it
      */
-    private static boolean isLowObstacle(Block block) {
-        return block instanceof CandleBlock || block == Blocks.DAYLIGHT_DETECTOR;
+    static boolean isLowObstacle(Block block) {
+        return block instanceof CandleBlock || block == Blocks.DAYLIGHT_DETECTOR || isBetterNotSteppedOn(block);
     }
 
     /**
-     * Whether there is room to step onto a low obstacle here, which takes a ceiling three high, also where we come from
+     * Low enough to step on, but that calls the warden, or breaks the eggs. So we go around, or dig it up. Where we may
+     * not break it we do step on it when there's no other way, or a single one would close a passage
      */
-    private static boolean canStepOver(BlockStateInterface bsi, int x, int y, int z) {
-        if (canWalkThroughBlockState(bsi.get0(x, y + 2, z)) == NO) {
-            return false;
-        }
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            int sideX = x + side.getStepX();
-            int sideZ = z + side.getStepZ();
-            if (canWalkThroughBlockState(bsi.get0(sideX, y + 1, sideZ)) != NO && canWalkThroughBlockState(bsi.get0(sideX, y + 2, sideZ)) == NO) {
-                return false;
+    static boolean isBetterNotSteppedOn(Block block) {
+        return block == Blocks.SCULK_SHRIEKER || block == Blocks.TURTLE_EGG;
+    }
+
+    private static boolean mayBreak(Block block) {
+        return (Baritone.settings().allowBreak.value || Baritone.settings().allowBreakAnyway.value.contains(block))
+                && !Baritone.settings().blocksToDisallowBreaking.value.contains(block);
+    }
+
+    /**
+     * Standing on a low obstacle takes a ceiling three high, also at the place next to it where we come from or go to
+     */
+    static boolean isTooLowToStepUp(BlockStateInterface bsi, int x, int y, int z) {
+        return canWalkThroughBlockState(bsi.get0(x, y + 1, z)) != NO && canWalkThroughBlockState(bsi.get0(x, y + 2, z)) == NO;
+    }
+
+    /**
+     * Whether there's a low obstacle here that we could stand on, but not on the way to or from a place next to it, like
+     * a doorway. That is only known when we know the way, so canWalkThrough says yes to it
+     */
+    private static boolean isInTheWay(BlockStateInterface bsi, int x, int y, int z, BlockState state, int nextX, int nextZ) {
+        return isLowObstacle(state.getBlock()) && isTooLowToStepUp(bsi, nextX, y, nextZ) && canWalkThrough(bsi, x, y, z, state);
+    }
+
+    /**
+     * What it takes to break the low obstacles that are in the way of a step to a neighbouring block, one up or down at
+     * most. Those that we can't stand on at all aren't in here
+     */
+    static double costOfLowObstacles(CalculationContext context, int x, int y, int z, int destX, int destY, int destZ) {
+        double cost = 0;
+        if (y >= destY) {
+            BlockState src = context.get(x, y, z);
+            if (isInTheWay(context.bsi, x, y, z, src, destX, destZ)) {
+                cost += costOfBreaking(context, x, y, z, src, false);
             }
         }
-        return true;
+        if (destY >= y) {
+            BlockState dest = context.get(destX, destY, destZ);
+            if (isInTheWay(context.bsi, destX, destY, destZ, dest, x, z)) {
+                cost += costOfBreaking(context, destX, destY, destZ, dest, false);
+            }
+        }
+        return cost;
+    }
+
+    /**
+     * The low obstacles that costOfLowObstacles is about
+     */
+    static List<BetterBlockPos> lowObstaclesInTheWay(BlockStateInterface bsi, BetterBlockPos src, BetterBlockPos dest) {
+        if (Math.abs(src.x - dest.x) + Math.abs(src.z - dest.z) != 1 || Math.abs(src.y - dest.y) > 1) {
+            return Collections.emptyList();
+        }
+        List<BetterBlockPos> result = new ArrayList<>(2);
+        if (src.y >= dest.y && isInTheWay(bsi, src.x, src.y, src.z, bsi.get0(src.x, src.y, src.z), dest.x, dest.z)) {
+            result.add(src);
+        }
+        if (dest.y >= src.y && isInTheWay(bsi, dest.x, dest.y, dest.z, bsi.get0(dest.x, dest.y, dest.z), src.x, src.z)) {
+            result.add(dest);
+        }
+        return result;
     }
 
     /**
@@ -298,7 +346,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
 
         if (isLowObstacle(block)) {
-            return canWalkOn(bsi, x, y - 1, z) && canStepOver(bsi, x, y, z);
+            return !(isBetterNotSteppedOn(block) && mayBreak(block))
+                    && canWalkOn(bsi, x, y - 1, z)
+                    && canWalkThroughBlockState(bsi.get0(x, y + 2, z)) != NO;
         }
 
         if (isTrap(bsi, x, y, z, state)) {
@@ -719,34 +769,40 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     static double getMiningDurationTicks0(CalculationContext context, int x, int y, int z, BlockState state, boolean includeFalling) {
-        Block block = state.getBlock();
         if (!canWalkThrough(context, x, y, z, state)) {
-            if (!state.getFluidState().isEmpty()) {
-                return COST_INF;
-            }
-            double mult = context.breakCostMultiplierAt(x, y, z, state);
-            if (mult >= COST_INF) {
-                return COST_INF;
-            }
-            if (avoidBreaking(context, x, y, z, state)) {
-                return COST_INF;
-            }
-            double strVsBlock = context.toolSet.getStrVsBlock(state);
-            if (strVsBlock <= 0) {
-                return COST_INF;
-            }
-            double result = 1 / strVsBlock;
-            result += context.breakBlockAdditionalCost;
-            result *= mult;
-            if (includeFalling) {
-                BlockState above = context.get(x, y + 1, z);
-                if (above.getBlock() instanceof FallingBlock) {
-                    result += getMiningDurationTicks(context, x, y + 1, z, above, true);
-                }
-            }
-            return result;
+            return costOfBreaking(context, x, y, z, state, includeFalling);
+        }
+        if (isBetterNotSteppedOn(state.getBlock())) {
+            return STEP_ON_EGGS_COST;
         }
         return 0; // we won't actually mine it, so don't check fallings above
+    }
+
+    private static double costOfBreaking(CalculationContext context, int x, int y, int z, BlockState state, boolean includeFalling) {
+        if (!state.getFluidState().isEmpty()) {
+            return COST_INF;
+        }
+        double mult = context.breakCostMultiplierAt(x, y, z, state);
+        if (mult >= COST_INF) {
+            return COST_INF;
+        }
+        if (avoidBreaking(context, x, y, z, state)) {
+            return COST_INF;
+        }
+        double strVsBlock = context.toolSet.getStrVsBlock(state);
+        if (strVsBlock <= 0) {
+            return COST_INF;
+        }
+        double result = 1 / strVsBlock;
+        result += context.breakBlockAdditionalCost;
+        result *= mult;
+        if (includeFalling) {
+            BlockState above = context.get(x, y + 1, z);
+            if (above.getBlock() instanceof FallingBlock) {
+                result += getMiningDurationTicks(context, x, y + 1, z, above, true);
+            }
+        }
+        return result;
     }
 
     static boolean isBottomSlab(BlockState state) {

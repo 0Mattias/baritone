@@ -17,13 +17,20 @@
 
 package baritone.process;
 
+import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
 import baritone.pathing.movement.CalculationContext;
+import baritone.utils.BlockStateInterface;
+import baritone.utils.accessor.IChunkArray;
+import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.accessor.ILoadedChunks;
 import baritone.utils.accessor.IPalettedContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -62,8 +69,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * What #mine finds when there are more than mineMaxOreLocationsCount ores near the player that it may not mine.
@@ -130,7 +141,7 @@ public class MineScanTest {
     /**
      * Never made with this constructor
      */
-    private static final class Chunks extends ClientChunkCache {
+    private static final class Chunks extends ClientChunkCache implements IClientChunkProvider {
 
         private LevelChunk chunk;
 
@@ -146,6 +157,16 @@ public class MineScanTest {
         @Override
         public boolean hasChunk(int x, int z) {
             return x == 0 && z == 0;
+        }
+
+        @Override
+        public ILoadedChunks createThreadSafeCopy() {
+            return (x, z) -> getChunk(x, z, ChunkStatus.FULL, false); // nothing changes in here
+        }
+
+        @Override
+        public IChunkArray extractReferenceArray() {
+            throw new UnsupportedOperationException();
         }
     }
 
@@ -214,6 +235,16 @@ public class MineScanTest {
     }
 
     private List<BlockPos> search(List<BlockPos> blacklist) {
+        return MineProcess.searchWorld(new CalculationContext(baritone()), new BlockOptionalMetaLookup(Blocks.COAL_ORE),
+                settings.mineMaxOreLocationsCount.value, Collections.emptyList(), blacklist, Collections.emptyList());
+    }
+
+    private List<BlockPos> search(boolean onGameThread, List<BlockPos> known, LongScan longScan) {
+        return MineProcess.searchWorld(new CalculationContext(baritone(), !onGameThread), new BlockOptionalMetaLookup(Blocks.COAL_ORE),
+                settings.mineMaxOreLocationsCount.value, known, Collections.emptyList(), Collections.emptyList(), longScan);
+    }
+
+    private Baritone baritone() {
         LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
         TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
         TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
@@ -242,12 +273,15 @@ public class MineScanTest {
                     return null;
                 case "playerFeet":
                     return new BetterBlockPos(8, 40, 8);
+                case "getSelectedBlock":
+                    return Optional.empty();
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
         });
-        return MineProcess.searchWorld(new CalculationContext(TestBaritone.with(ctx)), new BlockOptionalMetaLookup(Blocks.COAL_ORE),
-                settings.mineMaxOreLocationsCount.value, Collections.emptyList(), blacklist, Collections.emptyList());
+        Baritone baritone = TestBaritone.with(ctx);
+        baritone.bsi = new BlockStateInterface(ctx);
+        return baritone;
     }
 
     @Test
@@ -277,5 +311,55 @@ public class MineScanTest {
         List<BlockPos> nearest = search();
         assertEquals((int) settings.mineMaxOreLocationsCount.value, nearest.size());
         assertEquals(Collections.emptyList(), search(nearest));
+    }
+
+    @Test
+    public void theGameDoesNotWaitForALongScan() {
+        set(settings.allowOnlyExposedOres, true);
+        put(8, 100, 8, 2);
+        LongScan longScan = new LongScan();
+        assertEquals(Collections.emptyList(), search(true, Collections.emptyList(), longScan));
+        assertTrue("nobody looks any further", longScan.isDue());
+        assertEquals(Collections.singletonList(new BlockPos(8, 100, 8)), search(false, Collections.emptyList(), longScan));
+    }
+
+    @Test
+    public void oneLongScanDoesNotFollowOnTheOther() {
+        set(settings.allowOnlyExposedOres, true);
+        put(8, 100, 8, 2);
+        LongScan longScan = new LongScan();
+        List<BlockPos> found = search(false, Collections.emptyList(), longScan);
+        assertEquals(Collections.singletonList(new BlockPos(8, 100, 8)), found);
+        put(8, 90, 8, 2);
+        assertEquals("looked at everything again, or forgot what it knew", found, search(false, found, longScan));
+    }
+
+    /**
+     * What's nearest is looked at right away, and the rest on another thread. Until that is done, nothing says that there
+     * are none, so it neither ends nor goes exploring
+     */
+    @Test
+    public void waitsForTheFirstLongScan() throws Exception {
+        set(settings.allowOnlyExposedOres, true);
+        set(settings.mineScanDroppedItems, false);
+        set(settings.legitMine, false);
+        set(settings.exploreForBlocks, false);
+        set(settings.mineGoalUpdateInterval, 0);
+        set(settings.assumeExternalAutoTool, true); // there is none
+        put(8, 100, 8, 2);
+        MineProcess process = new MineProcess(baritone());
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.COAL_ORE));
+        assertTrue("ended", process.isActive());
+        for (int tick = 0; tick < 1000; tick++) {
+            PathingCommand command = process.onTick(false, true);
+            assertNotNull("ended", command);
+            if (command.goal != null) {
+                assertTrue(command.goal.toString(), command.goal.isInGoal(8, 100, 8));
+                return;
+            }
+            assertEquals(PathingCommandType.REQUEST_PAUSE, command.commandType);
+            Thread.sleep(10);
+        }
+        fail("never looked any further");
     }
 }

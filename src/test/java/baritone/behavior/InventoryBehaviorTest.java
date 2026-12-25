@@ -21,6 +21,8 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
+import baritone.api.event.events.TickEvent;
+import baritone.api.event.events.type.EventState;
 import baritone.api.schematic.FillSchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
@@ -172,6 +174,60 @@ public class InventoryBehaviorTest {
         // the game ignores that, and nobody may think that they are on the hotbar now
         assertFalse(rocketsMoved(true, true));
         assertEquals(Collections.emptyList(), moved);
+    }
+
+    private void isForgottenWhileAChestIsOpen(boolean askedBefore) {
+        Settings settings = TestSettings.get();
+        boolean allowInventory = settings.allowInventory.value;
+        settings.allowInventory.value = true;
+        settings.inventoryMoveOnlyIfStationary.value = false;
+        try {
+            TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+            TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+            TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+            player.getInventory().setItem(20, new ItemStack(Items.COBBLESTONE, 64));
+            IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+                if (method.getName().equals("windowClick")) {
+                    moved.add((Integer) args[1]);
+                    return null;
+                }
+                throw new UnsupportedOperationException(method.getName());
+            });
+            IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "player":
+                        return player;
+                    case "playerController":
+                        return controller;
+                    default:
+                        throw new UnsupportedOperationException(method.getName());
+                }
+            });
+            InventoryBehavior inventory = new InventoryBehavior(TestBaritone.with(ctx));
+            TestBaritone.set(Behavior.class, inventory, "ctx", ctx);
+            TickEvent tick = new TickEvent(EventState.PRE, TickEvent.Type.IN, 0);
+            InventoryMenu chest = TestBaritone.allocate(InventoryMenu.class);
+            // too soon after the last move, or with the chest open already
+            player.containerMenu = askedBefore ? player.inventoryMenu : chest;
+            inventory.ticksSinceLastInventoryMove = askedBefore ? -5 : 100;
+            assertFalse(inventory.attemptToPutOnHotbar(20, slot -> false));
+            player.containerMenu = chest;
+            inventory.onTick(tick);
+            // #stop, and the player puts something else there
+            player.getInventory().setItem(20, new ItemStack(Items.DIAMOND, 5));
+            player.containerMenu = player.inventoryMenu;
+            inventory.ticksSinceLastInventoryMove = 100;
+            inventory.onTick(tick);
+            assertEquals("the diamonds went to the hotbar", Collections.emptyList(), moved);
+        } finally {
+            settings.allowInventory.value = allowInventory;
+        }
+    }
+
+    @Test
+    public void whatWasAskedForIsForgottenWhileAChestIsOpen() {
+        isForgottenWhileAChestIsOpen(false);
+        isForgottenWhileAChestIsOpen(true);
     }
 
     @Test

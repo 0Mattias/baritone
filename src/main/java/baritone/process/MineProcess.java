@@ -89,6 +89,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private ResourceKey<Level> dimension; // the one we were told to mine in
     private int tickCount;
     private volatile boolean rescanning;
+    private volatile LongScan longScan = new LongScan();
 
     public MineProcess(Baritone baritone) {
         super(baritone);
@@ -156,13 +157,15 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
         List<BlockPos> curr = new ArrayList<>(knownOreLocations);
         // rescan does nothing in legit mode, so don't copy the chunk provider and spin up a thread for it to do nothing
-        if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 && !Baritone.settings().legitMine.value && !rescanning) { // big brain
+        LongScan longScan = this.longScan;
+        if ((mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 || longScan.isDue()) && !Baritone.settings().legitMine.value && !rescanning) { // big brain
             CalculationContext context = new CalculationContext(baritone, true);
             rescanning = true; // it can take longer than the interval, so don't start another one on top of it
             Baritone.getExecutor().execute(() -> {
                 try {
                     rescan(curr, context);
                 } finally {
+                    longScan.lookedAround();
                     rescanning = false;
                 }
             });
@@ -275,6 +278,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
 
         boolean legit = Baritone.settings().legitMine.value;
+        boolean onlyLookedNearby = longScan.isDue(); // before asking what it has found
         // an item can fall or drift away on water. where it was when we last looked for ores there's nothing now, and until
         // we look again we'd turn round for something else
         List<BlockPos> dropped = droppedItemsScan();
@@ -307,6 +311,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (!legit && onlyKnown) {
             // what is in this chunk may have come only now, and what was dug up may still be falling
             return emptyScans < 3 ? new PathingCommand(null, PathingCommandType.REQUEST_PAUSE) : null;
+        }
+        if (!legit && onlyLookedNearby) {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
         if (!legit && !Baritone.settings().exploreForBlocks.value) {
             return null;
@@ -448,6 +455,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
     private void rescan(List<BlockPos> already, CalculationContext context) {
+        LongScan longScan = this.longScan; // before the filter, as mine() sets it last
         BlockOptionalMetaLookup lookedFor = this.filter;
         BlockOptionalMetaLookup filter = filterFilter();
         if (filter == null) {
@@ -461,7 +469,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             return; // the next tick says so
         }
         List<BlockPos> dropped = droppedItemsScan();
-        List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped);
+        List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped, longScan);
         leaveOut(locs, dropped);
         locs.addAll(dropped);
         synchronized (this) {
@@ -472,7 +480,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 return; // turned on in the meantime
             }
             emptyScans = locs.isEmpty() ? emptyScans + 1 : 0;
-            if (!locs.isEmpty() || Baritone.settings().exploreForBlocks.value) {
+            boolean onlyLookedNearby = !context.safeForThreadedUse && longScan.isDue();
+            if (!locs.isEmpty() || Baritone.settings().exploreForBlocks.value || onlyLookedNearby) {
                 knownOreLocations = locs;
                 return;
             }
@@ -726,6 +735,11 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     }
 
     public static List<BlockPos> searchWorld(CalculationContext ctx, BlockOptionalMetaLookup filter, int max, List<BlockPos> alreadyKnown, List<BlockPos> blacklist, List<BlockPos> dropped) {
+        return searchWorld(ctx, filter, max, alreadyKnown, blacklist, dropped, null);
+    }
+
+    // without a LongScan it looks at everything there is, whatever that takes
+    static List<BlockPos> searchWorld(CalculationContext ctx, BlockOptionalMetaLookup filter, int max, List<BlockPos> alreadyKnown, List<BlockPos> blacklist, List<BlockPos> dropped, LongScan longScan) {
         List<BlockPos> locs = new ArrayList<>();
         List<Block> untracked = new ArrayList<>();
         for (BlockOptionalMeta bom : filter.blocks()) {
@@ -759,8 +773,12 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             // the scan ends at max hits. when most of those may not be mined there can be others further away that may.
             // the blacklist doesn't count here: once there's no way to any of the nearest, it's time to look elsewhere,
             // and not to go through all the others down there, one failed search after another
-            if (max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, Collections.emptyList(), Collections.emptyList()).size() < max / 2.0) {
+            if (max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, Collections.emptyList(), Collections.emptyList()).size() < max / 2.0
+                    && (longScan == null || longScan.mayStart(!ctx.safeForThreadedUse))) {
                 hits = scanForPlausible(ctx, filter, max);
+                if (longScan != null) {
+                    longScan.ended();
+                }
             }
             locs.addAll(hits);
         }
@@ -933,6 +951,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.outOfReach = Collections.emptySet();
         this.ticksWithoutTool = 0;
         this.death.forget();
+        this.longScan = new LongScan();
         if (filter != null) {
             baritone.getPathingControlManager().orderGiven(this);
             this.dimension = ctx.world().dimension();

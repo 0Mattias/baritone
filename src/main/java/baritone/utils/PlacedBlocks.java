@@ -139,6 +139,9 @@ public final class PlacedBlocks {
      * Whether we'd get hurt if we were on top of this block and it wasn't there
      */
     static boolean hurtsToFallPast(IPlayerContext ctx, BetterBlockPos pos) {
+        if (ctx.player().getAbilities().invulnerable) {
+            return false; // creative
+        }
         BlockStateInterface bsi = new BlockStateInterface(ctx);
         for (int i = 1; i <= Baritone.settings().maxFallHeightNoWater.value; i++) {
             BlockState state = bsi.get0(pos.x, pos.y - i, pos.z);

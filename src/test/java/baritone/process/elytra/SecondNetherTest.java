@@ -24,8 +24,11 @@ import baritone.api.Settings;
 import baritone.process.ElytraProcess;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -112,6 +115,44 @@ public class SecondNetherTest {
         settings.elytraAllowAboveRoof.value = true;
         assertEquals(256, height());
         assertTrue(fliesOverTheRoof());
+    }
+
+    private void assertSees(boolean expected, double fromY, double toY) {
+        NetherPathfinderContext terrain = new NetherPathfinderContext(1, null, game.world());
+        ElytraBehavior flight = new ElytraBehavior(game.baritone, null, terrain, new BlockPos(1500, 64, 8), false);
+        try {
+            assertEquals(fromY + " to " + toY, expected, flight.raytrace(new Vec3(7.3, fromY, 8.4), new Vec3(8.2, toY, 8.6)));
+            assertEquals(toY + " to " + fromY, expected, flight.raytrace(8.2, toY, 8.6, 7.3, fromY, 8.4));
+            assertEquals("eight at once", expected, flight.raytrace(1, new double[]{7.3, fromY, 8.4}, new double[]{8.2, toY, 8.6}, NetherPathfinderContext.Visibility.ALL));
+        } finally {
+            flight.destroy();
+            terrain.destroy();
+        }
+    }
+
+    /**
+     * Asking the world for thousands of lines a tick made the game stand still on a climb. What we haven't seen of the
+     * terrain counts as solid
+     */
+    @Test
+    public void whatIsAboveTheBuildLimitIsAirAndTheRestComesFromTheTerrain() {
+        join(Level.OVERWORLD, BuiltinDimensionTypes.OVERWORLD);
+        assertSees(true, 340, 321);
+        assertSees(true, 340, 320);
+        assertSees(false, 340, 318);
+    }
+
+    @Test
+    public void overTheRoofThereAreBlocks() {
+        join(Level.NETHER, BuiltinDimensionTypes.NETHER);
+        game.player.input = new ClientInput();
+        TestBaritone.set(Player.class, game.player, "inventory", new Inventory(game.player));
+        TestWorld blocks = new TestWorld();
+        blocks.set(7, 140, 8, Blocks.STONE.defaultBlockState());
+        blocks.set(8, 140, 8, Blocks.STONE.defaultBlockState());
+        TestBaritone.set(ClientLevel.class, game.world(), "chunkSource", TestBaritone.get(ClientLevel.class, blocks.world(), "chunkSource"));
+        assertSees(true, 170, 150);
+        assertSees(false, 150, 130);
     }
 
     @Test

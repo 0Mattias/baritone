@@ -70,6 +70,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
         }
         if (ctx.player().containerMenu != ctx.player().inventoryMenu) {
             // we have a crafting table or a chest or something open
+            lastTickRequestedMove = null; // by the time it's closed there can be something else in that slot, and nobody who wants it
             return;
         }
         ticksSinceLastInventoryMove++;

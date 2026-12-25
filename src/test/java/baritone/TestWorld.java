@@ -86,6 +86,7 @@ public final class TestWorld implements IPlayerContext {
     private static final class Chunks extends ClientChunkCache {
 
         private LevelChunk chunk;
+        private LevelChunk empty;
 
         private Chunks() {
             super(null, 0);
@@ -93,7 +94,7 @@ public final class TestWorld implements IPlayerContext {
 
         @Override
         public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
-            return x == 0 && z == 0 ? chunk : null;
+            return x == 0 && z == 0 ? chunk : load ? empty : null; // the game too has an empty one for what isn't there
         }
     }
 
@@ -179,6 +180,14 @@ public final class TestWorld implements IPlayerContext {
                 new DimensionType.MonsterSettings(false, true, ConstantInt.of(0), 0));
         TestBaritone.set(Level.class, level, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, level, "dimensionTypeRegistration", Holder.direct(dimension));
+        LevelChunkSection[] none = new LevelChunkSection[sections.length];
+        for (int i = 0; i < none.length; i++) {
+            none[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), null);
+        }
+        chunks.empty = TestBaritone.allocate(LevelChunk.class);
+        TestBaritone.set(ChunkAccess.class, chunks.empty, "sections", none);
+        TestBaritone.set(ChunkAccess.class, chunks.empty, "levelHeightAccessor", LevelHeightAccessor.create(MIN_Y, HEIGHT));
+        TestBaritone.set(LevelChunk.class, chunks.empty, "level", level);
         TestBaritone.set(ClientLevel.class, level, "chunkSource", chunks);
 
         TestBaritone.set(Entity.class, player, "level", level);

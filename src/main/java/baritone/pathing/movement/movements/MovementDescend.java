@@ -121,8 +121,16 @@ public class MovementDescend extends Movement {
         //A is plausibly breakable by either descend or fall
         //C, D, etc determine the length of the fall
 
+        double lowObstacles = MovementHelper.costOfLowObstacles(context, x, y, z, destX, y - 1, destZ);
+        if (lowObstacles >= COST_INF) {
+            return;
+        }
+
         BlockState below = context.get(destX, y - 2, destZ);
         if (!MovementHelper.canWalkOn(context, destX, y - 2, destZ, below)) {
+            if (lowObstacles != 0) {
+                return; // a fall doesn't break what we stand on
+            }
             dynamicFallCost(context, x, y, z, destX, destZ, totalCost, below, res);
             return;
         }
@@ -140,7 +148,7 @@ public class MovementDescend extends Movement {
             // use this ratio to apply the soul sand speed penalty to our 0.8 block distance
             walk *= WALK_ONE_OVER_SOUL_SAND_COST / WALK_ONE_BLOCK_COST;
         }
-        totalCost += walk + Math.max(FALL_N_BLOCKS_COST[1], CENTER_AFTER_FALL_COST);
+        totalCost += lowObstacles + walk + Math.max(FALL_N_BLOCKS_COST[1], CENTER_AFTER_FALL_COST);
         if (below.getBlock() == Blocks.FARMLAND) {
             totalCost += TRAMPLE_COST;
         }
@@ -157,7 +165,7 @@ public class MovementDescend extends Movement {
             // and potentially replace the water we're going to fall into
             return false;
         }
-        if (!MovementHelper.canWalkThrough(context, destX, y - 2, destZ, below)) {
+        if (!MovementHelper.canWalkThrough(context, destX, y - 2, destZ, below) || MovementHelper.isBetterNotSteppedOn(below.getBlock())) {
             return false;
         }
         if (context.minFallHeight <= 3 && MovementHelper.isWater(below) && y - 3 >= context.minY && MovementHelper.isWater(context.get(destX, y - 3, destZ)) && MovementHelper.canWalkOn(context, destX, y - 3, destZ)) {
@@ -220,6 +228,9 @@ public class MovementDescend extends Movement {
                 costSoFar += LADDER_DOWN_ONE_COST;
                 effectiveStartHeight = newY;
                 continue;
+            }
+            if (MovementHelper.isBetterNotSteppedOn(ontoBlock.getBlock())) {
+                return false;
             }
             if (ontoBlock.getBlock() != Blocks.SCAFFOLDING && MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
                 continue;

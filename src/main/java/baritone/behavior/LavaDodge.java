@@ -20,6 +20,7 @@ package baritone.behavior;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.pathing.movement.MovementHelper;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -29,10 +30,12 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.LavaFluid;
 import net.minecraft.world.phys.AABB;
 
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,12 +46,16 @@ import java.util.PriorityQueue;
 
 /**
  * While we stand and think, in a pause, or in front of what we build or dig, lava can flow onto our block. A search from in
- * there takes its time and finds nothing, and three seconds are enough to die. So this looks for a dry place a few steps
- * away, to go to first. Never over an edge, one block down at the most
+ * there takes its time and finds nothing, two seconds are enough to die, and we swim slower than it flows. So this looks for
+ * a place that it doesn't get to, to go to before it's here. Never over an edge, one block down at the most
  */
 final class LavaDodge {
 
-    private static final int MOST_STEPS = 6;
+    private static final int MOST_STEPS = 14;
+    private static final int FAR = MOST_STEPS + 7; // lava from there gets to where we'd go
+    private static final int HIGH = 12;
+    private static final int STEP = 6; // ticks
+    private static final int NEVER = Integer.MAX_VALUE;
     private static final int KEEP_AWAY = 3; // blocks to the next lava, if there's such a place
 
     private LavaDodge() {}
@@ -116,10 +123,6 @@ final class LavaDodge {
                 && !(state.getBlock() instanceof DoorBlock || state.getBlock() instanceof SignBlock || state.getBlock() instanceof LadderBlock);
     }
 
-    private static boolean isLava(Level world, BlockPos pos) {
-        return world.getFluidState(pos).getType() instanceof LavaFluid;
-    }
-
     private static boolean isFire(Level world, BlockPos pos) {
         return world.getBlockState(pos).getBlock() instanceof BaseFireBlock;
     }
@@ -128,44 +131,110 @@ final class LavaDodge {
         return isLava(world, feet) || isFire(world, feet) || isLava(world, feet.above()) || isFire(world, feet.above());
     }
 
-    static boolean isSafe(IPlayerContext ctx, BetterBlockPos feet) {
+    /**
+     * Whether we can stand there without burning, for now
+     */
+    static boolean isDry(IPlayerContext ctx, BetterBlockPos feet) {
         return !isHot(ctx.world(), feet) && MovementHelper.canWalkOn(ctx, feet.below()) && MovementHelper.canWalkThrough(ctx, feet)
-                && MovementHelper.canWalkThrough(ctx, feet.above()) && ctx.world().getBlockState(feet.below()).getBlock() != Blocks.MAGMA_BLOCK
-                && !lavaIsComing(ctx.world(), feet);
+                && MovementHelper.canWalkThrough(ctx, feet.above()) && ctx.world().getBlockState(feet.below()).getBlock() != Blocks.MAGMA_BLOCK;
+    }
+
+    static boolean isLava(Level world, BlockPos pos) {
+        return world.getFluidState(pos).getType() instanceof LavaFluid;
     }
 
     /**
+     * Where the lava around here gets to in what time, as it flows by itself. It doesn't look for holes to go to first, so
+     * some of it may stay dry
+     *
+     * @return Ticks by position, 0 where it already is
+     */
+    static Long2IntOpenHashMap spread(Level world, BlockPos feet) {
+        boolean fast = world.dimensionType().ultraWarm();
+        int dropOff = fast ? 1 : 2;
+        Long2IntOpenHashMap arrival = new Long2IntOpenHashMap();
+        arrival.defaultReturnValue(NEVER);
+        Long2IntOpenHashMap amounts = new Long2IntOpenHashMap();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-FAR, -MOST_STEPS / 2, -FAR), feet.offset(FAR, HIGH, FAR))) {
+            FluidState fluid = world.getFluidState(pos);
+            if (fluid.getType() instanceof LavaFluid) {
+                arrival.put(pos.asLong(), 0);
+                amounts.put(pos.asLong(), fluid.isSource() ? 8 : fluid.getValue(FlowingFluid.FALLING) ? 7 + dropOff : fluid.getAmount());
+                queue.add(pos.immutable());
+            }
+        }
+        while (!queue.isEmpty()) {
+            BlockPos pos = queue.poll();
+            int then = arrival.get(pos.asLong()) + (fast ? 10 : 30);
+            int amount = amounts.get(pos.asLong());
+            BlockPos below = pos.below();
+            boolean falls = letsLavaIn(world.getBlockState(below));
+            if (falls) {
+                flowTo(below, 7 + dropOff, then, arrival, amounts, queue);
+            }
+            if (falls || amount <= dropOff || isLava(world, below) && !world.getFluidState(pos).isSource()) {
+                continue;
+            }
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos next = pos.relative(side);
+                if (Math.abs(next.getX() - feet.getX()) <= FAR && Math.abs(next.getZ() - feet.getZ()) <= FAR && letsLavaIn(world.getBlockState(next))) {
+                    flowTo(next, amount - dropOff, then, arrival, amounts, queue);
+                }
+            }
+        }
+        return arrival;
+    }
+
+    private static void flowTo(BlockPos pos, int amount, int then, Long2IntOpenHashMap arrival, Long2IntOpenHashMap amounts, ArrayDeque<BlockPos> queue) {
+        long key = pos.asLong();
+        if (amounts.get(key) < amount) {
+            amounts.put(key, amount);
+            arrival.put(key, Math.min(then, arrival.get(key)));
+            queue.add(pos);
+        }
+    }
+
+    /**
+     * To the nearest place that no lava gets to, and out of its way in time. If it gets everywhere, to where that takes it
+     * longest
+     *
      * @return The blocks to walk through, without the first one unless that's where to stay. Empty if there's no way
      */
     static List<BetterBlockPos> findWay(IPlayerContext ctx, BetterBlockPos feet) {
-        Map<BetterBlockPos, Double> costs = new HashMap<>();
+        Long2IntOpenHashMap arrival = spread(ctx.world(), feet);
+        Map<BetterBlockPos, Integer> costs = new HashMap<>();
         Map<BetterBlockPos, BetterBlockPos> cameFrom = new HashMap<>();
-        PriorityQueue<BetterBlockPos> queue = new PriorityQueue<>(Comparator.comparingDouble(costs::get)); // a cost is final once it's in there
-        costs.put(feet, 0D);
+        PriorityQueue<BetterBlockPos> queue = new PriorityQueue<>(Comparator.comparingInt(costs::get)); // a cost is final once it's in there
+        costs.put(feet, 0);
         queue.add(feet);
         BetterBlockPos best = null;
-        double bestCost = Double.POSITIVE_INFINITY;
+        int bestCost = Integer.MAX_VALUE;
         while (!queue.isEmpty()) {
             BetterBlockPos pos = queue.poll();
-            double cost = costs.get(pos);
+            int cost = costs.get(pos);
             if (cost >= bestCost) {
                 break;
             }
-            if (isSafe(ctx, pos) && cost + 2 * tooClose(ctx.world(), pos) < bestCost) {
+            int comes = Math.min(arrival.get(pos.asLong()), arrival.get(pos.above().asLong()));
+            int toStay = cost + 2 * STEP * tooClose(ctx.world(), pos) + (comes == NEVER ? 0 : 1000 - Math.min(comes, 500));
+            if (toStay < bestCost && comes > cost && isDry(ctx, pos)) {
                 best = pos;
-                bestCost = cost + 2 * tooClose(ctx.world(), pos);
+                bestCost = toStay;
             }
             for (Direction side : Direction.Plane.HORIZONTAL) {
                 BetterBlockPos next = step(ctx, pos, pos.relative(side));
                 if (next == null || costs.containsKey(next) || Math.abs(next.x - feet.x) + Math.abs(next.z - feet.z) > MOST_STEPS) {
                     continue;
                 }
-                costs.put(next, cost + 1 + Math.abs(next.y - pos.y) + (isHot(ctx.world(), next) ? 6 : 0));
+                int there = cost + STEP * (1 + Math.abs(next.y - pos.y));
+                boolean burns = isHot(ctx.world(), next) || Math.min(arrival.get(next.asLong()), arrival.get(next.above().asLong())) <= there;
+                costs.put(next, there + (burns ? 6 * STEP : 0));
                 cameFrom.put(next, pos);
                 queue.add(next);
             }
         }
-        if (best == null) {
+        if (best == null || best.equals(feet) && bestCost >= 500) { // no use in going anywhere
             return Collections.emptyList();
         }
         LinkedList<BetterBlockPos> way = new LinkedList<>();
