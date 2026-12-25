@@ -73,7 +73,9 @@ def wrong(d, plan, x, z):
         m = re.match(r"execute (if|unless) block ~(-?\d+) ~(-?\d+) ~(-?\d+) (\S+) run scoreboard players add (\w+)", l)
         if m and d.s.passed(f"block {x + int(m[2])} {G + int(m[3])} {z + int(m[4])} {m[5]}") == (m[6] != "right") and (m[6] == "right" or m[1] == "if"): out.append(f"{m[2]} {m[3]} {m[4]} should be {m[5]}")
         elif m and m[6] != "right" and m[1] == "unless" and not d.s.passed(f"block {x + int(m[2])} {G + int(m[3])} {z + int(m[4])} {m[5]}"): out.append(f"{m[2]} {m[3]} {m[4]} should be empty")
-    d.lab.say(f"  not right: {out[:12]}")
+    def stands(q):
+        a = "%d %d %d" % tuple(int(c) + o for c, o in zip(q.split()[:3], (x, G, z))); n = q.split()[-1].split("[")[0]; return next((k for k in ("air", f"{n}[type=top]", f"{n}[type=double]", f"{n}[type=bottom]", n, "dirt", "oak_slab", "cobblestone", "oak_planks") if d.s.passed(f"block {a} {k}")), "something else") if ":" in n else "something"
+    d.lab.say(f"  not right: {[q + ', is ' + stands(q) for q in out[:8]]}, {len(out)} in all")
 
 
 def way(d, crew, seconds):
