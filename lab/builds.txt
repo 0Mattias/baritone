@@ -25,10 +25,10 @@ go a583c4c502d6240f2129efd8a1d491515d702b61  claude/fork-next-3-go
 group1 e586cccae31ce30350a80926f82566300a280ab0  1.21.4 of the fork since December 25
 g5 0b7989848290e24160cba6e6ed5ea0075447840b  claude/fork-next-5
 all ff8e6db4e5e48f8f97250171caa9c6114f7ce19f  claude/fork-next-5
-m1.21.5 bf19c58b19db6f75e1540684d7b0eb1aa0f75fbb 1.21.5 claude/fork-next-5-1.21.5
-m1.21.8 6f1b564a4c82c07d053b0c547adf472b27392969 1.21.8 claude/fork-next-5-1.21.8
-m1.21.10 fee6d061c03693e6cbcafc1ddef381f67c223f48 1.21.10 claude/fork-next-5-1.21.10
-m1.21.11 463ff20c35c02b1d5d975d885ce2e75907143536 1.21.11 claude/fork-next-5-1.21.11
-m26.1 ae07fba641d7b3980de46813e17024f5cd5f93d5 26.1.2 claude/fork-next-5-26.1
-m26.2 5519f30f9340eb29e18a58299831e3157f8c82c0 26.2 claude/fork-next-5-26.2
-six 96f5b5f82af780ba50897827c995ae6db2691acb  claude/fork-next-6, the small group on top
+six 372c5b6c79bbf89bee8f6adf256eb0b1776fdbdf  claude/fork-next-6, the small group on top
+m1.21.5 20afba4f0e4cfa309c83f0dabb3f967955bd830a 1.21.5 claude/fork-next-6-1.21.5
+m1.21.8 d9e821e473056e63c151d1db311a4a4283ca8423 1.21.8 claude/fork-next-6-1.21.8
+m1.21.10 e7eebdec7f01c369e619c34e4d2cc44489a3741d 1.21.10 claude/fork-next-6-1.21.10
+m1.21.11 4b433acda505b90f4d73f7d81dd951550ea037cc 1.21.11 claude/fork-next-6-1.21.11
+m26.1 1acef2fc882e5d9d958c9e75eb6671bb554af759 26.1.2 claude/fork-next-6-26.1
+m26.2 51565e18d0ca0d11d3b76f714926d10aec8ee3a9 26.2 claude/fork-next-6-26.2

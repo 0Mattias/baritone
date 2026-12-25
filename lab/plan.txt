@@ -1,5 +1,10 @@
-# eleventh run: the bots' checks that shared a world with a lava lake, each in a world of its own
-U-A5 | bots | all | A5
-U-A6 | bots | all | A6
-U-A7 | bots | all | A7
-U-A2a | bots | all | A2a:1
+# twelfth run: everything, the small group too, on the newer versions
+W26.2 | versions | m26.2 | 1 2 4 5 6 7 8 9
+& W26.2-look | second_look | m26.2 | a,b,c,e
+W1.21.10 | versions | m1.21.10 | 1 2 3 5 6 7 8 9
+W1.21.5 | versions | m1.21.5 | 1 2 3 5 6 7
+W1.21.8 | versions | m1.21.8 | 1 2 3 5 6 7
+W1.21.11 | versions | m1.21.11 | 1 2 3 5 6 7
+W26.1 | versions | m26.1 | 1 2 3 5 6 7
+W26.2-swarm | versions | m26.2 | 10 11 13c
+W1.21.10-swarm | versions | m1.21.10 | 10 11 13c
