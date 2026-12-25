@@ -38,6 +38,7 @@ import net.minecraft.world.entity.animal.PolarBear;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Drowned;
 import net.minecraft.world.entity.monster.EnderMan;
@@ -491,12 +492,13 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     }
 
     /**
-     * The skeleton that is about to shoot at it, or has only just done so
+     * The skeleton that is about to shoot at it, or has only just done so. A blaze burns while it does, and what it throws sets
+     * nothing on fire that a shield stops
      */
     private LivingEntity archer(final List<LivingEntity> foes, final Vec3 eyes) {
         final LivingEntity draws = foes.stream()
-                .filter(foe -> foe instanceof AbstractSkeleton && foe.isUsingItem() && foe.getTicksUsingItem() >= DRAWN && this.sees(foe.getEyePosition(), eyes))
-                .findFirst().orElse(null);
+                .filter(foe -> (foe instanceof AbstractSkeleton && foe.isUsingItem() && foe.getTicksUsingItem() >= DRAWN || foe instanceof Blaze && foe.isOnFire()) && this.sees(foe.getEyePosition(), eyes))
+                .min(Comparator.comparingDouble(foe -> foe.distanceToSqr(ctx.player()))).orElse(null);
         if (draws != null) {
             this.archer = draws;
             this.arrow = ARROW_TICKS;
