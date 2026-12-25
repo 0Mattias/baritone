@@ -1,4 +1,3 @@
-# where hits in the air on H1 come from: worlds of their own, land that is there already, and a server that is held up for a moment now and then
-J-fresh*3 | known_J | jlook | --n 6
-J-again | known_J | jlook | --n 1 --again 6
-J-lag | known_J | jlook | --n 1 --again 6 --lag 0.15,1.0
+# the zombie that hits back on 26.2: with the rules' old names, and with both
+J-zomold | known_J | n26.2 | zombie
+J-zomnew | known_J | n26.2 | zombie rules

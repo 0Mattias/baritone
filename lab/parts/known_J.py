@@ -4,7 +4,8 @@
 
 again: this many flights more in the same world, with a new game. lag: hold the server still for so many seconds, once in so many. With "vs" both builds fly in turns.
 A build that prints EL lines gets the last 45 of them shown before each hit."""
-import argparse, random, re, threading, time
+import argparse, pathlib, random, re, threading, time
+from parts import skills
 from parts.flights import ROUTES, fly, server
 
 
@@ -21,7 +22,14 @@ def show(lab, g, mark):
     if el: lab.say(f"   server's seconds {[b for a, b in slow if a <= 40]}; ticks without the lock {sum('NOLOCK' in l for l in el)}, no pitch {sum('NOPITCH' in l for l in el)}, escapes {sum('ESCAPE' in l for l in el)} of {len(el)}")
 
 
+def zombie(lab, more):
+    """zombie [rules]: skills.py's fight with a zombie, ten times. With "rules" out of data/skills_J.py, which sets the rules by their newer names as well"""
+    f = lab.src / "swarm/skills.py"; said = (pathlib.Path(__file__).parent.parent / "data/skills_J.py" if "rules" in more else f).read_text()
+    f.write_text(said.replace('@trial(3, 3, "Kills a zombie that hits back', '@trial(10, 10, "Kills a zombie that hits back')); skills.run(lab, ["--only", "hit_zombie"])
+
+
 def run(lab, more):
+    if more[:1] == ["zombie"]: return zombie(lab, more)
     a = argparse.ArgumentParser(); a.add_argument("--n", type=int, default=4); a.add_argument("--only", default="H1"); a.add_argument("--again", type=int, default=0); a.add_argument("--lag", default=""); a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[])
     a = a.parse_args(more); tally = {}; builds = ["new", "old"] if lab.jars["old"] else ["new"]
     for n in a.only.split(","):
