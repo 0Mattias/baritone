@@ -414,7 +414,7 @@ public class MineProcessTest {
             assertTrue("fails forever", ++failed < 10);
             assertNotNull(process.onTick(false, true)); // while it looks once more
         }
-        assertEquals("once more, at any cost", 1, failed);
+        assertEquals("once more at any cost, and once more off its level", 2, failed);
         assertFalse(process.isActive());
     }
 
@@ -601,6 +601,51 @@ public class MineProcessTest {
         process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
         goal = process.onTick(false, true).goal;
         assertTrue("that was asked for", goal.heuristic(5, 40, 5) < goal.heuristic(5, 39, 5));
+    }
+
+    /**
+     * Over the bottom of the nether lie open caves, and walking there costs next to nothing
+     */
+    @Test
+    public void staysOnItsLevelWithLegitMine() {
+        set(settings.exploreForBlocks, true);
+        settings.legitMineYLevel.value = 60;
+        MineProcess process = afterTheLastOre();
+        Goal goal = process.onTick(false, true).goal; // at y 64
+        assertTrue("a cave far away finds as much for who sees through walls", goal.heuristic(300, 95, 5) < goal.heuristic(5, 64, 5));
+
+        settings.legitMine.value = true;
+        goal = process.onTick(false, true).goal;
+        assertTrue("goes up into the caves", goal.heuristic(300, 95, 5) > goal.heuristic(5, 64, 5));
+        assertTrue("can't get around lava", goal.heuristic(50, 68, 5) < goal.heuristic(5, 64, 5));
+
+        settings.legitMineYLevel.value = -50; // the way down is long, and there may be a hill on it
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        goal = process.onTick(false, true).goal;
+        assertTrue(goal.heuristic(50, 68, 5) - goal.heuristic(50, 64, 5) < 40);
+        assertTrue(goal.heuristic(5, 0, 5) < goal.heuristic(5, 64, 5));
+    }
+
+    /**
+     * In a hole between bedrock and lava the only way on is up
+     */
+    @Test
+    public void leavesItsLevelWhenThereIsNoOtherWay() {
+        set(settings.exploreForBlocks, true);
+        settings.legitMine.value = true;
+        settings.legitMineYLevel.value = 64;
+        MineProcess process = afterTheLastOre();
+        process.onTick(false, true);
+        Goal goal = process.onTick(true, true).goal; // at any cost
+        assertTrue(goal.heuristic(50, 80, 5) > goal.heuristic(5, 64, 5));
+        process.onTick(false, true);
+        goal = process.onTick(true, true).goal;
+        assertTrue("stays in the hole", goal.heuristic(50, 80, 5) < goal.heuristic(5, 64, 5));
+        process.onTick(false, true);
+        assertNull("for ever", process.onTick(true, true));
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        goal = process.onTick(false, true).goal;
+        assertTrue("a new one starts on its level", goal.heuristic(50, 80, 5) > goal.heuristic(5, 64, 5));
     }
 
     /**
