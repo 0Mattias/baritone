@@ -791,6 +791,37 @@ public class BuilderTickTest {
         assertFalse(builder.isPaused());
     }
 
+    /**
+     * In the water below it, it could never get out through there again, and would drown
+     */
+    @Test
+    public void doesNotCloseItselfInUnderWater() {
+        put(0, 71, 1, Blocks.AIR); // or it would be done in between
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        put(SIZE, 64, 1, Blocks.WATER);
+        standAt(SIZE, 64, 1);
+        start();
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        for (int i = 0; i < 10; i++) {
+            assertNotNull("goes up for it instead of placing it from here", builder.onTick(false, true).goal);
+        }
+    }
+
+    /**
+     * Lying logs go up there whether they were there before or not
+     */
+    @Test
+    public void putsNoLogOverItsHeadInTheWater() {
+        put(SIZE, 64, 1, Blocks.WATER);
+        put(SIZE, 65, 1, Blocks.WATER);
+        standAt(SIZE, 64, 1);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        builder.build("lid", new StaticSchematic(new BlockState[][][]{{{log(Direction.Axis.X)}}}), new Vec3i(SIZE, 66, 1));
+        for (int i = 0; i < 10; i++) {
+            assertNotNull("gets out of there first", builder.onTick(false, true).goal);
+        }
+    }
+
     @Test
     public void replaceKeepsTheRest() {
         assertKeepsTheRest();

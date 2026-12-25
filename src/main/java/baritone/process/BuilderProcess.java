@@ -751,6 +751,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private Optional<Placement> searchForPlacables(BuilderCalculationContext bcc, List<BlockState> desirableOnHotbar) {
         BetterBlockPos center = ctx.playerFeet();
+        boolean swimming = MovementHelper.isLiquid(bcc.bsi.get0(center)); // there's no climbing out through what we close above us
         boolean climbing = isClimbing();
         for (int dx = -5; dx <= 5; dx++) {
             for (int dy = -5; dy <= 5; dy++) {
@@ -760,8 +761,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     int z = center.z + dz;
                     // up there we'd only wall ourselves in. but what we've broken on the way down we close from below, or we'd
                     // climb up there once more, and have to get down through it again
-                    boolean wasRight = dy > 0 && !climbing && undone.containsKey(new BetterBlockPos(x, y, z));
-                    if (dy > 2 && !wasRight) {
+                    boolean wasRight = dy > 0 && !climbing && !swimming && undone.containsKey(new BetterBlockPos(x, y, z));
+                    if (dy > 2 && !wasRight || swimming && dy > 0 && dx == 0 && dz == 0) {
                         continue;
                     }
                     BlockState desired = bcc.getSchematic(x, y, z, bcc.bsi.get0(x, y, z));
