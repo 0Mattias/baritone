@@ -19,6 +19,8 @@ package baritone.cache;
 
 import baritone.api.utils.BlockUtils;
 import baritone.pathing.movement.MovementHelper;
+import baritone.utils.accessor.IPalettedContainer;
+import baritone.utils.accessor.IPalettedContainer.IData;
 import baritone.utils.pathing.PathingBlockType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -38,6 +40,7 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
+import java.util.function.IntFunction;
 
 import static baritone.utils.BlockStateInterface.getFromChunk;
 
@@ -58,6 +61,10 @@ public final class ChunkPacker {
      * @param level The level that the chunk is in, which is only asked about water at the edge of the chunk
      */
     static CachedChunk pack(LevelChunkSection[] chunkInternalStorageArray, int height, int minY, ChunkPos pos, BlockGetter level) {
+        return pack(chunkInternalStorageArray, height, minY, pos, level, ChunkPacker::numbers);
+    }
+
+    static CachedChunk pack(LevelChunkSection[] chunkInternalStorageArray, int height, int minY, ChunkPos pos, BlockGetter level, Numbers numbers) {
         //long start = System.nanoTime() / 1000000L;
 
         Map<String, List<BlockPos>> specialBlocks = new HashMap<>();
@@ -69,8 +76,8 @@ public final class ChunkPacker {
         // blocks also come in runs of one state (stone, deepslate, the air of a cave), so most of them don't
         // even need looking up
         Packed[] seen = new Packed[256];
-        BlockState lastState = null;
         Packed last = null;
+        int[] ids = new int[4096];
         try {
             for (int y0 = 0; y0 < height / 16; y0++) {
                 LevelChunkSection extendedblockstorage = chunkInternalStorageArray[y0];
@@ -88,36 +95,40 @@ public final class ChunkPacker {
                     // ~14 empty sections in a normal overworld chunk, twice per chunk (load and unload)
                     continue;
                 }
-                PalettedContainer<BlockState> bsc = extendedblockstorage.getStates();
-                int yReal = y0 << 4;
-                // the mapping of BlockStateContainer.getIndex from xyz to index is y << 8 | z << 4 | x;
-                // for better cache locality, iterate in that order
-                for (int y1 = 0; y1 < 16; y1++) {
-                    int y = y1 | yReal;
-                    for (int z = 0; z < 16; z++) {
-                        for (int x = 0; x < 16; x++) {
-                            int index = CachedChunk.getPositionIndex(x, y, z);
-                            BlockState state = bsc.get(x, y1, z);
-                            if (state != lastState) {
-                                lastState = state;
-                                int slot = System.identityHashCode(state) & (seen.length - 1);
-                                last = seen[slot];
-                                if (last == null || last.state != state) {
-                                    last = seen[slot] = new Packed(state);
-                                }
+                // getting the blocks out one at a time was most of the work, though all that a section has is a number for
+                // each, and they lie in the order that we want them in: y << 8 | z << 4 | x, like in the words
+                IntFunction<BlockState> states = numbers.get(extendedblockstorage.getStates(), ids);
+                int lastId = -1; // the next section has its own numbers
+                for (int i = 0; i < 4096; i += 32) {
+                    long word = 0;
+                    for (int j = 0; j < 32; j++) {
+                        int id = ids[i | j];
+                        if (id != lastId) {
+                            BlockState state = states.apply(id);
+                            lastId = id;
+                            int slot = System.identityHashCode(state) & (seen.length - 1);
+                            last = seen[slot];
+                            if (last == null || last.state != state) {
+                                last = seen[slot] = new Packed(state);
                             }
-                            long bits = last.bits;
+                        }
+                        long bits = last.bits;
+                        if (bits < 0 || last.name != null) {
+                            int x = j & 15;
+                            int y = y0 << 4 | i >> 8;
+                            int z = (i | j) >> 4 & 15;
                             if (bits == Packed.WATER) {
-                                bits = bits(getWaterType(state, chunkInternalStorageArray, x, y, z, level, pos, y + minY));
+                                bits = bits(getWaterType(last.state, chunkInternalStorageArray, x, y, z, level, pos, y + minY));
                             } else if (bits == Packed.SETTING) {
-                                bits = bits(getPathingBlockType(state));
+                                bits = bits(getPathingBlockType(last.state));
                             }
-                            words[index >> 6] |= bits << (index & 63);
                             if (last.name != null) {
                                 specialBlocks.computeIfAbsent(last.name, b -> new ArrayList<>()).add(new BlockPos(x, y + minY, z));
                             }
                         }
+                        word |= bits << (j << 1);
                     }
+                    words[(y0 << 12 | i) >> 5] = word; // two bits for each, see CachedChunk.getPositionIndex
                 }
             }
         } catch (Exception e) {
@@ -146,6 +157,25 @@ public final class ChunkPacker {
             }
         }
         return new CachedChunk(pos.x, pos.z, height, bitSet, blocks, specialBlocks, System.currentTimeMillis());
+    }
+
+    /**
+     * What a section has in place of its blocks. Only a test has its own, as what the game keeps them in is out of reach there
+     */
+    interface Numbers {
+
+        /**
+         * @param ids Where the number of each block goes
+         * @return What the numbers stand for
+         */
+        IntFunction<BlockState> get(PalettedContainer<BlockState> blocks, int[] ids);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static IntFunction<BlockState> numbers(PalettedContainer<BlockState> blocks, int[] ids) {
+        IData<BlockState> data = ((IPalettedContainer<BlockState>) blocks).getData();
+        data.getStorage().unpack(ids);
+        return data.getPalette()::valueFor;
     }
 
     /**

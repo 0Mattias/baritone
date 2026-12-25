@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.IntFunction;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -201,6 +202,19 @@ public class ChunkPackerTest {
         }
     }
 
+    // what a section has in the game. here nothing gives out what it keeps its blocks in
+    private static IntFunction<BlockState> numbers(PalettedContainer<BlockState> blocks, int[] ids) {
+        List<BlockState> palette = new ArrayList<>();
+        for (int i = 0; i < 4096; i++) {
+            BlockState state = blocks.get(i & 15, i >> 8, i >> 4 & 15);
+            if (!palette.contains(state)) {
+                palette.add(state);
+            }
+            ids[i] = palette.indexOf(state);
+        }
+        return palette::get;
+    }
+
     // works out every block on its own, as the reference
     private static PathingBlockType slowType(World world, int x, int y, int z) {
         BlockState state = world.get(x, y, z);
@@ -278,7 +292,7 @@ public class ChunkPackerTest {
             }
         }
 
-        CachedChunk packed = ChunkPacker.pack(world.middleSections(), height, world.minY, world.middle, world);
+        CachedChunk packed = ChunkPacker.pack(world.middleSections(), height, world.minY, world.middle, world, ChunkPackerTest::numbers);
         assertEquals(world.middle.x, packed.x);
         assertEquals(world.middle.z, packed.z);
         assertEquals(height, packed.height);
@@ -338,7 +352,7 @@ public class ChunkPackerTest {
             }
         };
 
-        CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, level);
+        CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, level, ChunkPackerTest::numbers);
 
         assertTrue(section.hasOnlyAir());
         assertEquals(PathingBlockType.AVOID, typeAt(packed, 5, 0, 5));
@@ -404,18 +418,7 @@ public class ChunkPackerTest {
     public void magmaIsPackedByWhatTheSettingIsAtThatBlock() {
         Settings settings = TestSettings.get();
         BlockState magma = Blocks.MAGMA_BLOCK.defaultBlockState();
-        boolean[] packing = {false};
-        // a section of magma whose block in the middle changes the setting as the packer reads it, so the change comes
-        // in the middle of a run of one state, and the packer has to ask about magma again at the blocks after it
-        PalettedContainer<BlockState> states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES) {
-            @Override
-            public BlockState get(int x, int y, int z) {
-                if (packing[0] && x == 8 && y == 8 && z == 8) {
-                    settings.allowWalkOnMagmaBlocks.value = true;
-                }
-                return super.get(x, y, z);
-            }
-        };
+        PalettedContainer<BlockState> states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
         for (int y = 0; y < 16; y++) {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
@@ -432,8 +435,18 @@ public class ChunkPackerTest {
         Boolean before = settings.allowWalkOnMagmaBlocks.value;
         settings.allowWalkOnMagmaBlocks.value = false;
         try {
-            packing[0] = true;
-            CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, new World(pos, 256, 0));
+            // the block in the middle has a number of its own, and the setting changes when the packer asks what that is. so
+            // the change comes in the middle of a lot of magma, and the packer has to ask about it again at the blocks after it
+            CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, new World(pos, 256, 0), (blocks, ids) -> {
+                Arrays.fill(ids, 0);
+                ids[8 << 8 | 8 << 4 | 8] = 1;
+                return id -> {
+                    if (id == 1) {
+                        settings.allowWalkOnMagmaBlocks.value = true;
+                    }
+                    return magma;
+                };
+            });
             assertTrue("the block in the middle was never read, so the setting didn't change", settings.allowWalkOnMagmaBlocks.value);
             BitSet data = BitSet.valueOf(packed.toByteArray());
             int change = CachedChunk.getPositionIndex(8, 8, 8) >> 1;
