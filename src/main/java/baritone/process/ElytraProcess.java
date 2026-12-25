@@ -318,6 +318,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
+            if (Baritone.settings().disconnectOnArrival.value && !ctx.player().onGround() && !ctx.player().isInWater()) {
+                baritone.getInputOverrideHandler().clearAllKeys();
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the glide can end a block above the ground
+            }
             logDirect("Done :)");
             baritone.getInputOverrideHandler().clearAllKeys();
             this.logOffOnceDown();
