@@ -33,6 +33,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
@@ -41,7 +42,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
@@ -359,7 +359,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private PathingCommand use(final boolean isSafeToCancel) {
         final BlockPos on = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
         final Direction side = this.task.side == null ? null : Direction.byName(this.task.side);
-        final Predicate<ItemStack> what = this.task.what == null ? stack -> stack.isEmpty() || stack.getItem() instanceof PickaxeItem : SwarmClicks.named(this.task.what);
+        final Predicate<ItemStack> what = this.task.what == null ? stack -> stack.isEmpty() || stack.is(ItemTags.PICKAXES) : SwarmClicks.named(this.task.what);
         if (this.clicked && this.waiting-- > 0) {
             return STAY;
         }
