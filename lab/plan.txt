@@ -1,14 +1,5 @@
-# twenty-sixth run: group 17 on all seven versions
-K-hang*3 | batch10 | seventeen | 10.27
-K-fast*3 | batch10 | seventeen | 10.12fast
-K-level | batch10 | seventeen | 10.11,10.12,10.10
-K-mine | batch56 | seventeen | 5
-K-4 | batch34 | seventeen | 4
-K-core | core | seventeen |
-K-routes | flights | seventeen | routes --n 1
-N26.2 | versions | h26.2 | 1 2 3 5 6 7 9
-N26.1 | versions | h26.1 | 1 2 3 5 6 7 9
-N1.21.11 | versions | h1.21.11 | 1 2 3 5 6 7 9
-N1.21.10 | versions | h1.21.10 | 1 2 3 5 6 7 9
-N1.21.8 | versions | h1.21.8 | 1 2 3 5 6 7 9
-N1.21.5 | versions | h1.21.5 | 1 2 3 5 6 7 9
+# twenty-seventh run: Nether flights on 26.1 with and without group 17, after one brush with a wall, and legitMine in natural worlds
+O-with*4 | versions | h26.1 | 3
+O-without*4 | versions | g26.1 | 3
+O-level | level | seventeen vs sixteen | --n 3 --fast
+O-level-slow | level | seventeen vs sixteen | --n 3
