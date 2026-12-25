@@ -274,6 +274,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 allowAboveRoof = Baritone.settings().elytraAllowAboveRoof.value;
                 this.resetState();
             }
+            if (NetherPathfinderContext.lookForRoof(ctx)) { // our own chunk wasn't there yet when the flight was planned
+                this.resetState();
+            }
         } catch (IllegalArgumentException e) {
             logDirect(e.getMessage(), ChatFormatting.RED);
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
