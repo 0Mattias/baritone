@@ -42,6 +42,7 @@ import baritone.pathing.movement.movements.MovementFall;
 import baritone.process.elytra.*;
 import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.BlockStateInterface;
 import baritone.utils.PathingCommandContext;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -434,6 +435,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (this.walkOut()) {
+            if (this.wayOut == null) {
+                return noWayOut();
+            }
             return new PathingCommandContext(this.wayOut, PathingCommandType.SET_GOAL_AND_PATH, this.wayOut.isOutOfSnow() ? new CalculationContext(baritone, true) : new OnlyWalkCalculationContext(baritone));
         }
 
@@ -544,7 +548,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * Powder snow holds on to whoever stands in it. A jump goes half a block up, and the way to a place to jump off from
      * can't lead out of there, since nothing gets broken on it. So first get out as anybody on foot would
      *
-     * @return Whether we're walking
+     * @return Whether we want to. There can be no way out
      */
     private boolean walkOut() {
         final boolean pathing = baritone.getPathingBehavior().getCurrent() != null;
@@ -553,7 +557,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return false;
             }
             logDirect("In powder snow, getting out of it first");
-            this.startWalkingOut(WayOut.ofSnow(ctx.playerFeet(), this::isPowderSnow));
+            this.startWalkingOut(WayOut.ofSnow(ctx.playerFeet(), this::isPowderSnow, this.canStand()));
         } else if (!pathing && this.wayOut.isInGoal(ctx.playerFeet())) {
             this.wayOut = null;
             this.state = State.START_FLYING;
@@ -570,8 +574,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     private boolean isStuckInSnow() {
-        return (this.hasFlown || Baritone.settings().elytraAutoJump.value) && ctx.player().onGround() && !isForSwarm()
+        return ctx.player().isInPowderSnow && ctx.player().onGround() && (this.hasFlown || Baritone.settings().elytraAutoJump.value) && !isForSwarm()
                 && (this.isPowderSnow(ctx.playerFeet()) || this.isPowderSnow(ctx.playerFeet().above()));
+    }
+
+    private Predicate<BlockPos> canStand() {
+        final BlockStateInterface bsi = new BlockStateInterface(ctx); // asked thousands of times
+        return feet -> MovementHelper.canWalkThrough(bsi, feet.getX(), feet.getY(), feet.getZ())
+                && MovementHelper.canWalkThrough(bsi, feet.getX(), feet.getY() + 1, feet.getZ())
+                && MovementHelper.canWalkOn(bsi, feet.getX(), feet.getY() - 1, feet.getZ())
+                && !this.isHotOrWet(feet.below());
     }
 
     private boolean isPowderSnow(BlockPos pos) {
@@ -661,21 +673,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, this.jumpedInLava);
             return true;
         }
-        final float enough = Math.min(Hop.ENOUGH_HEALTH, player.getMaxHealth());
-        if (wanted && standing && !this.hop.isInHop() && this.hop.waitsToHeal(player.getHealth(), enough, this::isLavaClose)) {
+        if (wanted && standing && !this.hop.isInHop() && this.healsFirst(player)) {
             wanted = false;
-            if (!this.saidHealing) {
-                this.saidHealing = true;
-                logDirect("Touched down with " + Mth.ceil(player.getHealth()) + " health left. Taking off again once it's " + Mth.ceil(enough) + ", or jump yourself");
-                if (Baritone.settings().notificationOnPathComplete.value) {
-                    logNotification("Waiting on the ground, low on health", true);
-                }
-            }
         }
         final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position(), this::isLavaClose);
         if (action == Hop.Action.JUMP && !this.walkedOutFromUnder && !this.hasRoomToHop()) {
             this.walkedOutFromUnder = true;
-            final WayOut open = WayOut.toOpenRoom(ctx.playerFeet(), this::isLoadedAir, this::isHotOrWet);
+            final WayOut open = WayOut.toOpenRoom(ctx.playerFeet(), this::isLoadedAir, this.canStand());
             if (open != null) {
                 logDirect("Touched down where it's too low to take off, walking out from under it");
                 this.hop.letGo();
@@ -695,6 +699,21 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         }
         return this.hop.isInHop();
+    }
+
+    private boolean healsFirst(LocalPlayer player) {
+        final float enough = Math.min(Hop.ENOUGH_HEALTH, player.getMaxHealth());
+        if (!this.hop.waitsToHeal(player.getHealth(), enough, this::isLavaClose)) {
+            return false;
+        }
+        if (!this.saidHealing) {
+            this.saidHealing = true;
+            logDirect("Touched down with " + Mth.ceil(player.getHealth()) + " health left. Taking off again once it's " + Mth.ceil(enough) + ", or jump yourself");
+            if (Baritone.settings().notificationOnPathComplete.value) {
+                logNotification("Waiting on the ground, low on health", true);
+            }
+        }
+        return true;
     }
 
     /** Whether we're in the middle of a jump to take off again. Nobody else should press a key then */

@@ -33,21 +33,28 @@ import java.util.function.Predicate;
  */
 public final class WayOut implements Goal {
 
-    private static final int MAX_SNOW = 20_000;
+    private static final int MAX_SNOW = 5_000;
     private static final int ROOM_DISTANCE = 16;
     private static final int ROOM_HEIGHT_DIFFERENCE = 5;
     private static final int ROOM = 4; // to jump, and for the start of the flight
 
-    private final LongOpenHashSet snow; // or null
-    private final LongOpenHashSet spots; // or null
+    private final LongOpenHashSet spots;
+    private final boolean outOfSnow;
 
-    private WayOut(LongOpenHashSet snow, LongOpenHashSet spots) {
-        this.snow = snow;
+    private WayOut(LongOpenHashSet spots, boolean outOfSnow) {
         this.spots = spots;
+        this.outOfSnow = outOfSnow;
     }
 
-    /** Out of the powder snow that somebody stands in, all of it that hangs together */
-    public static WayOut ofSnow(BetterBlockPos feet, Predicate<BlockPos> isSnow) {
+    /**
+     * Out of the powder snow that somebody stands in, to where they can stand beside it or on its edge. Not into a hole
+     * dug in its side, there's no taking off from there
+     *
+     * @param canStand Whether somebody can stand there as it is
+     * @return null if there's no such place
+     */
+    public static WayOut ofSnow(BetterBlockPos feet, Predicate<BlockPos> isSnow, Predicate<BlockPos> canStand) {
+        final LongOpenHashSet spots = new LongOpenHashSet();
         final LongOpenHashSet snow = new LongOpenHashSet();
         final Queue<BlockPos> queue = new ArrayDeque<>();
         queue.add(feet);
@@ -60,8 +67,16 @@ public final class WayOut implements Goal {
             for (Direction side : Direction.values()) {
                 queue.add(new BlockPos(pos.getX() + side.getStepX(), pos.getY() + side.getStepY(), pos.getZ() + side.getStepZ()));
             }
+            for (int y = pos.getY(); y <= pos.getY() + 1; y++) {
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    final BlockPos beside = new BlockPos(pos.getX() + side.getStepX(), y, pos.getZ() + side.getStepZ());
+                    if (canStand.test(beside)) {
+                        spots.add(BlockPos.asLong(beside.getX(), beside.getY(), beside.getZ()));
+                    }
+                }
+            }
         }
-        return new WayOut(snow, null);
+        return spots.isEmpty() ? null : new WayOut(spots, true);
     }
 
     /**
@@ -69,19 +84,19 @@ public final class WayOut implements Goal {
      *
      * @return null if there's no such place
      */
-    public static WayOut toOpenRoom(BetterBlockPos feet, Predicate<BlockPos> air, Predicate<BlockPos> hotOrWet) {
+    public static WayOut toOpenRoom(BetterBlockPos feet, Predicate<BlockPos> air, Predicate<BlockPos> canStand) {
         final LongOpenHashSet spots = new LongOpenHashSet();
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = feet.x - ROOM_DISTANCE; x <= feet.x + ROOM_DISTANCE; x++) {
             for (int z = feet.z - ROOM_DISTANCE; z <= feet.z + ROOM_DISTANCE; z++) {
                 for (int y = feet.y - ROOM_HEIGHT_DIFFERENCE; y <= feet.y + ROOM_HEIGHT_DIFFERENCE; y++) {
-                    if (air.test(pos.set(x, y, z)) && !air.test(pos.set(x, y - 1, z)) && !hotOrWet.test(pos) && hasRoom(x, y, z, air, pos)) {
+                    if (hasRoom(x, y, z, air, pos) && canStand.test(pos.set(x, y, z))) {
                         spots.add(BlockPos.asLong(x, y, z));
                     }
                 }
             }
         }
-        return spots.isEmpty() ? null : new WayOut(null, spots);
+        return spots.isEmpty() ? null : new WayOut(spots, false);
     }
 
     private static boolean hasRoom(int x, int y, int z, Predicate<BlockPos> air, BlockPos.MutableBlockPos pos) {
@@ -98,15 +113,12 @@ public final class WayOut implements Goal {
     }
 
     public boolean isOutOfSnow() {
-        return this.snow != null;
+        return this.outOfSnow;
     }
 
     @Override
     public boolean isInGoal(int x, int y, int z) {
-        if (this.spots != null) {
-            return this.spots.contains(BlockPos.asLong(x, y, z));
-        }
-        return !this.snow.contains(BlockPos.asLong(x, y, z)) && !this.snow.contains(BlockPos.asLong(x, y + 1, z));
+        return this.spots.contains(BlockPos.asLong(x, y, z));
     }
 
     @Override
@@ -116,6 +128,6 @@ public final class WayOut implements Goal {
 
     @Override
     public String toString() {
-        return this.spots != null ? "WayOut{to one of " + this.spots.size() + " open places}" : "WayOut{out of " + this.snow.size() + " powder snow}";
+        return "WayOut{" + (this.outOfSnow ? "out of the powder snow" : "to an open place") + ", " + this.spots.size() + " spots}";
     }
 }

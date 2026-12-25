@@ -124,6 +124,7 @@ public class ElytraOnFootTest {
     }
 
     private void fillWithSnow() {
+        yard.me().isInPowderSnow = true;
         for (int x = 7; x <= 9; x++) {
             for (int z = 7; z <= 9; z++) {
                 for (int y = 64; y <= 66; y++) {
@@ -141,15 +142,16 @@ public class ElytraOnFootTest {
         Goal out = command.goal;
         assertFalse(out.isInGoal(8, 64, 8));
         assertFalse("still in it, one further", out.isInGoal(9, 64, 8));
-        assertFalse("head in it", out.isInGoal(8, 63, 9));
+        assertFalse("under it", out.isInGoal(8, 63, 9));
+        assertFalse("no floor, only the snow", out.isInGoal(8, 67, 8));
         assertTrue(out.isInGoal(10, 64, 8));
-        assertTrue(out.isInGoal(8, 67, 8));
         yard.put(8, 64, 8, Blocks.AIR);
         yard.put(8, 65, 8, Blocks.AIR);
         assertSame("a new one every tick would never get a path", out, tick().goal);
         assertEquals("said once: " + yard.chat, 1, yard.chat.stream().filter(line -> line.contains("powder snow")).count());
 
-        yard.stand(12, 64, 8);
+        yard.stand(10, 64, 8);
+        yard.me().isInPowderSnow = false;
         command = tick();
         assertEquals(ElytraProcess.State.LOCATE_JUMP, process.state);
         assertEquals(PathingCommandType.SET_GOAL_AND_PAUSE, command.commandType);
@@ -186,6 +188,30 @@ public class ElytraOnFootTest {
             assertEquals(0, goal.heuristic(8, -60, 8), 0);
             assertTrue(goal.heuristic(8, y, 8) > 0);
         }
+    }
+
+    /**
+     * With its top level with the ground. From a tunnel in the side of the pit there's no taking off either
+     */
+    @Test
+    public void getsOutOfAPitOntoItsEdge() {
+        yard.me().isInPowderSnow = true;
+        for (int x = 4; x <= 12; x++) {
+            for (int z = 4; z <= 12; z++) {
+                for (int y = 64; y <= 66; y++) {
+                    yard.put(x, y, z, x > 6 && x < 10 && z > 6 && z < 10 ? Blocks.POWDER_SNOW : Blocks.STONE);
+                }
+                yard.put(x, 67, z, Blocks.SNOW);
+            }
+        }
+        for (int x = 7; x <= 9; x++) {
+            for (int z = 7; z <= 9; z++) {
+                yard.put(x, 67, z, Blocks.AIR);
+            }
+        }
+        Goal out = tick().goal;
+        assertFalse("into the wall", out.isInGoal(6, 64, 8));
+        assertTrue("on the edge, with a layer of snow on it", out.isInGoal(6, 67, 8));
     }
 
     @Test
