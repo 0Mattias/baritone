@@ -7,7 +7,7 @@ runs = json.loads(os.environ["RUNS"]); here = pathlib.Path.cwd()
 
 def command(r, out, display):
     c = ["xvfb-run", "-n", str(display), "-s", "-screen 0 1280x720x24", sys.executable, "-u", "lab/run.py", r["part"], "--new", f"jars/{r['new']}.jar", *(["--old", f"jars/{r['old']}.jar"] if r["old"] else []),
-         "--src", f"src-{r['new'][:8]}", "--mc", "mc", "--mod", "tools/labtool.jar", "--control", "tools/baritone-control", "--out", str(out), *r["more"].split()]
+         "--src", f"src-{r['new'][:8]}", "--mc", "mc", "--mod", "tools/labtool.jar", "--control", "tools/baritone-control", "--out", str(out), "--work", f"work-{r['name']}", *r["more"].split()]
     return c
 
 
