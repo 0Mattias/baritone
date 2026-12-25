@@ -186,6 +186,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final LongOpenHashSet bentNow = new LongOpenHashSet();
     private volatile LongOpenHashSet undoneTooOften = new LongOpenHashSet(); // replaced and never changed, searches read it
     private static final int UNDONE_TOO_OFTEN = 4;
+    private final Long2IntOpenHashMap unturned = new Long2IntOpenHashMap(); // since when a rail lies wrong though both ends have another one, see waitsForItsTurn
+    private static final int TICKS_TO_TURN = 20; // only the server turns it
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
     private boolean closesHoleAbove; // what we could place in this tick is one of those, and we're below it
     private boolean breaksSneaking; // what we found to break is only in sight from lower down
@@ -437,6 +439,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         undone.clear();
         bent.clear();
         bentNow.clear();
+        unturned.clear();
         undoneTooOften = new LongOpenHashSet();
         noWayRound = 0;
         ticksWithoutPath = 0;
@@ -605,7 +608,79 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private static boolean isBent(BlockState current, BlockState desired) {
-        return isFlatRail(desired) && current.getBlock() == desired.getBlock();
+        return desired.getBlock() instanceof BaseRailBlock && current.getBlock() == desired.getBlock();
+    }
+
+    private static RailShape railShape(BlockState rail) {
+        return rail.getValue(((BaseRailBlock) rail.getBlock()).getShapeProperty());
+    }
+
+    private static List<BlockPos> endsOf(RailShape shape, BlockPos pos) {
+        switch (shape) {
+            case NORTH_SOUTH:
+                return ImmutableList.of(pos.north(), pos.south());
+            case EAST_WEST:
+                return ImmutableList.of(pos.east(), pos.west());
+            case ASCENDING_EAST:
+                return ImmutableList.of(pos.east().above(), pos.west());
+            case ASCENDING_WEST:
+                return ImmutableList.of(pos.west().above(), pos.east());
+            case ASCENDING_NORTH:
+                return ImmutableList.of(pos.north().above(), pos.south());
+            case ASCENDING_SOUTH:
+                return ImmutableList.of(pos.south().above(), pos.north());
+            case SOUTH_EAST:
+                return ImmutableList.of(pos.south(), pos.east());
+            case SOUTH_WEST:
+                return ImmutableList.of(pos.south(), pos.west());
+            case NORTH_WEST:
+                return ImmutableList.of(pos.north(), pos.west());
+            default:
+                return ImmutableList.of(pos.north(), pos.east());
+        }
+    }
+
+    /**
+     * Whether there is a rail at both ends of this one, each the way it should be, so that this one would have turned by now
+     */
+    private static boolean hasBothEnds(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        for (BlockPos end : endsOf(railShape(desired), pos)) {
+            BlockPos there = bcc.bsi.get0(end).getBlock() instanceof BaseRailBlock ? end : end.below(); // that one comes up to us
+            BlockState rail = bcc.bsi.get0(there);
+            if (!(rail.getBlock() instanceof BaseRailBlock) || !bcc.bsi.worldContainsLoadedChunk(there.getX(), there.getZ())) {
+                return false;
+            }
+            BlockState wanted = bcc.getSchematic(there.getX(), there.getY(), there.getZ(), rail);
+            if (wanted != null && !valid(rail, wanted, false)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Out of the hand every rail is flat, and those round a corner or up a slope turn once there's one at both of their
+     * ends. Until then any way is right. If it still lies wrong after that, laying it once more turns it to the others
+     */
+    private boolean isRight(BuilderCalculationContext bcc, int x, int y, int z, BlockState current, BlockState desired) {
+        if (!valid(current, desired, false)) {
+            return false;
+        }
+        if (!(desired.getBlock() instanceof BaseRailBlock)) {
+            return true;
+        }
+        long hash = BetterBlockPos.longHash(x, y, z);
+        if (current.getBlock() != desired.getBlock() || railShape(current) == railShape(desired) || Baritone.settings().buildIgnoreExisting.value
+                || Baritone.settings().buildIgnoreProperties.value.contains("shape") || !hasBothEnds(bcc, new BlockPos(x, y, z), desired)) {
+            unturned.remove(hash);
+            return true;
+        }
+        unturned.putIfAbsent(hash, turnedTicks);
+        return turnedTicks - unturned.get(hash) < TICKS_TO_TURN;
+    }
+
+    private boolean waitsForItsTurn() {
+        return unturned.values().intStream().anyMatch(since -> turnedTicks - since < TICKS_TO_TURN);
     }
 
     /**
@@ -826,7 +901,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
+                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !isRight(bcc, x, y, z, curr, desired) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
                         if (rot.isPresent()) {
@@ -1390,6 +1465,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         BuilderCalculationContext bcc = new BuilderCalculationContext();
         if (!recalc(bcc)) {
+            if (waitsForItsTurn()) {
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             if (inLayers() && layer * layerHeight() < stopAtHeight) {
                 logDirect("Starting layer " + layer);
                 layer++;
@@ -1816,7 +1894,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             incorrectPositions.remove(pos);
                             continue;
                         }
-                        boolean isRight = valid(current, desired, false);
+                        boolean isRight = isRight(bcc, x, y, z, current, desired);
                         if (isRight || !isBent(current, desired)) {
                             bentNow.remove(BetterBlockPos.longHash(pos));
                         } else if (bentNow.add(BetterBlockPos.longHash(pos))) {
@@ -1935,13 +2013,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return desired.hasProperty(BlockStateProperties.ROTATION_16) || isFlatRail(desired); // they turn with us, too
     }
 
-    // up a slope or round a corner it only goes once there are others beside it
+    // up a slope or round a corner it turns to the others beside it, whichever way it was laid
     private static boolean isFlatRail(BlockState state) {
-        if (!(state.getBlock() instanceof BaseRailBlock)) {
-            return false;
-        }
-        RailShape shape = state.getValue(((BaseRailBlock) state.getBlock()).getShapeProperty());
-        return shape == RailShape.NORTH_SOUTH || shape == RailShape.EAST_WEST;
+        return state.getBlock() instanceof BaseRailBlock && (railShape(state) == RailShape.NORTH_SOUTH || railShape(state) == RailShape.EAST_WEST);
     }
 
     /**
@@ -2120,7 +2194,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (bcc.bsi.worldContainsLoadedChunk(blockX, blockZ)) { // check if its in render distance, not if its in cache
                         // we can directly observe this block, it is in render distance
                         desired = schematic.desiredState(x, y, z, current, this.approxPlaceable);
-                        if (valid(current, desired, false)) {
+                        if (isRight(bcc, blockX, blockY, blockZ, current, desired)) {
                             observedCompleted.add(BetterBlockPos.longHash(blockX, blockY, blockZ));
                             continue;
                         }
@@ -2196,7 +2270,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (desired == null || isHopeless(bcc, pos.x, pos.y, pos.z, state, desired)) {
                 // no longer part of it, like what turned out not to be a block to replace once we could see it
                 outOfBounds.add(pos);
-            } else if (part && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && valid(state, desired, false)) {
+            } else if (part && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && isRight(bcc, pos.x, pos.y, pos.z, state, desired)) {
                 outOfBounds.add(pos); // somebody else did it. without this it would walk there to see that
             } else if ((state.getBlock() instanceof AirBlock || state.getBlock() instanceof LiquidBlock) && bcc.wouldFallWrong(pos.x, pos.y, pos.z, desired)) {
                 wouldFall.merge(desired, 1, Integer::sum);
@@ -3193,6 +3267,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean ignoreConnections = connectsByItself(first);
         boolean ignoreOpen = opensForUs(first) || first.getBlock() instanceof BarrelBlock; // open for as long as somebody looks into it
         boolean ignoreWater = gotWet(first, second);
+        boolean ignoreShape = second.getBlock() instanceof BaseRailBlock && !isFlatRail(second); // see isRight
         if (first.equals(second)) {
             return true;
         }
@@ -3205,6 +3280,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     && !(ignoreOpen && prop == BlockStateProperties.OPEN)
                     && !IN_USE_PROPS.contains(prop)
                     && !(ignoreWater && prop == BlockStateProperties.WATERLOGGED)
+                    && !(ignoreShape && prop == ((BaseRailBlock) first.getBlock()).getShapeProperty())
                     && !(prop == FenceGateBlock.FACING && isTurnedAround(first, second))
                     && !(prop == LeavesBlock.PERSISTENT && onlyGrowsLikeThat(first, second))
                     && !(prop == BlockStateProperties.ATTACHED && first.getBlock() instanceof CeilingHangingSignBlock) // only how its chains hang

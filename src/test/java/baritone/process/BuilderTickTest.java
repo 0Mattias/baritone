@@ -1695,8 +1695,66 @@ public class BuilderTickTest {
                 assertGoesBeside(want(Blocks.OAK_SIGN.defaultBlockState().setValue(BlockStateProperties.ROTATION_16, rotation), Items.OAK_SIGN));
             }
         }
-        want(Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, RailShape.SOUTH_EAST), Items.RAIL);
-        assertTrue("nobody can place that", builder.isPaused());
+        for (RailShape shape : new RailShape[]{RailShape.SOUTH_EAST, RailShape.NORTH_WEST, RailShape.ASCENDING_EAST, RailShape.ASCENDING_NORTH}) {
+            assertGoesBeside(want(Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, shape), Items.RAIL)); // that turns once there are others
+        }
+    }
+
+    private static BlockState rail(RailShape shape) {
+        return Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, shape);
+    }
+
+    // round a corner, from the west to the south, with the player beside it. the corner is at 11, 64, 11
+    private void buildACorner() {
+        standAt(13, 64, 10);
+        lookingAt = new BlockPos(11, 64, 11);
+        player.getInventory().setItem(0, new ItemStack(Items.RAIL, 64));
+        BlockState air = Blocks.AIR.defaultBlockState();
+        builder.build("track", new StaticSchematic(new BlockState[][][]{
+                {{rail(RailShape.EAST_WEST)}, {air}},
+                {{rail(RailShape.SOUTH_WEST)}, {rail(RailShape.NORTH_SOUTH)}}}), new Vec3i(10, 64, 11));
+    }
+
+    private int ticksUntil(java.util.function.BooleanSupplier done) {
+        for (int tick = 0; tick < 100; tick++) {
+            builder.onTick(false, true);
+            if (done.getAsBoolean()) {
+                return tick;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * It lies flat until the last one is there, and only the server turns it then
+     */
+    @Test
+    public void aCornerTurnsOnceBothEndsAreThere() {
+        put(10, 64, 11, rail(RailShape.EAST_WEST));
+        put(11, 64, 11, rail(RailShape.EAST_WEST));
+        buildACorner();
+        assertEquals("the other end is missing yet", -1, ticksUntil(this::clicks));
+        assertTrue(builder.isActive());
+        put(11, 64, 12, rail(RailShape.NORTH_SOUTH));
+        for (int tick = 0; tick < 10; tick++) {
+            builder.onTick(false, true);
+            assertFalse(clicks());
+            assertTrue("is done before it has turned", builder.isActive());
+        }
+        put(11, 64, 11, rail(RailShape.SOUTH_WEST));
+        builder.onTick(false, true);
+        assertFalse(builder.isActive());
+        assertSays("Done building");
+    }
+
+    @Test
+    public void aCornerThatTurnedAwayIsLaidOnceMore() {
+        put(10, 64, 11, rail(RailShape.EAST_WEST));
+        put(11, 64, 12, rail(RailShape.NORTH_SOUTH));
+        put(11, 64, 11, rail(RailShape.NORTH_WEST));
+        buildACorner();
+        int after = ticksUntil(this::clicks);
+        assertTrue("after " + after, after >= 15 && after < 60);
     }
 
     /**
