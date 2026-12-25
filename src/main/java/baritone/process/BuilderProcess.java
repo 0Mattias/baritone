@@ -1854,6 +1854,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<Goal> toTurn = new ArrayList<>();
         Map<BlockState, Integer> wouldFall = new HashMap<>();
         Map<BlockState, Integer> noWayToPlace = new HashMap<>();
+        List<BetterBlockPos> inTheAir = new ArrayList<>(); // nothing to click on
         incorrectPositions.forEach(pos -> {
             BlockState state = bcc.bsi.get0(pos);
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, state);
@@ -1886,6 +1887,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                 } else {
                     (mayDependOnTheSpot(desired) ? noWayToPlace : missing).merge(desired, 1, Integer::sum);
+                    if (!part && mayDependOnTheSpot(desired) && isUpToTheClick(desired) && holdsUs(desired) && !gaveUpOn(pos)
+                            && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && sidesToClickOn(bcc, pos, desired).isEmpty()) {
+                        inTheAir.add(pos);
+                    }
                 }
             } else {
                 if (state.getBlock() instanceof LiquidBlock) {
@@ -1960,6 +1965,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         surface.forEach(pos -> toPlace.add(new GoalBlock(pos)));
         if (toPlace.isEmpty() && toBreak.isEmpty() && !turnedUnknown && bcc.hasThrowaway) {
             noStand.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
+            inTheAir.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
         }
 
         if (!toPlace.isEmpty()) {
@@ -2262,8 +2268,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * In the middle of a pond there is nothing to click on for a block that has to be the right way round, or nowhere to
-     * click on it from. To get on top of the place beside it we have to put something there, and that will do for both.
+     * In the middle of a pond or up in the air there is nothing to click on for a block that has to be the right way
+     * round, or nowhere to click on it from. To get on top of the place beside it we have to put something there, and that will do for both.
      * Only outside the build, or it would be taken out right away
      */
     private static List<Goal> goalsToPutSomethingBeside(BuilderCalculationContext bcc, BetterBlockPos pos) {

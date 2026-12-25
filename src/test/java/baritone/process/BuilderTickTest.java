@@ -65,6 +65,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -682,6 +683,27 @@ public class BuilderTickTest {
         put(10, 65, 10, furnace);
         builder.onTick(false, true);
         assertTrue("leaves it there", clicks());
+    }
+
+    @Test
+    public void putsSomethingBesideWhatIsUpInTheAir() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.EAST); // not what it would be from here
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        standAt(3, 64, 14);
+        builder.build("furnace", new StaticSchematic(new BlockState[][][]{{{furnace}}}), new Vec3i(10, 65, 10));
+        builder.onTick(false, true);
+        assertTrue("with nothing to put there", builder.isPaused());
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.resume();
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 10) && goesInto(command, 10, 66, 11));
+        put(11, 65, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
+        assertFalse("says " + chat, builder.isPaused());
     }
 
     // in the middle of still water, that many blocks deep
