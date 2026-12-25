@@ -27,6 +27,8 @@ import baritone.pathing.calc.AbstractNodeCostSearch;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.ChatFormatting;
 
+import java.util.Objects;
+
 /**
  * As set by ExampleBaritoneControl or something idk
  *
@@ -71,6 +73,11 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
      */
     private PathingCommand revalidation;
 
+    private static final int TIMES_UNTIL_REPEATED = 3;
+    private Goal orderedGoal; // the last one we were told to walk to, also after it has ended
+    private long orderedMS;
+    private int timesOrdered; // in a row, with less than a second in between
+
     public CustomGoalProcess(Baritone baritone) {
         super(baritone);
     }
@@ -99,13 +106,28 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
 
     @Override
     public void path() {
-        baritone.getPathingControlManager().orderGiven(this);
+        if (isRepeated()) {
+            baritone.getPathingControlManager().orderRepeated(this);
+        } else {
+            baritone.getPathingControlManager().orderGiven(this);
+        }
         if (baritone.getElytraProcess().isActive() && !Baritone.settings().elytraAutoJump.value
                 && (ctx.player().isInWater() || ctx.player().onGround() && !ctx.player().isFallFlying())) {
             // it only waits for the player to jump off or to stop it, and would keep us from walking until then
             baritone.getElytraProcess().onLostControl();
         }
         this.state = State.PATH_REQUESTED;
+    }
+
+    /**
+     * Whether this goal is sent to us many times a second, as other mods do. Nobody types that fast
+     */
+    private boolean isRepeated() {
+        long now = System.currentTimeMillis();
+        this.timesOrdered = Objects.equals(this.goal, this.orderedGoal) && now - this.orderedMS < 1000 ? this.timesOrdered + 1 : 1;
+        this.orderedGoal = this.goal;
+        this.orderedMS = now;
+        return this.timesOrdered > TIMES_UNTIL_REPEATED;
     }
 
     @Override

@@ -41,6 +41,7 @@ public class PathingControlManager implements IPathingControlManager {
     private final HashSet<IBaritoneProcess> processes; // unGh
     private final List<IBaritoneProcess> active;
     private final Set<IBaritoneProcess> ordered = new LinkedHashSet<>(); // told to do something since the last tick, the last one at the end
+    private final Set<IBaritoneProcess> repeated = new HashSet<>(); // told the same thing since the last tick that they hear all the time
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
     private IBaritoneProcess inCharge; // the last one in control that wasn't temporary. the path there is, is for that one
@@ -77,6 +78,7 @@ public class PathingControlManager implements IPathingControlManager {
         active.clear();
         synchronized (ordered) {
             ordered.clear();
+            repeated.clear();
         }
         releaseKeys();
         for (IBaritoneProcess proc : processes) {
@@ -125,6 +127,16 @@ public class PathingControlManager implements IPathingControlManager {
         synchronized (ordered) {
             ordered.remove(process);
             ordered.add(process);
+        }
+    }
+
+    /**
+     * Called instead of {@link #orderGiven} for one that comes again and again. Other mods do that on every tick, and what
+     * the player asks for in between would be over right away. So that waits until everything else is done
+     */
+    public void orderRepeated(IBaritoneProcess process) {
+        synchronized (ordered) {
+            repeated.add(process);
         }
     }
 
@@ -305,9 +317,16 @@ public class PathingControlManager implements IPathingControlManager {
     }
 
     public PathingCommand executeProcesses() {
+        Set<IBaritoneProcess> waiting;
+        synchronized (ordered) {
+            waiting = repeated.isEmpty() ? Collections.emptySet() : new HashSet<>(repeated);
+            repeated.clear();
+        }
         for (IBaritoneProcess process : processes) {
             if (process.isActive()) {
-                if (!active.contains(process)) {
+                if (!active.contains(process) && waiting.contains(process)) {
+                    active.add(process);
+                } else if (!active.contains(process)) {
                     // put a newly active process at the very front of the queue
                     active.add(0, process);
                 }

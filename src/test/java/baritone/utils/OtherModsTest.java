@@ -36,6 +36,7 @@ import org.junit.Test;
 import java.lang.reflect.Method;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -168,5 +169,53 @@ public class OtherModsTest {
         input.setInputForceState(Input.CLICK_RIGHT, true);
         tick();
         assertTrue("the click was taken away", input.isInputForcedDown(Input.CLICK_RIGHT));
+    }
+
+    /**
+     * A mod that sends its goal on every tick, and a command that the player gives meanwhile
+     */
+    @Test
+    public void aGoalSentOnEveryTickDoesNotEndThePlayersCommand() {
+        CustomGoalProcess walk = new CustomGoalProcess(baritone);
+        manager.registerProcess(walk);
+        Addon mine = new Addon();
+        for (int i = 0; i < 5; i++) {
+            walk.setGoalAndPath(new GoalXZ(1000, 0));
+            manager.preTick();
+        }
+        mine.active = true;
+        for (int i = 0; i < 5; i++) {
+            walk.setGoalAndPath(new GoalXZ(1000, 0));
+            manager.preTick();
+            assertSame("the command is over", mine, manager.mostRecentInControl().orElse(null));
+        }
+        // it goes on with that afterwards
+        mine.active = false;
+        walk.setGoalAndPath(new GoalXZ(1000, 0));
+        manager.preTick();
+        assertSame(walk, manager.mostRecentInControl().orElse(null));
+        // and another goal is a new order
+        mine.active = true;
+        walk.setGoalAndPath(new GoalXZ(1000, 0));
+        manager.preTick();
+        walk.setGoalAndPath(new GoalXZ(2000, 0));
+        manager.preTick();
+        assertSame(walk, manager.mostRecentInControl().orElse(null));
+        assertFalse(mine.active);
+    }
+
+    @Test
+    public void theSameGoalOnceMoreIsAnOrder() {
+        CustomGoalProcess walk = new CustomGoalProcess(baritone);
+        manager.registerProcess(walk);
+        Addon mine = new Addon();
+        walk.setGoalAndPath(new GoalXZ(1000, 0));
+        manager.preTick();
+        mine.active = true;
+        manager.preTick();
+        assertSame(mine, manager.mostRecentInControl().orElse(null));
+        walk.setGoalAndPath(new GoalXZ(1000, 0));
+        manager.preTick();
+        assertSame(walk, manager.mostRecentInControl().orElse(null));
     }
 }
