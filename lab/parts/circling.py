@@ -31,6 +31,7 @@ def why(lab, g, f, at):
     """What the game's own log says about a flight that went wrong, and its start tick by tick"""
     if f["end"] == "LANDED": return
     r = f["rows"]; lab.say("    start, every 10 ticks: " + "  ".join("%.0f,%.1f,%.0f" % q[3] + f" {q[7]:.0f} {q[10]} r{q[11]}" for q in r[:600:10]))
+    lab.say("    chat: " + " | ".join(l.replace("[Baritone] ", "") for l in f["chat"][:60])[:3500])
     said = g.log.since(at).split("\n"); odd = [i for i, l in enumerate(said) if re.search(r"Exception|Error|^\s+at baritone|Caused by|died|slain|lava|WARN", l) and "narrator" not in l]
     for i in odd[:60]: lab.say("    log: " + said[i][:300])
 
@@ -43,7 +44,7 @@ def run(lab, more):
         for seed in sorted({WHERE[n][0] for n in names}):
             s = server(lab, seed, a.view, f"server-{seed}"); g = lab.game(f"Cure{seed}", view=a.view, heap="3G").start().join()
             for n in [n for n in names if WHERE[n][0] == seed]:
-                at = g.mark(); f = fly(lab, s, g, WHERE[n][2], WHERE[n][1]); c = say(lab, "flight", n, len(fs) + 1, f); fs.append((n, f, c)); why(lab, g, f, at)
+                at = g.mark(); f = fly(lab, s, g, WHERE[n][2], WHERE[n][1], ["elytraChatSpam true"]); c = say(lab, "flight", n, len(fs) + 1, f); fs.append((n, f, c)); why(lab, g, f, at)
             g.stop(); s.stop()
         odd = [n for n, f, c in fs if any(w in l for l in f["chat"] for w in WORDS)]
         lab.result(f"circling 8 {names[0]}..{names[-1]}", "Ordinary flights lose nothing", all(f["end"] == "LANDED" for _, f, _ in fs) and sum(bool(f["hurt"]) for _, f, _ in fs) <= 2 and not odd, f"{sum(f['end'] == 'LANDED' for _, f, _ in fs)} of {len(fs)} landed, {sum(f['end'] == 'DIED' for _, f, _ in fs)} died, {sum(bool(f['hurt']) for _, f, _ in fs)} hit something, said a word of the cure: {odd}", "36 of 36, nobody dies, at most 2 hit a wall, none says one")
