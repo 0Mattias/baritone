@@ -263,6 +263,7 @@ public class PathExecutor implements IPathExecutor, Helper {
         }
         if (movementStatus == SUCCESS) {
             //System.out.println("Movement done, next path");
+            behavior.gotThrough(movement);
             pathPosition++;
             onChangeInPathPosition();
             onTick();
