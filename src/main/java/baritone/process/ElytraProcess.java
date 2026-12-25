@@ -294,8 +294,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             final boolean disconnect = !isForSwarm() && Baritone.settings().disconnectOnArrival.value;
             this.onLostControl();
-            if (disconnect) {
-                ctx.world().disconnect(); // as after landing short of the goal
+            if (disconnect && ctx.world() instanceof ClientLevel clientLevel) { // as after landing short of the goal
+                clientLevel.disconnect(Component.literal("[Baritone] Came down early!"));
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
@@ -502,7 +502,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final boolean disconnect = Baritone.settings().disconnectOnArrival.value && !isForSwarm();
         this.onLostControl(); // don't be active when the user logs back in
         if (disconnect && ctx.world() instanceof ClientLevel clientLevel) { // nobody may be there to look after the player, wherever this is
-            clientLevel.disconnect(Component.literal(why));
+            clientLevel.disconnect(Component.literal("[Baritone] Landed early!"));
         }
     }
 

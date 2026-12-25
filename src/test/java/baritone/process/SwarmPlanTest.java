@@ -157,7 +157,7 @@ public class SwarmPlanTest {
         final BlockState lower = Blocks.OAK_DOOR.defaultBlockState();
         this.want(1, 0, 0, lower);
         this.want(1, 1, 0, lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER));
-        final BlockState foot = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);
+        final BlockState foot = Blocks.BED.red().defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);
         this.want(0, 0, 2, foot);
         this.want(1, 0, 2, foot.setValue(BlockStateProperties.BED_PART, BedPart.HEAD));
         this.assertCount("{oak_door=1, red_bed=1}", 0, 4, this.part(0, 0, 0, 3, 2, 3));

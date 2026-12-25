@@ -22,7 +22,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -40,9 +40,9 @@ final class SwarmClicks {
     static final class Click {
         final int slot;
         final int button;
-        final ClickType type;
+        final ContainerInput type;
 
-        Click(final int slot, final int button, final ClickType type) {
+        Click(final int slot, final int button, final ContainerInput type) {
             this.slot = slot;
             this.button = button;
             this.type = type;
@@ -148,10 +148,10 @@ final class SwarmClicks {
             }
             if (held.isEmpty()) {
                 final Slot from = find(bag(this.menu), slot -> want.what.test(slot.getItem()) && (there.isEmpty() || ItemStack.isSameItemSameComponents(there, slot.getItem())));
-                return from == null ? Result.OUT : this.click(from.index, 0, ClickType.PICKUP);
+                return from == null ? Result.OUT : this.click(from.index, 0, ContainerInput.PICKUP);
             }
             if (want.what.test(held) && (there.isEmpty() || ItemStack.isSameItemSameComponents(there, held))) {
-                return this.click(want.slot, held.getCount() <= lacks ? 0 : 1, ClickType.PICKUP);
+                return this.click(want.slot, held.getCount() <= lacks ? 0 : 1, ContainerInput.PICKUP);
             }
         }
         return held.isEmpty() ? Result.THERE : this.layDown();
@@ -162,7 +162,7 @@ final class SwarmClicks {
      */
     Result clear(final int slot) {
         final ItemStack there = this.menu.getSlot(slot).getItem();
-        return this.placeFor(there) == null ? Result.FULL : this.click(slot, 0, ClickType.QUICK_MOVE);
+        return this.placeFor(there) == null ? Result.FULL : this.click(slot, 0, ContainerInput.QUICK_MOVE);
     }
 
     /**
@@ -174,7 +174,7 @@ final class SwarmClicks {
             return Result.THERE;
         }
         final Slot to = this.placeFor(held);
-        return to == null ? Result.FULL : this.click(to.index, 0, ClickType.PICKUP);
+        return to == null ? Result.FULL : this.click(to.index, 0, ContainerInput.PICKUP);
     }
 
     /**
@@ -186,7 +186,7 @@ final class SwarmClicks {
         return like != null ? like : find(bag, slot -> slot.getItem().isEmpty());
     }
 
-    Result click(final int slot, final int button, final ClickType type) {
+    Result click(final int slot, final int button, final ContainerInput type) {
         this.click = new Click(slot, button, type);
         return Result.CLICK;
     }

@@ -58,6 +58,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Abilities;
@@ -69,7 +70,7 @@ import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickAction;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -88,6 +89,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -126,16 +128,12 @@ final class TestYard implements AutoCloseable {
         private List<ItemStack> thrown;
 
         private Me() {
-            super(null, null, null, null, null, false, false);
+            super(null, null, null, null, null, net.minecraft.world.entity.player.Input.EMPTY, false, null);
         }
 
         @Override
         public ItemStack getItemBySlot(EquipmentSlot slot) {
-            if (getInventory() == null) {
-                return ItemStack.EMPTY;
-            }
-            return slot == EquipmentSlot.MAINHAND ? getInventory().getSelected() : slot == EquipmentSlot.OFFHAND ? getInventory().offhand.get(0)
-                    : slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR ? getInventory().armor.get(slot.getIndex()) : ItemStack.EMPTY;
+            return getInventory() == null ? ItemStack.EMPTY : super.getItemBySlot(slot);
         }
 
         @Override
@@ -329,14 +327,14 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public EntityType<?> getType() {
-            return EntityType.ENDERMAN;
+            return EntityTypes.ENDERMAN;
         }
     }
 
     /**
      * Never made with this constructor
      */
-    private static final class Cow extends net.minecraft.world.entity.animal.Cow {
+    private static final class Cow extends net.minecraft.world.entity.animal.cow.Cow {
 
         private float health;
         private boolean named;
@@ -362,7 +360,7 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public EntityType<?> getType() {
-            return EntityType.COW;
+            return EntityTypes.COW;
         }
 
         @Override
@@ -428,7 +426,7 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
-        public long getDayTime() {
+        public long getOverworldClockTime() {
             return 30_000;
         }
 
@@ -528,7 +526,7 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
         Options options = TestBaritone.allocate(Options.class);
         TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
-        TestBaritone.set(Options.class, options, "keyUse", new KeyMapping("test.use", 0, "test"));
+        TestBaritone.set(Options.class, options, "keyUse", new KeyMapping("test.use", 0, KeyMapping.Category.MISC));
         TestBaritone.set(Minecraft.class, mc, "options", options);
         TestBaritone.set(Minecraft.class, mc, "gameMode", TestBaritone.allocate(Hits.class));
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameMode", null));
@@ -536,7 +534,7 @@ final class TestYard implements AutoCloseable {
 
         LevelChunkSection[] sections = new LevelChunkSection[24];
         for (int i = 0; i < sections.length; i++) {
-            sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
+            sections[i] = new LevelChunkSection(new PalettedContainer<>(Blocks.AIR.defaultBlockState(), Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null);
         }
         Chunks chunks = TestBaritone.allocate(Chunks.class);
         ClientLevel world = TestBaritone.allocate(World.class);
@@ -548,7 +546,7 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(LevelChunk.class, chunk, "level", world);
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
         TestBaritone.set(ClientLevel.class, world, "players", players);
-        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
+        TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, world, "dimension", Level.OVERWORLD);
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         for (int x = 0; x < 16; x++) {
@@ -562,8 +560,8 @@ final class TestYard implements AutoCloseable {
         me.hunger = 8;
         me.thrown = thrown;
         ((World) world).all = drops;
-        inventory = new Inventory(me);
-        TestBaritone.set(Player.class, me, "inventory", inventory);
+        TestBaritone.giveInventory(me);
+        inventory = me.getInventory();
         TestBaritone.set(LocalPlayer.class, me, "dropSpamThrottler", new TickThrottler(20, 1480));
         TestBaritone.set(Player.class, me, "abilities", new Abilities());
         TestBaritone.set(Player.class, me, "foodData", new FoodData());
@@ -585,7 +583,7 @@ final class TestYard implements AutoCloseable {
                     return null;
                 case "windowClick":
                     windowClicks++;
-                    me.containerMenu.clicked((Integer) args[1], (Integer) args[2], (ClickType) args[3], me);
+                    me.containerMenu.clicked((Integer) args[1], (Integer) args[2], (ContainerInput) args[3], me);
                     server.accept(me.containerMenu, (Integer) args[1]);
                     return null;
                 case "processRightClick":

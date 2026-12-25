@@ -57,6 +57,6 @@ public final class LoadedChunks implements ILoadedChunks {
             return null; // the game leaves a chunk that is out of range where it was until another one needs its place
         }
         LevelChunk chunk = this.chunks[Math.floorMod(chunkZ, this.width) * this.width + Math.floorMod(chunkX, this.width)];
-        return chunk != null && chunk.getPos().x == chunkX && chunk.getPos().z == chunkZ ? chunk : null;
+        return chunk != null && chunk.getPos().x() == chunkX && chunk.getPos().z() == chunkZ ? chunk : null;
     }
 }

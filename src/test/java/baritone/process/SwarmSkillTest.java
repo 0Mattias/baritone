@@ -33,6 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
@@ -315,15 +316,15 @@ public class SwarmSkillTest {
         this.bag(4, Items.ELYTRA, 1);
         this.yard.inventory.getNonEquipmentItems().get(3).setDamageValue(300);
         this.yard.inventory.getNonEquipmentItems().get(4).setDamageValue(10);
-        this.yard.inventory.armor.set(2, new ItemStack(Items.ELYTRA));
-        this.yard.inventory.armor.get(2).setDamageValue(400);
+        this.yard.inventory.setItem(Inventory.INVENTORY_SIZE + 2, new ItemStack(Items.ELYTRA));
+        this.yard.inventory.getItem(Inventory.INVENTORY_SIZE + 2).setDamageValue(400);
         assertTrue("it has one on", this.run(SwarmTask.wear("a", "elytra", "chest")).done);
-        assertEquals(400, this.yard.inventory.armor.get(2).getDamageValue());
+        assertEquals(400, this.yard.inventory.getItem(Inventory.INVENTORY_SIZE + 2).getDamageValue());
         assertTrue(this.run(SwarmTask.wearFresh("b", "elytra", "chest")).done);
-        assertEquals(10, this.yard.inventory.armor.get(2).getDamageValue());
+        assertEquals(10, this.yard.inventory.getItem(Inventory.INVENTORY_SIZE + 2).getDamageValue());
         assertEquals(2, this.carries(Items.ELYTRA));
         assertTrue("and keeps that on", this.run(SwarmTask.wearFresh("c", "elytra", "chest")).done);
-        assertEquals(10, this.yard.inventory.armor.get(2).getDamageValue());
+        assertEquals(10, this.yard.inventory.getItem(Inventory.INVENTORY_SIZE + 2).getDamageValue());
         this.yard.inventory.clearContent();
         assertTrue("it has none", this.run(SwarmTask.wearFresh("d", "elytra", "chest")).out);
         this.assertTidy();
@@ -334,14 +335,14 @@ public class SwarmSkillTest {
         this.bag(12, Items.IRON_HELMET, 1);
         this.bag(13, Items.IRON_HELMET, 1);
         this.yard.inventory.getNonEquipmentItems().get(12).setDamageValue(100);
-        this.yard.inventory.armor.set(3, new ItemStack(Items.LEATHER_HELMET));
+        this.yard.inventory.setItem(Inventory.INVENTORY_SIZE + 3, new ItemStack(Items.LEATHER_HELMET));
         assertTrue(this.run(SwarmTask.wear("w", "iron_helmet", null)).done);
-        assertEquals(Items.IRON_HELMET, this.yard.inventory.armor.get(3).getItem());
-        assertEquals("the better one of the two", 0, this.yard.inventory.armor.get(3).getDamageValue());
+        assertEquals(Items.IRON_HELMET, this.yard.inventory.getItem(Inventory.INVENTORY_SIZE + 3).getItem());
+        assertEquals("the better one of the two", 0, this.yard.inventory.getItem(Inventory.INVENTORY_SIZE + 3).getDamageValue());
         assertEquals(1, this.carries(Items.LEATHER_HELMET));
         this.bag(0, Items.SHIELD, 1);
         assertTrue(this.run(SwarmTask.wear("x", "shield", null)).done);
-        assertEquals(Items.SHIELD, this.yard.inventory.offhand.get(0).getItem());
+        assertEquals(Items.SHIELD, this.yard.inventory.getItem(Inventory.SLOT_OFFHAND).getItem());
         assertTrue("it has none", this.run(SwarmTask.wear("y", "iron_boots", null)).out);
         this.bag(0, Items.DIRT, 5);
         assertTrue("nobody wears that", this.run(SwarmTask.wear("z", "dirt", null)).nothing);
@@ -377,7 +378,7 @@ public class SwarmSkillTest {
             process.onTick(false, true);
         }
         assertEquals("one bite, not one after the other", 1, this.yard.uses);
-        assertEquals("bread", SwarmPlan.name(this.yard.inventory.getSelected().getItem()));
+        assertEquals("bread", SwarmPlan.name(this.yard.inventory.getSelectedItem().getItem()));
         assertTrue("or the game stops at once", this.yard.holdsUseKey());
         this.yard.using(false);
         this.bag(4, Items.BREAD, 1);
@@ -416,7 +417,7 @@ public class SwarmSkillTest {
             assertEquals(new BlockPos(8, 63, 8), hit.getBlockPos());
             assertEquals(Direction.UP, hit.getDirection());
             this.yard.put(8, 64, 8, Blocks.CRAFTING_TABLE);
-            this.yard.inventory.getSelected().shrink(1);
+            this.yard.inventory.getSelectedItem().shrink(1);
             return InteractionResult.SUCCESS;
         };
         assertTrue(this.finish(task, process).done);
@@ -453,7 +454,7 @@ public class SwarmSkillTest {
 
     @Test
     public void sleepsUntilMorning() {
-        this.yard.put(8, 64, 8, Blocks.WHITE_BED);
+        this.yard.put(8, 64, 8, Blocks.BED.white());
         this.yard.stand(8, 64, 10);
         final int[] slept = {0};
         this.yard.useOn = (hand, hit) -> {
@@ -614,7 +615,7 @@ public class SwarmSkillTest {
             assertEquals(Direction.UP, hit.getDirection());
             assertFalse("in its own fire", this.yard.feet.z == z && Math.abs(this.yard.feet.x - x) <= 1 && this.yard.feet.y > y);
             clicks[0]++;
-            this.yard.inventory.getSelected().setDamageValue(1);
+            this.yard.inventory.getSelectedItem().setDamageValue(1);
             return InteractionResult.SUCCESS;
         };
         final SwarmTask task = SwarmTask.use("u", "flint_and_steel", new int[]{x, y, z}, "up");
@@ -763,7 +764,7 @@ public class SwarmSkillTest {
         this.yard.stand(8, 64, 10);
         assertTrue(this.finish(task, process).done);
         assertEquals(3, this.yard.hits());
-        assertEquals(Items.IRON_SWORD, this.yard.inventory.getSelected().getItem());
+        assertEquals(Items.IRON_SWORD, this.yard.inventory.getSelectedItem().getItem());
         assertTrue("never heard of it", this.run(SwarmTask.hit("i", 5, null, false)).noWay);
     }
 
@@ -892,7 +893,7 @@ public class SwarmSkillTest {
         this.yard.useOn = (hand, hit) -> {
             final BlockPos at = hit.getBlockPos().relative(hit.getDirection());
             this.yard.put(at.getX(), at.getY(), at.getZ(), Blocks.COBBLESTONE);
-            this.yard.inventory.getSelected().shrink(1);
+            this.yard.inventory.getSelectedItem().shrink(1);
             return InteractionResult.SUCCESS;
         };
         assertTrue(this.run(SwarmTask.shut("s", "cobblestone")).done);
@@ -909,7 +910,7 @@ public class SwarmSkillTest {
         this.bag(0, Items.IRON_PICKAXE, 1);
         this.yard.inventory.getNonEquipmentItems().get(0).setDamageValue(50);
         this.bag(7, Items.BREAD, 3);
-        this.yard.inventory.armor.set(2, new ItemStack(Items.IRON_CHESTPLATE));
+        this.yard.inventory.setItem(Inventory.INVENTORY_SIZE + 2, new ItemStack(Items.IRON_CHESTPLATE));
         this.yard.stand(8, 64, 8);
         assertNull(this.ground.ask(1, JsonParser.parseString("{\"at\":\"me\"}").getAsJsonObject()));
         final JsonObject me = this.ground.answer().getAsJsonObject("what");

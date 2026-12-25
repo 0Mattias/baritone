@@ -30,7 +30,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
@@ -342,7 +342,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
                 return this.clean(menu, State.FULL);
             }
             // takes it as often as there are sets in the grid
-            this.click(menu, clicks, clicks.click(RESULT, 0, ClickType.QUICK_MOVE));
+            this.click(menu, clicks, clicks.click(RESULT, 0, ContainerInput.QUICK_MOVE));
             this.waiting = SETTLE_TICKS;
             return null;
         }
@@ -449,13 +449,13 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
             if (place < 0 || this.isHopeless(1)) {
                 return this.clean(menu, State.NOTHING);
             }
-            return this.click(menu, clicks, clicks.click(place, 0, ClickType.PICKUP)); // and what it wore comes up in its place
+            return this.click(menu, clicks, clicks.click(place, 0, ContainerInput.PICKUP)); // and what it wore comes up in its place
         }
         if (!held.isEmpty()) {
             return this.click(menu, clicks, clicks.layDown());
         }
         final Slot best = best(menu, what, false);
-        return best == null ? State.OUT : place < 0 || this.isHopeless(1) ? State.NOTHING : this.click(menu, clicks, clicks.click(best.index, 0, ClickType.PICKUP));
+        return best == null ? State.OUT : place < 0 || this.isHopeless(1) ? State.NOTHING : this.click(menu, clicks, clicks.click(best.index, 0, ContainerInput.PICKUP));
     }
 
     /**
@@ -533,7 +533,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
             this.remaining += goods.getValue();
             final boolean all = slot.getItem().getCount() <= goods.getValue();
             goods.setValue(goods.getValue() - (all ? slot.getItem().getCount() : 1));
-            return this.click(menu, clicks, clicks.click(slot.index, all ? 1 : 0, ClickType.THROW));
+            return this.click(menu, clicks, clicks.click(slot.index, all ? 1 : 0, ContainerInput.THROW));
         }
         return State.DONE;
     }
