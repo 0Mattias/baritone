@@ -1,9 +1,7 @@
-# twenty-third run: falls with a bucket onto grass, petals and leaf litter that stand on real ground, on all seven versions
-X-fall | spring | sixteen | --fall 8
-X-uneven | spring | sixteen | --fall 6 --away 30 --uneven 80
-D26.2 | spring | g26.2 | --fall 8
-D26.1 | spring | g26.1 | --fall 8
-D1.21.10 | spring | g1.21.10 | --fall 8
-D1.21.5 | spring | g1.21.5 | --fall 8
-D1.21.8 | spring | g1.21.8 | --fall 8
-D1.21.11 | spring | g1.21.11 | --fall 8
+# twenty-fourth run: what the Mac's run of the hunt list missed on the second build, flown again there and on today's fork, one beside the other
+H-34 | batch34 | second vs sixteen | 3.20,4.3
+H-56 | batch56 | second vs sixteen | 5.11,5.13,6.2,6.3
+H-789 | batch789 | second vs sixteen | 7.1,7.2,7.6,8.1,9.6
+H-10 | batch10 | second vs sixteen | 10.1,10.11,10.12,10.26
+H-slide*4 | batch10 | second vs sixteen | 10.14
+H-hang*3 | batch10 | second vs sixteen | 10.27
