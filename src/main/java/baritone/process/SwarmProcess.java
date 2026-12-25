@@ -332,7 +332,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.forgetLand();
             this.land = Baritone.settings().swarmLand.value ? new SwarmLand(Baritone.getExecutor()) : null;
             this.bot.scans(this.land != null);
-            this.signs = Baritone.settings().swarmScout.value ? new SwarmSigns(Baritone.getExecutor()) : null;
+            this.signs = Baritone.settings().swarmScout.value ? new SwarmSigns(Baritone.getExecutor(), Baritone.settings().swarmScoutDeep.value) : null;
             this.bot.scouts(this.signs != null);
             this.met.forget();
             this.bot.connected();

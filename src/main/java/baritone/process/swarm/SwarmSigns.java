@@ -63,6 +63,8 @@ public final class SwarmSigns {
     private static final int ALONE = 4;
     // the Nether's roof is everywhere the same. the map shows what is below it
     private static final int UNDER_ROOF = 120;
+    // columns to each side whose ground counts
+    private static final int CLOSE = 6;
     private static final int CELLS = 4;
     private static final int NOTHING = -1;
 
@@ -70,15 +72,21 @@ public final class SwarmSigns {
      * What the world is made of where nobody has been and where nothing was built. Found by counting, see {@code swarm/scouts}
      */
     private static final Set<Block> PLAIN = plain();
+    private static final Set<Block> TREES = BuiltInRegistries.BLOCK.stream().filter(block -> name(block).matches(".*_(leaves|log|stem)")).collect(Collectors.toSet());
 
     private final Executor executor;
+    private final boolean deep;
     private final Queue<long[]> waiting = new ArrayDeque<>();
     private Level world;
     private boolean running;
     private volatile boolean stopped;
 
-    public SwarmSigns(final Executor executor) {
+    /**
+     * @param deep whether to tell also of what is buried, where nobody could see it
+     */
+    public SwarmSigns(final Executor executor, final boolean deep) {
         this.executor = executor;
+        this.deep = deep;
     }
 
     private static Set<Block> plain() {
@@ -179,7 +187,7 @@ public final class SwarmSigns {
     private JsonObject read(final LevelChunk chunk, final Level world) {
         for (int i = 0; i < 2; i++) {
             try {
-                return read(chunk.getSections(), chunk.getPos().x, chunk.getPos().z, chunk.getMinY(), world.dimensionType().hasCeiling());
+                return read(chunk.getSections(), chunk.getPos().x, chunk.getPos().z, chunk.getMinY(), world.dimensionType().hasCeiling(), this.deep);
             } catch (RuntimeException e) {
                 // the game's thread was in the middle of changing it. once more
             }
@@ -262,11 +270,13 @@ public final class SwarmSigns {
     /**
      * @param bottom the height of the lowest block
      * @param roof   whether there is rock overhead everywhere
+     * @param deep   whether to look below the ground too
      */
-    static JsonObject read(final LevelChunkSection[] sections, final int x, final int z, final int bottom, final boolean roof) {
+    static JsonObject read(final LevelChunkSection[] sections, final int x, final int z, final int bottom, final boolean roof, final boolean deep) {
         final Map<String, Count[]> signs = new TreeMap<>();
         final Map<BlockState, String> names = new IdentityHashMap<>();
         final int[] tops = tops(sections, roof ? Math.min(UNDER_ROOF - bottom, sections.length << 4) : sections.length << 4, roof);
+        final int[] ground = deep ? null : ground(sections, tops);
         for (int s = 0; s < sections.length; s++) {
             if (sections[s] == null || sections[s].hasOnlyAir() || !sections[s].getStates().maybeHas(state -> !PLAIN.contains(state.getBlock()))) {
                 continue;
@@ -277,6 +287,9 @@ public final class SwarmSigns {
                     continue;
                 }
                 final int y = s << 4 | i >> 8;
+                if (ground != null && y < ground[i & 255]) {
+                    continue; // buried
+                }
                 count(signs, names.computeIfAbsent(state, SwarmSigns::name), s, sections.length).add(i & 15, y + bottom, i >> 4 & 15, y >= tops[i & 255]);
             }
         }
@@ -336,6 +349,36 @@ public final class SwarmSigns {
             }
         }
         return tops;
+    }
+
+    /**
+     * For each column how low somebody who comes past might see: down to the lowest ground close by, so into a house, a ditch or a
+     * hole, but not into the rock. Trees and water aren't ground
+     */
+    private static int[] ground(final LevelChunkSection[] sections, final int[] tops) {
+        final int[] solid = tops.clone();
+        for (int i = 0; i < 256; i++) {
+            int y = tops[i];
+            while (y >= 0) {
+                final BlockState state = sections[y >> 4].getStates().get(i & 15, y & 15, i >> 4);
+                if (!state.isAir() && !state.canBeReplaced() && !TREES.contains(state.getBlock()) && state.getFluidState().isEmpty()) {
+                    break;
+                }
+                y--;
+            }
+            solid[i] = y;
+        }
+        final int[] ground = new int[256];
+        for (int i = 0; i < 256; i++) {
+            int lowest = Integer.MAX_VALUE;
+            for (int z = Math.max(0, (i >> 4) - CLOSE); z <= Math.min(15, (i >> 4) + CLOSE); z++) {
+                for (int x = Math.max(0, (i & 15) - CLOSE); x <= Math.min(15, (i & 15) + CLOSE); x++) {
+                    lowest = Math.min(lowest, solid[z << 4 | x]);
+                }
+            }
+            ground[i] = lowest;
+        }
+        return ground;
     }
 
     /**

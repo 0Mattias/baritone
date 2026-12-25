@@ -20,43 +20,38 @@ package baritone.process.swarm;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * How a scout gets far: down for speed and up again with it, over and over. Done right a glide gains more height on the way up
- * than it lost on the way down, so it goes on for as long as the elytra lasts, at the speed of fireworks and without any.
- * They are only for getting up there, and for when the land comes too near. The numbers were found by trying some hundreds of
- * them over made-up land, see {@code swarm/scouts}.
+ * How a scout gets far: down for speed and up again with it, over and over. A slow wave gains a little height each time, and
+ * goes on for ever without a firework, at 28 blocks a second. A quick one gets there with 35 and loses a little, so now and then
+ * it needs some. These numbers are for 32 blocks a second and about two fireworks a minute, so that a stack of them and an
+ * elytra with Unbreaking III are used up together. They were found by trying thousands of them over real land.
  */
 final class SwarmWave {
 
     // on the way down it pulls up at this speed, and on the way up it goes down again at that one, in blocks a tick over the
-    // ground. the first two win height, the others are quicker
-    private static final double WIN_FAST = 2.78;
-    private static final double WIN_SLOW = 0.6;
-    private static final double FAST = 2.9;
-    private static final double SLOW = 0.44;
-    private static final double DOWN = -32.4;
-    private static final double UP = 41.4;
+    // ground. the first two are for low over the land
+    private static final double WIN_FAST = 2.64;
+    private static final double WIN_SLOW = 0.45;
+    private static final double FAST = 2.45;
+    private static final double SLOW = 0.65;
+    private static final double DOWN = -36.7;
+    private static final double UP = 37.9;
     // degrees a tick
-    private static final double TURN = 10.1;
+    private static final double TURN = 6.9;
     // up to this far over the floor it is out to win height
-    private static final double WANTED = 160;
+    private static final double WANTED = 110;
     // a dive that sinks this fast goes on down for so many times as much while it pulls out
-    private static final double PULL_OUT = 15.4;
+    private static final double PULL_OUT = 15.5;
     // this near to the floor and this slow only a firework helps, and then up to there
-    private static final double KICK_BELOW = 32;
-    private static final double KICK_SLOW = 1.05;
-    private static final double KICK_TO = 125;
-    private static final double KICK_UP = 36;
+    private static final double KICK_BELOW = 47;
+    private static final double KICK_SLOW = 0.97;
+    private static final double KICK_TO = 112;
+    private static final double KICK_UP = 52.6;
     // a dive that is stopped by something in between would only fall
     private static final double LEAST_SPEED = 0.15;
     private static final double HARDLY_UP = 100;
-    // a dive that the floor ends before it is this fast leads to a lower one, and so on. so there is a firework on the way up,
-    // once it's this slow, when that has the most of it
-    private static final double FAST_ENOUGH = 2.27;
-    private static final double LIFT_SLOW = 1.26;
 
     private boolean down;
     private boolean kicks;
-    private boolean lifts;
     private double pitch;
 
     /**
@@ -72,10 +67,6 @@ final class SwarmWave {
         if (over < KICK_BELOW && speed < KICK_SLOW || over < 0 || speed < LEAST_SPEED && over < HARDLY_UP) {
             this.kicks = true;
         }
-        if (this.lifts && !this.down && speed < LIFT_SLOW) {
-            this.kicks = true;
-            this.lifts = false;
-        }
         if (this.kicks && over > KICK_TO) {
             this.kicks = false;
         }
@@ -86,15 +77,13 @@ final class SwarmWave {
         }
         final boolean win = over < WANTED;
         if (this.down) {
-            final boolean low = over < PULL_OUT * Math.max(0, -vel.y);
-            if (low || speed > (win ? WIN_FAST : FAST)) {
+            if (over < PULL_OUT * Math.max(0, -vel.y) || speed > (win ? WIN_FAST : FAST)) {
                 this.down = false;
-                this.lifts = low && speed < FAST_ENOUGH;
             }
-        } else if (speed < (win ? WIN_SLOW : SLOW)) {
+        } else if (speed < (win ? WIN_SLOW : SLOW) || at.y > high) {
             this.down = true;
         }
-        final double wanted = this.down ? DOWN : at.y > high ? 0 : UP;
+        final double wanted = this.down ? DOWN : UP;
         this.pitch += Math.max(-TURN, Math.min(TURN, wanted - this.pitch));
         return new SwarmSoar.Step(tip(way, this.pitch), true);
     }
