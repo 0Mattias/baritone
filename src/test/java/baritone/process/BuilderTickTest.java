@@ -80,7 +80,9 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.entity.TransientEntitySectionManager;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -177,10 +179,28 @@ public class BuilderTickTest {
         }
     }
 
+    /**
+     * Never made with this constructor
+     */
+    private static final class TestLevel extends ClientLevel {
+
+        private AABB body; // of the bot, where a test has it stand in the way of a block. nobody else is in there
+
+        private TestLevel() {
+            super(null, null, null, null, 0, 0, null, false, 0, 0);
+        }
+
+        @Override
+        public boolean isUnobstructed(Entity except, VoxelShape shape) {
+            return except != null || body == null || shape.isEmpty() || !shape.bounds().intersects(body);
+        }
+    }
+
     private final List<Runnable> restore = new ArrayList<>();
     private final List<String> chat = new ArrayList<>();
     private Settings settings;
     private LevelChunk chunk;
+    private TestLevel world;
     private TestPlayer player;
     private BetterBlockPos feet;
     private BlockPos lookingAt;
@@ -222,7 +242,7 @@ public class BuilderTickTest {
         for (int i = 0; i < sections.length; i++) {
             sections[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), null);
         }
-        ClientLevel world = TestBaritone.allocate(ClientLevel.class);
+        world = TestBaritone.allocate(TestLevel.class);
         chunk = TestBaritone.allocate(LevelChunk.class);
         TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
         TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
@@ -232,7 +252,6 @@ public class BuilderTickTest {
         chunks.chunk = chunk;
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
         TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
-        // nobody stands in the way of a block
         TestBaritone.set(ClientLevel.class, world, "entityStorage", new TransientEntitySectionManager<>(Entity.class, null));
         TestBaritone.set(ClientLevel.class, world, "dragonParts", new ArrayList<>());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
@@ -437,6 +456,30 @@ public class BuilderTickTest {
         PathingCommand command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal.isInGoal(13, 64, 11));
         assertFalse("goes to " + command.goal, command.goal.isInGoal(15, 64, 11));
+    }
+
+    /**
+     * On its way out through the last gap in a wall, or up through a hole in a roof, it's in there for a moment. If that made
+     * the place next to it no good, it would turn around in there, for ever
+     */
+    @Test
+    public void goesOnThroughTheGapThatItFillsAfterwards() {
+        PathingCommand command = want(Blocks.STONE.defaultBlockState(), Items.STONE);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
+        standAt(SIZE, 64, 1);
+        world.body = new AABB(SIZE + 0.2, 64, 1.2, SIZE + 0.8, 65.8, 1.8);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
+        assertFalse("goes to " + command.goal, goesInto(command, SIZE, 64, 1));
+    }
+
+    @Test
+    public void doesNotStandWithItsHeadWhereABlockGoes() {
+        Goal goal = new BuilderProcess.GoalAdjacent(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0), true);
+        assertFalse("right below it", goal.isInGoal(0, 63, 0));
+        for (int[] pos : new int[][]{{0, 63, 1}, {0, 64, 1}, {-1, 63, 0}, {-1, 64, 0}, {0, 65, 0}}) {
+            assertTrue("at " + Arrays.toString(pos), goal.isInGoal(pos[0], pos[1], pos[2]));
+        }
     }
 
     private static BlockState log(Direction.Axis axis) {
