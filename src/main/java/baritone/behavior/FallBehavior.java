@@ -19,6 +19,9 @@ package baritone.behavior;
 
 import baritone.Baritone;
 import baritone.api.event.events.TickEvent;
+import baritone.api.pathing.movement.IMovement;
+import baritone.pathing.movement.movements.MovementFall;
+import baritone.pathing.path.PathExecutor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,7 +39,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Falls that nobody has planned, like the one after a shulker has let it float up to the sky: with water in a bucket
- * it pours that right before it lands, and takes it along again
+ * it pours that right before it lands, and takes it along again. Only while it has something to do or belongs to a swarm:
+ * somebody who plays by hand wants their bucket left alone
  */
 public final class FallBehavior extends Behavior {
 
@@ -70,7 +74,8 @@ public final class FallBehavior extends Behavior {
             return;
         }
         if (me.fallDistance < DEEP || me.getDeltaMovement().y > -0.6 || me.onGround() || me.isInWater() || me.isFallFlying() || ctx.world().dimensionType().ultraWarm()
-                || me.hasEffect(MobEffects.LEVITATION) || me.hasEffect(MobEffects.SLOW_FALLING) || me.getAbilities().flying) {
+                || me.hasEffect(MobEffects.LEVITATION) || me.hasEffect(MobEffects.SLOW_FALLING) || me.getAbilities().flying || me.getAbilities().invulnerable
+                || !this.isAtWork() || this.isPlanned()) {
             return;
         }
         // in its hand some time before, because taking it out of the bag takes a moment
@@ -82,7 +87,10 @@ public final class FallBehavior extends Behavior {
         // what is below it now, or where it will be in a moment when it falls at a slant
         for (int ahead = 0; ahead <= 2; ahead++) {
             final Vec3 way = on.scale(ahead).add(0, -REACH, 0).normalize().scale(REACH);
-            final BlockHitResult below = ctx.world().clip(new ClipContext(eyes, eyes.add(way), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, me));
+            final BlockHitResult below = ctx.world().clip(new ClipContext(eyes, eyes.add(way), ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, me));
+            if (!ctx.world().getFluidState(below.getBlockPos()).isEmpty()) {
+                return; // that breaks the fall already, or water is no help
+            }
             if (below.getType() == HitResult.Type.BLOCK && below.getDirection() == Direction.UP) {
                 this.use(me, (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())), way.horizontalDistance() < 0.01 ? me.getYRot() : (float) Math.toDegrees(Math.atan2(-way.x, way.z)));
                 this.poured = below.getBlockPos().above();
@@ -90,6 +98,23 @@ public final class FallBehavior extends Behavior {
                 return;
             }
         }
+    }
+
+    private boolean isAtWork() {
+        return baritone.getSwarmProcess().isInSwarm() || baritone.getPathingControlManager().mostRecentInControl().isPresent();
+    }
+
+    /**
+     * Whether a path has this fall in it, and it is where that goes down. It pours its own water then, or needs none
+     */
+    private boolean isPlanned() {
+        final PathExecutor path = baritone.getPathingBehavior().getCurrent();
+        if (path == null || path.getPosition() >= path.getPath().movements().size()) {
+            return false;
+        }
+        final IMovement step = path.getPath().movements().get(path.getPosition());
+        final BlockPos feet = ctx.playerFeet();
+        return step instanceof MovementFall && feet.getX() == step.getDest().x && feet.getZ() == step.getDest().z;
     }
 
     private void use(final LocalPlayer me, final float pitch, final float yaw) {
@@ -116,7 +141,7 @@ public final class FallBehavior extends Behavior {
             return false;
         }
         if (!Inventory.isHotbarSlot(slot)) {
-            if (ctx.player().containerMenu != ctx.player().inventoryMenu) {
+            if (ctx.player().containerMenu != ctx.player().inventoryMenu || !Baritone.settings().allowInventory.value && !baritone.getSwarmProcess().isInSwarm()) {
                 return false;
             }
             ctx.playerController().windowClick(ctx.player().inventoryMenu.containerId, slot, bag.selected, ClickType.SWAP, ctx.player());

@@ -748,6 +748,7 @@ final class TestYard implements AutoCloseable {
                     return 4.5;
                 case "setHittingBlock":
                 case "resetBlockRemoving":
+                case "syncHeldItem":
                     return null;
                 case "windowClick":
                     windowClicks++;
