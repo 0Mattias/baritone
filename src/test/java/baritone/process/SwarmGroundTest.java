@@ -339,6 +339,15 @@ public class SwarmGroundTest {
         this.walk.onTick(true, true);
         assertTrue(this.ground.look(go).noWay);
 
+        // out of what it has built itself it may climb, and nobody's house is in there
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        this.start(build(LEFT));
+        assertNull(this.ground.begin(SwarmTask.go("i", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true, new SwarmBox(-3, 60, -2, 6, 70, 9))));
+        final CalculationContext inside = new CalculationContext(this.yard.baritone);
+        assertTrue(inside.costOfPlacingAt(1, 65, 1, Blocks.AIR.defaultBlockState()) < COST_INF);
+        assertEquals(COST_INF, inside.costOfPlacingAt(20, 65, 1, Blocks.AIR.defaultBlockState()), 0);
+        assertEquals(COST_INF, inside.breakCostMultiplierAt(1, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+
         final SwarmTask hard = SwarmTask.go("h", new int[]{9, 64, 1}, 1);
         assertNull(this.ground.begin(hard));
         this.walk.onTick(true, true);

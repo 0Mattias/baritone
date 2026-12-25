@@ -389,11 +389,6 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
             return ONLY_WALK; // nobody digs through somebody's barn for some wheat
         }
-        if (task.gently) {
-            // it only makes room, and there may be somebody's house next door
-            return new SwarmLimits(task.off, NOWHERE, (x, y, z, current) ->
-                    !this.scaffolding.contains(BlockPos.asLong(x, y, z)) || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()));
-        }
         if (this.anyWay) {
             return new SwarmLimits(task.off, null, null);
         }
@@ -402,6 +397,11 @@ final class SwarmGround implements SwarmWork.Ground {
             return new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
         }
         final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
+        if (task.gently) {
+            // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
+            return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
+                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || building != null && building.isRightThere(x, y, z, current));
+        }
         return building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
     }
 

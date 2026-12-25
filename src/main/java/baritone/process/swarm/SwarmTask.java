@@ -239,8 +239,8 @@ public final class SwarmTask {
      */
     public final boolean fresh;
     /**
-     * For {@link Kind#GO}: nothing gets placed on the way, nor broken but what it put there itself to stand on, and with no
-     * way like that it says so
+     * For {@link Kind#GO}: nothing gets broken on the way but what it put there itself to stand on, and something to stand on
+     * goes only where it has built last. With no way like that it says so
      */
     public final boolean gently;
     /**
