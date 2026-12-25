@@ -131,11 +131,7 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public ItemStack getItemBySlot(EquipmentSlot slot) {
-            if (getInventory() == null) {
-                return ItemStack.EMPTY;
-            }
-            return slot == EquipmentSlot.MAINHAND ? getInventory().getSelected() : slot == EquipmentSlot.OFFHAND ? getInventory().offhand.get(0)
-                    : slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR ? getInventory().armor.get(slot.getIndex()) : ItemStack.EMPTY;
+            return getInventory() == null ? ItemStack.EMPTY : super.getItemBySlot(slot);
         }
 
         @Override
@@ -562,8 +558,8 @@ final class TestYard implements AutoCloseable {
         me.hunger = 8;
         me.thrown = thrown;
         ((World) world).all = drops;
-        inventory = new Inventory(me);
-        TestBaritone.set(Player.class, me, "inventory", inventory);
+        TestBaritone.giveInventory(me);
+        inventory = me.getInventory();
         TestBaritone.set(LocalPlayer.class, me, "dropSpamThrottler", new TickThrottler(20, 1480));
         TestBaritone.set(Player.class, me, "abilities", new Abilities());
         TestBaritone.set(Player.class, me, "foodData", new FoodData());
