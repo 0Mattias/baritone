@@ -471,6 +471,27 @@ public class BuilderTickTest {
     }
 
     /**
+     * With something above it already, it's placed from one further down. Where that is deep water we'd only go up and
+     * down in it, and never have our feet on the ground
+     */
+    @Test
+    public void doesNotPlaceItWhileSwimmingBesideIt() {
+        put(10, 65, 10, Blocks.DIRT);
+        put(10, 67, 10, Blocks.STONE);
+        put(9, 65, 10, Blocks.WATER);
+        put(9, 64, 10, Blocks.WATER);
+        put(11, 65, 10, Blocks.WATER);
+        put(11, 64, 10, Blocks.STONE);
+        standAt(8, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("stone", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalAdjacent"));
+        assertFalse("swims there " + command.goal, goesInto(command, 9, 65, 10));
+        assertTrue("could stand there " + command.goal, goesInto(command, 11, 65, 10));
+    }
+
+    /**
      * With our eyes in tall grass we can't click on anything but the grass, so it has to go first
      */
     @Test

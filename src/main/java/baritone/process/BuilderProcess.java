@@ -2454,10 +2454,26 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction facing : Movement.HORIZONTALS_BUT_ALSO_DOWN_____SO_EVERY_DIRECTION_EXCEPT_UP) {
             //noinspection ConstantConditions
             if (isRightSide(facing, desired) && MovementHelper.canPlaceAgainst(ctx, pos.relative(facing)) && isFreeButForUs(pos, bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), current))) {
-                return new GoalAdjacent(pos, pos.relative(facing), allowSameLevel);
+                return new GoalAdjacent(pos, pos.relative(facing), allowSameLevel, whereWeWouldSwim(bcc, new BetterBlockPos(pos)));
             }
         }
         return new GoalPlace(pos);
+    }
+
+    /**
+     * Beside it, where a floor ends over water for example. We'd go up and down there and never place anything
+     */
+    private static Set<BetterBlockPos> whereWeWouldSwim(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        Set<BetterBlockPos> deep = new HashSet<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            for (int y = pos.y - 1; y <= pos.y; y++) {
+                BetterBlockPos spot = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
+                if (isDeep(bcc, spot)) {
+                    deep.add(spot);
+                }
+            }
+        }
+        return deep;
     }
 
     private Goal breakGoal(BlockPos pos, BuilderCalculationContext bcc) {
@@ -2479,11 +2495,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         private boolean allowSameLevel;
         private BlockPos no;
+        private final Set<BetterBlockPos> deep;
 
         public GoalAdjacent(BlockPos pos, BlockPos no, boolean allowSameLevel) {
+            this(pos, no, allowSameLevel, Collections.emptySet());
+        }
+
+        private GoalAdjacent(BlockPos pos, BlockPos no, boolean allowSameLevel, Set<BetterBlockPos> deep) {
             super(pos);
             this.no = no;
             this.allowSameLevel = allowSameLevel;
+            this.deep = deep;
         }
 
         @Override
@@ -2498,6 +2520,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return false; // right below it our head would be in there
             }
             if (y < this.y - 1) {
+                return false;
+            }
+            if (!deep.isEmpty() && deep.contains(new BetterBlockPos(x, y, z))) {
                 return false;
             }
             return super.isInGoal(x, y, z);
@@ -2517,7 +2542,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
             GoalAdjacent goal = (GoalAdjacent) o;
             return allowSameLevel == goal.allowSameLevel
-                    && Objects.equals(no, goal.no);
+                    && Objects.equals(no, goal.no)
+                    && deep.equals(goal.deep);
         }
 
         @Override
