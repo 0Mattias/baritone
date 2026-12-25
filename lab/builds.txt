@@ -40,3 +40,4 @@ k1.21.10 fe16e4ba23bf05f4bba6b25fab50e53d66f50fa2 1.21.10 claude/fork-next-8-1.2
 k1.21.11 24a86e1722dc97bae0cf052035cd10364a5b9a58 1.21.11 claude/fork-next-8-1.21.11
 k26.1 19c150cbc21183133f60be57b6f1c90dd08fb8d9 26.1.2 claude/fork-next-8-26.1
 k26.2 a360f683ac145899706a1b101e9c68778d05175d 26.2 claude/fork-next-8-26.2
+nine b384dcfdb441eed7569a3d8f48cbbf1df1901c97  claude/fork-next-9, the real bots' building fixes on top
