@@ -60,6 +60,7 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut
         let reason = close.iter().any(|m| shooter(m) || m.kind == Kind::Enderman || s.far(m.x, m.z) < if s.deep > 4.0 && s.armour() < 10.0 { 14.0 } else if m.kind == Kind::Creeper { 11.0 } else { 7.0 });
         if reason && s.can.may(&Order::Fight { id: 0 }) || reason && !close.is_empty() {
             let mut ways = weigh(s, &close);
+            ways.fight *= p.fear;
             // running on and on only wakes up more of them
             ways.run += 3.0 * legs as f64;
             let first = close.iter().filter(|m| m.kind != Kind::Creeper || close.len() == 1 || s.far(m.x, m.z) < 4.0);

@@ -44,6 +44,8 @@ pub struct Policy {
     pub weak: f64,
     /// Below this it runs
     pub flee: f64,
+    /// How much worse a fight goes than it reckons
+    pub fear: f64,
     /// Whether the safety rules are on. Only off to see what they are worth
     pub guard: bool,
 }
@@ -63,6 +65,7 @@ impl Default for Policy {
             bridge: 1050,
             weak: 14.0,
             flee: 8.0,
+            fear: 1.0,
             guard: true,
         }
     }

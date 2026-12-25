@@ -234,6 +234,7 @@ fn main() {
         }
         Some("many") => {
             let mut p = Policy::default();
+            let mut r = Rules::default();
             if args.iter().any(|a| a == "dragon") {
                 p.route = Route::Dragon;
             }
@@ -250,12 +251,18 @@ fn main() {
                         "darmour" => p.diamond_armour = v > 0.0,
                         "dsword" => p.diamond_sword = v > 0.0,
                         "guard" => p.guard = v > 0.0,
+                        "bite" => r.bite = v,
+                        "fear" => p.fear = v,
+                        "armour" => p.armour = v,
+                        "flee" => p.flee = v,
+                        "crowd" => r.crowd = v,
+                        "fencing" => r.fencing = v,
                         _ => panic!("no {k}"),
                     }
                 }
             }
             let from = args.iter().find_map(|a| a.strip_prefix("from:")?.parse().ok()).unwrap_or(0u64);
-            report(&many(from..from + arg(1, 200.0) as u64, Rules::default(), p, arg(2, 24.0)))
+            report(&many(from..from + arg(1, 200.0) as u64, r, p, arg(2, 24.0)))
         }
         Some("tap") => {
             if let Err(e) = baritone_brain::link::tap::run(arg(1, 25566.0) as u16, args.get(2).map_or("127.0.0.1:25565", |a| a)) {
