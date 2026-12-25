@@ -154,7 +154,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean floating; // from when we levitate until we're down again
     private Vec3 lastGround; // where that began
 
-    private final PlacedBlocks placedBlocks = new PlacedBlocks(ctx);
+    private final PlacedBlocks placedBlocks = new PlacedBlocks(ctx, baritone::ticksPerServerTick);
 
     private final LinkedBlockingQueue<PathEvent> toDispatch = new LinkedBlockingQueue<>();
 
@@ -742,6 +742,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
         triesAtStep.clear();
         return true;
+    }
+
+    /**
+     * Whatever was in the way is gone, so what we tried until then no longer counts
+     */
+    public void gotThrough(IMovement step) {
+        triesAtStep.remove(new Pair<>(step.getSrc(), step.getDest()));
     }
 
     /**

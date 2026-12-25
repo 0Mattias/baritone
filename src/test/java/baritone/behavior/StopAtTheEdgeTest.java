@@ -19,10 +19,14 @@ package baritone.behavior;
 import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestWorld;
+import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.movement.IMovement;
+import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
+import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.movements.MovementTraverse;
+import baritone.pathing.path.PathExecutor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +35,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Before;
 import org.junit.Test;
+
+import java.lang.reflect.Proxy;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -126,5 +133,49 @@ public class StopAtTheEdgeTest {
         }
         assertEquals(8, tries);
         assertFalse("starts over", pathing.triedOftenEnough(stuck));
+    }
+
+    @Test
+    public void aStepThatWorkedStartsOver() {
+        BetterBlockPos at = new BetterBlockPos(5, 61, 5);
+        world.standAt(5.5, 61, 5.5);
+        IMovement works = new MovementTraverse(baritone, at, at.east()) {
+            @Override
+            public double recalculateCost(CalculationContext context) {
+                return 5;
+            }
+
+            @Override
+            public double getCost() {
+                return 5;
+            }
+
+            @Override
+            public boolean calculatedWhileLoaded() {
+                return true;
+            }
+
+            @Override
+            public MovementStatus update() {
+                return MovementStatus.SUCCESS;
+            }
+        };
+        for (int tries = 1; tries < 8; tries++) {
+            assertFalse(pathing.triedOftenEnough(new MovementTraverse(baritone, at, at.east())));
+        }
+        IPath path = (IPath) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPath.class}, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "movements":
+                    return Collections.singletonList(works);
+                case "length":
+                    return 2;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        PathExecutor executor = new PathExecutor(pathing, path);
+        executor.onTick();
+        assertTrue(executor.finished());
+        assertFalse("what was in the way then is gone", pathing.triedOftenEnough(new MovementTraverse(baritone, at, at.east())));
     }
 }

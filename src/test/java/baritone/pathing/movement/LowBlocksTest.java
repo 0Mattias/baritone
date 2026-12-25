@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.Blocks;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Collections;
 
 import static baritone.pathing.movement.MadeUpWorld.FLOOR;
@@ -146,5 +147,23 @@ public class LowBlocksTest {
         MutableMoveResult result = new MutableMoveResult();
         MovementDiagonal.cost(with(Blocks.SCULK_SHRIEKER).context(), -1, FLOOR + 1, 0, 0, 1, result);
         assertEquals("past the corner of a shrieker", ActionCosts.COST_INF, result.cost, 0);
+    }
+
+    /**
+     * A bot of the swarm froze to death in powder snow, hopping
+     */
+    @Test
+    public void digsItselfOutOfWhatItCannotJumpIn() {
+        BetterBlockPos feet = new BetterBlockPos(0, FLOOR + 1, 0);
+        for (Block block : new Block[]{Blocks.POWDER_SNOW, Blocks.COBWEB, Blocks.SWEET_BERRY_BUSH}) {
+            MadeUpWorld world = with(block);
+            assertEquals(Collections.singletonList(feet), MovementHelper.whatHoldsUsDown(world, feet, feet.east().above()));
+            assertEquals("a pillar", Collections.singletonList(feet), MovementHelper.whatHoldsUsDown(world, feet, feet.above()));
+            assertEquals("a wide jump", Collections.singletonList(feet), MovementHelper.whatHoldsUsDown(world, feet, feet.east(3)));
+            assertEquals("we can walk out", Collections.emptyList(), MovementHelper.whatHoldsUsDown(world, feet, feet.east()));
+            world.with(0, FLOOR + 2, 0, block);
+            assertEquals("the upper one first", Arrays.asList(feet.above(), feet), MovementHelper.whatHoldsUsDown(world, feet, feet.above()));
+        }
+        assertEquals(Collections.emptyList(), MovementHelper.whatHoldsUsDown(with(Blocks.SHORT_GRASS), feet, feet.above()));
     }
 }

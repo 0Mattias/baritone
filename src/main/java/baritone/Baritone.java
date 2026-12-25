@@ -86,6 +86,7 @@ public class Baritone implements IBaritone {
     private final LookBehavior lookBehavior;
     private final InventoryBehavior inventoryBehavior;
     private final InputOverrideHandler inputOverrideHandler;
+    private final ServerPaceBehavior serverPaceBehavior;
 
     private final FollowProcess followProcess;
     private final MineProcess mineProcess;
@@ -128,6 +129,7 @@ public class Baritone implements IBaritone {
         this.playerContext = new BaritonePlayerContext(this, mc);
 
         {
+            this.serverPaceBehavior   = this.registerBehavior(ServerPaceBehavior::new);
             this.lookBehavior         = this.registerBehavior(LookBehavior::new);
             this.pathingBehavior      = this.registerBehavior(PathingBehavior::new);
             this.inventoryBehavior    = this.registerBehavior(InventoryBehavior::new);
@@ -175,6 +177,20 @@ public class Baritone implements IBaritone {
         final T behavior = constructor.apply(this);
         this.pathingControlManager.registerProcess(behavior);
         return behavior;
+    }
+
+    /**
+     * Our own ticks while the server does one, see {@link ServerPaceBehavior}
+     */
+    public double ticksPerServerTick() {
+        return this.serverPaceBehavior == null ? 1 : this.serverPaceBehavior.ticksPerServerTick();
+    }
+
+    /**
+     * Our own ticks for one tick of digging, see {@link ServerPaceBehavior}
+     */
+    public double ticksPerDig() {
+        return this.serverPaceBehavior == null ? 1 : this.serverPaceBehavior.ticksPerDig();
     }
 
     public SwarmWalkProcess getSwarmWalkProcess() {
