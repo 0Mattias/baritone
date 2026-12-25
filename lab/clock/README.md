@@ -17,3 +17,13 @@ LAB_TIMER=Runner:3 python3 lab/local.py fly "bots | 1a2b3c... | A1"        # onl
 - Starting a server or a game and joining runs on real time, and so does making new land (`flights ... --warm`).
 - A search in the background gets as many milliseconds as always, but the computer does less in them. Where a check is about a search that runs out of time, fly it at normal speed.
 - The clock can also be slower than the real one, down to a quarter. So more games than a computer can carry still tick evenly: `LAB_FASTER=1`.
+
+**How much it gives**, on one of our computers (Dec 25):
+
+| Test | Ask for | You get | Same results as at normal speed |
+|---|---|---|---|
+| `pace`, `core`: on foot, one game | `LAB_FASTER=10` | about 5 times | yes, 60 of 60 jobs right and the times within 3% |
+| `flights`: elytra in the Nether | `LAB_FASTER=4` | about 1.2 times | yes, 10 of 10 landed unhurt |
+| `bots`: four games at once | nothing | | the computer is busy with them already |
+
+Nothing else may run beside it that needs the computer: it stays right, but gets slower. The last run before a merge stays at normal speed on GitHub's machines, where this isn't wired up.
