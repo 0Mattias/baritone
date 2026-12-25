@@ -1,0 +1,23 @@
+plugins { id 'fabric-loom' version "${loomVersion}" }
+def src = file(property('src')), props = new Properties(); src.toPath().resolve('gradle.properties').withReader { props.load(it) }
+def mod = findProperty('kind') == 'mod'
+group = 'lab'; version = '1.0.0'
+base { archivesName = mod ? 'labtool' : 'baritone' }
+repositories { mavenCentral() }
+// the game's own libraries straight from Mojang, without asking Maven Central for each one's papers: it holds our computers back
+['https://libraries.minecraft.net/', 'https://maven.fabricmc.net/', 'https://repo.spongepowered.org/repository/maven-public/'].reverse().each { u -> def r = repositories.maven { url = u; metadataSources { if (u.contains('libraries')) artifact() else mavenPom() } }; repositories.remove(r); repositories.addFirst(r) }
+dependencies {
+    minecraft "com.mojang:minecraft:${props.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${props.fabric_version}"
+    implementation 'com.google.code.findbugs:jsr305:3.0.2'
+}
+// one round for all sources, and the mixins' names are written into the mixins themselves
+loom { mixin { useLegacyMixinAp = false }; runs.clear() }
+sourceSets { main {
+    java.srcDirs = mod ? [file("$src/src/launch/java")] : ['api', 'main', 'launch', 'schematica_api'].collect { file("$src/src/$it/java") }
+    resources.srcDirs = mod ? [file('mod')] : [file("$src/src/launch/resources"), file("$src/fabric/src/main/resources"), file("$src/src/main/resources")]
+} }
+processResources { duplicatesStrategy = 'exclude'; filesMatching('fabric.mod.json') { expand version: project.version } }
+java { toolchain { languageVersion = JavaLanguageVersion.of(props.java_version as int) } }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = props.java_version as int; options.compilerArgs += '-proc:none'; options.warnings = false }

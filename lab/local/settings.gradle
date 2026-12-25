@@ -1,0 +1,3 @@
+// Builds Baritone's Fabric jar, or the lab's mod, with Fabric's own Loom, from sites that our cloud computers may open
+pluginManagement { repositories { maven { url = 'https://maven.fabricmc.net/' }; mavenCentral(); gradlePluginPortal() } }
+rootProject.name = 'lab-local'
