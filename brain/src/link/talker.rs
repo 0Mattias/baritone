@@ -874,7 +874,8 @@ impl Talker {
                         self.spot = feet;
                         Act(act("use").with("what", "water_bucket").with("on", [feet[0], feet[1] - 1.0, feet[2]]).with("side", "up"))
                     }
-                    1 if last == Some(Ok(())) => Act(act("use").with("what", "bucket").with("on", self.spot)),
+                    // in a shaft the lava comes from above, and the water is all that holds it back
+                    1 if last == Some(Ok(())) && self.deep() < 6.0 => Act(act("use").with("what", "bucket").with("on", self.spot)),
                     _ => End(How::Done),
                 }
             }
@@ -1180,7 +1181,20 @@ impl Talker {
                 1 => {
                     self.tries += 1;
                     // only what lies where it pours. deep down there is more, in the middle of lava
-                    let lava = self.nearest("lava[level=0]");
+                    // and where it couldn't get at what it had made there is no use in making more
+                    let me_ = me;
+                    let tried = |p: &Place| self.out_of_reach.contains(&(chunk(p[0]), chunk(p[2])));
+                    let lava = if self.tries > 1 {
+                        self.nearest("lava[level=0]")
+                    } else {
+                        let far = |p: &Place| (p[0] - me_[0]).hypot(p[1] - me_[1]).hypot(p[2] - me_[2]);
+                        let hopeless = |p: &Place| self.hopeless.iter().any(|h| h.0 == self.dim && h.1 == *p);
+                        let other = self.exact.get("lava[level=0]").into_iter().flatten().filter(|p| !tried(p) && !hopeless(p)).min_by(|a, b| far(a).total_cmp(&far(b))).copied();
+                        if other.is_none() {
+                            return stuck(Why::NoneSeen);
+                        }
+                        other
+                    };
                     let by = if self.tries > 1 { self.spot } else { lava.unwrap_or(me) };
                     let made = self.exact.get("obsidian").map_or(0, |o| o.iter().filter(|p| (p[0] - by[0]).hypot(p[1] - by[1]).hypot(p[2] - by[2]) < 9.0).count() as u32);
                     self.made = made;

@@ -100,6 +100,8 @@ pub struct Tale {
     pub marks: BTreeMap<Mark, f64>,
     pub deaths: Vec<Death>,
     pub t: f64,
+    /// Seconds in the Overworld, the Nether and the End
+    pub spent: [f64; 3],
     pub orders: BTreeMap<&'static str, (u32, f64, Status)>,
     pub guarded: u32,
     pub hung: u32,
@@ -137,6 +139,7 @@ pub fn play(seed: u64, rules: Rules, policy: Policy, hours: f64, watch: &mut imp
         marks: BTreeMap::new(),
         deaths: Vec::new(),
         t: 0.0,
+        spent: [0.0; 3],
         orders: BTreeMap::new(),
         guarded: 0,
         hung: 0,
@@ -158,6 +161,7 @@ pub fn play(seed: u64, rules: Rules, policy: Policy, hours: f64, watch: &mut imp
             tale.guarded += b.by_guard as u32;
         }
         n.1 += DT;
+        tale.spent[sight.dim as usize] += DT;
         w.step(&order);
         watch.step(&w, &b, &order);
         for m in Mark::ALL {

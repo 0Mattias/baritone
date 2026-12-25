@@ -126,8 +126,12 @@ pub fn run(live: &Live) -> std::io::Result<bool> {
     // where its portal is in the Nether, when another brain went in
     if let Some(at) = std::fs::read_to_string("home").ok() {
         let at: Vec<f64> = at.split_whitespace().filter_map(|v| v.parse().ok()).collect();
-        if let [x, z] = at[..] {
+        if let [x, z, ..] = at[..] {
             brain.mem.nether_portal = Some((x, z));
+        }
+        // and where the eyes that it threw said that the stronghold is
+        if let [_, _, x, z] = at[..] {
+            brain.mem.rays = vec![(x - 1000.0, z, 0.0), (x, z - 1000.0, std::f64::consts::FRAC_PI_2)];
         }
     }
     let mut talker = Talker::new("");

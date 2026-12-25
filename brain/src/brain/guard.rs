@@ -41,7 +41,9 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f6
     if s.wet && (s.air < 5.0 || s.air < 13.0 && matches!(now, Order::Hide | Order::Sleep | Order::Smelt { .. }) || s.air < 10.0 && *now == Order::GetOut) {
         return say(Order::GetOut, "out of air");
     }
-    let after_us = |r: f64| s.mobs.iter().filter(move |m| m.angry && s.far(m.x, m.z) < r);
+    // in deep water it leaves those further down where they are: it would have to come up for air before it gets to them
+    let sunk = |m: &Mob| s.wet && m.up < -2.5 && matches!(m.kind, Kind::Zombie | Kind::Skeleton | Kind::Spider | Kind::Creeper);
+    let after_us = |r: f64| s.mobs.iter().filter(move |m| m.angry && !sunk(m) && s.far(m.x, m.z) < r);
     let near = |r: f64| after_us(r).min_by(|a, b| s.far(a.x, a.z).total_cmp(&s.far(b.x, b.z)));
     let can_hide = s.can.may(&Order::Hide) && !(s.dim == Dim::End && (s.bag.blocks() < 12 || s.x.hypot(s.z) < 1000.0 && s.x.hypot(s.z) > 110.0));
     // digging up something to close it with takes longer than anybody needs to get here

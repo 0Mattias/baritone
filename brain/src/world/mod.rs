@@ -48,7 +48,7 @@ impl Default for Rules {
             lands: Lands { plenty: 1.0, far: 1.0 },
             bite: 1.0,
             crowd: 1.0,
-            fencing: 1.0,
+            fencing: 0.7, // with this it dies as often, and gets as far in the first half hour, as in the real game
             clumsy: 1.0,
             hangs: 1.0,
             quick: 1.0,

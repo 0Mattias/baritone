@@ -36,7 +36,21 @@ impl Brain {
                 self.say("it has the elytra");
                 Order::Wait
             }
-            Dim::Overworld => self.overworld(s),
+            Dim::Overworld => {
+                let order = self.overworld(s);
+                // it swims, and that needs ground under its feet
+                let ground = matches!(order, Order::Place(_) | Order::Down { .. } | Order::Smelt { .. } | Order::Mine { what: Find::Stone, .. });
+                if s.wet && ground && !matches!(s.how, How::Stuck(_)) {
+                    if s.bag.count(Item::Eye) > 0 && self.eyes_to_make(s) == 0 && !self.mem.end_open {
+                        return self.to_the_end(s);
+                    }
+                    if let Some(k) = self.mem.near(s, Spot::Logs, 1).filter(|k| s.far(k.x, k.z) > 8.0) {
+                        self.say("ashore first");
+                        return Order::Go { x: k.x, z: k.z };
+                    }
+                }
+                order
+            }
             Dim::Nether => self.nether(s),
             Dim::End => self.end(s),
         }
@@ -353,7 +367,9 @@ impl Brain {
         let thrown = self.mem.rays.len() as u32;
         let throws = if self.mem.stronghold.is_some() { 0 } else { self.policy.spare_eyes.saturating_sub(thrown) };
         let have = s.bag.count(Item::Eye) + self.mem.stashed(Item::Eye);
-        if self.mem.end_open || missing == 0 { 0 } else { (missing + throws).saturating_sub(have) }
+        // one or two are nearly always in their frames already, and that shows when it's there
+        let enough = self.mem.missing_eyes.is_none() && s.dim == Dim::Overworld && have + 1 >= self.policy.eyes;
+        if self.mem.end_open || missing == 0 || enough { 0 } else { (missing + throws).saturating_sub(have) }
     }
 
     /// Pearls and rods that it still has to get
@@ -439,6 +455,10 @@ impl Brain {
         }
         if s.deep > 4.0 {
             return None; // nobody comes into its own tunnel
+        }
+        // on open water there is nowhere to lie down, and little that comes for it
+        if s.wet && self.order != Order::Sleep {
+            return None;
         }
         let useable = |o: &Order| s.can.may(o);
         if (627.0..1165.0).contains(&s.day) && useable(&Order::Sleep) {
@@ -907,7 +927,8 @@ impl Brain {
         let there = self.mem.stronghold.is_some_and(|p| s.far(p.0, p.1) < 300.0);
         let blocks = if self.policy.route == Route::Bridge { self.policy.bridge } else { 256 };
         self.keep.blocks = blocks + 64;
-        if !there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0 {
+        // at sea there is nothing to pack, and nowhere to put a table down
+        if !s.wet && (!there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0) {
             if let Some(order) = self.ready(s, blocks) {
                 return order;
             }

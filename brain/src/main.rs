@@ -2,6 +2,7 @@ use baritone_brain::brain::{Brain, Policy, Route};
 use baritone_brain::link::{joint, live, replay};
 use baritone_brain::order::{Can, Order, Skill, Status};
 use baritone_brain::play::{Film, Mark, Tale, Watch, many, play};
+use baritone_brain::sight::Dim;
 use baritone_brain::steps::{ALWAYS, STEPS};
 use baritone_brain::world::lands::Lands;
 use baritone_brain::world::{Rules, World};
@@ -71,6 +72,11 @@ fn report(all: &[Tale]) {
     }
     let mut when: Vec<_> = when.into_iter().collect();
     when.sort_by_key(|c| std::cmp::Reverse(c.1));
+    for (i, dim) in [Dim::Overworld, Dim::Nether, Dim::End].into_iter().enumerate() {
+        let spent: f64 = all.iter().map(|t| t.spent[i]).sum::<f64>() / 60.0;
+        let died = all.iter().flat_map(|t| &t.deaths).filter(|d| d.dim == dim).count();
+        println!("{dim:?}: {spent:.0} minutes, {died} deaths, one in {:.0} minutes", spent / died.max(1) as f64);
+    }
     println!("When: {}", when.iter().take(10).map(|c| format!("{} {}", c.0, c.1)).collect::<Vec<_>>().join(", "));
     let mut ends: BTreeMap<&str, Vec<u64>> = BTreeMap::new();
     for t in all.iter().filter(|t| t.won().is_none()) {

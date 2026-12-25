@@ -76,6 +76,7 @@ pub fn play(seed: u64, rules: Rules, policy: Policy, hours: f64, setup: &Setup) 
         marks: BTreeMap::new(),
         deaths: Vec::new(),
         t: 0.0,
+        spent: [0.0; 3],
         orders: BTreeMap::new(),
         guarded: 0,
         hung: 0,
