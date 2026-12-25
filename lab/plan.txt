@@ -1,2 +1,2 @@
 # emergency landings in the Nether after six rockets or so, claude/known-A against the fork
-A3-emergency | flights | A3 vs g19 | routes --vs --n 1 --set "elytraMinFireworksBeforeLanding 570"
+A3-emergency | flights | A3 vs g19 | routes --vs --n 1 --set elytraMinFireworksBeforeLanding=570

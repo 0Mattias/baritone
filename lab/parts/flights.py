@@ -53,7 +53,7 @@ def server(lab, seed, view, name="server"):
 def run(lab, more):
     a = argparse.ArgumentParser(); a.add_argument("what", choices=["shaft", "routes"]); a.add_argument("--only", default=""); a.add_argument("--n", type=int, default=1)
     a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[]); a.add_argument("--vs", action="store_true"); a.add_argument("--fresh", action="store_true"); a.add_argument("--warm", action="store_true")  # warm: one flight more on each route first, which makes the land and doesn't count
-    a = a.parse_args(more)
+    a = a.parse_args(more); a.set = [x.replace("=", " ") for x in a.set]  # the plan can't have a blank in a word
     if a.what == "shaft": return shaft(lab, a)
     names = list(ROUTES) if a.only in ("", "all") else a.only.split(",")
     tally = {}
