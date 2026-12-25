@@ -39,6 +39,8 @@ import java.util.Optional;
  */
 public final class AStarPathFinder extends AbstractNodeCostSearch {
 
+    private static final double INVERSE_LAST_RESORT = 1 / 40.0;
+
     private final Favoring favoring;
     private final CalculationContext calcContext;
 
@@ -66,6 +68,8 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
             bestHeuristicSoFar[i] = startNode.estimatedCostToGoal;
             bestSoFar[i] = startNode;
         }
+        double bestLastResort = startNode.estimatedCostToGoal;
+        PathNode lastResort = startNode; // see below
         MutableMoveResult res = new MutableMoveResult();
         BetterWorldBorder worldBorder = calcContext.worldBorder;
         long startTime = System.currentTimeMillis();
@@ -192,6 +196,11 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                             bestSoFar[i] = neighbor;
                         }
                     }
+                    double heuristic = neighbor.estimatedCostToGoal + neighbor.cost * INVERSE_LAST_RESORT;
+                    if (bestLastResort - heuristic > minimumImprovement) {
+                        bestLastResort = heuristic;
+                        lastResort = neighbor;
+                    }
                 }
             }
         }
@@ -207,6 +216,12 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
         Optional<IPath> result = bestSoFar(true, numNodes);
         if (result.isPresent()) {
             logDebug("Took " + (System.currentTimeMillis() - startTime) + "ms, " + numMovementsConsidered + " movements considered");
+        }
+        if (!result.isPresent() && getDistFromStartSq(lastResort) > MIN_DIST_PATH * MIN_DIST_PATH) {
+            // digging up through solid deepslate costs more than ten times what it gets us closer, and so does a long
+            // bridge. it's still the way, and every piece of it ends closer to the goal than it began
+            logDebug("Only an expensive way gets us closer");
+            return Optional.of(new Path(realStart, startNode, lastResort, numNodes, goal, calcContext));
         }
         return result;
     }
