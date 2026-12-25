@@ -730,6 +730,31 @@ public class BuilderTickTest {
         assertFalse("nor into it " + command.goal, goesInto(command, 10, 66, 10));
     }
 
+    /**
+     * The side of a lower slab has nothing up there, so that click never came. It walked from one place beside it to the
+     * next for ever. Beside the other side the build wants air
+     */
+    @Test
+    public void doesNotClickAnUpperSlabOnALowerOne() {
+        set(settings.allowPlace, true);
+        BlockState lower = Blocks.OAK_SLAB.defaultBlockState();
+        BlockState upper = lower.setValue(SlabBlock.TYPE, SlabType.TOP);
+        put(9, 66, 10, lower);
+        put(9, 65, 10, Blocks.STONE);
+        standAt(8, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("slab", new StaticSchematic(new BlockState[][][]{{{lower}}, {{upper}}, {{Blocks.AIR.defaultBlockState()}}}), new Vec3i(9, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 67, 10));
+        assertFalse("nothing to click on yet " + command.goal, command.goal.toString().contains("GoalBeside"));
+        put(11, 66, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
+        assertFalse("leaves the dirt until then " + command.goal, command.goal.toString().contains("GoalBreak"));
+    }
+
     // in the middle of still water, that many blocks deep
     private PathingCommand wantInAPond(int deep, BlockState state, Item item, BlockState beside) {
         for (int x = 9; x < 16; x++) {

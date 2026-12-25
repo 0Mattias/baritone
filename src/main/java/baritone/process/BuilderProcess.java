@@ -2215,7 +2215,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         Set<Direction> sides = EnumSet.noneOf(Direction.class);
         for (Direction side : Direction.values()) {
             BlockPos against = pos.relative(side);
-            if (isRightSide(side, desired) && !MovementHelper.isReplaceable(against.getX(), against.getY(), against.getZ(), bcc.bsi.get0(against), bcc.bsi)) {
+            if (isRightSide(side, desired) && !MovementHelper.isReplaceable(against.getX(), against.getY(), against.getZ(), bcc.bsi.get0(against), bcc.bsi)
+                    && isHighEnough(bcc, against, side, desired)) {
                 sides.add(side);
             }
         }
@@ -2250,6 +2251,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
         sides.removeIf(side -> bcc.getSchematic(pos.x + side.getStepX(), pos.y + side.getStepY(), pos.z + side.getStepZ(), bcc.bsi.get0(pos.relative(side))) != null);
         return sides;
+    }
+
+    /**
+     * Upper slabs, stairs and trapdoors only turn out as such from a click on the upper half of a side, and a lower slab
+     * has nothing there. The other way round it's the same
+     */
+    private static boolean isHighEnough(BuilderCalculationContext bcc, BlockPos against, Direction side, BlockState desired) {
+        boolean top = desired.hasProperty(StairBlock.HALF) ? desired.getValue(StairBlock.HALF) == Half.TOP : desired.hasProperty(SlabBlock.TYPE) && desired.getValue(SlabBlock.TYPE) == SlabType.TOP;
+        if (side.getAxis().isVertical() || !top && !desired.hasProperty(StairBlock.HALF) && !(desired.hasProperty(SlabBlock.TYPE) && desired.getValue(SlabBlock.TYPE) == SlabType.BOTTOM)) {
+            return true;
+        }
+        VoxelShape face = bcc.bsi.get0(against).getShape(bcc.bsi.access, against).getFaceShape(side.getOpposite());
+        return !face.isEmpty() && (top ? face.max(Direction.Axis.Y) > 0.5D : face.min(Direction.Axis.Y) < 0.5D);
     }
 
     /**
@@ -2310,7 +2324,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * In the middle of a pond or up in the air there is nothing to click on for a block that has to be the right way
      * round, or nowhere to click on it from. To get on top of the place beside it we have to put something there, and that will do for both.
-     * Only outside the build, or it would be taken out right away
+     * Only where the build wants nothing. As long as it's the only one to click on, it isn't taken out again
      */
     private static List<Goal> goalsToPutSomethingBeside(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
@@ -2318,18 +2332,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
             if (isRightSide(side, desired) && !(desired.getBlock() instanceof StairBlock && side == desired.getValue(StairBlock.FACING).getOpposite()) // stairs go up away from us
-                    && bcc.getSchematic(beside.x, beside.y, beside.z, bcc.bsi.get0(beside)) == null && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)) {
+                    && isToStayFree(bcc, beside) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)) {
                 goals.add(new GoalBlock(beside.above()));
             }
         }
         if (wouldLieDown(bcc, pos, desired)) {
             BetterBlockPos below = pos.below();
-            BlockState wanted = bcc.getSchematic(below.x, below.y, below.z, bcc.bsi.get0(below));
-            if ((wanted == null || wanted.getBlock() instanceof AirBlock) && !bcc.isPossiblyProtected(below.x, below.y, below.z)) {
+            if (isToStayFree(bcc, below) && !bcc.isPossiblyProtected(below.x, below.y, below.z)) {
                 goals.add(new GoalBlock(pos)); // with something under our feet
             }
         }
         return goals;
+    }
+
+    private static boolean isToStayFree(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        BlockState wanted = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
+        return wanted == null || wanted.getBlock() instanceof AirBlock;
     }
 
     private Goal placementGoal(BlockPos pos, BuilderCalculationContext bcc) {
