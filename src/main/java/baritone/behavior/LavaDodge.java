@@ -46,6 +46,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.stream.Collectors;
 
 /**
  * While we stand and think, in a pause, or in front of what we build or dig, lava can flow onto our block. A search from in
@@ -99,14 +100,31 @@ final class LavaDodge {
      * Where lava comes in next and touches us, which can be the block beside our own when we stand at the edge
      */
     static BetterBlockPos whereItComes(IPlayerContext ctx) {
-        AABB box = ctx.player().getBoundingBox().deflate(0.001);
-        BetterBlockPos feet = ctx.playerFeet();
-        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))) {
+        for (BetterBlockPos pos : whereWeStand(ctx)) {
             if (lavaIsComing(ctx.world(), pos)) {
-                return new BetterBlockPos(pos);
+                return pos;
             }
         }
         return null;
+    }
+
+    /**
+     * The same, but a while before
+     */
+    static BetterBlockPos whereItGetsTo(IPlayerContext ctx, Long2IntOpenHashMap arrival, int ticks) {
+        for (BetterBlockPos pos : whereWeStand(ctx)) {
+            if (comesTo(arrival, pos) <= ticks) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    private static List<BetterBlockPos> whereWeStand(IPlayerContext ctx) {
+        AABB box = ctx.player().getBoundingBox().deflate(0.001);
+        BetterBlockPos feet = ctx.playerFeet();
+        return BlockPos.betweenClosedStream(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))
+                .map(BetterBlockPos::new).collect(Collectors.toList());
     }
 
     /**
@@ -114,22 +132,29 @@ final class LavaDodge {
      * @return Whether lava is there first, or soon after us. We may be slower than we think, or have to wait at the end
      */
     static boolean cutsOff(Long2IntOpenHashMap arrival, List<BetterBlockPos> way, double[] times) {
+        int here = comesNear(arrival, way.get(0), false);
         for (int i = 0; i < times.length; i++) {
-            BetterBlockPos pos = way.get(i);
-            if (comesTo(arrival, pos) <= times[i] + MARGIN) {
+            int comes = comesNear(arrival, way.get(i), i == way.size() - 1);
+            // on a way that leads off from it we're better off than here
+            boolean leaves = i < times.length - 1 && comes - times[i] >= here && comes > times[i + 1] + MARGIN / 3;
+            if (comes <= times[i] + MARGIN && !leaves) {
                 return true;
-            }
-            for (Direction side : Direction.Plane.HORIZONTAL) { // it can fall down right beside us, and we stick out
-                for (BetterBlockPos beside : new BetterBlockPos[]{pos.relative(side), pos.relative(side).above()}) {
-                    int comes = arrival.get(beside.asLong());
-                    // past what is there already we do walk, but we don't stop there
-                    if ((comes > 0 || i == way.size() - 1) && comes <= times[i] + MARGIN) {
-                        return true;
-                    }
-                }
             }
         }
         return false;
+    }
+
+    private static int comesNear(Long2IntOpenHashMap arrival, BetterBlockPos pos, boolean stops) {
+        int first = comesTo(arrival, pos);
+        for (Direction side : Direction.Plane.HORIZONTAL) { // it can fall down right beside us, and we stick out
+            for (BetterBlockPos beside : new BetterBlockPos[]{pos.relative(side), pos.relative(side).above()}) {
+                int comes = arrival.get(beside.asLong());
+                if (comes > 0 || stops) { // past what is there already we do walk, but we don't stop there
+                    first = Math.min(first, comes);
+                }
+            }
+        }
+        return first;
     }
 
     /**
