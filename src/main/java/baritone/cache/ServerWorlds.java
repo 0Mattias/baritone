@@ -178,7 +178,8 @@ final class ServerWorlds {
         }
         List<Long> neverBack = neverBack(worlds);
         boolean knowsNone = !worlds.isEmpty() && !worlds.containsValue(Seen.AGAIN);
-        if (joined || portal || last == null || last != seed) { // and not only back from another dimension
+        // and not only back from another dimension. that says nothing, a server can also make up a number just for each login
+        if (joined || last == null || last != seed) {
             worlds.merge(seed, joined ? Seen.JOINED : Seen.ONCE, (before, now) -> Seen.AGAIN);
             boolean random = isRandom(worlds) && !wasRandom;
             mixed |= random;
