@@ -934,22 +934,26 @@ public final class SwarmBot {
                 : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
         final Vec3 steered = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        move.firework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast) && (!waiting
+        final boolean wantsFirework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast) && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
                 || order.told.at.y > pos.y + CLIMB_BLOCKS);
-        final Vec3 wanted = this.fallen > FALL_BLOCKS && this.nearGround(body) ? SwarmAir.level(motion, steered, body.boosted() || move.firework, SINK) : steered;
-        move.look = SwarmAir.avoid(pos, motion, wanted, body.boosted() || move.firework, body);
-        if (canFire && !move.firework) {
-            // too slow or too low to glide clear of everything, a firework may still do it
-            final int gliding = SwarmAir.clearTicks(pos, motion, move.look, false, body);
-            if (gliding < SwarmAir.LOOKAHEAD_TICKS) {
-                final Vec3 look = SwarmAir.avoid(pos, motion, wanted, true, body);
-                if (SwarmAir.clearTicks(pos, motion, look, true, body) > gliding) {
-                    move.firework = true;
-                    move.look = look;
-                }
-            }
+        final boolean falls = this.fallen > FALL_BLOCKS && this.nearGround(body);
+        SwarmAir.Way way = null;
+        if (wantsFirework) {
+            way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, SwarmAir.LATE_TICKS, body);
+            move.firework = true;
         }
+        if (way == null || !way.isClear()) {
+            final int late = body.boosted() ? 0 : now < this.nextFirework ? (int) Math.max(0, SwarmAir.LATE_TICKS - FIREWORK_COOLDOWN_TICKS + this.nextFirework - now) : SwarmAir.NO_FIREWORK;
+            final SwarmAir.Way without = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, body.boosted(), SINK) : steered, late, body);
+            if (way == null && canFire && !without.isClear()) {
+                // too slow or too low to glide clear of everything, a firework may still do it
+                way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, SwarmAir.LATE_TICKS, body);
+            }
+            move.firework = way != null && (wantsFirework ? !without.isBetterThan(way) : way.isBetterThan(without));
+            way = move.firework ? way : without;
+        }
+        move.look = way.look;
         if (move.firework) {
             this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
         }
