@@ -256,7 +256,7 @@ public class BuilderWaterElsewhereTest {
         TestChunks chunks = TestBaritone.allocate(TestChunks.class);
         chunks.chunk = chunk;
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
-        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
+        TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(ClientLevel.class, world, "entityStorage", new TransientEntitySectionManager<>(Entity.class, null));
         TestBaritone.set(ClientLevel.class, world, "dragonParts", new ArrayList<>());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
@@ -899,8 +899,8 @@ public class BuilderWaterElsewhereTest {
     // from far away, with only that one missing
     private void goesForACarpet(int x, int y, int z) {
         chat.clear();
-        player.getInventory().setItem(0, new ItemStack(Items.RED_CARPET, 64));
-        builder.build("carpet", new FillSchematic(1, 1, 1, Blocks.RED_CARPET.defaultBlockState()), new Vec3i(x, y, z));
+        player.getInventory().setItem(0, new ItemStack(Items.CARPET.red(), 64));
+        builder.build("carpet", new FillSchematic(1, 1, 1, Blocks.CARPET.red().defaultBlockState()), new Vec3i(x, y, z));
         PathingCommand command = builder.onTick(false, true);
         assertFalse("says " + chat, builder.isPaused());
         assertNotNull("goes nowhere", command.goal);
