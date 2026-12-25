@@ -1,10 +1,14 @@
-# twelfth run: everything, the small group too, on the newer versions
-W26.2 | versions | m26.2 | 1 2 4 5 6 7 8 9
-& W26.2-look | second_look | m26.2 | a,b,c,e
-W1.21.10 | versions | m1.21.10 | 1 2 3 5 6 7 8 9
-W1.21.5 | versions | m1.21.5 | 1 2 3 5 6 7
-W1.21.8 | versions | m1.21.8 | 1 2 3 5 6 7
-W1.21.11 | versions | m1.21.11 | 1 2 3 5 6 7
-W26.1 | versions | m26.1 | 1 2 3 5 6 7
-W26.2-swarm | versions | m26.2 | 10 11 13c
-W1.21.10-swarm | versions | m1.21.10 | 10 11 13c
+# thirteenth run: what the Mac found (mountains after a take-off with 9 frames a second, powder snow), and the group after
+V-stop | ways | six | 4.4
+V-stop-slow | ways | six | 4.4 --fps 10
+V-ways-slow | ways | six | 4.3 --fps 10 --rounds 3
+V-snow | snow | seven vs go |
+V-routes | flights | seven | routes --n 1
+& V-look | second_look | seven | a,b,c,e
+V-circ1 | circling | seven | 1
+& V-circ2 | circling | seven | 2
+V-circ3 | circling | seven | 3
+& V-circ5 | circling | seven | 5
+V-circ4 | circling | seven | 4
+V-core | core | seven |
+& V-56 | batch56 | seven |

@@ -1,11 +1,12 @@
 """Part B: long ways, with the controller 4.2. ways 4.2 4.3 4.4 4.5 4.12 B1 B2 [--rounds N], and 4.6 to 4.10 of FOURTH-TEST"""
 import argparse, math, re, time
+import lab as L
 from swarm import *
 from parts.bots import mountain, rejoin, world
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("checks", nargs="+"); a.add_argument("--rounds", type=int); a.add_argument("--view", type=int, default=20); a.add_argument("--place", type=int, default=1); a = a.parse_args(more); lab.view = a.view
+    a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("checks", nargs="+"); a.add_argument("--rounds", type=int); a.add_argument("--view", type=int, default=20); a.add_argument("--place", type=int, default=1); a.add_argument("--fps", default="120"); a = a.parse_args(more); lab.view = a.view; L.OPTIONS["maxFps"] = a.fps
     for c in a.checks: lab.say(f"--- {c}"); CHECKS[c](lab, a)
 
 
