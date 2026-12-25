@@ -22,6 +22,7 @@ import baritone.api.utils.IPlayerContext;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -53,12 +54,19 @@ public final class LavaSwim {
         if (!water && !MovementHelper.isLava(ctx.world().getBlockState(surface))) {
             surface = surface.below(); // bobbing up and down
         }
+        if (water) {
+            List<BetterBlockPos> way = search(ctx, surface, true); // at the foot of a waterfall there's no need to climb it
+            if (!way.isEmpty()) {
+                return way;
+            }
+        }
         while (isLiquid(ctx, surface.above(), water)) {
             surface = surface.above();
         }
-        if (!isOpen(ctx, surface, water)) {
-            return Collections.emptyList();
-        }
+        return isOpen(ctx, surface, water) ? search(ctx, surface, water) : Collections.emptyList();
+    }
+
+    private static List<BetterBlockPos> search(IPlayerContext ctx, BetterBlockPos surface, boolean water) {
         Map<BetterBlockPos, BetterBlockPos> cameFrom = new HashMap<>();
         ArrayDeque<BetterBlockPos> queue = new ArrayDeque<>();
         cameFrom.put(surface, surface);
@@ -69,8 +77,12 @@ public final class LavaSwim {
                 BetterBlockPos next = cell.relative(direction);
                 BetterBlockPos shore = canStandAt(ctx, next) ? next : canStandAt(ctx, next.above()) ? next.above() : null;
                 if (water && shore == null && MovementHelper.canWalkThrough(ctx, next) && MovementHelper.canWalkThrough(ctx, next.above())) {
-                    next = next.below(); // it runs down the hill
-                    shore = canStandAt(ctx, next) ? next : null;
+                    if (isLiquid(ctx, next, true)) {
+                        shore = next; // nothing flows any more, and from there a path goes on
+                    } else {
+                        next = next.below(); // it runs down the hill
+                        shore = canStandAt(ctx, next) ? next : null;
+                    }
                 }
                 if (shore != null) {
                     LinkedList<BetterBlockPos> way = new LinkedList<>();
@@ -112,7 +124,7 @@ public final class LavaSwim {
      */
     public static boolean isStream(IPlayerContext ctx, BetterBlockPos cell) {
         BlockState state = ctx.world().getBlockState(cell);
-        return isLiquid(ctx, cell, true) && (state.getFluidState().getAmount() != 8 || state.getFluidState().hasProperty(FlowingFluid.FALLING) && state.getFluidState().getValue(FlowingFluid.FALLING)
+        return isLiquid(ctx, cell, true) && (state.getFluidState().getAmount() != 8 || isFalling(state.getFluidState())
                 || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> MovementHelper.possiblyFlowing(ctx.world().getBlockState(cell.relative(side)))));
     }
 
@@ -123,7 +135,18 @@ public final class LavaSwim {
 
     private static boolean isOpen(IPlayerContext ctx, BetterBlockPos cell, boolean water) {
         return isLiquid(ctx, cell, water)
-                && MovementHelper.canWalkThrough(ctx, cell.above()) && MovementHelper.canWalkThrough(ctx, cell.above(2));
+                && isRoom(ctx, cell.above(), water) && isRoom(ctx, cell.above(2), water);
+    }
+
+    /**
+     * Behind a waterfall there may be more of it. One can wade through that, if not for long
+     */
+    private static boolean isRoom(IPlayerContext ctx, BetterBlockPos cell, boolean water) {
+        return MovementHelper.canWalkThrough(ctx, cell) || water && isLiquid(ctx, cell, true) && isFalling(ctx.world().getBlockState(cell).getFluidState());
+    }
+
+    private static boolean isFalling(FluidState fluid) {
+        return fluid.hasProperty(FlowingFluid.FALLING) && fluid.getValue(FlowingFluid.FALLING);
     }
 
     private static boolean canStandAt(IPlayerContext ctx, BetterBlockPos feet) {

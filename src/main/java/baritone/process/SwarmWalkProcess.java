@@ -17,6 +17,7 @@
 
 package baritone.process;
 
+import baritone.process.swarm.SwarmBox;
 import baritone.Baritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
@@ -99,6 +100,55 @@ public final class SwarmWalkProcess extends BaritoneProcessHelper {
     @Override
     public String displayName0() {
         return "Swarm - walking to " + this.goal;
+    }
+
+    /**
+     * Out of a box, on whichever side it gets out first
+     */
+    static final class Outside implements Goal {
+
+        private final SwarmBox box;
+        private final int y;
+        private final int high;
+
+        Outside(final SwarmBox box, final int y, final int high) {
+            this.box = box;
+            this.y = y;
+            this.high = high;
+        }
+
+        /**
+         * To the nearest side, or 0 if it's out already
+         */
+        static int stepsOut(final SwarmBox box, final int x, final int z) {
+            return Math.max(0, 1 + Math.min(Math.min(x - box.minX, box.maxX - x), Math.min(z - box.minZ, box.maxZ - z)));
+        }
+
+        @Override
+        public boolean isInGoal(final int x, final int y, final int z) {
+            return stepsOut(this.box, x, z) == 0 && Math.abs(y - this.y) <= this.high;
+        }
+
+        @Override
+        public double heuristic(final int x, final int y, final int z) {
+            final double flat = GoalXZ.calculate(stepsOut(this.box, x, z), 0);
+            return Math.abs(y - this.y) <= this.high ? flat : flat + GoalYLevel.calculate(this.y, y);
+        }
+
+        @Override
+        public boolean equals(final Object o) {
+            return o instanceof Outside && ((Outside) o).box.toString().equals(this.box.toString()) && ((Outside) o).y == this.y && ((Outside) o).high == this.high;
+        }
+
+        @Override
+        public int hashCode() {
+            return (this.box.toString().hashCode() * 31 + this.y) * 31 + this.high;
+        }
+
+        @Override
+        public String toString() {
+            return "out of " + SettingsUtil.maybeCensor(this.box.minX) + " " + SettingsUtil.maybeCensor(this.box.minZ) + " to " + SettingsUtil.maybeCensor(this.box.maxX) + " " + SettingsUtil.maybeCensor(this.box.maxZ);
+        }
     }
 
     /**
