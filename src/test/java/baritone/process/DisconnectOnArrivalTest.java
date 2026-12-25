@@ -36,6 +36,7 @@ import org.junit.Test;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -143,6 +144,10 @@ public class DisconnectOnArrivalTest {
         assertFalse(disconnectsAtTheEndOfThePath(HERE, baritone.getFarmProcess()));
         assertFalse(disconnectsAtTheEndOfThePath(HERE, baritone.getExploreProcess()));
         assertFalse("before the flight", disconnectsAtTheEndOfThePath(HERE, baritone.getElytraProcess()));
+        for (IBaritoneProcess swarm : Arrays.asList(baritone.getSwarmWalkProcess(), baritone.getSwarmChestProcess(), baritone.getSwarmFishProcess(),
+                baritone.getSwarmBenchProcess(), baritone.getSwarmUseProcess(), baritone.getSwarmHitProcess())) {
+            assertFalse("logs off in the middle of what a swarm does", disconnectsAtTheEndOfThePath(HERE, swarm));
+        }
         assertTrue(disconnectsAtTheEndOfThePath(HERE, baritone.getCustomGoalProcess()));
         assertTrue(disconnectsAtTheEndOfThePath(HERE, baritone.getGetToBlockProcess()));
     }

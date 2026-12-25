@@ -1108,7 +1108,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (noWayToAny) {
             noWayForPart = true;
         }
-        if (calcFailed && !mayBreakKept) {
+        if (calcFailed && !mayBreakKept && !(part && baritone.getSwarmProcess().jumpsDownFirst())) {
             logDebug("Found no way that leaves everything else as it is");
             mayBreakKept = true;
             noWayAround++;
@@ -2983,7 +2983,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         @Override
         public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-            if (isPossiblyProtected(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
+            if (!mayPlaceAt(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
                 return COST_INF;
             }
             BlockState sch = getSchematic(x, y, z, current);

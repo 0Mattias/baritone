@@ -713,11 +713,14 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     }
 
     /**
-     * Whether where we were going was only the next ore, block or crop, or a place to jump off. Nobody arrives there
+     * Whether where we were going was only the next ore, block or crop, a place to jump off, or a step of what a swarm
+     * does together. Nobody arrives there
      */
     private boolean goesOnAfterwards() {
         return goalFrom != null && (goalFrom == baritone.getMineProcess() || goalFrom == baritone.getBuilderProcess()
-                || goalFrom == baritone.getFarmProcess() || goalFrom == baritone.getExploreProcess() || goalFrom == baritone.getElytraProcess());
+                || goalFrom == baritone.getFarmProcess() || goalFrom == baritone.getExploreProcess() || goalFrom == baritone.getElytraProcess()
+                || goalFrom == baritone.getSwarmWalkProcess() || goalFrom == baritone.getSwarmChestProcess() || goalFrom == baritone.getSwarmFishProcess()
+                || goalFrom == baritone.getSwarmBenchProcess() || goalFrom == baritone.getSwarmUseProcess() || goalFrom == baritone.getSwarmHitProcess());
     }
 
     /**

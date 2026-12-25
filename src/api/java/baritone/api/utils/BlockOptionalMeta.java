@@ -218,6 +218,14 @@ public final class BlockOptionalMeta {
 
     private static Method getVanillaServerPack;
 
+    /**
+     * What blocks drop is up to the game's loot tables, and reading those takes a third of a second or more. That's when
+     * the first block is looked up, unless this was called on some other thread before
+     */
+    public static void loadLootTables() {
+        ServerLevelStub.registryAccess.join();
+    }
+
     private static VanillaPackResources getVanillaServerPack() {
         if (getVanillaServerPack == null) {
             getVanillaServerPack = Arrays.stream(ServerPacksSource.class.getDeclaredMethods()).filter(field -> field.getReturnType() == VanillaPackResources.class).findFirst().orElseThrow();
