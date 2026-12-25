@@ -49,6 +49,8 @@ pub struct Memory {
     pub graves: Vec<(Dim, f64, f64, f64)>,
     /// Where pillagers were about, and when. There are always more of them
     pub camps: Vec<(f64, f64, f64)>,
+    /// Where piglins and hoglins stand in crowds down in the Nether: a bastion, most of the time
+    pub crowds: Vec<(f64, f64)>,
 }
 
 impl Memory {

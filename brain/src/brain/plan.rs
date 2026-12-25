@@ -331,6 +331,8 @@ impl Brain {
                 let (x, z) = (s.x + far * a.cos(), s.z + far * a.sin());
                 score += !self.mem.seen.contains(&(s.dim, (x / 64.0).floor() as i32, (z / 64.0).floor() as i32)) as u32 as f64;
                 let near = far - 90.0;
+                let crowd = s.dim == Dim::Nether && self.mem.crowds.iter().any(|c| (c.0 - s.x - near * a.cos()).hypot(c.1 - s.z - near * a.sin()) < 60.0);
+                score -= 3.0 * crowd as u32 as f64;
                 let wet = self.mem.water.contains(&(((s.x + near * a.cos()) / 16.0).floor() as i32, ((s.z + near * a.sin()) / 16.0).floor() as i32));
                 score -= 1.5 * (wet && s.dim == Dim::Overworld) as u32 as f64;
             }

@@ -321,6 +321,17 @@ impl Brain {
         if let Some(c) = &s.chest {
             self.mem.stashed = c.clone();
         }
+        if s.dim == Dim::Nether {
+            let all: Vec<_> = s.mobs.iter().filter(|m| matches!(m.kind, Kind::Piglin | Kind::Crossbow | Kind::Hoglin) && s.far(m.x, m.z).hypot(m.up) < 45.0).collect();
+            if all.len() >= 6 {
+                let n = all.len() as f64;
+                let at = (all.iter().map(|m| m.x).sum::<f64>() / n, all.iter().map(|m| m.z).sum::<f64>() / n);
+                if !self.mem.crowds.iter().any(|c| (c.0 - at.0).hypot(c.1 - at.1) < 30.0) {
+                    self.mem.crowds.push(at);
+                    self.leg = None;
+                }
+            }
+        }
         if s.dim == Dim::Overworld {
             for m in s.mobs.iter().filter(|m| m.kind == Kind::Crossbow) {
                 match self.mem.camps.iter_mut().find(|c| (c.0 - m.x).hypot(c.1 - m.z) < 24.0) {
