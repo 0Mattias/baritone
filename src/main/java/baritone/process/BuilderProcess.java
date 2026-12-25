@@ -182,6 +182,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private ResourceKey<Level> dimension; // the one that origin is in, from the first tick on
     private int ticks;
     private int waitedToDry;
+    private List<Item> hotbarThatLacksIt; // while we wait for something that is only in the backpack
+    private boolean saidItsInTheBackpack;
     private boolean isDrying; // there was water that runs, when we last looked for something to do
     private int waitedToPlace; // ticks since the last time we could, with something to place from here
     private boolean paused;
@@ -279,6 +281,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return Baritone.settings().buildInLayers.value && !part;
     }
 
+    private List<Item> hotbar() {
+        return ctx.player().getInventory().items.stream().limit(9).map(ItemStack::getItem).collect(Collectors.toList());
+    }
+
     private void say(String message) {
         if (part) {
             logDebug(message);
@@ -352,6 +358,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         this.waitedToPlace = 0;
         this.waitedToDry = 0;
+        this.hotbarThatLacksIt = null;
+        this.saidItsInTheBackpack = false;
         this.numRepeats = 0;
         this.mayBreakKept = false;
         this.noWayAround = 0;
@@ -383,6 +391,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         attempts.clear();
         forgetUndone();
         mayPretend = true;
+        hotbarThatLacksIt = null;
+        saidItsInTheBackpack = false;
         paused = false;
     }
 
@@ -1048,6 +1058,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (paused) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
+        if (hotbarThatLacksIt != null) {
+            if (hotbarThatLacksIt.equals(hotbar()) && !Baritone.settings().allowInventory.value) {
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
+            hotbarThatLacksIt = null;
+        }
         if (inLayers()) {
             if (realSchematic == null) {
                 realSchematic = schematic;
@@ -1253,7 +1269,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (goal == null && isDrying && waitedToDry++ < MAX_WAIT_TO_DRY) {
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
-                goal = assemble(bcc, approxPlaceable, true);
+                goal = assemble(bcc, approxPlaceable, !saidItsInTheBackpack);
             }
             if (goal == null) {
                 if (Baritone.settings().skipFailedLayers.value && inLayers() && layer * layerHeight() < realSchematic.heightY()) {
@@ -1267,7 +1283,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 if (!part && !Baritone.settings().allowInventory.value && ctx.player().getInventory().items.stream().skip(9)
                         .anyMatch(stack -> stack.getItem() instanceof BlockItem && missing.keySet().stream().anyMatch(state -> state.getBlock() == ((BlockItem) stack.getItem()).getBlock()))) {
-                    logDirect("Some of that is in your inventory, but only the hotbar is used. Put it there, or set allowInventory to true");
+                    // the last of a stack is gone. whoever plays, or another mod, puts the next one there
+                    if (!saidItsInTheBackpack) {
+                        logDirect("Some of that is in your inventory, but only the hotbar is used. I go on once it's there, or set allowInventory to true");
+                        saidItsInTheBackpack = true;
+                    }
+                    hotbarThatLacksIt = hotbar();
+                    return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
                 say("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;
@@ -1276,6 +1298,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         waitedToDry = 0;
+        saidItsInTheBackpack = false;
         BetterBlockPos feet = ctx.playerFeet();
         if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !ctx.player().onGround() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
             stoodInVain = 0;

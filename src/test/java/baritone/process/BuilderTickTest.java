@@ -369,14 +369,18 @@ public class BuilderTickTest {
         put(0, 65, 1, Blocks.AIR);
         player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
         start();
-        assertTrue(builder.isPaused());
         assertSays("1x " + Blocks.STONE.defaultBlockState());
         assertSays("in your inventory");
-        // put on the hotbar, it goes on
-        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
-        builder.resume();
-        assertNotNull(builder.onTick(false, true).goal);
+        int said = chat.size();
+        player.getInventory().setItem(3, new ItemStack(Items.STICK));
+        for (int i = 0; i < 100; i++) {
+            assertEquals(null, builder.onTick(false, true).goal);
+        }
+        assertEquals("says it once, not " + chat, said, chat.size());
+        // put on the hotbar, it goes on by itself. mostly another mod does that as soon as a stack is used up
         assertFalse(builder.isPaused());
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        assertNotNull(builder.onTick(false, true).goal);
     }
 
     @Test
