@@ -24,13 +24,16 @@ import baritone.pathing.movement.movements.MovementAscend;
 import baritone.pathing.movement.movements.MovementDiagonal;
 import baritone.pathing.movement.movements.MovementTraverse;
 import baritone.utils.pathing.MutableMoveResult;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CopperChestBlock;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static baritone.pathing.movement.MadeUpWorld.FLOOR;
 import static org.junit.Assert.assertEquals;
@@ -65,6 +68,16 @@ public class LowBlocksTest {
             assertPassable(block + " at the height of our head", false, with(block).with(0, FLOOR, 0, Blocks.AIR));
         }
         assertPassable("a carpet", true, with(Blocks.CARPET.white()).with(0, FLOOR + 3, 0, Blocks.STONE));
+    }
+
+    @Test
+    public void copperChestsAreChests() {
+        List<Block> chests = BuiltInRegistries.BLOCK.stream().filter(CopperChestBlock.class::isInstance).toList();
+        assertEquals(8, chests.size());
+        for (Block chest : chests) {
+            assertTrue(chest + " belongs to somebody", TestSettings.get().blocksToAvoidBreaking.value.contains(chest));
+            assertTrue(chest + " can be stood on", MovementHelper.canWalkOn(with(chest), 0, FLOOR + 1, 0));
+        }
     }
 
     private static double diagonal(MadeUpWorld world, int destX, int destZ) {
