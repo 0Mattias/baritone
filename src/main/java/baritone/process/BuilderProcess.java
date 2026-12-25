@@ -803,6 +803,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private Optional<Placement> searchForPlacables(BuilderCalculationContext bcc, List<BlockState> desirableOnHotbar) {
         BetterBlockPos center = ctx.playerFeet();
+        boolean swimming = MovementHelper.isLiquid(bcc.bsi.get0(center)); // there's no climbing out through what we close above us
         boolean climbing = isClimbing();
         closesHoleAbove = false;
         for (int dx = -5; dx <= 5; dx++) {
@@ -813,8 +814,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     int z = center.z + dz;
                     // up there we'd only wall ourselves in. but what we've broken on the way down we close from below, or we'd
                     // climb up there once more, and have to get down through it again
-                    boolean wasRight = dy > 0 && !climbing && undone.containsKey(new BetterBlockPos(x, y, z));
-                    if (dy > 2 && !wasRight) {
+                    boolean wasRight = dy > 0 && !climbing && !swimming && undone.containsKey(new BetterBlockPos(x, y, z));
+                    if (dy > 2 && !wasRight || swimming && dy > 0 && dx == 0 && dz == 0) {
                         continue;
                     }
                     BlockState desired = bcc.getSchematic(x, y, z, bcc.bsi.get0(x, y, z));
@@ -1704,7 +1705,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether it's worth going there with one of those
      */
     private boolean isWorthATry(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
-        return mayDependOnTheSpot(desired) && !gaveUpOn(pos) && (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || canBeClickedOn(bcc, pos, desired) && beside(bcc, pos, desired).isAnywhere());
+        return mayDependOnTheSpot(desired) && !gaveUpOn(pos) && (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || canBeClickedOn(bcc, pos, desired) && (mayDigFor(pos, desired) || beside(bcc, pos, desired).isAnywhere()));
+    }
+
+    /**
+     * What goes there whichever way we click on it is worth digging for when there's no room beside it. Most of the time we
+     * see it from further off and are done before, like at the back of a niche. Not when there was room, and it was no use
+     */
+    private boolean mayDigFor(BetterBlockPos pos, BlockState desired) {
+        return !isUpToTheClick(desired) && (!attempts.containsKey(pos) || attempts.get(pos).from.isEmpty());
     }
 
     private boolean gaveUpOn(BetterBlockPos pos) {
@@ -1885,7 +1894,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     toTurn.add(stand.get());
                 } else if (stand != null && hasSomethingBeside(pos)) {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0)); // it would only stand there and not get to place it
-                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOn(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
+                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
                         || !turns && isWorthATry(bcc, pos, desired)) {
                     if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
                         placeable.add(pos);
@@ -2106,10 +2115,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Goal goalToPlace(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        if (isPartOf(there, desired) || !mayDependOnTheSpot(desired) || containsBlockState(approxPlaceable, desired) && !canBeClickedOn(bcc, pos, desired)) {
+        if (isPartOf(there, desired) || !mayDependOnTheSpot(desired) || containsBlockState(approxPlaceable, desired) && !canBeClickedOnWhatStays(bcc, pos, desired)) {
             return placementGoal(pos, bcc);
         }
-        return beside(bcc, pos, desired);
+        GoalBeside beside = beside(bcc, pos, desired);
+        return !mayDigFor(pos, desired) || beside.isAnywhere() ? beside : new GoalBeside(pos, pos.y, Collections.emptySet());
     }
 
     private GoalBeside beside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
@@ -2119,7 +2129,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction side : Direction.values()) {
             for (int y = lowest; y <= pos.y + 1; y++) {
                 BetterBlockPos spot = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
-                if (!isRoomForUs(bcc, spot) || !isOpen(bcc, spot)) {
+                if (!isRoomForUs(bcc, spot) || isDeep(bcc, spot) || !isOpen(bcc, spot)) {
                     not.add(spot);
                 }
             }
@@ -2137,6 +2147,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private static boolean isRoomForUs(BuilderCalculationContext bcc, BetterBlockPos feet) {
         return isRoom(bcc, feet) && isRoom(bcc, feet.above());
+    }
+
+    // there we'd swim, and we only place something with our feet on the ground
+    private static boolean isDeep(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        return bcc.bsi.get0(feet).getBlock() instanceof LiquidBlock && bcc.bsi.get0(feet.below()).getBlock() instanceof LiquidBlock;
     }
 
     /**
@@ -2180,6 +2195,21 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
         return desired != null && !valid(there, desired, false);
+    }
+
+    /**
+     * The same as below, but not on what we take away again. We may only have put it there to climb on, and if we got down
+     * to click on it, it would be gone, and we'd have to climb up there again
+     */
+    private boolean canBeClickedOnWhatStays(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        return sidesToClickOn(bcc, pos, desired).stream().map(pos::relative).anyMatch(against -> !isToGo(bcc, against)
+                || onlyOnesToClickOn.contains(BetterBlockPos.longHash(against.getX(), against.getY(), against.getZ()))); // that stays until this is placed
+    }
+
+    private static boolean isToGo(BuilderCalculationContext bcc, BlockPos pos) {
+        BlockState there = bcc.bsi.get0(pos);
+        BlockState desired = bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), there);
+        return desired != null && desired.getBlock() instanceof AirBlock && !valid(there, desired, false);
     }
 
     /**
