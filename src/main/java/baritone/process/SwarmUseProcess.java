@@ -600,7 +600,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (look == null) {
             return false;
         }
-        MovementHelper.switchToBestToolFor(ctx, ctx.world().getBlockState(pos));
+        if (Baritone.settings().autoTool.value) {
+            MovementHelper.switchToBestToolFor(ctx, ctx.world().getBlockState(pos));
+        }
         baritone.getLookBehavior().updateTarget(look, true);
         if (ctx.isLookingAt(pos)) {
             baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
