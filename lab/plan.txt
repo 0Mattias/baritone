@@ -1,5 +1,3 @@
 # the second build with the second speed round, claude/speed-2
-fast-1.12 | core | 0324e99febf8d470f05da613cde3b49d42ae5b52 | 1.12 --times 6
-second-1.12 | core | 11d196ba6f38b3b157aba79a5f9638586fe9b9c7 | 1.12 --times 6
-fast-1.25 | core | 0324e99febf8d470f05da613cde3b49d42ae5b52 | 1.25 --times 4
-second-1.25 | core | 11d196ba6f38b3b157aba79a5f9638586fe9b9c7 | 1.25 --times 4
+fast-H8 | flights | 0324e99febf8d470f05da613cde3b49d42ae5b52 | routes --only H8 --n 10
+second-H8 | flights | 11d196ba6f38b3b157aba79a5f9638586fe9b9c7 | routes --only H8 --n 10
