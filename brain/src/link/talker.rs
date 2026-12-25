@@ -117,6 +117,8 @@ pub struct Talker {
     exact: HashMap<String, Vec<Place>>,
     /// Water and lava that it couldn't get to
     hopeless: Vec<(Dim, Place)>,
+    /// Where it saw something of a bastion
+    ruins: Vec<Place>,
     /// Water that it poured itself and still has to take along again, and since when
     spilt: Option<(Dim, Place, i64)>,
     known: HashMap<(Dim, Spot, i32, i32), (u32, Place)>,
@@ -201,7 +203,7 @@ fn wanted(dim: Dim) -> &'static [&'static [(&'static str, Option<Spot>)]] {
             &[("#logs", Some(Spot::Logs)), ("water", Some(Spot::Water)), ("lava", Some(Spot::Lava)), ("gravel", Some(Spot::Gravel)), ("hay_block", Some(Spot::Hay)), ("#beds", Some(Spot::Beds)), ("obsidian", None), ("nether_portal", None)],
             &[("#coal_ores", Some(Spot::Coal)), ("#iron_ores", Some(Spot::Iron)), ("gold_ore", Some(Spot::Gold)), ("#diamond_ores", Some(Spot::Diamond)), ("end_portal", None), ("end_portal_frame[eye=false]", Some(Spot::Frames))],
         ],
-        Dim::Nether => &[&[("spawner", Some(Spot::Blazes)), ("warped_nylium", Some(Spot::Warped)), ("nether_portal", None)]],
+        Dim::Nether => &[&[("spawner", Some(Spot::Blazes)), ("warped_nylium", Some(Spot::Warped)), ("nether_portal", None), ("gilded_blackstone", None)]],
         Dim::End => &[&[("purpur_block", Some(Spot::City)), ("dragon_wall_head", Some(Spot::Ship)), ("end_stone", Some(Spot::Island))]],
     }
 }
@@ -233,6 +235,7 @@ impl Talker {
             frames: vec![],
             exact: HashMap::new(),
             hopeless: vec![],
+            ruins: vec![],
             spilt: None,
             known: HashMap::new(),
             fresh: vec![],
@@ -473,6 +476,12 @@ impl Talker {
                 self.count_animals();
             }
             Asked::Chunks => {
+                // only in the ruins of the piglins. the spawner there makes magma cubes, and whoever waits at it for a blaze meets the brutes
+                for p in what.get("blocks").get("gilded_blackstone").list().iter().filter_map(Json::spot) {
+                    if !self.ruins.iter().any(|r| (r[0] - p[0]).hypot(r[2] - p[2]) < 8.0) {
+                        self.ruins.push(p);
+                    }
+                }
                 for (name, places) in what.get("blocks").entries() {
                     self.chunks(name, places);
                 }
@@ -569,6 +578,9 @@ impl Talker {
                 for (at, mut n) in all {
                     // those further down stand in a trial chamber, and whoever lives there doesn't sleep
                     if spot == Spot::Beds && at[1] < 50.0 {
+                        continue;
+                    }
+                    if spot == Spot::Blazes && self.ruins.iter().any(|r| (r[0] - at[0]).hypot(r[2] - at[2]) < 90.0) {
                         continue;
                     }
                     // no tree grows down there
