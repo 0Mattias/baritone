@@ -179,7 +179,7 @@ public class RefusedBridgeTest {
         BlockState air = Blocks.AIR.defaultBlockState();
         Refused refused = baritone.getInputOverrideHandler().getRefused();
         for (int y : new int[]{FLOOR, FLOOR + 1}) {
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < 6; i++) {
                 refused.changed(new BlockPos(6, y, 5), air);
                 for (int j = 0; j < 10; j++) {
                     refused.tick(pos -> air, (pos, ticks) -> false);
