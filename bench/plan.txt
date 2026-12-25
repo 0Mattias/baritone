@@ -1,2 +1,2 @@
-builds=["fork@87d00b39fe109a4473f6107074bc6d1dd42de3d1","nospeed@3775ce868442f63cb739e27f2e1231484f148c49","second@11d196ba6f38b3b157aba79a5f9638586fe9b9c7"]
-runs=["1:fork,second:rounds48:standalone:no","2:second,fork:rounds48:standalone:no","3:fork,second:rounds48:standalone:no","0:nospeed,second:proof:standalone:no","0:nospeed,second:fixed:standalone:no","0:second:walk+mine+build+farm+explore+elytra:unoptimized:yes","0:fork,nospeed,second:draw:standalone:no","0:second:draw:unoptimized:yes"]
+builds=["fork@87d00b39fe109a4473f6107074bc6d1dd42de3d1","second@11d196ba6f38b3b157aba79a5f9638586fe9b9c7","speed@62c33da87a5f9575b24fb12194b87672a019c79b"]
+runs=["1:fork,second:rounds48:standalone:no","2:second,fork:rounds48:standalone:no","3:fork,second:rounds48:standalone:no","1:second,speed:draw+fixed:standalone:no","2:speed,second:draw+fixed:standalone:no","0:speed:draw:unoptimized:yes","0:second,speed:lands:standalone:no"]

@@ -738,14 +738,16 @@ public final class Bench {
         double px = side == 0 ? along : side == 1 ? along : side == 2 ? out : 9 - out;
         double pz = side == 0 ? out : side == 1 ? 9 - out : along;
         int y = PLATFORM + 40;
+        if (round == 0) {
+            s.add(() -> command("gamemode spectator @a", "tp @a " + (fieldX() + 24) + " " + (y + 3) + " " + (spawn.getZ() + 24)));
+            s.add(() -> waitTicks(40));
+            s.add(() -> waitForChunks(3));
+        }
         s.add(() -> {
             baritone.getPathingBehavior().cancelEverything();
             String f = " " + y + " ";
             int x0 = fieldX() + 20;
             int z0 = spawn.getZ() + 20;
-            if (round == 0) {
-                command("tp @a " + x0 + " " + (y + 3) + " " + z0, "gamemode creative @a");
-            }
             command("clear @a", "kill @e[type=item]", "gamemode survival @a",
                     "fill " + (x0 - 12) + " " + (y - 2) + " " + (z0 - 12) + " " + (x0 + 20) + " " + (y - 1) + " " + (z0 + 20) + " stone",
                     "fill " + (x0 - 12) + f + (z0 - 12) + " " + (x0 + 20) + " " + (y + 2) + " " + (z0 + 20) + " air",
@@ -753,7 +755,7 @@ public final class Bench {
                     "setblock " + (x0 + 4) + " " + (y - 1) + " " + (z0 + 4) + " water",
                     "fill " + x0 + f + z0 + " " + (x0 + 8) + f + (z0 + 8) + " wheat[age=7]",
                     "setblock " + (x0 + 4) + f + (z0 + 4) + " air",
-                    "tp @a " + (x0 + px) + f + (z0 + pz) + " " + random.nextInt(360) + " 20", "give @a wheat_seeds 64");
+                    "tp @a " + (x0 + px) + f + (z0 + pz) + " " + random.nextInt(360) + " 20", "give @a wheat_seeds 64", "effect give @a instant_health 1 10");
             waitTicks(round == 0 ? 200 : 50);
         });
         s.add(() -> {
