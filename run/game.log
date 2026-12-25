@@ -1,0 +1,146 @@
+[03:26:29] [main/INFO]: Loading Minecraft 1.21.4 with Fabric Loader 0.16.9
+[03:26:29] [main/INFO]: Fabric is preparing JARs on first launch, this may take a few seconds...
+[03:26:29] [main/INFO]: Loading 5 mods:
+	- baritone 1.0.0
+	- fabricloader 0.16.9
+	   \-- mixinextras 0.4.1
+	- java 21
+	- minecraft 1.21.4
+[03:26:29] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[03:26:29] [main/INFO]: Compatibility level set to JAVA_17
+[03:26:30] [Datafixer Bootstrap/INFO]: 243 Datafixer optimizations took 294 milliseconds
+[03:26:31] [main/INFO]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.4.1).
+[03:26:34] [Render thread/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[03:26:34] [Render thread/INFO]: Setting user: Bot3
+[03:26:34] [Render thread/ERROR]: Error parsing option value "fancy" for option Clouds: Failed to parse either. First: Unknown element name:fancy; Second: Not a boolean: "fancy"
+[03:26:34] [Render thread/INFO]: Backend library: LWJGL version 3.3.3-snapshot
+[W][03:26:37.019339] pw.conf      | [          conf.c: 1204 pw_conf_load_conf_for_context()] setting config.name to client-rt.conf is deprecated, using client.conf
+[W][03:26:37.019434] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][03:26:37.019444] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+[ALSOFT] (EE) Failed to create PipeWire event context (errno: 2)
+[03:26:37] [Render thread/INFO]: Reloading ResourceManager: vanilla
+[03:26:37] [Worker-Main-2/INFO]: Found unifont_all_no_pua-16.0.01.hex, loading
+[03:26:37] [Render thread/INFO]: [CHAT] [Baritone] Baritone settings file not found, resetting.
+[03:26:37] [Worker-Main-2/INFO]: Found unifont_jp_patch-16.0.01.hex, loading
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[03:26:39] [Render thread/ERROR]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at knot/net.minecraft.class_4225.method_38501(class_4225.java:302) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4225.method_19661(class_4225.java:154) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4846(class_1140.java:116) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4837(class_1140.java:106) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18182(class_1144.java:125) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18788(class_1144.java:43) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4080.method_18790(class_4080.java:14) ~[client-intermediary.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at knot/net.minecraft.class_4014.method_18365(class_4014.java:68) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_18859(class_1255.java:164) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_4093.method_18859(class_4093.java:23) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_16075(class_1255.java:138) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_5383(class_1255.java:123) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1523(class_310.java:1296) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1514(class_310.java:922) [client-intermediary.jar:?]
+	at knot/net.minecraft.client.main.Main.main(Main.java:267) [client-intermediary.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+[03:26:39] [Render thread/INFO]: Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/signs.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/banner_patterns.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/shield_patterns.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 2048x1024x4 minecraft:textures/atlas/armor_trims.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/chest.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 128x64x4 minecraft:textures/atlas/decorated_pot.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/beds.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/shulker_boxes.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 64x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas
+[03:26:39] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/gui.png-atlas
+[03:26:40] [Render thread/INFO]: Connecting to 127.0.0.1, 25566
+[03:26:42] [Render thread/INFO]: Loaded 2 advancements
+[03:27:19] [Render thread/INFO]: [System] [CHAT] Bot4 joined the game
+[03:27:45] [Render thread/INFO]: Loaded 5 advancements
+[03:28:13] [Render thread/INFO]: Loaded 16 advancements
+[03:28:13] [Render thread/INFO]: Loaded 23 advancements
+[03:28:13] [Render thread/INFO]: Loaded 26 advancements
+[03:28:14] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Stone Age]
+[03:28:15] [Render thread/INFO]: Loaded 36 advancements
+[03:28:15] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Stone Age]
+[03:28:15] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Stone Age]
+[03:28:15] [Render thread/INFO]: Loaded 51 advancements
+[03:28:39] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Stone Age]
+[03:28:39] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Getting an Upgrade]
+[03:28:39] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Getting an Upgrade]
+[03:28:40] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Getting an Upgrade]
+[03:28:40] [Render thread/INFO]: Loaded 55 advancements
+[03:28:41] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Getting an Upgrade]
+[03:28:42] [Render thread/INFO]: Loaded 91 advancements
+[03:28:42] [Render thread/INFO]: Loaded 95 advancements
+[03:28:42] [Render thread/INFO]: Loaded 99 advancements
+[03:28:43] [Render thread/INFO]: Loaded 100 advancements
+[03:28:48] [Render thread/INFO]: Loaded 101 advancements
+[03:28:48] [Render thread/INFO]: Loaded 104 advancements
+[03:28:51] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Acquire Hardware]
+[03:28:51] [Render thread/INFO]: Loaded 131 advancements
+[03:28:51] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Acquire Hardware]
+[03:28:54] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Isn't It Iron Pick]
+[03:28:54] [Render thread/INFO]: Loaded 135 advancements
+[03:28:54] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Isn't It Iron Pick]
+[03:28:55] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Acquire Hardware]
+[03:28:56] [Render thread/INFO]: Loaded 145 advancements
+[03:28:57] [Render thread/INFO]: Loaded 155 advancements
+[03:28:58] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Isn't It Iron Pick]
+[03:29:42] [Render thread/INFO]: Loaded 166 advancements
+[03:29:48] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Acquire Hardware]
+[03:29:52] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Isn't It Iron Pick]
+[03:30:01] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Suit Up]
+[03:30:18] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Suit Up]
+[03:30:18] [Render thread/INFO]: Loaded 166 advancements
+[03:30:18] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Diamonds!]
+[03:30:19] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Suit Up]
+[03:30:39] [Render thread/INFO]: Loaded 183 advancements
+[03:30:44] [Render thread/INFO]: Loaded 186 advancements
+[03:31:09] [Render thread/INFO]: Loaded 186 advancements
+[03:31:16] [Render thread/INFO]: Loaded 207 advancements
+[03:31:16] [Render thread/INFO]: Loaded 210 advancements
+[03:31:17] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Diamonds!]
+[03:31:17] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Diamonds!]
+[03:31:17] [Render thread/INFO]: Loaded 221 advancements
+[03:31:53] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Not Today, Thank You]
+[03:31:56] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Monster Hunter]
+[03:31:57] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Cover Me with Diamonds]
+[03:32:00] [Render thread/INFO]: Loaded 238 advancements
+[03:32:02] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Suit Up]
+[03:32:05] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Cover Me with Diamonds]
+[03:32:14] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Cover Me with Diamonds]
+[03:32:14] [Render thread/INFO]: Loaded 238 advancements
+[03:32:16] [Render thread/INFO]: Loaded 258 advancements
+[03:32:17] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Monster Hunter]
+[03:32:17] [Render thread/INFO]: Loaded 261 advancements
+[03:32:18] [Render thread/INFO]: Loaded 264 advancements
+[03:32:19] [Render thread/INFO]: Loaded 264 advancements
+[03:32:19] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Monster Hunter]
+[03:32:21] [Render thread/INFO]: Loaded 264 advancements
+[03:32:54] [Render thread/INFO]: Loaded 264 advancements
+[03:33:11] [Render thread/INFO]: Loaded 265 advancements
+[03:33:36] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Monster Hunter]
+[03:33:36] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Not Today, Thank You]
+[03:34:23] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Diamonds!]
