@@ -409,7 +409,8 @@ public abstract class Movement implements IMovement, MovementHelper {
         }
         boolean somethingInTheWay = false;
         List<BetterBlockPos> lowObstacles = MovementHelper.lowObstaclesInTheWay(new BlockStateInterface(ctx), src, dest);
-        List<BetterBlockPos> toBreak = new ArrayList<>(lowObstacles);
+        List<BetterBlockPos> toBreak = new ArrayList<>(MovementHelper.whatHoldsUsDown(new BlockStateInterface(ctx), src, dest));
+        toBreak.addAll(lowObstacles);
         toBreak.addAll(Arrays.asList(positionsToBreak));
         for (BetterBlockPos blockPos : toBreak) {
             if (!ctx.world().getEntitiesOfClass(FallingBlockEntity.class, new AABB(0, 0, 0, 1, 1.1, 1).move(blockPos)).isEmpty() && Baritone.settings().pauseMiningForFallingBlocks.value) {
