@@ -441,6 +441,21 @@ def hit_zombie(p):
     return p.do(60, do="hit", id=p.id_of("zombie"), **{"with": "iron_sword"}) == "done" and not p.alive("zombie")
 
 
+@trial(3, 3, "Kills a zombie from behind a shield with somebody's cow beside it, and doesn't hurt the cow")
+def hit_beside(p):
+    p.rcon("time set 14000")
+    p.fill(-1, 64, -1, -1, 65, 1, "stone") # or the zombie pushes it away from the cow
+    p.summon(0, -1, "cow", "{CustomName:'\"Berta\"',NoAI:1b}")
+    p.summon(8, 0, "zombie")
+    p.give(iron_sword=1)
+    p.rcon(f"item replace entity {p.bot.name} weapon.offhand with shield")
+    t0 = time.monotonic()
+    how = p.do(45, do="hit", id=p.id_of("zombie"), stay=True, **{"with": "iron_sword"})
+    health = p.rcon(f"execute at {p.bot.name} run data get entity @e[type=cow,limit=1,sort=nearest,name=Berta] Health")
+    p.notes += [how, health, round(time.monotonic() - t0, 1), p.rcon(f"data get entity {p.bot.name} Inventory[{{Slot:-106b}}].id"), p.rcon(f"data get entity {p.bot.name} Health")]
+    return how == "done" and not p.alive("zombie") and "10.0f" in health
+
+
 @trial(5, 5, "Leaves alone: its own wolf, a cow with a name")
 def hit_not(p):
     p.give(iron_sword=1)
