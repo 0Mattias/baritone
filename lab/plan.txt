@@ -1,5 +1,6 @@
-# water: clearing and building in it, as it is now
-D-uneven-1 | lakes | baseD | uneven --n 15 --first 1
-D-uneven-2 | lakes | baseD | uneven --n 15 --first 16
-D-shaft | lakes | baseD | shaft,hole --n 12
-D-pier | second_look | baseD | a2
+# water: clearing uneven lakes with the mends. as it was: 6 of 30 done, shafts 12 of 12 (run 51860702227)
+D-uneven-1 | lakes | mendD | uneven --n 15 --first 1
+D-uneven-2 | lakes | mendD | uneven --n 15 --first 16
+D-uneven-3 | lakes | mendD vs baseD | uneven --n 15 --first 31
+D-even | lakes | mendD vs baseD | even,shaft,hole --n 15
+D-ponds | second_look | mendD vs baseD | a,c
