@@ -30,6 +30,7 @@ import baritone.api.command.exception.CommandInvalidStateException;
 import baritone.api.command.exception.CommandInvalidTypeException;
 import baritone.api.command.helpers.TabCompleteHelper;
 import baritone.api.event.events.RenderEvent;
+import baritone.api.event.events.WorldEvent;
 import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.schematic.*;
 import baritone.api.schematic.mask.shape.CylinderMask;
@@ -78,6 +79,11 @@ public class SelCommand extends Command {
                 BufferBuilder bufferBuilder = IRenderer.startLines(color, opacity, lineWidth);
                 IRenderer.emitAABB(bufferBuilder, event.getModelViewStack(), new AABB(pos1));
                 IRenderer.endLines(bufferBuilder, ignoreDepth);
+            }
+
+            @Override
+            public void onWorldEvent(WorldEvent event) {
+                pos1 = null; // the other corner can't be in another world
             }
         });
     }

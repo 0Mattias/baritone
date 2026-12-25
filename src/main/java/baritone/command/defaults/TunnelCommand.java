@@ -37,8 +37,8 @@ public class TunnelCommand extends Command {
 
     @Override
     public void execute(String label, IArgConsumer args) throws CommandException {
-        args.requireMax(3);
-        if (args.hasExactly(3)) {
+        if (args.hasAny()) {
+            args.requireExactly(3); // or the one or two numbers would be ignored
             boolean cont = true;
             int height = args.getAs(Integer.class);
             int width = args.getAs(Integer.class);

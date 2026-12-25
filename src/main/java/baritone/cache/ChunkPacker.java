@@ -271,6 +271,8 @@ public final class ChunkPacker {
                 if (dimension.effectsLocation().equals(BuiltinDimensionTypes.END_EFFECTS)) {
                     return Blocks.END_STONE.defaultBlockState();
                 }
+                // a dimension of a mod or a data pack. null would be taken for air
+                return Blocks.STONE.defaultBlockState();
             default:
                 return null;
         }

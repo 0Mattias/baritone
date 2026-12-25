@@ -22,16 +22,19 @@ import baritone.api.IBaritone;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
+import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.PlacedBlocks;
 import com.google.common.collect.ImmutableSet;
 import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class MovementAscend extends Movement {
@@ -64,9 +67,31 @@ public class MovementAscend extends Movement {
         );
     }
 
+    @Override
+    public Set<BetterBlockPos> getValidPositions() {
+        Set<BetterBlockPos> valid = super.getValidPositions();
+        BetterBlockPos feet = ctx.playerFeet();
+        if (!inStairBelow(feet, src) && !inStairBelow(feet, dest)) {
+            return valid;
+        }
+        // or else the path goes back to where it left that stair, and has us climb it again, for ever
+        return ImmutableSet.<BetterBlockPos>builder().addAll(valid).add(feet).build();
+    }
+
+    /**
+     * Whether the feet are in the stair that is the floor of pos. That's where the low half of a stair has them
+     */
+    private boolean inStairBelow(BetterBlockPos feet, BetterBlockPos pos) {
+        return feet.y == pos.y - 1 && feet.x == pos.x && feet.z == pos.z
+                && BlockStateInterface.getBlock(ctx, feet) instanceof StairBlock;
+    }
+
     public static double cost(CalculationContext context, int x, int y, int z, int destX, int destZ) {
         BlockState toPlace = context.get(destX, y, destZ);
         double additionalPlacementCost = 0;
+        if (toPlace.getBlock() == Blocks.SCAFFOLDING) {
+            return COST_INF; // it only holds us from above. from the side we'd walk into it
+        }
         if (!MovementHelper.canWalkOn(context, destX, y, destZ, toPlace)) {
             additionalPlacementCost = context.costOfPlacingAt(destX, y, destZ, toPlace);
             if (additionalPlacementCost >= COST_INF) {
@@ -112,7 +137,7 @@ public class MovementAscend extends Movement {
             // and in that scenario, when we arrive and break srcUp2, that lets srcUp3 fall on us and suffocate us
         }
         BlockState srcDown = context.get(x, y - 1, z);
-        if (MovementHelper.isClimbable(srcDown.getBlock())) {
+        if (MovementHelper.isClimbable(srcDown.getBlock()) || srcDown.getBlock() == Blocks.SCAFFOLDING && !MovementHelper.canWalkOn(context, destX, y, destZ, toPlace)) { // we sneak to place, and sink into that
             return COST_INF;
         }
         // we can jump from soul sand, but not from a bottom slab
@@ -145,6 +170,10 @@ public class MovementAscend extends Movement {
             walk += context.jumpPenalty;
         }
 
+        if (context.getBlock(destX, y + 1, destZ) == Blocks.DAYLIGHT_DETECTOR && context.getBlock(x, y, z) != Blocks.DAYLIGHT_DETECTOR) {
+            return COST_INF; // that's 1.375 up, too high to jump
+        }
+
         double totalCost = walk + additionalPlacementCost;
         // start with srcUp2 since we already have its state
         // includeFalling isn't needed because of the falling check above -- if srcUp3 is falling we will have already exited with COST_INF if we'd actually have to break it
@@ -162,7 +191,8 @@ public class MovementAscend extends Movement {
 
     @Override
     public MovementState updateState(MovementState state) {
-        if (ctx.playerFeet().y < src.y) {
+        BetterBlockPos feet = ctx.playerFeet();
+        if (feet.y < src.y && !inStairBelow(feet, src)) {
             // this check should run even when in preparing state (breaking blocks)
             return state.setStatus(MovementStatus.UNREACHABLE);
         }
@@ -181,9 +211,14 @@ public class MovementAscend extends Movement {
             return state;
         }
 
+        PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
         BlockState jumpingOnto = BlockStateInterface.get(ctx, positionToPlace);
         if (!MovementHelper.canWalkOn(ctx, positionToPlace, jumpingOnto)) {
+            if (isRefused(positionToPlace)) {
+                return state.setStatus(MovementStatus.UNREACHABLE);
+            }
             ticksWithoutPlacement++;
+            placedBlocks.aboutToPlace(positionToPlace);
             if (MovementHelper.attemptToPlaceABlock(state, baritone, dest.below(), false, true) == PlaceResult.READY_TO_PLACE) {
                 state.setInput(Input.SNEAK, true);
                 if (ctx.player().isCrouching()) {
@@ -197,11 +232,15 @@ public class MovementAscend extends Movement {
 
             return state;
         }
+        if (placedBlocks.mustWaitFor(positionToPlace)) {
+            return state.setInput(Input.SNEAK, true); // so far only we say that it's there, the server may take it back
+        }
         MovementHelper.moveTowards(ctx, state, dest);
 
         state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && jumpingOnto.is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
 
-        if (MovementHelper.isBottomSlab(jumpingOnto) && !MovementHelper.isBottomSlab(BlockStateInterface.get(ctx, src.below()))) {
+        // off soul sand, mud or a chest the slab is higher than the 0.6 we can step up
+        if (MovementHelper.isBottomSlab(jumpingOnto) && !MovementHelper.isBottomSlab(BlockStateInterface.get(ctx, src.below())) && ctx.player().position().y >= src.y - 0.1) {
             return state; // don't jump while walking from a non double slab into a bottom slab
         }
 
