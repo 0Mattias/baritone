@@ -1,7 +1,5 @@
-# tenth run: the small group on top of everything
-T-look | second_look | six | a,b,c,e
-& T-look2 | second_look_hazards | six | flow,past,wall,low
-T-gaps | gaps | six |
-T-34 | batch34 | six |
-T-routes | flights | six | routes --only S2-1,S2-5,H1,H4,H9,N1,R1,S3-1,S3-3 --n 1
-T-worlds*2 | worlds | six vs group1 | --part {i} --each 2 --base 7000041
+# eleventh run: the bots' checks that shared a world with a lava lake, each in a world of its own
+U-A5 | bots | all | A5
+U-A6 | bots | all | A6
+U-A7 | bots | all | A7
+U-A2a | bots | all | A2a:1
