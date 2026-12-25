@@ -1,7 +1,3 @@
-# the longer jobs with both cures, and what the pathfinder's one could break: long ways, and routes in the Nether
-E-swap | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | swap
-E-escort | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | escort --runs 3
-E-search | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | search --runs 4
-E-pack | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | pack --runs 5
-B-far | ways | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | 4.3 --rounds 2 --place 1
-routes | flights | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | routes --only H1,H7 --n 3
+# 4.3 missed on a machine that ran slow: the build before and the one after, side by side
+far-before | ways | 11d196ba6f38b3b157aba79a5f9638586fe9b9c7 | 4.3 --rounds 2 --place 1
+far-after | ways | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | 4.3 --rounds 2 --place 1
