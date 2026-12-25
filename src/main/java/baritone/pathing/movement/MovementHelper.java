@@ -769,11 +769,19 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
     }
 
+    /**
+     * In the End it looks at the ground when it walks, because an enderman that it looks in the eye comes after it
+     */
+    private static float pitchToWalk(final IPlayerContext ctx) {
+        final float pitch = ctx.playerRotations().getPitch();
+        return ctx.world().dimension() == net.minecraft.world.level.Level.END ? Math.max(pitch, 50) : pitch;
+    }
+
     static void moveTowards(IPlayerContext ctx, MovementState state, BlockPos pos) {
         state.setTarget(new MovementTarget(
                 RotationUtils.calcRotationFromVec3d(ctx.playerHead(),
                         VecUtils.getBlockPosCenter(pos),
-                        ctx.playerRotations()).withPitch(ctx.playerRotations().getPitch()),
+                        ctx.playerRotations()).withPitch(pitchToWalk(ctx)),
                 false
         )).setInput(Input.MOVE_FORWARD, true);
     }

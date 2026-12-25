@@ -127,6 +127,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private int bank;
     private int before;
     private boolean clicked;
+    private BlockPos rushed; // where the water goes when there's no time to go back to where it should be
     private boolean lay;
     private boolean heard;
     private boolean closer;
@@ -147,6 +148,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
     @Override
     protected void start() {
+        this.rushed = null;
         this.aimed = 0;
         this.waiting = 0;
         this.tries = 0;
@@ -388,8 +390,11 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (this.task.to == null) {
             return this.putNear(isSafeToCancel);
         }
-        final BlockPos on = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
+        final BlockPos on = this.rushed != null ? this.rushed : new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
         final Direction side = this.task.side == null ? null : Direction.byName(this.task.side);
+        if (!this.clicked && this.isRush(side)) {
+            return this.rush();
+        }
         final Predicate<ItemStack> what = this.task.what == null ? stack -> stack.isEmpty() || stack.getItem() instanceof PickaxeItem : SwarmClicks.named(this.task.what);
         if (this.clicked && this.waiting-- > 0) {
             return STAY;
@@ -477,6 +482,44 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         this.clicked = true;
         this.waiting = this.task.kind == SwarmTask.Kind.SLEEP ? LIE_TICKS : ANSWER_TICKS;
         this.looking(look, () -> this.rightClick(hand, hit, isBucket));
+        return STAY;
+    }
+
+    /**
+     * Whether it needs the water right where it is: somebody hits it, and it hardly ever gets both feet on the ground, nor back to where it was
+     */
+    private boolean isRush(final Direction side) {
+        return side == Direction.UP && ctx.player().hurtTime > 0
+                && ("water_bucket".equals(this.task.what) || "minecraft:water_bucket".equals(this.task.what))
+                && ctx.playerFeet().distSqr(new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2])) < 100;
+    }
+
+    /**
+     * Onto whatever is below it, in the air too
+     */
+    private PathingCommand rush() {
+        final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
+        if (!this.take(what)) {
+            return this.end(State.OUT);
+        }
+        final InteractionHand hand = this.handWith(what);
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        for (int down = 0; hand != null && down <= 3; down++) {
+            final BlockPos on = feet.below(down);
+            final BlockHitResult hit = ctx.world().getBlockState(on).isAir() ? null : this.see(on, Direction.UP, true);
+            if (hit != null) {
+                final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
+                baritone.getLookBehavior().updateTarget(look, true);
+                this.rushed = on;
+                this.handBefore = ctx.player().getItemInHand(hand).copy();
+                this.blocksBefore = this.around(on);
+                this.heard = false;
+                this.clicked = true;
+                this.waiting = ANSWER_TICKS;
+                this.looking(look, () -> this.rightClick(hand, hit, true));
+                return STAY;
+            }
+        }
         return STAY;
     }
 
