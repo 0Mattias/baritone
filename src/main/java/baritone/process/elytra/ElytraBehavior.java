@@ -1631,7 +1631,7 @@ public final class ElytraBehavior implements Helper {
         AABB hitbox = context.boundingBox;
         List<Vec3> displacement = new ArrayList<>(ticks + 1);
         displacement.add(Vec3.ZERO);
-        int remainingTicksBoosted = ticksBoosted;
+        int remainingTicksBoosted = context.boost.isBoosted() ? context.boost.getGuaranteedBoostTicks() : 0;
 
         for (int i = 0; i < ticks; i++) {
             final double cx = hitbox.minX + (hitbox.maxX - hitbox.minX) * 0.5D;
@@ -1872,7 +1872,7 @@ public final class ElytraBehavior implements Helper {
             for (int side = -1; side <= 1; side += 2) {
                 for (final float pitch : CLIMB_PITCHES) {
                     final Rotation up = new Rotation(heading + side * turn, pitch);
-                    final int clear = this.clearTicks(context, up, CLIMB_TICKS, CLIMB_TICKS);
+                    final int clear = this.climbTicks(context, up);
                     if (clear > bestTicks) {
                         best = up;
                         bestTicks = clear;
@@ -1881,6 +1881,22 @@ public final class ElytraBehavior implements Helper {
             }
         }
         return best;
+    }
+
+    // How many ticks a firework takes the player this way before it hits something. Unlike clearTicks it's also for a
+    // player who lies on the floor of the lava or right up against a wall. That only stops them for the first tick
+    private int climbTicks(final SolverContext context, final Rotation up) {
+        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(up);
+        AABB hitbox = context.boundingBox.inflate(-0.02);
+        Vec3 motion = Vec3.ZERO; // lava leaves nothing of what was before
+        for (int i = 0; i < CLIMB_TICKS; i++) {
+            motion = boost(i == 0 ? motion : step(motion, look, up.getPitch()), look);
+            if (!this.canMove(context, hitbox, motion, 0)) {
+                return i;
+            }
+            hitbox = hitbox.move(motion);
+        }
+        return CLIMB_TICKS;
     }
 
     // slower than half a block a tick the game forgets about the fall
@@ -1941,14 +1957,10 @@ public final class ElytraBehavior implements Helper {
 
     // How many ticks the flight stays clear of blocks while it holds this rotation
     private int clearTicks(final SolverContext context, final Rotation hold, final int ticks) {
-        return this.clearTicks(context, hold, ticks, context.boost.isBoosted() ? context.boost.getGuaranteedBoostTicks() : 0);
-    }
-
-    private int clearTicks(final SolverContext context, final Rotation hold, final int ticks, final int ticksBoosted) {
         final ITickableAimProcessor aimProcessor = context.aimProcessor.fork();
         Vec3 motion = context.motion;
         AABB hitbox = context.boundingBox;
-        int remainingTicksBoosted = ticksBoosted;
+        int remainingTicksBoosted = context.boost.isBoosted() ? context.boost.getGuaranteedBoostTicks() : 0;
 
         for (int i = 0; i < ticks; i++) {
             final Rotation rotation = aimProcessor.nextRotation(hold);
@@ -2000,7 +2012,7 @@ public final class ElytraBehavior implements Helper {
         Vec3 pos = context.start;
         Vec3 motion = context.motion;
         AABB hitbox = context.boundingBox;
-        int remainingTicksBoosted = ticksBoosted;
+        int remainingTicksBoosted = context.boost.isBoosted() ? context.boost.getGuaranteedBoostTicks() : 0;
         // first towards dest with the pitch that was solved for, as simulate did, then along the path
         boolean aiming = true;
         int next = index;
