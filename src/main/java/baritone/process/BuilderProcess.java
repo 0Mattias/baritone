@@ -164,6 +164,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             );
 
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
+    private static final int DRY_LOOK_TICKS = 15;
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
     private static final int MAX_SPOTS = 8;
@@ -221,6 +222,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int inVainFor;
     private int turnedThisTick;
     private boolean turnedUnknown;
+    private boolean turnedWasUnknown;
     public int stopAtHeight = 0;
 
     public BuilderProcess(Baritone baritone) {
@@ -363,8 +365,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.hopeless = new Long2ObjectOpenHashMap<>();
         this.attempts.clear();
         this.built = 0;
-        this.turned.clear();
-        this.standsInVain.clear();
+        this.forgetStands();
         this.stoodInVain = 0;
         this.mayPretend = true;
         this.ticksPretending = 0;
@@ -373,6 +374,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.observedCompleted = new LongOpenHashSet();
         forgetUndone();
         this.incorrectPositions = null;
+    }
+
+    private void forgetStands() {
+        turned.clear();
+        turnedAt.clear();
+        standsInVain.clear();
     }
 
     private static int layerHeight() {
@@ -613,6 +620,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private List<Goal> goalsUnderDam(BuilderCalculationContext bcc, BetterBlockPos pos) {
         List<Goal> goals = new ArrayList<>();
+        List<Goal> digging = new ArrayList<>(); // to where there is ground now
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
             BlockState there = bcc.bsi.get0(beside);
@@ -622,11 +630,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (there.getBlock() instanceof AirBlock || there.getBlock() instanceof LiquidBlock) {
                 goals.add(new GoalBlock(beside));
                 goals.add(new GoalBlock(beside.relative(side)));
-            } else if (bcc.getSchematic(beside.x, beside.y, beside.z, there) != null) {
-                goals.add(new GoalBlock(beside.relative(side)));
+                continue;
+            }
+            BlockState desired = bcc.getSchematic(beside.x, beside.y, beside.z, there);
+            if (desired != null && !valid(there, desired, false)) { // a wall of ours that stands there already is no way in
+                BetterBlockPos stand = beside.relative(side);
+                boolean room = MovementHelper.canWalkThrough(bcc.bsi, stand.x, stand.y, stand.z) && MovementHelper.canWalkThrough(bcc.bsi, stand.x, stand.y + 1, stand.z);
+                (room ? goals : digging).add(new GoalBlock(stand));
             }
         }
-        return goals;
+        return goals.isEmpty() ? digging : goals;
     }
 
     // with a throwaway that we take out again later. a block of ours goes right into the water, and stays
@@ -779,7 +792,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(desired) && !wasRight) {
                             continue; // see GoalBeside for those
                         }
-                        if (goingToPlace.contains(new BetterBlockPos(x, y - 1, z)) && bcc.bsi.get0(x, y - 1, z).getBlock() instanceof AirBlock) {
+                        if (waitsForTheOneBelow(bcc.bsi, new BetterBlockPos(x, y, z))) {
                             continue; // with this above it, and others around it, we'd have to dig our way to that one
                         }
                         desirableOnHotbar.add(desired);
@@ -792,6 +805,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return Optional.empty();
+    }
+
+    private boolean waitsForTheOneBelow(BlockStateInterface bsi, BetterBlockPos pos) {
+        return goingToPlace.contains(pos.below()) && bsi.get0(pos.x, pos.y - 1, pos.z).getBlock() instanceof AirBlock;
     }
 
     /**
@@ -1028,6 +1045,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         approxPlaceable = approxPlaceable(36); // without allowInventory the player may still put it on the hotbar
         turnedThisTick = 0;
+        turnedWasUnknown = turnedUnknown; // most of the time goes to those then
         turnedUnknown = false;
         turnedTicks++;
         if (++inVainFor >= IN_VAIN_TICKS) {
@@ -1249,6 +1267,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // from here though, there's only the time after a break to wait for, or to land
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
+            if (goal == null && isDrying && waitedToDry > 0 && waitedToDry < MAX_WAIT_TO_DRY && waitedToDry % DRY_LOOK_TICKS != 0) {
+                waitedToDry++; // looking at all of a big build every tick would freeze the game
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             if (goal == null) {
                 if (!onlyHopeless) {
                     fullRecalc(bcc); // before giving up, see if there's more to do than what's on the list
@@ -1272,6 +1294,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 say("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;
+                waitedToDry = 0;
                 paused = true;
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
@@ -1329,7 +1352,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Optional<Goal> whereToTurn(BetterBlockPos pos, BlockState desired) {
         Optional<Goal> known = turned.get(pos);
         // there may be more to place it against by now. until we've looked again it stays as it was, or we'd set off for somewhere else
-        if ((known == null || turnedTicks - turnedAt.get(pos) >= TURNED_TICKS) && turnedThisTick < TURNED_PER_TICK) {
+        if (known == null ? turnedThisTick < TURNED_PER_TICK : turnedTicks - turnedAt.get(pos) >= TURNED_TICKS && turnedThisTick < (turnedWasUnknown ? 1 : TURNED_PER_TICK)) {
             turnedThisTick++;
             known = standsToPlace(pos, desired);
             turned.put(pos, known);
@@ -1358,8 +1381,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockStateInterface bsi = new BlockStateInterface(ctx);
         List<BlockPos> free = new ArrayList<>();
         for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
-            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || standsInVain.contains(stand)) {
-                continue; // it would be in the way itself, or that wasn't any good
+            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || standsInVain.contains(stand) || pos.y - stand.getY() == 1 && !isUpToTheClick(desired) && bsi.get0(pos.x, pos.y + 1, pos.z).getBlock() instanceof AirBlock) {
+                continue; // it would be in the way itself, or that wasn't any good, or we don't place anything that far up
             }
             if (MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY(), stand.getZ()) && MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY() + 1, stand.getZ())
                     && MovementHelper.canWalkOn(bsi, stand.getX(), stand.getY() - 1, stand.getZ()) == onGround) {
@@ -1711,6 +1734,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // air where we want air is a block we haven't seen, not one we are missing
                 boolean turns = part && !isPartOf(state, desired) && isTurned(desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z);
                 Optional<Goal> stand = !turns ? null : IntStream.range(0, approxPlaceable.size()).anyMatch(slot -> makes(slot, desired)) ? whereToTurn(pos, desired) : Optional.empty();
+                if (turns && waitsForTheOneBelow(bcc.bsi, pos)) {
+                    return; // wherever we stood, we wouldn't place it yet
+                }
                 if (stand != null && stand.isPresent()) {
                     toTurn.add(stand.get());
                 } else if (stand != null && hasSomethingBeside(pos)) {
@@ -1767,7 +1793,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 y++;
             }
             int bottom = pos.y;
-            while (isToBeFilled(bcc, pos.x, bottom, pos.z) && isToBeFilled(bcc, pos.x, bottom - 1, pos.z)) {
+            while (!dams.isEmpty() && isToBeFilled(bcc, pos.x, bottom, pos.z) && isToBeFilled(bcc, pos.x, bottom - 1, pos.z)) {
                 bottom--;
             }
             if (isUnderDam(bcc, pos.x, bottom, pos.z)) {
@@ -2340,6 +2366,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         goingToPlace = Collections.emptySet();
         leftHoles = false;
         forgetWater();
+        forgetStands();
         paused = false;
         observedCompleted = null;
     }
