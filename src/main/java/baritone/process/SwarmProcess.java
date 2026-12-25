@@ -79,6 +79,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
 
     private static final int RECONNECT_TICKS = 100;
     private static final int FOLD_TICKS = 10;
+    private static final int AFLOAT_TICKS = 100;
     // how close to a block counts as touching it, on every side of the hitbox
     private static final double CLEARANCE = 0.3;
     private static final double GLIDING_WIDTH = 0.6;
@@ -96,6 +97,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private boolean saidTrouble;
     private boolean greeted;
     private int ticksToReconnect;
+    private int afloatTicks; // without a planner
     // the player said stop. that holds until the setting changes, or the planner would take over again on the next tick
     private boolean stopped;
     // the server that it left in the middle of an order, until it's back there
@@ -295,8 +297,14 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             }
             final SwarmBot.Move move = this.bot.tick(this, ctx.world().getGameTime());
             this.bot.lines(); // for nobody. kept, they'd pile up until the planner is back
+            if (move != null && move.jump && ctx.player().isInWater() && !ctx.player().isFallFlying()) {
+                if (++this.afloatTicks == AFLOAT_TICKS) {
+                    logDirect("The swarm's planner is gone, and I keep this player afloat. #stop ends that");
+                }
+            }
             return move;
         }
+        this.afloatTicks = 0;
         final long now = ctx.world().getGameTime();
         if (!this.greeted) {
             this.greeted = true;
@@ -370,6 +378,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         this.greeted = false;
         this.saidTrouble = false;
         this.ticksToReconnect = 0;
+        this.afloatTicks = 0;
     }
 
     @Override
