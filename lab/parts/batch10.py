@@ -180,7 +180,7 @@ def c11(b):
     b.check("10.11", c11.__doc__, ok, said, "at least 8, y -59 or -58, never")
 
 
-def c12(b):
+def c12(b, name="10.12", *more):
     "The level in the nether"
     b.clean(); shell = [(x, y, z) for x in range(-3, 4) for y in range(12, 18) for z in range(-3, 4) if sum((abs(x) == 3, abs(z) == 3, y in (12, 17))) == 1]
     for x in (4000, 4200, 4400):
@@ -189,11 +189,18 @@ def c12(b):
         if not open_ and "passed" not in wet: break
     else: x = None
     if x:
-        b.c("item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with netherrack 64", NETHER + f"tp @p {x}.5 14 4000.5"); b.t("#legitMine true", "#mine ancient_debris", "(30 s)"); p = b.pos(); time.sleep(30); q = b.pos(); far = [math.hypot(a[0] - x - .5, a[2] - 4000.5) for a in (p, q)]
+        b.c("item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with netherrack 64", NETHER + f"tp @p {x}.5 14 4000.5"); b.t(*more, "#legitMine true", "#mine ancient_debris", "(30 s)"); p = b.pos(); time.sleep(30); q = b.pos(); far = [math.hypot(a[0] - x - .5, a[2] - 4000.5) for a in (p, q)]
         # "both times" is taken to belong to the y, so the 20 blocks are asked for at 60 s
-        b.check("10.12", c12.__doc__, all(10 <= a[1] <= 20 for a in (p, q)) and far[1] >= 20, f"y {p[1]:.1f} and {q[1]:.1f}, {far[0]:.0f} and {far[1]:.0f} blocks away after 30 and 60 s, at x {x}", "y 10 to 20 both times, at least 20 blocks away")
-    else: b.check("10.12", c12.__doc__, None, "no solid rock round the hole at x 4000, 4200 and 4400", "y 10 to 20 both times, at least 20 blocks away")
+        b.check(name, c12.__doc__, all(10 <= a[1] <= 20 for a in (p, q)) and far[1] >= 20, f"y {p[1]:.1f} and {q[1]:.1f}, {far[0]:.0f} and {far[1]:.0f} blocks away after 30 and 60 s, at x {x}", "y 10 to 20 both times, at least 20 blocks away")
+    else: b.check(name, c12.__doc__, None, "no solid rock round the hole at x 4000, 4200 and 4400", "y 10 to 20 both times, at least 20 blocks away")
     b.t("#stop"); b.c(OVER + "tp @p 0.5 -60 24204.5", NETHER + "forceload remove all", "(3 s)")
+
+
+def c12fast(b):
+    "The level in the nether, on a fast computer"
+    # the search for the next stretch of tunnel never gets to its goal, it takes the best it has when its time is up. A Mac looks at five times as much in that time as the lab does, and finds the way
+    # up into the open caves
+    c12(b, "10.12fast", "#primaryTimeoutMS 3000", "#planAheadPrimaryTimeoutMS 20000", "#planAheadFailureTimeoutMS 25000", "#failureTimeoutMS 5000")
 
 
 def c13(b):
@@ -410,7 +417,7 @@ def c31(b):
     bad = [x for x in found if x[0] not in words[x[1]] and x[0] != "10.27"]; b.check("10.31", c31.__doc__, not bad if len(seen) > 1 else None, f"{len(bad)} such lines where they don't belong, looked at {len(seen) - 1} checks", "the first only in 1.24 and 1.25, the second only in 10.5. In 10.27 it is only noted", [f"{s}: {w}" for s, w in found])
 
 
-CHECKS = [(f"10.{i}", globals()[f"c{i}"]) for i in range(1, 32)]
+CHECKS = [(f"10.{i}", globals()[f"c{i}"]) for i in range(1, 32)] + [("10.12fast", c12fast)]
 
 
 def run(lab, more):

@@ -77,3 +77,4 @@ g1.21.10 591d133935fa78691f8ed070e1cb851ac9613e22 1.21.10 claude/fork-next-16-1.
 g1.21.11 8f247a686400ed7ef51219abe25f9aee79511873 1.21.11 claude/fork-next-16-1.21.11
 g26.1 5617c2e949af49a68373a560a1024fbdbafb628c 26.1.2 claude/fork-next-16-26.1
 g26.2 ab99911195d9a924a8c24e4136e4e59209b06398 26.2 claude/fork-next-16-26.2
+hang b040d82db68b9b00008a3559aa8c1b61223e41ad claude/firework-hang: sixteen, and no firework while the server hangs

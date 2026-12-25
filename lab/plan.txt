@@ -1,7 +1,10 @@
-# twenty-fourth run: what the Mac's run of the hunt list missed on the second build, flown again there and on today's fork, one beside the other
-H-34 | batch34 | second vs sixteen | 3.20,4.3
-H-56 | batch56 | second vs sixteen | 5.11,5.13,6.2,6.3
-H-789 | batch789 | second vs sixteen | 7.1,7.2,7.6,8.1,9.6
-H-10 | batch10 | second vs sixteen | 10.1,10.11,10.12,10.26
-H-slide*4 | batch10 | second vs sixteen | 10.14
-H-hang*3 | batch10 | second vs sixteen | 10.27
+# twenty-fifth run: the Mac's misses on today's fork itself, and a build that lights no firework while the server hangs
+I-34 | batch34 | sixteen | 3.20,4.3
+I-56*2 | batch56 | sixteen | 5.11,5.13,6.2,6.3
+I-789*2 | batch789 | sixteen | 7.1,7.2,7.6,8.1,9.6
+I-10*2 | batch10 | sixteen | 10.1,10.11,10.12,10.14,10.26
+I-hang | batch10 | sixteen | 10.27
+I-fast | batch10 | sixteen | 10.12fast
+J-hang*4 | batch10 | hang | 10.27
+J-4 | batch34 | hang | 4
+J-routes | flights | hang | routes --n 1
