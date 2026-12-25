@@ -676,6 +676,7 @@ final class TestYard implements AutoCloseable {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, me, "position", new Vec3(x + 0.5, y, z + 0.5));
         TestBaritone.set(Entity.class, me, "blockPosition", new BlockPos(x, y, z));
+        TestBaritone.set(Entity.class, me, "bb", body(x + 0.5, y, z + 0.5));
     }
 
     /**
@@ -685,6 +686,7 @@ final class TestYard implements AutoCloseable {
         feet = new BetterBlockPos(x, y + 0.1251, z);
         TestBaritone.set(Entity.class, me, "position", new Vec3(x, y, z));
         TestBaritone.set(Entity.class, me, "blockPosition", BlockPos.containing(x, y, z));
+        TestBaritone.set(Entity.class, me, "bb", body(x, y, z));
     }
 
     Vec3 position() {
@@ -926,7 +928,11 @@ final class TestYard implements AutoCloseable {
             File folder = new File(mc.gameDirectory, "schematics");
             Files.createDirectories(folder.toPath());
             File file = new File(folder, name);
+            long before = file.lastModified();
             NbtIo.writeCompressed(tag, file.toPath());
+            if (file.lastModified() <= before && !file.setLastModified(before + 1000)) { // twice within a millisecond
+                throw new IOException("can't tell when it changed");
+            }
             restore.add(() -> {
                 file.delete();
                 folder.delete();
