@@ -1,6 +1,10 @@
 # fifth run: the next two groups. g3 is group 1, the cures, the lab's repairs and the small choices. g4 adds the swarm on foot and the faster build
-R2-vine | worlds | r2 vs fork | 7000001
-R2-look | second_look | r2 vs fork | a,b,c,e,a2
-R2-build | build | r2 vs fork | C3,C5
-R2-gaps | gaps | r2 vs fork |
-R2-core | core | r2 |
+V26.2-foot | versions | n26.2 | 1 2 4 5 6 7 8 9
+& V26.2-air | versions | n26.2 | 3
+V1.21.10-foot | versions | n1.21.10 | 1 2 4 5 6 7 8 9
+& V1.21.10-air | versions | n1.21.10 | 3
+V1.21.5-short | versions | n1.21.5 | 1 2 5 6
+V1.21.8-short | versions | n1.21.8 | 1 2 5 6
+V1.21.11-short | versions | n1.21.11 | 1 2 5 6
+V26.1-short | versions | n26.1 | 1 2 5 6
+& V26.2-look | second_look | n26.2 | a,b,c,e
