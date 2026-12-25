@@ -237,7 +237,7 @@ def c16(b):
 
 def c17(b):
     "The rest is in the backpack"
-    b.clean(); b.c("item replace entity @p hotbar.0 with red_carpet 20", "item replace entity @p inventory.10 with red_carpet 64", "tp @p 8.5 -60 25075.5", "(3 s)"); b.t("#sel 1 10 -60 25070", "#sel 2 17 -60 25077", "#sel set red_carpet"); b.wait("Pausing", 60); time.sleep(1); words = [bool(b.said(w)) for w in ("44x", "in your inventory", "Pausing")]
+    b.clean(); b.c("item replace entity @p hotbar.0 with red_carpet 20", "item replace entity @p inventory.10 with red_carpet 64", "tp @p 8.5 -60 25075.5", "(3 s)"); b.t("#sel 1 10 -60 25070", "#sel 2 17 -60 25077", "#sel set red_carpet"); b.wait("Pausing|I go on once", 60); time.sleep(1); words = [bool(b.said(w)) for w in ("44x", "in your inventory", "Pausing|I go on once")]  # since the hotbar cure it waits for the next stack in place of a pause
     b.t("#stop"); n = b.fill("fill 10 -60 25070 17 -60 25077 glass replace red_carpet"); b.check("10.17", c17.__doc__, n == 20 and all(words), f"{n} carpets, the three words {words}", "20, all three")
 
 
