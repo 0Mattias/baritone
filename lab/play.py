@@ -13,7 +13,7 @@ PLAN, SERVER, TAP, RCON = 4747 + n, 25565 + n, 25566 + n, 25575 + n
 out.mkdir(parents=True, exist_ok=True)
 server, game = pathlib.Path("server").resolve(), pathlib.Path("game").resolve()
 (game / "baritone").mkdir(parents=True, exist_ok=True); (game / "schematics").mkdir(exist_ok=True); server.mkdir(exist_ok=True)
-for f in (here.parent / "brain/plans").glob("*.schem"): shutil.copy(f, game / "schematics")
+for f in (here.parent / ("plans" if (here.parent / "plans").exists() else "brain/plans")).glob("*.schem"): shutil.copy(f, game / "schematics")
 (game / "baritone/settings.txt").write_text(f"swarmPlanner 127.0.0.1:{PLAN}\navoidance true\nacceptableThrowawayItems dirt,cobblestone,netherrack,stone,cobbled_deepslate,end_stone\n")
 (server / "eula.txt").write_text("eula=true\n")
 word = os.urandom(12).hex()
