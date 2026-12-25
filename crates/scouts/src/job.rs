@@ -38,6 +38,8 @@ const REMEMBER: i64 = 3600;
 const REACH: i32 = 7;
 /// How far ahead on its lane a scout looks, in chunks.
 const AHEAD: f64 = 12.;
+/// With this much of its elytra left it still gets from where it came down to a chest close by.
+const CHEST_WING: u32 = 75;
 /// Somebody who comes back from a chest has at least this much.
 const FRESH: u32 = 250;
 
@@ -153,10 +155,23 @@ impl Scouting {
     }
     fn lead(&mut self, m: &mut Me, s: &swarm_link::State, _now: i64) -> Option<Act> {
         let p = s.p;
+        // Somebody is where it wants to come down. So it does that on this side of them, while its elytra is still good for it.
+        if s.gliding && m.phase != Phase::Out && let Some(them) = self.strangers.values().find(|o| (o.at[0] - m.home[0]).hypot(o.at[2] - m.home[2]) < KEEP) {
+            let d = [p[0] - them.at[0], p[2] - them.at[2]];
+            let r = d[0].hypot(d[1]).max(1e-6);
+            m.home = [them.at[0] + d[0] / r * KEEP * 1.6, m.home[1], them.at[2] + d[1] / r * KEEP * 1.6];
+        }
         let home = (m.home[0] - p[0]).hypot(m.home[2] - p[2]);
+        let chest = self.order.chest.filter(|_| m.fetches);
+        let clear = chest.is_some_and(|c| self.free([c[0] as f64, c[2] as f64]));
+        if m.phase == Phase::Chest && s.gliding && !clear { (m.phase, m.why) = (Phase::Home, "worn"); }
+        // They have gone, or there is room now.
+        if m.phase == Phase::Home && !s.gliding && m.why == "worn" && clear && s.wing > CHEST_WING && self.lanes.as_ref().is_some_and(|l| !l.is_empty()) { m.phase = Phase::Chest; }
         match m.phase {
             Phase::Chest => {
                 let at = self.order.chest?;
+                let to = self.round(m, p, [at[0] as f64, at[2] as f64]);
+                if m.side != 0. && s.gliding { return Some(Act::Scout { to: [to[0], 0., to[1]] }); }
                 if s.wing >= FRESH && s.rockets >= 32 { (m.phase, m.count) = (Phase::Out, None); }
                 return Some(Act::Refill { at, rockets: 128, wing: FRESH, dim: Some(self.dim.clone()) });
             }
@@ -175,7 +190,7 @@ impl Scouting {
         if home * DETOUR + HOME > Self::range(m, s.wing) || s.rockets < ROCKETS {
             m.scout.leg = None;
             m.why = "worn";
-            m.phase = if self.order.chest.is_some() && m.fetches { Phase::Chest } else { Phase::Home };
+            m.phase = if clear { Phase::Chest } else { Phase::Home };
             return Some(Act::Scout { to: m.home });
         }
         let Some(leg) = m.scout.leg else {

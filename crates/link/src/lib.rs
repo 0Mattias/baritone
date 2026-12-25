@@ -260,7 +260,7 @@ mod tests {
         // `craft` is a skill. Nobody here gives that order, so it is the one that isn't known.
         let (skills, known): (Vec<&str>, Vec<&str>) = lines.iter().partition(|l| l.contains(r#""do":"craft""#));
         assert!(skills.len() == 1 && matches!(Down::read(skills[0]), Ok(Down::Order(o)) if o.act == Act::Unknown), "{skills:?}");
-        assert!(known.len() == 9 && known.iter().all(|l| Up::read(l).is_ok_and(|u| u != Up::Unknown) || matches!(Down::read(l), Ok(Down::Order(o)) if o.act != Act::Unknown)), "{known:?}");
+        assert!(known.len() == 12 && known.iter().all(|l| Up::read(l).is_ok_and(|u| u != Up::Unknown) || matches!(Down::read(l), Ok(Down::Order(o)) if o.act != Act::Unknown)), "{known:?}");
         // As short as LINK.md allows, and with words from later.
         assert!(matches!(Up::read(r#"{"k":"work","bot":"a","t":3,"n":0,"how":{"is":"going"}}"#).unwrap(), Up::Work(r) if r.job.is_empty() && r.bag.is_empty()));
         assert!(matches!(Up::read(r#"{"k":"work","bot":"a","t":3,"n":0,"how":{"is":"dreaming","of":"sheep"}}"#).unwrap(), Up::Work(r) if r.how == How::Unknown));
