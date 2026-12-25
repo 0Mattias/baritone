@@ -84,6 +84,11 @@ public class SwarmWallsTest {
         }
 
         @Override
+        public boolean touches(final Vec3 feet, final Vec3 way) {
+            return feet.x + way.x < this.edge && super.touches(feet, way);
+        }
+
+        @Override
         public boolean boosted() {
             return this.burning > 0 || this.due == 1; // it's there one move before it shows
         }
@@ -152,5 +157,33 @@ public class SwarmWallsTest {
                 assertTrue(hits + " hits, " + lost + " health, " + down + " down, " + off + " blocks off", hits <= 3 && down == 0 && off < (soar ? 80 : 160));
             }
         }
+    }
+
+    @Test
+    public void nobodyFliesIntoAMountainThatIsNotLoadedYet() {
+        // the server sends the land slower than they fly, a chunk at a time
+        int hits = 0;
+        double lost = 0;
+        double off = 0;
+        for (int flight = 0; flight < 2 * FLIGHTS; flight++) {
+            final Mountains sky = new Mountains(flight * 7 + 3, 2, new Vec3(-100, 235, 0));
+            final SwarmBot bot = new SwarmBot("a", 0, flight % 2 == 0);
+            for (int t = 0; t < 500 && sky.gliding; t++) {
+                sky.edge = Math.floor((150 + 1.1 * t) / 16) * 16;
+                final double x = 150 + 1.6 * t;
+                if (t % 5 == 0) {
+                    bot.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":" + (t + 1) + ",\"t\":" + t + ",\"until\":" + (t + 40)
+                            + ",\"act\":{\"do\":\"meet\",\"other\":\"r\",\"at\":[" + x + ",150,0],\"vel\":[1.6,0,0],\"from\":" + t + "}}", t);
+                }
+                sky.others = Collections.singletonList(new SwarmBot.Other("r", new Vec3(x, 150, 0), true, false));
+                sky.health = 20;
+                sky.move(bot.tick(sky, t));
+                bot.lines();
+            }
+            hits += sky.hits + sky.crashes;
+            lost += sky.lost;
+            off += (950 - sky.pos.x) / FLIGHTS / 2;
+        }
+        assertTrue(hits + " hits, " + lost + " health, " + off + " blocks behind", hits <= 2 && off < 250);
     }
 }

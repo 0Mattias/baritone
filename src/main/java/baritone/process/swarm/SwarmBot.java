@@ -309,6 +309,13 @@ public final class SwarmBot {
     private static final double SOAR_SEARCH = 256;
     private static final double SOAR_STEP = 4;
     private static final double SOAR_AHEAD_TICKS = 12;
+
+    // how far ahead the land has to be loaded, or else it climbs, this steep, to a height that few mountains have
+    private static final double UNKNOWN_NEAR = 24;
+    private static final double UNKNOWN_FAR = 64;
+    private static final double UNKNOWN_HEIGHT = 200;
+    private static final double UNKNOWN_CLIMB = 0.75;
+    private static final double UNKNOWN_SKY = 128;
     // it takes up to 80 points of an elytra to come down from where it climbs to
     private static final int SOAR_ELYTRA = 100;
 
@@ -936,10 +943,12 @@ public final class SwarmBot {
                 : !this.soars(body, order) ? null
                 : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
                 : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
-        final Vec3 steered = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
+        final Vec3 towards = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
+        final Vec3 climb = this.overUnknown(body, towards);
+        final Vec3 steered = climb == null ? towards : climb;
         final int late = this.late(body, now);
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        final boolean wantsFirework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast) && (!waiting
+        final boolean wantsFirework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast || climb != null) && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
                 || order.told.at.y > pos.y + CLIMB_BLOCKS);
         final boolean falls = this.fallen > FALL_BLOCKS && this.nearGround(body);
@@ -993,6 +1002,24 @@ public final class SwarmBot {
         } else if (sink > 0) {
             this.fallen += sink;
         }
+    }
+
+    /**
+     * What isn't loaded looks like air, and the hills there are only for the server to hit. On a slow server a flight gets to the end
+     * of what is loaded. So it climbs in time to pass over nearly everything, or stays up there, as long as there is open sky
+     *
+     * @return where to look, or {@code null} when the land ahead is known, there is a roof, or the elytra may not last for the way down
+     */
+    private Vec3 overUnknown(final Body body, final Vec3 wanted) {
+        final Vec3 pos = body.position();
+        final Vec3 ahead = flat(new Vec3(wanted.x, 0, wanted.z)) < 0.1 ? body.motion() : wanted;
+        final Vec3 way = SwarmPilot.unit(new Vec3(ahead.x, 0, ahead.z));
+        if (body.loaded(pos.add(way.scale(UNKNOWN_NEAR))) && body.loaded(pos.add(way.scale(UNKNOWN_FAR)))
+                || body.elytra() < SOAR_ELYTRA || free(body, pos, 1) < UNKNOWN_SKY) {
+            return null;
+        }
+        final double least = pos.y < UNKNOWN_HEIGHT ? UNKNOWN_CLIMB : 0;
+        return wanted.y >= least ? wanted : new Vec3(way.x * Math.sqrt(1 - least * least), least, way.z * Math.sqrt(1 - least * least));
     }
 
     /**
