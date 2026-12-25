@@ -93,3 +93,7 @@ i1.21.10 39c19f5355e1c322c16dab00cfbad445fb3daaa2 1.21.10 claude/fork-next-17-1.
 i1.21.11 1a2eb4682f9adcc61fe132ae6c46f486813bf887 1.21.11 claude/fork-next-17-1.21.11
 i26.1 a58d61d3ae33eb8b418ce38ab2a4270636d239ff 26.1.2 claude/fork-next-17-26.1
 i26.2 2e5483b9dd26b14912fbc9f5436a990845b514a6 26.2 claude/fork-next-17-26.2
+fork17 746863876767c63feedf60f0326c8f4b0082c361 1.21.4 since group 17
+lakea 870ddb4f6fbe9f567ca397e3ace02a8d7b425238 claude/lakes-a: water below a dam stays as long as the dam
+lakeb 31348fa978172d939df8674027ec754874558b58 claude/lakes-b: the other account's C23-new, a look
+lakec 14f3d71533cd6af153ad454a13de0ae23e4dc2ed claude/lakes-c: C23-new, and what's beside water that stays counts too

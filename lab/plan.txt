@@ -1,12 +1,21 @@
-# twenty-ninth run: the last one before the merge of group 17, with the way out of a hole
-R-bowl | second_look_bowl | seventeenb vs sixteen |
-R-fast*2 | batch10 | seventeenb | 10.12fast
-R-ten | batch10 | seventeenb | 10.10,10.11,10.12,10.14,10.27
-R-mine | batch56 | seventeenb | 5
-R-level | level | seventeenb | --n 3 --fast
-S26.2 | versions | i26.2 | 1 2 5
-S26.1 | versions | i26.1 | 1 2 5
-S1.21.11 | versions | i1.21.11 | 1 2 5
-S1.21.10 | versions | i1.21.10 | 1 2 5
-S1.21.8 | versions | i1.21.8 | 1 2 5
-S1.21.5 | versions | i1.21.5 | 1 2 5
+# thirtieth run: clearing in the middle of still water, random lakes, today's fork and three other forms
+F-uneven-1 | lakes | fork17 | uneven --n 15 --first 1
+F-uneven-2 | lakes | fork17 | uneven --n 15 --first 16
+F-uneven-3 | lakes | fork17 | uneven --n 15 --first 31
+F-even | lakes | fork17 | even --n 15
+F-shaft | lakes | fork17 | shaft,hole --n 12
+A-uneven-1 | lakes | lakea | uneven --n 15 --first 1
+A-uneven-2 | lakes | lakea | uneven --n 15 --first 16
+A-uneven-3 | lakes | lakea | uneven --n 15 --first 31
+A-even | lakes | lakea | even --n 15
+A-shaft | lakes | lakea | shaft,hole --n 12
+B-uneven-1 | lakes | lakeb | uneven --n 15 --first 1
+B-uneven-2 | lakes | lakeb | uneven --n 15 --first 16
+B-uneven-3 | lakes | lakeb | uneven --n 15 --first 31
+B-even | lakes | lakeb | even --n 15
+B-shaft | lakes | lakeb | shaft,hole --n 12
+C-uneven-1 | lakes | lakec | uneven --n 15 --first 1
+C-uneven-2 | lakes | lakec | uneven --n 15 --first 16
+C-uneven-3 | lakes | lakec | uneven --n 15 --first 31
+C-even | lakes | lakec | even --n 15
+C-shaft | lakes | lakec | shaft,hole --n 12
