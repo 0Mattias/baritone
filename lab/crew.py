@@ -91,7 +91,7 @@ while time.time() < end and think.poll() is None and srv.poll() is None:
         for c in clients:
             c.away = 0 if c.name in there else c.away + 1
             if c.away >= 3: print(time.strftime("%H:%M:%S"), c.name, "isn't on the server, start its game again", flush=True); c.kill(); c.play(); c.away = 0
-    if time.time() > next_push: next_push += 300; push()
+    if time.time() > next_push: next_push += 200; push()
 print("over:", "the brain ended" if think.poll() is not None else "the server ended" if srv.poll() is not None else "the time is up", flush=True)
 try:
     for n in names: print(n, rcon(f"data get entity {n} Inventory")[:2000])
