@@ -152,7 +152,6 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean hasFlown;
     private Hop hop = new Hop();
     private boolean jumpedInLava;
-    private boolean takingOff; // in this tick
 
     // see watchForWayOn()
     private int ticksWithWayOn;
@@ -239,7 +238,6 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         final boolean waitedOnGround = this.waitingOnGround;
         this.waitingOnGround = false;
-        this.takingOff = false;
         try {
             final long seedSetting = Baritone.settings().elytraNetherSeed.value;
             if (seedSetting != this.behavior.npfContext.getSeed()) {
@@ -286,7 +284,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             if (Baritone.settings().notificationOnPathComplete.value) {
                 logNotification("Stuck, no way on from here", true);
             }
-            final boolean disconnect = Baritone.settings().disconnectOnArrival.value;
+            final boolean disconnect = !isForSwarm() && Baritone.settings().disconnectOnArrival.value;
             this.onLostControl();
             if (disconnect) {
                 ctx.world().disconnect(); // as after landing short of the goal
@@ -364,7 +362,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
         if (ctx.player().isFallFlying()) {
             this.hasFlown = true;
-            this.hop.flying();
+            this.hop.letGo();
             if (this.state == State.PAUSE || this.state == State.GET_TO_JUMP) {
                 this.state = State.FLYING; // before it got to the jump. back on the ground it has to look for one again
             }
@@ -472,8 +470,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             baritone.getInputOverrideHandler().clearAllKeys();
             this.stayAfloat();
-            this.takingOff = this.tickHop();
-            if (this.takingOff) {
+            if (this.tickHop()) {
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
             // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
@@ -550,14 +547,18 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return false;
         }
         final LocalPlayer player = ctx.player();
+        if (baritone.getPathingBehavior().isDodgingLava()) {
+            this.hop.letGo(); // on foot to where there's no lava. from there it takes off
+            return false;
+        }
         final boolean wet = player.isInWater() || player.isInLava();
         final boolean standing = player.onGround() && !wet && ctx.playerMotion().multiply(1, 0, 1).length() < 0.001;
         // looking into a chest, mining or eating, they're busy here
         final boolean busy = player.isUsingItem() || player.swinging || player.containerMenu != player.inventoryMenu;
-        final boolean wanted = !busy && !this.hasNowhereToGo()
+        final boolean wanted = !busy && !isForSwarm() && !this.hasNowhereToGo()
                 && !this.waitingForChunks // in the air there would be nothing to steer by
                 && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
-        if (player.isInLava() && !busy && !this.hasNowhereToGo() && !this.behavior.pathManager.getPath().isEmpty()) {
+        if (player.isInLava() && !busy && !isForSwarm() && !this.hasNowhereToGo() && !this.behavior.pathManager.getPath().isEmpty()) {
             // nothing here is worth waiting for. on and off, since pressing the key off the ground opens the elytra, and
             // the flight takes it from there
             this.jumpedInLava = !this.jumpedInLava;
@@ -580,10 +581,15 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
-     * Out of the lava or away from it, that's faster than any few steps. Only one of the two may press the keys
+     * A swarm has something else to do for a bot that has landed on the way
      */
+    private boolean isForSwarm() {
+        return !Baritone.settings().swarmPlanner.value.isEmpty();
+    }
+
+    /** Whether we're in the middle of a jump to take off again. Nobody else should press a key then */
     public boolean isTakingOff() {
-        return this.takingOff && this.isActive();
+        return this.isActive() && this.hop.isInHop();
     }
 
     // lava in the nether flows 7 blocks to the side of where it comes from, and more on the way down

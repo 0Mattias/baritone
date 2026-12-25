@@ -40,7 +40,7 @@ public class HopTest {
         assertEquals(true, hop.isFirst());
         assertEquals("the key has to be up in between", Hop.Action.WAIT, hop.tick(true, false, false, false, LEDGE, () -> false));
         assertEquals(Hop.Action.OPEN_ELYTRA, hop.tick(true, false, false, true, LEDGE, () -> false));
-        hop.flying();
+        hop.letGo();
         assertEquals(Hop.Action.NOTHING, hop.tick(true, false, false, true, LEDGE, () -> false));
     }
 

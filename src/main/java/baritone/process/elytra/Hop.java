@@ -90,8 +90,8 @@ public final class Hop {
         return Action.JUMP;
     }
 
-    /** The elytra is open */
-    public void flying() {
+    /** The elytra is open, or something else walks the player away from here first */
+    public void letGo() {
         this.inHop = false;
         this.ticksStanding = 0;
     }
