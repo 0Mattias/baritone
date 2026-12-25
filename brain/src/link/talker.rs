@@ -1283,17 +1283,24 @@ impl Talker {
                     }
                     // the shore, where it stands. what is poured there runs down over the lava
                     let far = self.far(at).max(0.1);
-                    // as high as the lava is the ground, or one lower where it stands down at the edge
-                    self.spot = spot([at[0] + 0.5 + (me[0] - at[0]) / far * 1.5, at[1].min(if far < 4.0 { feet[1] - 1.0 } else { at[1] }), at[2] + 0.5 + (me[2] - at[2]) / far * 1.5]);
+                    self.spot = spot([at[0] + 0.5 + (me[0] - at[0]) / far * 1.5, at[1], at[2] + 0.5 + (me[2] - at[2]) / far * 1.5]);
+                    // where that is no ground, or not to be seen, it stands close by now, and what runs off its own feet gets there as well
+                    let beside = |p: &Place| (p[0] + 0.5 - me[0]).hypot(p[2] + 0.5 - me[2]) < 3.0 && (-1.5..0.5).contains(&(p[1] - feet[1]));
+                    if self.goal % 2 == 1 && self.exact.get("lava[level=0]").is_some_and(|l| l.iter().any(beside)) {
+                        self.spot = [feet[0], feet[1] - 1.0, feet[2]];
+                    }
                     Act(act("use").with("what", "water_bucket").with("on", self.spot).with("side", "up"))
                 }
                 2 => match last {
                     Some(Err(why)) => {
-                        if let Some(at) = self.nearest("lava[level=0]") {
+                        self.goal += 1;
+                        if self.goal % 2 == 0
+                            && let Some(at) = self.nearest("lava[level=0]")
+                        {
                             self.hopeless.push((self.dim, at));
                         }
                         // there is more of it around here
-                        if why == "noway" && self.tries < 8 {
+                        if why == "noway" && self.tries < 10 {
                             self.phase = 0;
                             return Sleep(2);
                         }
