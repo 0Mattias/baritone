@@ -46,6 +46,8 @@ pub struct Memory {
     pub deaths: u32,
     /// Where it has died, and when. Twice in the same place is enough
     pub graves: Vec<(Dim, f64, f64, f64)>,
+    /// Where pillagers were about, and when. There are always more of them
+    pub camps: Vec<(f64, f64, f64)>,
 }
 
 impl Memory {
@@ -78,7 +80,8 @@ impl Memory {
 
     /// Whether something waits there that has killed it more than once lately
     pub fn is_bad(&self, dim: Dim, x: f64, z: f64, now: f64) -> bool {
-        self.graves.iter().filter(|g| g.0 == dim && (g.1 - x).hypot(g.2 - z) < 48.0 && now - g.3 < 1200.0).count() > 1
+        dim == Dim::Overworld && self.camps.iter().any(|c| (c.0 - x).hypot(c.1 - z) < 80.0 && now - c.2 < 2400.0)
+            || self.graves.iter().filter(|g| g.0 == dim && (g.1 - x).hypot(g.2 - z) < 48.0 && now - g.3 < 1200.0).count() > 1
     }
 
     pub fn any(&self, dim: Dim, spot: Spot) -> bool {

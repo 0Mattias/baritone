@@ -9,7 +9,7 @@ pub mod memory;
 mod plan;
 
 use crate::order::{Order, Skill};
-use crate::sight::{Dim, How, Sight, Why};
+use crate::sight::{Dim, How, Kind, Sight, Why};
 use memory::{Lost, Memory};
 use std::collections::BTreeMap;
 
@@ -103,6 +103,8 @@ pub struct Brain {
     /// Where it hung the last time, and how often in a row
     hung_at: (f64, f64),
     hangs: u32,
+    /// Since when it waits for an enderman that doesn't come
+    lurks: f64,
     /// When and where it threw something away
     tossed: (f64, f64, f64),
     last: Option<Sight>,
@@ -136,6 +138,7 @@ impl Brain {
             marked: 0.0,
             hung_at: (0.0, 0.0),
             hangs: 0,
+            lurks: 0.0,
             tossed: (0.0, 0.0, 0.0),
             last: None,
         }
@@ -269,6 +272,15 @@ impl Brain {
             self.mem.stashed = c.clone();
         }
         if s.dim == Dim::Overworld {
+            for m in s.mobs.iter().filter(|m| m.kind == Kind::Crossbow) {
+                match self.mem.camps.iter_mut().find(|c| (c.0 - m.x).hypot(c.1 - m.z) < 24.0) {
+                    Some(c) => c.2 = s.t,
+                    None => self.mem.camps.push((m.x, m.z, s.t)),
+                }
+            }
+            if self.mem.lost.as_ref().is_some_and(|l| l.dim == s.dim && self.mem.is_bad(l.dim, l.x, l.z, s.t)) {
+                self.mem.lost = None;
+            }
             let near = |item| s.things.iter().filter(|t| t.item == item).map(|t| (t.x, t.z)).min_by(|a, b| s.far(a.0, a.1).total_cmp(&s.far(b.0, b.1)));
             if let Some(b) = near(crate::things::Item::Bed) {
                 self.mem.bed = Some(b);

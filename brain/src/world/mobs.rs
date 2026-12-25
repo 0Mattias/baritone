@@ -1,5 +1,5 @@
 //! Mobs: how strong they are, where they come from, what they drop. Strength is the game's on normal, speeds are measured by eye, and how
-//! often they turn up is a guess.
+//! often they turn up in the Overworld was counted in 30 hours of the real game; in the other two it is a guess.
 
 use super::lands::Land;
 use crate::dice::Dice;
@@ -20,9 +20,9 @@ pub struct Body {
 
 pub fn body(kind: Kind) -> Body {
     let (hp, hit, speed, reach, every, fire) = match kind {
-        Kind::Zombie => (20.0, 3.0, 3.0, 1.6, 1.0, false),
-        Kind::Skeleton => (20.0, 3.5, 3.0, 15.0, 2.0, false),
-        Kind::Creeper => (20.0, 24.0, 3.0, 2.8, 1.5, false),
+        Kind::Zombie => (20.0, 3.0, 2.4, 1.6, 1.0, false),
+        Kind::Skeleton => (20.0, 3.5, 2.6, 15.0, 2.0, false),
+        Kind::Creeper => (20.0, 24.0, 2.6, 2.8, 1.5, false),
         Kind::Spider => (16.0, 2.0, 3.9, 1.8, 1.0, false),
         Kind::Enderman => (40.0, 7.0, 8.0, 2.2, 1.0, false),
         Kind::Silverfish => (8.0, 1.0, 3.2, 1.2, 1.0, false),
@@ -74,17 +74,17 @@ pub struct Place {
 /// How often, in times per second, one comes near enough to notice the bot, and which ones
 pub fn comes(p: &Place) -> (f64, &'static [(Kind, f64)]) {
     use Kind::*;
-    const NIGHT: &[(Kind, f64)] = &[(Zombie, 38.0), (Skeleton, 24.0), (Creeper, 20.0), (Spider, 16.0), (Enderman, 2.0)];
-    const DAY: &[(Kind, f64)] = &[(Creeper, 3.0), (Zombie, 1.0), (Skeleton, 1.0)];
+    const NIGHT: &[(Kind, f64)] = &[(Zombie, 54.0), (Skeleton, 20.0), (Creeper, 18.0), (Spider, 8.0), (Enderman, 1.0)];
+    const DAY: &[(Kind, f64)] = &[(Zombie, 17.0), (Skeleton, 16.0), (Creeper, 9.0), (Crossbow, 4.0), (Spider, 6.0), (Enderman, 3.0)];
     const FORTRESS: &[(Kind, f64)] = &[(Blaze, 10.0), (WitherSkeleton, 8.0), (Skeleton, 2.0), (MagmaCube, 3.0)];
     match p.dim {
         _ if p.at_spawner => (1.0 / 30.0, FORTRESS),
         Dim::Overworld if p.in_stronghold => (1.0 / 15.0, &[(Silverfish, 5.0), (Zombie, 2.0), (Skeleton, 2.0), (Creeper, 1.0)]),
         Dim::Overworld if p.under && p.cave => (1.0 / 60.0, NIGHT),
-        Dim::Overworld if p.under => (1.0 / 700.0, NIGHT),
+        Dim::Overworld if p.under => (1.0 / 530.0, NIGHT),
         Dim::Overworld if p.land == Land::Ocean => (if p.dark { 1.0 / 60.0 } else { 0.0 }, &[(Zombie, 1.0)]),
-        Dim::Overworld if p.dark => (if p.moving { 1.0 / 16.0 } else { 1.0 / 30.0 }, NIGHT),
-        Dim::Overworld => (1.0 / 900.0, DAY),
+        Dim::Overworld if p.dark => (if p.moving { 1.0 / 85.0 } else { 1.0 / 140.0 }, NIGHT),
+        Dim::Overworld => (1.0 / 420.0, DAY),
         Dim::Nether => match p.land {
             Land::Crimson if p.golden => (1.0 / 60.0, &[(Hoglin, 1.0)]),
             Land::Crimson => (1.0 / 25.0, &[(Hoglin, 1.0), (Piglin, 1.0), (Crossbow, 1.0)]),
@@ -103,7 +103,7 @@ pub fn comes(p: &Place) -> (f64, &'static [(Kind, f64)]) {
 pub fn group(kind: Kind) -> i64 {
     match kind {
         Kind::Ghast | Kind::MagmaCube | Kind::Silverfish | Kind::Shulker => 1,
-        Kind::Enderman | Kind::Creeper | Kind::Spider | Kind::Blaze => 2,
+        Kind::Enderman | Kind::Creeper | Kind::Spider | Kind::Blaze | Kind::Zombie | Kind::Skeleton => 2,
         _ => 4,
     }
 }

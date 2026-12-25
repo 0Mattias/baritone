@@ -64,6 +64,8 @@ jobs:
     - uses: actions/setup-java@v5
       with: {java-version: '21', distribution: temurin, cache: gradle}
     - run: chmod +x gradlew && ./gradlew test
+    - if: failure()
+      run: grep -h -A14 "<failure" build/test-results/test/*.xml | head -80
 
   play:
     needs: [plan, build]

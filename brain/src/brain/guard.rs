@@ -33,6 +33,8 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, why: &mut
     let after_us = |r: f64| s.mobs.iter().filter(move |m| m.angry && s.far(m.x, m.z) < r);
     let near = |r: f64| after_us(r).min_by(|a, b| s.far(a.x, a.z).total_cmp(&s.far(b.x, b.z)));
     let can_hide = s.can.may(&Order::Hide) && !(s.dim == Dim::End && (s.bag.blocks() < 12 || s.x.hypot(s.z) < 1000.0 && s.x.hypot(s.z) > 110.0));
+    // digging up something to close it with takes longer than anybody needs to get here
+    let can_hide = can_hide && (s.bag.blocks() > 1 || near(16.0).is_none());
     let food = best_food(s);
     let heals = s.food >= 18.0 || food.is_some();
     let armed = s.bag.best_sword().is_some();

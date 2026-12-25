@@ -707,6 +707,28 @@ impl Brain {
             self.say("a blaze, for its rod");
             return Order::Fight { id: m.id };
         }
+        // in good armour it goes to them if none comes by itself
+        let done = matches!(self.order, Order::Fight { .. }) && matches!(s.how, How::Stuck(_));
+        if pearls > 0
+            && s.armour() >= 15.0
+            && s.hp >= 17.0
+            && !done
+            && (self.order == Order::Ambush && s.t - self.lurks > 40.0 || matches!(self.order, Order::Fight { .. }))
+            && let Some(m) = near(Kind::Enderman, 40.0)
+            && !s.mobs.iter().any(|o| o.angry && o.id != m.id && s.far(o.x, o.z) < 20.0)
+        {
+            self.say("an enderman, for its pearl");
+            return Order::Fight { id: m.id };
+        }
+        if self.order != Order::Ambush || s.mobs.iter().any(|m| m.kind == Kind::Enderman && m.angry) {
+            self.lurks = s.t;
+        } else if s.t - self.lurks > 90.0
+            && let Some(k) = self.mem.near(s, Spot::Warped, 1)
+        {
+            // none has come for so long that another place can only be better
+            self.lurks = s.t;
+            self.mem.forget(s.dim, Spot::Warped, k.x, k.z);
+        }
         let blazes = self.mem.near(s, Spot::Blazes, 1).filter(|_| rods > 0);
         let forest = self.mem.near(s, Spot::Warped, 1).filter(|_| pearls > 0);
         let far = |k: &super::memory::Known| s.far(k.x, k.z);
