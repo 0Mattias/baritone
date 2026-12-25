@@ -78,7 +78,7 @@ def area(lab, a):
 
 
 def stranger(lab, a):
-    """Two scouts pass somebody who isn't theirs: they tell of the player and keep 176 blocks away"""
+    """Two scouts pass somebody who isn't theirs: they tell of the player and keep well away"""
     names = ["Scout1", "Scout2"]; s, gs = ready(lab, a, names); gs.append(lab.game("Somebody", "new", view=a.view, settings={}, server=s, heap="1800M").start().join())
     s("gamemode creative Somebody", f"spreadplayers {a.x} {a.z} 0 30 false Scout1 Scout2", f"spreadplayers {a.x + 700} {a.z} 0 5 false Somebody", "(6 s)")
     for n in names: gear(s, n, 1, 1)
@@ -88,7 +88,7 @@ def stranger(lab, a):
     for l in p.lines: lab.say("  | " + l[:200])
     w = {r[1]: r[3] for r in gs[2].ticks()}; steady = next(iter(w.values())) if w else None; q = list(w.values())[-1]
     for g in gs[:2]: near = min(near, min((math.hypot(r[3][0] - q[0], r[3][2] - q[2]) for r in g.ticks()), default=1e9))
-    lab.result("stranger", stranger.__doc__, near >= 150 and any("sees the player" in l for l in p.lines), f"never nearer than {near:.0f} blocks", "")
+    lab.result("stranger", stranger.__doc__, near >= 160 and any("sees the player" in l for l in p.lines), f"never nearer than {near:.0f} blocks", "")
 
 
 def supplies(lab, a):
