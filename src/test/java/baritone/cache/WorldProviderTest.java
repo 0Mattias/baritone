@@ -32,6 +32,10 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Pair;
 import baritone.event.GameEventHandler;
+import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ServerData;
@@ -57,6 +61,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -118,6 +123,54 @@ public class WorldProviderTest {
         TestBaritone.set(WorldProvider.class, provider, "currentWorld", data);
         TestBaritone.set(WorldProvider.class, provider, "mcWorld", level);
         return data;
+    }
+
+    /**
+     * The same dimension on the same server has another number each time we come back
+     */
+    @Test
+    public void aServerThatHidesItsSeedHasOneMap() {
+        Path server = folder.getRoot().toPath().resolve("example.com");
+        Path overworld = server.resolve("overworld_384");
+        Path nether = server.resolve("the_nether_128");
+        assertEquals(overworld, provider.folderFor(server, overworld, Level.OVERWORLD, 1, true));
+        assertEquals(nether, provider.folderFor(server, nether, Level.NETHER, 2, false));
+        for (int trip = 3; trip < 50; trip += 2) {
+            assertEquals(overworld, provider.folderFor(server, overworld, Level.OVERWORLD, trip, false));
+            assertEquals(nether, provider.folderFor(server, nether, Level.NETHER, trip + 1, false));
+        }
+        // and from then on
+        assertEquals(overworld, new WorldProvider(baritone).folderFor(server, overworld, Level.OVERWORLD, 99, true));
+    }
+
+    @Test
+    public void anArenaThatIsMadeAnewSaysNothing() {
+        Path server = folder.getRoot().toPath().resolve("example.com");
+        Path arena = server.resolve("arena_384");
+        ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace("arena"));
+        for (int round = 1; round < 5; round++) {
+            provider.folderFor(server, arena, dimension, round, false);
+        }
+        assertFalse(ServerWorlds.isRandom(server));
+    }
+
+    @Test
+    public void onlyAFewWorldsStayInMemory() throws InterruptedException {
+        List<WorldData> worlds = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            WorldData world = WorldProvider.open(folder.getRoot().toPath().resolve("world" + i), dimension());
+            world.onOpen();
+            worlds.add(world);
+            if (i > 0) { // someone else stays in the first
+                world.onClose();
+            }
+            for (int wait = 0; wait < 100 && i > 0 && !world.isLeft(); wait++) {
+                Thread.sleep(50);
+            }
+        }
+        assertSame(worlds.get(0), WorldProvider.open(worlds.get(0).directory, dimension()));
+        assertSame(worlds.get(11), WorldProvider.open(worlds.get(11).directory, dimension()));
+        assertNotSame(worlds.get(1), WorldProvider.open(worlds.get(1).directory, dimension()));
     }
 
     @Test
