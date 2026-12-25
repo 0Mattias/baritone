@@ -460,7 +460,7 @@ impl Brain {
         if strong {
             return None;
         }
-        if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 1) && s.bag.free() > 4 {
+        if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 1) && s.bag.free() > 4 && s.hp >= 8.0 {
             if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 2 && t.left > 60) && s.bag.count(Item::RawIron) + s.bag.count(Item::Iron) < 36 {
                 self.say("dark up here, so get iron");
                 return Some(Order::Mine { what: Find::Iron, n: 36 }).filter(|_| s.how != How::Stuck(Why::NoneSeen));
@@ -485,6 +485,11 @@ impl Brain {
         if !s.dark() || s.day > 1100.0 || s.deep <= 4.0 || strong || s.food <= 6.0 {
             return None;
         }
+        // nothing to eat, so it doesn't get well. the next one that comes along would be the last
+        if s.hp < 8.0 && s.can.may(&Order::Hide) && s.how != How::Stuck(Why::Refused) {
+            self.say("too weak for the dark");
+            return Some(Order::Hide);
+        }
         if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 2 && t.left > 60) && s.bag.free() > 4 && s.bag.count(Item::RawIron) + s.bag.count(Item::Iron) < 36 && s.how != How::Stuck(Why::NoneSeen) {
             self.say("dark up there, so get iron");
             return Some(Order::Mine { what: Find::Iron, n: 36 });
@@ -508,7 +513,7 @@ impl Brain {
         let raw = s.bag.count(Item::RawMeat) as f64 * 8.0;
         // nobody walks about for it with a full stomach when there is none in sight. by the way there will be some
         let some = raw > 0.0 || s.bag.has(Item::Hay) || [Spot::Hay, Spot::Animals].iter().any(|&k| self.mem.near(s, k, 1).is_some_and(|k| s.far(k.x, k.z) < 600.0));
-        if s.bag.food() + raw + s.food < if some { 36.0 } else { 16.0 } {
+        if s.bag.food() + raw + s.food < if some || s.hp < 14.0 { 36.0 } else { 16.0 } {
             if let Some(order) = self.food(s, 48.0) {
                 return Some(order);
             }
