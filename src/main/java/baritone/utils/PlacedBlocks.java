@@ -23,6 +23,8 @@ import baritone.api.utils.IPlayerContext;
 import baritone.pathing.movement.MovementHelper;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.function.DoubleSupplier;
+
 /**
  * The client shows a block that it places right away. A server that doesn't allow it takes it back with its answer, and
  * whoever has walked onto the block by then falls. So over a drop that hurts we only step on it once the server has agreed.
@@ -55,8 +57,22 @@ public final class PlacedBlocks {
 
     private int inDoubt;
 
+    private final DoubleSupplier ticksPerServerTick; // ours, that is
+
     public PlacedBlocks(IPlayerContext ctx) {
+        this(ctx, () -> 1);
+    }
+
+    public PlacedBlocks(IPlayerContext ctx, DoubleSupplier ticksPerServerTick) {
         this.ctx = ctx;
+        this.ticksPerServerTick = ticksPerServerTick;
+    }
+
+    /**
+     * An answer takes as long as it takes, however fast our ticks go by meanwhile
+     */
+    private boolean hasWaitedLongEnough() {
+        return ticksWaited >= LONGEST_WAIT * ticksPerServerTick.getAsDouble();
     }
 
     /**
@@ -100,7 +116,7 @@ public final class PlacedBlocks {
      * has just taken one back, a step up on solid ground counts too: with that gone we can slip over the edge beside it
      */
     public boolean isUncertain(BetterBlockPos pos) {
-        return !answered && pos.equals(placed) && ticksWaited < LONGEST_WAIT && isDoubtful(pos);
+        return !answered && pos.equals(placed) && !hasWaitedLongEnough() && isDoubtful(pos);
     }
 
     /**
@@ -128,7 +144,7 @@ public final class PlacedBlocks {
      * only land on the one under it, but not when we're half over the edge
      */
     public boolean mustWaitOn(BetterBlockPos below, BetterBlockPos next) {
-        if (answered || !below.equals(placed) || ticksWaited >= LONGEST_WAIT || !isDoubtful(next)) {
+        if (answered || !below.equals(placed) || hasWaitedLongEnough() || !isDoubtful(next)) {
             return false;
         }
         ticksWaited++;

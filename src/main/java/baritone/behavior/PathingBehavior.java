@@ -154,7 +154,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean floating; // from when we levitate until we're down again
     private Vec3 lastGround; // where that began
 
-    private final PlacedBlocks placedBlocks = new PlacedBlocks(ctx);
+    private final PlacedBlocks placedBlocks = new PlacedBlocks(ctx, baritone::ticksPerServerTick);
 
     private final LinkedBlockingQueue<PathEvent> toDispatch = new LinkedBlockingQueue<>();
 
