@@ -87,6 +87,32 @@ class World:
 
     def put(self, x, y, z, dim="overworld"): self.s(f"effect give {self.g.name} resistance 4 4 true", f"execute in minecraft:{dim} run tp {self.g.name} {x}.5 {y} {z}.5"); self.g.until(lambda q: dim in q["dim"] and self.g.do("screen") not in ("loading", "connecting"), 40); time.sleep(4.5)
 
+    def dump(self, x1, y1, z1, x2, y2, z2):
+        """{(x, y, z): block} as his own game sees it"""
+        f = self.g.dir / "box.txt"; self.g.do(f"dump {x1} {y1} {z1} {x2} {y2} {z2} {f}"); cells = []
+        for l in f.read_text().split("\n"):
+            if l: n, b = l.split(" ", 1); cells += [b] * int(n)
+        return dict(zip(((x, y, z) for y in range(y1, y2 + 1) for z in range(z1, z2 + 1) for x in range(x1, x2 + 1)), cells))
+
+    def around(self, at):
+        """What stands around him, layer by layer from two below his feet: rows from north to south, west to east"""
+        x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+        for j in range(y - 2, y + 4):
+            for k in range(z - 2, z + 3):
+                for i in range(x - 2, x + 3): key.setdefault(b[i, j, k], chr(65 + len(key) - 2))
+            out.append(f"y{j - y:+d} " + "/".join("".join(key[b[i, j, k]] for i in range(x - 2, x + 3)) for k in range(z - 2, z + 3)))
+        return f"around {x} {y} {z}: " + "  ".join(out) + "; " + ", ".join(f"{v} {k}" for k, v in key.items() if v != ".")
+
+    def house(self):
+        """The blocks of the house that aren't right, and what stands there"""
+        x, y, z = self.site; b = self.dump(x, y, z, x + 8, y + 4, z + 8); bad = []
+        for l in (self.lab.src / "swarm/plans/datapack/data/swarm/function/house.mcfunction").read_text().split("\n"):
+            m = re.match(r"execute if block ~(\d+) ~(\d+) ~(\d+) minecraft:(\w+)(?:\[(.*?)\])? run .*right", l)
+            if m:
+                i, j, k = int(m[1]), int(m[2]), int(m[3]); h = b.get((x + i, y + j, z + k), "?")
+                if h.split("[")[0] != m[4] or not all(q in h for q in (m[5] or "").split(",")): bad.append(f"{i} {j} {k} {m[4]}, is {h}")
+        return bad
+
     def broken(self):
         """All blocks he broke so far, by the game's own statistics"""
         self.s("save-all"); time.sleep(1); f = list((self.s.world / "stats").glob("*.json")); d = json.loads(f[0].read_text())["stats"].get("minecraft:mined", {}) if f else {}; return sum(d.values()), d
@@ -115,6 +141,9 @@ class World:
                 if g.wait("No process in control", 2, m2): end = "OVER"; break
             if now - since > most: end = "STUCK"; break
         seconds = time.monotonic() - t0; g.say("#stop"); time.sleep(.7); rows = [q for q in g.ticks() if q[0] >= k]; chat = [l for l in g.chat(mark) if "> proc" not in l and "No process in control" not in l]
+        extra = []
+        if t == "build": bad = self.house(); self.note["right"] = 226 - len(bad); extra = [f"not right {bad[:12]}"] if bad else []
+        if end != "fine" and rows: extra.append(self.around(rows[-1][3]))
         dug = self.broken(); kinds = {n[10:]: v - dug0[1].get(n, 0) for n, v in dug[1].items() if v > dug0[1].get(n, 0)}
         if end in ("OVER", "fine"):
             w = wrong(rows)
@@ -131,7 +160,7 @@ class World:
         self.say("TRIP " + json.dumps(d))
         if trouble != "fine":
             worst = [f"{h:.0f} at {tuple(round(c, 1) for c in rows[i][3])} {rows[i][10]!r}" for i, h in sorted(hurt, key=lambda q: -q[1])[:4]]; slow = max((q[2], q[0]) for q in rows[60:]) if len(rows) > 60 else None
-            self.say(f"STORY {t} {trouble}: typed {[l for l in said if isinstance(l, str)]}; hurt {worst}; slowest tick {slow}; broke {dict(sorted(kinds.items(), key=lambda q: -q[1])[:8])}; every 5 s: " + " ".join("%.0f,%.0f,%.0f" % q[3] for q in rows[-2400::100]) + "; chat: " + " | ".join(self.short(chat))[-1800:])
+            self.say(f"STORY {t} {trouble}: typed {[l for l in said if isinstance(l, str)]}; hurt {worst}; slowest tick {slow}; broke {dict(sorted(kinds.items(), key=lambda q: -q[1])[:8])}; {'; '.join(extra)}; every 5 s: " + " ".join("%.0f,%.0f,%.0f" % q[3] for q in rows[-2400::100]) + "; chat: " + " | ".join(self.short(chat))[-1800:])
             e = re.search(r"\n[^\n]*(?:Exception|Error)[^\n]*(?:\n[^\n]*){0,12}", log) if "\tat baritone." in log else None
             if e: self.say("LOG " + e[0][:1500])
         return d
@@ -196,7 +225,7 @@ def trees(w): return dig(w, "trees", LOGS, LOGS, 16)
 def build(w):
     p = w.land("build")
     if not p: return None
-    x, y, z = p; w.kit("cobblestone 64", "cobblestone 64", "oak_planks 64", "oak_planks 32", "oak_slab 64", "oak_slab 64"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
+    x, y, z = w.site = p; w.kit("cobblestone 64", "cobblestone 64", "oak_planks 64", "oak_planks 32", "oak_slab 64", "oak_slab 64"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
     m = re.search(r"cloned (\d+) block", w.s(f"clone {x} {y} {z} {x + 8} {y + 3} {z + 8} {x} 310 {z} masked")); w.s(f"fill {x} 310 {z} {x + 8} 313 {z + 8} air"); w.note["inside"] = int(m[1]) if m else 0
     def wrong(r):
         w.s(f"execute positioned {x} {y} {z} run function swarm:house"); q = re.search(r"has (-?\d+)", w.s("scoreboard players get right swarm")); n = int(q[1]) if q else 0; w.note["right"] = n; return "" if n >= 221 else f"{n} of 226 right"

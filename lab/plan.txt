@@ -1,3 +1,2 @@
-# trying out the random worlds: seeds that never count
-try-worlds-1 | worlds | second vs fork | 9000001
-try-worlds-2 | worlds | second vs fork | 9000013
+# trying out what the random worlds tell of a trip with trouble: seeds that never count
+try-worlds-3 | worlds | second vs fork | 9000001 --trips down,build
