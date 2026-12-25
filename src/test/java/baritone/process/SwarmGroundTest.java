@@ -687,6 +687,31 @@ public class SwarmGroundTest {
         assertTrue(progress.noWay);
     }
 
+    /**
+     * It put dirt where the slab goes, and took it away again, for as long as it was let
+     */
+    @Test
+    public void aCarpetWaitsForTheSlabThatNobodyHas() {
+        final BlockState[][][] floor = new BlockState[1][1][2];
+        floor[0][0][0] = Blocks.OAK_SLAB.defaultBlockState();
+        floor[0][0][1] = Blocks.WHITE_CARPET.defaultBlockState();
+        this.yard.file("floor.schem", floor);
+        this.yard.inventory.items.set(0, new ItemStack(Items.WHITE_CARPET, 1));
+        this.yard.inventory.items.set(1, new ItemStack(Items.DIRT, 64));
+        this.yard.put(9, 64, 8, Blocks.STONE);
+        this.yard.put(9, 65, 8, Blocks.STONE); // one to click on
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("w", "floor.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 8), null, List.of()));
+        this.builderTick(false);
+        assertTrue("there is nothing to do with that", this.builder.isPaused());
+        this.yard.put(8, 64, 8, Blocks.OAK_SLAB);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(SwarmTask.build("x", "floor.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 8), null, List.of()));
+        assertNotNull(this.builderTick(false).goal);
+        assertFalse(this.builder.isPaused());
+    }
+
     @Test
     public void takesAwayWhatItStoodOn() {
         this.fill(LEFT);

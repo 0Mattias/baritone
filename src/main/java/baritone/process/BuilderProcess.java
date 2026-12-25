@@ -1721,6 +1721,21 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return mayDependOnTheSpot(desired) && !gaveUpOn(pos) && (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || canBeClickedOn(bcc, pos, desired) && beside(bcc, pos, desired).isAnywhere());
     }
 
+    /**
+     * Whether it has to stand on something that we don't have, like a carpet on a slab. With any other block there instead,
+     * we'd have to take that away again, and it would fall down
+     */
+    private boolean waitsForWhatWeLack(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
+        BetterBlockPos below = pos.below();
+        if (desired.getBlock() instanceof AirBlock || holdsUs(desired) || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)
+                || !(bcc.bsi.get0(below).getBlock() instanceof AirBlock)) {
+            return false;
+        }
+        BlockState under = bcc.getSchematic(below.x, below.y, below.z, bcc.bsi.get0(below));
+        return under != null && !(under.getBlock() instanceof AirBlock) && !containsBlockState(approxPlaceable, under) && !isUpToTheClick(under)
+                && !desired.canSurvive(ctx.world(), pos);
+    }
+
     private boolean gaveUpOn(BetterBlockPos pos) {
         Attempts tried = attempts.get(pos);
         return tried != null && built < tried.waitFor;
@@ -1920,6 +1935,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     toTurn.add(fromOutside(pos, stand.get()));
                 } else if (stand != null && hasSomethingBeside(pos)) {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0)); // it would only stand there and not get to place it
+                } else if (waitsForWhatWeLack(bcc, pos, desired)) {
+                    missing.merge(desired, 1, Integer::sum);
                 } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOn(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
                         || !turns && isWorthATry(bcc, pos, desired)) {
                     if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
