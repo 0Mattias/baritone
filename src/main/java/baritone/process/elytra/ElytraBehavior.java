@@ -105,7 +105,7 @@ public final class ElytraBehavior implements Helper {
 
     /**
      * Ticks since the server sent anything at all. It says what time it is every second, so much more than that means that
-     * it hangs, and then the answer to a firework still comes, however long it takes
+     * it hangs
      */
     private volatile int silentTicks;
     private static final int SILENT_TICKS = 40;
@@ -748,7 +748,10 @@ public final class ElytraBehavior implements Helper {
         if (this.remainingFireworkTicks > 0) {
             this.remainingFireworkTicks--;
         }
-        this.unansweredFireworkTicks = ticksToAnswer(this.unansweredFireworkTicks, ++this.silentTicks, this.baritone.ticksPerServerTick());
+        this.silentTicks++;
+        if (this.unansweredFireworkTicks > 0 && !this.serverHangs()) {
+            this.unansweredFireworkTicks--;
+        }
         if (this.remainingSetBackTicks > 0) {
             this.remainingSetBackTicks--;
         }
@@ -1081,7 +1084,7 @@ public final class ElytraBehavior implements Helper {
         ).lengthSqr();
 
         final double elytraFireworkSpeed = Baritone.settings().elytraFireworkSpeed.value;
-        if (this.remainingFireworkTicks <= 0 && this.unansweredFireworkTicks <= 0 && (forceUseFirework || (!context.boost.isBoosted()
+        if (this.remainingFireworkTicks <= 0 && this.unansweredFireworkTicks <= 0 && !this.serverHangs() && (forceUseFirework || (!context.boost.isBoosted()
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
@@ -1113,13 +1116,11 @@ public final class ElytraBehavior implements Helper {
     }
 
     /**
-     * @param ticksLeft   The ticks that were left to wait for the server's answer to the last firework
-     * @param silentTicks The ticks since the server sent anything
-     * @return The ticks that are left now. None go by while the server hangs, or one firework after the other would wait
-     * for it and all would burn at once
+     * Whether the server sends nothing at all. Then a firework does nothing before it's back, and all that are used until
+     * then burn at once. Whoever waits loses no more than the way there and back
      */
-    static int ticksToAnswer(final int ticksLeft, final int silentTicks, final double ticksPerServerTick) {
-        return ticksLeft > 0 && silentTicks <= SILENT_TICKS * ticksPerServerTick ? ticksLeft - 1 : ticksLeft;
+    private boolean serverHangs() {
+        return this.silentTicks > SILENT_TICKS * this.baritone.ticksPerServerTick();
     }
 
     /**

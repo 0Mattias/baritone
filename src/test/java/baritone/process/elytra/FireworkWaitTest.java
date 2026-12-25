@@ -33,6 +33,7 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -158,27 +159,15 @@ public class FireworkWaitTest {
         assertEquals(2, useAnother());
     }
 
-    /**
-     * @param silence The ticks between two packets of the server
-     * @return The ticks until the next firework goes without an answer to the last one, 1000 for never
-     */
-    private static int waits(int silence, double pace) {
-        int left = 60;
-        for (int tick = 1; tick < 1000; tick++) {
-            left = ElytraBehavior.ticksToAnswer(left, tick % silence, pace);
-            if (left == 0) {
-                return tick;
-            }
-        }
-        return 1000;
-    }
-
     @Test
-    public void waitsForAsLongAsTheServerHangs() {
-        assertEquals("the time comes every second, but no answer", 60, waits(20, 1));
-        assertEquals("the server hangs", 1000, waits(1001, 1));
-        assertEquals("with a game that runs twice as fast", 60, waits(80, 2));
-        assertEquals(0, ElytraBehavior.ticksToAnswer(0, 500, 1));
+    public void waitsForAsLongAsTheServerHangs() throws Exception {
+        TestBaritone.set(ElytraBehavior.class, elytra, "silentTicks", 20); // it says the time every second
+        assertEquals(1, useAnother());
+        TestBaritone.set(ElytraBehavior.class, elytra, "unansweredFireworkTicks", 0);
+        TestBaritone.set(ElytraBehavior.class, elytra, "silentTicks", 60);
+        assertEquals("nothing comes from the server", 1, useAnother());
+        elytra.onReceivePacket(new PacketEvent(null, EventState.PRE, new ClientboundSetTimePacket(1, 1, true)));
+        assertEquals("it's back", 2, useAnother());
     }
 
     private boolean isEating() throws Exception {
