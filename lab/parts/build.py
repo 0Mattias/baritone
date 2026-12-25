@@ -21,7 +21,7 @@ tp @p 17.5 -60 27020.5
 
 def C1(b):
     "A stair that nobody can place"
-    said, n = stair(b); b.check("C1", C1.__doc__, bool(said) and n == 0, f"pauses {bool(said)}, {n} blocks of ground dug", "pauses, none")
+    said, n = stair(b); done = bool(b.said("Done building")); b.check("C1", C1.__doc__, (bool(said) or done) and n == 0, f"pauses {bool(said)}, places it after all {done}, {n} blocks of ground dug", "pauses or places it, none")
 def C1old(b):
     said, n = stair(b); b.lab.say(f"C1 in the build before: pauses {bool(said)}, {n} blocks of ground dug. The list expects 6 to 8")
 

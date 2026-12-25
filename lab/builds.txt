@@ -33,3 +33,10 @@ m1.21.11 4b433acda505b90f4d73f7d81dd951550ea037cc 1.21.11 claude/fork-next-6-1.2
 m26.1 1acef2fc882e5d9d958c9e75eb6671bb554af759 26.1.2 claude/fork-next-6-26.1
 m26.2 51565e18d0ca0d11d3b76f714926d10aec8ee3a9 26.2 claude/fork-next-6-26.2
 seven 8129ad2b21ea6c0c359b2ae5100b38452c194f73  claude/fork-next-7, the circling late mends, the step back and powder snow on top
+eight 0e12e11c4b39382d95de9f2289a29c2b6a0322bc  claude/fork-next-8, the company account's finds on top
+k1.21.5 f9922b6c56dbe3fc82ff19ca540777059d74aac3 1.21.5 claude/fork-next-7-1.21.5
+k1.21.8 f56c8c65dd9bbef1401b34bd8c35e84416c52c97 1.21.8 claude/fork-next-7-1.21.8
+k1.21.10 cdf4f59f5be6e9cdcb12784f70c2eeb34f49615d 1.21.10 claude/fork-next-7-1.21.10
+k1.21.11 f5deacac5c22e8e41860b3929abfab5854250752 1.21.11 claude/fork-next-7-1.21.11
+k26.1 2025b08ad1e27310172533cd70608ed3c6f15334 26.1.2 claude/fork-next-7-26.1
+k26.2 2c2a97fcf5d870000a9e810d7a7e3dd35586c78d 26.2 claude/fork-next-7-26.2
