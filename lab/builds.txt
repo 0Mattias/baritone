@@ -48,3 +48,10 @@ j1.21.10 fd5002260bad14dcfc25aca9e3d25a15ebf66de0 1.21.10 claude/fork-next-11-1.
 j1.21.11 539a321ce317ce4f611fa2999b30b69e1ebefab9 1.21.11 claude/fork-next-11-1.21.11
 j26.1 5df909b34802717bfacc898922aaf8d0ef60d761 26.1.2 claude/fork-next-11-26.1
 j26.2 8386dc2ed2f23ff38427f1b968dd4196e658d261 26.2 claude/fork-next-11-26.2
+thirteen 9c4f1d426208d623c66faffb1ecb9e4e72bd5287  claude/fork-next-13, the scouts and the way out of a spring on top
+i1.21.5 ce336ffc43ebac56be941f276734f6d173fef1bc 1.21.5 claude/fork-next-13-1.21.5
+i1.21.8 d311731a9e4c41fbde643045bf8aa400dd3539d7 1.21.8 claude/fork-next-13-1.21.8
+i1.21.10 cc868501006035528f161d60349aeb65bb2c5dca 1.21.10 claude/fork-next-13-1.21.10
+i1.21.11 dc0c0aa4b7473402331a4deeaced5fb5ca686137 1.21.11 claude/fork-next-13-1.21.11
+i26.1 e16391766899936c24a53ef6bac798e0c1fef7a1 26.1.2 claude/fork-next-13-26.1
+i26.2 3437e2cade99310007b3b4bf8a1edde8a0c8161b 26.2 claude/fork-next-13-26.2

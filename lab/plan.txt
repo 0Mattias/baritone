@@ -1,22 +1,18 @@
-# sixteenth run: everything the review has read (second-look-11), on 1.21.4 and the six newer versions. The bots with controller 4.3
-T-together*2 | together | ten | 5.2 5.3 5.5 5.9 5.pairs
-T-corner | finds | ten vs nine | corner
-& T-hazards | second_look_hazards | ten | flow,past,wall,low
-& T-look | second_look | ten | a,b,c,e
-T-snow | snow | ten | --only one,in,thin
-& T-gaps | gaps | ten |
-& T-skills | skills | ten |
-T-build | build | ten | C1,C2,C3,C4
-& T-core | core | ten |
-T-56 | batch56 | ten |
-T-hell | worlds | ten vs nine | 7000030,7000038 --trips nether,hell --each 3
-T-worlds*2 | worlds | ten vs nine | --each 2 --part {i} --base 7000080
-T-routes | flights | ten | routes --n 1
-T-soar | soar | ten | F:1
-T-stop | ways | ten | 4.4
-Y26.2 | versions | j26.2 | 1 2 5 6 7 8 9
-Y1.21.10 | versions | j1.21.10 | 1 2 3 5 6 7
-Y1.21.5 | versions | j1.21.5 | 1 2 3 5 6 7
-Y1.21.8 | versions | j1.21.8 | 1 2 3 5 6 7
-Y1.21.11 | versions | j1.21.11 | 1 2 3 5 6 7
-Y26.1 | versions | j26.1 | 1 2 3 5 6 7
+# seventeenth run: the scouts (off by default) and the way out of a spring on top, here and on the newer versions
+Q-soar-2 | soar | ten | F:2
+Q-soar-3 | soar | ten | F:3
+R-spring | worlds | thirteen vs ten | 7000065,7000050 --trips down,up,walk --each 3
+R-worlds | worlds | thirteen vs ten | --each 2 --base 7000090
+R-soar*3 | soar | thirteen | F:{i}
+R-stop | ways | thirteen | 4.4
+R-together | together | thirteen | 5.2 5.3 5.5
+R-core | core | thirteen |
+& R-look2 | second_look_hazards | thirteen | flow,past,wall,low
+R-skills | skills | thirteen |
+R-routes | flights | thirteen | routes --n 1
+Z26.2 | versions | i26.2 | 1 2 5 6 7 8 9
+Z1.21.10 | versions | i1.21.10 | 1 2 3 5 6 7
+Z1.21.5 | versions | i1.21.5 | 1 2 3 5 6 7
+Z1.21.8 | versions | i1.21.8 | 1 2 3 5 6 7
+Z1.21.11 | versions | i1.21.11 | 1 2 3 5 6 7
+Z26.1 | versions | i26.1 | 1 2 3 5 6 7
