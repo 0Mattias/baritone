@@ -1,7 +1,11 @@
-# the mended cures beside the build without them: only what the mend changes, and what it could break
+# the last mend (take off sooner beside lava), beside the build without the cures
+row11 | circling | cured vs mended | 11
+& row5 | circling | cured vs second | 5
+fresh-cure | circling | cured | 8 --only H1,H2,H5 --fresh 4
+& fresh-without | circling | second | 8 --only H1,H2,H5 --fresh 4
 row10 | circling | cured vs second | 10
 & row1 | circling | cured vs second | 1
-row8a-cure | circling | cured | 8 --only R3,H1,H2,H3,H4,H5,H6,H7,H8,H9,H10,H11,H12
-& row8a-without | circling | second | 8 --only R3,H1,H2,H3,H4,H5,H6,H7,H8,H9,H10,H11,H12
-row5 | circling | cured vs second | 5
-& row7 | circling | cured | 7
+row8b | circling | cured | 8 --only N1,N2,N3,R1,R2,R3,R4,R5,S2-1,S2-2,S2-3b,S2-4
+& row8c | circling | cured | 8 --only S2-5,S2-6,S2-7,S2-8b,S3-1,S3-2,S3-3,S3-4,S3-5,S3-6,S3-7,S3-8
+row7 | circling | cured | 7
+& row8a | circling | cured | 8 --only H3,H4,H6,H7,H8,H9,H10,H11,H12

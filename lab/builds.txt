@@ -10,4 +10,5 @@ v1.21.5  7276025a5a3555bb7fca438c7a040f787b2ff99a  1.21.5   claude/joined-2-1.21
 v1.21.8  67ca753d32908915aa84fbf86953f81c71146567  1.21.8   claude/joined-2-1.21.8
 v1.21.11 e59a9f5b3253208a51d5beec88e6ce2166e42b59  1.21.11  claude/joined-2-1.21.11
 v26.1    af59815a88d5c3e7e8f31e307d1f252c0c221f42  26.1.2   claude/joined-2-26.1
-cured    4ca2a15832c63bb839715d3d74f1a614c52eef34  claude/joined-2-circling, with teleports
+cured    ab7935488b1b54847f97392058ec26e3aaec6248  claude/joined-2-circling, with teleports and lava
+mended   4ca2a15832c63bb839715d3d74f1a614c52eef34  claude/joined-2-circling, with teleports
