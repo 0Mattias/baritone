@@ -2399,8 +2399,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * the place right above it. It lies down then, and we'd dig it out and put it back like that for ever
      */
     private static boolean wouldLieDown(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
-        return desired.hasProperty(RotatedPillarBlock.AXIS) && desired.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y
-                && bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && sidesToClickOn(bcc, pos, desired).isEmpty();
+        if (!desired.hasProperty(RotatedPillarBlock.AXIS) || desired.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y
+                || !bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) || !sidesToClickOn(bcc, pos, desired).isEmpty()) {
+            return false;
+        }
+        // in place of stone, or with buildIgnoreDirection, it may lie as well
+        BlockState lying = desired.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
+        BlockState then = bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), lying);
+        return then == null || !valid(lying, then, false);
     }
 
     /**
