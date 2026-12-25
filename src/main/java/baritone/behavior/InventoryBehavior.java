@@ -126,7 +126,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
      * @return Whether there is such a thing, and we may move it
      */
     public boolean fetch(Predicate<? super ItemStack> wanted) {
-        if (!mayMoveItems()) {
+        if (!Baritone.settings().allowInventory.value) {
             return false;
         }
         NonNullList<ItemStack> items = ctx.player().getInventory().items;

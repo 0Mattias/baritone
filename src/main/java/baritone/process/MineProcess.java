@@ -101,8 +101,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             cancel();
             return null;
         }
-        // from a bed it would go on without its tools. whoever gives a swarm its work decides about that
-        if (death.isBehindUs() && !onlyKnown) {
+        // from a bed it would go on without its tools
+        if (death.isBehindUs()) {
             logDirect("I died, so I stopped mining. Say mine again to go on once you have your things back");
             baritone.getInputOverrideHandler().clearAllKeys();
             cancel();
@@ -271,7 +271,6 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             List<BlockPos> locs2 = knownOreLocations.stream().filter(this::isWithinReach).collect(Collectors.toList());
             // when that was the last of them there is nothing to path to. a search with no goals fails, and that cancels the mine
             if (!locs2.isEmpty()) {
-                checkTool(context, locs2.get(0));
                 // can't reassign locs, gotta make a new var locs2, because we use it in a lambda right here, and variables you use in a lambda must be effectively final
                 Goal goal = GoalOres.of(locs2.stream().map(loc -> coalesce(loc, locs2, context)).toArray(Goal[]::new));
                 return new PathingCommand(goal, legit ? PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH : PathingCommandType.REVALIDATE_GOAL_AND_PATH);
@@ -350,8 +349,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
      */
     private void checkTools() {
         BlockOptionalMetaLookup filter = this.filter;
-        // whoever gives a swarm its work sees what it carries, and what comes of it
-        if (filter == null || onlyKnown || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
+        if (filter == null || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
             outOfReach = Collections.emptySet();
             ticksWithoutTool = 0;
             return;
@@ -398,20 +396,6 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return without.isEmpty() ? filter : new BlockOptionalMetaLookup(filter.blocks().stream()
                 .filter(bom -> !without.contains(bom.getBlock()))
                 .toArray(BlockOptionalMeta[]::new));
-    }
-
-    // whoever has a bot in a swarm wants to know at least
-    private void checkTool(CalculationContext context, BlockPos nearest) {
-        BlockState state = context.bsi.get0(nearest);
-        if (!onlyKnown || !state.requiresCorrectToolForDrops() || !isMining(state.getBlock()) || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
-            return;
-        }
-        int slot = context.toolSet.getBestSlot(state.getBlock(), Baritone.settings().preferSilkTouch.value, true);
-        if (ctx.player().getInventory().getItem(slot).isCorrectToolForDrops(state)) {
-            withoutTool.remove(state.getBlock());
-        } else if (withoutTool.add(state.getBlock())) {
-            logDirect("No usable tool on the hotbar gets anything out of " + state.getBlock().getName().getString() + ", so it will only be destroyed");
-        }
     }
 
     private void rescan(List<BlockPos> already, CalculationContext context) {

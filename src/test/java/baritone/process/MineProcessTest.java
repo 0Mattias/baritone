@@ -272,23 +272,6 @@ public class MineProcessTest {
     }
 
     /**
-     * The swarm's planner knows of the death and says what comes next
-     */
-    @Test
-    public void whatASwarmMinesIsNotOursToEnd() {
-        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
-        goTo(Level.OVERWORLD, process);
-        TestBaritone.set(MineProcess.class, process, "dimension", Level.OVERWORLD);
-        TestBaritone.set(MineProcess.class, process, "onlyKnown", true);
-        baritone.getGameEventHandler().onPlayerDeath();
-        wakeUp();
-        for (int i = 0; i < 100; i++) {
-            assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
-        }
-        assertEquals(1, said("No usable tool"));
-    }
-
-    /**
      * An ore that is dug with a tool that is too poor for it is gone, and nothing comes of it
      */
     @Test
