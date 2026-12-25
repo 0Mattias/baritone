@@ -40,7 +40,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -89,6 +88,11 @@ public class LayeredBuildTest {
 
         private TestPlayer() {
             super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public boolean onClimbable() {
+            return false;
         }
 
         @Override
@@ -178,7 +182,6 @@ public class LayeredBuildTest {
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
-        TestBaritone.set(Player.class, player, "abilities", new Abilities());
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             if (method.getName().equals("getGameType")) {
                 return GameType.SURVIVAL;
