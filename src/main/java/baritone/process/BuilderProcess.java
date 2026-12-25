@@ -82,6 +82,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -130,7 +131,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             ImmutableSet.of(
                     PipeBlock.NORTH, PipeBlock.EAST, PipeBlock.SOUTH, PipeBlock.WEST,
                     BlockStateProperties.NORTH_WALL, BlockStateProperties.EAST_WALL, BlockStateProperties.SOUTH_WALL, BlockStateProperties.WEST_WALL, PipeBlock.UP,
-                    BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyDirtBlock.SNOWY,
+                    BlockStateProperties.IN_WALL, StairBlock.SHAPE, LeavesBlock.DISTANCE, SnowyDirtBlock.SNOWY, NoteBlock.INSTRUMENT,
                     RedStoneWireBlock.NORTH, RedStoneWireBlock.EAST, RedStoneWireBlock.SOUTH, RedStoneWireBlock.WEST
             );
 
@@ -2390,6 +2391,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 || state.getBlock() instanceof StairBlock
                 || state.getBlock() instanceof LeavesBlock
                 || state.getBlock() instanceof RedStoneWireBlock
+                || state.getBlock() instanceof NoteBlock // sounds of what is below it
                 || state.getBlock() instanceof SnowyDirtBlock; // grass, podzol and mycelium
     }
 
@@ -2606,6 +2608,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     && BuilderProcess.this.wouldFallWrong(bsi, schematic, new Vec3i(originX, originY, originZ), x, y, z, state);
         }
 
+        // not to the letter: what a note block plays or how stairs go round a corner is up to the blocks around it
+        private boolean canPlaceSame(BlockState sch) {
+            for (BlockState state : placeable) {
+                if (sameBlockstate(state, sch)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         @Override
         public double costOfPlacingAt(int x, int y, int z, BlockState current) {
             if (!mayPlaceAt(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
@@ -2622,7 +2634,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return hasThrowaway || pretends ? placeIncorrectCost : COST_INF;
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
-                if (placeable.contains(sch) && holdsUs(sch) && !wouldFallWrong(x, y, z, sch)) {
+                if (canPlaceSame(sch) && holdsUs(sch) && !wouldFallWrong(x, y, z, sch)) {
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
                     // no place block penalty at all 😎
                     // i'm such an idiot that i just tried to copy and paste the epic gamer moment emoji too

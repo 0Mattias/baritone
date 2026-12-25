@@ -66,9 +66,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -482,6 +484,20 @@ public class BuilderTickTest {
     // up in the air there, to climb on. that takes a block that we don't have, as allowPlace is off
     private double climbs(PathingCommand command) {
         return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).costOfPlacingAt(SIZE, 65, 1, Blocks.AIR.defaultBlockState());
+    }
+
+    /**
+     * The one in its hand would sound of the stone it stands on. Up there it sounds of what is below it, like the plan says
+     */
+    @Test
+    public void climbsOnANoteBlockWhateverItPlays() {
+        player.getInventory().setItem(0, new ItemStack(Items.NOTE_BLOCK, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.GOLD_BLOCK, 64));
+        for (NoteBlockInstrument instrument : new NoteBlockInstrument[]{NoteBlockInstrument.BELL, NoteBlockInstrument.HARP, NoteBlockInstrument.BASEDRUM}) {
+            BlockState note = Blocks.NOTE_BLOCK.defaultBlockState().setValue(NoteBlock.INSTRUMENT, instrument);
+            builder.build("bell", new StaticSchematic(new BlockState[][][]{{{Blocks.GOLD_BLOCK.defaultBlockState(), note}}}), new Vec3i(SIZE, 64, 1));
+            assertEquals(instrument.toString(), 0, climbs(builder.onTick(false, true)), 0);
+        }
     }
 
     /**
