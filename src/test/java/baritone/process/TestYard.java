@@ -719,6 +719,13 @@ final class TestYard implements AutoCloseable {
     }
 
     /**
+     * Nothing can be put where it stands
+     */
+    void takeRoom() {
+        TestBaritone.set(Entity.class, me, "bb", body(me.position().x, me.position().y, me.position().z));
+    }
+
+    /**
      * Anywhere, also between two blocks and on top of half a one
      */
     void standAt(double x, double y, double z) {

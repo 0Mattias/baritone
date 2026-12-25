@@ -925,6 +925,7 @@ public class SwarmSkillTest {
         this.yard.put(8, 60, 8, Blocks.AIR);
         this.yard.put(8, 61, 8, Blocks.AIR);
         this.yard.stand(8, 60, 8);
+        this.yard.takeRoom();
         this.bag(2, Items.WHITE_BED, 1);
         final BlockPos[] put = {null};
         this.yard.useOn = (hand, hit) -> {
