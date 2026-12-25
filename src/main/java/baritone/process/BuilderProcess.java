@@ -822,6 +822,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(desired) && !wasRight) {
                             continue; // see GoalBeside for those
                         }
+                        if (dy > 0 && wouldKeepUsDown(desired, x, y, z)) {
+                            continue; // from beside it
+                        }
                         if (waitsForTheOneBelow(bcc.bsi, new BetterBlockPos(x, y, z))) {
                             continue; // with this above it, and others around it, we'd have to dig our way to that one
                         }
@@ -901,6 +904,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean isFreeButForUs(BlockPos pos, BlockState state) {
         VoxelShape voxelshape = state.getCollisionShape(ctx.world(), pos);
         return voxelshape.isEmpty() || ctx.world().isUnobstructed(ctx.player(), voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    /**
+     * We sneak to place things, and an upper slab fits right above us then. But we couldn't stand up any more, or jump
+     */
+    private boolean wouldKeepUsDown(BlockState state, int x, int y, int z) {
+        VoxelShape voxelshape = state.getCollisionShape(ctx.world(), new BlockPos(x, y, z));
+        if (voxelshape.isEmpty()) {
+            return false;
+        }
+        AABB body = ctx.player().getBoundingBox();
+        AABB standing = new AABB(body.minX, body.minY, body.minZ, body.maxX, body.minY + 1.8, body.maxZ);
+        return voxelshape.bounds().move(x, y, z).intersects(standing);
     }
 
     private Optional<Placement> possibleToPlace(BlockState toPlace, int x, int y, int z, BlockStateInterface bsi) {
