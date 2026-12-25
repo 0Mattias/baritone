@@ -1885,7 +1885,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     toTurn.add(stand.get());
                 } else if (stand != null && hasSomethingBeside(pos)) {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0)); // it would only stand there and not get to place it
-                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
+                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (part || !wouldLieDown(bcc, pos, desired)) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
                         || !turns && isWorthATry(bcc, pos, desired)) {
                     if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
                         placeable.add(pos);
@@ -1895,8 +1895,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         breakable.add(pos);
                     }
                 } else {
-                    (mayDependOnTheSpot(desired) ? noWayToPlace : missing).merge(desired, 1, Integer::sum);
-                    if (!part && mayDependOnTheSpot(desired) && isUpToTheClick(desired) && holdsUs(desired) && !gaveUpOn(pos)
+                    boolean liesDown = !part && containsBlockState(approxPlaceable, desired) && wouldLieDown(bcc, pos, desired);
+                    (liesDown || mayDependOnTheSpot(desired) ? noWayToPlace : missing).merge(desired, 1, Integer::sum);
+                    if (!part && (liesDown || isUpToTheClick(desired)) && holdsUs(desired) && !gaveUpOn(pos)
                             && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && sidesToClickOn(bcc, pos, desired).isEmpty()) {
                         inTheAir.add(pos);
                     }
@@ -2298,6 +2299,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * With nothing below or above an upright log to click on, we'd put it against the block that we come from, on the way to
+     * the place right above it. It lies down then, and we'd dig it out and put it back like that for ever
+     */
+    private static boolean wouldLieDown(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        return desired.hasProperty(RotatedPillarBlock.AXIS) && desired.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y
+                && bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && sidesToClickOn(bcc, pos, desired).isEmpty();
+    }
+
+    /**
      * In the middle of a pond or up in the air there is nothing to click on for a block that has to be the right way
      * round, or nowhere to click on it from. To get on top of the place beside it we have to put something there, and that will do for both.
      * Only outside the build, or it would be taken out right away
@@ -2310,6 +2320,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (isRightSide(side, desired) && !(desired.getBlock() instanceof StairBlock && side == desired.getValue(StairBlock.FACING).getOpposite()) // stairs go up away from us
                     && bcc.getSchematic(beside.x, beside.y, beside.z, bcc.bsi.get0(beside)) == null && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)) {
                 goals.add(new GoalBlock(beside.above()));
+            }
+        }
+        if (wouldLieDown(bcc, pos, desired)) {
+            BetterBlockPos below = pos.below();
+            BlockState wanted = bcc.getSchematic(below.x, below.y, below.z, bcc.bsi.get0(below));
+            if ((wanted == null || wanted.getBlock() instanceof AirBlock) && !bcc.isPossiblyProtected(below.x, below.y, below.z)) {
+                goals.add(new GoalBlock(pos)); // with something under our feet
             }
         }
         return goals;
@@ -2921,6 +2938,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (canPlaceSame(sch) && holdsUs(sch) && !wouldFallWrong(x, y, z, sch)) {
+                    if (wouldLieDown(this, new BlockPos(x, y, z), sch)) {
+                        return COST_INF;
+                    }
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
                     // no place block penalty at all 😎
                     // i'm such an idiot that i just tried to copy and paste the epic gamer moment emoji too

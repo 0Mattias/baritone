@@ -707,6 +707,29 @@ public class BuilderTickTest {
         assertFalse("says " + chat, builder.isPaused());
     }
 
+    /**
+     * Beside a platform, with nothing below it. Stepping over put it against the platform, and there it lay down. It was
+     * dug out again and put back like that, for ever
+     */
+    @Test
+    public void doesNotBridgeWithAnUprightLog() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        put(9, 66, 10, Blocks.STONE);
+        standAt(8, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("log", new StaticSchematic(new BlockState[][][]{{{log(Direction.Axis.Y)}}}), new Vec3i(10, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertFalse("steps onto it " + command.goal, goesInto(command, 10, 67, 10));
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 66, 10));
+        put(10, 65, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalAdjacent"));
+        assertFalse("nor into it " + command.goal, goesInto(command, 10, 66, 10));
+    }
+
     // in the middle of still water, that many blocks deep
     private PathingCommand wantInAPond(int deep, BlockState state, Item item, BlockState beside) {
         for (int x = 9; x < 16; x++) {
