@@ -183,6 +183,7 @@ public class BuilderTickTest {
     private TestPlayer player;
     private BetterBlockPos feet;
     private BlockPos lookingAt;
+    private double reach = 4.5;
     private Baritone baritone;
     private BuilderProcess builder;
 
@@ -245,7 +246,7 @@ public class BuilderTickTest {
                 case "getGameType":
                     return GameType.SURVIVAL;
                 case "getBlockReachDistance":
-                    return 4.5;
+                    return reach;
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -588,6 +589,78 @@ public class BuilderTickTest {
         builder.resume();
         builder.onTick(false, true);
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    // from far away, with only that one missing
+    private void goesForACarpet(int x, int y, int z) {
+        chat.clear();
+        player.getInventory().setItem(0, new ItemStack(Items.RED_CARPET, 64));
+        builder.build("carpet", new FillSchematic(1, 1, 1, Blocks.RED_CARPET.defaultBlockState()), new Vec3i(x, y, z));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertNotNull("goes nowhere", command.goal);
+    }
+
+    /**
+     * There's no room for us right beside those, but it doesn't take that to place a carpet
+     */
+    @Test
+    public void placesACarpetWhereThereIsNoRoomBesideIt() {
+        goesForACarpet(3, 64, SIZE + 1); // on the ground
+        put(3, 65, 7, Blocks.AIR);
+        put(3, 65, 6, Blocks.AIR);
+        goesForACarpet(3, 65, 6); // at the back of a niche
+        put(3, 71, 3, Blocks.AIR);
+        put(3, 70, 3, Blocks.AIR);
+        goesForACarpet(3, 70, 3); // at the bottom of a hole
+    }
+
+    @Test
+    public void placesACarpetInAClosedRoom() {
+        for (int x = 2; x < 6; x++) {
+            for (int z = 2; z < 6; z++) {
+                put(x, 65, z, Blocks.AIR);
+                put(x, 66, z, Blocks.AIR);
+            }
+        }
+        goesForACarpet(3, 65, 3);
+    }
+
+    /**
+     * As near as it gets, and still no way to click on it
+     */
+    @Test
+    public void doesNotStandAroundForEverWhereItCanNotPlaceACarpet() {
+        put(3, 71, 3, Blocks.AIR);
+        put(3, 70, 3, Blocks.AIR);
+        goesForACarpet(3, 70, 3);
+        standAt(4, 70, 3); // sees nothing from in there
+        for (int i = 0; i < 30 && !builder.isPaused(); i++) {
+            builder.onTick(false, true);
+        }
+        assertTrue(builder.isPaused());
+        assertSays("found no way to place them");
+    }
+
+    /**
+     * There was room beside it, and nothing came of that. Then it doesn't start to dig there as well
+     */
+    @Test
+    public void digsForNoCarpetWhereThereWasRoom() {
+        for (int y = 70; y < 72; y++) {
+            put(3, y, 3, Blocks.AIR);
+            put(4, y, 3, Blocks.AIR);
+        }
+        goesForACarpet(3, 70, 3);
+        standAt(4, 70, 3);
+        reach = 0.1; // sees nothing of it
+        for (int i = 0; i < 15; i++) {
+            builder.onTick(false, true);
+        }
+        assertFalse("there's still the place one up", builder.isPaused());
+        put(4, 72, 3, Blocks.STONE);
+        builder.onTick(false, true);
+        assertTrue(builder.isPaused());
     }
 
     /**

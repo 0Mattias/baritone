@@ -1537,7 +1537,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether it's worth going there with one of those
      */
     private boolean isWorthATry(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
-        return mayDependOnTheSpot(desired) && !gaveUpOn(pos) && (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || canBeClickedOn(bcc, pos, desired) && beside(bcc, pos, desired).isAnywhere());
+        return mayDependOnTheSpot(desired) && !gaveUpOn(pos) && (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || canBeClickedOn(bcc, pos, desired) && (mayDigFor(pos, desired) || beside(bcc, pos, desired).isAnywhere()));
+    }
+
+    /**
+     * What goes there whichever way we click on it is worth digging for when there's no room beside it. Most of the time we
+     * see it from further off and are done before, like at the back of a niche. Not when there was room, and it was no use
+     */
+    private boolean mayDigFor(BetterBlockPos pos, BlockState desired) {
+        return !isUpToTheClick(desired) && (!attempts.containsKey(pos) || attempts.get(pos).from.isEmpty());
     }
 
     private boolean gaveUpOn(BetterBlockPos pos) {
@@ -1910,7 +1918,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (isPartOf(there, desired) || !mayDependOnTheSpot(desired) || containsBlockState(approxPlaceable, desired) && !canBeClickedOn(bcc, pos, desired)) {
             return placementGoal(pos, bcc);
         }
-        return beside(bcc, pos, desired);
+        GoalBeside beside = beside(bcc, pos, desired);
+        return !mayDigFor(pos, desired) || beside.isAnywhere() ? beside : new GoalBeside(pos, pos.y, Collections.emptySet());
     }
 
     private GoalBeside beside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
