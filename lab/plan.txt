@@ -1,3 +1,7 @@
-# the one untested case (a chest open), and the closed cave once more with the newest cure
-row6 | circling | cured | 6 --n 5
-& row4 | circling | cured | 4 --n 10
+# the cures on top of group 2 with the lava dodging (claude/circling-for-fork)
+row11 | circling | fitted vs lava2 | 11
+& fresh | circling | fitted | 8 --only H1,H2,H5 --fresh 3
+row10 | circling | fitted vs lava2 | 10 --n 6
+& row5 | circling | fitted vs lava2 | 5 --n 6
+routes1 | circling | fitted | 8 --only N1,N2,N3,R1,R2,R3,R4,R5,S2-1,S2-2,S2-3b,S2-4,H3,H4,H6,H7
+& routes2 | circling | fitted | 8 --only S2-5,S2-6,S2-7,S2-8b,S3-1,S3-2,S3-3,S3-4,S3-5,S3-6,S3-7,S3-8,H8,H9,H10,H11,H12
