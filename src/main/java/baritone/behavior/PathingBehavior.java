@@ -290,7 +290,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
         if (!baritone.getPathingControlManager().mostRecentInControl().isPresent() || ticksLeftInLava > 0 || player.isDeadOrDying()
                 || player.getAbilities().invulnerable || player.getAbilities().flying || player.isPassenger() || player.isFallFlying()
-                || player.hasEffect(MobEffects.FIRE_RESISTANCE) || pausedThisTick && ctx.minecraft().options != null && isWalkingByHand()) {
+                || player.hasEffect(MobEffects.FIRE_RESISTANCE) || isLeftToThePlayer() || !dodging.isEmpty() && !isOnTheWay()) {
             holdingSince = 0;
             return stopDodging();
         }
@@ -299,7 +299,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         ticksBurning = burns ? ticksBurning + 1 : 0;
         if (dodging.isEmpty()) {
             boolean stands = current == null || pausedThisTick;
-            BetterBlockPos where = !burns && stands && player.onGround() ? LavaDodge.whereItComes(ctx) : null;
+            // while we wait for it to settle there can be a path already, which we don't walk yet
+            BetterBlockPos where = !burns && (stands || holdingSince != 0) && player.onGround() ? LavaDodge.whereItComes(ctx) : null;
             if (where == null && flows && !burns && player.onGround() && ticks % 4 == 0) {
                 Long2IntOpenHashMap arrival = LavaDodge.spread(ctx.world(), feet);
                 if (!stands && ticks > noHoldingUntil && isCutOff(arrival)) {
@@ -310,25 +311,25 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     holdingSince = ticks;
                     stands = true;
                 }
-                if (stands && arrival.get(feet.asLong()) <= (ctx.world().dimensionType().ultraWarm() ? 25 : 45)) {
-                    where = feet;
+                if (stands || holdingSince != 0) {
+                    where = LavaDodge.whereItGetsTo(ctx, arrival, ctx.world().dimensionType().ultraWarm() ? 25 : 45);
                 }
             }
             boolean comes = where != null && !falseAlarms.containsKey(where);
             // on a path that leads out of it we're better off
-            if (ticksDodging < 0 || !comes && !(burns && (stands || ticksBurning > 10))) {
+            if (ticksDodging < 0 || !comes && !(burns && (stands || holdingSince != 0 || ticksBurning > 10))) {
                 return holdsOn(flows);
             }
             List<BetterBlockPos> way = LavaDodge.findWay(ctx, feet);
+            if (comes) {
+                alarms.putIfAbsent(where, ticks + 70);
+            }
             if (way.isEmpty()) {
-                ticksDodging = -5;
+                ticksDodging = burns ? -5 : -20;
                 if (burns && goal != null && isSwimmingInLava()) {
                     startToSwimOutOfLava();
                 }
                 return holdsOn(flows && !burns);
-            }
-            if (comes) {
-                alarms.putIfAbsent(where, ticks + 70);
             }
             logDebug((burns ? "Out of the fire first, to " : "Lava is coming, off to ") + way.get(way.size() - 1));
             if (current != null || inProgress != null) {
@@ -365,6 +366,34 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, next.y > feet.y || player.isInLava());
         baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, next.equals(last) && feet.equals(last) && !burns); // not over the edge behind it
         return true;
+    }
+
+    /**
+     * Nobody is on the way anywhere, and whoever walks by hand sees the lava. #goal only marks a place, all the rest is theirs
+     */
+    private boolean isLeftToThePlayer() {
+        if (current != null && !pausedThisTick) {
+            return false;
+        }
+        if (ctx.minecraft().options != null && isWalkingByHand()) {
+            return true;
+        }
+        return baritone.getPathingControlManager().mostRecentInControl().orElse(null) == baritone.getCustomGoalProcess()
+                && baritone.getPathingControlManager().mostRecentCommand().filter(command -> command.commandType == PathingCommandType.CANCEL_AND_SET_GOAL).isPresent();
+    }
+
+    /**
+     * A lag back, a push or a teleport takes us somewhere else, and straight on from there can be over an edge
+     */
+    private boolean isOnTheWay() {
+        BetterBlockPos feet = ctx.playerFeet();
+        for (int i = Math.max(0, dodgingTo - 1); i <= dodgingTo; i++) {
+            BetterBlockPos pos = dodging.get(i);
+            if (Math.abs(pos.x - feet.x) <= 1 && Math.abs(pos.z - feet.z) <= 1 && Math.abs(pos.y - feet.y) <= 2) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isCutOff(Long2IntOpenHashMap arrival) {

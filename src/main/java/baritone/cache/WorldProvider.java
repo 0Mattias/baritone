@@ -219,6 +219,9 @@ public class WorldProvider implements IWorldProvider {
             this.server = new WeakReference<>(player.connection);
             this.seeds.clear();
         }
+        if (server.isRealm()) {
+            return ServerWorlds.realm(directory, ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed());
+        }
         return this.folderFor(parent, directory, world.dimension(), ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed(), joined);
     }
 
