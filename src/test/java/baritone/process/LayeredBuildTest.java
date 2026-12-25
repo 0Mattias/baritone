@@ -91,6 +91,11 @@ public class LayeredBuildTest {
         }
 
         @Override
+        public boolean onClimbable() {
+            return false;
+        }
+
+        @Override
         public ItemStack getItemBySlot(EquipmentSlot slot) {
             return ItemStack.EMPTY;
         }
