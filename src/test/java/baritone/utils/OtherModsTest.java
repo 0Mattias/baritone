@@ -19,18 +19,24 @@ package baritone.utils;
 
 import baritone.Baritone;
 import baritone.TestBaritone;
+import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.calc.AStarPathFinder;
+import baritone.process.CustomGoalProcess;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Method;
+
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
@@ -101,6 +107,17 @@ public class OtherModsTest {
         TestBaritone.set(PathingBehavior.class, pathing, "inProgress", new AStarPathFinder(new BetterBlockPos(50, 64, 0), 50, 64, 0, new GoalXZ(1000, 0), null, null));
     }
 
+    private void tick() {
+        try {
+            manager.preTick();
+            Method postTick = PathingControlManager.class.getDeclaredMethod("postTick");
+            postTick.setAccessible(true);
+            postTick.invoke(manager);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     @Test
     public void aProcessMayCancelEverythingInItsTick() {
         for (PathingCommandType type : new PathingCommandType[]{PathingCommandType.CANCEL_AND_SET_GOAL, PathingCommandType.DEFER}) {
@@ -116,5 +133,40 @@ public class OtherModsTest {
             assertFalse(job.isActive());
             assertFalse(behind.isActive());
         }
+    }
+
+    /**
+     * Walk somewhere, and as soon as that is done click there
+     */
+    @Test
+    public void aKeyPressedRightAfterArrivingIsHeld() {
+        CustomGoalProcess walk = new CustomGoalProcess(baritone);
+        manager.registerProcess(walk);
+        walk.setGoalAndPath(new GoalBlock(FEET.x, FEET.y, FEET.z));
+        manager.preTick();
+        // when the path ends, which is a tick before the process does
+        input.setInputForceState(Input.CLICK_RIGHT, true);
+        walk.onLostControl(); // it would look at the world to see that it's there
+        tick();
+        tick();
+        assertTrue("the click was taken away", input.isInputForcedDown(Input.CLICK_RIGHT));
+    }
+
+    /**
+     * The same after a job that has pressed something itself, and ends in its own tick
+     */
+    @Test
+    public void aKeyPressedAfterTheLastTickIsHeld() {
+        Addon job = new Addon();
+        job.active = true;
+        job.inTick = () -> input.setInputForceState(Input.SNEAK, true);
+        tick();
+        assertTrue(input.isInputForcedDown(Input.SNEAK));
+        job.inTick = job::onLostControl;
+        tick();
+        assertFalse("not released", input.isInputForcedDown(Input.SNEAK));
+        input.setInputForceState(Input.CLICK_RIGHT, true);
+        tick();
+        assertTrue("the click was taken away", input.isInputForcedDown(Input.CLICK_RIGHT));
     }
 }

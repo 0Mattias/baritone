@@ -27,6 +27,7 @@ import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.path.PathExecutor;
@@ -131,6 +132,7 @@ public class PathingControlManager implements IPathingControlManager {
         inControlLastTick = inControlThisTick;
         inControlThisTick = null;
         PathingBehavior p = baritone.getPathingBehavior();
+        Set<Input> heldBefore = heldKeys();
         command = executeProcesses();
         if (command == null) {
             oldPathRemains = !p.cancelSegmentIfSafe();
@@ -162,7 +164,9 @@ public class PathingControlManager implements IPathingControlManager {
             if (keysFrom != inControlThisTick && command.goal != null) {
                 releaseKeys(); // it only wants to walk, and it can be there already or not find a path
             }
-            keysFrom = inControlThisTick;
+            if (keysFrom != null || command.goal == null || !heldBefore.containsAll(heldKeys())) { // one that only walks presses none without a path
+                keysFrom = inControlThisTick;
+            }
         }
         switch (command.commandType) {
             case SET_GOAL_AND_PAUSE:
@@ -201,6 +205,9 @@ public class PathingControlManager implements IPathingControlManager {
         // "it would suck" means it would actually execute a path every other tick
         if (command == null) {
             return;
+        }
+        if (keysFrom != null && keysFrom == inControlThisTick && !keysFrom.isTemporary() && !keysFrom.isActive()) {
+            releaseKeys(); // its last click is done. whoever waited for the end can press something before the next tick
         }
         PathingBehavior p = baritone.getPathingBehavior();
         if (oldPathRemains && command.goal != null && command.commandType != PathingCommandType.SET_GOAL_AND_PAUSE) {
@@ -285,6 +292,16 @@ public class PathingControlManager implements IPathingControlManager {
         keysFrom = null;
         baritone.getInputOverrideHandler().clearAllKeys();
         baritone.getInputOverrideHandler().getBlockBreakHelper().stopBreakingBlock();
+    }
+
+    private Set<Input> heldKeys() {
+        Set<Input> held = EnumSet.noneOf(Input.class);
+        for (Input input : Input.values()) {
+            if (baritone.getInputOverrideHandler().isInputForcedDown(input)) {
+                held.add(input);
+            }
+        }
+        return held;
     }
 
     public PathingCommand executeProcesses() {
