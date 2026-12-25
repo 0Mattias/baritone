@@ -83,12 +83,13 @@ def stranger(lab, a):
     s("gamemode creative Somebody", f"spreadplayers {a.x} {a.z} 0 30 false Scout1 Scout2", f"spreadplayers {a.x + 700} {a.z} 0 5 false Somebody", "(6 s)")
     for n in names: gear(s, n, 1, 1)
     time.sleep(2); p = Program(lab, s, lab.control, "run", "--listen", 4747, "--scouted", lab.out / "scouted", "-c", f"wait bots 2 60; scout all {a.x} {a.z - 500} {a.x + 1400} {a.z + 500}; wait 5; wait done; finds 5; wait 12")
-    t = time.monotonic(); near = 1e9
+    t = time.monotonic()
     while p.p.poll() is None and time.monotonic() - t < 400: time.sleep(1)
     for l in p.lines: lab.say("  | " + l[:200])
     w = {r[1]: r[3] for r in gs[2].ticks()}; steady = next(iter(w.values())) if w else None; q = list(w.values())[-1]
-    for g in gs[:2]: near = min(near, min((math.hypot(r[3][0] - q[0], r[3][2] - q[2]) for r in g.ticks()), default=1e9))
-    lab.result("stranger", stranger.__doc__, near >= 160 and any("sees the player" in l for l in p.lines), f"never nearer than {near:.0f} blocks", "")
+    d = [min((math.hypot(r[3][0] - q[0], r[3][2] - q[2]) for r in g.ticks()), default=1e9) for g in gs[:2]]
+    # The server shows a player from 160 blocks on (10 chunks), so nobody can turn before that. The first to see them gets 20 blocks to turn, the other was told in time.
+    lab.result("stranger", stranger.__doc__, min(d) >= 140 and max(d) >= 200 and any("sees the player" in l for l in p.lines), f"never nearer than {min(d):.0f} blocks, the other one {max(d):.0f}", "")
 
 
 def supplies(lab, a):
