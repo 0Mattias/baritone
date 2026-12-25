@@ -824,6 +824,31 @@ public final class ElytraBehavior implements Helper {
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         }
 
+        // in lava this looks at the world itself, which takes no lock
+        if ((solution == null || !solution.solvedPitch) && !landingMode
+                && (inLava || canSolve && !this.process.orbitTooTight() && this.isSinkingIntoLava())) { // gliding down it lights none
+            // nothing leads to the path, so nothing below would light a firework. but in lava any way up is a way on
+            final Rotation up = solverContext.boost.isBoosted() ? this.lastRotation : this.solveClimb(solverContext);
+            if (up != null) {
+                logVerbose("climbing out of the lava");
+                baritone.getLookBehavior().updateTarget(up, false);
+                this.lastRotation = up;
+                this.tickUseFireworks(solverContext, ctx.playerHead(), up, !solverContext.boost.isBoosted(), true);
+                return;
+            }
+        }
+
+        if (canSolve && !inLava && !landingMode && this.process.orbitTooTight()) {
+            // straight down its path it dives, and even faster with the rest of a firework. nobody pulls it up at the end
+            final Rotation brake = this.solveBrake(solverContext);
+            if (brake != null) {
+                logVerbose("coming down too fast, pulling up");
+                baritone.getLookBehavior().updateTarget(brake, false);
+                this.lastRotation = brake;
+                return;
+            }
+        }
+
         if (solution != null && !solution.solvedPitch && !solution.escape && this.lastRotation != null && !landingMode) {
             // no pitch gets the flight to the path without hitting something, and no direction at all is clear even
             // for a tick. the yaw this comes with points at whichever path node was looked at last, often one behind
@@ -1072,9 +1097,10 @@ public final class ElytraBehavior implements Helper {
             }
             logVerbose("attempting to use firework" + (forceUseFirework ? " (forced)" : ""));
             this.useFirework(rotation, hand);
-            this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0));
+            // it burns for the server's ticks, not for ours
+            this.minimumBoostTicks = (int) (10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0)) * this.baritone.ticksPerServerTick());
             this.remainingFireworkTicks = 10;
-            this.unansweredFireworkTicks = FIREWORK_ANSWER_TICKS;
+            this.unansweredFireworkTicks = (int) (FIREWORK_ANSWER_TICKS * this.baritone.ticksPerServerTick());
             this.deployedFireworkLastTick = true;
         }
     }
@@ -1165,7 +1191,8 @@ public final class ElytraBehavior implements Helper {
             } else {
                 fireworkTicksExisted = ElytraBehavior.this.getAttachedFirework().map(e -> e.tickCount).orElse(null);
             }
-            this.boost = new FireworkBoost(fireworkTicksExisted, ElytraBehavior.this.minimumBoostTicks);
+            this.boost = new FireworkBoost(fireworkTicksExisted, ElytraBehavior.this.minimumBoostTicks,
+                    (int) Math.ceil(11 * ElytraBehavior.this.baritone.ticksPerServerTick()));
 
             ITickableAimProcessor aim = ElytraBehavior.this.baritone.getLookBehavior().getAimProcessor().fork();
             if (async) {
@@ -1211,12 +1238,12 @@ public final class ElytraBehavior implements Helper {
          * @param minimumBoostTicks    The minimum number of boost ticks that the attached firework entity, if any, will
          *                             provide.
          */
-        public FireworkBoost(final Integer fireworkTicksExisted, final int minimumBoostTicks) {
+        public FireworkBoost(final Integer fireworkTicksExisted, final int minimumBoostTicks, final int latestEnd) {
             this.fireworkTicksExisted = fireworkTicksExisted;
 
             // this.lifetime = 10 * i + this.rand.nextInt(6) + this.rand.nextInt(7);
             this.minimumBoostTicks = minimumBoostTicks;
-            this.maximumBoostTicks = minimumBoostTicks + 11;
+            this.maximumBoostTicks = minimumBoostTicks + latestEnd;
         }
 
         public boolean isBoosted() {
@@ -1813,6 +1840,122 @@ public final class ElytraBehavior implements Helper {
         return best == null ? null : new Solution(context, best, null, false, false, true);
     }
 
+    // The pitches tried to get away from lava, see solveClimb
+    private static final float[] CLIMB_PITCHES = {-45, -65, -85};
+    private static final int CLIMB_TICKS = 12;
+    private static final int MIN_CLIMB_TICKS = 4;
+
+    /** Whether the player is about to come down in lava right below with no speed to get away, like after a jump beside it */
+    private boolean isSinkingIntoLava() {
+        final Vec3 motion = ctx.playerMotion();
+        if (motion.y > 0 || motion.length() > 0.4) {
+            return false;
+        }
+        final AABB below = ctx.player().getBoundingBox().inflate(0.5, 0, 0.5).expandTowards(0, -2.5, 0);
+        for (final BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(below.minX, below.minY, below.minZ), BlockPos.containing(below.maxX, below.maxY, below.maxZ))) {
+            if (MovementHelper.isLava(this.bsi.get0(pos))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The rotation in which a firework lit now takes the player up and away for the longest without hitting something
+     *
+     * @return {@code null} if there's no room for it
+     */
+    private Rotation solveClimb(final SolverContext context) {
+        final float heading = this.lastRotation != null ? this.lastRotation.getYaw() : ctx.playerRotations().getYaw();
+        Rotation best = null;
+        int bestTicks = MIN_CLIMB_TICKS - 1;
+        for (int turn = 0; turn <= 180; turn += 30) {
+            for (int side = -1; side <= 1; side += 2) {
+                for (final float pitch : CLIMB_PITCHES) {
+                    final Rotation up = new Rotation(heading + side * turn, pitch);
+                    final int clear = this.climbTicks(context, up);
+                    if (clear > bestTicks) {
+                        best = up;
+                        bestTicks = clear;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    // How many ticks a firework takes the player this way before it hits something. Unlike clearTicks it's also for a
+    // player who lies on the floor of the lava or right up against a wall. That only stops them for the first tick
+    private int climbTicks(final SolverContext context, final Rotation up) {
+        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(up);
+        AABB hitbox = context.boundingBox.inflate(-0.02);
+        Vec3 motion = Vec3.ZERO; // lava leaves nothing of what was before
+        for (int i = 0; i < CLIMB_TICKS; i++) {
+            motion = boost(i == 0 ? motion : step(motion, look, up.getPitch()), look);
+            if (!this.canMove(context, hitbox, motion, 0)) {
+                return i;
+            }
+            hitbox = hitbox.move(motion);
+        }
+        return CLIMB_TICKS;
+    }
+
+    // slower than half a block a tick the game forgets about the fall
+    private static final double SAFE_FALL_SPEED = 0.4;
+    // level flight takes off about a tenth of the fall speed a tick, so 0.07 or so for each block down. with a margin
+    private static final double BRAKING_PER_BLOCK = 0.045;
+    private static final int BRAKING_TICKS = 12;
+    // a firework gets a glide that looks down from slow to far too fast within a tick or two
+    private static final double NO_BOOSTED_DIVE_HEIGHT = 10;
+
+    /** Whether a glide at this speed has to pull up now to touch down unhurt */
+    static boolean isFallingTooFast(final double motionY, final double height, final boolean boosted) {
+        return boosted && motionY < 0 && height < NO_BOOSTED_DIVE_HEIGHT
+                || -motionY > SAFE_FALL_SPEED + Math.max(0, height - 1) * BRAKING_PER_BLOCK;
+    }
+
+    /**
+     * The level rotation with the most room, for a glide without a landing spot that comes down too fast for its height
+     *
+     * @return {@code null} if it's slow enough, or there's no room for it
+     */
+    private Rotation solveBrake(final SolverContext context) {
+        if (context.motion.y >= 0) {
+            return null;
+        }
+        final BlockPos feet = ctx.playerFeet();
+        int ground = feet.getY();
+        while (ground > feet.getY() - 40 && ground > ctx.world().getMinY() && this.bsi.get0(feet.getX(), ground - 1, feet.getZ()).getBlock() instanceof AirBlock) {
+            ground--;
+        }
+        if (!isFallingTooFast(context.motion.y, context.start.y - ground, context.boost.isBoosted())) {
+            return null;
+        }
+        // pulling up takes it to the side, and it's the end of the path that has no lava around it. so that way if there's a choice
+        final Vec3 end = context.path.getVec(context.path.size() - 1);
+        final double x = end.x - context.start.x;
+        final double z = end.z - context.start.z;
+        final double distance = Math.sqrt(x * x + z * z);
+        final float heading = this.lastRotation != null ? this.lastRotation.getYaw() : ctx.playerRotations().getYaw();
+        Rotation best = null;
+        double bestScore = 0;
+        for (int turn = 0; turn < 360; turn += 20) {
+            final Rotation level = new Rotation(heading + turn, 0);
+            final int clear = this.clearTicks(context, level, BRAKING_TICKS);
+            if (clear < 3) {
+                continue;
+            }
+            final Vec3 look = RotationUtils.calcLookDirectionFromRotation(level);
+            final double towardsEnd = distance == 0 ? 0 : (look.x * x + look.z * z) / distance * Math.min(1, distance / 4);
+            final double score = clear + 4 * towardsEnd + (turn == 0 ? 0.5 : 0); // and it doesn't turn for nothing
+            if (score > bestScore) {
+                best = level;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
     // How many ticks the flight stays clear of blocks while it holds this rotation
     private int clearTicks(final SolverContext context, final Rotation hold, final int ticks) {
         final ITickableAimProcessor aimProcessor = context.aimProcessor.fork();
@@ -1949,7 +2092,7 @@ public final class ElytraBehavior implements Helper {
     }
 
     // See EntityFireworkRocket
-    private static Vec3 boost(final Vec3 motion, final Vec3 lookDirection) {
+    static Vec3 boost(final Vec3 motion, final Vec3 lookDirection) {
         return motion.add(
                 lookDirection.x * 0.1 + (lookDirection.x * 1.5 - motion.x) * 0.5,
                 lookDirection.y * 0.1 + (lookDirection.y * 1.5 - motion.y) * 0.5,
@@ -1957,7 +2100,7 @@ public final class ElytraBehavior implements Helper {
         );
     }
 
-    private static Vec3 step(final Vec3 motion, final Vec3 lookDirection, final float pitch) {
+    static Vec3 step(final Vec3 motion, final Vec3 lookDirection, final float pitch) {
         double motionX = motion.x;
         double motionY = motion.y;
         double motionZ = motion.z;

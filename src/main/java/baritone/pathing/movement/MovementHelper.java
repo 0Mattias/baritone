@@ -314,6 +314,24 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     /**
+     * What we stand in and can't jump out of, the one at our head first since we don't see past that. A jump in powder snow
+     * goes 0.6 blocks up and in a cobweb nowhere, so without this we hop on the spot until we've frozen to death
+     */
+    static List<BetterBlockPos> whatHoldsUsDown(BlockStateInterface bsi, BetterBlockPos src, BetterBlockPos dest) {
+        if (dest.y <= src.y && Math.max(Math.abs(src.x - dest.x), Math.abs(src.z - dest.z)) <= 1 || !Baritone.settings().allowBreak.value) {
+            return Collections.emptyList(); // no jump
+        }
+        List<BetterBlockPos> result = new ArrayList<>(2);
+        for (BetterBlockPos pos : new BetterBlockPos[]{src.above(), src}) {
+            BlockState state = bsi.get0(pos.x, pos.y, pos.z);
+            if ((state.is(Blocks.POWDER_SNOW) || state.is(Blocks.COBWEB) || state.is(Blocks.SWEET_BERRY_BUSH)) && !avoidBreaking(bsi, pos.x, pos.y, pos.z, state)) {
+                result.add(pos);
+            }
+        }
+        return result;
+    }
+
+    /**
      * Whether this is a pressure plate with TNT at it, as in the chest room of a desert pyramid. It gives power to whatever
      * is beside it and to whatever touches the block that it stands on. Breaking it wouldn't set it off, but whoever comes running to do that ends up on it
      */
@@ -817,7 +835,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (strVsBlock <= 0) {
             return COST_INF;
         }
-        double result = 1 / strVsBlock;
+        double result = context.ticksPerDig / strVsBlock;
         result += context.breakBlockAdditionalCost;
         result *= mult;
         if (includeFalling) {
@@ -1035,6 +1053,32 @@ public interface MovementHelper extends ActionCosts, Helper {
     static boolean isLava(BlockState state) {
         Fluid f = state.getFluidState().getType();
         return f == Fluids.LAVA || f == Fluids.FLOWING_LAVA;
+    }
+
+    static boolean hurtsToTouch(IPlayerContext ctx, BlockPos pos) {
+        BlockState state = BlockStateInterface.get(ctx, pos);
+        return isLava(state) || state.getBlock() instanceof BaseFireBlock || state.is(Blocks.CACTUS);
+    }
+
+    /**
+     * Whether lava or the like is beside dest, and we'd come to a stop so far over on that side that we'd touch it on the way
+     * in. Around a corner we get here in our stride: going on to the middle first took us right past it, into the other side
+     *
+     * @param height how many blocks we pass through there, up from dest
+     */
+    static boolean wouldBrush(IPlayerContext ctx, BetterBlockPos src, BetterBlockPos dest, int height) {
+        Vec3 offset = ctx.player().position().add(ctx.player().getDeltaMovement().scale(1.2)).subtract(VecUtils.getBlockPosCenter(src));
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (side.getStepX() != 0 != (dest.x == src.x) || offset.x * side.getStepX() + offset.z * side.getStepZ() <= 0.17) {
+                continue;
+            }
+            for (int up = 0; up < height; up++) {
+                if (hurtsToTouch(ctx, dest.relative(side).above(up))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
