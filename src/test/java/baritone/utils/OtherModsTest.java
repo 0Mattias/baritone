@@ -252,6 +252,25 @@ public class OtherModsTest {
         assertFalse(mine.active);
     }
 
+    @Test
+    public void aPauseThatComesAndGoesStillPausesTheNextCommand() {
+        Addon pause = new Addon();
+        pause.temporary = true;
+        Addon mine = new Addon();
+        pause.active = true;
+        manager.preTick();
+        assertSame(pause, manager.mostRecentInControl().orElse(null));
+        mine.active = true;
+        manager.preTick(); // what was told last goes first
+        assertSame(mine, manager.mostRecentInControl().orElse(null));
+        pause.active = false;
+        manager.preTick();
+        pause.active = true;
+        manager.preTick();
+        assertSame("there's something to fight", pause, manager.mostRecentInControl().orElse(null));
+        assertTrue(mine.active);
+    }
+
     /**
      * A pause that is always active and defers as long as it has nothing to do, like our InventoryPauserProcess
      */

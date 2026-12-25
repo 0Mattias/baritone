@@ -395,8 +395,11 @@ public class PathingControlManager implements IPathingControlManager {
                 if (!proc.isTemporary()) {
                     for (IBaritoneProcess lost : queue.subList(i + 1, queue.size())) {
                         lost.onLostControl();
+                        if (lost.isTemporary()) {
+                            continue; // a pause comes and goes, and is meant to come before what's being done
+                        }
                         pushedAside.put(lost, ticks);
-                        if (!lost.isTemporary() && !lost.isActive()) {
+                        if (!lost.isActive()) {
                             active.remove(lost); // so that it's newly active if it's given something to do before the next tick
                         }
                     }
