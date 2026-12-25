@@ -70,6 +70,10 @@ def run(lab, more):
         time.sleep(25); f = {g.name: flight(g, marks[g.name]) for g in gs}; died = [n for n in bots if f[n]["dead"]]; ok = ok and not died
         far = [(n, d) for n in bots for d in f[n]["downs"][:-1] if math.dist(d[1][::2], (4, 6)) > 40 and (d[2] or 9999) > 600] if a.what == "swap" else []; ok = ok and not far
         good.append((ok, a.what != "escort" or beside)); lab.say(f"RUN {a.what} {i + 1} {'ok' if ok else 'NOT ok'}: {said}; bots dead: {died or 'none'}" + (f"; came down away from the chest: {far}" if far else "") + "\n   " + "\n   ".join(p.lines[-40:]))
+        if a.what == "swap":
+            for g in gs[1:]:
+                rows = {r[0]: r for r in g.ticks() if r[0] >= marks[g.name]}
+                print(f"   what {g.name} said, with place, fireworks and elytra:\n" + "\n".join(f"     {t} {tuple(round(c) for c in rows[t][3]) if t in rows else ''} {rows[t][11:13] if t in rows else ''} {l[:200]}" for t, l in g.said(marks[g.name]))[:9000], flush=True)
         for n, x in f.items(): lab.say(f"   {n}: dead {x['dead']}, hurt {len(x['hurt'])} times {x['hurt'][:12]}, came down {x['downs'][-12:]}, fireworks {x['rockets']}, elytra {x['wing']}, first tick {x['t0']}")
         if a.what == "escort": print("\n".join("   " + l for l in close_look(gs, marks)[:260]), flush=True)
         notes.append(said + (f", died {died}" if died else ""))

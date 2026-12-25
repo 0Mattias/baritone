@@ -1,3 +1,3 @@
-# a closer look at the escort: where everybody is while the attacker lands blows
-E-escort-a | moves | second | escort --runs 6
-E-escort-b | moves | second | escort --runs 6
+# why bots land halfway to the chest: what they say themselves
+E-swap-a | moves | second | swap --minutes 8
+E-swap-b | moves | second | swap --minutes 8
