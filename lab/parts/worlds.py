@@ -256,7 +256,8 @@ def nether(w):
 def hell(w):
     p = w.open_nether("hell", True)
     if not p: return None
-    w.kit(); w.put(*p, "the_nether"); gx, gz = way(w, "hell", p[0], p[2], 250)
+    w.kit(); w.put(*p, "the_nether"); gx, gz = way(w, "hell", p[0], p[2], 250); st = w.g.state()
+    if set("lb") & set(st["flags"]) or st["hp"] < 20: return None  # lava from a spring above has got to the place in the meantime, that's no trip
     return [f"#goto {gx} {gz}"], lambda st: math.floor(st["pos"][0]) == gx and math.floor(st["pos"][2]) == gz, lambda r: "" if flat_off(r, gx + .5, gz + .5) < 2 else f"{flat_off(r, gx, gz):.0f} blocks from the goal"
 
 
