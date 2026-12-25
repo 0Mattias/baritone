@@ -46,6 +46,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.stream.Collectors;
 
 /**
  * While we stand and think, in a pause, or in front of what we build or dig, lava can flow onto our block. A search from in
@@ -99,14 +100,31 @@ final class LavaDodge {
      * Where lava comes in next and touches us, which can be the block beside our own when we stand at the edge
      */
     static BetterBlockPos whereItComes(IPlayerContext ctx) {
-        AABB box = ctx.player().getBoundingBox().deflate(0.001);
-        BetterBlockPos feet = ctx.playerFeet();
-        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))) {
+        for (BetterBlockPos pos : whereWeStand(ctx)) {
             if (lavaIsComing(ctx.world(), pos)) {
-                return new BetterBlockPos(pos);
+                return pos;
             }
         }
         return null;
+    }
+
+    /**
+     * The same, but a while before
+     */
+    static BetterBlockPos whereItGetsTo(IPlayerContext ctx, Long2IntOpenHashMap arrival, int ticks) {
+        for (BetterBlockPos pos : whereWeStand(ctx)) {
+            if (comesTo(arrival, pos) <= ticks) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    private static List<BetterBlockPos> whereWeStand(IPlayerContext ctx) {
+        AABB box = ctx.player().getBoundingBox().deflate(0.001);
+        BetterBlockPos feet = ctx.playerFeet();
+        return BlockPos.betweenClosedStream(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))
+                .map(BetterBlockPos::new).collect(Collectors.toList());
     }
 
     /**
