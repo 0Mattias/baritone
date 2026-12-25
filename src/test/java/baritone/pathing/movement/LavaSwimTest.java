@@ -205,6 +205,33 @@ public class LavaSwimTest {
     }
 
     @Test
+    public void wadesOnBelowTheSurface() {
+        world = new TestWorld();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                set(x, 60, z, Blocks.STONE);
+            }
+        }
+        // poured out one block up, it falls through whoever stands below
+        BlockState water = Blocks.WATER.defaultBlockState();
+        world.set(7, 62, 7, water);
+        world.set(7, 61, 7, water.setValue(LiquidBlock.LEVEL, 8));
+        world.set(8, 61, 7, water.setValue(LiquidBlock.LEVEL, 1));
+        world.standAt(7.5, 61, 7.5);
+        BetterBlockPos feet = world.playerFeet();
+        assertTrue("through water", LavaSwim.canWade(world, feet, new Vec3(8.5, 0, 7.5)));
+        assertTrue("over dry ground", LavaSwim.canWade(world, feet, new Vec3(6.5, 0, 7.5)));
+        set(6, 60, 7, Blocks.AIR);
+        assertFalse("into a hole", LavaSwim.canWade(world, feet, new Vec3(6.5, 0, 7.5)));
+        set(8, 62, 7, Blocks.STONE);
+        assertFalse("against a wall", LavaSwim.canWade(world, feet, new Vec3(8.5, 0, 7.5)));
+        set(7, 61, 8, Blocks.LAVA);
+        assertFalse("into lava", LavaSwim.canWade(world, feet, new Vec3(7.5, 0, 8.5)));
+        set(7, 61, 6, Blocks.CACTUS);
+        assertFalse("into a cactus", LavaSwim.canWade(world, feet, new Vec3(7.5, 0, 6.5)));
+    }
+
+    @Test
     public void goesFromBlockToBlock() {
         List<BetterBlockPos> way = Arrays.asList(at(5, 61, 7), at(4, 61, 7), at(4, 61, 8), at(4, 62, 9));
         assertEquals(new Vec3(4.5, 0, 7.5), LavaSwim.next(way, new Vec3(5.9, 61, 7.9)));

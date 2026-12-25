@@ -509,10 +509,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         BetterBlockPos feet = ctx.playerFeet();
         BetterBlockPos surface = outOfLava.get(0);
-        if (feet.y < surface.y && (isSwimmingInLava() || feet.x == surface.x && feet.z == surface.z)) {
+        Vec3 ahead = LavaSwim.next(outOfLava, ctx.player().position());
+        if (feet.y < surface.y && (isSwimmingInLava() || feet.x == surface.x && feet.z == surface.z && !LavaSwim.canWade(ctx, feet, ahead))) {
             return; // there can be anything around us down here
         }
-        Vec3 ahead = LavaSwim.next(outOfLava, ctx.player().position());
         baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), ahead.add(0, ctx.playerHead().y, 0), ctx.playerRotations()), false);
         baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
     }
