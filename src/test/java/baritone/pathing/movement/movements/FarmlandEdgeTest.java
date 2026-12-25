@@ -29,9 +29,12 @@ import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.pathing.BetterWorldBorder;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.border.WorldBorder;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -56,12 +59,11 @@ public class FarmlandEdgeTest {
     /**
      * A floor of this up to x = 0, and nothing after that but a wall along z = 1
      */
-    private static CalculationContext context(Block floor, Block wall) {
+    private static CalculationContext context(BlockState floor, Block wall) {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
-                Block block = y + minY != FLOOR ? Blocks.AIR : x <= 0 ? floor : z == 1 ? wall : Blocks.AIR;
-                return block.defaultBlockState();
+                return y + minY == FLOOR && x <= 0 ? floor : (y + minY == FLOOR && z == 1 ? wall : Blocks.AIR).defaultBlockState();
             }
 
             @Override
@@ -78,6 +80,10 @@ public class FarmlandEdgeTest {
     }
 
     private static double bridgeCost(Block floor, Block wall) {
+        return bridgeCost(floor.defaultBlockState(), wall);
+    }
+
+    private static double bridgeCost(BlockState floor, Block wall) {
         return MovementTraverse.cost(context(floor, wall), 0, FLOOR + 1, 0, 1, 0);
     }
 
@@ -89,6 +95,27 @@ public class FarmlandEdgeTest {
             // against something else it can
             assertTrue(low.toString(), bridgeCost(low, Blocks.STONE) < ActionCosts.COST_INF);
         }
+    }
+
+    /**
+     * A chest is lower still. And from the low side of stairs he stepped down half a block, and jumped off
+     */
+    @Test
+    public void norAgainstAChestOrTheLowSideOfStairs() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState();
+        for (BlockState low : new BlockState[]{Blocks.CHEST.defaultBlockState(), Blocks.ENCHANTING_TABLE.defaultBlockState(), stairs.setValue(StairBlock.FACING, Direction.WEST)}) {
+            assertEquals(low.toString(), ActionCosts.COST_INF, bridgeCost(low, Blocks.AIR), 0);
+            assertTrue(low.toString(), bridgeCost(low, Blocks.STONE) < ActionCosts.COST_INF);
+        }
+        BlockState upsideDown = stairs.setValue(StairBlock.HALF, Half.TOP);
+        for (BlockState high : new BlockState[]{stairs.setValue(StairBlock.FACING, Direction.EAST), upsideDown.setValue(StairBlock.FACING, Direction.WEST), Blocks.GLASS.defaultBlockState(), Blocks.OAK_LEAVES.defaultBlockState()}) {
+            assertTrue(high.toString(), bridgeCost(high, Blocks.AIR) < ActionCosts.COST_INF);
+        }
+    }
+
+    @Test
+    public void theBridgeGoesOnFromWhatIsYetToBePlaced() {
+        assertTrue(MovementTraverse.cost(context(Blocks.STONE.defaultBlockState(), Blocks.AIR), 1, FLOOR + 1, 0, 2, 0) < ActionCosts.COST_INF);
     }
 
     private static MovementState bridge(Block floor, double x, double height) {

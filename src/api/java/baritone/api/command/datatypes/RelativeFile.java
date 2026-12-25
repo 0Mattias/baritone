@@ -87,10 +87,24 @@ public enum RelativeFile implements IDatatypePost<File, File> {
                                 ? currentFile.getParentFile()
                                 : currentFile
                 ).listFiles()))
+                .filter(RelativeFile::hasPath)
                 .map(f -> (currentPath.isAbsolute() ? f : basePath.relativize(f.toPath()).toString()) +
                         (f.isDirectory() ? File.separator : ""))
                 .filter(s -> s.toLowerCase(Locale.US).startsWith(currentPathStringThing.toLowerCase(Locale.US)))
                 .filter(s -> !s.contains(" "));
+    }
+
+    /**
+     * A name that the system's language settings can't spell, like one with an accent where there are none (LANG=C),
+     * can be listed but not opened. Asking for its path throws, and here that would be while typing
+     */
+    static boolean hasPath(File file) {
+        try {
+            file.toPath();
+            return true;
+        } catch (InvalidPathException e) {
+            return false;
+        }
     }
 
     @Deprecated

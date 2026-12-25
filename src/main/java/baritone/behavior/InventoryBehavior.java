@@ -20,6 +20,8 @@ package baritone.behavior;
 import baritone.Baritone;
 import baritone.api.event.events.TickEvent;
 import baritone.api.utils.Helper;
+import baritone.pathing.movement.MovementHelper;
+import baritone.pathing.precompute.Ternary;
 import baritone.utils.ToolSet;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
@@ -48,6 +50,11 @@ public final class InventoryBehavior extends Behavior implements Helper {
 
     int ticksSinceLastInventoryMove;
     int[] lastTickRequestedMove; // not everything asks every tick, so remember the request while coming to a halt
+    private static final int UNDONE_BEFORE_WAITING = 3;
+    private static final int TICKS_AFTER_UNDONE = 200;
+    private int[] lastMove; // the last one that was really made
+    private Item lastMoved;
+    private int timesUndone; // in a row the same item was back where it came from
     private boolean waitingForThrowaway; // it was selected, but the hotbar still has something else there
 
     public InventoryBehavior(Baritone baritone) {
@@ -115,6 +122,10 @@ public final class InventoryBehavior extends Behavior implements Helper {
 
     private boolean requestSwapWithHotBar(int inInventory, int inHotbar) {
         lastTickRequestedMove = new int[]{inInventory, inHotbar};
+        if (ctx.player().containerMenu != ctx.player().inventoryMenu) {
+            logDebug("Inventory move requested but delaying until the chest or whatever is open is closed");
+            return false; // the game ignores clicks in any other menu than the open one
+        }
         if (ticksSinceLastInventoryMove < Baritone.settings().ticksBetweenInventoryMoves.value) {
             logDebug("Inventory move requested but delaying " + ticksSinceLastInventoryMove + " " + Baritone.settings().ticksBetweenInventoryMoves.value);
             return false;
@@ -124,7 +135,19 @@ public final class InventoryBehavior extends Behavior implements Helper {
             logDebug("Inventory move requested but delaying until stationary");
             return false;
         }
+        Item moving = ctx.player().getInventory().getNonEquipmentItems().get(inInventory).getItem();
+        // servers that have a menu item in the hotbar put it back each time. nobody uses up a stack in a second
+        boolean waits = timesUndone >= UNDONE_BEFORE_WAITING;
+        boolean undone = lastMove != null && lastMove[0] == inInventory && lastMove[1] == inHotbar && lastMoved == moving
+                && ticksSinceLastInventoryMove <= (waits ? TICKS_AFTER_UNDONE : 20);
+        if (undone && waits && ticksSinceLastInventoryMove < TICKS_AFTER_UNDONE) {
+            lastTickRequestedMove = null;
+            return false;
+        }
         ctx.playerController().windowClick(ctx.player().inventoryMenu.containerId, inInventory < 9 ? inInventory + 36 : inInventory, inHotbar, ContainerInput.SWAP, ctx.player());
+        timesUndone = undone ? timesUndone + 1 : 0;
+        lastMove = new int[]{inInventory, inHotbar};
+        lastMoved = moving;
         ticksSinceLastInventoryMove = 0;
         lastTickRequestedMove = null;
         if (inHotbar == 7) {
@@ -176,7 +199,9 @@ public final class InventoryBehavior extends Behavior implements Helper {
     }
 
     public boolean selectThrowawayForLocation(boolean select, int x, int y, int z) {
-        BlockState maybe = baritone.getBuilderProcess().placeAt(x, y, z, baritone.bsi.get0(x, y, z));
+        BlockState belongs = baritone.getBuilderProcess().placeAt(x, y, z, baritone.bsi.get0(x, y, z));
+        // a carpet or a torch wouldn't hold us, and this is about having something to stand on
+        BlockState maybe = belongs == null || MovementHelper.canWalkOnBlockState(belongs) == Ternary.NO ? null : belongs;
         if (maybe != null && throwaway(select, stack -> stack.getItem() instanceof BlockItem && maybe.equals(((BlockItem) stack.getItem()).getBlock().getStateForPlacement(new BlockPlaceContext(new UseOnContext(ctx.world(), ctx.player(), InteractionHand.MAIN_HAND, stack, new BlockHitResult(new Vec3(ctx.player().position().x, ctx.player().position().y, ctx.player().position().z), Direction.UP, ctx.playerFeet(), false)) {}))))) {
             return true; // gotem
         }
