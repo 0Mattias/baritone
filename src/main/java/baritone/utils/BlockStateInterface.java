@@ -22,6 +22,7 @@ import baritone.api.utils.IPlayerContext;
 import baritone.cache.CachedRegion;
 import baritone.cache.WorldData;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.accessor.ILoadedChunks;
 import baritone.utils.pathing.BetterWorldBorder;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.core.BlockPos;
@@ -43,7 +44,8 @@ import java.util.Arrays;
  */
 public class BlockStateInterface {
 
-    private final ClientChunkCache provider;
+    private final ClientChunkCache provider; // the game's own, null when we have a copy of what's in it
+    private final ILoadedChunks copy;
     private final WorldData worldData;
     protected final Level world;
     public final BlockPos.MutableBlockPos isPassableBlockPos;
@@ -84,9 +86,11 @@ public class BlockStateInterface {
         this.worldBorder = new BetterWorldBorder(world.getWorldBorder());
         this.worldData = (WorldData) ctx.worldData();
         if (copyLoadedChunks) {
-            this.provider = ((IClientChunkProvider) world.getChunkSource()).createThreadSafeCopy();
+            this.provider = null;
+            this.copy = ((IClientChunkProvider) world.getChunkSource()).createThreadSafeCopy();
         } else {
             this.provider = (ClientChunkCache) world.getChunkSource();
+            this.copy = null;
         }
         this.useTheRealWorld = !Baritone.settings().pathThroughCachedOnly.value;
         if (!ctx.minecraft().isSameThread()) {
@@ -129,6 +133,7 @@ public class BlockStateInterface {
         this.worldBorder = worldBorder;
         this.worldData = null;
         this.provider = null;
+        this.copy = null;
         this.useTheRealWorld = true;
         this.minY = minY;
         this.height = height;
@@ -138,7 +143,11 @@ public class BlockStateInterface {
     }
 
     public boolean worldContainsLoadedChunk(int blockX, int blockZ) {
-        return provider.hasChunk(blockX >> 4, blockZ >> 4);
+        return copy != null ? copy.hasChunk(blockX >> 4, blockZ >> 4) : provider.hasChunk(blockX >> 4, blockZ >> 4);
+    }
+
+    private LevelChunk getLoadedChunk(int chunkX, int chunkZ) {
+        return copy != null ? copy.getChunk(chunkX, chunkZ) : provider.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
     }
 
     public static Block getBlock(IPlayerContext ctx, BlockPos pos) { // won't be called from the pathing thread because the pathing thread doesn't make a single blockpos pog
@@ -204,7 +213,7 @@ public class BlockStateInterface {
             if (cached != null && cached.getPos().x == x >> 4 && cached.getPos().z == z >> 4) {
                 return getFromChunk(cached, x, y, z);
             }
-            LevelChunk chunk = provider.getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
+            LevelChunk chunk = getLoadedChunk(x >> 4, z >> 4);
             if (chunk != null && !chunk.isEmpty()) {
                 prev = chunk;
                 return getFromChunk(chunk, x, y, z);
@@ -236,7 +245,7 @@ public class BlockStateInterface {
         if (prevChunk != null && prevChunk.getPos().x == x >> 4 && prevChunk.getPos().z == z >> 4) {
             return true;
         }
-        prevChunk = provider.getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
+        prevChunk = getLoadedChunk(x >> 4, z >> 4);
         if (prevChunk != null && !prevChunk.isEmpty()) {
             prev = prevChunk;
             return true;

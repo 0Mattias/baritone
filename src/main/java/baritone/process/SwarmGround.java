@@ -1,0 +1,1000 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process;
+
+import baritone.Baritone;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.schematic.IStaticSchematic;
+import baritone.api.schematic.format.ISchematicFormat;
+import baritone.api.utils.BlockOptionalMetaLookup;
+import baritone.api.utils.IPlayerContext;
+import baritone.behavior.PathingBehavior;
+import baritone.pathing.movement.MovementHelper;
+import baritone.process.swarm.SwarmBox;
+import baritone.process.swarm.SwarmTask;
+import baritone.process.swarm.SwarmWork;
+import baritone.utils.schematic.SchematicSystem;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.minecraft.client.gui.screens.WinScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The game for {@link SwarmWork}: has Baritone's own processes do the work, and looks at how far it is.
+ */
+final class SwarmGround implements SwarmWork.Ground {
+
+    // looking at a block takes well under a microsecond. a part has a few hundred
+    private static final int COUNT_PER_TICK = 4096;
+    // the builder says that it's done, and the count says that it isn't: a server that was slow, or somebody broke something
+    private static final int TICKS_BEFORE_AGAIN = 10;
+    // about as far as it could place something
+    private static final double REACH = 5.5;
+    // a line has room for so many places
+    private static final int MAX_SPOTS = 1500;
+    private static final int MAX_POND = 1 << 16;
+    private static final double NEAR_FIELD = 8;
+    /**
+     * That costs two hearts of its ten, and with less than seven left it doesn't
+     */
+    private static final int JUMP_DOWN = 7;
+    private static final int HEALTH_TO_JUMP_DOWN = 14;
+    // digging has got nowhere for so long
+    private static final int STILL_TICKS = 100;
+    // questions about blocks that it looks into at a time
+    private static final int MAX_SEARCHES = 8;
+    private static final SwarmBox NOWHERE = new SwarmBox(0, Integer.MIN_VALUE, 0, 0, Integer.MIN_VALUE, 0);
+    // where it stood on something. nobody goes back for what is older than this many blocks
+    private static final int MAX_SCAFFOLDING = 10_000;
+
+    private static final SwarmLimits ONLY_WALK = new SwarmLimits(Collections.emptyList(), NOWHERE, (x, y, z, current) -> true);
+
+    private final Baritone baritone;
+    private final IPlayerContext ctx;
+    private final Map<String, Loaded> files = new HashMap<>();
+    private final Deque<Look> looks = new ArrayDeque<>();
+    private final Deque<JsonObject> answers = new ArrayDeque<>();
+    private final Deque<CompletableFuture<JsonObject>> searches = new ArrayDeque<>();
+    private volatile SwarmLimits limits;
+    private boolean working;
+    private boolean aside;
+    private CompletableFuture<Read> file;
+    private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
+    private SwarmPlan plan;
+    private SwarmPlan.Count count;
+    private SwarmWork.Progress counted;
+    private int again;
+    // it found no way with what it may do as a rule, and now may do a little more
+    private boolean anyWay;
+    // before that it may jump down from higher up, off a roof for instance. digging itself out would leave a hole there
+    private boolean jumpsDown;
+    private int fewest;
+    // the building it was last at work on, and in which dimension: on its way somewhere it doesn't dig through that
+    private SwarmPlan known;
+    private String knownIn;
+    private Map<String, Integer> bag;
+    private SwarmSkillProcess skill;
+    private boolean mining;
+    private BlockPos lastFeet;
+    private int lastCount;
+    private int still;
+    private boolean respawned;
+
+    /**
+     * A plan as it was in a file
+     */
+    private static final class Loaded {
+        private final long modified;
+        private final CompletableFuture<Read> plan;
+
+        private Loaded(final long modified, final CompletableFuture<Read> plan) {
+            this.modified = modified;
+            this.plan = plan;
+        }
+    }
+
+    private static final class Read {
+        private final IStaticSchematic plan;
+        private final String sum;
+        private final String problem;
+
+        private Read(final IStaticSchematic plan, final String sum, final String problem) {
+            this.plan = plan;
+            this.sum = sum;
+            this.problem = problem;
+        }
+
+        /**
+         * Why this can't be used where somebody wants the plan with that sum, or {@code null}
+         */
+        private String problem(final String name, final String sum) {
+            return this.problem != null || sum == null || sum.equals(this.sum) ? this.problem : "has another " + name + " than the planner";
+        }
+    }
+
+    private static final class Look {
+        private final long id;
+        private final SwarmTask part;
+        private final CompletableFuture<Read> file;
+        private SwarmPlan.Count count;
+
+        private Look(final long id, final SwarmTask part, final CompletableFuture<Read> file) {
+            this.id = id;
+            this.part = part;
+            this.file = file;
+        }
+    }
+
+    SwarmGround(final Baritone baritone) {
+        this.baritone = baritone;
+        this.ctx = baritone.getPlayerContext();
+    }
+
+    /**
+     * What paths have to leave alone right now, or {@code null}
+     */
+    SwarmLimits limits() {
+        final SwarmLimits limits = this.limits;
+        if (limits == null || this.wasPushedAside()) {
+            return null;
+        }
+        // there may be more than one drop on the way, and each of them hurts
+        return limits.fall() > 0 && ctx.player().getHealth() < HEALTH_TO_JUMP_DOWN ? limits.falling(0) : limits;
+    }
+
+    /**
+     * It's about to click there with a block in its hand
+     */
+    void isPlacing(final BlockPos pos, final ItemStack stack) {
+        if (this.working && this.limits != ONLY_WALK && Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())) {
+            if (this.plan != null && stack.getItem() instanceof BlockItem && this.plan.isRightThere(pos.getX(), pos.getY(), pos.getZ(), ((BlockItem) stack.getItem()).getBlock().defaultBlockState())) {
+                this.scaffolding.remove(pos.asLong());
+                return; // that's a block of the building, and stays when it builds the next one beside it
+            }
+            if (this.scaffolding.size() >= MAX_SCAFFOLDING) {
+                this.scaffolding.clear();
+            }
+            this.scaffolding.add(pos.asLong());
+        }
+    }
+
+    /**
+     * Whether it's on something, so that it may take what it needs out of the inventory
+     */
+    boolean isWorking() {
+        return this.working;
+    }
+
+    /**
+     * Whether something else has taken over what this had Baritone do, like a command of the player
+     */
+    boolean wasPushedAside() {
+        return this.working && (this.aside || this.skill != null && this.skill.state() == SwarmSkillProcess.State.PUSHED_ASIDE || baritone.getSwarmWalkProcess().state() == SwarmWalkProcess.State.PUSHED_ASIDE || this.builder().wasPushedAside() || this.farmer().wasPushedAside()
+                || baritone.getSwarmChestProcess().state() == SwarmChestProcess.State.PUSHED_ASIDE || baritone.getSwarmFishProcess().state() == SwarmFishProcess.State.PUSHED_ASIDE);
+    }
+
+    private BuilderProcess builder() {
+        return baritone.getBuilderProcess();
+    }
+
+    private FarmProcess farmer() {
+        return baritone.getFarmProcess();
+    }
+
+    private MineProcess miner() {
+        return (MineProcess) baritone.getMineProcess();
+    }
+
+    /**
+     * Who does this kind of work, or {@code null} if that's none of the skills
+     */
+    private SwarmSkillProcess skillFor(final SwarmTask.Kind kind) {
+        switch (kind) {
+            case CRAFT:
+            case SMELT:
+            case WEAR:
+            case TOSS:
+                return baritone.getSwarmBenchProcess();
+            case EAT:
+            case THROW:
+            case USE:
+            case SLEEP:
+            case STEP:
+            case SHUT:
+                return baritone.getSwarmUseProcess();
+            case HIT:
+                return baritone.getSwarmHitProcess();
+            default:
+                return null;
+        }
+    }
+
+    void tick() {
+        this.bag = null;
+        this.look();
+    }
+
+    @Override
+    public boolean canWork() {
+        return !this.isDead() && !ctx.player().isFallFlying();
+    }
+
+    @Override
+    public boolean isDead() {
+        // the credits after the End come before its body does anything again, and wait for the same word
+        return ctx.player().getHealth() <= 0 || ctx.minecraft().screen instanceof WinScreen;
+    }
+
+    /**
+     * Whether its player has it do something, or Baritone does something of its own
+     */
+    private boolean isUsedOtherwise() {
+        final IBaritoneProcess process = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
+        return process != null && process.isActive() && !process.isTemporary() && process != this.builder() && process != this.farmer() && process != baritone.getSwarmWalkProcess() && process != baritone.getSwarmChestProcess() && process != baritone.getSwarmFishProcess() && process != baritone.getSwarmProcess()
+                && !(process instanceof SwarmSkillProcess) && !(process == this.miner() && this.mining)
+                || this.miner().isActive() && !this.mining
+                || this.builder().isActive() && !this.builder().isBuildingPart()
+                || this.farmer().isActive() && !this.farmer().isFarmingPart();
+    }
+
+    @Override
+    public String begin(final SwarmTask task) {
+        this.aside = this.isUsedOtherwise();
+        if (this.aside) {
+            this.working = true;
+            return null;
+        }
+        this.fewest = Integer.MAX_VALUE;
+        this.anyWay = false;
+        this.jumpsDown = false;
+        this.plan = null;
+        this.count = null;
+        this.counted = null;
+        this.file = null;
+        if (task.kind == SwarmTask.Kind.BUILD) {
+            this.file = this.load(task.file);
+            if (this.file == null) {
+                return "has no plan called " + task.file;
+            }
+        }
+        if (task.kind == SwarmTask.Kind.HIT) {
+            final String no = baritone.getSwarmHitProcess().refuses(task.id);
+            if (no != null) {
+                return no;
+            }
+        }
+        BlockOptionalMetaLookup blocks = null;
+        if (task.kind == SwarmTask.Kind.MINE) {
+            try {
+                blocks = SwarmSenses.blocks(task.names);
+            } catch (RuntimeException e) { // a state that no such block has
+                return "can't read the names of those blocks";
+            }
+        }
+        if (task.kind == SwarmTask.Kind.MINE && blocks == null) {
+            return "knows none of those blocks";
+        }
+        this.working = true;
+        this.update(task);
+        if (task.kind == SwarmTask.Kind.GO) {
+            this.walk(task);
+        } else if (task.kind == SwarmTask.Kind.FARM) {
+            this.farmer().farmPart(task.area, item(task.seeds));
+        } else if (task.kind == SwarmTask.Kind.TAKE || task.kind == SwarmTask.Kind.PUT) {
+            baritone.getSwarmChestProcess().go(new BlockPos(task.to[0], task.to[1], task.to[2]), task.kind == SwarmTask.Kind.PUT, task.goods);
+        } else if (task.kind == SwarmTask.Kind.FISH) {
+            baritone.getSwarmFishProcess().fish(new BlockPos(task.to[0], task.to[1], task.to[2]), new BlockPos(task.water[0], task.water[1], task.water[2]));
+        } else if (task.kind == SwarmTask.Kind.MINE) {
+            this.mining = true;
+            this.still = 0;
+            this.lastFeet = null;
+            this.miner().mineKnown(task.what == null ? task.count : 0, blocks, this::isOff);
+        } else if (task.kind == SwarmTask.Kind.RESPAWN) {
+            this.respawned = false;
+        } else {
+            this.skill = this.skillFor(task.kind);
+            if (this.skill != null) {
+                this.skill.begin(task);
+            }
+        }
+        return null;
+    }
+
+    private static Item item(final String name) {
+        final ResourceLocation id = name == null ? null : ResourceLocation.tryParse(name);
+        return id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+    }
+
+    @Override
+    public void update(final SwarmTask task) {
+        this.limits = this.limitsFor(task);
+        if (this.jumpsDown) {
+            this.limits = (this.limits == null ? new SwarmLimits(task.off, null, null) : this.limits).falling(JUMP_DOWN);
+        }
+    }
+
+    private SwarmLimits limitsFor(final SwarmTask task) {
+        if (this.plan != null) {
+            this.plan.leaveAlone(task.off);
+        }
+        if (task.kind == SwarmTask.Kind.MINE && !task.off.isEmpty()) {
+            return new SwarmLimits(task.off, null, null);
+        }
+        if (task.kind == SwarmTask.Kind.MINE || this.skillFor(task.kind) != null) {
+            return null; // in the wild there is nobody's barn, and a mob isn't always out in the open
+        }
+        if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
+            return ONLY_WALK; // nobody digs through somebody's barn for some wheat
+        }
+        if (this.anyWay) {
+            return new SwarmLimits(task.off, null, null);
+        }
+        if (task.kind == SwarmTask.Kind.BUILD) {
+            // the builder itself leaves alone what is right in the rest of the building, see isKept
+            return new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
+        }
+        final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
+        return building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
+    }
+
+    private boolean isOff(final BlockPos pos) {
+        final SwarmLimits limits = this.limits;
+        return limits != null && limits.isOff(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    private String dimension() {
+        return ctx.world().dimension().location().toString();
+    }
+
+    private void walk(final SwarmTask task) {
+        baritone.getSwarmWalkProcess().walk(new SwarmWalkProcess.About(task.to[0], task.to[1], task.to[2], task.near, task.high));
+    }
+
+    @Override
+    public SwarmWork.Progress look(final SwarmTask task) {
+        if (this.aside) {
+            return new SwarmWork.Progress();
+        }
+        switch (task.kind) {
+            case BUILD:
+                return this.lookAtBuild(task);
+            case FARM:
+                return this.lookAtFarm(task);
+            case TAKE:
+            case PUT:
+                return this.lookAtChest(task);
+            case FISH:
+                return this.lookAtFishing(task);
+            case GO:
+                return this.lookAtWalk(task);
+            case MINE:
+                return this.lookAtMine(task);
+            case RESPAWN:
+                return this.lookAtRespawn();
+            default:
+                return this.lookAtSkill(task);
+        }
+    }
+
+    private SwarmWork.Progress lookAtSkill(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        final SwarmSkillProcess.State state = this.skill.state();
+        progress.done = state == SwarmSkillProcess.State.DONE;
+        progress.out = state == SwarmSkillProcess.State.OUT;
+        progress.full = state == SwarmSkillProcess.State.FULL;
+        progress.nothing = state == SwarmSkillProcess.State.NOTHING;
+        progress.noWay = state == SwarmSkillProcess.State.NO_WAY || this.skill.pollNoWay();
+        progress.counted = this.skill.remaining() >= 0;
+        progress.left = Math.max(0, this.skill.remaining());
+        progress.busy = task.kind == SwarmTask.Kind.HIT && this.isMoving() || this.skill.isGettingOn() || task.kind == SwarmTask.Kind.SLEEP && ctx.player().isSleeping();
+        if (task.to != null) {
+            progress.away = Math.sqrt(ctx.playerFeet().distToCenterSqr(task.to[0] + 0.5, task.to[1] + 0.5, task.to[2] + 0.5));
+        }
+        final JsonObject news = baritone.getSwarmUseProcess().pollNews();
+        if (news != null) {
+            this.answers.add(news);
+        }
+        return progress;
+    }
+
+    /**
+     * Whether it has been to another block lately
+     */
+    private boolean isMoving() {
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        this.still = feet.equals(this.lastFeet) ? this.still + 1 : 0;
+        this.lastFeet = feet;
+        return this.still < STILL_TICKS;
+    }
+
+    private SwarmWork.Progress lookAtMine(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        final int count = task.what == null ? this.miner().carries() : this.carries(task.what);
+        if (count != this.lastCount) {
+            this.still = 0;
+        }
+        this.lastCount = count;
+        progress.busy = this.isMoving();
+        progress.counted = true;
+        progress.left = Math.max(0, task.count - count);
+        progress.done = progress.left == 0;
+        progress.full = !progress.busy && this.room() == 0;
+        if (!progress.done && !this.miner().isActive()) {
+            // it says so only in the chat. its player can't have done that, or something else would have the controls
+            this.aside = this.isUsedOtherwise();
+            progress.noWay = !this.aside;
+        }
+        return progress;
+    }
+
+    private int carries(final String what) {
+        return ctx.player().getInventory().getNonEquipmentItems().stream().filter(stack -> !stack.isEmpty() && SwarmPlan.name(stack.getItem()).equals(what)).mapToInt(ItemStack::getCount).sum();
+    }
+
+    private SwarmWork.Progress lookAtRespawn() {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        progress.done = !this.isDead();
+        if (!progress.done && !this.respawned) {
+            this.respawned = true;
+            ctx.player().respawn();
+            if (ctx.minecraft().screen instanceof WinScreen) {
+                ctx.minecraft().setScreen(null);
+            }
+        }
+        return progress;
+    }
+
+    /**
+     * No way with what it's allowed: allows it more, or if that's how it is already says so
+     */
+    private boolean isHopeless(final SwarmTask task) {
+        if (this.anyWay) {
+            return true;
+        }
+        this.allowMore(task);
+        baritone.getPathingBehavior().softCancelIfSafe(); // the next search has begun already, with what was allowed before
+        return false;
+    }
+
+    private void allowMore(final SwarmTask task) {
+        if (this.jumpHelps(task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE)) {
+            this.jumpsDown = true;
+        } else {
+            this.anyWay = true;
+        }
+        this.update(task);
+    }
+
+    private boolean jumpHelps(final int down) {
+        return !this.jumpsDown && ctx.playerFeet().getY() - down > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN;
+    }
+
+    boolean jumpsDownFirst() {
+        final SwarmPlan plan = this.plan;
+        if (plan == null || this.limits == null || !this.jumpHelps(plan.area.minY)) {
+            return false;
+        }
+        this.jumpsDown = true;
+        this.limits = this.limits.falling(JUMP_DOWN);
+        return true;
+    }
+
+    private SwarmWork.Progress lookAtFarm(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        progress.away = task.area.away(ctx.player().getX(), ctx.player().getY(), ctx.player().getZ());
+        if (this.anyWay && progress.away <= NEAR_FIELD) {
+            this.anyWay = false; // that was to get out of where it was. here are fences, and the plots of others
+            this.update(task);
+        }
+        final boolean noWay = this.farmer().pollNoWayForPart();
+        final FarmProcess.Crops crops = this.farmer().look(task.area);
+        if (crops != null) {
+            final int work = crops.ripe + (this.farmer().canPlantPart() ? crops.plantable : 0);
+            if (noWay && work == 0) {
+                this.farmer().giveUpItems(); // one is behind the fence
+            }
+            progress.counted = true;
+            progress.left = work + this.farmer().itemsAtPart(true);
+            progress.done = progress.left == 0;
+            progress.full = this.farmer().itemsAtPart(false) > 0;
+        }
+        progress.noWay = noWay && !progress.done && (progress.away <= NEAR_FIELD || this.isHopeless(task));
+        return progress;
+    }
+
+    private SwarmWork.Progress lookAtWalk(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
+        if (state == SwarmWalkProcess.State.NO_WAY && !this.anyWay) {
+            this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
+            this.walk(task);
+            return progress;
+        }
+        progress.done = state == SwarmWalkProcess.State.ARRIVED;
+        progress.noWay = state == SwarmWalkProcess.State.NO_WAY;
+        final BlockPos feet = ctx.playerFeet();
+        progress.away = Math.max(0, Math.hypot(feet.getX() - task.to[0], feet.getZ() - task.to[2]) - task.near);
+        return progress;
+    }
+
+    private SwarmWork.Progress lookAtChest(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        final SwarmChestProcess process = baritone.getSwarmChestProcess();
+        final SwarmChestProcess.State state = process.state();
+        progress.away = Math.sqrt(ctx.playerFeet().distToCenterSqr(task.to[0] + 0.5, task.to[1] + 0.5, task.to[2] + 0.5));
+        progress.done = state == SwarmChestProcess.State.DONE;
+        progress.full = state == SwarmChestProcess.State.FULL;
+        progress.noWay = state == SwarmChestProcess.State.NO_WAY || process.pollNoWay() && this.isHopeless(task);
+        if (progress.done || progress.full) {
+            final JsonObject chest = new JsonObject();
+            chest.addProperty("k", "chest");
+            chest.add("at", spot(task.to));
+            chest.add("holds", SwarmWork.goods(process.holds()));
+            chest.addProperty("room", process.room());
+            this.answers.add(chest);
+        }
+        return progress;
+    }
+
+    private SwarmWork.Progress lookAtFishing(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        final SwarmFishProcess process = baritone.getSwarmFishProcess();
+        final BlockPos feet = ctx.playerFeet();
+        progress.away = Math.sqrt(feet.distSqr(new BlockPos(task.to[0], task.to[1], task.to[2])));
+        progress.out = process.state() == SwarmFishProcess.State.OUT;
+        progress.full = process.state() == SwarmFishProcess.State.FULL;
+        progress.noWay = process.state() == SwarmFishProcess.State.NO_WAY || process.pollNoWay() && this.isHopeless(task);
+        return progress;
+    }
+
+    private SwarmWork.Progress lookAtBuild(final SwarmTask task) {
+        final SwarmWork.Progress progress = new SwarmWork.Progress();
+        progress.away = task.area.away(ctx.player().getX(), ctx.player().getY(), ctx.player().getZ());
+        if (this.plan == null) {
+            if (!this.file.isDone()) {
+                return progress;
+            }
+            final Read read = this.file.getNow(null);
+            progress.problem = read.problem(task.file, task.sum);
+            if (progress.problem != null) {
+                return progress;
+            }
+            if (!this.dimension().equals(this.knownIn)) {
+                this.scaffolding.clear();
+            }
+            this.plan = new SwarmPlan(read.plan, task.corner, task.area, this.scaffolding);
+            this.known = this.plan;
+            this.knownIn = this.dimension();
+            this.update(task);
+            this.build(task);
+        }
+        if (this.count == null) {
+            this.count = new SwarmPlan.Count(this.plan, this::seen);
+        }
+        this.count.go(COUNT_PER_TICK);
+        if (this.count.isOver()) {
+            if (this.count.isWhole()) {
+                this.counted = new SwarmWork.Progress();
+                this.counted.counted = true;
+                this.counted.need = this.count.need();
+                this.counted.extra = this.count.extra();
+                this.counted.left = this.count.left();
+                this.counted.done = this.counted.left == 0;
+                if (this.counted.left < this.fewest) {
+                    this.fewest = this.counted.left;
+                    if (this.anyWay) { // that was for one place, and the next may be easier to get to
+                        this.anyWay = false;
+                        this.update(task);
+                    }
+                }
+            }
+            this.count = null;
+        }
+        if (this.counted != null) {
+            progress.counted = true;
+            progress.need = this.counted.need;
+            progress.extra = this.counted.extra;
+            progress.left = this.counted.left;
+            progress.done = this.counted.done;
+        }
+        // something to stand on may have to go further away, on a slope for instance
+        progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
+        progress.gaveUp = this.builder().isBuildingPart() && this.builder().isPaused();
+        if (!progress.done && !this.builder().isBuildingPart() && !this.builder().wasPushedAside() && --this.again <= 0) {
+            this.build(task);
+        }
+        if (progress.counted && !progress.done) {
+            this.findWhoIsInTheWay(progress);
+        }
+        return progress;
+    }
+
+    private void build(final SwarmTask task) {
+        this.again = TICKS_BEFORE_AGAIN;
+        this.builder().buildPart(task.file, this.plan, new BlockPos(this.plan.site.minX, this.plan.site.minY, this.plan.site.minZ));
+    }
+
+    /**
+     * Somebody whose body is where a block has to go that it has and could place from about here
+     */
+    private void findWhoIsInTheWay(final SwarmWork.Progress progress) {
+        final double x = ctx.player().getX();
+        final double y = ctx.player().getY();
+        final double z = ctx.player().getZ();
+        for (final Player other : ctx.world().players()) {
+            if (other == ctx.player() || other.isSpectator() || other.distanceToSqr(x, y, z) > (REACH + 2) * (REACH + 2)) {
+                continue;
+            }
+            final AABB body = other.getBoundingBox().deflate(1e-3);
+            for (final BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(body.minX, body.minY, body.minZ), BlockPos.containing(body.maxX, body.maxY, body.maxZ))) {
+                if (!this.plan.area.has(pos.getX(), pos.getY(), pos.getZ())) {
+                    continue;
+                }
+                final BlockState current = this.seen(pos.getX(), pos.getY(), pos.getZ());
+                final BlockState wanted = current == null ? null : this.plan.wanted(pos.getX(), pos.getY(), pos.getZ(), current);
+                if (wanted == null || wanted.isAir() || SwarmPlan.isRight(current, wanted) || !this.bag().containsKey(SwarmPlan.name(wanted))) {
+                    continue;
+                }
+                progress.inTheWay = other.getGameProfile().getName();
+                progress.inTheWayAt = new int[]{pos.getX(), pos.getY(), pos.getZ()};
+                return;
+            }
+        }
+    }
+
+    @Override
+    public void drop() {
+        this.builder().dropPart();
+        this.farmer().dropPart();
+        baritone.getSwarmChestProcess().drop();
+        baritone.getSwarmFishProcess().drop();
+        baritone.getSwarmWalkProcess().drop();
+        if (this.skill != null) {
+            this.skill.drop();
+            this.skill = null;
+        }
+        if (this.mining) {
+            this.mining = false;
+            this.miner().onLostControl(); // that is how it's cancelled, and says nothing
+        }
+    }
+
+    /**
+     * With no process that wants anything, the path is cancelled on the first tick on which that's safe. The keys are let go
+     * with it, but a builder that places or digs has no path, so nobody lets go of its keys
+     */
+    @Override
+    public boolean quiet() {
+        final PathingBehavior pathing = baritone.getPathingBehavior();
+        final boolean tidy = this.tidy();
+        if (!tidy || pathing.getCurrent() != null || pathing.getInProgress().isPresent()) {
+            return false;
+        }
+        this.letGoOfKeys();
+        return true;
+    }
+
+    /**
+     * What is left of the last work and may take a moment: a line in the water, or a chest that opens only now. Once a tick
+     * also when nothing goes on any more
+     */
+    boolean tidy() {
+        final boolean shut = baritone.getSwarmChestProcess().isShut();
+        final boolean up = baritone.getSwarmUseProcess().isTidy();
+        return baritone.getSwarmFishProcess().isLineIn() && shut & up & baritone.getSwarmBenchProcess().isTidy();
+    }
+
+    /**
+     * It's in no world any more
+     */
+    void left() {
+        baritone.getSwarmChestProcess().left();
+        baritone.getSwarmFishProcess().left();
+        baritone.getSwarmBenchProcess().left();
+        baritone.getSwarmUseProcess().left();
+        baritone.getSwarmHitProcess().left();
+    }
+
+    @Override
+    public void force() {
+        baritone.getPathingBehavior().secretInternalSegmentCancel();
+        this.letGoOfKeys();
+    }
+
+    private void letGoOfKeys() {
+        baritone.getInputOverrideHandler().clearAllKeys();
+        baritone.getInputOverrideHandler().getBlockBreakHelper().stopBreakingBlock();
+        this.forget();
+    }
+
+    /**
+     * It isn't on anything any more, and leaves the controls as they are
+     */
+    void forget() {
+        this.drop(); // or what pushed this aside would also end whatever comes next
+        this.working = false;
+        this.aside = false;
+        this.limits = null;
+        this.plan = null;
+        this.count = null;
+        this.counted = null;
+    }
+
+    @Override
+    public Map<String, Integer> bag() {
+        if (this.bag == null) {
+            final Map<String, Integer> bag = new TreeMap<>();
+            for (final ItemStack stack : ctx.player().getInventory().getNonEquipmentItems()) {
+                if (!stack.isEmpty() && !SwarmGear.isGear(stack)) {
+                    bag.merge(SwarmPlan.name(stack.getItem()), stack.getCount(), Integer::sum);
+                }
+            }
+            this.bag = bag;
+        }
+        return this.bag;
+    }
+
+    @Override
+    public int room() {
+        int room = 0;
+        for (final ItemStack stack : ctx.player().getInventory().getNonEquipmentItems()) {
+            if (stack.isEmpty()) {
+                room++;
+            }
+        }
+        return room;
+    }
+
+    @Override
+    public int rod() {
+        int uses = 0;
+        for (final ItemStack stack : ctx.player().getInventory().getNonEquipmentItems()) {
+            if (SwarmFishProcess.isRod(stack)) {
+                uses = Math.max(uses, SwarmFishProcess.usesLeft(stack));
+            }
+        }
+        return uses;
+    }
+
+    /**
+     * Water on top of a pond, and dry places beside it
+     *
+     * @return {@code null} if some of it isn't loaded
+     */
+    private JsonObject lookForWater(final SwarmBox area) {
+        final Set<BlockPos> wet = new LinkedHashSet<>();
+        for (final BlockPos pos : BlockPos.betweenClosed(area.minX, area.minY, area.minZ, area.maxX, area.maxY, area.maxZ)) {
+            if (this.seen(pos.getX(), pos.getY(), pos.getZ()) == null) {
+                return null;
+            }
+            if (ctx.world().getFluidState(pos).isSource() && ctx.world().getBlockState(pos).getBlock() == Blocks.WATER
+                    && ctx.world().getBlockState(pos.above()).isAir() && ctx.world().getBlockState(pos.above(2)).isAir()) {
+                wet.add(pos.immutable());
+            }
+        }
+        final Set<BlockPos> stands = new LinkedHashSet<>();
+        for (final BlockPos water : wet) {
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                final BlockPos beside = water.relative(side);
+                final BlockState ground = this.seen(beside.getX(), beside.getY(), beside.getZ());
+                if (ground != null && !wet.contains(beside) && MovementHelper.isBlockNormalCube(ground)
+                        && ctx.world().getBlockState(beside.above()).isAir() && ctx.world().getBlockState(beside.above(2)).isAir()) {
+                    stands.add(beside.above());
+                }
+            }
+        }
+        final JsonObject seen = new JsonObject();
+        seen.addProperty("of", "water");
+        seen.add("water", spots(wet));
+        seen.add("stands", spots(stands));
+        return seen;
+    }
+
+    private static JsonArray spots(final Set<BlockPos> places) {
+        final JsonArray spots = new JsonArray();
+        places.stream().limit(MAX_SPOTS).forEach(pos -> spots.add(spot(pos.getX(), pos.getY(), pos.getZ())));
+        return spots;
+    }
+
+    private static JsonArray spot(final int... place) {
+        final JsonArray spot = new JsonArray();
+        for (final int v : place) {
+            spot.add(v);
+        }
+        return spot;
+    }
+
+    @Override
+    public String ask(final long id, final JsonObject what) {
+        if ("me".equals(what.get("at").getAsString())) {
+            this.answers.add(answer(id, SwarmSenses.me(ctx)));
+            return null;
+        }
+        if ("near".equals(what.get("at").getAsString())) {
+            final JsonObject seen = SwarmSenses.near(ctx, what);
+            if (!what.has("blocks")) {
+                this.answers.add(answer(id, seen));
+                return null;
+            }
+            if (this.searches.size() >= MAX_SEARCHES) {
+                return "is still looking";
+            }
+            // that goes through every chunk, and takes longer than a tick has
+            this.searches.add(CompletableFuture.supplyAsync(() -> {
+                try {
+                    seen.add("blocks", SwarmSenses.search(ctx, what));
+                    return answer(id, seen);
+                } catch (RuntimeException e) { // it has left that world, or can't read that
+                    return SwarmWork.nothing(id, "couldn't look for those blocks");
+                }
+            }, Baritone.getExecutor()));
+            return null;
+        }
+        if ("crops".equals(what.get("at").getAsString())) {
+            final SwarmTask field = SwarmTask.farm("", SwarmBox.read(what.getAsJsonArray("area")), null);
+            if (field.problem != null) {
+                return field.problem;
+            }
+            final FarmProcess.Crops crops = this.farmer().look(field.area);
+            if (crops != null) {
+                final JsonObject seen = new JsonObject();
+                seen.addProperty("of", "crops");
+                seen.addProperty("ripe", crops.ripe);
+                seen.addProperty("growing", crops.growing);
+                seen.addProperty("bare", crops.bare);
+                if (crops.most != null) {
+                    seen.addProperty("most", BuiltInRegistries.BLOCK.getKey(crops.most).getPath());
+                }
+                this.answers.add(answer(id, seen));
+            }
+            return null;
+        }
+        if ("water".equals(what.get("at").getAsString())) {
+            final SwarmBox pond = SwarmBox.read(what.getAsJsonArray("area"));
+            if (pond.volume() > MAX_POND) {
+                return "that pond is too large";
+            }
+            final JsonObject seen = this.lookForWater(pond);
+            if (seen != null) {
+                this.answers.add(answer(id, seen));
+            }
+            return null;
+        }
+        if (!"build".equals(what.get("at").getAsString())) {
+            return "doesn't know how to look at that";
+        }
+        final SwarmTask part = SwarmTask.build("", what.get("file").getAsString(), SwarmBox.readSpot(what.getAsJsonArray("corner")), SwarmBox.read(what.getAsJsonArray("area")), what.has("sum") ? what.get("sum").getAsString() : null, Collections.emptyList());
+        if (part.problem != null) {
+            return part.problem;
+        }
+        final CompletableFuture<Read> file = this.load(part.file);
+        if (file == null) {
+            return "has no plan called " + part.file;
+        }
+        this.looks.removeIf(look -> look.id == id);
+        this.looks.add(new Look(id, part, file));
+        return null;
+    }
+
+    /**
+     * Goes on with what was asked. One that can't be seen from here isn't answered
+     */
+    private void look() {
+        while (!this.searches.isEmpty() && this.searches.peek().isDone()) {
+            this.answers.add(this.searches.poll().join());
+        }
+        int blocks = COUNT_PER_TICK;
+        while (blocks > 0 && !this.looks.isEmpty()) {
+            final Look look = this.looks.peek();
+            if (look.count == null) {
+                if (!look.file.isDone()) {
+                    return;
+                }
+                final Read read = look.file.getNow(null);
+                final String problem = read.problem(look.part.file, look.part.sum);
+                if (problem != null) {
+                    this.looks.remove();
+                    this.answers.add(SwarmWork.nothing(look.id, problem));
+                    continue;
+                }
+                look.count = new SwarmPlan.Count(new SwarmPlan(read.plan, look.part.corner, look.part.area, this.scaffolding), this::seen);
+            }
+            blocks = look.count.go(blocks);
+            if (look.count.isOver()) {
+                this.looks.remove();
+                if (look.count.isWhole()) {
+                    final JsonObject what = new JsonObject();
+                    what.addProperty("of", "build");
+                    what.add("need", SwarmWork.goods(look.count.need()));
+                    what.addProperty("extra", look.count.extra());
+                    this.answers.add(answer(look.id, what));
+                }
+            }
+        }
+    }
+
+    private static JsonObject answer(final long id, final JsonObject what) {
+        final JsonObject seen = new JsonObject();
+        seen.addProperty("id", id);
+        seen.add("what", what);
+        return seen;
+    }
+
+    @Override
+    public JsonObject answer() {
+        return this.answers.poll();
+    }
+
+    private BlockState seen(final int x, final int y, final int z) {
+        return ctx.world().getChunkSource().hasChunk(x >> 4, z >> 4) ? ctx.world().getBlockState(new BlockPos(x, y, z)) : null;
+    }
+
+    /**
+     * Reads a plan in the background, once for as long as the file stays the same
+     *
+     * @return {@code null} if there is no such file
+     */
+    private CompletableFuture<Read> load(final String name) {
+        final File file = new File(new File(ctx.minecraft().gameDirectory, "schematics"), name);
+        final Optional<ISchematicFormat> format = SchematicSystem.INSTANCE.getByFile(file);
+        if (!format.isPresent() || !file.isFile()) {
+            return null;
+        }
+        final Loaded before = this.files.get(name);
+        if (before != null && before.modified == file.lastModified()) {
+            return before.plan;
+        }
+        final CompletableFuture<Read> plan = CompletableFuture.supplyAsync(() -> {
+            try {
+                final byte[] bytes = Files.readAllBytes(file.toPath());
+                return new Read(format.get().parse(new ByteArrayInputStream(bytes)), SwarmTask.sum(bytes), null);
+            } catch (IOException | RuntimeException e) {
+                return new Read(null, null, "can't read " + name + ": " + (e.getMessage() == null ? e : e.getMessage()));
+            }
+        }, Baritone.getExecutor());
+        this.files.put(name, new Loaded(file.lastModified(), plan));
+        return plan;
+    }
+}

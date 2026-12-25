@@ -264,4 +264,15 @@ public class LavaDodgeTest {
         floor(0, 15, 0, 15);
         assertEquals(HERE, goesTo());
     }
+
+    @Test
+    public void walksOnWhereThatLeadsAwayFromIt() {
+        floor(0, 15, 0, 15);
+        world.set(12, FEET, 8, lava(0));
+        Long2IntOpenHashMap arrival = LavaDodge.spread(world.world(), HERE);
+        List<BetterBlockPos> away = Arrays.asList(HERE, HERE.west(), HERE.west(2), HERE.west(3), HERE.west(4), HERE.west(5));
+        assertFalse(LavaDodge.cutsOff(arrival, away, new double[]{0, 5, 10, 15, 20, 25}));
+        List<BetterBlockPos> towards = Arrays.asList(HERE, HERE.east(), HERE.east(2), HERE.east(3));
+        assertTrue(LavaDodge.cutsOff(arrival, towards, new double[]{0, 5, 10, 15}));
+    }
 }

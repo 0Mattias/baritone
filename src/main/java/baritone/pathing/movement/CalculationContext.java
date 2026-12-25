@@ -23,6 +23,7 @@ import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.utils.IPlayerContext;
 import baritone.cache.WorldData;
 import baritone.pathing.precompute.PrecomputedData;
+import baritone.process.SwarmLimits;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.Refused;
 import baritone.utils.ToolSet;
@@ -99,6 +100,11 @@ public class CalculationContext {
 
     public final PrecomputedData precomputedData;
 
+    /**
+     * What the other bots of a swarm are at work on, while this one works with them. Nearly always {@code null}
+     */
+    protected final SwarmLimits swarmLimits;
+
     // memo for getMiningDurationTicks by position
     // the block under you gets its break cost worked out by four descends, a downward, and then all your neighbours' descends
     // and every one of those reads five more blocks for avoidBreaking. the answer doesn't change mid search so just remember it
@@ -143,6 +149,7 @@ public class CalculationContext {
         this.precomputedData = PrecomputedData.forCurrentSettings();
         this.safeForThreadedUse = forUseOnAnotherThread;
         this.baritone = baritone;
+        this.swarmLimits = baritone instanceof Baritone && ((Baritone) baritone).getSwarmProcess() != null ? ((Baritone) baritone).getSwarmProcess().limits() : null;
         this.world = world;
         this.worldData = worldData;
         this.bsi = bsi;
@@ -167,7 +174,7 @@ public class CalculationContext {
         this.allowDiagonalAscend = Baritone.settings().allowDiagonalAscend.value;
         this.allowDownward = Baritone.settings().allowDownward.value;
         this.minFallHeight = 3; // Minimum fall height used by MovementFall
-        this.maxFallHeightNoWater = Baritone.settings().maxFallHeightNoWater.value;
+        this.maxFallHeightNoWater = Math.max(Baritone.settings().maxFallHeightNoWater.value, swarmLimits == null ? 0 : swarmLimits.fall());
         this.maxFallHeightBucket = Baritone.settings().maxFallHeightBucket.value;
         double waterSpeed = ActionCosts.WALK_ONE_IN_WATER_COST * (1 - waterSpeedMultiplier) + ActionCosts.WALK_ONE_BLOCK_COST * waterSpeedMultiplier;
         if (Baritone.settings().allowSwimming.value && this.canSprint) {
@@ -299,7 +306,7 @@ public class CalculationContext {
         if (!hasThrowaway) { // only true if allowPlace is true, see constructor
             return COST_INF;
         }
-        if (isPossiblyProtected(x, y, z)) {
+        if (!mayPlaceAt(x, y, z)) {
             return COST_INF;
         }
         if (!worldBorder.canPlaceAt(x, z)) {
@@ -318,7 +325,7 @@ public class CalculationContext {
         if (!allowBreak && !allowBreakAnyway.contains(current.getBlock())) {
             return COST_INF;
         }
-        if (isPossiblyProtected(x, y, z)) {
+        if (isPossiblyProtected(x, y, z) || swarmLimits != null && !swarmLimits.mayBreak(x, y, z, current)) {
             return COST_INF;
         }
         return 1;
@@ -329,6 +336,11 @@ public class CalculationContext {
     }
 
     public boolean isPossiblyProtected(int x, int y, int z) {
-        return refused != null && refused.contains(x, y, z); // see #220
+        return refused != null && refused.contains(x, y, z) // see #220
+                || swarmLimits != null && swarmLimits.isOff(x, y, z);
+    }
+
+    protected final boolean mayPlaceAt(int x, int y, int z) {
+        return !isPossiblyProtected(x, y, z) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
     }
 }

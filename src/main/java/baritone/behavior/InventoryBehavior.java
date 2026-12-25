@@ -63,7 +63,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
 
     @Override
     public void onTick(TickEvent event) {
-        if (!Baritone.settings().allowInventory.value) {
+        if (!mayMoveItems()) {
             return;
         }
         if (event.getType() == TickEvent.Type.OUT) {
@@ -128,7 +128,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
      * @return Whether there is such a thing, and we may move it
      */
     public boolean fetch(Predicate<? super ItemStack> wanted) {
-        if (!Baritone.settings().allowInventory.value) {
+        if (!mayMoveItems()) {
             return false;
         }
         NonNullList<ItemStack> items = ctx.player().getInventory().getNonEquipmentItems();
@@ -254,7 +254,14 @@ public final class InventoryBehavior extends Behavior implements Helper {
     }
 
     public boolean throwaway(boolean select, Predicate<? super ItemStack> desired) {
-        return throwaway(select, desired, Baritone.settings().allowInventory.value);
+        return throwaway(select, desired, mayMoveItems());
+    }
+
+    /**
+     * A bot that works in a swarm carries more than fits in the hotbar
+     */
+    private boolean mayMoveItems() {
+        return Baritone.settings().allowInventory.value || baritone.getSwarmProcess() != null && baritone.getSwarmProcess().isWorkingOnFoot();
     }
 
     public boolean throwaway(boolean select, Predicate<? super ItemStack> desired, boolean allowInventory) {
