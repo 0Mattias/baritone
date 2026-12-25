@@ -29,6 +29,8 @@ const MOST: usize = 200;
 const AGAIN: i64 = 6000;
 /// Ticks between two times that the list and the map are written.
 const EVERY: i64 = 6000;
+/// Where another player was is forgotten after so many days, unless somebody says otherwise.
+pub const DAYS: u64 = 30;
 
 pub type Scouted = Arc<Mutex<World>>;
 pub(crate) fn open(w: &Scouted) -> MutexGuard<'_, World> { w.lock().unwrap_or_else(PoisonError::into_inner) }
@@ -41,7 +43,11 @@ pub(crate) struct Scouts {
     file: Option<PathBuf>,
     /// When the list and the map were last put beside it, and how much was known then.
     written: Option<(i64, u64)>,
-    writing: Option<std::thread::JoinHandle<()>>,
+    writing: Option<std::thread::JoinHandle<Result<(), String>>>,
+    /// Sightings of other players are kept for so many days, or [`DAYS`].
+    pub days: Option<u64>,
+    /// The second at which old ones were last looked for.
+    swept: u64,
     /// How many of the chunks that came were taken in, by dimension.
     upto: BTreeMap<String, usize>,
     /// When something new came last, by square.
@@ -63,6 +69,37 @@ fn far(a: [i32; 3], b: [i32; 3]) -> f64 { ((a[0] - b[0]) as f64).hypot((a[2] - b
 impl Fleet {
     /// Keeps what was scouted in this folder, a file for every server, and goes on with what is there.
     pub fn with_scouted(mut self, folder: PathBuf) -> Fleet { self.scouts.folder = Some(folder); self }
+    /// Where other players were is kept for so many days: 0 for not at all, `u64::MAX` for good.
+    pub fn with_players_for(mut self, days: u64) -> Fleet { self.scouts.days = Some(days); self }
+    /// The second from which on sightings of other players are kept.
+    fn players_since(&self) -> u64 { match self.scouts.days.unwrap_or(DAYS) { 0 => u64::MAX, d => now().saturating_sub(d.saturating_mul(86400)) } }
+    /// Forgets where other players were, in every server's file, and writes the lists and maps without them.
+    pub fn forget_players(&mut self) -> Result<String, String> {
+        let n = open(&self.scouts.world).forget(u64::MAX)?;
+        self.scouts.met.clear();
+        self.scouts.list.retain(|f| f.what != What::Player);
+        self.write_without(u64::MAX, true);
+        let here = count(n, "sighting of another player is", "sightings of other players are");
+        Ok(match (&self.scouts.folder, &self.scouts.file) { (None, _) => format!("{here} forgotten"), (_, None) => "all sightings of other players in the folder are being taken out".into(), _ => format!("{here} forgotten, and so are those of every other server in the folder. The lists and maps are written without them") })
+    }
+    /// On its own, after whatever is still being written: takes older sightings out of the other files, and out of the list and the map beside this one.
+    fn write_without(&mut self, before: u64, this: bool) {
+        let (Some(folder), file, was) = (self.scouts.folder.clone(), self.scouts.file.clone(), self.scouts.writing.take()) else { return };
+        if !folder.exists() { return; }
+        self.scouts.writing = Some(std::thread::spawn(move || {
+            let mut wrong: Vec<String> = was.and_then(|h| h.join().ok()).and_then(Result::err).into_iter().collect();
+            if let Some(f) = &file && (this || scouts::map::names_beside(f, before)) { wrong.extend(scouts::map::write_anew(f).err()); }
+            wrong.extend(scouts::world::forget_all(&folder, before, file.as_deref()).1);
+            if wrong.is_empty() { Ok(()) } else { Err(wrong.join(". ")) }
+        }));
+    }
+    /// Lets go of what is too old, in the open file first.
+    fn sweep(&mut self) {
+        let before = self.players_since();
+        self.scouts.swept = now();
+        let old = { let mut w = open(&self.scouts.world); if w.dims.values().any(|d| d.players.iter().any(|p| p.when < before)) { w.forget(before) } else { Ok(0) } };
+        match old { Ok(n) => self.write_without(before, n > 0), Err(e) => self.say(Weight::Bad, format!("Old sightings of players can't be taken out: {e}")) }
+    }
     /// All land that was ever told of. Don't hold on to it: the fleet waits.
     pub fn scouted(&self) -> Scouted { self.scouts.world.clone() }
     /// Where that is written down.
@@ -93,6 +130,7 @@ impl Fleet {
                 *open(&self.scouts.world) = w;
                 self.scouts.file = Some(file);
                 if all > 0 { self.say(Weight::Plain, format!("{:.1} square kilometers of this server are known from before", all as f64 * 256e-6)); }
+                self.sweep();
             }
         }
     }
@@ -104,10 +142,12 @@ impl Fleet {
             Up::Met(m) => open(&self.scouts.world).met(m, now()),
             Up::Saw(s) if !self.known.contains_key(&s.other) => {
                 let Some(dim) = self.known.get(&s.bot).and_then(|k| k.place.as_ref()).map(|p| p.dim.clone()) else { return false };
-                open(&self.scouts.world).player(&dim, sighting(s));
-                let t = self.now.unwrap_or(0);
                 let out = self.works.iter().any(|w| w.over.is_none() && matches!(w.goal, Goal::Scout { .. }) && w.shared.lock().crew.contains(&s.bot));
-                if out && self.scouts.met.insert(s.other.clone(), t).is_none_or(|last| !(0..AGAIN).contains(&(t - last))) {
+                // Only what a scout sees on its way is kept. Nobody else's bots are watched for that.
+                if !out { return false; }
+                if self.scouts.days != Some(0) { open(&self.scouts.world).player(&dim, sighting(s)); }
+                let t = self.now.unwrap_or(0);
+                if self.scouts.met.insert(s.other.clone(), t).is_none_or(|last| !(0..AGAIN).contains(&(t - last))) {
                     self.say(Weight::Good, format!("{} sees the player {} at {:.0} {:.0} {:.0}, and keeps away", s.bot, s.other, s.p[0], s.p[1], s.p[2]));
                 }
                 return false;
@@ -120,6 +160,8 @@ impl Fleet {
     /// Goes through a few squares of land in which nothing new came for a while. Called on every tick.
     pub(crate) fn scouted_step(&mut self, t: i64) {
         if t % 10 != 0 { return; }
+        if self.scouts.writing.as_ref().is_some_and(|h| h.is_finished()) && let Some(Ok(Err(e))) = self.scouts.writing.take().map(|h| h.join()) { self.say(Weight::Bad, format!("What the scouts saw can't be written down: {e}")); }
+        if t % 1200 == 0 && self.scouts.file.is_some() && now().saturating_sub(self.scouts.swept) > 3600 { self.sweep(); }
         let world = self.scouts.world.clone();
         let mut w = open(&world);
         if t % 200 == 0 { w.save(); }
@@ -181,10 +223,10 @@ impl Fleet {
         let Some(dim) = ({ let mut w = open(&self.scouts.world); w.save(); dim.or_else(|| w.dims.iter().max_by_key(|d| d.1.cells.len()).map(|d| d.0.clone())) }) else { return };
         // On its own: reading it all again takes a while, and the bots in the air don't wait.
         if self.scouts.writing.as_ref().is_some_and(|h| !h.is_finished()) { return; }
-        self.scouts.writing = Some(std::thread::spawn(move || if let Err(e) = scouts::map::write_beside(&f, &dim) { eprintln!("{e}"); }));
+        self.scouts.writing = Some(std::thread::spawn(move || scouts::map::write_beside(&f, &dim)));
     }
     /// Waits until the list and the map are written.
-    pub fn scouted_done(&mut self) { if let Some(h) = self.scouts.writing.take() { let _ = h.join(); } }
+    pub fn scouted_done(&mut self) { if let Some(h) = self.scouts.writing.take() { if let Ok(Err(e)) = h.join() { eprintln!("{e}"); } } }
 
     /// The land that somebody means, once it is known where the bots are.
     fn land(&self, to: &Look, crew: &[String]) -> Result<Area, String> {

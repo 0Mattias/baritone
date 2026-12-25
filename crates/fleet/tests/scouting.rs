@@ -91,6 +91,48 @@ fn it_is_written_down_and_gone_on_with() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 #[test]
+fn players_are_kept_only_by_scouts_and_not_for_long() {
+    let dir = std::env::temp_dir().join(format!("scouted-players-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let old = |name: &str| format!("{{\"k\":\"scouted\",\"v\":1,\"server\":\"x\"}}\n{{\"k\":\"player\",\"dim\":\"minecraft:overworld\",\"other\":\"{name}\",\"at\":[1,2,3],\"t\":5,\"when\":1000,\"by\":\"S0\",\"gliding\":false}}\n");
+    // Seen long ago, here and on another server.
+    std::fs::write(dir.join("test.jsonl"), old("Longago")).unwrap();
+    std::fs::write(dir.join("other.jsonl"), old("Elsewhere")).unwrap();
+    let begin = |days: Option<u64>| { let mut s = Sim::new(0, 0, 1., &CAN); s.fleet = fleet::Fleet::new(None).with_scouted(dir.clone()); if let Some(d) = days { s.fleet = std::mem::replace(&mut s.fleet, fleet::Fleet::new(None)).with_players_for(d); } for i in 0..2 { s.join(&format!("S{i}"), [0., 70., 0.], 432, 4., &CAN); } s };
+    let all = || ["test.jsonl", "test.finds.txt", "test.finds.json", "other.jsonl"].map(|f| std::fs::read_to_string(dir.join(f)).unwrap_or_default()).concat();
+    let mut s = begin(None);
+    s.players.push(Player { name: "Somebody".into(), p: [100., 70., 60.] });
+    s.run(20 * 30);
+    s.fleet.scouted_done();
+    assert!(!all().contains("Longago") && !all().contains("Elsewhere"), "{}", all());
+    // They stand beside the bots, and nobody is out.
+    let seen = |s: &Sim| s.fleet.scouted().lock().unwrap().dims.values().map(|d| d.players.len()).sum::<usize>();
+    assert_eq!(seen(&s), 0);
+    s.players[0].p = [100., 70., -700.];
+    s.ask("scout all 0 0 900").unwrap();
+    s.until_over(20 * 1200);
+    s.run(200);
+    s.fleet.scouted_done();
+    assert!(seen(&s) > 0 && all().contains("Somebody") && std::fs::read_to_string(dir.join("test.finds.txt")).unwrap().contains("Somebody"), "{:?} {}", s.news, seen(&s));
+    let land = s.fleet.scouted().lock().unwrap().dims.values().map(|d| d.cells.len()).sum::<usize>();
+    assert!(s.fleet.forget_players().unwrap().contains("forgotten"));
+    s.fleet.scouted_done();
+    assert!(!all().contains("Somebody") && dir.join("test.finds.txt").exists() && dir.join("test.png").exists() && seen(&s) == 0);
+    assert!(!s.fleet.snapshot().finds.iter().any(|f| f.what == scouts::finds::What::Player));
+    drop(s);
+    // The land is still there. And whoever wants none of it kept says so.
+    let mut s = begin(Some(0));
+    s.run(20);
+    assert_eq!(s.fleet.scouted().lock().unwrap().dims.values().map(|d| d.cells.len()).sum::<usize>(), land);
+    s.players.push(Player { name: "Somebody".into(), p: [100., 70., -700.] });
+    s.ask("scout all 0 0 900 again").unwrap();
+    s.until_over(20 * 1200);
+    s.fleet.scouted_done();
+    assert!(!all().contains("Somebody") && s.news.iter().any(|n| n.contains("sees the player Somebody")), "{:?}", s.news);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
 fn a_stop_stops_scouts() {
     let mut s = Sim::new(3, 432, 4., &CAN);
     s.ask("scout all 0 0 2500").unwrap();

@@ -82,7 +82,7 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 ## Scouts
 
 With `#set swarmScout true` a bot has `scout` in `can`. From then on it tells about every chunk that the server sends it, in `spied`, whether
-it was sent out or not. It only counts. What that means is up to the planner, which sees more than one chunk (`crates/scouts`).
+it was sent out or not. It only counts, and it keeps nothing on disk. What that means is up to the planner, which sees more than one chunk (`crates/scouts`).
 
 A chunk in `of` has
 

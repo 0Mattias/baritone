@@ -4,8 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
-use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
 use swarm_link::Vec3;
 use swarm_link::spy::{Chunk, Met, Spied, Thing};
 
@@ -32,7 +32,7 @@ pub struct Dim {
 }
 
 #[derive(Default)]
-pub struct World { pub dims: BTreeMap<String, Dim>, kinds: Vec<String>, numbers: HashMap<String, u16>, bots: Vec<String>, log: Option<std::io::BufWriter<std::fs::File>>, /** Counts up with everything new. */ pub news: u64 }
+pub struct World { pub dims: BTreeMap<String, Dim>, kinds: Vec<String>, numbers: HashMap<String, u16>, bots: Vec<String>, log: Option<std::io::BufWriter<std::fs::File>>, file: Option<PathBuf>, /** Tells others that the file is in use. */ held: Option<std::fs::File>, /** Counts up with everything new. */ pub news: u64 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "k", rename_all = "lowercase")]
@@ -53,15 +53,66 @@ pub fn letters(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// Everybody who has a file open holds a small one beside it, and only who has that alone may write the file anew.
+fn hold(path: &Path, alone: bool) -> Result<std::fs::File, String> {
+    let f = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(path.with_extension("lock")).map_err(|e| format!("{}: {e}", path.display()))?;
+    match if alone { f.try_lock() } else { f.lock_shared().map_err(std::fs::TryLockError::Error) } {
+        Err(std::fs::TryLockError::WouldBlock) => Err(format!("{} is in use. Type forget players in the controller that has it open", path.display())),
+        // Some disks know nothing of that.
+        _ => Ok(f),
+    }
+}
+
+/// Takes the sightings of other players from before that second out of a file that nobody has open. Every other line stays as it is.
+pub fn forget_in(path: &Path, before: u64) -> Result<usize, String> {
+    #[derive(Deserialize)]
+    struct Said { k: String, #[serde(default)] when: u64 }
+    let bad = |e: std::io::Error| format!("{}: {e}", path.display());
+    // One that broke off in the middle has a name in it and no time any more, so it goes too.
+    let goes = |l: &[u8]| {
+        let has = |w: &[u8]| l.windows(w.len()).any(|x| x == w);
+        match serde_json::from_slice::<Said>(l) { Ok(s) => s.k == "player" && s.when < before, Err(_) => has(b"\"player\"") }
+    };
+    let lines = || std::fs::File::open(path).map(|f| BufReader::new(f).split(b'\n')).map_err(bad);
+    let mut n = 0;
+    for l in lines()? { if goes(&l.map_err(bad)?) { n += 1; } }
+    if n == 0 { return Ok(0); }
+    let _held = hold(path, true)?;
+    let part = path.with_extension("jsonl.part");
+    let write = || -> std::io::Result<()> {
+        let mut f = std::io::BufWriter::new(std::fs::File::create(&part)?);
+        for l in BufReader::new(std::fs::File::open(path)?).split(b'\n') { let l = l?; if !goes(&l) { f.write_all(&l)?; f.write_all(b"\n")?; } }
+        f.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        std::fs::rename(&part, path)
+    };
+    write().map_err(|e| { let _ = std::fs::remove_file(&part); bad(e) })?;
+    Ok(n)
+}
+
+/// The same for every file of land in a folder but this one, with the lists and maps beside them. Says how many went, and what went wrong.
+pub fn forget_all(folder: &Path, before: u64, but: Option<&Path>) -> (usize, Vec<String>) {
+    let (mut n, mut wrong) = (0, vec![]);
+    let l = match std::fs::read_dir(folder) { Ok(l) => l, Err(e) => return (0, vec![format!("{}: {e}", folder.display())]) };
+    for f in l.flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "jsonl") && Some(f.as_path()) != but && is_land(f)) {
+        match forget_in(&f, before).and_then(|k| { n += k; if k > 0 || crate::map::names_beside(&f, before) { crate::map::write_anew(&f) } else { Ok(()) } }) { Ok(()) => {} Err(e) => wrong.push(e) }
+    }
+    (n, wrong)
+}
+/// Whether a file is one of ours, and not something else that ends in jsonl.
+fn is_land(f: &Path) -> bool {
+    let mut l = vec![];
+    std::fs::File::open(f).is_ok_and(|f| BufReader::new(f.take(4096)).read_until(b'\n', &mut l).is_ok()) && matches!(serde_json::from_slice::<Line>(&l), Ok(Line::Scouted { .. }))
+}
+
 impl World {
     /// Goes on with a file, or begins one.
     pub fn open(path: &Path, server: &str) -> Result<World, String> {
-        let mut w = World::default();
         let bad = |e: std::io::Error| format!("{}: {e}", path.display());
+        let mut w = World { file: Some(path.into()), held: hold(path, false).ok(), ..World::default() };
         let new = !path.exists();
         if !new { w.read(BufReader::new(std::fs::File::open(path).map_err(bad)?)).map_err(bad)?; }
         // Whoever broke off in the middle of a line leaves its end to be written.
-        let torn = !new && std::fs::File::open(path).and_then(|mut f| { use std::io::{Read, Seek, SeekFrom}; let mut b = [b'\n']; if f.seek(SeekFrom::End(0))? > 0 { f.seek(SeekFrom::End(-1))?; f.read_exact(&mut b)?; } Ok(b[0] != b'\n') }).map_err(bad)?;
+        let torn = !new && std::fs::File::open(path).and_then(|mut f| { use std::io::{Seek, SeekFrom}; let mut b = [b'\n']; if f.seek(SeekFrom::End(0))? > 0 { f.seek(SeekFrom::End(-1))?; f.read_exact(&mut b)?; } Ok(b[0] != b'\n') }).map_err(bad)?;
         let mut f = std::io::BufWriter::new(std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(bad)?);
         if torn { writeln!(f).map_err(bad)?; }
         if new { writeln!(f, "{}", serde_json::to_string(&Line::Scouted { v: 1, server: server.into() }).unwrap_or_default()).map_err(bad)?; }
@@ -80,6 +131,23 @@ impl World {
             }
         }
         Ok(())
+    }
+    /// Lets go of every sighting of another player from before that second, here and in the file. Says how many there were.
+    pub fn forget(&mut self, before: u64) -> Result<usize, String> {
+        self.save();
+        let here: usize = self.dims.values().map(|d| d.players.iter().filter(|p| p.when < before).count()).sum();
+        let mut there = 0;
+        if let Some(path) = self.file.clone() {
+            (self.log, self.held) = (None, None);
+            let done = forget_in(&path, before);
+            self.held = hold(&path, false).ok();
+            self.log = std::fs::OpenOptions::new().append(true).open(&path).ok().map(std::io::BufWriter::new);
+            there = done?;
+            if self.log.is_none() { return Err(format!("{} can't be gone on with", path.display())); }
+        }
+        for d in self.dims.values_mut() { d.players.retain(|p| p.when >= before); }
+        if here + there > 0 { self.news += 1; }
+        Ok(here.max(there))
     }
     fn write(&mut self, l: &Line) { if let Some(f) = &mut self.log && writeln!(f, "{}", serde_json::to_string(l).unwrap_or_default()).is_err() { self.log = None; } }
     pub fn save(&mut self) { if let Some(f) = &mut self.log { let _ = f.flush(); } }
@@ -160,6 +228,46 @@ mod tests {
         assert_eq!(c.parts[0].low, [49, 64, -30]);
         assert_eq!((d.things.len(), d.players.len()), (1, 1));
         let _ = std::fs::remove_file(&f);
+    }
+    #[test]
+    fn players_are_forgotten_and_nothing_else_is() {
+        let dir = std::env::temp_dir().join(format!("scouted-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (f, g) = (dir.join("a.jsonl"), dir.join("b.jsonl"));
+        let p = |other: &str, when| Sighting { other: other.into(), at: [1., 2., 3.], t: when as i64 * 20, when, by: "a".into(), gliding: false };
+        for f in [&f, &g] {
+            let mut w = World::open(f, "here").unwrap();
+            w.spied(&spied(3, &[("player_head", [2, 1, 1, 64, 2, 3, 65, 4])]), 100);
+            w.player("d", p("Old", 100));
+            w.player("d", p("New", 900));
+        }
+        // Lines that nobody here knows stay, a torn one with a name goes.
+        std::fs::OpenOptions::new().append(true).open(&f).unwrap().write_all(b"{\"k\":\"ground\",\"x\":1}\n{\"k\":\"player\",\"other\":\"To").unwrap();
+        crate::map::write_beside(&g, "d").unwrap();
+        let read = |f: &Path| std::fs::read_to_string(f).unwrap();
+        assert!(read(&g.with_extension("finds.txt")).contains("Old") && read(&g.with_extension("finds.json")).contains("Old"));
+        let mut w = World::open(&f, "here").unwrap();
+        // Nobody else writes it anew under our hands.
+        assert!(forget_in(&f, 500).unwrap_err().contains("in use"));
+        assert_eq!(w.forget(500), Ok(2));
+        assert_eq!((w.dims["d"].players.len(), w.dims["d"].cells.len()), (1, 1));
+        // And it goes on being written.
+        w.player("d", p("Later", 990));
+        w.save();
+        let s = read(&f);
+        assert!(!s.contains("Old") && !s.contains("\"To") && s.contains("New") && s.contains("Later") && s.contains("ground") && s.contains("player_head"), "{s}");
+        // All others in the folder, with their lists.
+        std::fs::write(dir.join("else.jsonl"), "{\"k\":\"player\",\"when\":1}\n").unwrap();
+        assert_eq!(forget_all(&dir, 500, Some(&f)), (1, vec![]));
+        for e in ["jsonl", "finds.txt", "finds.json"] { let s = read(&g.with_extension(e)); assert!(!s.contains("Old") && s.contains("New"), "{e}: {s}"); }
+        assert!(read(&dir.join("else.jsonl")).contains("player"));
+        assert_eq!(w.forget(u64::MAX), Ok(2));
+        assert_eq!(forget_all(&dir, u64::MAX, Some(&f)), (1, vec![]));
+        for f in std::fs::read_dir(&dir).unwrap().flatten().filter(|f| f.file_name() != "else.jsonl") { let s = std::fs::read(f.path()).unwrap(); assert!(!["Old", "New", "Later"].iter().any(|n| s.windows(n.len()).any(|x| x == n.as_bytes())), "{:?}", f.path()); }
+        drop(w);
+        assert_eq!(World::open(&f, "here").unwrap().dims["d"].cells.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]
     fn nonsense_is_left_out() {

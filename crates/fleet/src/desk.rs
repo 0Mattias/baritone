@@ -31,13 +31,15 @@ pub struct Options {
     pub plans: Option<PathBuf>,
     /// The folder where the land is kept that scouts see, for every server on its own. Without it that is forgotten at the end.
     pub scouted: Option<PathBuf>,
+    /// Days for which it is kept where scouts saw other players: 30 if nothing is said, 0 for not at all, `u64::MAX` for good.
+    pub players_for: Option<u64>,
     /// Writes down everything that happens, for the flight viewer.
     pub record: Option<PathBuf>,
     /// Also hands those lines to [`Desk::recording`]. For a window.
     pub watch: bool,
 }
 
-enum Note { New(u64, SyncSender<String>, TcpStream), Line(u64, String, Unread), Gone(u64), Ask(Goal, String, Option<u64>, Sender<Result<String, String>>), Close }
+enum Note { New(u64, SyncSender<String>, TcpStream), Line(u64, String, Unread), Gone(u64), Ask(Goal, String, Option<u64>, Sender<Result<String, String>>), Forget(Sender<Result<String, String>>), Close }
 
 /// Counts a line as waiting for as long as it exists.
 struct Unread(Arc<AtomicUsize>);
@@ -58,6 +60,7 @@ impl Desk {
         thread::Builder::new().name("door".into()).spawn(move || for (id, c) in door.incoming().flatten().enumerate() { if greet(id as u64, c, &t).is_err() { return; } }).map_err(|e| e.to_string())?;
         let fleet = Fleet::new(o.ground);
         let fleet = match o.scouted { Some(f) => fleet.with_scouted(f), None => fleet };
+        let fleet = match o.players_for { Some(d) => fleet.with_players_for(d), None => fleet };
         let scouted = fleet.scouted();
         let work = Worker { fleet: fleet.with_walkers(Box::new(Crew::new(o.plans.unwrap_or_else(plan_file::usual_folder)))), doors: HashMap::new(), names: HashMap::new(), complained: HashMap::new(), file, show: o.watch.then_some(show), view: view.clone() };
         let thread = thread::Builder::new().name("fleet".into()).spawn(move || work.run(&hear)).map_err(|e| e.to_string())?;
@@ -70,6 +73,12 @@ impl Desk {
         hear
     }
     pub fn ask_now(&self, goal: Goal, from: &str) -> Result<String, String> { self.ask(goal, from).recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("no answer".into())) }
+    /// Forgets where scouts saw other players, on every server.
+    pub fn forget_players(&self) -> Result<String, String> {
+        let (tell, hear) = channel();
+        self.tell.send(Note::Forget(tell)).map_err(|_| "the controller has stopped")?;
+        hear.recv_timeout(Duration::from_secs(30)).unwrap_or_else(|_| Err("no answer".into()))
+    }
     /// For a thread of its own that watches and gives goals, but never as a person.
     pub fn line(&self) -> Line { Line { tell: self.tell.clone(), view: self.view.clone() } }
     /// All land that scouts have seen. The bots wait while somebody holds on to it, so look something up and let go.
@@ -171,6 +180,7 @@ impl Worker {
                 if let Some(bot) = self.names.remove(&id) { let _ = self.fleet.hear(&Up::Bye { bot, t: self.fleet.now().unwrap_or(0), why: "connection lost".into() }.line()); }
             }
             Note::Ask(goal, from, since, tell) => { let a = match since { None => self.fleet.ask(goal, &from), Some(h) => self.fleet.ask_since(goal, &from, h) }; self.send(); self.publish(); let _ = tell.send(a); }
+            Note::Forget(tell) => { let a = self.fleet.forget_players(); self.publish(); let _ = tell.send(a); }
             Note::Close => return true,
         }
         false
@@ -222,5 +232,6 @@ impl Worker {
         if let Some(f) = &mut self.file { let _ = f.flush(); }
         self.doors.values_mut().for_each(|(s, _)| *s = sync_channel(1).0);
         thread::sleep(Duration::from_millis(120));
+        self.fleet.scouted_done();
     }
 }

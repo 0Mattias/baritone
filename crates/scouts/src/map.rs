@@ -68,6 +68,20 @@ pub fn write_beside(file: &std::path::Path, dim: &str) -> Result<(), String> {
     if let Some(f) = frame(d, None) { let mut p = draw(d, f, 1, false, None); p.mark(&l); put("png", &p.png())?; }
     Ok(())
 }
+/// Whether the list beside a file still tells of players from before that second.
+pub fn names_beside(file: &std::path::Path, before: u64) -> bool {
+    std::fs::read(file.with_extension("finds.json")).ok().and_then(|b| serde_json::from_slice::<Vec<serde_json::Value>>(&b).ok()).is_some_and(|l| l.iter().any(|f| f["what"] == "player" && f["when"].as_u64().is_none_or(|w| w < before)))
+}
+/// Takes the list and the map away and writes them again out of the file, of the dimension that it knows most of.
+pub fn write_anew(file: &std::path::Path) -> Result<(), String> {
+    let beside = ["finds.txt", "finds.json", "png"];
+    let was = beside.iter().any(|e| file.with_extension(e).exists());
+    for e in beside { for e in [e.to_string(), format!("{e}.part")] { let f = file.with_extension(e); if f.exists() { std::fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?; } } }
+    if !was { return Ok(()); }
+    let mut w = crate::world::World::default();
+    w.read(std::io::BufReader::new(std::fs::File::open(file).map_err(|e| format!("{}: {e}", file.display()))?)).map_err(|e| format!("{}: {e}", file.display()))?;
+    match w.dims.iter().max_by_key(|d| d.1.cells.len()).map(|d| d.0.clone()) { Some(dim) => write_beside(file, &dim), None => Ok(()) }
+}
 pub fn color(w: What) -> [u8; 3] {
     match w { What::Player => [255, 70, 70], What::Base | What::Storage => [255, 196, 64], What::Portal => [196, 120, 255], What::Road => [120, 220, 255], What::Farm | What::Animals => [140, 235, 120], What::Machine => [255, 130, 90], _ => [235, 235, 235] }
 }

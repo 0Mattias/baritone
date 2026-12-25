@@ -9,17 +9,18 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-pub const HELP: &str = "baritone-control run --listen PORT [-c \"goal; goal\"] [--do FILE] [--record FILE] [--plans FOLDER] [--scouted FOLDER] [--json]\n";
+pub const HELP: &str = "baritone-control run --listen PORT [-c \"goal; goal\"] [--do FILE] [--record FILE] [--plans FOLDER] [--scouted FOLDER] [--players-for DAYS] [--json]\n";
 const MORE: &str = "\
 wait SECONDS | there | done | down   go on after that, when the newest job is there or over, or when nobody flies
 wait bots NUMBER             go on when that many bots are here
 wait there SECONDS           the same, but no longer than that. Also after done, down and bots NUMBER
 stop, quit                   typed during a wait, these don't wait. Through a pipe, write stop now or quit now for that
+forget players               forgets where scouts saw other players, on every server. After 30 days that goes by itself (--players-for)
 who                          every bot and what it does
 quit                         everybody lands, and this ends";
 
 #[derive(Default)]
-struct Args { listen: u16, lines: Option<Vec<String>>, json: bool, record: Option<PathBuf>, plans: Option<PathBuf>, scouted: Option<PathBuf> }
+struct Args { listen: u16, lines: Option<Vec<String>>, json: bool, record: Option<PathBuf>, plans: Option<PathBuf>, scouted: Option<PathBuf>, players_for: Option<u64> }
 
 fn read(a: Vec<String>) -> Result<Args, String> {
     let mut out = Args::default();
@@ -33,6 +34,7 @@ fn read(a: Vec<String>) -> Result<Args, String> {
             "--record" => out.record = Some(PathBuf::from(v()?)),
             "--plans" => out.plans = Some(PathBuf::from(v()?)),
             "--scouted" => out.scouted = Some(PathBuf::from(v()?)),
+            "--players-for" => { let d = v()?; out.players_for = Some(if d == "ever" { u64::MAX } else { d.parse().map_err(|_| "--players-for needs a number of days, or ever")? }); }
             "--listen" => out.listen = v()?.parse().map_err(|_| "--listen needs a port")?,
             "--json" => out.json = true,
             _ => return Err(format!("what is {k}?\n\n{HELP}")),
@@ -92,7 +94,7 @@ fn typed() -> Receiver<String> {
 }
 
 fn run(a: Args) -> Result<(), String> {
-    let desk = Desk::open(Options { door: SocketAddr::from((Ipv4Addr::LOCALHOST, a.listen)), ground: None, plans: a.plans.clone(), scouted: a.scouted.clone(), record: a.record.clone(), watch: false })?;
+    let desk = Desk::open(Options { door: SocketAddr::from((Ipv4Addr::LOCALHOST, a.listen)), ground: None, plans: a.plans.clone(), scouted: a.scouted.clone(), players_for: a.players_for, record: a.record.clone(), watch: false })?;
     let say = |s: &str| if a.json { eprintln!("{s}"); } else { println!("{s}"); };
     say(&format!("In each game: #set swarmPlanner {}", desk.door));
     let script = a.lines.is_some();
@@ -136,6 +138,7 @@ fn run(a: Args) -> Result<(), String> {
             "help" => { say(&format!("{WORDS}\n{MORE}")); Ok(()) }
             "who" => { say(&who(&s)); Ok(()) }
             "finds" => { say(&finds(&s, rest.trim().parse().unwrap_or(10))); Ok(()) }
+            "forget" if rest.trim() == "players" => desk.forget_players().map(|a| say(&format!("           {a}"))),
             "wait" => wait(rest).map(|w| waits = Some(w)),
             _ => Goal::read(line).and_then(|g| desk.ask_now(g, YOU)).map(|a| say(&format!("           {a}"))),
         };
