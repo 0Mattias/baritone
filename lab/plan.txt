@@ -1,9 +1,4 @@
-# climb and dive, the last pass
-last-hills-1 | soar | lost | F:1
-last-hills-3 | soar | lost | F:3
-last-hills-2 | soar | lost | F:2
-last-camp | soar | lost | D
-last-plain-1 | soar | lost | P:1
-last-plain-3 | soar | lost | P:3
-last-behind | soar | lost | C
-last-ring | soar | lost | E
+# climb and dive off, over mountains: the build before the change, and the new one once more
+old-plain-1 | soar | second | P:1
+old-plain-3 | soar | second | P:3
+again-plain-1 | soar | lost | P:1
