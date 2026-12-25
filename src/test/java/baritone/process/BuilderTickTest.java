@@ -300,6 +300,8 @@ public class BuilderTickTest {
                     return feet;
                 case "playerRotations":
                     return new Rotation(0, 0);
+                case "playerHead":
+                    return player.position().add(0, 1.62, 0);
                 case "isLookingAt":
                     return args[0].equals(lookingAt);
                 default:
@@ -470,6 +472,28 @@ public class BuilderTickTest {
         command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
         assertFalse("goes to " + command.goal, goesInto(command, SIZE, 64, 1));
+    }
+
+    /**
+     * A path ends anywhere in its last block. At the edge of that it was in the way of the one beside it, and stood there
+     * for ever: it is where it wants to be, only the block doesn't go in
+     */
+    @Test
+    public void goesToTheMiddleWhereItIsInTheWayAtTheEdge() {
+        want(Blocks.STONE.defaultBlockState(), Items.STONE);
+        standAt(SIZE + 1, 64, 1);
+        TestBaritone.set(Entity.class, player, "position", new Vec3(SIZE + 1.1, 64, 1.5));
+        world.body = new AABB(SIZE + 0.8, 64, 1.2, SIZE + 1.4, 65.8, 1.8);
+        for (int i = 0; i < 4; i++) {
+            assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+            builder.onTick(false, true);
+        }
+        assertTrue("walks", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        TestBaritone.set(Entity.class, player, "position", new Vec3(SIZE + 1.4, 64, 1.5));
+        world.body = null;
+        baritone.getInputOverrideHandler().clearAllKeys();
+        builder.onTick(false, true);
+        assertFalse("still walks", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
     }
 
     @Test

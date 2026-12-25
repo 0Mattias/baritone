@@ -35,6 +35,7 @@ import baritone.api.schematic.RotatedSchematic;
 import baritone.api.schematic.MirroredSchematic;
 import baritone.api.schematic.format.ISchematicFormat;
 import baritone.api.utils.*;
+import baritone.api.utils.VecUtils;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
@@ -167,6 +168,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int DRY_LOOK_TICKS = 15;
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
+    private static final int MAX_WAY_TO_THE_MIDDLE = 20;
     private static final int MAX_SPOTS = 8;
     private static final int MAX_HOLE = 64;
     private static final int MAX_TICKS_PRETENDING = 60;
@@ -208,6 +210,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BetterBlockPos, Attempts> attempts = new HashMap<>(); // of those, see mayDependOnTheSpot
     private int built; // since the start, not counting what's only cleared away
     private int stoodInVain; // ticks in a row in our goal, with nothing to do from there
+    private int ticksToTheMiddle;
     private boolean noWayToAny; // to any part of the goal, whatever we break. as of this tick
     private boolean mayPretend = true; // see costOfPlacingAt. until that has got us nowhere
     private BetterBlockPos pretendingAt; // where we've been for so many ticks since we do that
@@ -1338,12 +1341,34 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BetterBlockPos feet = ctx.playerFeet();
         if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !ctx.player().onGround() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
             stoodInVain = 0;
+            ticksToTheMiddle = 0;
+        } else if (stoodInVain > 1 && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(feet)) {
+            ticksToTheMiddle++;
         } else if (++stoodInVain > MAX_STAND_IN_VAIN) {
             stoodInVain = 0;
             notFrom(bcc, feet);
         }
         checkPretending(bcc, feet, toBreak.isPresent() || toPlace.isPresent() || goal.isInGoal(feet.x, feet.y, feet.z));
         return new PathingCommandContext(goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, bcc);
+    }
+
+    /**
+     * Paths end anywhere in the last block, and at its edge we're in the way of what goes right beside us
+     *
+     * @return Whether we're still on the way
+     */
+    private boolean walkToTheMiddle(BetterBlockPos feet) {
+        Vec3 middle = VecUtils.getBlockPosCenter(feet);
+        double x = middle.x - ctx.player().getX();
+        double z = middle.z - ctx.player().getZ();
+        if (Math.max(Math.abs(x), Math.abs(z)) < 0.15) {
+            return false;
+        }
+        Rotation there = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), new Vec3(middle.x, ctx.playerHead().y, middle.z), ctx.playerRotations());
+        baritone.getLookBehavior().updateTarget(there.withPitch(ctx.playerRotations().getPitch()), false);
+        baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+        baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+        return true;
     }
 
     private void place(Placement placement, BlockState what) {
