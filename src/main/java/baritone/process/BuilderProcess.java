@@ -863,6 +863,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return voxelshape.isEmpty() || ctx.world().isUnobstructed(null, voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
     }
 
+    /**
+     * The same, but we're on our way from there. If we counted, it would be another goal each time we climb past it, and we'd
+     * go back down to dig up what we've just climbed on
+     */
+    private boolean isFreeButForUs(BlockPos pos, BlockState state) {
+        VoxelShape voxelshape = state.getCollisionShape(ctx.world(), pos);
+        return voxelshape.isEmpty() || ctx.world().isUnobstructed(ctx.player(), voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
     private Optional<Placement> possibleToPlace(BlockState toPlace, int x, int y, int z, BlockStateInterface bsi) {
         // these two don't care which face we're placing against, but they were asked for every face
         // placementPlausible is an entity collision query, so that's up to six of those per position per tick
@@ -2094,7 +2103,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockState current = ctx.world().getBlockState(pos);
         for (Direction facing : Movement.HORIZONTALS_BUT_ALSO_DOWN_____SO_EVERY_DIRECTION_EXCEPT_UP) {
             //noinspection ConstantConditions
-            if (isRightSide(facing, desired) && MovementHelper.canPlaceAgainst(ctx, pos.relative(facing)) && placementPlausible(pos, bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), current))) {
+            if (isRightSide(facing, desired) && MovementHelper.canPlaceAgainst(ctx, pos.relative(facing)) && isFreeButForUs(pos, bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), current))) {
                 return new GoalAdjacent(pos, pos.relative(facing), allowSameLevel);
             }
         }
@@ -2135,8 +2144,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (x == no.getX() && y == no.getY() && z == no.getZ()) {
                 return false;
             }
-            if (!allowSameLevel && y == this.y - 1) {
-                return false;
+            if (y == this.y - 1 && (!allowSameLevel || x == this.x && z == this.z)) {
+                return false; // right below it our head would be in there
             }
             if (y < this.y - 1) {
                 return false;
