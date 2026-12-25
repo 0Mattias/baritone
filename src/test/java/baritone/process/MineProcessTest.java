@@ -91,6 +91,7 @@ public class MineProcessTest {
     private final List<String> chat = new ArrayList<>();
     private Baritone baritone;
     private TestPlayer player;
+    private Runnable meanwhile = () -> {}; // whenever something works out a way
 
     /**
      * Never made with this constructor
@@ -210,6 +211,7 @@ public class MineProcessTest {
                 case "entities":
                     return Collections.emptyList();
                 case "worldData": // there is no cache either
+                    meanwhile.run();
                     return null;
                 case "playerFeet":
                     return new BetterBlockPos(0, 64, 0);
@@ -272,6 +274,25 @@ public class MineProcessTest {
     }
 
     /**
+     * After #pause we may have died a while ago, and have our things back when we say #resume. A build goes on then too
+     */
+    @Test
+    public void resumeKnowsOfTheDeath() {
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(Baritone.class, baritone, "mineProcess", process);
+        TestBaritone.set(Level.class, baritone.getPlayerContext().world(), "dimension", Level.OVERWORLD);
+        TestBaritone.set(MineProcess.class, process, "dimension", Level.OVERWORLD);
+        baritone.getCommandManager().execute("pause");
+        baritone.getGameEventHandler().onPlayerDeath();
+        wakeUp();
+        player.getInventory().setItem(3, TestBaritone.toolFor(Items.IRON_PICKAXE, Blocks.DIAMOND_ORE));
+        baritone.getCommandManager().execute("resume");
+        PathingCommand command = process.onTick(false, true);
+        assertNotNull("ended: " + chat, command);
+        assertTrue(command.goal.isInGoal(5, 64, 5));
+    }
+
+    /**
      * The swarm's planner knows of the death and says what comes next
      */
     @Test
@@ -321,6 +342,22 @@ public class MineProcessTest {
     }
 
     /**
+     * Only so many of the nearest are known, and all of these can be some that it has no tool for
+     */
+    @Test
+    public void looksOnceMoreForTheOthers() {
+        set(settings.exploreForBlocks, false);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        set(settings.mineGoalUpdateInterval, 5);
+        TestBaritone.set(MineProcess.class, process, "rescanning", true); // it's at it
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.COAL_ORE));
+        player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
+        assertNotNull("ends without having looked", process.onTick(false, true));
+        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<BlockPos>()); // there are no others
+        assertNull(process.onTick(false, true));
+    }
+
+    /**
      * What the last pickaxe got out of the last ore is still taken along
      */
     @Test
@@ -355,6 +392,43 @@ public class MineProcessTest {
         }
         assertEquals(1, said("No usable tool"));
         assertEquals(1, said("leaving that alone"));
+    }
+
+    // knows of a diamond ore, which it has no tool for, and is after something else as well
+    private MineProcess legitWithoutATool() {
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        settings.legitMine.value = true;
+        TestBaritone.set(MineProcess.class, process, "wasLegit", true);
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.COAL_ORE));
+        player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
+        return process;
+    }
+
+    @Test
+    public void legitMineGivesUpWhenOnlyWhatItHasNoToolForIsThere() {
+        MineProcess process = legitWithoutATool();
+        assertNotNull(process.onTick(false, true));
+        int failed = 0;
+        while (process.onTick(true, true) != null) {
+            assertTrue("fails forever", ++failed < 10);
+            assertNotNull(process.onTick(false, true)); // while it looks once more
+        }
+        assertEquals("once more, at any cost", 1, failed);
+        assertFalse(process.isActive());
+    }
+
+    @Test
+    public void whatItHasNoToolForDoesNotHideTheRest() {
+        MineProcess process = legitWithoutATool();
+        set(settings.mineMaxOreLocationsCount, 1); // the nearest
+        LevelChunk chunk = (LevelChunk) ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world().getChunk(0, 0);
+        chunk.getSections()[(64 + 64) >> 4].setBlockState(9, 64 & 15, 9, Blocks.COAL_ORE.defaultBlockState(), false);
+        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<>(List.of(new BlockPos(5, 64, 5), new BlockPos(9, 64, 9))));
+        Goal goal = process.onTick(false, true).goal;
+        assertTrue(goal.isInGoal(9, 64, 9));
+        assertFalse(goal.isInGoal(5, 64, 5));
+        player.getInventory().setItem(1, TestBaritone.toolFor(Items.IRON_PICKAXE, Blocks.DIAMOND_ORE));
+        assertTrue("still knows of it", process.onTick(false, true).goal.isInGoal(5, 64, 5));
     }
 
     @Test
@@ -586,6 +660,32 @@ public class MineProcessTest {
         set(settings.exploreForBlocks, false);
         MineProcess process = afterTheLastOre();
         assertNull(process.onTick(false, true));
+        assertFalse(process.isActive());
+    }
+
+    /**
+     * A scan that finds nothing ends it from another thread, and can do so while this one works out where to go
+     */
+    @Test
+    public void aScanCanEndItAtAnyTime() throws Exception {
+        set(settings.exploreForBlocks, false);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        LevelChunk chunk = (LevelChunk) ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world().getChunk(0, 0);
+        chunk.getSections()[(64 + 64) >> 4].setBlockState(5, 65 & 15, 5, Blocks.STONE.defaultBlockState(), false);
+        Thread scan = new Thread(process::cancel);
+        meanwhile = () -> {
+            meanwhile = () -> {};
+            scan.start();
+            try {
+                scan.join(200);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        Method updateGoal = MineProcess.class.getDeclaredMethod("updateGoal");
+        updateGoal.setAccessible(true);
+        updateGoal.invoke(process);
+        scan.join();
         assertFalse(process.isActive());
     }
 

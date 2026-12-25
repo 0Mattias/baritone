@@ -130,6 +130,35 @@ public class BlockBreakHelperTest {
         }
     }
 
+    /**
+     * Three of our ticks for one of the server's: digging as often as we can would be done in a third of the time that the
+     * server needs, and it would put the block back
+     */
+    @Test
+    public void onlyAsOftenAsTheServerDoes() {
+        int[] dug = {0, 0};
+        for (int pace : new int[]{1, 3}) {
+            TestWorld world = new TestWorld();
+            world.digAt(0.2F);
+            world.set(6, 61, 5, Blocks.STONE.defaultBlockState());
+            world.standAt(5.5, 61, 5.5);
+            world.lookAt(new BlockPos(6, 61, 5));
+            IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+                if (method.getName().equals("onPlayerDamageBlock")) {
+                    dug[pace / 2]++;
+                }
+                return method.getReturnType() == boolean.class ? false : null;
+            });
+            BlockBreakHelper helper = new BlockBreakHelper(TestBaritone.context((proxy, method, args) ->
+                    method.getName().equals("playerController") ? controller : method.invoke(world, args)), () -> pace);
+            for (int tick = 0; tick < 300; tick++) {
+                helper.tick(true);
+            }
+        }
+        assertEquals("every tick", 300, dug[0]);
+        assertEquals("every third", 100, dug[1], 2);
+    }
+
     @Test
     public void notWhenThereWasNothingToStop() {
         helper(false).stopBreakingBlock();

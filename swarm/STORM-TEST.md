@@ -50,7 +50,7 @@ Its log has to say "Can't keep up!" at least 6 times, or it doesn't count. Then 
 
 **7.** In a normal world, over the middle of a big deep ocean (`/locate biome minecraft:deep_ocean`). Players start from a raft of 9 by 9 blocks there.
 `goto all X Z Y+60` with the controller, a place 300 blocks further out over water, and once they are there
-`/clear @a firework_rocket`, then `stop`. Two minutes later `/give` 64 fireworks to each, and `hold all`.
+`/clear @a firework_rocket`, then `stop`. Two minutes later `/give` 64 fireworks to each, then `release` and `goto all X Z Y+60`. (This said `hold all`, but hold leaves whoever isn't flying where it is.)
 
 **8.** On the flat world with the pillars gone. Start `swarm-run` as in part 3, and 20 seconds after "go" stop the server and then `swarm-run`. Start only the server
 again, and let all four games join. Nobody may touch their keys.
