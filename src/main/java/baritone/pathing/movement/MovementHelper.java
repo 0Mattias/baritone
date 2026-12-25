@@ -1021,14 +1021,9 @@ public interface MovementHelper extends ActionCosts, Helper {
                     state.setStatus(MovementStatus.UNREACHABLE);
                     return PlaceResult.NO_OPTION;
                 }
-                double faceX = (placeAt.getX() + against1.getX() + 1.0D) * 0.5D;
-                double faceY = (placeAt.getY() + against1.getY() + 0.5D) * 0.5D;
-                double faceZ = (placeAt.getZ() + against1.getZ() + 1.0D) * 0.5D;
-                Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
-                Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
-                HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
-                if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against1) && ((BlockHitResult) res).getBlockPos().relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
-                    state.setTarget(new MovementTarget(place, true));
+                Optional<Rotation> place = aimToPlace(ctx, baritone, placeAt, against1, wouldSneak);
+                if (place.isPresent()) {
+                    state.setTarget(new MovementTarget(place.get(), true));
                     found = true;
 
                     if (!preferDown) {
@@ -1059,6 +1054,25 @@ public interface MovementHelper extends ActionCosts, Helper {
             return PlaceResult.ATTEMPTING;
         }
         return PlaceResult.NO_OPTION;
+    }
+
+    private static Optional<Rotation> aimToPlace(IPlayerContext ctx, IBaritone baritone, BlockPos placeAt, BlockPos against, boolean wouldSneak) {
+        // when we've only just got over the edge we look down so steeply that one more bit of a step makes us miss a low
+        // point on the side. but on the upper half a slab or stairs would turn out the wrong way
+        BlockState held = Block.byItem(ctx.player().getInventory().getItem(ctx.player().getInventory().selected).getItem()).defaultBlockState();
+        boolean low = against.getY() != placeAt.getY() || held.hasProperty(SlabBlock.TYPE) || held.hasProperty(StairBlock.HALF);
+        for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
+            double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
+            double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
+            double faceZ = (placeAt.getZ() + against.getZ() + 1.0D) * 0.5D;
+            Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
+            Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
+            HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
+            if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against) && against.relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
+                return Optional.of(place);
+            }
+        }
+        return Optional.empty();
     }
 
     enum PlaceResult {
