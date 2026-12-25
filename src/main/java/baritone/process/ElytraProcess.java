@@ -329,6 +329,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
             if (this.noJumpFromWater && ctx.player().onGround() && !ctx.player().isInWater()) {
+                baritone.getInputOverrideHandler().clearAllKeys();
                 onLostControl(); // we've said that there's no way on. the player has got us out
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
