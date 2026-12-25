@@ -27,6 +27,7 @@ import baritone.api.process.IElytraProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
@@ -285,6 +286,8 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.bot.refills(Baritone.settings().allowInventory.value);
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
+            // nobody types a command here before the first order to dig something, and the game would stand still for these
+            Baritone.getExecutor().execute(BlockOptionalMeta::loadLootTables);
         }
         this.bot.sightDelay(Baritone.settings().swarmSightDelay.value);
         for (String line = this.link.poll(); line != null; line = this.link.poll()) {
