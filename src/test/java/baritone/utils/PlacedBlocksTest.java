@@ -182,6 +182,13 @@ public class PlacedBlocksTest {
     }
 
     @Test
+    public void notInCreative() {
+        world.player().getAbilities().invulnerable = true;
+        place(3);
+        assertFalse(blocks.mustWaitFor(at(3)));
+    }
+
+    @Test
     public void onlyForWhatWePlaced() {
         set(3, FLOOR, Blocks.STONE);
         assertFalse(blocks.mustWaitFor(at(3)));
