@@ -26,12 +26,23 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerEquipment;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A Baritone for a player who isn't in a game, to make a single process or behavior with.
@@ -72,6 +83,16 @@ public final class TestBaritone {
                     throw new UnsupportedOperationException(method.getName());
             }
         });
+    }
+
+    /**
+     * Something that these drop what they should for. The tags that say so for the real ones come with a world
+     */
+    public static ItemStack toolFor(Item item, Block... blocks) {
+        ItemStack stack = new ItemStack(item);
+        List<Holder<Block>> holders = Stream.of(blocks).<Holder<Block>>map(Block::builtInRegistryHolder).collect(Collectors.toList());
+        stack.set(DataComponents.TOOL, new Tool(List.of(new Tool.Rule(HolderSet.direct(holders), Optional.of(6F), Optional.of(true))), 1, 1, true));
+        return stack;
     }
 
     /**

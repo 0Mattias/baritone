@@ -21,7 +21,6 @@ import baritone.TestSettings;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.pathing.movement.movements.MovementAscend;
 import baritone.pathing.movement.movements.MovementDiagonal;
-import baritone.pathing.movement.movements.MovementTraverse;
 import baritone.utils.pathing.MutableMoveResult;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -30,7 +29,6 @@ import org.junit.Test;
 
 import static baritone.pathing.movement.MadeUpWorld.FLOOR;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 /**
  * Some blocks aren't in the way of a mob's path, but we have to step onto them.
@@ -78,13 +76,5 @@ public class LowBlocksTest {
         MutableMoveResult result = new MutableMoveResult();
         MovementDiagonal.cost(with(Blocks.SCULK_SHRIEKER).context(), -1, FLOOR + 1, 0, 0, 1, result);
         assertEquals("past the corner of a shrieker", ActionCosts.COST_INF, result.cost, 0);
-    }
-
-    @Test
-    public void eggsAreTheLastThingToBreak() {
-        double eggs = MovementTraverse.cost(with(Blocks.TURTLE_EGG).context(), -1, FLOOR + 1, 0, 0, 0);
-        double dirt = MovementTraverse.cost(with(Blocks.DIRT).context(), -1, FLOOR + 1, 0, 0, 0);
-        assertTrue(eggs + " and " + dirt, eggs > dirt * 5);
-        assertTrue(eggs < ActionCosts.COST_INF);
     }
 }

@@ -171,6 +171,19 @@ public final class CachedWorld implements ICachedWorld, Helper {
         save();
     }
 
+    final boolean isPacking() {
+        return !closed && !toPackQueue.isEmpty();
+    }
+
+    /**
+     * For when the game ends, which nothing may get in the way of
+     */
+    final void saveBeforeExit() {
+        if (Baritone.settings().chunkCaching.value && allRegions().stream().anyMatch(CachedRegion::hasUnsavedChanges)) {
+            autosave();
+        }
+    }
+
     @Override
     public final void queueForPacking(LevelChunk chunk) {
         if (chunk instanceof EmptyLevelChunk) {

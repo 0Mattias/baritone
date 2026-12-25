@@ -48,6 +48,8 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Baritone's settings. Settings apply to all Baritone instances.
@@ -74,16 +76,18 @@ public final class Settings {
 
     /**
      * Allow Baritone to place blocks
+     * <p>
+     * A build that you order still places its own blocks with this off, only the scaffolding for it stops
      */
     public final Setting<Boolean> allowPlace = new Setting<>(true);
 
     /**
-     * Allow Baritone to place blocks in fluid source blocks
+     * Allow Baritone to place blocks in fluid source blocks. The blocks of a build go there in any case
      */
     public final Setting<Boolean> allowPlaceInFluidsSource = new Setting<>(true);
 
     /**
-     * Allow Baritone to place blocks in flowing fluid
+     * Allow Baritone to place blocks in flowing fluid. The blocks of a build go there in any case
      */
     public final Setting<Boolean> allowPlaceInFluidsFlow = new Setting<>(true);
 
@@ -233,7 +237,9 @@ public final class Settings {
             Blocks.DIRT.asItem(),
             Blocks.COBBLESTONE.asItem(),
             Blocks.NETHERRACK.asItem(),
-            Blocks.STONE.asItem()
+            Blocks.STONE.asItem(),
+            Blocks.COBBLED_DEEPSLATE.asItem(), // below y 0 there is hardly anything else to dig up
+            Blocks.TUFF.asItem()
     )));
 
     /**
@@ -253,12 +259,16 @@ public final class Settings {
     /**
      * blocks that baritone shouldn't break, but can if it needs to.
      */
-    public final Setting<List<Block>> blocksToAvoidBreaking = new Setting<>(new ArrayList<>(Arrays.asList( // TODO can this be a HashSet or ImmutableSet?
+    public final Setting<List<Block>> blocksToAvoidBreaking = new Setting<>(Stream.concat(Stream.of( // TODO can this be a HashSet or ImmutableSet?
             Blocks.CRAFTING_TABLE,
             Blocks.FURNACE,
             Blocks.CHEST,
-            Blocks.TRAPPED_CHEST
-    )));
+            Blocks.TRAPPED_CHEST,
+            Blocks.DAYLIGHT_DETECTOR,
+            Blocks.TURTLE_EGG, // these two are gone for good
+            Blocks.SPAWNER,
+            Blocks.SHULKER_BOX
+    ), Blocks.DYED_SHULKER_BOX.asList().stream()).collect(Collectors.toCollection(ArrayList::new)));
 
     /**
      * this multiplies the break speed, if set above 1 it's "encourage breaking" instead
@@ -1232,7 +1242,7 @@ public final class Settings {
     public final Setting<Integer> axisHeight = new Setting<>(120);
 
     /**
-     * Disconnect from the server upon arriving at your goal
+     * Disconnect from the server upon arriving at your goal. After a flight that's once you stand on the ground there
      */
     public final Setting<Boolean> disconnectOnArrival = new Setting<>(false);
 

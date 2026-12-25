@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,12 +37,16 @@ import java.util.stream.Stream;
  * keeps the folder that all of them used to share, and each other one gets a folder beside it. Nobody knows whose map it is
  * that is in there from before. So all of them start with that one, and nobody loses anything.
  * <p>
- * A server can also make the number up, another one each time. There every visit would start with an empty map, so when
- * we have joined a few times and never came to a world that we knew, they all stay in the first folder.
+ * A server can also make the number up, another one each time, so that nobody finds out its seed. That's for sure when we
+ * come back through a portal, and the same dimension has another number than before. From then on nothing on that server is
+ * told apart, and what was saved until then is put back together. It's as good as sure when we have joined a few times and
+ * never came to a world that we knew. Until one of them has come back, each one that we join has all that the last one had.
  */
 final class ServerWorlds {
 
     static final String FILE = "worlds.txt";
+    static final String RANDOM = "random-seeds.txt"; // there is one in the folder for the whole server if it makes them up
+    private static final String TOGETHER = "together"; // all that is in the folders beside it is in the shared one as well
 
     /**
      * After joining so many different ones the first should have come back, if there is a first
@@ -84,6 +90,13 @@ final class ServerWorlds {
      * @return The folder for this world
      */
     static Path directory(Path shared, long seed, boolean joined) {
+        return directory(shared, seed, joined, joined);
+    }
+
+    /**
+     * @param portal Whether it's not the first one, but we came there from the last one, and not from another server
+     */
+    static Path directory(Path shared, long seed, boolean joined, boolean portal) {
         Path file = shared.resolve(FILE);
         Map<Long, Seen> worlds = new LinkedHashMap<>(); // in the order that they were first seen in
         Long last = null;
@@ -95,7 +108,7 @@ final class ServerWorlds {
                         mixed = true;
                     } else if (line.startsWith(LAST)) {
                         last = Long.parseUnsignedLong(line.substring(LAST.length()), 16);
-                    } else if (!line.isEmpty()) {
+                    } else if (!line.isEmpty() && !line.equals(TOGETHER)) {
                         Seen seen = line.endsWith(Seen.AGAIN.mark) ? Seen.AGAIN : line.endsWith(Seen.JOINED.mark) ? Seen.JOINED : Seen.ONCE;
                         worlds.put(Long.parseUnsignedLong(line.substring(0, line.length() - seen.mark.length()), 16), seen);
                     }
@@ -112,13 +125,11 @@ final class ServerWorlds {
         if (!worlds.containsKey(seed) && (wasRandom || worlds.size() >= MOST_FOLDERS)) {
             return wasRandom ? shared : beside(shared, "other");
         }
-        if (joined || last == null || last != seed) { // and not only back from another dimension
+        boolean knowsNone = !worlds.isEmpty() && !worlds.containsValue(Seen.AGAIN);
+        if (joined || portal || last == null || last != seed) { // and not only back from another dimension
             worlds.merge(seed, joined ? Seen.JOINED : Seen.ONCE, (before, now) -> Seen.AGAIN);
             if (isRandom(worlds) && !wasRandom) {
-                // the homes that were set in the ones between have to come along
-                for (long other : worlds.keySet()) {
-                    copyInto(own(shared, other), shared, false);
-                }
+                putTogether(shared, worlds.keySet());
                 mixed = true;
             }
             try {
@@ -131,10 +142,61 @@ final class ServerWorlds {
             return shared;
         }
         Path own = own(shared, seed);
-        if (mixed && Files.notExists(own)) {
-            copyInto(shared, own, true);
+        if (Files.notExists(own)) {
+            if ((joined || portal) && knowsNone && last != null) {
+                // for all we know it's the same world as last time
+                copyInto(worlds.keySet().iterator().next().equals(last) ? shared : own(shared, last), own, true);
+            }
+            if (mixed) {
+                copyInto(shared, own, true);
+            }
         }
         return own;
+    }
+
+    static boolean isRandom(Path server) {
+        return Files.exists(server.resolve(RANDOM));
+    }
+
+    static void foundRandom(Path server) {
+        System.out.println("This server makes up another seed each time, so its worlds can't be told apart by that");
+        try {
+            Files.createDirectories(server);
+            Files.write(server.resolve(RANDOM), Collections.emptyList());
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * For a server that makes the numbers up
+     *
+     * @return The shared folder, with what's been saved beside it so far
+     */
+    static Path together(Path shared) {
+        Path file = shared.resolve(FILE);
+        try {
+            if (Files.notExists(file)) {
+                return shared;
+            }
+            List<String> lines = Files.readAllLines(file, StandardCharsets.US_ASCII);
+            if (!lines.contains(TOGETHER)) {
+                putTogether(shared, lines.stream().filter(line -> line.matches("[0-9a-f]{16}( .*)?")).map(line -> Long.parseUnsignedLong(line.substring(0, 16), 16)).collect(Collectors.toList()));
+                lines.add(TOGETHER);
+                replace(shared, file, lines);
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        return shared;
+    }
+
+    private static void putTogether(Path shared, Collection<Long> seeds) {
+        List<Long> newestFirst = new ArrayList<>(seeds);
+        Collections.reverse(newestFirst);
+        for (long seed : newestFirst) {
+            copyInto(own(shared, seed), shared, true);
+        }
     }
 
     private static boolean isRandom(Map<Long, Seen> worlds) {
@@ -157,6 +219,10 @@ final class ServerWorlds {
             lines.add(MIXED);
         }
         lines.add(LAST + String.format("%016x", last));
+        replace(shared, file, lines);
+    }
+
+    private static void replace(Path shared, Path file, List<String> lines) throws IOException {
         Files.createDirectories(shared);
         Path tmp = Files.createTempFile(shared, FILE, ".tmp"); // another game can use the same folder
         Files.write(tmp, lines, StandardCharsets.US_ASCII);
@@ -164,12 +230,23 @@ final class ServerWorlds {
     }
 
     /**
-     * What's already there stays
+     * What's already there stays, but for parts of the map that are older. And where there are waypoints in both, they're
+     * all there afterwards
      */
     private static void copyInto(Path from, Path to, boolean withMap) {
         long[] left = {MOST_TO_COPY};
+        WaypointCollection open = WorldProvider.openWaypoints(to);
+        boolean inBoth = open != null;
         for (Path file : files(from.resolve("waypoints"))) {
-            copy(file, to.resolve("waypoints"), false, left);
+            if (open == null && Files.notExists(to.resolve("waypoints").resolve(file.getFileName()))) {
+                copy(file, to.resolve("waypoints"), false, left);
+            } else {
+                inBoth = true;
+            }
+        }
+        if (inBoth && Files.isDirectory(from.resolve("waypoints"))) {
+            WaypointCollection target = open != null ? open : new WaypointCollection(to.resolve("waypoints"));
+            new WaypointCollection(from.resolve("waypoints")).getAllWaypoints().forEach(target::addWaypoint);
         }
         if (withMap) {
             for (Path file : files(from.resolve("cache"))) {
@@ -196,24 +273,31 @@ final class ServerWorlds {
         Path target = directory.resolve(file.getFileName());
         try {
             Files.createDirectories(directory);
-            if (Files.exists(target)) {
+            if (Files.exists(target) && !(link && Files.getLastModifiedTime(target).compareTo(Files.getLastModifiedTime(file)) < 0)) {
                 return;
             }
-            if (link) {
-                try {
-                    // it takes no time and no space, however big the map is. a region is never written to, only replaced
-                    Files.createLink(target, file);
-                    return;
-                } catch (IOException | UnsupportedOperationException e) {
-                    left[0] -= Files.size(file);
-                    if (left[0] < 0) {
-                        return; // that part comes back by itself when we're there
-                    }
+            Path tmp = CacheFiles.ownTempFile(target);
+            Files.deleteIfExists(tmp);
+            if (!link || !link(file, tmp)) {
+                left[0] -= link ? Files.size(file) : 0;
+                if (left[0] < 0) {
+                    return; // that part comes back by itself when we're there
                 }
+                Files.copy(file, tmp);
             }
-            Files.copy(file, target);
+            CacheFiles.moveIntoPlace(tmp, target);
         } catch (IOException e) {
             e.printStackTrace();
+        }
+    }
+
+    // it takes no time and no space, however big the map is. a region is never written to, only replaced
+    private static boolean link(Path file, Path to) {
+        try {
+            Files.createLink(to, file);
+            return true;
+        } catch (IOException | UnsupportedOperationException e) {
+            return false;
         }
     }
 }

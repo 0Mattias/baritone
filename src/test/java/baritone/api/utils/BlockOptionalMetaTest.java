@@ -22,6 +22,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BeetrootBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.DoorBlock;
@@ -53,7 +54,13 @@ public class BlockOptionalMetaTest {
     // like the real ones, as far as it matters here
     private static List<Item> loot(BlockState state) {
         if (state.getBlock() == Blocks.WHEAT) {
-            return List.of(state.getValue(CropBlock.AGE) == 7 ? Items.WHEAT : Items.WHEAT_SEEDS);
+            return state.getValue(CropBlock.AGE) == 7 ? List.of(Items.WHEAT, Items.WHEAT_SEEDS, Items.WHEAT_SEEDS) : List.of(Items.WHEAT_SEEDS);
+        }
+        if (state.getBlock() == Blocks.BEETROOTS) {
+            return state.getValue(BeetrootBlock.AGE) == 3 ? List.of(Items.BEETROOT_SEEDS, Items.BEETROOT) : List.of(Items.BEETROOT_SEEDS);
+        }
+        if (state.getBlock() == Blocks.CARROTS) {
+            return List.of(Items.CARROT);
         }
         if (state.getBlock() == Blocks.SWEET_BERRY_BUSH) {
             return state.getValue(SweetBerryBushBlock.AGE) > 1 ? List.of(Items.SWEET_BERRIES) : List.of();
@@ -71,12 +78,15 @@ public class BlockOptionalMetaTest {
     }
 
     /**
-     * What #mine picks up and counts. With seeds for ripe wheat it stopped at 64 of those, and left the wheat there
+     * What #mine picks up and counts. With seeds for ripe wheat it stopped at 64 of those, and left the wheat there. With
+     * both it stopped at 64 of the two together
      */
     @Test
     public void theSelectedStatesSayWhatDrops() {
         assertEquals(Set.of(Items.WHEAT), drops("wheat[age=7]"));
         assertEquals(Set.of(Items.WHEAT_SEEDS), drops("wheat[age=3]"));
+        assertEquals(Set.of(Items.BEETROOT), drops("beetroots[age=3]"));
+        assertEquals("their seeds are what they're for", Set.of(Items.CARROT), drops("carrots[age=7]"));
         assertEquals("as ever", Set.of(Items.WHEAT_SEEDS), drops("wheat"));
         assertEquals(Set.of(Items.SWEET_BERRIES), drops("sweet_berry_bush"));
         assertEquals(Set.of(), drops("sweet_berry_bush[age=0]"));

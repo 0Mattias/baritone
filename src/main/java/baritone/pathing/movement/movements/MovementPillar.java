@@ -25,6 +25,7 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.VecUtils;
 import baritone.api.utils.input.Input;
+import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
@@ -78,8 +79,9 @@ public class MovementPillar extends Movement {
             return COST_INF;
         }
         BlockState srcUp = null;
-        // the last block up to the surface has air above it. not with assumeWalkOnWater, we'd have to stand on it then
-        boolean roomToSwim = MovementHelper.isWater(toBreak) ? !MovementHelper.isWaterloggedObstacle(toBreak) : toBreakBlock instanceof AirBlock && !context.assumeWalkOnWater;
+        // the last block up to the surface has air above it, or a ladder, a vine or a torch. not with assumeWalkOnWater, we'd have to stand on it then
+        boolean roomToSwim = MovementHelper.isWater(toBreak) ? !MovementHelper.isWaterloggedObstacle(toBreak)
+                : !context.assumeWalkOnWater && (toBreakBlock instanceof AirBlock || toBreakBlock != Blocks.LILY_PAD && MovementHelper.canWalkThrough(context, x, y + 2, z, toBreak));
         if (roomToSwim && MovementHelper.isWater(fromState)) {
             srcUp = context.get(x, y + 1, z);
             if (MovementHelper.isWater(srcUp) && !MovementHelper.isWaterloggedObstacle(srcUp)) {
@@ -231,6 +233,7 @@ public class MovementPillar extends Movement {
                     state.setInput(Input.CLICK_LEFT, true);
                     blockIsThere = false;
                 } else if (ctx.player().isCrouching() && (ctx.isLookingAt(src.below()) || ctx.isLookingAt(src)) && ctx.player().position().y > dest.getY() + 0.1) {
+                    ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks().aboutToPlace(src);
                     state.setInput(Input.CLICK_RIGHT, true);
                 }
             }

@@ -331,6 +331,33 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         return workable.size() > max ? new ArrayList<>(workable.subList(0, max)) : workable;
     }
 
+    private boolean isWanted(ItemEntity item) {
+        // + 3 because what falls off a crop at the edge can land that far outside
+        return PICKUP_DROPPED.contains(item.getItem().getItem()) && (range == 0 || item.blockPosition().distSqr(center) <= (range + 3) * (range + 3));
+    }
+
+    /**
+     * For when there is no way to anything that we want. What fell over the edge of the field is no reason to leave the
+     * field. One after the other, as the search may only not have got to the others
+     *
+     * @return Whether there was one
+     */
+    private boolean giveUpClosestDrop() {
+        ItemEntity closest = null;
+        for (Entity entity : ctx.entities()) {
+            if (entity instanceof ItemEntity && entity.onGround() && isWanted((ItemEntity) entity) && !drops.givenUp(entity.getId())
+                    && (closest == null || ctx.playerFeet().distSqr(entity.blockPosition()) < ctx.playerFeet().distSqr(closest.blockPosition()))) {
+                closest = (ItemEntity) entity;
+            }
+        }
+        if (closest == null) {
+            return false;
+        }
+        logDirect("No way to " + closest.getItem().getHoverName().getString() + ", leaving it there");
+        drops.giveUp(closest.getId());
+        return true;
+    }
+
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         if (scan != null && scan.isDone()) {
@@ -503,7 +530,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             }
         }
 
-        if (calcFailed) {
+        if (calcFailed && !giveUpClosestDrop()) {
             logDirect("Farm failed");
             if (Baritone.settings().notificationOnFarmFail.value) {
                 logNotification("Farm failed", true);
@@ -543,8 +570,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         for (Entity entity : ctx.entities()) {
             if (entity instanceof ItemEntity && entity.onGround()) {
                 ItemEntity ei = (ItemEntity) entity;
-                // + 3 because what falls off a crop at the edge can land that far outside
-                if (PICKUP_DROPPED.contains(ei.getItem().getItem()) && (range == 0 || entity.blockPosition().distSqr(center) <= (range + 3) * (range + 3))) {
+                if (isWanted(ei)) {
                     BlockPos lies = DroppedItems.whereItLies(ctx.world(), entity.position());
                     if (drops.standsOnFull(entity.getId(), lies, playerPos, ctx.player().getInventory(), ei.getItem())) {
                         logDirect("No room in the inventory for " + ei.getItem().getHoverName().getString() + ", waiting here until there is");

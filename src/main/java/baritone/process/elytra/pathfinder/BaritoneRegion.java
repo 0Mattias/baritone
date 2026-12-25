@@ -36,19 +36,9 @@ final class BaritoneRegion {
 
     private BaritoneRegion() {}
 
-    /**
-     * The dimension of a Baritone cache directory such as {@code .../the_nether_128/cache},
-     * or null if the directory is not one.
-     */
-    static NetherPathfinder.Dimension dimensionOf(String dir) {
-        final Path parent = Paths.get(dir).getParent();
-        final String name = parent == null || parent.getFileName() == null ? "" : parent.getFileName().toString();
-        switch (name) {
-            case "the_nether_128": return NetherPathfinder.Dimension.NETHER;
-            case "overworld_384": return NetherPathfinder.Dimension.OVERWORLD;
-            case "the_end_256": return NetherPathfinder.Dimension.END;
-            default: return null;
-        }
+    /** How high the chunks in a region file of such a dimension are. A world of another height has other files. */
+    static int heightOf(NetherPathfinder.Dimension dimension) {
+        return dimension == NetherPathfinder.Dimension.OVERWORLD ? 384 : 256;
     }
 
     static Path regionFile(String dir, int regionX, int regionZ) {
@@ -56,11 +46,7 @@ final class BaritoneRegion {
     }
 
     /** Reads the region file for (regionX, regionZ) under dir, if there is one. Returns whether a file was read. */
-    static boolean load(String dir, int regionX, int regionZ, ChunkSink sink) {
-        final NetherPathfinder.Dimension dim = dimensionOf(dir);
-        if (dim == null) {
-            return false;
-        }
+    static boolean load(String dir, NetherPathfinder.Dimension dim, int regionX, int regionZ, ChunkSink sink) {
         final Path file = regionFile(dir, regionX, regionZ);
         if (!Files.isRegularFile(file)) {
             return false;
@@ -81,7 +67,7 @@ final class BaritoneRegion {
             System.err.println("[nether-pathfinder] bad magic for baritone region " + regionX + "," + regionZ);
             return;
         }
-        final int height = dimension == NetherPathfinder.Dimension.OVERWORLD ? 384 : 256;
+        final int height = heightOf(dimension);
         final byte[] data = new byte[(2 * 16 * 16 * height) / 8];
         for (int x = 0; x < 32; x++) {
             for (int z = 0; z < 32; z++) {

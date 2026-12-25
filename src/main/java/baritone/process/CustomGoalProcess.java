@@ -73,8 +73,11 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
      */
     private PathingCommand revalidation;
 
+    private final Death death;
+
     public CustomGoalProcess(Baritone baritone) {
         super(baritone);
+        this.death = new Death(baritone);
     }
 
     @Override
@@ -107,6 +110,7 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
             // it only waits for the player to jump off or to stop it, and would keep us from walking until then
             baritone.getElytraProcess().onLostControl();
         }
+        this.death.forget();
         this.state = State.PATH_REQUESTED;
     }
 
@@ -132,6 +136,11 @@ public final class CustomGoalProcess extends BaritoneProcessHelper implements IC
             this.ticksOfLastSearch = running == this.lastSearch ? this.ticksOfLastSearch + 1 : 0;
         }
         this.lastSearch = running; // not kept once it's done, it's big
+        if (this.state != State.GOAL_SET && this.death.tookUsToAnotherDimension()) {
+            logDirect("I died on the way and woke up in another dimension, so I stopped. Say path to go on here");
+            onLostControl();
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
         switch (this.state) {
             case GOAL_SET:
                 return new PathingCommand(this.goal, PathingCommandType.CANCEL_AND_SET_GOAL);
