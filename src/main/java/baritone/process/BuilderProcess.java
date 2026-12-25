@@ -1020,15 +1020,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (recursions > 100) { // onTick calls itself, don't crash
             return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
         }
-        int usable = Baritone.settings().allowInventory.value || part ? 36 : 9; // without it, nothing gets to the hotbar
-        approxPlaceable = approxPlaceable(usable);
+        approxPlaceable = approxPlaceable(36); // without allowInventory the player may still put it on the hotbar
         turnedThisTick = 0;
         turnedUnknown = false;
         if (++turnedFor >= TURNED_TICKS) {
             turnedFor = 0;
             turned.clear(); // there may be more to place it against by now
         }
-        carried = ctx.player().getInventory().items.stream().limit(usable)
+        carried = ctx.player().getInventory().items.stream()
                 .filter(stack -> stack.getItem() instanceof BlockItem)
                 .map(stack -> ((BlockItem) stack.getItem()).getBlock())
                 .collect(Collectors.toSet());
@@ -1264,10 +1263,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 if (turnedUnknown) {
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
-                }
-                if (!part && !Baritone.settings().allowInventory.value && ctx.player().getInventory().items.stream().skip(9)
-                        .anyMatch(stack -> stack.getItem() instanceof BlockItem && missing.keySet().stream().anyMatch(state -> state.getBlock() == ((BlockItem) stack.getItem()).getBlock()))) {
-                    logDirect("Some of that is in your inventory, but only the hotbar is used. Put it there, or set allowInventory to true");
                 }
                 say("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;
