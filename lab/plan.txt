@@ -1,4 +1,2 @@
-# an ordinary flight in the Nether, over land that is made while he flies. 14 bumps in one of two with everything on top of each other
-s32-all*3 | flights | ff8e6db4e5e48f8f97250171caa9c6114f7ce19f | routes --only S3-2 --n 4
-s32-g4*2 | flights | 8092a441e7f1159f66340435128e9ac0cc922b8a | routes --only S3-2 --n 4
-s32-g3 | flights | a583c4c502d6240f2129efd8a1d491515d702b61 | routes --only S3-2 --n 4
+# once more on a machine of their own: A4 had left its lava behind
+pillars | bots | ff8e6db4e5e48f8f97250171caa9c6114f7ce19f | A5 A6 A7 A8
