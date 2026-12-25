@@ -178,6 +178,18 @@ def fight_beside(p):
     return how == "done" and not p.alive("zombie") and m and float(m[1]) == 10
 
 
+@trial(3, 3, "Kills a zombie with somebody's cow right beside it, and the cow isn't hurt, with a shield")
+def fight_beside_shield(p):
+    p.set_up(f"item replace entity {p.bot.name} weapon.offhand with shield")
+    p.give(iron_sword=1)
+    p.summon(3, 0, "zombie", "{NoAI:1b,Health:20f}")
+    p.summon(3, 1, "cow", "{CustomName:'\"Berta\"',NoAI:1b}")
+    how = p.do(30, do="hit", id=p.id_of("zombie"), **{"with": "iron_sword"})
+    m = re.search(r"data: ([\d.]+)", p.rcon(f"data get entity @e[type=cow,x={p.x},y=64,z=0,distance=..20,limit=1] Health"))
+    p.notes.append(f"cow {m and m[1]}")
+    return how == "done" and not p.alive("zombie") and m and float(m[1]) == 10
+
+
 @trial(3, 3, "Walks through the End with its eyes on the ground")
 def end_gaze(p):
     me = p.bot.name
