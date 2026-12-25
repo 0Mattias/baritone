@@ -1027,6 +1027,22 @@ impl Brain {
     }
 
     fn end(&mut self, s: &Sight) -> Order {
+        let order = self.in_the_end(s);
+        // over nothing a slanted way can be laid in a thousand ways that all cost the same, and it thinks about them for ever. first the one side, then the other
+        if let Order::Go { x, z } = order
+            && s.x.hypot(s.z) > 1000.0
+            && (x - s.x).abs() > 5.0
+            && (z - s.z).abs() > 5.0
+        {
+            return match self.order {
+                Order::Go { x: a, z: b } if a == x && (b - s.z).abs() < 3.0 => Order::Go { x: a, z: b },
+                _ => Order::Go { x, z: s.z.round() },
+            };
+        }
+        order
+    }
+
+    fn in_the_end(&mut self, s: &Sight) -> Order {
         let out = s.x.hypot(s.z);
         let on_island = self.mem.is_at(Dim::End, Spot::Island, s.x, s.z);
         let stranded = s.how == How::Stuck(Why::Lacks) && s.bag.blocks() == 0 && !on_island && out > 90.0;

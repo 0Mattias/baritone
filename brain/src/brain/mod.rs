@@ -9,7 +9,7 @@ pub mod memory;
 mod plan;
 
 use crate::order::{Order, Skill};
-use crate::sight::{Dim, How, Kind, Sight, Why};
+use crate::sight::{Dim, How, Kind, Sight, Spot, Why};
 use crate::things::Item;
 use memory::{Lost, Memory};
 use std::collections::BTreeMap;
@@ -113,6 +113,9 @@ pub struct Brain {
     flips: Vec<(f64, f64, f64)>,
     /// On its way for something it wants to have along to the End
     packing: bool,
+    /// How well it was a moment ago, and until when it runs out of the dragon's breath
+    felt: Vec<(f64, f64)>,
+    breath: f64,
     /// Since when it stands at a spawner that nothing comes out of
     waits: f64,
     /// When and where it threw something away
@@ -154,6 +157,8 @@ impl Brain {
             waits: 0.0,
             flips: Vec::new(),
             packing: false,
+            felt: Vec::new(),
+            breath: 0.0,
             tossed: (0.0, 0.0, 0.0),
             soaked: vec![],
             last: None,
@@ -194,10 +199,31 @@ impl Brain {
         // somebody it can't get to, again and again: they don't get to it either
         self.flips.retain(|f| s.t - f.0 < 20.0 && s.far(f.1, f.2) < 3.0);
         let calm = self.flips.len() > 5 && (s.shut_in || !s.mobs.iter().any(|m| m.angry && s.far(m.x, m.z).hypot(m.up) < 3.5));
+        // the shulkers go on for as long as it is at their ship, and there is nowhere to hide from what follows it round corners. what it came for is close
+        let at_ship = s.dim == Dim::End && self.mem.near(s, Spot::Ship, 1).is_some_and(|k| s.far(k.x, k.z) < 45.0);
+        if at_ship && s.hp < 15.0 && s.food < 20.0 && s.bag.has(crate::things::Item::Meat) && !s.burning {
+            self.say("eat while they shoot");
+            return Order::Eat(crate::things::Item::Meat);
+        }
+        // the dragon's breath stays where it is, and in it nobody lives for long
+        self.felt.retain(|f| s.t - f.0 < 1.6);
+        let hurt = self.felt.iter().map(|f| f.1).fold(0.0, f64::max) - s.hp;
+        self.felt.push((s.t, s.hp));
+        let out = s.x.hypot(s.z);
+        if s.dim == Dim::End && out < 200.0 && hurt >= 4.0 && s.how != How::Stuck(Why::NoWay) && !s.mobs.iter().any(|m| m.angry && s.far(m.x, m.z).hypot(m.up) < 4.0) || self.breath > s.t && self.order != Order::Wait && s.how == How::Going {
+            if self.breath <= s.t {
+                self.breath = s.t + 5.0;
+                let k = if out > 45.0 { -14.0 } else { 14.0 } / out.max(1.0);
+                self.say("out of the dragon's breath");
+                return Order::Flee { x: (s.x + s.x * k).round(), z: (s.z + s.z * k).round() };
+            }
+            return self.order.clone();
+        }
         if self.policy.guard
             && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, s.t - self.lurks, &mut self.why)
             && s.can.may(&order)
             && !(calm && matches!(order, Order::Fight { .. }))
+            && !(at_ship && matches!(order, Order::Hide | Order::Flee { .. }))
             && !(matches!(order, Order::Drop { .. }) && s.how != How::Stuck(Why::Full) && self.order != order && s.t - self.tossed.0 < 20.0 && s.far(self.tossed.1, self.tossed.2) < 8.0)
         {
             // what it can do in its closed hole it does meanwhile
