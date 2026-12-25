@@ -264,6 +264,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (ticksDodging < 0) {
             ticksDodging++;
         }
+        if (dodging.isEmpty() && !LavaDodge.isClose(ctx)) {
+            ticksBurning = 0;
+            return false;
+        }
         if (!baritone.getPathingControlManager().mostRecentInControl().isPresent() || ticksLeftInLava > 0 || player.isDeadOrDying()
                 || player.getAbilities().invulnerable || player.getAbilities().flying || player.isPassenger() || player.isFallFlying()
                 || player.hasEffect(MobEffects.FIRE_RESISTANCE) || pausedThisTick && ctx.minecraft().options != null && isWalkingByHand()) {
