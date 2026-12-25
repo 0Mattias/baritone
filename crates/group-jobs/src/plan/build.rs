@@ -84,6 +84,10 @@ pub struct Build {
     out_since: Option<i64>,
     /// Who has built since the last time that everybody was asked what is left of its scaffolding.
     climbed: BTreeSet<String>,
+    /// Who has worked on it, and may still carry some of its material when it's done.
+    helped: BTreeSet<String>,
+    /// Since when they bring that back.
+    tidy: Option<i64>,
 }
 
 /// How often it is looked over before the planner says that something keeps going wrong.
@@ -94,6 +98,8 @@ const TRIES: u32 = 4;
 pub const SCAFFOLD: &str = "dirt";
 const SCAFFOLD_MOST: u32 = 64;
 const SCAFFOLD_LEAST: u32 = 12;
+/// What else will do, where there is more of it than the building still needs. Baritone climbs with these too.
+const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
 /// Ticks between looks into a chest that somebody may have filled.
 const LOOK_IN: i64 = 600;
 /// And between tries where nobody could get on.
@@ -103,13 +109,15 @@ const LONGEST: i32 = 48;
 /// Whoever has built itself in digs its way out, and leaves a hole. So nobody looks it over before all of them are outside, or
 /// for this long: one that can't get out isn't to hold up the rest.
 const COME_OUT: i64 = 600;
+/// What is left over goes back into a chest at the end, but nobody waits longer than this for that.
+const TIDY: i64 = 600;
 /// So often nobody has said what is there.
 const NO_ANSWER: u32 = 6;
 
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new() }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -131,6 +139,8 @@ impl Build {
     /// Whether this one is there and may still work here, also when it has nothing to do at the moment.
     fn near(&self, desk: &Desk, id: &str) -> bool { desk.bots.get(id).is_some_and(|b| b.here() && desk.may(b) && (b.job.is_none() || self.crew.contains(id))) }
     fn need_all(&self) -> Goods { let mut g = Goods::new(); for p in &self.parts { if let Some(n) = &p.need { plus(&mut g, n); } } g }
+    /// Whoever has helped here and still carries something of it, if there is a chest for that.
+    fn laden<'a>(&'a self, desk: &'a Desk) -> impl Iterator<Item = &'a String> { self.helped.iter().filter(|b| self.near(desk, b) && self.site.want.values().any(|w| have(desk.bots[*b].bag(), w) > 0) && desk.stores.put(desk.bots[*b].at()).is_some()) }
     /// What nobody has. That goes for something to climb with too, once there is a part that nobody can get to.
     fn missing(&self, got: &Goods) -> Goods {
         let mut g = without(&self.need_all(), got);
@@ -235,6 +245,12 @@ impl Build {
         let mut lacks = without(&need, &bag);
         // Without anything to climb with, some of it can't be reached.
         if have(&bag, SCAFFOLD) < SCAFFOLD_LEAST && have(&free, SCAFFOLD) > 0 { lacks.insert(SCAFFOLD.into(), SCAFFOLD_MOST - have(&bag, SCAFFOLD)); }
+        // There may be no dirt at all. Who can't climb goes up through the finished house. On the way to the chest anyway, or when it's
+        // looked over and nothing may be broken any more.
+        else if !self.cut.all && (self.round > 0 || !lacks.is_empty()) && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < SCAFFOLD_LEAST {
+            let all = self.need_all();
+            if let Some(k) = INSTEAD.iter().find(|k| have(&free, k) >= have(&all, k) + SCAFFOLD_LEAST) { *lacks.entry((*k).into()).or_default() += SCAFFOLD_LEAST; }
+        }
         let shop = if self.cut.all { self.out.remove(id) || both(&need, &bag).is_empty() } else { true };
         // What it needs doesn't all fit in, so it builds with what it has and comes back for the rest.
         let full = room < 4 && !both(&need, &bag).is_empty();
@@ -259,6 +275,7 @@ impl Build {
             if dirt > 16 { want.insert(SCAFFOLD.into(), dirt); }
             if !full && (!both(&lacks, &free).is_empty() || desk.stores.unknown()) && let Some((c, goods)) = desk.stores.find(&lacks, here).map(|(c, _)| (c, desk.stores.free(c, None).map_or(want.clone(), |f| both(&want, &f)))) {
                 desk.stores.book(c, task, goods.clone());
+                self.helped.insert(id.into());
                 self.parts[i].by = Some((id.into(), task));
                 return Some(Hand { task, act: Act::Take { chest: c, goods }, part: Some(i), chest: true });
             }
@@ -266,6 +283,7 @@ impl Build {
         self.parts[i].by = Some((id.into(), task));
         self.worked = true;
         self.climbed.insert(id.into());
+        self.helped.insert(id.into());
         Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![] }, part: Some(i), chest: false })
     }
 
@@ -305,6 +323,8 @@ impl Build {
 impl Job for Build {
     fn room(&self, desk: &Desk) -> usize {
         let got = self.got(desk);
+        // It has to be those very ones too.
+        if self.tidy.is_some() { return if self.laden(desk).next().is_some() { 1000 } else { 0 }; }
         if self.cut.all { return if self.settled(0, &got) || self.parts[0].need.is_none() { 0 } else { 1000 }; }
         // It has to be that very one, not whoever is nearest.
         if self.parts.iter().any(|p| p.only.is_some() && p.need.is_some() && !p.done() && p.tries < TRIES) { return 1000; }
@@ -394,11 +414,18 @@ impl Job for Build {
             else {
                 // Nobody sees which dirt beside it was put there to climb on, but whoever has done that.
                 let climbed: Vec<String> = std::mem::take(&mut self.climbed).into_iter().filter(|b| self.near(desk, b)).collect();
-                if self.cut.all || climbed.is_empty() || self.round >= ROUNDS { Stage::Done("built and looked over".into()) } else {
+                if self.cut.all || climbed.is_empty() { Stage::Done("built and looked over".into()) }
+                else if self.round >= ROUNDS { Stage::Done("built and looked over, but something that they climbed on may still be there".into()) }
+                else {
                     self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b) }).collect();
                     self.joined = true;
                     Stage::Going("looking for what they climbed on".into())
                 }
+            };
+            // Whoever had nothing to do any more was let go with what it had left.
+            let stage = match stage {
+                Stage::Done(_) if self.laden(desk).next().is_some() && desk.now - *self.tidy.get_or_insert(desk.now) < TIDY => Stage::Going("bringing back what is left".into()),
+                other => { if !matches!(other, Stage::Done(_)) { self.tidy = None; } other }
             };
             // What comes after a wait is looked over again, however often that happens.
             if self.waiting { self.round = 1; self.worked = false; if !waited { self.since = desk.now; } }
@@ -411,6 +438,7 @@ impl Job for Build {
             match who {
                 Some((who, at, _)) => Stage::Waiting(format!("{} blocks to go. {who} stands at {} {} {}, where one goes", total(&left), at.x, at.y, at.z)),
                 None if crew.is_empty() => Stage::Waiting(desk.nobody("build")),
+                None if self.tidy.is_some() => Stage::Going("bringing back what is left".into()),
                 None => Stage::Going(format!("{} blocks to go", total(&left))),
             }
         };
