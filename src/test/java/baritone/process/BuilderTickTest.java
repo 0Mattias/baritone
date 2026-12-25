@@ -22,6 +22,7 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.TestWorld;
 import baritone.api.Settings;
+import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.process.PathingCommand;
@@ -37,6 +38,8 @@ import baritone.api.utils.IPlayerController;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
+import baritone.behavior.PathingBehavior;
+import baritone.pathing.path.PathExecutor;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
@@ -102,6 +105,7 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -120,6 +124,7 @@ public class BuilderTickTest {
 
         private boolean inTheAir;
         private boolean sneaks;
+        private boolean falls;
 
         private TestPlayer() {
             super(null, null, null, null, null, false, false);
@@ -132,7 +137,7 @@ public class BuilderTickTest {
 
         @Override
         public boolean onGround() {
-            return !inTheAir;
+            return !inTheAir && !falls;
         }
 
         @Override
@@ -354,6 +359,7 @@ public class BuilderTickTest {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.5));
         TestBaritone.set(Entity.class, player, "bb", new AABB(x + 0.2, y, z + 0.2, x + 0.8, y + 1.8, z + 0.8));
+        TestBaritone.set(Entity.class, player, "blockPosition", feet);
         player.xo = x + 0.5;
         player.yo = y;
         player.zo = z + 0.5;
@@ -1385,6 +1391,64 @@ public class BuilderTickTest {
         }
         assertEquals("places it from here", null, command.goal);
         assertFalse(builder.isPaused());
+    }
+
+    // on its way up to there
+    private void climbTo(int x, int y, int z) {
+        List<BetterBlockPos> positions = Arrays.asList(feet, new BetterBlockPos(x, y, z));
+        IPath path = (IPath) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPath.class}, (proxy, method, args) -> {
+            if (method.getName().equals("positions")) {
+                return positions;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+        PathExecutor current = TestBaritone.allocate(PathExecutor.class);
+        TestBaritone.set(PathExecutor.class, current, "path", path);
+        TestBaritone.set(PathingBehavior.class, baritone.getPathingBehavior(), "current", current);
+    }
+
+    /**
+     * With nothing else left to do, it would only climb back up there to close it. What it climbs on would have to go
+     * again, it would break its way down to that, and so on for ever
+     */
+    @Test
+    public void doesNotClimbOutOnlyToCloseTheWayIn() {
+        put(4, 69, 1, Blocks.AIR); // or it would be done in between
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(SIZE, 64, 1);
+        start();
+        player.falls = true;
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        builder.onTick(false, true);
+        climbTo(SIZE - 1, 68, 1);
+        for (int i = 0; i < 3; i++) {
+            assertNotNull("there's more to do up there", builder.onTick(false, true).goal);
+        }
+        put(4, 69, 1, Blocks.STONE);
+        builder.onTick(false, true);
+        for (int i = 0; i < 3; i++) {
+            assertNull("waits until it has landed", builder.onTick(false, true).goal);
+        }
+        assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        player.falls = false;
+        assertNull("places it from here", builder.onTick(false, true).goal);
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
+
+    /**
+     * What's far away is left for later when there's something to do nearby. But not for what it has just broken to get
+     * there, or it would turn round and close that before it's through
+     */
+    @Test
+    public void keepsGoingThroughWhatItHasBroken() {
+        set(settings.distanceTrim, true);
+        put(0, 71, 1, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(12, 64, 7);
+        assertTrue(goesInto(start(), 0, 72, 1));
+        put(SIZE - 1, 64, 7, Blocks.AIR);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("still goes there, not only to " + command.goal, goesInto(command, 0, 72, 1));
     }
 
     /**
