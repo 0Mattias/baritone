@@ -59,6 +59,10 @@ public final class SwarmOrder {
          * Go to the supplies, and take fireworks and an elytra there
          */
         REFILL,
+        /**
+         * Go that way high over the land and with hardly any fireworks, to see it
+         */
+        SCOUT,
         LAND,
         /**
          * Something a newer planner came up with
@@ -101,9 +105,14 @@ public final class SwarmOrder {
      */
     public final List<String> foes;
     /**
-     * For {@link Kind#GUARD}: go for one of them who is within this many blocks of the player
+     * For {@link Kind#GUARD}: go for one of them who is within this many blocks of the player. For {@link Kind#SCOUT}: no higher
+     * than about this
      */
     public final double out;
+    /**
+     * Unless it's told otherwise, a scout flies no higher than about this
+     */
+    private static final double SCOUT_HIGH = 330;
     /**
      * For {@link Kind#REFILL}: until it has this many fireworks, and this much is left of its elytra. The supplies are in
      * {@link #told}
@@ -165,7 +174,7 @@ public final class SwarmOrder {
      * This order on a clock that is this much ahead, except for {@link #until}
      */
     SwarmOrder later(final long ticks) {
-        if (this.told == null || ticks == 0 || this.kind == Kind.REFILL) {
+        if (this.told == null || ticks == 0 || this.kind == Kind.REFILL || this.kind == Kind.SCOUT) {
             return this;
         }
         final SwarmFix told = new SwarmFix(this.told.at, this.told.vel, this.told.time + ticks);
@@ -205,6 +214,9 @@ public final class SwarmOrder {
             case "refill":
                 return new SwarmOrder(n, until, Kind.REFILL, new SwarmFix(readVec(act.getAsJsonArray("at")), Vec3.ZERO, 0), null, Vec3.ZERO, Collections.emptyList(), 0,
                         act.get("rockets").getAsInt(), act.get("wing").getAsInt(), act.has("dim") ? act.get("dim").getAsString() : null);
+            case "scout":
+                return new SwarmOrder(n, until, Kind.SCOUT, new SwarmFix(readVec(act.getAsJsonArray("to")), Vec3.ZERO, 0), null, Vec3.ZERO, Collections.emptyList(),
+                        act.has("high") ? act.get("high").getAsDouble() : SCOUT_HIGH, 0, 0, null);
             case "land":
                 return new SwarmOrder(n, until, Kind.LAND, null, null, false);
             default:
