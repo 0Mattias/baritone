@@ -140,6 +140,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int TURNED_PER_TICK = 4;
     private static final int TURNED_TICKS = 40;
     private static final int TURNED_STANDS = 12;
+    private static final int IN_VAIN_TICKS = 400;
 
     // what a block does by itself, or while somebody uses it. nobody can place it like that, and it goes back by itself too
     private static final Set<Property<?>> IN_USE_PROPS =
@@ -173,6 +174,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BetterBlockPos, Integer> undone = new HashMap<>(); // how often it was right already, and then wrong again as we had to get through there
     private volatile LongOpenHashSet undoneTooOften = new LongOpenHashSet(); // replaced and never changed, searches read it
     private static final int UNDONE_TOO_OFTEN = 4;
+    private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
     private int noWayRound; // those, in a row
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
     private String name;
@@ -213,7 +215,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean pushedAside; // the part was dropped, and not by whoever wanted it
     private boolean noWayForPart; // not even one that breaks what is kept
     private final Map<BetterBlockPos, Optional<Goal>> turned = new HashMap<>(); // for a part: where to stand to place it the right way round
-    private int turnedFor;
+    private final Map<BetterBlockPos, Integer> turnedAt = new HashMap<>(); // when that was worked out
+    private int turnedTicks;
+    private final Set<BlockPos> standsInVain = new HashSet<>(); // of those, where we've stood and there was no way after all
+    private int inVainFor;
     private int turnedThisTick;
     private boolean turnedUnknown;
     public int stopAtHeight = 0;
@@ -242,7 +247,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.part = true;
         this.pushedAside = false;
         this.layer = 0;
-        this.turned.clear();
     }
 
     /**
@@ -359,6 +363,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.hopeless = new Long2ObjectOpenHashMap<>();
         this.attempts.clear();
         this.built = 0;
+        this.turned.clear();
+        this.standsInVain.clear();
         this.stoodInVain = 0;
         this.mayPretend = true;
         this.ticksPretending = 0;
@@ -1024,9 +1030,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         approxPlaceable = approxPlaceable(usable);
         turnedThisTick = 0;
         turnedUnknown = false;
-        if (++turnedFor >= TURNED_TICKS) {
-            turnedFor = 0;
-            turned.clear(); // there may be more to place it against by now
+        turnedTicks++;
+        if (++inVainFor >= IN_VAIN_TICKS) {
+            standsInVain.clear();
         }
         carried = ctx.player().getInventory().items.stream().limit(usable)
                 .filter(stack -> stack.getItem() instanceof BlockItem)
@@ -1327,10 +1333,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private Optional<Goal> whereToTurn(BetterBlockPos pos, BlockState desired) {
         Optional<Goal> known = turned.get(pos);
-        if (known == null && turnedThisTick < TURNED_PER_TICK) {
+        // there may be more to place it against by now. until we've looked again it stays as it was, or we'd set off for somewhere else
+        if ((known == null || turnedTicks - turnedAt.get(pos) >= TURNED_TICKS) && turnedThisTick < TURNED_PER_TICK) {
             turnedThisTick++;
             known = standsToPlace(pos, desired);
             turned.put(pos, known);
+            turnedAt.put(pos, turnedTicks);
         }
         turnedUnknown |= known == null;
         return known;
@@ -1355,8 +1363,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockStateInterface bsi = new BlockStateInterface(ctx);
         List<BlockPos> free = new ArrayList<>();
         for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
-            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y) {
-                continue; // it would be in the way itself
+            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || standsInVain.contains(stand)) {
+                continue; // it would be in the way itself, or that wasn't any good
             }
             if (MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY(), stand.getZ()) && MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY() + 1, stand.getZ())
                     && MovementHelper.canWalkOn(bsi, stand.getX(), stand.getY() - 1, stand.getZ()) == onGround) {
@@ -1442,6 +1450,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                                 attempts.remove(pos);
                                 if (!(desired.getBlock() instanceof AirBlock)) {
                                     built++;
+                                    standsInVain.clear();
                                 }
                             }
                             observedCompleted.add(BetterBlockPos.longHash(pos));
@@ -1452,7 +1461,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                                 incorrectPositions.add(pos);
                             }
                             if (observedCompleted.remove(BetterBlockPos.longHash(pos)) && !(desired.getBlock() instanceof AirBlock)) {
-                                if (undone.merge(pos, 1, Integer::sum) == UNDONE_TOO_OFTEN) {
+                                if (undone.merge(pos, 1, Integer::sum) == (part ? PART_UNDONE_TOO_OFTEN : UNDONE_TOO_OFTEN)) {
                                     // the way to one block goes through another one, again and again. so look for one without it
                                     LongOpenHashSet more = new LongOpenHashSet(undoneTooOften);
                                     more.add(BetterBlockPos.longHash(pos));
@@ -1556,6 +1565,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * We've stood here for a moment and there was no way to place any of it, so try those from another side
      */
     private void notFrom(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        if (turned.values().removeIf(stands -> stands.isPresent() && stands.get().isInGoal(feet.x, feet.y, feet.z))) {
+            // from the middle of the block it looked as if it could be done, but only just
+            standsInVain.add(new BlockPos(feet));
+            inVainFor = 0;
+        }
         for (BetterBlockPos pos : dependingOnTheSpot(bcc)) {
             Goal goal = goalToPlace(bcc, pos);
             if (goal.isInGoal(feet.x, feet.y, feet.z)) {

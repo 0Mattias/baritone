@@ -22,12 +22,14 @@ import baritone.TestBaritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
+import baritone.utils.PathingCommandContext;
 import baritone.utils.schematic.StaticSchematic;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -45,6 +47,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.junit.After;
 import org.junit.Test;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -412,6 +415,29 @@ public class SwarmGroundTest {
             assertFalse("" + facing, command.goal.isInGoal(behind.getX(), 64, behind.getZ()));
             this.ground.drop();
             this.ground.quiet();
+        }
+    }
+
+    /**
+     * Every two seconds it forgot where to stand, and until it had worked that out again it set off for somewhere else. And
+     * where there was no way after all it stood for ever, or went to and fro between two such places
+     */
+    @Test
+    public void staysWithAPlaceToStandUntilThatIsNoGood() throws ReflectiveOperationException {
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_STAIRS, 1));
+        PathingCommand command = this.buildOne(Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+        final BetterBlockPos stand = new BetterBlockPos(8, 64, 10);
+        for (int tick = 0; tick < 100; tick++) {
+            assertTrue("tick " + tick, command.goal.isInGoal(stand.x, stand.y, stand.z));
+            command = this.builderTick(false);
+        }
+        final Method notFrom = Arrays.stream(BuilderProcess.class.getDeclaredMethods()).filter(method -> method.getName().equals("notFrom")).findFirst().get();
+        notFrom.setAccessible(true);
+        notFrom.invoke(this.builder, ((PathingCommandContext) command).desiredCalcContext, stand);
+        for (int tick = 0; tick < 100; tick++) {
+            command = this.builderTick(false);
+            assertNotNull("there are others", command.goal);
+            assertFalse("tick " + tick, command.goal.isInGoal(stand.x, stand.y, stand.z));
         }
     }
 
