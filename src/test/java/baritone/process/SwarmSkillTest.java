@@ -981,6 +981,26 @@ public class SwarmSkillTest {
         assertTrue(this.finish(task, process).done);
     }
 
+    @Test
+    public void digsItsWayOutThroughABankThatIsTooHigh() {
+        for (int x = 2; x < 14; x++) {
+            for (int z = 2; z < 14; z++) {
+                this.yard.put(x, 60, z, Blocks.NETHERRACK);
+                for (int y = 61; y < 64; y++) {
+                    this.yard.put(x, y, z, x == 8 && z == 8 ? y == 61 ? Blocks.LAVA : Blocks.AIR : Blocks.NETHERRACK);
+                }
+            }
+        }
+        final BlockPos feet = new BlockPos(8, 61, 8);
+        final BlockPos first = SwarmUseProcess.bankToCut(this.yard.world(), feet, Set.of());
+        assertEquals("down to a floor just above the lava, from the top on", 63, first.getY());
+        this.yard.put(first.getX(), first.getY(), first.getZ(), Blocks.AIR);
+        final BlockPos second = SwarmUseProcess.bankToCut(this.yard.world(), feet, Set.of());
+        assertEquals(first.below(), second);
+        this.yard.put(second.getX(), second.getY(), second.getZ(), Blocks.AIR);
+        assertEquals(second, SwarmUseProcess.wayOut(this.yard.world(), feet, false).getLast());
+    }
+
     /**
      * Its arm is longer than theirs
      */

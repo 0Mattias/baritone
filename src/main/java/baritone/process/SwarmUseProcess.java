@@ -87,6 +87,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final int SHUT_TICKS = 2;
     private static final int OUT_TICKS = 300;
     private static final int OUT_PLACES = 4000;
+    // it swims a block in half a second, and each half second in lava costs as much as an arrow
+    private static final int LONG_WAY = 3;
+    private static final int BANK_TICKS = 40;
     private static final int BLIND_TICKS = 20;
     // a bite takes 32 ticks, and a slow server takes longer
     private static final int EAT_TICKS = 100;
@@ -120,6 +123,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private int blind;
     private int since;
     private BlockPos digs; // what it digs up right now
+    private BlockPos bankPos;
+    private int bank;
     private int before;
     private boolean clicked;
     private boolean lay;
@@ -969,6 +974,39 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         final List<BlockPos> way = wayOut(ctx.world(), feet, !lava && ctx.player().isUnderWater());
         // with nowhere to go the top is still the best place
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        if (lava && (way.isEmpty() || way.size() > LONG_WAY)) {
+            // whoever fell in from a bank that is too high to climb gets out sooner through the bank
+            final BlockPos cut = bankToCut(ctx.world(), feet, this.hopeless);
+            if (cut != null) {
+                final int before = this.since;
+                final boolean digs = this.dig(cut);
+                this.bank = cut.equals(this.bankPos) ? this.bank + 1 : 0;
+                this.bankPos = cut;
+                if (this.bank > BANK_TICKS) {
+                    this.hopeless.add(cut);
+                }
+                this.since = before;
+                if (digs) {
+                    return STAY;
+                }
+            }
+        }
+        if (!lava && way.isEmpty()) {
+            // a hole that has run full, with a lid on it. it digs five times as fast with its feet on the ground
+            for (int up = 2; up <= 4; up++) {
+                final BlockPos lid = feet.above(up);
+                if (!isFree(ctx.world(), lid) && !this.hopeless.contains(lid)) {
+                    final int before = this.since;
+                    final boolean digs = this.dig(lid);
+                    this.since = before;
+                    if (digs) {
+                        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, up > 3);
+                        return STAY;
+                    }
+                    break;
+                }
+            }
+        }
         if (way.size() > 1) {
             final BlockPos next = way.get(1).getX() == feet.getX() && way.get(1).getZ() == feet.getZ() && way.size() > 2 && way.get(2).getY() <= way.get(1).getY() ? way.get(2) : way.get(1);
             final Vec3 to = Vec3.atBottomCenterOf(next).subtract(ctx.playerFeetAsVec()).multiply(1, 0, 1);
@@ -981,6 +1019,28 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             }
         }
         return STAY;
+    }
+
+    /**
+     * What to dig away beside it so that there is something to climb onto: a floor just above the lava, with room for it
+     */
+    static BlockPos bankToCut(final Level world, final BlockPos feet, final Set<BlockPos> hopeless) {
+        for (final BlockPos level : new BlockPos[]{feet.above(), feet}) {
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                final BlockPos floor = level.relative(side).below();
+                final BlockPos[] room = {level.relative(side).above(), level.relative(side)};
+                if (isFree(world, floor) || !world.getFluidState(floor).isEmpty() || !isFree(world, level.above()) || Stream.of(room).anyMatch(pos -> hopeless.contains(pos)
+                        || !world.getFluidState(pos).isEmpty() || !isFree(world, pos) && world.getBlockState(pos).getDestroySpeed(world, pos) < 0)) {
+                    continue;
+                }
+                for (final BlockPos pos : room) {
+                    if (!isFree(world, pos)) {
+                        return pos;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /**
