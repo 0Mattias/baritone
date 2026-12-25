@@ -207,7 +207,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BlockState, Integer> inTheWay = new HashMap<>(); // and what has to stay, as of the last fullRecalc
     private int outsideWorld; // and what's too high up or too far down for any block
     private final Set<BetterBlockPos> open = new HashSet<>(); // see isOpen, for this tick
+    private final Set<BetterBlockPos> closed = new HashSet<>(); // and what isn't. a room is asked about once for every place in it
     private Set<BetterBlockPos> goingToPlace = Collections.emptySet(); // as of the last tick
+    private volatile LongOpenHashSet onlyOnesToClickOn = new LongOpenHashSet(); // see findOnlyOnesToClickOn. replaced and never changed, searches read it
     private final Map<BetterBlockPos, Attempts> attempts = new HashMap<>(); // of those, see mayDependOnTheSpot
     private int built; // since the start, not counting what's only cleared away
     private int stoodInVain; // ticks in a row in our goal, with nothing to do from there
@@ -754,7 +756,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         continue; // irrelevant
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
-                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z)) {
+                    if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !valid(curr, desired, false) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
                         if (rot.isPresent()) {
@@ -818,6 +820,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired) && !bcc.isPossiblyProtected(x, y, z)) {
                         if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(desired) && !wasRight) {
                             continue; // see GoalBeside for those
+                        }
+                        if (dy > 0 && wouldKeepUsDown(desired, x, y, z)) {
+                            continue; // from beside it
                         }
                         if (waitsForTheOneBelow(bcc.bsi, new BetterBlockPos(x, y, z))) {
                             continue; // with this above it, and others around it, we'd have to dig our way to that one
@@ -909,6 +914,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean isFreeButForUs(BlockPos pos, BlockState state) {
         VoxelShape voxelshape = state.getCollisionShape(ctx.world(), pos);
         return voxelshape.isEmpty() || ctx.world().isUnobstructed(ctx.player(), voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    /**
+     * We sneak to place things, and an upper slab fits right above us then. But we couldn't stand up any more, or jump
+     */
+    private boolean wouldKeepUsDown(BlockState state, int x, int y, int z) {
+        VoxelShape voxelshape = state.getCollisionShape(ctx.world(), new BlockPos(x, y, z));
+        if (voxelshape.isEmpty()) {
+            return false;
+        }
+        AABB body = ctx.player().getBoundingBox();
+        AABB standing = new AABB(body.minX, body.minY, body.minZ, body.maxX, body.minY + 1.8, body.maxZ);
+        return voxelshape.bounds().move(x, y, z).intersects(standing);
     }
 
     private Optional<Placement> possibleToPlace(BlockState toPlace, int x, int y, int z, BlockStateInterface bsi) {
@@ -1260,6 +1278,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
+        onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, goingToPlace); // we may only just have put it there
         Optional<Tuple<BetterBlockPos, Rotation>> toBreak = toBreakNearPlayer(bcc);
         if (toBreak.isPresent() && isSafeToCancel && ctx.player().onGround()) {
             // we'd like to pause to break this block
@@ -1870,6 +1889,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private Goal assemble(BuilderCalculationContext bcc, List<BlockState> approxPlaceable, boolean logMissing) {
         open.clear();
+        closed.clear();
         List<BetterBlockPos> placeable = new ArrayList<>();
         List<BetterBlockPos> breakable = new ArrayList<>();
         List<BetterBlockPos> sourceLiquids = new ArrayList<>();
@@ -1931,9 +1951,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         });
         incorrectPositions.removeAll(outOfBounds);
         isDrying |= !flowingLiquids.isEmpty();
+        onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, placeable);
         List<Goal> toBreak = new ArrayList<>();
         breakable.stream()
                 .filter(pos -> sourceLiquids.isEmpty() || !waterFirst(bcc, pos.x, pos.y, pos.z))
+                .filter(pos -> !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)))
                 .forEach(pos -> toBreak.add(breakGoal(pos, bcc)));
         List<Goal> toPlace = new ArrayList<>(toTurn);
         // List.contains for every position was quadratic, and placeable is in the thousands on a big build
@@ -2187,6 +2209,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether that's more than a hole that is closed all around, unless we are in there
      */
     private boolean isOpen(BuilderCalculationContext bcc, BetterBlockPos spot) {
+        if (closed.contains(spot)) {
+            return false;
+        }
         BetterBlockPos feet = ctx.playerFeet();
         Set<BetterBlockPos> seen = new HashSet<>();
         Deque<BetterBlockPos> next = new ArrayDeque<>();
@@ -2207,6 +2232,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         if (next.isEmpty()) {
+            closed.addAll(seen); // we've been to all of it
             return false;
         }
         open.addAll(seen);
@@ -2238,6 +2264,30 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return sides;
+    }
+
+    /**
+     * What isn't part of the build, but the only thing there is to click on for a block that has to be turned some way.
+     * It has to stay until that is placed: what we'd put there to climb on, we'd dig out and put back for ever
+     */
+    private LongOpenHashSet findOnlyOnesToClickOn(BuilderCalculationContext bcc, Collection<BetterBlockPos> placeable) {
+        LongOpenHashSet found = new LongOpenHashSet();
+        for (BetterBlockPos pos : placeable) {
+            BlockState there = bcc.bsi.get0(pos);
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+            if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !holdsUs(desired) || !isUpToTheClick(desired)) {
+                continue; // a torch would only fall off again with it
+            }
+            Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
+            if (sides.size() == 1) {
+                BetterBlockPos against = pos.relative(sides.iterator().next());
+                BlockState wanted = bcc.getSchematic(against.x, against.y, against.z, bcc.bsi.get0(against));
+                if (wanted == null || wanted.getBlock() instanceof AirBlock) {
+                    found.add(BetterBlockPos.longHash(against));
+                }
+            }
+        }
+        return found;
     }
 
     private static Set<Direction> sidesOutside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
@@ -2614,6 +2664,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         hopeless = new Long2ObjectOpenHashMap<>();
         attempts.clear();
         goingToPlace = Collections.emptySet();
+        onlyOnesToClickOn = new LongOpenHashSet();
         leftHoles = false;
         forgetWater();
         forgetStands();
@@ -2949,6 +3000,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         @Override
         public double breakCostMultiplierAt(int x, int y, int z, BlockState current) {
             if ((!allowBreak && !allowBreakAnyway.contains(current.getBlock())) || isPossiblyProtected(x, y, z)) {
+                return COST_INF;
+            }
+            if (!mayBreakKept && onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                 return COST_INF;
             }
             BlockState sch = getSchematic(x, y, z, current);
