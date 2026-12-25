@@ -774,6 +774,10 @@ public final class Bench {
         double px = side == 0 ? along : side == 1 ? along : side == 2 ? out : 9 - out;
         double pz = side == 0 ? out : side == 1 ? 9 - out : along;
         int y = PLATFORM + 40;
+        s.add(() -> {
+            baritone.getPathingBehavior().cancelEverything();
+            waitTicks(20); // or the last crop is back in the same tick in which it was broken, as if the server hadn't allowed it
+        });
         if (round == 0) {
             s.add(() -> command("gamemode spectator @a", "tp @a " + (fieldX() + 24) + " " + (y + 3) + " " + (spawn.getZ() + 24)));
             s.add(() -> waitTicks(40));
@@ -808,7 +812,8 @@ public final class Bench {
                 }
                 return true;
             };
-            startJob("round" + range + "-" + round, 1500, none, Bench::where, () -> baritone.getFarmProcess().farm(range));
+            startJob("round" + range + "-" + round, 1500, none, () -> where() + ",ripe=" + java.util.stream.IntStream.range(0, 81).mapToObj(i -> new BlockPos(fieldX() + 20 + i % 9, y, spawn.getZ() + 20 + i / 9))
+                    .filter(p -> p.distSqr(center) <= range * range && mc().level.getBlockState(p).getBlock() == Blocks.WHEAT && mc().level.getBlockState(p).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7).map(p -> p.toShortString().replace(" ", "")).collect(java.util.stream.Collectors.joining(";")), () -> baritone.getFarmProcess().farm(range));
         });
     }
 
