@@ -160,6 +160,13 @@ public class LavaDodgeTest {
         assertEquals(null, LavaDodge.whereItComes(world));
         world.standAt(8.86, FEET, 8.5);
         assertEquals(new BetterBlockPos(9, FEET, 8), LavaDodge.whereItComes(world));
+        world.set(10, FEET, 8, Blocks.AIR.defaultBlockState());
+        world.set(12, FEET, 8, lava(0)); // two more until it's there, and it gets no further
+        Long2IntOpenHashMap arrival = LavaDodge.spread(world.world(), HERE);
+        assertEquals(null, LavaDodge.whereItGetsTo(world, arrival, 45));
+        assertEquals(new BetterBlockPos(9, FEET, 8), LavaDodge.whereItGetsTo(world, arrival, 90));
+        world.standAt(8.6, FEET, 8.5);
+        assertEquals(null, LavaDodge.whereItGetsTo(world, arrival, 90));
     }
 
     @Test
@@ -256,5 +263,16 @@ public class LavaDodgeTest {
     public void staysWhereItIsWhenOnlyItsEdgeBurns() {
         floor(0, 15, 0, 15);
         assertEquals(HERE, goesTo());
+    }
+
+    @Test
+    public void walksOnWhereThatLeadsAwayFromIt() {
+        floor(0, 15, 0, 15);
+        world.set(12, FEET, 8, lava(0));
+        Long2IntOpenHashMap arrival = LavaDodge.spread(world.world(), HERE);
+        List<BetterBlockPos> away = Arrays.asList(HERE, HERE.west(), HERE.west(2), HERE.west(3), HERE.west(4), HERE.west(5));
+        assertFalse(LavaDodge.cutsOff(arrival, away, new double[]{0, 5, 10, 15, 20, 25}));
+        List<BetterBlockPos> towards = Arrays.asList(HERE, HERE.east(), HERE.east(2), HERE.east(3));
+        assertTrue(LavaDodge.cutsOff(arrival, towards, new double[]{0, 5, 10, 15}));
     }
 }
