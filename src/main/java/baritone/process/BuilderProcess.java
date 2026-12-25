@@ -1427,7 +1427,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 free.add(stand.immutable());
             }
         }
-        free.sort(Comparator.comparingDouble(stand -> stand.distSqr(pos))); // there may be more than we take
+        if (!part) { // there may be more than we take. a part is done sooner without that, the nearest are more often in the way of the next one
+            free.sort(Comparator.comparingDouble(stand -> stand.distSqr(pos)));
+        }
         for (Direction against : Direction.values()) {
             BlockPos on = pos.relative(against);
             BlockState there = ctx.world().getBlockState(on);
