@@ -799,7 +799,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         LongOpenHashSet needed = new LongOpenHashSet(dams);
         needed.removeIf((long there) -> {
             BlockPos pos = BlockPos.of(there);
-            return bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ());
+            return bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ())
+                    && !(bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock); // for as long as the one above it is needed
         });
         boolean less = needed.size() < dams.size();
         dams = needed;
