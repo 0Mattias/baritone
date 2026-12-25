@@ -308,6 +308,17 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     /**
+     * What it takes to break that
+     */
+    static double costOfGettingLoose(CalculationContext context, BlockStateInterface bsi, BetterBlockPos src, BetterBlockPos dest) {
+        double cost = 0;
+        for (BetterBlockPos pos : whatHoldsUsDown(bsi, src, dest)) {
+            cost += getMiningDurationTicks(context, pos.x, pos.y, pos.z, false);
+        }
+        return cost < COST_INF ? cost : 0;
+    }
+
+    /**
      * Whether it lies on water, where canWalkThrough says yes to it. We walk over it, but from below it's in the way
      */
     static boolean isLidOnWater(Block block) {
