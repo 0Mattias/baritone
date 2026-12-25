@@ -1,4 +1,4 @@
-# fourteenth run: circling 1 and 2 with their older build, the group after with the company account's finds, and group 7 on the newer versions
+# fourteenth run, once more with the review's mend for a build that stops: groups 7 and 8 together, here and on the newer versions
 V-circ1 | circling | seven vs go | 1
 & V-circ2 | circling | seven vs go | 2
 E-look | second_look | eight | a,b,c,e
@@ -7,9 +7,10 @@ E-build | build | eight | C1,C2,C3,C4
 & E-core | core | eight |
 E-56 | batch56 | eight |
 & E-gaps | gaps | eight |
-E-skills | skills | eight |
-& E-routes | flights | eight | routes --only H1,H4,H9,N1,R1,S2-1,S2-5,S3-1,S3-3
-E-worlds*2 | worlds | eight vs go | --each 2 --part {i} --base 7000050
+E-snow | snow | eight | --only one,in,thin
+& E-skills | skills | eight |
+E-routes | flights | eight | routes --n 1
+E-worlds*2 | worlds | eight vs six | --each 2 --part {i} --base 7000050
 X26.2 | versions | k26.2 | 1 2 5 6 7 8 9
 X1.21.10 | versions | k1.21.10 | 1 2 3 5 6 7
 X1.21.5 | versions | k1.21.5 | 1 2 3 5 6 7
