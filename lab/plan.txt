@@ -1,5 +1,5 @@
-# why two of the circling test's 36 ordinary flights went wrong. Each pair on one machine
-again-cure | circling | circling | 8 --only H1,H2,H3,H2,H3,H2,H3,H2,H3,H2,H3
-& again-without | circling | second | 8 --only H1,H2,H3,H2,H3,H2,H3,H2,H3,H2,H3
-again2-cure | circling | circling | 8 --only H2,H3,H3,H3,H2,H2,H3,H2,H3,H2,H3
-& again2-without | circling | second | 8 --only H2,H3,H3,H3,H2,H2,H3,H2,H3,H2,H3
+# the two flights that went wrong, each time in a world that nobody has been in
+cold1-cure | circling | circling | 8 --only H6,H2,H3 --fresh 6
+& cold1-without | circling | second | 8 --only H6,H2,H3 --fresh 6
+cold2-cure | circling | circling | 8 --only H1,H2,H3 --fresh 5
+& cold2-without | circling | second | 8 --only H1,H2,H3 --fresh 5

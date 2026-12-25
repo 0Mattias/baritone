@@ -37,12 +37,12 @@ def why(lab, g, f, at):
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("row", type=int); a.add_argument("--n", type=int); a.add_argument("--only", default=""); a.add_argument("--view", type=int, default=12); a = a.parse_args(more)
+    a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("row", type=int); a.add_argument("--n", type=int); a.add_argument("--only", default=""); a.add_argument("--fresh", type=int, default=0, help="this many rounds, each in a world that nobody has been in"); a.add_argument("--view", type=int, default=12); a = a.parse_args(more)
     row = a.row
     if row == 8:
         names = a.only.split(",") if a.only else list(ROUTES); fs = []
-        for seed in sorted({WHERE[n][0] for n in names}):
-            s = server(lab, seed, a.view, f"server-{seed}"); g = lab.game(f"Cure{seed}", view=a.view, heap="3G").start().join()
+        for seed, k in [(seed, k) for k in range(a.fresh or 1) for seed in sorted({WHERE[n][0] for n in names})]:
+            s = server(lab, seed, a.view, f"server-{seed}-{k}"); g = lab.game(f"Cure{seed % 100000}x{k}", view=a.view, heap="3G").start().join()
             for n in [n for n in names if WHERE[n][0] == seed]:
                 at = g.mark(); f = fly(lab, s, g, WHERE[n][2], WHERE[n][1], ["elytraChatSpam true"]); c = say(lab, "flight", n, len(fs) + 1, f); fs.append((n, f, c)); why(lab, g, f, at)
             g.stop(); s.stop()

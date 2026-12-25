@@ -7,7 +7,7 @@ a = argparse.ArgumentParser(allow_abbrev=False)
 a.add_argument("part")
 for o in ("new", "old", "src", "mc", "mod", "out", "control"): a.add_argument("--" + o)
 a, more = a.parse_known_args()
-lab = Lab(a.out, a.mc, a.mod, {"new": a.new, "old": a.old})
+lab = Lab(a.out, a.mc, a.mod, {"new": a.new, "old": a.old}, "work-" + pathlib.Path(a.out).name)  # two runs on a machine must not share a world
 lab.src = pathlib.Path(a.src).resolve() if a.src else None
 lab.control = pathlib.Path(a.control).resolve() if a.control else None
 bad = 0
