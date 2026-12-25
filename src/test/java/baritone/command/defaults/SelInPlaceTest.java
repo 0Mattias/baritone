@@ -22,6 +22,9 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.api.command.exception.CommandException;
+import baritone.api.command.exception.CommandInvalidStateException;
+import baritone.api.event.events.WorldEvent;
+import baritone.api.event.events.type.EventState;
 import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.command.argument.ArgConsumer;
@@ -47,6 +50,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 /**
  * The settings that turn, mirror and move schematics are for schematics. What is selected stays where it is.
@@ -149,6 +153,14 @@ public class SelInPlaceTest {
     @Test
     public void aTunnelStaysWhereItIs() throws CommandException {
         staysWhereItIs(3 * 2 * 9, () -> builder.clearArea(new BlockPos(X + 1, Y, Z), new BlockPos(X - 1, Y + 1, Z - 8)));
+    }
+
+    @Test
+    public void bothCornersAreInTheSameWorld() throws CommandException {
+        sel("pos1").run();
+        baritone.getGameEventHandler().onWorldEvent(new WorldEvent(null, EventState.PRE));
+        assertThrows(CommandInvalidStateException.class, () -> sel("pos2").run());
+        assertEquals(0, baritone.getSelectionManager().getSelections().length);
     }
 
     @Test

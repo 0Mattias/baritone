@@ -17,9 +17,11 @@
 
 package baritone.api.process;
 
+import baritone.api.BaritoneAPI;
 import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.BlockOptionalMetaLookup;
 
+import java.util.Arrays;
 import java.util.stream.Stream;
 import net.minecraft.world.level.block.Block;
 
@@ -74,7 +76,11 @@ public interface IMineProcess extends IBaritoneProcess {
      * @param boms The blocks to mine
      */
     default void mine(int quantity, BlockOptionalMeta... boms) {
-        mine(quantity, new BlockOptionalMetaLookup(boms));
+        if (BaritoneAPI.getSettings().mineDropsConsiderSilkTouch.value) {
+            mine(quantity, new BlockOptionalMetaLookup(Arrays.asList(boms), true));
+        } else {
+            mine(quantity, new BlockOptionalMetaLookup(boms));
+        }
     }
 
     /**
@@ -93,11 +99,9 @@ public interface IMineProcess extends IBaritoneProcess {
      * @param blocks   The blocks to mine
      */
     default void mine(int quantity, Block... blocks) {
-        mine(quantity, new BlockOptionalMetaLookup(
-                Stream.of(blocks)
-                        .map(BlockOptionalMeta::new)
-                        .toArray(BlockOptionalMeta[]::new)
-        ));
+        mine(quantity, Stream.of(blocks)
+                .map(BlockOptionalMeta::new)
+                .toArray(BlockOptionalMeta[]::new));
     }
 
     /**

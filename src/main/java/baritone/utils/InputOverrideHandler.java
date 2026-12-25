@@ -19,11 +19,24 @@ package baritone.utils;
 
 import baritone.Baritone;
 import baritone.api.BaritoneAPI;
+import baritone.api.event.events.BlockChangeEvent;
 import baritone.api.event.events.TickEvent;
+import baritone.api.event.events.WorldEvent;
+import baritone.api.utils.Helper;
 import baritone.api.utils.IInputOverrideHandler;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import net.minecraft.client.player.KeyboardInput;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.VegetationBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -45,6 +58,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
 
     private final BlockBreakHelper blockBreakHelper;
     private final BlockPlaceHelper blockPlaceHelper;
+    private final Refused refused = new Refused();
 
     public InputOverrideHandler(Baritone baritone) {
         super(baritone);
@@ -94,8 +108,25 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
             // this would use whatever is in its place until then, and throw it if that's an ender pearl
             setInputForceState(Input.CLICK_RIGHT, false);
         }
-        blockBreakHelper.tick(isInputForcedDown(Input.CLICK_LEFT));
-        blockPlaceHelper.tick(isInputForcedDown(Input.CLICK_RIGHT));
+        Level world = ctx.world();
+        if (refused.tick(pos -> world.getBlockState(pos), this::hasOtherReason)) {
+            Helper.HELPER.logDirect("The server puts back what I break or place here, so I'll leave that alone for five minutes");
+        }
+        boolean breaks = isInputForcedDown(Input.CLICK_LEFT);
+        boolean places = isInputForcedDown(Input.CLICK_RIGHT);
+        HitResult aim = breaks || places ? ctx.objectMouseOver() : null;
+        if (world != null && aim != null && aim.getType() == HitResult.Type.BLOCK) {
+            // a click changes the block itself, or puts something in front of it
+            BlockPos clicked = ((BlockHitResult) aim).getBlockPos();
+            BlockPos inFront = clicked.relative(((BlockHitResult) aim).getDirection());
+            BlockState clickedBefore = world.getBlockState(clicked);
+            BlockState inFrontBefore = world.getBlockState(inFront);
+            click(breaks, places);
+            noteChange(world, clicked, clickedBefore);
+            noteChange(world, inFront, inFrontBefore);
+        } else {
+            click(breaks, places);
+        }
 
         if (inControl()) {
             if (ctx.player().input.getClass() != PlayerMovementInput.class) {
@@ -108,6 +139,57 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         }
         // only set it if it was previously incorrect
         // gotta do it this way, or else it constantly thinks you're beginning a double tap W sprint lol
+    }
+
+    private void click(boolean left, boolean right) {
+        blockBreakHelper.tick(left);
+        blockPlaceHelper.tick(right);
+    }
+
+    private void noteChange(Level world, BlockPos pos, BlockState before) {
+        BlockState after = world.getBlockState(pos);
+        // a plant that the server doesn't want there says nothing about the place, it can be too dark for it. #farm counts those
+        if (after != before && !(after.getBlock() instanceof VegetationBlock)) {
+            refused.changed(pos, before);
+        }
+    }
+
+    /**
+     * Whether a block can be back for some reason that has nothing to do with who may build there
+     */
+    boolean hasOtherReason(BlockPos pos, long ticks) {
+        return wasDroppedAt(pos, ticks) || isSomebodyInTheWay(pos);
+    }
+
+    private boolean wasDroppedAt(BlockPos pos, long ticks) {
+        return ctx.entitiesStream().anyMatch(entity -> entity instanceof ItemEntity && entity.tickCount <= ticks && entity.distanceToSqr(Vec3.atCenterOf(pos)) < 4);
+    }
+
+    // nothing can be placed into somebody, and where they are we see a moment later than the server does. where several
+    // build together that happens all the time
+    private boolean isSomebodyInTheWay(BlockPos pos) {
+        if (!ctx.world().getBlockState(pos).canBeReplaced()) {
+            return false; // something was broken here
+        }
+        AABB around = new AABB(pos).inflate(1);
+        return ctx.entitiesStream().anyMatch(entity -> entity instanceof Player && entity != ctx.player() && entity.blocksBuilding && entity.getBoundingBox().intersects(around));
+    }
+
+    @Override
+    public void onBlockChange(BlockChangeEvent event) {
+        event.getBlocks().forEach(change -> refused.serverSays(change.first(), change.second()));
+    }
+
+    @Override
+    public void onWorldEvent(WorldEvent event) {
+        refused.clear();
+    }
+
+    /**
+     * What the server doesn't let us break or place
+     */
+    public Refused getRefused() {
+        return refused;
     }
 
     private boolean inControl() {

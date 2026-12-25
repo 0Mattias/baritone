@@ -22,6 +22,8 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -29,8 +31,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
@@ -49,6 +55,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * One chunk of air at 0, 0, to put blocks in, and a player to stand in it, for asking a movement what it does there.
@@ -61,9 +69,10 @@ public final class TestWorld implements IPlayerContext {
     private static final int HEIGHT = 384;
 
     private final Minecraft minecraft;
-    private final LocalPlayer player;
+    private final Body player;
     private final ClientLevel level;
     private final LevelChunkSection[] sections = new LevelChunkSection[HEIGHT / 16];
+    private final List<Entity> entities = new ArrayList<>();
     private BlockPos lookingAt;
 
     /**
@@ -83,10 +92,64 @@ public final class TestWorld implements IPlayerContext {
         }
     }
 
+    /**
+     * Never made with this constructor
+     */
+    private static final class Body extends LocalPlayer {
+
+        private boolean levitating;
+        private float digSpeed;
+
+        private Body() {
+            super(null, null, null, null, null, net.minecraft.world.entity.player.Input.EMPTY, false);
+        }
+
+        @Override
+        public boolean isShiftKeyDown() {
+            return input != null && super.isShiftKeyDown(); // no keys at all unless the test gives it some
+        }
+
+        // the rest would look at more of the player than there is
+        @Override
+        public float getDestroySpeed(BlockState state) {
+            return digSpeed;
+        }
+
+        @Override
+        public boolean hasCorrectToolForDrops(BlockState state) {
+            return !state.requiresCorrectToolForDrops();
+        }
+
+        @Override
+        public boolean isFallFlying() {
+            return false;
+        }
+
+        @Override
+        public boolean hasEffect(Holder<MobEffect> effect) {
+            return levitating && effect == MobEffects.LEVITATION;
+        }
+
+        @Override
+        public boolean isInLava() {
+            return false;
+        }
+
+        @Override
+        public boolean onClimbable() {
+            return false;
+        }
+
+        @Override
+        public boolean isSwimming() {
+            return false;
+        }
+    }
+
     public TestWorld() {
         TestSettings.get(); // before anything of the game is touched
         minecraft = TestBaritone.allocate(Minecraft.class);
-        player = TestBaritone.allocate(LocalPlayer.class);
+        player = TestBaritone.allocate(Body.class);
         level = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(Minecraft.class, minecraft, "gameThread", Thread.currentThread());
 
@@ -105,6 +168,7 @@ public final class TestWorld implements IPlayerContext {
         TestBaritone.set(Level.class, level, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         TestBaritone.set(ClientLevel.class, level, "chunkSource", chunks);
 
+        TestBaritone.set(Entity.class, player, "level", level);
         TestBaritone.set(Entity.class, player, "eyeHeight", 1.62F);
         TestBaritone.set(Entity.class, player, "deltaMovement", Vec3.ZERO);
         TestBaritone.giveInventory(player);
@@ -114,8 +178,48 @@ public final class TestWorld implements IPlayerContext {
         sections[(y - MIN_Y) >> 4].setBlockState(x, y & 15, z, state, false);
     }
 
+    /**
+     * With this speed and nothing in the hand. 1 is the usual one, and 0.2 the one while floating
+     */
+    public void digAt(float speed) {
+        player.digSpeed = speed;
+    }
+
+    public void levitate(boolean levitating) {
+        player.levitating = levitating;
+    }
+
+    public void add(Entity entity) {
+        entities.add(entity);
+    }
+
     public void standAt(double x, double y, double z) {
         TestBaritone.set(Entity.class, player, "position", new Vec3(x, y, z));
+        player.xo = x;
+        player.yo = y;
+        player.zo = z;
+    }
+
+    /**
+     * What can be reached is asked of the Baritone that has this player, which is the one of {@link Baritone#settings()}
+     * once this player is in its game. Everyone who does this has to {@link #leaveGame()} afterwards
+     */
+    public void joinGame() {
+        joinGame(player);
+    }
+
+    public static void joinGame(LocalPlayer player) {
+        OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class);
+        TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
+        Options options = TestBaritone.allocate(Options.class);
+        TestBaritone.set(Options.class, options, "sensitivity", sensitivity);
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "options", options);
+        Minecraft.getInstance().player = player;
+    }
+
+    public static void leaveGame() {
+        Minecraft.getInstance().player = null;
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "options", null);
     }
 
     /**
@@ -137,17 +241,17 @@ public final class TestWorld implements IPlayerContext {
 
     @Override
     public IPlayerController playerController() {
-        return (IPlayerController) Proxy.newProxyInstance(TestWorld.class.getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
-            if (method.getName().equals("getBlockReachDistance")) {
-                return 4.5;
-            }
-            throw new UnsupportedOperationException(method.getName());
-        });
+        return TestBaritone.controller(GameType.SURVIVAL);
     }
 
     @Override
     public Level world() {
         return level;
+    }
+
+    @Override
+    public Iterable<Entity> entities() {
+        return entities;
     }
 
     @Override

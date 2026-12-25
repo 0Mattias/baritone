@@ -61,6 +61,19 @@ public interface ISchematic {
         return false;
     }
 
+    /**
+     * For going over all of it without looking at every block of the space between parts that are far from each other.
+     *
+     * @param x The x position of the block, relative to the origin
+     * @param y The y position of the block, relative to the origin
+     * @param z The z position of the block, relative to the origin
+     * @return The first x from the given one on, with the same y and z, that may be part of this schematic. That can be
+     * one that isn't, but none before it is. {@link #widthX()} or more if there are none left
+     */
+    default int nextX(int x, int y, int z) {
+        return x;
+    }
+
     default int size(Direction.Axis axis) {
         switch (axis) {
             case X:

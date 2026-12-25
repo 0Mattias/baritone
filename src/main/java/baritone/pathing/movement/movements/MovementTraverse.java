@@ -25,11 +25,13 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.VecUtils;
 import baritone.api.utils.input.Input;
+import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.PlacedBlocks;
 import com.google.common.collect.ImmutableSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.AirBlock;
@@ -123,7 +125,7 @@ public class MovementTraverse extends Movement {
             }
             return WC + hardness1 + hardness2;
         } else {//this is a bridge, so we need to place a block
-            if (MovementHelper.isClimbable(srcDownBlock)) {
+            if (MovementHelper.isClimbable(srcDownBlock) || srcDownBlock == Blocks.SCAFFOLDING) { // we sneak to place, and sink into that
                 return COST_INF;
             }
             if (MovementHelper.isReplaceable(destX, y - 1, destZ, destOn, context.bsi)) {
@@ -157,8 +159,8 @@ public class MovementTraverse extends Movement {
                 if (srcDownBlock == Blocks.SOUL_SAND || srcDownBlock == Blocks.MUD || (srcDownBlock instanceof SlabBlock && srcDown.getValue(SlabBlock.TYPE) != SlabType.DOUBLE)) {
                     return COST_INF; // can't sneak and backplace against soul sand, mud or half slabs (regardless of whether it's top half or bottom half) =/
                 }
-                if (srcDownBlock == Blocks.FARMLAND || srcDownBlock == Blocks.DIRT_PATH) {
-                    return COST_INF; // a pixel lower than a full block, so leaning over the edge we're in the way of the block we'd place
+                if (!MovementHelper.isFullAtTheEdge(srcDown, destX - x, destZ - z)) {
+                    return COST_INF; // leaning over the edge we'd be in the way of the block we'd place, and farmland is a pixel too low already
                 }
                 if (!standingOnABlock) { // standing on water / swimming
                     return COST_INF; // this is obviously impossible
@@ -244,6 +246,16 @@ public class MovementTraverse extends Movement {
             return state;
         }
 
+        PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
+        if (isTheBridgeBlockThere && !Baritone.settings().assumeSafeWalk.value && placedBlocks.mustWaitFor(positionToPlace)) {
+            // so far only we say that it's there. if the server takes it back we'd better still be on the last one
+            double fromSrc = Math.max(Math.abs(ctx.player().position().x - (src.getX() + 0.5D)), Math.abs(ctx.player().position().z - (src.getZ() + 0.5D)));
+            if (fromSrc > 0.65) { // we still slide, and sneaking doesn't stop us where there's no edge to be seen
+                MovementHelper.moveTowards(ctx, state, src);
+            }
+            return state.setInput(Input.SNEAK, true);
+        }
+
         if (isTheBridgeBlockThere) {
             if (feet.equals(dest)) {
                 return state.setStatus(MovementStatus.SUCCESS);
@@ -269,10 +281,17 @@ public class MovementTraverse extends Movement {
             if (feet.getY() != dest.getY() && ladder && MovementHelper.isClimbable(destDown.getBlock())) {
                 state.setInput(Input.JUMP, true);
             }
+            if (MovementHelper.mustJumpOnto(ctx, dest)) {
+                state.setInput(Input.JUMP, true);
+            }
             MovementHelper.moveTowards(ctx, state, positionsToBreak[0]);
             return state;
         } else {
             wasTheBridgeBlockAlwaysThere = false;
+            if (isRefused(positionToPlace)) {
+                return state.setStatus(MovementStatus.UNREACHABLE);
+            }
+            placedBlocks.aboutToPlace(positionToPlace);
             Block standingOn = BlockStateInterface.get(ctx, feet.below()).getBlock();
             if (standingOn.equals(Blocks.SOUL_SAND) || standingOn.equals(Blocks.MUD) || standingOn instanceof SlabBlock) { // see issue #118
                 double dist = Math.max(Math.abs(dest.getX() + 0.5 - ctx.player().position().x), Math.abs(dest.getZ() + 0.5 - ctx.player().position().z));
@@ -296,6 +315,9 @@ public class MovementTraverse extends Movement {
                 case READY_TO_PLACE: {
                     if (ctx.player().isCrouching() || Baritone.settings().assumeSafeWalk.value) {
                         state.setInput(Input.CLICK_RIGHT, true);
+                        if (!Baritone.settings().assumeSafeWalk.value && placedBlocks.isDoubtful(positionToPlace)) {
+                            leanBack(state);
+                        }
                     }
                     return state;
                 }
@@ -319,6 +341,9 @@ public class MovementTraverse extends Movement {
             if (feet.equals(dest)) {
                 // If we are in the block that we are trying to get to, we are sneaking over air and we need to place a block beneath us against the one we just walked off of
                 // Out.log(from + " " + to + " " + faceX + "," + faceY + "," + faceZ + " " + whereAmI);
+                if (!((Baritone) baritone).getInventoryBehavior().selectThrowawayForLocation(true, positionToPlace.x, positionToPlace.y, positionToPlace.z)) {
+                    return state.setStatus(MovementStatus.UNREACHABLE);
+                }
                 double faceX = (dest.getX() + src.getX() + 1.0D) * 0.5D;
                 double faceY = (dest.getY() + src.getY() - 1.0D) * 0.5D;
                 double faceZ = (dest.getZ() + src.getZ() + 1.0D) * 0.5D;
@@ -346,6 +371,18 @@ public class MovementTraverse extends Movement {
             }
             MovementHelper.moveTowardsWithSlightRotation(ctx, state, dest);
             return state;
+        }
+    }
+
+    /**
+     * From the moment that the block is there for us, there's no edge that sneaking would hold us at. If we were still on
+     * the way out we'd be too far out to stay on the last one when the server takes this one back
+     */
+    private void leanBack(MovementState state) {
+        double fromSrc = Math.max(Math.abs(ctx.player().position().x - (src.getX() + 0.5D)), Math.abs(ctx.player().position().z - (src.getZ() + 0.5D)));
+        float back = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.getBlockPosCenter(src), ctx.playerRotations()).getYaw();
+        if (fromSrc > 0.7 && Math.abs(Rotation.normalizeYaw(ctx.playerRotations().getYaw() - back)) < 30) { // only if we look at it anyway
+            state.setInput(Input.MOVE_FORWARD, true);
         }
     }
 
