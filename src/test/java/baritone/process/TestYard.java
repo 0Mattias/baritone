@@ -285,6 +285,11 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
+        public boolean isAlive() {
+            return true;
+        }
+
+        @Override
         public boolean isSpectator() {
             return false;
         }
@@ -930,6 +935,10 @@ final class TestYard implements AutoCloseable {
         return me.level();
     }
 
+    void hurt(int ticks) {
+        me.hurtTime = ticks;
+    }
+
     void health(float health) {
         me.health = health;
     }
@@ -941,6 +950,18 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, other, "blockPosition", BlockPos.containing(x, y, z));
         TestBaritone.set(Entity.class, other, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
         players.add(other);
+    }
+
+    /**
+     * The same, and among everything that moves here
+     */
+    int player(double x, double y, double z) {
+        someoneAt("somebody", x, y, z);
+        Entity other = players.get(players.size() - 1);
+        TestBaritone.set(Entity.class, other, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, other, "level", me.level());
+        drops.add(other);
+        return other.getId();
     }
 
     /**
