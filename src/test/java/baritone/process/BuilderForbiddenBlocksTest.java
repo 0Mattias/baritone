@@ -78,6 +78,7 @@ public class BuilderForbiddenBlocksTest {
 
         private final Block[][] rows;
         private Block beside = Blocks.AIR; // west of the rows
+        private int rock; // so many of them from below have nothing beside them that flows
 
         private World(Block[]... rows) {
             super(new BetterWorldBorder(new WorldBorder()), -64, 384);
@@ -87,7 +88,7 @@ public class BuilderForbiddenBlocksTest {
         @Override
         protected BlockState getUncached(int x, int y, int z) {
             int row = y + minY - 64;
-            if (row >= 0 && row < rows.length && z == 0 && x == -1) {
+            if (row >= rock && row < rows.length && z == 0 && x == -1) {
                 return beside.defaultBlockState();
             }
             if (row < 0 || row >= rows.length || z != 0 || x < 0 || x >= LENGTH) {
@@ -770,6 +771,36 @@ public class BuilderForbiddenBlocksTest {
         TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
         assertTrue(isLeft(bcc));
         assertTrue("that can be filled in again", toDo().contains(below));
+    }
+
+    /**
+     * In a shaft that goes down in rock below the lake, only what's on top holds anything back
+     */
+    @Test
+    public void waterInAShaftBelowWhatHoldsBackTheLakeIsLeftToo() throws Exception {
+        Block[] deep = row(Blocks.AIR);
+        Block[] top = row(Blocks.AIR);
+        World world = new World(deep, top);
+        world.beside = Blocks.WATER;
+        world.rock = 1;
+        BuilderCalculationContext bcc = clear(world);
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        BetterBlockPos below = new BetterBlockPos(0, 64, 0);
+        deep[0] = top[0] = Blocks.WATER;
+        assertTrue(isLeft(bcc));
+        top[0] = Blocks.DIRT;
+        isLeft(bcc);
+        isLeft(bcc);
+        assertNull(goal(bcc));
+        assertFalse(isLeft(bcc));
+        assertFalse("it's below one that's needed, and nobody gets there", (boolean) call("takeOutDryDams", bcc));
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertFalse(isLeft(bcc));
+        assertFalse(toDo().contains(below));
+        world.beside = Blocks.AIR;
+        assertTrue((boolean) call("takeOutDryDams", bcc));
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertTrue(isLeft(bcc));
     }
 
     @Test
