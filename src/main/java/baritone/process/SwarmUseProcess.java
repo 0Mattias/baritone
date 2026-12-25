@@ -1007,7 +1007,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
      */
     private PathingCommand getOut() {
         final BlockPos feet = new BlockPos(ctx.playerFeet());
-        final boolean lava = ctx.player().isInLava();
+        // it bobs up and down, and out of it for a moment, but what it digs has to be dug in one go
+        final boolean lava = ctx.player().isInLava() || !ctx.player().onGround() && MovementHelper.isLava(ctx.world().getBlockState(feet.below()));
         // with its head out of the water it can wait for whatever comes next
         // but no path begins where water runs downhill, and nothing else gets it away from there
         final boolean runs = ctx.player().isInWater() && isWet(ctx.world(), feet) && !ctx.world().getFluidState(feet).isSource() && !wayOut(ctx.world(), feet, false).isEmpty();

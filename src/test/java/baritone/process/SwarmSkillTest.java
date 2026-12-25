@@ -17,6 +17,7 @@
 
 package baritone.process;
 
+import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
@@ -37,6 +38,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -1020,12 +1022,19 @@ public class SwarmSkillTest {
         this.begin(SwarmTask.at(SwarmTask.Kind.OUT, "o", null)).onTick(false, true);
         assertTrue(this.presses(Input.MOVE_FORWARD));
         // one deeper, the bank down there is no way out
+        this.yard.put(7, 59, 8, Blocks.NETHERRACK);
         this.yard.put(7, 60, 8, Blocks.LAVA);
         final BlockPos below = new BlockPos(7, 60, 8);
         final BlockPos cut = SwarmUseProcess.bankToCut(this.yard.world(), below.above(), Set.of());
         assertEquals("above the lava, or it would run in", 63, cut.getY());
         assertEquals("the same one when it sinks", cut, SwarmUseProcess.bankToCut(this.yard.world(), below, Set.of()));
         assertEquals("and when it comes up", cut, SwarmUseProcess.bankToCut(this.yard.world(), below.above(2), Set.of()));
+        this.yard.stand(7, 62, 8);
+        TestBaritone.set(Entity.class, this.yard.me(), "onGround", false);
+        final SwarmSkillProcess process = this.begin(SwarmTask.at(SwarmTask.Kind.OUT, "o", null));
+        this.yard.lookingAt = cut;
+        process.onTick(false, true);
+        assertTrue("digs on in the air above it", this.presses(Input.CLICK_LEFT));
     }
 
     /**
