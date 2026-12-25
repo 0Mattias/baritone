@@ -1,5 +1,2 @@
-# where #elytra comes down, claude/known-A against the fork
-A-scenes | known_A | A1 vs g19 | ground,leaves,clearing,field,fire,low --n 4
-A-bastion | known_A | A1 vs g19 | bastion --n 8
-A-routes | flights | A1 vs g19 | routes --vs --n 1
-A-world | worlds | A1 vs g19 | 7000063 --trips fly,nether
+# 700 blocks with answers a second late, claude/known-A against the fork
+A-late*3 | known_A | A1 vs g19 | late --n 6

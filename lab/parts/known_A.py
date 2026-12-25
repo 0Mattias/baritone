@@ -92,8 +92,24 @@ def bastion(lab, n):
     s.stop()
 
 
+def late(lab, n, ms):
+    """700 blocks over real hills, with every answer a second late. Nobody may stand somewhere on the way in the end"""
+    from batch import Slow
+    s = lab.server("hills", props={"level-seed": 7000072, "generate-structures": "false", "difficulty": "peaceful", "view-distance": 10}, heap="4G").start()
+    s("gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule doMobSpawning false", "gamerule keepInventory true", "gamerule doImmediateRespawn true", "time set noon"); d = Slow(lab, ms / 2)
+    for build in (["new", "old"] if lab.jars["old"] else ["new"]):
+        g = lab.game(f"{build.capitalize()}Late", build, view=10, server=s, heap="3G").start(); g.join(d.address); fs = []
+        for i in range(n):
+            t = 2 * math.pi * i / n; x, z = 1500 * (i % 4), 1500 * (i // 4); s("forceload remove all", f"forceload add {x - 16} {z - 16} {x + 16} {z + 16}"); time.sleep(8)
+            f = go(lab, s, g, (round(x + 700 * math.cos(t)), round(z + 700 * math.sin(t))), (x + .5, 170, z + .5), 128, 130); fs.append(f); lab.say(f"FLIGHT {build} late {i + 1}: {f}")
+        lab.result(f"late {build}", f"700 blocks with answers {ms} ms late", sum(f["end"] == "LANDED" for f in fs) == n, f"{sum(f['end'] == 'LANDED' for f in fs)} of {n} landed, off {[f['off'] for f in fs]}, health lost {[f['lost'] for f in fs]}, rockets {[f['rockets'] for f in fs]}, ends {[f['end'] for f in fs]}", "all land")
+        g.stop()
+    d.close(); s.stop()
+
+
 def run(lab, more):
-    a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("only", nargs="?", default=""); a.add_argument("--n", type=int, default=4); a = a.parse_args(more)
+    a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("only", nargs="?", default=""); a.add_argument("--n", type=int, default=4); a.add_argument("--ms", type=int, default=1000); a = a.parse_args(more)
     names = a.only.split(",") if a.only else [*SCENES, "bastion"]
     if [q for q in names if q in SCENES]: flat(lab, [q for q in names if q in SCENES], a.n)
     if "bastion" in names: bastion(lab, 8 if a.n == 4 else a.n)
+    if "late" in names: late(lab, a.n, a.ms)
