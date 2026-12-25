@@ -636,6 +636,8 @@ public class SwarmWorkTest {
         task = this.on("4", "{\"do\":\"smelt\",\"make\":\"iron_ingot\",\"n\":34,\"from\":\"raw_iron\",\"fuel\":\"coal\",\"at\":[4,64,5]}");
         assertEquals("raw_iron", task.from);
         assertEquals("coal", task.fuel);
+        assertEquals(0, task.leave);
+        assertEquals(2, this.on("4b", "{\"do\":\"smelt\",\"make\":\"iron_ingot\",\"n\":10,\"from\":\"raw_iron\",\"fuel\":\"coal\",\"leave\":2,\"at\":[4,64,5]}").leave);
         task = this.on("5", "{\"do\":\"wear\",\"what\":\"iron_helmet\"}");
         assertNull(task.side);
         assertEquals("offhand", this.on("6", "{\"do\":\"wear\",\"what\":\"shield\",\"on\":\"offhand\"}").side);

@@ -308,6 +308,16 @@ public class SwarmSkillTest {
         this.bag(1, Items.STICK, 1);
         assertTrue("nothing to burn", this.runAt(SwarmTask.smelt("t", "iron_ingot", 9, "raw_iron", "coal", BENCH), new FurnaceMenu(5, this.yard.inventory)).out);
         assertEquals("it takes them out again", 4, this.carries(Items.RAW_IRON));
+        this.yard.inventory.clearContent();
+        this.bag(0, Items.RAW_IRON, 30);
+        this.bag(1, Items.COAL, 8);
+        final FurnaceMenu alone = new FurnaceMenu(7, this.yard.inventory);
+        assertTrue("it doesn't wait for it", this.runAt(SwarmTask.load("v", "iron_ingot", 10, "raw_iron", "coal", 2, BENCH), alone).done);
+        assertEquals(20, this.carries(Items.RAW_IRON));
+        assertEquals(6, this.carries(Items.COAL));
+        assertEquals(10, alone.getSlot(0).getItem().getCount());
+        assertEquals(2, alone.getSlot(1).getItem().getCount());
+        this.assertTidy();
     }
 
     @Test

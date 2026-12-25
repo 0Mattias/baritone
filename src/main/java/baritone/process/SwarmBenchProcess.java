@@ -84,6 +84,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private int unanswered; // for so long a window may still come from the last click
     private int waiting;
     private int stalled;
+    private boolean loaded; // the furnace has what it was to get
     private int lastSum;
     private boolean untidy; // something may be left on the pointer or in the grid of the bag
     private int waited;
@@ -105,6 +106,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         this.opens = 0;
         this.blind = 0;
         this.waiting = 0;
+        this.loaded = false;
         this.waited = 0;
         this.before = -1;
         this.tries = 0;
@@ -272,7 +274,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
                 over = this.craft(menu);
                 break;
             case SMELT:
-                over = this.smelt((AbstractFurnaceMenu) menu);
+                over = this.task.leave > 0 ? this.load((AbstractFurnaceMenu) menu) : this.smelt((AbstractFurnaceMenu) menu);
                 break;
             case WEAR:
                 over = this.wear(menu);
@@ -393,6 +395,26 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
             sets = Math.min(sets, count / field.getValue());
         }
         return sets;
+    }
+
+    /**
+     * The fuel first, because it begins to burn as soon as there is something to smelt
+     */
+    private State load(final AbstractFurnaceMenu menu) {
+        final Predicate<ItemStack> from = SwarmClicks.named(this.task.from);
+        final ItemStack input = menu.getSlot(INPUT).getItem();
+        this.remaining = this.task.count - (from.test(input) ? input.getCount() : 0);
+        this.loaded |= this.remaining <= 0;
+        if (this.loaded) {
+            this.remaining = 0;
+            return this.clean(menu, State.DONE);
+        }
+        final SwarmClicks clicks = new SwarmClicks(menu);
+        final List<SwarmClicks.Want> wants = new ArrayList<>();
+        wants.add(new SwarmClicks.Want(FUEL, SwarmClicks.named(this.task.fuel), menu.isLit() ? 0 : this.task.leave));
+        wants.add(new SwarmClicks.Want(INPUT, from, this.task.count));
+        final SwarmClicks.Result next = clicks.toward(wants);
+        return next == SwarmClicks.Result.OUT ? this.clean(menu, State.OUT) : this.click(menu, clicks, next);
     }
 
     private State smelt(final AbstractFurnaceMenu menu) {

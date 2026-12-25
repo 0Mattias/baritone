@@ -218,6 +218,10 @@ public final class SwarmTask {
     public final String from;
     public final String fuel;
     /**
+     * For {@link Kind#SMELT}: put {@link #count} of it in together with so many pieces of fuel, and go. 0 to wait for it
+     */
+    public final int leave;
+    /**
      * For {@link Kind#USE} the side to click on, by one of the names that Minecraft has for them, and for {@link Kind#WEAR}
      * where to put it on. {@code null} for whatever fits
      */
@@ -262,6 +266,7 @@ public final class SwarmTask {
         this.names = Collections.unmodifiableList(fields.names);
         this.from = fields.from;
         this.fuel = fields.fuel;
+        this.leave = fields.leave;
         this.side = fields.side;
         this.look = fields.look;
         this.id = fields.id;
@@ -290,6 +295,7 @@ public final class SwarmTask {
         private List<String> names = Collections.emptyList();
         private String from;
         private String fuel;
+        private int leave;
         private String side;
         private float[] look;
         private int id;
@@ -385,6 +391,21 @@ public final class SwarmTask {
         fields.fuel = fuel;
         fields.to = furnace;
         fields.problem = problem(count);
+        return new SwarmTask(Kind.SMELT, job, fields);
+    }
+
+    /**
+     * Fills a furnace and leaves it alone
+     */
+    public static SwarmTask load(final String job, final String what, final int count, final String from, final String fuel, final int pieces, final int[] furnace) {
+        final Fields fields = new Fields();
+        fields.what = what;
+        fields.count = count;
+        fields.from = from;
+        fields.fuel = fuel;
+        fields.leave = pieces;
+        fields.to = furnace;
+        fields.problem = count > 64 || pieces > 64 ? "that doesn't fit into a furnace" : problem(Math.min(count, pieces));
         return new SwarmTask(Kind.SMELT, job, fields);
     }
 
@@ -516,6 +537,9 @@ public final class SwarmTask {
             case "craft":
                 return craft(job, act.get("make").getAsString(), act.get("n").getAsInt(), names(act.getAsJsonArray("grid")), act.has("at") ? SwarmBox.readSpot(act.getAsJsonArray("at")) : null);
             case "smelt":
+                if (act.has("leave")) {
+                    return load(job, act.get("make").getAsString(), act.get("n").getAsInt(), act.get("from").getAsString(), act.get("fuel").getAsString(), act.get("leave").getAsInt(), SwarmBox.readSpot(act.getAsJsonArray("at")));
+                }
                 return smelt(job, act.get("make").getAsString(), act.get("n").getAsInt(), act.get("from").getAsString(), act.get("fuel").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("at")));
             case "wear":
                 return wear(job, act.get("what").getAsString(), text(act, "on"));
