@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Several bots in one real world: crew.py MC JAR BRAIN BOTS SEED MINUTES OUT RATE
 Starts a private server that only this machine can reach, a game without a picture for each bot, and one brain for all of them. No command
-helps the bots. RATE only makes the server's clock run faster, for the mobs as well. With one bot it is the same, to compare them."""
+helps the bots. LAB_SHIFT moves its ports, so that several worlds fit on one machine. RATE only makes the server's clock run faster, for the mobs as well. With one bot it is the same, to compare them."""
 import json, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, time
 here = pathlib.Path(__file__).resolve().parent
 mc, jar, brain = (pathlib.Path(p).resolve() for p in sys.argv[1:4])
@@ -9,12 +9,13 @@ bots, seed, minutes, out, rate = int(sys.argv[4]), sys.argv[5], float(sys.argv[6
 end = time.time() + minutes * 60
 out.mkdir(parents=True, exist_ok=True)
 names = [f"Bot{i + 1}" for i in range(bots)]
+shift = int(os.environ.get("LAB_SHIFT", 0)); GAME, RCON, TAP, BRAIN = 25565 + shift, 25575 + shift, 25566 + shift, 4747 + shift
 server = pathlib.Path("server").resolve(); server.mkdir(exist_ok=True)
 view = os.environ.get("LAB_VIEW", "10")
 (server / "eula.txt").write_text("eula=true\n")
 word = os.urandom(12).hex()
-(server / "server.properties").write_text("\n".join([f"level-seed={seed}", "server-ip=127.0.0.1", "server-port=25565", "online-mode=false", "difficulty=normal", "gamemode=survival",
-    f"view-distance={view}", "simulation-distance=10", "spawn-protection=0", "max-tick-time=-1", "enable-rcon=true", f"rcon.password={word}", "rcon.port=25575",
+(server / "server.properties").write_text("\n".join([f"level-seed={seed}", "server-ip=127.0.0.1", f"server-port={GAME}", "online-mode=false", "difficulty=normal", "gamemode=survival",
+    f"view-distance={view}", "simulation-distance=10", "spawn-protection=0", "max-tick-time=-1", "enable-rcon=true", f"rcon.password={word}", f"rcon.port={RCON}",
     "enable-query=false", "sync-chunk-writes=false", "motd=private test", f"max-players={bots}", "allow-nether=true", "pause-when-empty-seconds=-1"]) + "\n")
 all_ = []
 def start(cmd, log, **kw):
@@ -25,7 +26,7 @@ def port(n, seconds):
         except OSError: time.sleep(0.5)
     return False
 class Rcon:
-    def __init__(s): s.s = socket.create_connection(("127.0.0.1", 25575), 10); s(word, 3)
+    def __init__(s): s.s = socket.create_connection(("127.0.0.1", RCON), 10); s(word, 3)
     def __call__(s, text, kind=2):
         b = struct.pack("<ii", 1, kind) + text.encode() + b"\0\0"; s.s.sendall(struct.pack("<i", len(b)) + b)
         n = struct.unpack("<i", s.read(4))[0]; return s.read(n)[8:-2].decode(errors="replace")
@@ -36,25 +37,25 @@ class Rcon:
             if not more: raise OSError("gone")
             b += more
         return b
-srv = start(["java", "-Xms1G", "-Xmx3G", "-XX:+UseG1GC", "-jar", str(mc / "server.jar"), "nogui"], out / "server.log", cwd=server)
-print("server is up:", port(25575, 180), flush=True)
+srv = start(["java", "-Xms1G", "-Xmx" + os.environ.get("LAB_SERVER", "3G"), "-XX:+UseG1GC", "-jar", str(mc / "server.jar"), "nogui"], out / "server.log", cwd=server)
+print("server is up:", port(RCON, 180), flush=True)
 rcon = Rcon()
 # until all of them are there the clock stands still, so nobody has a head start
 print(rcon("tick freeze"), flush=True)
-think = start([str(brain), "together", "4747", "1000", str(out), str(bots)], out / "brain.out")
+think = start([str(brain), "together", str(BRAIN), "1000", str(out), str(bots)], out / "brain.out")
 class Client:
     def __init__(s, i):
         s.i, s.name, s.away, s.starts = i, names[i], 0, 0
         s.dir = pathlib.Path(f"game{i + 1}").resolve(); (s.dir / "baritone").mkdir(parents=True, exist_ok=True); (s.dir / "schematics").mkdir(exist_ok=True)
         (out / s.name).mkdir(exist_ok=True)
         for f in (here.parent / "brain/plans").glob("*.schem"): shutil.copy(f, s.dir / "schematics")
-        (s.dir / "baritone/settings.txt").write_text("swarmPlanner 127.0.0.1:4747\n")
+        (s.dir / "baritone/settings.txt").write_text(f"swarmPlanner 127.0.0.1:{BRAIN}\n")
         # the tap writes down what goes through, to look at it again later
-        s.tap = start(f"exec {brain} tap {25566 + i} 127.0.0.1:25565 | zstd -q -3 -T1 -f -o {out}/{s.name}/tap.zst", out / s.name / "tap.log", shell=True)
+        s.tap = start(f"exec {brain} tap {TAP + i} 127.0.0.1:{GAME} | zstd -q -3 -T1 -f -o {out}/{s.name}/tap.zst", out / s.name / "tap.log", shell=True)
         time.sleep(0.5); s.play()
     def play(s):
         s.starts += 1
-        env = dict(os.environ, LAB_USER=s.name, LAB_HEAP=os.environ.get("LAB_HEAP", "2300M" if bots > 1 else "4G"), LAB_ARGS=f"--quickPlayMultiplayer 127.0.0.1:{25566 + s.i}")
+        env = dict(os.environ, LAB_USER=s.name, LAB_HEAP=os.environ.get("LAB_HEAP", "2300M" if bots > 1 else "4G"), LAB_ARGS=f"--quickPlayMultiplayer 127.0.0.1:{TAP + s.i}")
         s.p = start(["xvfb-run", "-a", "-s", "-screen 0 854x480x24", "python3", str(here / "launch.py"), "run", str(mc), str(s.dir), str(jar)], out / s.name / "game.log", env=env)
     def kill(s):
         try: os.killpg(s.p.pid, signal.SIGKILL)

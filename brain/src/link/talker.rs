@@ -109,6 +109,12 @@ pub struct Talker {
     end_portal: Option<Place>,
     roof: Option<Place>,
     obsidian: u32,
+    /// The squares with obsidian in them that there was no way to, or none any more, and those of the last look
+    barren: Vec<(i32, i32)>,
+    dark: Vec<(i32, i32)>,
+    /// Where it was under the open sky the last time, and where it has been trying to get up from, since when and how often
+    open: Option<Place>,
+    climb: (Place, i64, u32),
     // the order that it is on
     pub order: Order,
     pub how: How,
@@ -205,6 +211,10 @@ impl Talker {
             end_portal: None,
             roof: None,
             obsidian: 0,
+            barren: vec![],
+            dark: vec![],
+            open: None,
+            climb: ([f64::NAN; 3], 0, 0),
             order: Order::Wait,
             how: How::Done,
             state: State::Over,
@@ -296,6 +306,9 @@ impl Talker {
             "state" => {
                 if let Some(p) = line.get("p").spot() {
                     self.at = p;
+                }
+                if self.dim == Dim::Overworld && self.me.get("deep").num().is_some_and(|d| d < 1.0) && !self.me.get("wet").is() {
+                    self.open = Some(self.at);
                 }
                 self.hp = line.get("hp").f();
             }
@@ -483,7 +496,9 @@ impl Talker {
         match name {
             "obsidian" => {
                 let ours: Vec<_> = self.portals.iter().map(|p| (chunk(p.1[0]), chunk(p.1[2]))).collect();
-                self.obsidian = all.iter().filter(|p| !ours.contains(&(chunk(p.0[0]), chunk(p.0[2])))).map(|p| p.1).sum();
+                let all: Vec<((i32, i32), u32)> = all.iter().map(|p| ((chunk(p.0[0]) as i32, chunk(p.0[2]) as i32), p.1)).filter(|p| !ours.iter().any(|o| (o.0 as i32, o.1 as i32) == p.0) && !self.barren.contains(&p.0)).collect();
+                self.obsidian = all.iter().map(|p| p.1).sum();
+                self.dark = all.iter().map(|p| p.0).collect();
             }
             "nether_portal" => {
                 self.burning_portals.clear();
@@ -582,6 +597,25 @@ impl Talker {
 
     fn far(&self, p: Place) -> f64 {
         (p[0] - self.at[0]).hypot(p[2] - self.at[2])
+    }
+
+    /// Straight up, and if that doesn't go, because there is a lake or lava above it, somewhere else around here
+    fn up(&mut self, top: f64, failed: bool) -> (Place, i64) {
+        let at = spot(self.at);
+        let (from, since, times) = self.climb;
+        self.climb = if (from[0] - at[0]).hypot(from[2] - at[2]) < 6.0 && (from[1] - at[1]).abs() < 6.0 {
+            if failed || self.now - since > 300 { (from, self.now, times + 1) } else { self.climb }
+        } else {
+            (at, self.now, 0)
+        };
+        match (self.climb.2, self.open) {
+            (0, _) => ([self.at[0], top, self.at[2]], 2),
+            (1, Some(open)) => (open, 4),
+            (k, _) => {
+                let (a, r) = (2.4 * k as f64, 14.0 * k.min(8) as f64);
+                ([self.at[0] + r * a.cos(), top, self.at[2] + r * a.sin()], 12)
+            }
+        }
     }
 
     fn mine(&self, item: Item, within: f64) -> Option<Place> {
@@ -789,7 +823,8 @@ impl Talker {
                     if self.tries > 3 {
                         return stuck(Why::NoWay);
                     }
-                    return Act(go([me[0], top, me[2]], 3, 2));
+                    let (to, high) = self.up(top, last.is_some());
+                    return Act(go(to, 3, high));
                 }
                 if phase == 0 {
                     return Act(go([x, 64.0, z], 2, ANY));
@@ -802,7 +837,13 @@ impl Talker {
             }
             Order::Flee { x, z } => once(go([x, 64.0, z], 3, ANY)),
             Order::Down { deep } => once(go([me[0], top - deep, me[2]], 1, 1)),
-            Order::Surface => once(go([me[0], top, me[2]], 1, 1)),
+            Order::Surface => {
+                if phase > 0 {
+                    return once(Json::Null);
+                }
+                let (to, high) = self.up(top, false);
+                Act(go(to, if high > 2 { 3 } else { 1 }, high))
+            }
             Order::GetOut => {
                 if self.me.get("lava").is() || self.me.get("air").num().unwrap_or(300.0) < 200.0 && self.me.get("wet").is() {
                     self.phase = 0;
@@ -899,6 +940,10 @@ impl Talker {
                         }
                     }
                     return Act(a);
+                }
+                if what == Find::Obsidian && matches!(last, Some(Err(_))) {
+                    self.barren.append(&mut self.dark);
+                    self.obsidian = 0;
                 }
                 match last {
                     Some(Err(why)) if why == "noway" => stuck(if what != Find::Stone { Why::NoneSeen } else { Why::NoWay }),
@@ -1192,6 +1237,9 @@ impl Talker {
                     self.tries += 1;
                     let made = self.exact.get("obsidian").map_or(0, |o| o.len() as u32);
                     self.obsidian = self.obsidian.max(made);
+                    if made > 0 {
+                        self.barren.clear();
+                    }
                     let Some(at) = self.nearest("lava[level=0]").filter(|_| made < n) else { return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
                     if self.count(Item::WaterBucket) == 0 {
                         return stuck(Why::Lacks);

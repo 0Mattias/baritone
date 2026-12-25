@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 358
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 1
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     env:
@@ -82,14 +82,18 @@ jobs:
         cargo --version; (cd brain && cargo build --release 2>&1 | tail -3)
         nproc; free -g | head -2; df -h . | tail -1
     - name: Play
-      run: python3 lab/crew.py mc dist/bot.jar brain/target/release/baritone-brain ${{ matrix.run.bots }} ${{ matrix.run.seed }} ${{ matrix.run.minutes }} out ${{ matrix.run.rate }}
+      run: |
+        case "${{ matrix.run.seed }}" in
+          *,*) python3 lab/apart.py mc dist/bot.jar brain/target/release/baritone-brain ${{ matrix.run.seed }} ${{ matrix.run.minutes }} out ${{ matrix.run.rate }};;
+          *) python3 lab/crew.py mc dist/bot.jar brain/target/release/baritone-brain ${{ matrix.run.bots }} ${{ matrix.run.seed }} ${{ matrix.run.minutes }} out ${{ matrix.run.rate }};;
+        esac
     - name: What happened
       if: always()
       run: |
-        grep -E "FIRST|DIED|put down" out/story.log | tail -150; echo; grep -vE "Rcon|RCON" out/server.log | grep -E "advancement|Bot " | tail -80; tail -3 out/machine.tsv; ls -la out | head -40
+        cat out/story.log out/world*/story.log 2>/dev/null | grep -E "FIRST|DIED|put down" | tail -150; echo; grep -vE "Rcon|RCON" out/server.log out/world*/server.log 2>/dev/null | grep -E "advancement|Bot " | tail -80; tail -3 out/machine.tsv; ls -la out | head -40
     - uses: actions/upload-artifact@v7
       if: always()
-      with: {name: "tap-${{ matrix.run.slot }}", path: "out/Bot*/tap.*", retention-days: 10}
+      with: {name: "tap-${{ matrix.run.slot }}", path: "out/**/tap.*", retention-days: 10}
     - uses: actions/upload-artifact@v7
       if: always()
       with: {name: "world-${{ matrix.run.slot }}", path: server/world, retention-days: 5}
