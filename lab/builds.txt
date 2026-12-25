@@ -62,3 +62,4 @@ h1.21.10 261677c7f7c5b894a8ef3c7772201dc50f0f8b13 1.21.10 claude/fork-next-14-1.
 h1.21.11 378af1dedaf1c2b31d5ae6fa760abaaad86fc890 1.21.11 claude/fork-next-14-1.21.11
 h26.1 e7dc8a5926f5e4976ff6a307686fb6d3f2f67d00 26.1.2 claude/fork-next-14-26.1
 h26.2 8c6a12ead5059d365d662d1d2a5b10e406312819 26.2 claude/fork-next-14-26.2
+lavaonly 1e864a29d0881f572ea0c5529a17dbe0e11ebbeb  claude/second-look-10, the two lava cures without the one for a game that runs fast

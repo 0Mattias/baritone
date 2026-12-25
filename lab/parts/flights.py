@@ -41,7 +41,7 @@ def fly(lab, s, g, goal, start, settings=(), limit=LIMIT, over=None):
     end = rows[-1][3] if rows else (0, 0, 0)
     said = g.said(rows[0][0]) if rows else []; a = next((t for t, l in said if "searching for safe landing spot" in l), None); b = next((t for t, l in said if "Found potential landing spot" in l), None)
     return {"end": why, "ticks": len(rows), "rockets": max(r[11] for r in rows) - min(r[11] for r in rows[-3:]) if rows else 0, "hurt": hurt, "lost": round(sum(h for _, h in hurt), 1), "off": round(((end[0] - goal[0]) ** 2 + (end[2] - goal[1]) ** 2) ** .5),
-            "search": b - a if a and b else None, "rows": rows, "chat": chat, "late": sum(r[2] > 250 for r in rows), "glided": len(flown)}
+            "search": b - a if a and b else None, "hit": [(rows[i][0] - a if a else None, rows[i][0] - b if b else None) for i, _ in hurt[:4]], "rows": rows, "chat": chat, "late": sum(r[2] > 250 for r in rows), "glided": len(flown)}
 
 
 def server(lab, seed, view, name="server"):
@@ -69,7 +69,7 @@ def run(lab, more):
                     t = tally.setdefault(build, []); t.append((n, f))
                     lab.say(f"FLIGHT {build} {n} {i + 1}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} health lost in {len(f['hurt'])} hits, {f['off']} from the goal, {f['late']} ticks over 250 ms"
                             f". Mac, 21 flights: {ROUTES[n]['mac']['ticks_middle']} ticks, {ROUTES[n]['mac']['rockets_middle']} rockets, {ROUTES[n]['mac']['clean']} clean")
-                    if f["end"] != "LANDED" or f["hurt"]: lab.say("    chat: " + " | ".join([l for l in f["chat"] if not re.search("still moving|cached region", l)][-14:])[:1500] + (f" ; hurt at {[f['rows'][i][3] for i, _ in f['hurt'][:4]]}, flags {[f['rows'][i][10] for i, _ in f['hurt'][:4]]}, a second before {[(f['rows'][max(0, i - 20)][3], f['rows'][max(0, i - 20)][10]) for i, _ in f['hurt'][:1]]}" if f["hurt"] else ""))
+                    if f["end"] != "LANDED" or f["hurt"]: lab.say("    chat: " + " | ".join([l for l in f["chat"] if not re.search("still moving|cached region", l)][-14:])[:1500] + (f" ; ticks after it began to look for a landing spot, and after it found one: {f['hit']}" + f" ; hurt at {[f['rows'][i][3] for i, _ in f['hurt'][:4]]}, flags {[f['rows'][i][10] for i, _ in f['hurt'][:4]]}, a second before {[(f['rows'][max(0, i - 20)][3], f['rows'][max(0, i - 20)][10]) for i, _ in f['hurt'][:1]]}" if f["hurt"] else ""))
             g.stop()
         s.stop()
     if a.vs:

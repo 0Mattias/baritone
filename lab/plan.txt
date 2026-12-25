@@ -1,3 +1,91 @@
-# nineteenth run: one Nether route in a new world each time, with the newest code and with the fork as it is. Does it brush a wall more often than before?
-H-new*20 | flights | fourteen | routes --only H1 --n 1
-H-old*20 | flights | nine | routes --only H1 --n 1
+# twentieth run: route H1 in a new world each time. Does the newest code brush a wall more often than the fork as it is, and is it the lava cures or the one for fast games?
+H-lava-1 | flights | lavaonly | routes --only H1 --n 1
+& H-old-1 | flights | nine | routes --only H1 --n 1
+& H-new-1 | flights | fourteen | routes --only H1 --n 1
+H-old-2 | flights | nine | routes --only H1 --n 1
+& H-new-2 | flights | fourteen | routes --only H1 --n 1
+& H-lava-2 | flights | lavaonly | routes --only H1 --n 1
+H-new-3 | flights | fourteen | routes --only H1 --n 1
+& H-lava-3 | flights | lavaonly | routes --only H1 --n 1
+& H-old-3 | flights | nine | routes --only H1 --n 1
+H-lava-4 | flights | lavaonly | routes --only H1 --n 1
+& H-old-4 | flights | nine | routes --only H1 --n 1
+& H-new-4 | flights | fourteen | routes --only H1 --n 1
+H-old-5 | flights | nine | routes --only H1 --n 1
+& H-new-5 | flights | fourteen | routes --only H1 --n 1
+& H-lava-5 | flights | lavaonly | routes --only H1 --n 1
+H-new-6 | flights | fourteen | routes --only H1 --n 1
+& H-lava-6 | flights | lavaonly | routes --only H1 --n 1
+& H-old-6 | flights | nine | routes --only H1 --n 1
+H-lava-7 | flights | lavaonly | routes --only H1 --n 1
+& H-old-7 | flights | nine | routes --only H1 --n 1
+& H-new-7 | flights | fourteen | routes --only H1 --n 1
+H-old-8 | flights | nine | routes --only H1 --n 1
+& H-new-8 | flights | fourteen | routes --only H1 --n 1
+& H-lava-8 | flights | lavaonly | routes --only H1 --n 1
+H-new-9 | flights | fourteen | routes --only H1 --n 1
+& H-lava-9 | flights | lavaonly | routes --only H1 --n 1
+& H-old-9 | flights | nine | routes --only H1 --n 1
+H-lava-10 | flights | lavaonly | routes --only H1 --n 1
+& H-old-10 | flights | nine | routes --only H1 --n 1
+& H-new-10 | flights | fourteen | routes --only H1 --n 1
+H-old-11 | flights | nine | routes --only H1 --n 1
+& H-new-11 | flights | fourteen | routes --only H1 --n 1
+& H-lava-11 | flights | lavaonly | routes --only H1 --n 1
+H-new-12 | flights | fourteen | routes --only H1 --n 1
+& H-lava-12 | flights | lavaonly | routes --only H1 --n 1
+& H-old-12 | flights | nine | routes --only H1 --n 1
+H-lava-13 | flights | lavaonly | routes --only H1 --n 1
+& H-old-13 | flights | nine | routes --only H1 --n 1
+& H-new-13 | flights | fourteen | routes --only H1 --n 1
+H-old-14 | flights | nine | routes --only H1 --n 1
+& H-new-14 | flights | fourteen | routes --only H1 --n 1
+& H-lava-14 | flights | lavaonly | routes --only H1 --n 1
+H-new-15 | flights | fourteen | routes --only H1 --n 1
+& H-lava-15 | flights | lavaonly | routes --only H1 --n 1
+& H-old-15 | flights | nine | routes --only H1 --n 1
+H-lava-16 | flights | lavaonly | routes --only H1 --n 1
+& H-old-16 | flights | nine | routes --only H1 --n 1
+& H-new-16 | flights | fourteen | routes --only H1 --n 1
+H-old-17 | flights | nine | routes --only H1 --n 1
+& H-new-17 | flights | fourteen | routes --only H1 --n 1
+& H-lava-17 | flights | lavaonly | routes --only H1 --n 1
+H-new-18 | flights | fourteen | routes --only H1 --n 1
+& H-lava-18 | flights | lavaonly | routes --only H1 --n 1
+& H-old-18 | flights | nine | routes --only H1 --n 1
+H-lava-19 | flights | lavaonly | routes --only H1 --n 1
+& H-old-19 | flights | nine | routes --only H1 --n 1
+& H-new-19 | flights | fourteen | routes --only H1 --n 1
+H-old-20 | flights | nine | routes --only H1 --n 1
+& H-new-20 | flights | fourteen | routes --only H1 --n 1
+& H-lava-20 | flights | lavaonly | routes --only H1 --n 1
+H-new-21 | flights | fourteen | routes --only H1 --n 1
+& H-lava-21 | flights | lavaonly | routes --only H1 --n 1
+& H-old-21 | flights | nine | routes --only H1 --n 1
+H-lava-22 | flights | lavaonly | routes --only H1 --n 1
+& H-old-22 | flights | nine | routes --only H1 --n 1
+& H-new-22 | flights | fourteen | routes --only H1 --n 1
+H-old-23 | flights | nine | routes --only H1 --n 1
+& H-new-23 | flights | fourteen | routes --only H1 --n 1
+& H-lava-23 | flights | lavaonly | routes --only H1 --n 1
+H-new-24 | flights | fourteen | routes --only H1 --n 1
+& H-lava-24 | flights | lavaonly | routes --only H1 --n 1
+& H-old-24 | flights | nine | routes --only H1 --n 1
+H-lava-25 | flights | lavaonly | routes --only H1 --n 1
+& H-old-25 | flights | nine | routes --only H1 --n 1
+& H-new-25 | flights | fourteen | routes --only H1 --n 1
+H-old-26 | flights | nine | routes --only H1 --n 1
+& H-new-26 | flights | fourteen | routes --only H1 --n 1
+& H-lava-26 | flights | lavaonly | routes --only H1 --n 1
+H-new-27 | flights | fourteen | routes --only H1 --n 1
+& H-lava-27 | flights | lavaonly | routes --only H1 --n 1
+& H-old-27 | flights | nine | routes --only H1 --n 1
+H-lava-28 | flights | lavaonly | routes --only H1 --n 1
+& H-old-28 | flights | nine | routes --only H1 --n 1
+& H-new-28 | flights | fourteen | routes --only H1 --n 1
+H-old-29 | flights | nine | routes --only H1 --n 1
+& H-new-29 | flights | fourteen | routes --only H1 --n 1
+& H-lava-29 | flights | lavaonly | routes --only H1 --n 1
+H-new-30 | flights | fourteen | routes --only H1 --n 1
+& H-lava-30 | flights | lavaonly | routes --only H1 --n 1
+& H-old-30 | flights | nine | routes --only H1 --n 1
