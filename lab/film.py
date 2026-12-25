@@ -9,6 +9,12 @@ d = pathlib.Path("film").resolve(); d.mkdir(exist_ok=True); out.mkdir(exist_ok=T
 subprocess.run(f"zstd -dq < {tape} > {d}/tape; ls -la {d}/tape; {brain} poses {d}/tape > {d}/poses.tsv", shell=True)
 lines = (d / "poses.tsv").read_text().splitlines(); print(len(lines), "ticks", lines[1], lines[-1])
 first = float(lines[1].split("\t")[0])
+if p.get("anchors"):
+    # where the story says it was, and when: the clock of what was written down fits best where the two agree
+    import bisect
+    at = [[float(v) for v in l.split("\t")[:4]] for l in lines[1:]]; when = [a[0] for a in at]
+    def off(o): return sorted((lambda q: abs(q[1] - x) + abs(q[3] - z))(at[min(len(at) - 1, bisect.bisect(when, first + (w + o) * 1000))]) for w, g, x, z in p["anchors"])[: len(p["anchors"]) * 3 // 4]
+    best = min((sum(off(o / 4)), o / 4) for o in range(-80, 240)); first += best[1] * 1000; print("the story begins", best[1], "s in, off by", round(best[0] / len(p["anchors"]), 1), "blocks")
 # the list of shots counts seconds from when the bot was first there
 (d / "shots.tsv").write_text("\n".join(" ".join(str(x) for x in [round(first + s[0] * 1000), *s[1:]]) for s in p["shots"]) + "\n"); print((d / "shots.tsv").read_text())
 game = pathlib.Path("filmgame").resolve(); game.mkdir(exist_ok=True)
