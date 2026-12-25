@@ -42,11 +42,12 @@ impl Farm {
         Farm { field, plots, hands: BTreeMap::new(), bare: false, full: BTreeSet::new() }
     }
     pub fn plot_count(&self) -> usize { self.plots.len() }
-    /// Worth going there. While most of a plot still grows it isn't, or a bot would run after every single plant.
+    /// Worth going there. While hardly any of a plot is ripe it isn't, or a bot would run after every single plant. With two fifths,
+    /// three bots at a small field stood there for a minute with a third of it ripe.
     fn worth(&self, p: &Plot, seeds: bool) -> bool {
         let bare = p.bare - p.dead;
         let work = p.ripe + if seeds { bare } else { 0 };
-        p.seen.is_some() && work > 0 && (!self.field.forever || p.growing == 0 || work * 5 >= (p.ripe + bare + p.growing) * 2)
+        p.seen.is_some() && work > 0 && (!self.field.forever || p.growing == 0 || work * 5 >= p.ripe + bare + p.growing)
     }
     fn seeds(&self, desk: &Desk) -> bool { have(&desk.stores.all_free(), &self.field.seeds) > 0 || desk.stores.unknown() || desk.bots.values().any(|b| self.hands.contains_key(&b.id) && have(b.bag(), &self.field.seeds) > 0) }
     fn open(&self, desk: &Desk) -> Vec<usize> {
