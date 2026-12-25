@@ -397,6 +397,11 @@ final class SwarmGround implements SwarmWork.Ground {
             return new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
         }
         final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
+        if (task.gently) {
+            // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
+            return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
+                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || building != null && building.isRightThere(x, y, z, current));
+        }
         return building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
     }
 
@@ -410,7 +415,8 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     private void walk(final SwarmTask task) {
-        baritone.getSwarmWalkProcess().walk(new SwarmWalkProcess.About(task.to[0], task.to[1], task.to[2], task.near, task.high));
+        baritone.getSwarmWalkProcess().walk(task.out != null ? new SwarmWalkProcess.Outside(task.out, task.to[1], task.high)
+                : new SwarmWalkProcess.About(task.to[0], task.to[1], task.to[2], task.near, task.high));
     }
 
     @Override
@@ -576,7 +582,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmWork.Progress lookAtWalk(final SwarmTask task) {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
         final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
-        if (state == SwarmWalkProcess.State.NO_WAY && (!this.anyWay || this.isTooEarly())) {
+        final boolean mayMore = !this.anyWay && (!task.gently || this.jumpHelps(task.to[1]));
+        if (state == SwarmWalkProcess.State.NO_WAY && (mayMore || this.isTooEarly())) {
             if (!this.isTooEarly()) {
                 this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
             }
@@ -586,7 +593,8 @@ final class SwarmGround implements SwarmWork.Ground {
         progress.done = state == SwarmWalkProcess.State.ARRIVED;
         progress.noWay = state == SwarmWalkProcess.State.NO_WAY;
         final BlockPos feet = ctx.playerFeet();
-        progress.away = Math.max(0, Math.hypot(feet.getX() - task.to[0], feet.getZ() - task.to[2]) - task.near);
+        progress.away = task.out != null ? SwarmWalkProcess.Outside.stepsOut(task.out, feet.getX(), feet.getZ())
+                : Math.max(0, Math.hypot(feet.getX() - task.to[0], feet.getZ() - task.to[2]) - task.near);
         return progress;
     }
 
