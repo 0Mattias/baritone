@@ -21,7 +21,7 @@ pub struct Sim { pub fleet: Fleet, pub t: i64, pub bots: Vec<Bot>, pub players: 
 impl Sim {
     /// `wing`: the points of their elytra, and `tough`: how many seconds one lasts.
     pub fn new(n: usize, wing: u32, tough: f64, can: &[&str]) -> Sim {
-        let mut s = Sim { fleet: Fleet::new(None).with_walkers(Box::new(fleet::crew::Crew::new(std::env::temp_dir()))), t: 100, bots: vec![], players: vec![], view: 10, sent: BTreeMap::new(), has: BTreeMap::new(), news: vec![], told: 0, nearest: f64::MAX };
+        let mut s = Sim { fleet: Fleet::new(None).with_walkers(Box::new(fleet::crew::Crew::new(std::env::temp_dir()))), t: 100, bots: vec![], players: vec![], view: 11, sent: BTreeMap::new(), has: BTreeMap::new(), news: vec![], told: 0, nearest: f64::MAX };
         for i in 0..n { s.join(&format!("Scout{}", i + 1), [i as f64 * 3., GROUND, 0.], wing, tough, can); }
         s.run(20);
         s
@@ -72,7 +72,7 @@ impl Sim {
             }
             let c = [b.p[0], b.p[2]].map(|v| (v / 16.).floor() as i32);
             let r = self.view;
-            let now: BTreeSet<[i32; 2]> = (-r..=r).flat_map(|x| (-r..=r).map(move |z| [c[0] + x, c[1] + z])).collect();
+            let now: BTreeSet<[i32; 2]> = (-r..=r).flat_map(|x| (-r..=r).map(move |z| (x, z))).filter(|(x, z)| { let [a, b] = [*x, *z].map(|v: i32| (v.abs() - 1).max(0)); a * a + b * b < r * r }).map(|(x, z)| [c[0] + x, c[1] + z]).collect();
             let new: Vec<[i32; 2]> = now.difference(&b.near).copied().collect();
             if !new.is_empty() {
                 for l in new.chunks(60) { up.push(Up::Spied(Spied { bot: b.name.clone(), t, dim: "minecraft:overworld".into(), of: l.iter().map(|c| Chunk { at: *c, top: TOP.into(), age: None, has: self.has.get(c).map(|h| h.iter().cloned().collect()).unwrap_or_default() }).collect() })); }

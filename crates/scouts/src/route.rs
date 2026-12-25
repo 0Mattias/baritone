@@ -84,7 +84,8 @@ impl Lanes {
     /// Where to begin and to end to see all of a leg: a scout sees as far ahead as to the sides.
     pub fn ends(&self, leg: Leg) -> (f64, f64) {
         let (a, b) = (leg.from as f64, leg.to as f64);
-        let cut = (self.reach - 1) as f64;
+        // What a server sends is round at the corners. So at the sides of the lane, land comes later than in its middle.
+        let cut = (self.reach as f64 * 0.45).floor();
         if (b - a).abs() <= 2. * cut { return ((a + b) / 2., (a + b) / 2.); }
         if a < b { (a + cut, b - cut) } else { (a - cut, b + cut) }
     }
