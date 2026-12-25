@@ -126,7 +126,10 @@ impl Crew {
         // whoever is furthest on the way to it makes the portal
         let done = |m: &Mate| if !m.up || m.dim != Dim::Overworld { 0 } else { 1 + 100 * m.has(Item::Obsidian) + 60 * m.has(Item::DiamondPick).min(1) + 3 * m.has(Item::Diamond).min(5) + 2 * m.has(Item::IronPick).min(1) + if m.armour >= 13.0 { 55 } else { 0 } };
         let best = (0..self.mates.len()).max_by_key(|&i| (done(&self.mates[i]), usize::MAX - i)).unwrap();
-        if !self.mates[self.builder].up || done(&self.mates[best]) > done(&self.mates[self.builder]) + 50 {
+        // as long as it has nothing for it yet, the first one with diamonds takes over
+        let now = &self.mates[self.builder];
+        let begun = if now.has(Item::DiamondPick) + now.has(Item::Obsidian) > 0 { 50 } else { 8 };
+        if !self.mates[self.builder].up || done(&self.mates[best]) > done(&self.mates[self.builder]) + begun {
             self.builder = best;
         }
         if self.home > 0 && self.mates[self.mates.len() - 1].up {
