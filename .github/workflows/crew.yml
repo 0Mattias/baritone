@@ -89,7 +89,7 @@ jobs:
         grep -E "FIRST|DIED|put down" out/story.log | tail -150; echo; grep -vE "Rcon|RCON" out/server.log | grep -E "advancement|Bot " | tail -80; tail -3 out/machine.tsv; ls -la out | head -40
     - uses: actions/upload-artifact@v7
       if: always()
-      with: {name: "tap-${{ matrix.run.slot }}", path: "out/Bot*/tap.zst", retention-days: 10}
+      with: {name: "tap-${{ matrix.run.slot }}", path: "out/Bot*/tap.*", retention-days: 10}
     - uses: actions/upload-artifact@v7
       if: always()
       with: {name: "world-${{ matrix.run.slot }}", path: server/world, retention-days: 5}

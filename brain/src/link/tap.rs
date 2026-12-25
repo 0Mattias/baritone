@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 pub fn run(port: u16, server: &str) -> std::io::Result<()> {
     let door = TcpListener::bind(("127.0.0.1", port))?;
     let began = Instant::now();
+    // so that the tapes of several bots can be laid side by side
+    eprintln!("began {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis()));
     let (tell, heard) = channel::<(u64, u8, Vec<u8>)>();
     std::thread::spawn(move || {
         let mut out = std::io::BufWriter::with_capacity(1 << 16, std::io::stdout().lock());
