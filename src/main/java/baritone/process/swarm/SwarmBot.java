@@ -66,6 +66,11 @@ public final class SwarmBot {
         boolean inDeepWater();
 
         /**
+         * Whether any of it is in water, however shallow. Nobody jumps out of that by pressing jump once
+         */
+        boolean inWater();
+
+        /**
          * Whether it stands on magma, which does nothing to whoever sneaks
          */
         boolean onMagma();
@@ -235,10 +240,18 @@ public final class SwarmBot {
     // straight on from here it would take up to 180 blocks
     private static final double FLARE_HEIGHT = 10;
     private static final double GROUND_SEARCH = 48;
-    // how far down it looks in that circle, and how far when there is no ground that near below. a game that gets through half
-    // its ticks was still up there after two minutes. even so it sinks slower than SINK, so there is no fall to stop
-    private static final double CIRCLE_DOWN = 0.35;
-    private static final double CIRCLE_DOWN_HIGH = 0.6;
+    // looking this far down it sinks this fast, on and on. each block a tick faster takes about this much more. out of that it
+    // levels off within about this many ticks
+    private static final double EASY_CLIMB = 0.35;
+    private static final double EASY_SINK = 0.2;
+    private static final double CLIMB_PER_SINK = 1.35;
+    private static final double FLARE_TICKS = 16;
+    // an elytra that lasts longer than this gets down from anywhere. and what it takes to touch down, at the end
+    private static final int WORN_ELYTRA = 120;
+    private static final int WORN_SPARE_TICKS = 90;
+    // how far down it looks in that circle when there is no ground that near below. a game that gets through half its ticks was
+    // still up there after two minutes. even so it sinks slower than SINK, so there is no fall to stop
+    private static final double HIGH_CLIMB = 0.6;
     // a glide takes about this many ticks to turn to where it looks
     private static final double TURN_TICKS = 8;
     // it goes round the spot once it's this near to the circle. before that it's on its way, and must be getting nearer
@@ -353,6 +366,8 @@ public final class SwarmBot {
     private double fallen;
     private int level;
     private boolean jumped;
+    // on this tick, on purpose, see hurry()
+    private boolean dives;
     private boolean glided;
     private long nextFirework = Long.MIN_VALUE;
     private long nextHit = Long.MIN_VALUE;
@@ -701,12 +716,14 @@ public final class SwarmBot {
             this.landingHeading = null; // travel has said what to do
         } else if (this.order.kind == SwarmOrder.Kind.LAND) {
             if (!this.landUnderRoof(body, time, move)) {
+                this.dives = false;
                 this.land(body, time, move);
                 if (move.look != null && body.gliding()) {
                     final boolean boosted = move.firework || body.boosted();
                     // held by a wall, a firework only pushes it against that, and each push hurts. straight up it slides along
                     move.look = boosted && flat(body.motion()) < STALLED && body.touches(body.position())
                             ? SwarmPilot.unit(new Vec3(move.look.x * STEEP, 1, move.look.z * STEEP))
+                            : this.dives ? move.look // that would take any dive for a fall
                             : SwarmTouchdown.soften(body, move.look, boosted, this.fallen);
                 }
             }
@@ -918,6 +935,11 @@ public final class SwarmBot {
                 this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
                 this.order = null;
                 move.done = true;
+                return;
+            }
+            if (body.inWater()) {
+                // jump only pushes it up a little there, on the bottom as well. held, it comes out of there like whoever swims
+                move.jump = true;
                 return;
             }
             // the game starts a glide when jump is pressed in the air, not while it's held. one that is put into the air while it
@@ -1239,7 +1261,7 @@ public final class SwarmBot {
         final Vec3 motion = body.motion();
         final boolean wet = Double.isNaN(body.dryGround(body.position()));
         final boolean floats = wet && motion.y < 0 && flat(motion) < STALLED;
-        if (move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || !floats && this.fallen <= (wet ? FALL_WET : FALL_BLOCKS)
+        if (this.dives || move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || !floats && this.fallen <= (wet ? FALL_WET : FALL_BLOCKS)
                 || !body.touches(body.position(), new Vec3(0, Math.min(-FALL_SEARCH, motion.y * CATCH_TICKS), 0))
                 || !floats && SwarmAir.glide(motion, SwarmAir.level(motion, move.look, false, SINK), false).y >= -SINK) {
             return;
@@ -1275,6 +1297,18 @@ public final class SwarmBot {
     }
 
     /**
+     * How fast it has to sink to be down before its elytra is worn out, or it falls the rest of the way. One like that loses a
+     * point of durability a second, and glides on all but the last
+     */
+    private double hurry(final Body body) {
+        if (body.elytra() >= WORN_ELYTRA) {
+            return 0;
+        }
+        final double ground = body.dryGround(body.position());
+        return Double.isNaN(ground) ? 0 : (body.position().y - ground) / Math.max(1, (body.elytra() - 2) * 20 - WORN_SPARE_TICKS);
+    }
+
+    /**
      * Down in a circle around a place that is this way
      */
     private void circle(final Body body, final Move move, final Vec3 to, final double radius, final double height) {
@@ -1287,10 +1321,13 @@ public final class SwarmBot {
         final double in = Math.max(-1, Math.min(1, (to.length() - radius) / radius)) + ahead;
         final Vec3 round = SwarmPilot.unit(left.scale(side).add(out.scale(-in)));
         // pulling up a little while there's speed to lose, and level to sink the rest
-        final double climb = height >= GROUND_SEARCH ? -CIRCLE_DOWN_HIGH : height > FLARE_HEIGHT ? -CIRCLE_DOWN : motion.length() > 0.7 ? 0.1 : 0;
+        final double hurry = this.hurry(body);
+        this.dives = hurry > EASY_SINK && height > FLARE_HEIGHT - motion.y * FLARE_TICKS;
+        final double climb = this.dives ? -EASY_CLIMB - (hurry - EASY_SINK) * CLIMB_PER_SINK
+                : height >= GROUND_SEARCH ? -HIGH_CLIMB : height > FLARE_HEIGHT ? -EASY_CLIMB : motion.length() > 0.7 ? 0.1 : 0;
         final Vec3 wanted = SwarmPilot.unit(round.add(0, climb, 0));
         // on the way down it may brush the edge of a higher place
-        final boolean save = this.fallen > FALL_BLOCKS && this.nearGround(body);
+        final boolean save = !this.dives && this.fallen > FALL_BLOCKS && this.nearGround(body);
         move.look = SwarmAir.avoid(body.position(), motion, save ? SwarmAir.level(motion, wanted, body.boosted(), SINK) : wanted, body.boosted(), walls(body));
     }
 

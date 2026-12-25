@@ -123,6 +123,41 @@ public class WorldBorderTest {
     }
 
     /**
+     * Right at the corner the game lets nobody in past either side, and he stood there for ever
+     */
+    @Test
+    public void comesInAroundTheCorner() {
+        for (int[] start : new int[][]{{20, 20}, {-21, 20}, {21, -21}, {30, 25}, {-22, -23}}) {
+            PathCalculationResult result = search(start[0], start[1], 0, 0);
+            assertEquals("from " + start[0] + " " + start[1], PathCalculationResult.Type.SUCCESS_TO_GOAL, result.getType());
+            BetterBlockPos last = null;
+            for (BetterBlockPos pos : result.getPath().get().positions()) {
+                int outX = Math.max(-20 - pos.x, pos.x - 19);
+                int outZ = Math.max(-20 - pos.z, pos.z - 19);
+                assertTrue("at " + pos, last == null || outX > 1 || outZ > 1 || outX <= 0 || outZ <= 0);
+                if (last != null) {
+                    int lastOutX = Math.max(-20 - last.x, last.x - 19);
+                    int lastOutZ = Math.max(-20 - last.z, last.z - 19);
+                    if (lastOutX > 0 && lastOutZ > 0) {
+                        assertTrue(last + " to " + pos, (outX > 0 || Math.min(outZ, lastOutZ) > 1) && (outZ > 0 || Math.min(outX, lastOutX) > 1));
+                    }
+                }
+                last = pos;
+            }
+        }
+        BetterWorldBorder border = new BetterWorldBorder(border(0, 0, 40));
+        assertFalse(border.canMoveTo(20, 20, 19, 19));
+        assertFalse(border.canMoveTo(20, 20, 20, 19));
+        assertTrue(border.canMoveTo(20, 20, 21, 20));
+        assertFalse("back again", border.canMoveTo(21, 20, 20, 20));
+        assertFalse("cuts the corner", border.canMoveTo(21, 20, 20, 19));
+        assertTrue(border.canMoveTo(21, 20, 21, 19));
+        assertTrue(border.canMoveTo(21, 19, 20, 19));
+        assertTrue(border.canMoveTo(20, 19, 19, 19));
+        assertTrue("it doesn't walk, it climbs", border.canMoveTo(20, 20, 20, 20));
+    }
+
+    /**
      * A border can go through the middle of a block. What stops the player is made of whole blocks around that, so a
      * block that is only partly inside can be walked on
      */

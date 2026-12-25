@@ -24,6 +24,7 @@ import baritone.TestSettings;
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
@@ -100,6 +101,7 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -181,11 +183,6 @@ final class TestYard implements AutoCloseable {
         @Override
         public float getAttackStrengthScale(float ticks) {
             return 1;
-        }
-
-        @Override
-        public boolean hasLineOfSight(Entity other) {
-            return true;
         }
 
         @Override
@@ -678,10 +675,82 @@ final class TestYard implements AutoCloseable {
         chunk.getSections()[(y + 64) >> 4].setBlockState(x, y & 15, z, state, false);
     }
 
+    void hurt(final float health) {
+        me.health = health;
+    }
+
     void stand(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, me, "position", new Vec3(x + 0.5, y, z + 0.5));
         TestBaritone.set(Entity.class, me, "blockPosition", new BlockPos(x, y, z));
+    }
+
+    /**
+     * Anywhere, also between two blocks and on top of half a one
+     */
+    void standAt(double x, double y, double z) {
+        feet = new BetterBlockPos(x, y + 0.1251, z);
+        TestBaritone.set(Entity.class, me, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, me, "blockPosition", BlockPos.containing(x, y, z));
+    }
+
+    Vec3 position() {
+        return me.position();
+    }
+
+    /**
+     * One tick of walking to where something wants it to look, up steps and against walls as in the game, and onto what is there
+     */
+    void walk(boolean jump) {
+        Vec3 from = me.position();
+        Vec3 way = Vec3.directionFromRotation(0, yaw()).scale(0.2);
+        double floor = Math.max(floor(from.x + way.x, from.y + (jump ? 1.25 : 0.6), from.z + way.z), 60);
+        me.horizontalCollision = !isFree(from.x + way.x, floor, from.z + way.z);
+        if (me.horizontalCollision) {
+            standAt(from.x, floor(from.x, from.y, from.z), from.z);
+        } else {
+            standAt(from.x + way.x, floor, from.z + way.z);
+        }
+    }
+
+    /**
+     * Straight to the nearest place where it can stand and that this goal takes. A path would end there
+     */
+    void go(Goal goal) {
+        BlockPos.betweenClosedStream(1, 62, 1, 14, 67, 14).map(BlockPos::immutable)
+                .filter(pos -> goal.isInGoal(pos.getX(), pos.getY(), pos.getZ()) && floor(pos.getX() + 0.45, pos.getY(), pos.getZ() + 0.5) == pos.getY()
+                        && isFree(pos.getX() + 0.45, pos.getY(), pos.getZ() + 0.5))
+                .min(Comparator.comparingDouble(pos -> pos.distToCenterSqr(me.position())))
+                .ifPresent(pos -> standAt(pos.getX() + 0.45, pos.getY(), pos.getZ() + 0.5)); // nobody stops right in the middle
+    }
+
+    private AABB body(double x, double y, double z) {
+        return new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3).deflate(1e-6);
+    }
+
+    private boolean isFree(double x, double y, double z) {
+        return BlockPos.betweenClosedStream(body(x, y, z)).allMatch(pos -> world().getBlockState(pos).getCollisionShape(world(), pos).toAabbs().stream()
+                .noneMatch(box -> box.move(pos).intersects(body(x, y, z))));
+    }
+
+    /**
+     * The top of the highest thing below its feet that starts no higher than this
+     */
+    private double floor(double x, double y, double z) {
+        double top = -64;
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(x - 0.3, y - 4, z - 0.3), BlockPos.containing(x + 0.3, y, z + 0.3))) {
+            for (AABB box : world().getBlockState(pos).getCollisionShape(world(), pos).toAabbs()) {
+                AABB at = box.move(pos);
+                if (at.maxY <= y && at.minX < x + 0.3 && at.maxX > x - 0.3 && at.minZ < z + 0.3 && at.maxZ > z - 0.3) {
+                    top = Math.max(top, at.maxY);
+                }
+            }
+        }
+        return top;
+    }
+
+    private Level world() {
+        return me.level();
     }
 
     void health(float health) {
@@ -732,6 +801,8 @@ final class TestYard implements AutoCloseable {
         Cow cow = TestBaritone.allocate(Cow.class);
         cow.health = 10;
         TestBaritone.set(Entity.class, cow, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, cow, "level", me.level());
+        TestBaritone.set(Entity.class, cow, "eyeHeight", 1.3F);
         TestBaritone.set(Entity.class, cow, "position", new Vec3(x, y, z));
         TestBaritone.set(Entity.class, cow, "blockPosition", BlockPos.containing(x, y, z));
         TestBaritone.set(Entity.class, cow, "bb", new AABB(x - 0.45, y, z - 0.45, x + 0.45, y + 1.4, z + 0.45));
@@ -745,6 +816,7 @@ final class TestYard implements AutoCloseable {
     int enderman(double x, double y, double z) {
         Enderman enderman = TestBaritone.allocate(Enderman.class);
         TestBaritone.set(Entity.class, enderman, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, enderman, "level", me.level());
         TestBaritone.set(Entity.class, enderman, "position", new Vec3(x, y, z));
         TestBaritone.set(Entity.class, enderman, "blockPosition", BlockPos.containing(x, y, z));
         TestBaritone.set(Entity.class, enderman, "eyeHeight", 2.55F);
@@ -755,6 +827,11 @@ final class TestYard implements AutoCloseable {
 
     void annoy(int enderman) {
         drops.stream().filter(e -> e.getId() == enderman).forEach(e -> ((Enderman) e).creepy = true);
+    }
+
+    float yaw() {
+        Object target = TestBaritone.get(baritone.getLookBehavior().getClass(), baritone.getLookBehavior(), "target");
+        return ((Rotation) TestBaritone.get(target.getClass(), target, "rotation")).getYaw();
     }
 
     /**

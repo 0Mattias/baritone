@@ -159,8 +159,8 @@ public class MovementTraverse extends Movement {
                 if (srcDownBlock == Blocks.SOUL_SAND || srcDownBlock == Blocks.MUD || (srcDownBlock instanceof SlabBlock && srcDown.getValue(SlabBlock.TYPE) != SlabType.DOUBLE)) {
                     return COST_INF; // can't sneak and backplace against soul sand, mud or half slabs (regardless of whether it's top half or bottom half) =/
                 }
-                if (srcDownBlock == Blocks.FARMLAND || srcDownBlock == Blocks.DIRT_PATH) {
-                    return COST_INF; // a pixel lower than a full block, so leaning over the edge we're in the way of the block we'd place
+                if (!MovementHelper.isFullAtTheEdge(srcDown, destX - x, destZ - z)) {
+                    return COST_INF; // leaning over the edge we'd be in the way of the block we'd place, and farmland is a pixel too low already
                 }
                 if (!standingOnABlock) { // standing on water / swimming
                     return COST_INF; // this is obviously impossible

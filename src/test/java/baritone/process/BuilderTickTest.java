@@ -66,9 +66,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -302,6 +304,10 @@ public class BuilderTickTest {
         chunk.getSections()[(y + 64) >> 4].setBlockState(x, y & 15, z, block.defaultBlockState(), false);
     }
 
+    private void put(int x, int y, int z, BlockState state) {
+        chunk.getSections()[(y + 64) >> 4].setBlockState(x, y & 15, z, state, false);
+    }
+
     private void standAt(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.5));
@@ -411,6 +417,28 @@ public class BuilderTickTest {
         return builder.onTick(false, true);
     }
 
+    /**
+     * With all the others in place there's nothing left to stand on right around it, but the bank is near enough
+     */
+    @Test
+    public void theLastSlabInAPondIsPlacedFromTheBank() {
+        BlockState slab = Blocks.OAK_SLAB.defaultBlockState();
+        for (int x = 9; x < 16; x++) {
+            for (int z = 9; z < 16; z++) {
+                put(x, 62, z, Blocks.STONE);
+                if (x > 9 && x < 13 && z > 9 && z < 13) {
+                    put(x, 63, z, slab.setValue(SlabBlock.WATERLOGGED, true));
+                }
+            }
+        }
+        put(11, 63, 11, Blocks.WATER);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        builder.build("slab", new StaticSchematic(new BlockState[][][]{{{slab}}}), new Vec3i(11, 63, 11));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.isInGoal(13, 64, 11));
+        assertFalse("goes to " + command.goal, command.goal.isInGoal(15, 64, 11));
+    }
+
     private static BlockState log(Direction.Axis axis) {
         return Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, axis);
     }
@@ -456,6 +484,20 @@ public class BuilderTickTest {
     // up in the air there, to climb on. that takes a block that we don't have, as allowPlace is off
     private double climbs(PathingCommand command) {
         return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).costOfPlacingAt(SIZE, 65, 1, Blocks.AIR.defaultBlockState());
+    }
+
+    /**
+     * The one in its hand would sound of the stone it stands on. Up there it sounds of what is below it, like the plan says
+     */
+    @Test
+    public void climbsOnANoteBlockWhateverItPlays() {
+        player.getInventory().setItem(0, new ItemStack(Items.NOTE_BLOCK, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.GOLD_BLOCK, 64));
+        for (NoteBlockInstrument instrument : new NoteBlockInstrument[]{NoteBlockInstrument.BELL, NoteBlockInstrument.HARP, NoteBlockInstrument.BASEDRUM}) {
+            BlockState note = Blocks.NOTE_BLOCK.defaultBlockState().setValue(NoteBlock.INSTRUMENT, instrument);
+            builder.build("bell", new StaticSchematic(new BlockState[][][]{{{Blocks.GOLD_BLOCK.defaultBlockState(), note}}}), new Vec3i(SIZE, 64, 1));
+            assertEquals(instrument.toString(), 0, climbs(builder.onTick(false, true)), 0);
+        }
     }
 
     /**

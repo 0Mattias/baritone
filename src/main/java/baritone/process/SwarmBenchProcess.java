@@ -18,6 +18,7 @@
 package baritone.process;
 
 import baritone.Baritone;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.Rotation;
@@ -54,6 +55,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     // the server's answer to a click takes a moment. it gets this long, and then there's another click
     private static final int OPEN_TICKS = 20;
     private static final int MAX_OPENS = 5;
+    private static final int BLIND_TICKS = 60;
     private static final int LATE_TICKS = 20;
     // if the server doesn't agree with a click it sends the slots again
     private static final int SETTLE_TICKS = 5;
@@ -73,6 +75,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
 
     private AbstractContainerMenu opened;
     private int opens;
+    private int blind; // it's there, and something is in front of it
     private int unanswered; // for so long a window may still come from the last click
     private int waiting;
     private int stalled;
@@ -93,6 +96,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     @Override
     protected void start() {
         this.opens = 0;
+        this.blind = 0;
         this.waiting = 0;
         this.waited = 0;
         this.before = -1;
@@ -216,7 +220,9 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         }
         final Optional<Rotation> look = isSafeToCancel && ctx.player().onGround() && ctx.playerFeet().distSqr(at) < 36 ? RotationUtils.reachable(ctx, at) : Optional.empty();
         if (!look.isPresent()) {
-            return walk(new GoalGetToBlock(at));
+            final Goal goal = new GoalGetToBlock(at);
+            this.blind = isSafeToCancel && goal.isInGoal(ctx.playerFeet()) ? this.blind + 1 : 0;
+            return this.blind > BLIND_TICKS ? this.end(State.NO_WAY) : walk(goal);
         }
         if (this.opens >= MAX_OPENS) {
             return this.end(State.NO_WAY);

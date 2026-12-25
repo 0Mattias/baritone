@@ -22,6 +22,7 @@ import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.PathingCommand;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
@@ -87,6 +88,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final double CLOSE = 2.6;
     private static final double OFF_CENTER = 0.18;
     private static final double EYES = 1.62;
+    private static final double SNEAKING_EYES = 1.27;
+    // of a side, in both directions from its middle
+    private static final double[][] POINTS = {{0, 0}, {0.35, 0.35}, {-0.35, -0.35}, {0.35, -0.35}, {-0.35, 0.35}, {0.35, 0}, {-0.35, 0}, {0, 0.35}, {0, -0.35}};
     // from here on one can go to bed, without a thunderstorm
     private static final long NIGHT = 12_542;
     private static final long DAY = 24_000;
@@ -103,6 +107,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private boolean closer;
     private int mayLie;
     private final Set<BlockPos> hopeless = new HashSet<>();
+    private int misled; // stood where it should see it, and didn't
+    private Set<BlockPos> sees; // where it can stand and see what to click on. null as long as nothing was in the way
     private boolean holdsKey;
     private ItemStack handBefore = ItemStack.EMPTY;
     private List<BlockState> blocksBefore = new ArrayList<>();
@@ -126,6 +132,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         this.lay = false;
         this.heard = false;
         this.closer = false;
+        this.sees = null;
+        this.misled = 0;
         this.hopeless.clear();
         this.eye = null;
         this.eyeFrom = null;
@@ -387,23 +395,36 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         final boolean isBlock = this.task.what != null && inHand != null && ctx.player().getItemInHand(inHand).getItem() instanceof BlockItem;
         // a bed takes nobody who is more than three blocks away
         final double reach = this.closer || this.task.kind == SwarmTask.Kind.SLEEP ? CLOSE : REACH;
-        final Reach goal = new Reach(on, side, isBlock && side != null ? on.relative(side) : null, reach);
+        // nor does it stand where a fire or lava is about to be
+        final boolean burns = this.task.what != null && inHand != null && burns(ctx.player().getItemInHand(inHand));
+        final Reach goal = new Reach(on, side, side != null && burns ? this.fire(on, on.relative(side)) : side != null && isBlock ? Set.of(on.relative(side)) : Set.of(), reach, this.sees);
         if (!isSafeToCancel || !ctx.player().onGround()) {
             return walk(goal);
         }
-        final boolean there = this.task.kind != SwarmTask.Kind.SLEEP || goal.isInGoal(ctx.playerFeet());
-        final BlockHitResult hit = near && there ? this.see(on, side, isBucket) : null;
+        final BetterBlockPos feet = ctx.playerFeet();
+        final boolean there = this.task.kind == SwarmTask.Kind.SLEEP ? goal.isInGoal(feet) : !goal.isTaken(feet.x, feet.y, feet.z);
+        // it sneaks to put a block somewhere, and from down there it sees less
+        final BlockHitResult hit = near && there ? this.see(on, side, isBucket, isBlock ? ctx.playerFeetAsVec().add(0, SNEAKING_EYES, 0) : ctx.player().getEyePosition(1)) : null;
         if (hit == null) {
             if (!goal.isInGoal(ctx.playerFeet())) {
                 this.blind = 0;
                 return walk(goal);
             }
             if (++this.blind > BLIND_TICKS) {
+                this.blind = 0;
+                // there's a wall in between, or a corner, like the side of the frame that it wants to light
+                final Set<BlockPos> sees = this.sees == null ? this.placesToSee(on, side, isBucket, goal, isBlock ? SNEAKING_EYES : EYES) : new HashSet<>(this.sees);
+                sees.remove(new BlockPos(ctx.playerFeet()));
+                if (!sees.isEmpty() && this.misled++ < MAX_TRIES) {
+                    this.sees = sees;
+                    return STAY;
+                }
                 if (this.closer) {
                     return this.end(State.NO_WAY);
                 }
-                this.closer = true; // there's a wall in between, or a corner
-                this.blind = 0;
+                this.sees = null;
+                this.misled = 0;
+                this.closer = true;
             }
             return walk(goal);
         }
@@ -456,11 +477,14 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
      * The point on the block that it can click on from here, or {@code null}
      */
     private BlockHitResult see(final BlockPos on, final Direction side, final boolean isBucket) {
+        return this.see(on, side, isBucket, ctx.player().getEyePosition(1));
+    }
+
+    private BlockHitResult see(final BlockPos on, final Direction side, final boolean isBucket, final Vec3 eyes) {
         final BlockState state = ctx.world().getBlockState(on);
         final boolean scoops = isBucket && this.handWith(SwarmClicks.named(this.task.what)) != null && ctx.player().getItemInHand(this.handWith(SwarmClicks.named(this.task.what))).getItem() == Items.BUCKET;
         final VoxelShape shape = state.getShape(ctx.world(), on);
         final AABB box = shape.isEmpty() ? new AABB(0, 0, 0, 1, 0.8, 1) : shape.bounds();
-        final Vec3 eyes = ctx.player().getEyePosition(1);
         final double reach = Math.min(REACH + 0.4, ctx.player().blockInteractionRange());
         for (final Vec3 point : points(box, side)) {
             final Vec3 at = point.add(on.getX(), on.getY(), on.getZ());
@@ -475,19 +499,83 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     }
 
     /**
+     * All that a goal takes from where it would see what to click on, standing in the middle of it
+     */
+    private Set<BlockPos> placesToSee(final BlockPos on, final Direction side, final boolean isBucket, final Reach goal, final double eyes) {
+        final Set<BlockPos> places = new HashSet<>();
+        final int far = (int) Math.ceil(goal.reach + EYES);
+        for (final BlockPos feet : BlockPos.betweenClosed(on.offset(-far, -far, -far), on.offset(far, far, far))) {
+            if (!goal.isInGoal(feet.getX(), feet.getY(), feet.getZ()) || !ctx.world().getChunkSource().hasChunk(feet.getX() >> 4, feet.getZ() >> 4)) {
+                continue;
+            }
+            final double floor = this.floor(feet);
+            if (!Double.isNaN(floor) && this.see(on, side, isBucket, new Vec3(feet.getX() + 0.5, floor + eyes, feet.getZ() + 0.5)) != null) {
+                places.add(feet.immutable());
+            }
+        }
+        return places;
+    }
+
+    /**
+     * How high it would stand there, or not a number if there's no room
+     */
+    private double floor(final BlockPos feet) {
+        if (!ctx.world().getBlockState(feet.above()).getCollisionShape(ctx.world(), feet.above()).isEmpty()) {
+            return Double.NaN;
+        }
+        final VoxelShape in = ctx.world().getBlockState(feet).getCollisionShape(ctx.world(), feet);
+        if (!in.isEmpty()) {
+            return in.max(Direction.Axis.Y) > 0.6 ? Double.NaN : feet.getY() + in.max(Direction.Axis.Y);
+        }
+        final VoxelShape below = ctx.world().getBlockState(feet.below()).getCollisionShape(ctx.world(), feet.below());
+        return below.isEmpty() ? Double.NaN : feet.getY() - 1 + Math.min(1, below.max(Direction.Axis.Y));
+    }
+
+    /**
+     * Where the fire goes. In the frame of a portal that's all of it
+     */
+    private Set<BlockPos> fire(final BlockPos on, final BlockPos at) {
+        final Set<BlockPos> taken = new HashSet<>();
+        taken.add(at);
+        if (ctx.world().getBlockState(on).getBlock() == Blocks.OBSIDIAN) {
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                if (ctx.world().getBlockState(at.relative(side).below()).getBlock() == Blocks.OBSIDIAN) {
+                    taken.add(at.relative(side));
+                }
+            }
+        }
+        return taken;
+    }
+
+    @Override
+    boolean triesOtherwise() {
+        if (this.sees == null || this.closer) {
+            return false;
+        }
+        this.sees = null; // all of those are walled in
+        this.closer = true;
+        return true;
+    }
+
+    private static boolean burns(final ItemStack stack) {
+        return stack.getItem() == Items.FLINT_AND_STEEL || stack.getItem() == Items.FIRE_CHARGE || stack.getItem() == Items.LAVA_BUCKET;
+    }
+
+    /**
      * Places on the sides of a box, their middles first. A hair inside, so that the look doesn't miss them
      */
     private static List<Vec3> points(final AABB box, final Direction side) {
         final List<Vec3> points = new ArrayList<>();
-        for (final double off : new double[]{0, 0.35, -0.35}) {
+        final Vec3 middle = box.getCenter();
+        for (final double[] off : POINTS) {
             for (final Direction face : Direction.values()) {
                 if (side != null && side != face) {
                     continue;
                 }
-                final Vec3 middle = box.getCenter();
-                final double x = face.getStepX() == 0 ? middle.x + off * box.getXsize() : face.getStepX() > 0 ? box.maxX - 1e-3 : box.minX + 1e-3;
-                final double y = face.getStepY() == 0 ? middle.y + off * box.getYsize() : face.getStepY() > 0 ? box.maxY - 1e-3 : box.minY + 1e-3;
-                final double z = face.getStepZ() == 0 ? middle.z + off * box.getZsize() : face.getStepZ() > 0 ? box.maxZ - 1e-3 : box.minZ + 1e-3;
+                // the first goes along x, or along y on a side that looks that way
+                final double x = face.getStepX() == 0 ? middle.x + off[0] * box.getXsize() : face.getStepX() > 0 ? box.maxX - 1e-3 : box.minX + 1e-3;
+                final double y = face.getStepY() == 0 ? middle.y + off[face.getStepX() == 0 ? 1 : 0] * box.getYsize() : face.getStepY() > 0 ? box.maxY - 1e-3 : box.minY + 1e-3;
+                final double z = face.getStepZ() == 0 ? middle.z + off[1] * box.getZsize() : face.getStepZ() > 0 ? box.maxZ - 1e-3 : box.minZ + 1e-3;
                 points.add(new Vec3(x, y, z));
             }
         }
@@ -524,22 +612,34 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
         private final BlockPos on;
         private final Direction side;
-        private final BlockPos free;
+        private final Set<BlockPos> taken;
         private final double reach;
+        private final Set<BlockPos> only;
 
-        Reach(final BlockPos on, final Direction side, final BlockPos free, final double reach) {
+        /**
+         * @param only the places that count, or {@code null} for all of them. Nobody changes it any more
+         */
+        Reach(final BlockPos on, final Direction side, final Set<BlockPos> taken, final double reach, final Set<BlockPos> only) {
             this.on = on;
             this.side = side;
-            this.free = free;
+            this.taken = taken;
             this.reach = reach;
+            this.only = only;
+        }
+
+        boolean isTaken(final int x, final int y, final int z) {
+            return !this.taken.isEmpty() && (this.taken.contains(new BlockPos(x, y, z)) || this.taken.contains(new BlockPos(x, y + 1, z)));
         }
 
         @Override
         public boolean isInGoal(final int x, final int y, final int z) {
+            if (this.only != null && !this.only.contains(new BlockPos(x, y, z))) {
+                return false;
+            }
             if (x == this.on.getX() && z == this.on.getZ() && (y == this.on.getY() || y + 1 == this.on.getY())) {
                 return false;
             }
-            if (this.free != null && x == this.free.getX() && z == this.free.getZ() && (y == this.free.getY() || y + 1 == this.free.getY())) {
+            if (this.isTaken(x, y, z)) {
                 return false;
             }
             final double dx = x - this.on.getX();
@@ -558,12 +658,12 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
         @Override
         public boolean equals(final Object o) {
-            return o instanceof Reach && ((Reach) o).on.equals(this.on) && ((Reach) o).side == this.side && ((Reach) o).reach == this.reach && java.util.Objects.equals(((Reach) o).free, this.free);
+            return o instanceof Reach && ((Reach) o).on.equals(this.on) && ((Reach) o).side == this.side && ((Reach) o).reach == this.reach && ((Reach) o).taken.equals(this.taken) && java.util.Objects.equals(((Reach) o).only, this.only);
         }
 
         @Override
         public int hashCode() {
-            return this.on.hashCode() * 31 + java.util.Objects.hash(this.side, this.free);
+            return this.on.hashCode() * 31 + java.util.Objects.hash(this.side, this.taken);
         }
 
         @Override
@@ -677,8 +777,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         final Edge goal = Edge.of(ctx.world(), to);
         final BlockPos feet = new BlockPos(ctx.playerFeet());
         if (goal.isInGoal(feet)) {
-            this.clicked = isSafeToCancel;
-        } else if (!isPortal(ctx.world().getBlockState(feet).getBlock()) && ctx.world().getBlockState(feet).getBlock() != Blocks.END_PORTAL_FRAME) {
+            this.clicked |= isSafeToCancel;
+        } else if (!this.isPartOfIt(feet) && !this.isPartOfIt(feet.below())) { // an eye in a frame is so high that its feet are above that
             this.clicked = false; // something has pushed it away
         }
         if (!this.clicked) {
@@ -693,12 +793,20 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (way.length() > 0.2) {
             baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(Vec3.ZERO, way, ctx.playerRotations()), false);
             baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+            if (ctx.player().horizontalCollision && ctx.player().onGround()) {
+                baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true); // the frame stands on the ground, and not in it
+            }
         }
         return STAY; // in another dimension this is forgotten
     }
 
+    private boolean isPartOfIt(final BlockPos pos) {
+        final Block block = ctx.world().getBlockState(pos).getBlock();
+        return isPortal(block) || block == Blocks.END_PORTAL_FRAME;
+    }
+
     /**
-     * Right beside a portal, or one higher. Around the one to the End are frames, which nobody can stand on for long: there it's
+     * Right beside a portal, one higher, or one lower where its frame stands on the ground. Around the one to the End are frames, which nobody can stand on for long: there it's
      * right behind one
      */
     static final class Edge implements Goal {
@@ -726,14 +834,28 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                     final BlockPos beside = in.relative(side);
                     if (world.getBlockState(beside).getBlock() == Blocks.END_PORTAL_FRAME) {
                         places.add(beside.relative(side).above());
+                        addIfOpen(world, places, beside.relative(side));
                     } else if (!isPortal(world.getBlockState(beside).getBlock())) {
                         places.add(beside);
                         places.add(beside.above());
+                        if (isOpen(world, beside)) {
+                            addIfOpen(world, places, beside.below());
+                        }
                     }
                 }
             }
             places.removeIf(place -> isPortal(world.getBlockState(place).getBlock()));
             return new Edge(at, portal, places);
+        }
+
+        private static void addIfOpen(final Level world, final Set<BlockPos> places, final BlockPos place) {
+            if (isOpen(world, place)) {
+                places.add(place);
+            }
+        }
+
+        private static boolean isOpen(final Level world, final BlockPos place) {
+            return world.getBlockState(place).getCollisionShape(world, place).isEmpty();
         }
 
         BlockPos nearest(final Vec3 to) {

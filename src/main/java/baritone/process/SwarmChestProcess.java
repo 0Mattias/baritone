@@ -18,6 +18,7 @@
 package baritone.process;
 
 import baritone.Baritone;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -76,6 +77,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     // the server's answer to a click takes a moment. it gets this long, and then there's another click
     private static final int OPEN_TICKS = 20;
     private static final int MAX_OPENS = 5;
+    private static final int BLIND_TICKS = 60;
     private static final int LATE_TICKS = 20;
     // if the server doesn't agree with a click it sends all of the chest again
     private static final int SETTLE_TICKS = 5;
@@ -87,6 +89,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private Map<String, Integer> goods;
     private AbstractContainerMenu opened;
     private int opens;
+    private int blind; // it's there, and something is in front of it
     private int unanswered; // for so long a window may still come from the last click
     private int waiting;
     private boolean noWay;
@@ -129,6 +132,7 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
         this.state = State.NONE;
         this.chest = null;
         this.opens = 0;
+        this.blind = 0;
         this.waiting = 0;
         this.noWay = false;
         this.full = false;
@@ -247,7 +251,12 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
             }
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
-        return new PathingCommand(new GoalGetToBlock(this.chest), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        final Goal goal = new GoalGetToBlock(this.chest);
+        this.blind = isSafeToCancel && goal.isInGoal(ctx.playerFeet()) ? this.blind + 1 : 0;
+        if (this.blind > BLIND_TICKS) {
+            return this.end(State.NO_WAY);
+        }
+        return new PathingCommand(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
     }
 
     private PathingCommand end(final State state) {

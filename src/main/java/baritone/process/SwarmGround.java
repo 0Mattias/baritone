@@ -75,6 +75,11 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int MAX_SPOTS = 1500;
     private static final int MAX_POND = 1 << 16;
     private static final double NEAR_FIELD = 8;
+    /**
+     * That costs two hearts of its ten, and with less than seven left it doesn't
+     */
+    private static final int JUMP_DOWN = 7;
+    private static final int HEALTH_TO_JUMP_DOWN = 14;
     // digging has got nowhere for so long
     private static final int STILL_TICKS = 100;
     // questions about blocks that it looks into at a time
@@ -102,6 +107,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private int again;
     // it found no way with what it may do as a rule, and now may do a little more
     private boolean anyWay;
+    // before that it may jump down from higher up, off a roof for instance. digging itself out would leave a hole there
+    private boolean jumpsDown;
     private int fewest;
     // the building it was last at work on, and in which dimension: on its way somewhere it doesn't dig through that
     private SwarmPlan known;
@@ -168,7 +175,12 @@ final class SwarmGround implements SwarmWork.Ground {
      * What paths have to leave alone right now, or {@code null}
      */
     SwarmLimits limits() {
-        return this.limits == null || this.wasPushedAside() ? null : this.limits;
+        final SwarmLimits limits = this.limits;
+        if (limits == null || this.wasPushedAside()) {
+            return null;
+        }
+        // there may be more than one drop on the way, and each of them hurts
+        return limits.fall() > 0 && ctx.player().getHealth() < HEALTH_TO_JUMP_DOWN ? limits.falling(0) : limits;
     }
 
     /**
@@ -271,6 +283,7 @@ final class SwarmGround implements SwarmWork.Ground {
         }
         this.fewest = Integer.MAX_VALUE;
         this.anyWay = false;
+        this.jumpsDown = false;
         this.plan = null;
         this.count = null;
         this.counted = null;
@@ -331,24 +344,34 @@ final class SwarmGround implements SwarmWork.Ground {
 
     @Override
     public void update(final SwarmTask task) {
+        this.limits = this.limitsFor(task);
+        if (this.jumpsDown) {
+            this.limits = (this.limits == null ? new SwarmLimits(task.off, null, null) : this.limits).falling(JUMP_DOWN);
+        }
+    }
+
+    private SwarmLimits limitsFor(final SwarmTask task) {
         if (this.plan != null) {
             this.plan.leaveAlone(task.off);
         }
         if (task.kind == SwarmTask.Kind.MINE && !task.off.isEmpty()) {
-            this.limits = new SwarmLimits(task.off, null, null);
-        } else if (task.kind == SwarmTask.Kind.MINE || this.skillFor(task.kind) != null) {
-            this.limits = null; // in the wild there is nobody's barn, and a mob isn't always out in the open
-        } else if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
-            this.limits = ONLY_WALK; // nobody digs through somebody's barn for some wheat
-        } else if (this.anyWay) {
-            this.limits = new SwarmLimits(task.off, null, null);
-        } else if (task.kind == SwarmTask.Kind.BUILD) {
-            // the builder itself leaves alone what is right in the rest of the building, see isKept
-            this.limits = new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
-        } else {
-            final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
-            this.limits = building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
+            return new SwarmLimits(task.off, null, null);
         }
+        if (task.kind == SwarmTask.Kind.MINE || this.skillFor(task.kind) != null) {
+            return null; // in the wild there is nobody's barn, and a mob isn't always out in the open
+        }
+        if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
+            return ONLY_WALK; // nobody digs through somebody's barn for some wheat
+        }
+        if (this.anyWay) {
+            return new SwarmLimits(task.off, null, null);
+        }
+        if (task.kind == SwarmTask.Kind.BUILD) {
+            // the builder itself leaves alone what is right in the rest of the building, see isKept
+            return new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
+        }
+        final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
+        return building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
     }
 
     private boolean isOff(final BlockPos pos) {
@@ -400,7 +423,7 @@ final class SwarmGround implements SwarmWork.Ground {
         progress.noWay = state == SwarmSkillProcess.State.NO_WAY || this.skill.pollNoWay();
         progress.counted = this.skill.remaining() >= 0;
         progress.left = Math.max(0, this.skill.remaining());
-        progress.busy = task.kind == SwarmTask.Kind.HIT && this.isMoving() || task.kind == SwarmTask.Kind.SLEEP && ctx.player().isSleeping();
+        progress.busy = task.kind == SwarmTask.Kind.HIT && this.isMoving() || this.skill.isGettingOn() || task.kind == SwarmTask.Kind.SLEEP && ctx.player().isSleeping();
         if (task.to != null) {
             progress.away = Math.sqrt(ctx.playerFeet().distToCenterSqr(task.to[0] + 0.5, task.to[1] + 0.5, task.to[2] + 0.5));
         }
@@ -465,10 +488,32 @@ final class SwarmGround implements SwarmWork.Ground {
         if (this.anyWay) {
             return true;
         }
-        this.anyWay = true;
-        this.update(task);
+        this.allowMore(task);
         baritone.getPathingBehavior().softCancelIfSafe(); // the next search has begun already, with what was allowed before
         return false;
+    }
+
+    private void allowMore(final SwarmTask task) {
+        if (this.jumpHelps(task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE)) {
+            this.jumpsDown = true;
+        } else {
+            this.anyWay = true;
+        }
+        this.update(task);
+    }
+
+    private boolean jumpHelps(final int down) {
+        return !this.jumpsDown && ctx.playerFeet().getY() - down > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN;
+    }
+
+    boolean jumpsDownFirst() {
+        final SwarmPlan plan = this.plan;
+        if (plan == null || this.limits == null || !this.jumpHelps(plan.area.minY)) {
+            return false;
+        }
+        this.jumpsDown = true;
+        this.limits = this.limits.falling(JUMP_DOWN);
+        return true;
     }
 
     private SwarmWork.Progress lookAtFarm(final SwarmTask task) {
@@ -498,8 +543,7 @@ final class SwarmGround implements SwarmWork.Ground {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
         final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
         if (state == SwarmWalkProcess.State.NO_WAY && !this.anyWay) {
-            this.anyWay = true; // through a finished wall, if it has built itself in. somebody mends that when it's all looked over
-            this.update(task);
+            this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
             this.walk(task);
             return progress;
         }

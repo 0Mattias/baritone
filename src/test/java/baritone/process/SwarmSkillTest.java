@@ -20,9 +20,11 @@ package baritone.process;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BlockOptionalMetaLookup;
+import baritone.api.utils.input.Input;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
+import baritone.utils.InputOverrideHandler;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -39,6 +41,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EndPortalFrameBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -50,6 +54,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -522,9 +527,200 @@ public class SwarmSkillTest {
         this.yard.stand(8, 64, 11);
         assertNull(process.onTick(false, true).goal);
         assertTrue(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(baritone.api.utils.input.Input.MOVE_FORWARD));
+        this.yard.stand(8, 64, 10);
+        assertNull("over the frame, and not down on it yet", process.onTick(false, true).goal);
+        assertTrue(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(baritone.api.utils.input.Input.MOVE_FORWARD));
+        this.yard.stand(8, 64, 9);
+        assertNull("and over the portal", process.onTick(false, true).goal);
         this.yard.stand(3, 64, 14); // something has hit it
         assertNotNull("not blindly on from there", process.onTick(false, true).goal);
         assertFalse(this.yard.baritone.getInputOverrideHandler().isInputForcedDown(baritone.api.utils.input.Input.MOVE_FORWARD));
+    }
+
+    /**
+     * Goes where it wants to go and walks where it wants to walk, until it's in there
+     */
+    private boolean getsIn(final int[] to, final BooleanSupplier in) {
+        final SwarmSkillProcess process = this.begin(SwarmTask.at(SwarmTask.Kind.STEP, "p", to));
+        for (int i = 0; i < 400 && process.isActive() && !in.getAsBoolean(); i++) {
+            final PathingCommand command = process.onTick(false, true);
+            final InputOverrideHandler keys = this.yard.baritone.getInputOverrideHandler();
+            if (command.goal != null) {
+                this.yard.go(command.goal);
+            } else if (keys.isInputForcedDown(Input.MOVE_FORWARD)) {
+                this.yard.walk(keys.isInputForcedDown(Input.JUMP));
+            }
+        }
+        return in.getAsBoolean();
+    }
+
+    /**
+     * The eye in a frame is higher than the frame, and on top of it its feet are in the block above
+     */
+    @Test
+    public void stepsOverTheEyesIntoThePortal() {
+        for (final int ground : new int[]{63, 64}) { // level with the ground, and on top of it
+            for (int i = 7; i <= 9; i++) {
+                for (int j = 7; j <= 9; j++) {
+                    this.yard.put(i, 63, j, Blocks.AIR);
+                    this.yard.put(i, ground, j, Blocks.END_PORTAL);
+                }
+                for (final int[] frame : new int[][]{{i, 6}, {i, 10}, {6, i}, {10, i}}) {
+                    this.yard.put(frame[0], ground, frame[1], Blocks.END_PORTAL_FRAME.defaultBlockState().setValue(EndPortalFrameBlock.HAS_EYE, true));
+                }
+            }
+            for (final int[] from : new int[][]{{8, 14}, {13, 8}, {2, 7}, {9, 2}}) {
+                this.yard.stand(from[0], 64, from[1]);
+                assertTrue("from " + Arrays.toString(from) + ", ground " + ground + ", got to " + this.yard.position(),
+                        this.getsIn(new int[]{8, ground, 8}, () -> this.yard.position().y < ground + 0.7 && this.yard.position().distanceTo(new Vec3(8.5, ground, 8.5)) < 5
+                                && Math.abs(this.yard.position().x - 8.5) < 1.5 && Math.abs(this.yard.position().z - 8.5) < 1.5));
+            }
+        }
+    }
+
+    private void frame(final int bottom) {
+        for (int x = 7; x <= 10; x++) {
+            for (int y = 0; y <= 4; y++) {
+                if ((x == 7 || x == 10) != (y == 0 || y == 4)) {
+                    this.yard.put(x, bottom + y, 8, Blocks.OBSIDIAN);
+                }
+            }
+        }
+    }
+
+    /**
+     * Whoever builds a frame puts it on the ground more often than into it
+     */
+    @Test
+    public void getsIntoAPortalThatStandsOnTheGround() {
+        this.frame(64);
+        for (int y = 65; y <= 67; y++) {
+            this.yard.put(8, y, 8, Blocks.NETHER_PORTAL);
+            this.yard.put(9, y, 8, Blocks.NETHER_PORTAL);
+        }
+        for (final int[] from : new int[][]{{8, 12}, {3, 8}, {12, 4}}) {
+            this.yard.stand(from[0], 64, from[1]);
+            assertTrue("from " + Arrays.toString(from) + ", got to " + this.yard.position(),
+                    this.getsIn(new int[]{9, 66, 8}, () -> SwarmUseProcess.isPortal(this.yard.me().level().getBlockState(BlockPos.containing(this.yard.position())).getBlock())));
+        }
+    }
+
+    // walks where it wants to and clicks, until it's over. how often it clicked on the top of that block
+    private int lights(final int x, final int y, final int z) {
+        this.bag(2, Items.FLINT_AND_STEEL, 1);
+        final int[] clicks = {0};
+        this.yard.useOn = (hand, hit) -> {
+            assertEquals(new BlockPos(x, y, z), hit.getBlockPos());
+            assertEquals(Direction.UP, hit.getDirection());
+            assertFalse("in its own fire", this.yard.feet.z == z && Math.abs(this.yard.feet.x - x) <= 1 && this.yard.feet.y > y);
+            clicks[0]++;
+            this.yard.inventory.getSelected().setDamageValue(1);
+            return InteractionResult.SUCCESS;
+        };
+        final SwarmTask task = SwarmTask.use("u", "flint_and_steel", new int[]{x, y, z}, "up");
+        final SwarmSkillProcess process = this.begin(task);
+        for (int i = 0; i < 600 && process.isActive(); i++) {
+            final PathingCommand command = process.onTick(false, true);
+            if (command.goal != null && !command.goal.isInGoal(this.yard.feet.x, this.yard.feet.y, this.yard.feet.z)) {
+                this.yard.go(command.goal);
+            }
+        }
+        assertFalse("never ends", process.isActive());
+        assertEquals(clicks[0] > 0, this.ground.look(task).done);
+        return clicks[0];
+    }
+
+    /**
+     * From the side one of the posts is in the way of most of what there is to click on
+     */
+    @Test
+    public void lightsAPortalFromTheSide() {
+        for (final int bottom : new int[]{63, 64}) {
+            this.frame(bottom);
+            for (final int[] from : new int[][]{{2, 5}, {2, 11}, {13, 5}, {13, 11}, {5, 7}, {12, 9}, {2, 8}, {8, 8}, {9, 8}}) {
+                this.yard.stand(from[0], 64, from[1]);
+                assertEquals("from " + Arrays.toString(from), 1, this.lights(8, bottom, 8));
+            }
+        }
+    }
+
+    /**
+     * There's only one side from where it can be seen, and that isn't the nearest
+     */
+    @Test
+    public void goesWhereItCanSeeWhatToClickOn() {
+        for (int y = 64; y <= 66; y++) {
+            for (final int[] wall : new int[][]{{7, 8}, {9, 8}, {8, 7}}) {
+                this.yard.put(wall[0], y, wall[1], Blocks.STONE);
+            }
+        }
+        this.yard.stand(8, 64, 3);
+        assertEquals(1, this.lights(8, 63, 8));
+        for (int y = 64; y <= 66; y++) {
+            this.yard.put(8, y, 9, Blocks.STONE);
+        }
+        this.yard.stand(8, 64, 3);
+        assertEquals("walled in", 0, this.lights(8, 63, 8));
+    }
+
+    /**
+     * The frame of a portal of the Nether, whose sides hide the ground in it from most places beside it
+     */
+    @Test
+    public void looksPastTheSideOfAFrame() {
+        for (int y = 63; y <= 67; y++) {
+            this.yard.put(6, y, 8, Blocks.OBSIDIAN);
+            this.yard.put(9, y, 8, Blocks.OBSIDIAN);
+        }
+        this.bag(2, Items.FLINT_AND_STEEL, 1);
+        final SwarmTask task = SwarmTask.use("u", "flint_and_steel", new int[]{7, 63, 8}, "up");
+        this.yard.useOn = (hand, hit) -> {
+            assertEquals(new BlockPos(7, 63, 8), hit.getBlockPos());
+            assertEquals(Direction.UP, hit.getDirection());
+            this.yard.put(7, 63, 8, Blocks.OBSIDIAN); // so that something has changed
+            return InteractionResult.SUCCESS;
+        };
+        this.yard.stand(4, 64, 8);
+        final SwarmSkillProcess process = this.begin(task);
+        assertTrue("near enough", process.onTick(false, true).goal.isInGoal(4, 64, 8));
+        PathingCommand command = null;
+        for (int i = 0; i < 30; i++) {
+            command = process.onTick(false, true);
+        }
+        assertEquals(0, this.yard.uses);
+        assertFalse("behind the side of it", command.goal.isInGoal(4, 64, 8));
+        assertFalse("and nearer that's no better", command.goal.isInGoal(5, 64, 8));
+        assertTrue("in front of it", command.goal.isInGoal(7, 64, 6));
+        assertTrue("and past the corner", command.goal.isInGoal(6, 64, 7));
+        assertFalse("not in the fire", command.goal.isInGoal(7, 64, 8));
+        this.yard.stand(6, 64, 7);
+        assertTrue(this.finish(task, process).done);
+        assertEquals(1, this.yard.uses);
+    }
+
+    /**
+     * Its eyes are higher than the roof that keeps it out, and nobody under there sees them
+     */
+    @Test
+    public void hitsAnEndermanUnderARoofAndNotThroughAWall() {
+        for (int x = 7; x <= 9; x++) {
+            for (int z = 9; z <= 11; z++) {
+                this.yard.put(x, 66, z, Blocks.STONE);
+            }
+        }
+        final int enderman = this.yard.enderman(8.5, 64, 8.5);
+        this.yard.annoy(enderman);
+        this.yard.stand(8, 64, 10);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", enderman, null, true));
+        process.onTick(false, true);
+        assertEquals(1, this.yard.hits());
+        for (int y = 64; y <= 65; y++) {
+            this.yard.put(8, y, 9, Blocks.STONE);
+            this.yard.put(7, y, 9, Blocks.STONE);
+            this.yard.put(9, y, 9, Blocks.STONE);
+        }
+        process.onTick(false, true);
+        assertEquals("not through a wall", 1, this.yard.hits());
     }
 
     @Test
@@ -600,6 +796,80 @@ public class SwarmSkillTest {
         this.yard.stand(8, 64, 5);
         process.onTick(false, true);
         assertTrue("straight at it", this.yard.pitch() > -5 && this.yard.pitch() < 45);
+    }
+
+    /**
+     * Under a roof two high it can't get in, and its eyes are above the roof
+     */
+    @Test
+    public void hitsAnEndermanFromUnderARoof() {
+        for (int x = 7; x <= 9; x++) {
+            for (int z = 7; z <= 9; z++) {
+                this.yard.put(x, 66, z, Blocks.STONE);
+            }
+        }
+        for (final double[] at : new double[][]{{10.5, 8.5}, {8.5, 6.5}, {10.5, 10.5}, {10.4, 9.3}}) {
+            final int enderman = this.yard.enderman(at[0], 64, at[1]);
+            this.yard.annoy(enderman);
+            this.yard.stand(8, 64, 8);
+            final int hits = this.yard.hits();
+            final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", enderman, null, true));
+            process.onTick(false, true);
+            assertEquals("at " + Arrays.toString(at), hits + 1, this.yard.hits());
+            assertTrue("not at its eyes", this.yard.pitch() > -5);
+        }
+    }
+
+    /**
+     * It may take longer than anything else it does without moving
+     */
+    @Test
+    public void waitsForAsLongAsSomethingComesOfIt() {
+        final SwarmTask task = SwarmTask.hit("h", this.yard.enderman(8.5, 64, 2.5), null, true);
+        this.yard.stand(8, 64, 12);
+        final SwarmSkillProcess process = this.begin(task);
+        process.onTick(false, true);
+        assertTrue(this.ground.look(task).busy);
+        for (int i = 0; i < 300; i++) {
+            process.onTick(false, true);
+            this.ground.look(task);
+        }
+        assertFalse("nothing happens", this.ground.look(task).busy);
+        this.yard.stand(8, 64, 8);
+        process.onTick(false, true);
+        assertTrue("it's closer", process.isGettingOn());
+    }
+
+    /**
+     * Beside a chest, and there's no way to click on it
+     */
+    @Test
+    public void saysSoWhenSomethingIsInFrontOfATable() {
+        this.yard.put(8, 64, 8, Blocks.CRAFTING_TABLE);
+        this.yard.put(8, 65, 8, Blocks.STONE);
+        this.yard.put(8, 64, 9, Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true).setValue(TrapDoorBlock.FACING, Direction.SOUTH));
+        this.bag(0, Items.COBBLESTONE, 3);
+        this.bag(1, Items.STICK, 2);
+        this.yard.stand(8, 64, 9);
+        final SwarmTask task = SwarmTask.craft("c", "stone_pickaxe", 1, List.of("cobblestone", "cobblestone", "cobblestone", "", "stick", "", "", "stick", ""), BENCH);
+        assertTrue(this.run(task).noWay);
+    }
+
+    @Test
+    public void hitsNothingThroughAWall() {
+        for (int x = 1; x < 15; x++) {
+            for (int y = 64; y < 68; y++) {
+                this.yard.put(x, y, 7, Blocks.STONE);
+            }
+        }
+        this.yard.stand(8, 64, 8);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", this.yard.cow(8.5, 64, 6.5), null, true));
+        process.onTick(false, true);
+        assertEquals(0, this.yard.hits());
+        this.yard.put(8, 64, 7, Blocks.AIR); // over its back it can't see, but there
+        this.yard.put(8, 65, 7, Blocks.AIR);
+        process.onTick(false, true);
+        assertEquals(1, this.yard.hits());
     }
 
     @Test
