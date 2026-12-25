@@ -27,7 +27,7 @@ pub enum Act {
     /// Stop working as soon as it's safe, and stay there. What a stop sends.
     Halt,
     /// Walk to within `near` blocks of `to`.
-    Go { to: Pos, near: i32, /** Without breaking anything on the way. */ gently: bool },
+    Go { to: Pos, near: i32, /** Without breaking anything on the way. */ gently: bool, /** Anywhere outside of this will do. */ out: Option<Area> },
     /// Make this part of a site as the plan says. `off` are the parts of others: don't dig or put scaffolding there.
     Build { site: Arc<Site>, area: Area, off: Vec<Area> },
     /// Harvest what is ripe and plant what is bare, until there is nothing left to do. `area` holds the soil and the crops.

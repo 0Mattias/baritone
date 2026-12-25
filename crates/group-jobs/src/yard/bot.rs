@@ -5,7 +5,7 @@ use super::rules::*;
 use super::way::{self, Grid, Leave, Step};
 use super::world::{Block, CHEST, World, slots, space};
 use crate::plan::words::*;
-use crate::{Area, Pos};
+use crate::{Area, Pos, place::at};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
@@ -147,7 +147,14 @@ impl Bot {
         if self.report.how != How::Going { return; }
         match o.act {
             Act::Halt => self.report.how = How::Done,
-            Act::Go { to, near, .. } => {
+            Act::Go { to, near, out, .. } => {
+                if let Some(o) = out {
+                    if !(o.min.x..=o.max.x).contains(&self.at.x) || !(o.min.z..=o.max.z).contains(&self.at.z) { self.report.how = How::Done; return; }
+                    let rim = Area::new(at(o.min.x - 1, to.y - 3, o.min.z - 1), at(o.max.x + 1, to.y + 3, o.max.z + 1));
+                    let goals = rim.all().filter(|q| (q.x < o.min.x || q.x > o.max.x || q.z < o.min.z || q.z > o.max.z) && w.stand(*q)).map(|q| (q, 0.)).collect();
+                    if !self.walk(w, others, now, goals, None, &[]) { self.report.how = How::Stuck(Why::NoWay); }
+                    return;
+                }
                 if self.at.flat(to) <= f64::from(near) + 0.5 && (self.at.y - to.y).abs() <= 3 { self.report.how = How::Done; return; }
                 let goals = Area::new(to, to).grow(near, 3, 3).all().filter(|p| w.stand(*p)).map(|p| (p, 0.)).collect();
                 if !self.walk(w, others, now, goals, None, &[]) { self.report.how = How::Stuck(Why::NoWay); }
