@@ -181,6 +181,7 @@ public class BuilderTickTest {
     private TestPlayer player;
     private BetterBlockPos feet;
     private BlockPos lookingAt;
+    private double reach = 4.5;
     private Baritone baritone;
     private BuilderProcess builder;
 
@@ -243,7 +244,7 @@ public class BuilderTickTest {
                 case "getGameType":
                     return GameType.SURVIVAL;
                 case "getBlockReachDistance":
-                    return 4.5;
+                    return reach;
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -360,19 +361,16 @@ public class BuilderTickTest {
     }
 
     /**
-     * Or it would go there and wait for a stack that nobody moves
+     * The player, or a mod that fills up the hotbar, may be a tick late
      */
     @Test
-    public void whatIsNotOnTheHotbarDoesNotCountWithoutAllowInventory() {
+    public void anEmptyHotbarIsNoEnd() {
         put(0, 65, 1, Blocks.AIR);
         player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
-        start();
-        assertTrue(builder.isPaused());
-        assertSays("1x " + Blocks.STONE.defaultBlockState());
-        assertSays("in your inventory");
+        assertNotNull(start().goal);
+        assertFalse(builder.isPaused());
         // put on the hotbar, it goes on
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
-        builder.resume();
         assertNotNull(builder.onTick(false, true).goal);
         assertFalse(builder.isPaused());
     }
@@ -588,6 +586,142 @@ public class BuilderTickTest {
         assertFalse("says " + chat, builder.isPaused());
     }
 
+    // from far away, with only that one missing
+    private void goesForACarpet(int x, int y, int z) {
+        chat.clear();
+        player.getInventory().setItem(0, new ItemStack(Items.RED_CARPET, 64));
+        builder.build("carpet", new FillSchematic(1, 1, 1, Blocks.RED_CARPET.defaultBlockState()), new Vec3i(x, y, z));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertNotNull("goes nowhere", command.goal);
+    }
+
+    /**
+     * There's no room for us right beside those, but it doesn't take that to place a carpet
+     */
+    @Test
+    public void placesACarpetWhereThereIsNoRoomBesideIt() {
+        goesForACarpet(3, 64, SIZE + 1); // on the ground
+        put(3, 65, 7, Blocks.AIR);
+        put(3, 65, 6, Blocks.AIR);
+        goesForACarpet(3, 65, 6); // at the back of a niche
+        put(3, 71, 3, Blocks.AIR);
+        put(3, 70, 3, Blocks.AIR);
+        goesForACarpet(3, 70, 3); // at the bottom of a hole
+    }
+
+    @Test
+    public void placesACarpetInAClosedRoom() {
+        for (int x = 2; x < 6; x++) {
+            for (int z = 2; z < 6; z++) {
+                put(x, 65, z, Blocks.AIR);
+                put(x, 66, z, Blocks.AIR);
+            }
+        }
+        goesForACarpet(3, 65, 3);
+    }
+
+    /**
+     * As near as it gets, and still no way to click on it
+     */
+    @Test
+    public void doesNotStandAroundForEverWhereItCanNotPlaceACarpet() {
+        put(3, 71, 3, Blocks.AIR);
+        put(3, 70, 3, Blocks.AIR);
+        goesForACarpet(3, 70, 3);
+        standAt(4, 70, 3); // sees nothing from in there
+        for (int i = 0; i < 30 && !builder.isPaused(); i++) {
+            builder.onTick(false, true);
+        }
+        assertTrue(builder.isPaused());
+        assertSays("found no way to place them");
+    }
+
+    /**
+     * There was room beside it, and nothing came of that. Then it doesn't start to dig there as well
+     */
+    @Test
+    public void digsForNoCarpetWhereThereWasRoom() {
+        for (int y = 70; y < 72; y++) {
+            put(3, y, 3, Blocks.AIR);
+            put(4, y, 3, Blocks.AIR);
+        }
+        goesForACarpet(3, 70, 3);
+        standAt(4, 70, 3);
+        reach = 0.1; // sees nothing of it
+        for (int i = 0; i < 15; i++) {
+            builder.onTick(false, true);
+        }
+        assertFalse("there's still the place one up", builder.isPaused());
+        put(4, 72, 3, Blocks.STONE);
+        builder.onTick(false, true);
+        assertTrue(builder.isPaused());
+    }
+
+    /**
+     * We'd come up there, sink again and never have placed it
+     */
+    @Test
+    public void doesNotPlaceAnythingFromDeepWater() {
+        for (int x = SIZE; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                put(x, 61, z, Blocks.STONE);
+                put(x, 62, z, Blocks.WATER);
+                put(x, 63, z, Blocks.WATER);
+            }
+        }
+        PathingCommand command = want(UPPER_SLAB, Items.OAK_SLAB);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1)); // with something under our feet
+        assertFalse("swims to " + command.goal, goesInto(command, SIZE + 1, 63, 1) || goesInto(command, SIZE, 63, 2));
+        for (int x = SIZE; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                put(x, 62, z, Blocks.STONE);
+            }
+        }
+        command = builder.onTick(false, true);
+        assertTrue("one deep we stand in, goes to " + command.goal, goesInto(command, SIZE + 1, 63, 1));
+    }
+
+    /**
+     * One closed room for all of them, not once more for each of them and each side
+     */
+    @Test
+    public void goesOverAClosedRoomOnce() {
+        for (int x = 1; x < 7; x++) {
+            for (int z = 1; z < 7; z++) {
+                put(x, 65, z, Blocks.AIR);
+                put(x, 66, z, Blocks.AIR);
+            }
+        }
+        int[] asked = {0};
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        builder.build("slabs", new FillSchematic(SIZE, SIZE, SIZE, Blocks.STONE.defaultBlockState()) {
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                asked[0]++;
+                return x > 0 && x < 7 && z > 0 && z < 7 && y > 0 && y < 3 ? y == 2 ? UPPER_SLAB : Blocks.AIR.defaultBlockState() : super.desiredState(x, y, z, current, approxPlaceable);
+            }
+        }, new Vec3i(0, 64, 0));
+        builder.onTick(false, true);
+        assertTrue("asked " + asked[0] + " times", asked[0] < 10000);
+    }
+
+    /**
+     * What we've put there only to climb on is gone again before we get around to click on it. If that counted, we'd get
+     * down, take it away, find nothing to click on, climb up there and so on for ever
+     */
+    @Test
+    public void doesNotCountOnWhatItTakesAwayAgain() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState(); // faces the way it would from here
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        for (Block below : new Block[]{Blocks.AIR, Blocks.DIRT}) {
+            put(11, 64, 11, below);
+            builder.build("furnace", new StaticSchematic(new BlockState[][][]{{{Blocks.AIR.defaultBlockState(), furnace}}}), new Vec3i(11, 64, 11));
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue("on " + below + " goes to " + command.goal, goesInto(command, 11, 66, 11));
+        }
+    }
+
     /**
      * Something above and around a hole, and the way to it leads through the ground
      */
@@ -787,6 +921,37 @@ public class BuilderTickTest {
         }
         assertEquals("places it from here", null, command.goal);
         assertFalse(builder.isPaused());
+    }
+
+    /**
+     * In the water below it, it could never get out through there again, and would drown
+     */
+    @Test
+    public void doesNotCloseItselfInUnderWater() {
+        put(0, 71, 1, Blocks.AIR); // or it would be done in between
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        put(SIZE, 64, 1, Blocks.WATER);
+        standAt(SIZE, 64, 1);
+        start();
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        for (int i = 0; i < 10; i++) {
+            assertNotNull("goes up for it instead of placing it from here", builder.onTick(false, true).goal);
+        }
+    }
+
+    /**
+     * Lying logs go up there whether they were there before or not
+     */
+    @Test
+    public void putsNoLogOverItsHeadInTheWater() {
+        put(SIZE, 64, 1, Blocks.WATER);
+        put(SIZE, 65, 1, Blocks.WATER);
+        standAt(SIZE, 64, 1);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        builder.build("lid", new StaticSchematic(new BlockState[][][]{{{log(Direction.Axis.X)}}}), new Vec3i(SIZE, 66, 1));
+        for (int i = 0; i < 10; i++) {
+            assertNotNull("gets out of there first", builder.onTick(false, true).goal);
+        }
     }
 
     @Test

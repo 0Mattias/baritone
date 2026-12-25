@@ -38,12 +38,13 @@ final class BaritoneRegion {
 
     /**
      * The dimension of a Baritone cache directory such as {@code .../the_nether_128/cache},
-     * or null if the directory is not one.
+     * or null if the directory is not one. Each further world behind the address of a server has
+     * its seed after that, or "other" (ServerWorlds).
      */
     static NetherPathfinder.Dimension dimensionOf(String dir) {
         final Path parent = Paths.get(dir).getParent();
         final String name = parent == null || parent.getFileName() == null ? "" : parent.getFileName().toString();
-        switch (name) {
+        switch (name.replaceFirst("_([0-9a-f]{16}|other)$", "")) {
             case "the_nether_128": return NetherPathfinder.Dimension.NETHER;
             case "overworld_384": return NetherPathfinder.Dimension.OVERWORLD;
             case "the_end_256": return NetherPathfinder.Dimension.END;

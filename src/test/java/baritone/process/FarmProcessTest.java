@@ -480,7 +480,7 @@ public class FarmProcessTest {
         assertTrue(goal.isInGoal(8, 70, 8) && goal.isInGoal(3, 70, 3));
         Refused refused = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getInputOverrideHandler().getRefused();
         BlockState ripe = world.getBlockState(new BlockPos(8, 70, 8));
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 6; i++) {
             refused.changed(new BlockPos(8, 70, 8), ripe);
             for (int j = 0; j < 10; j++) {
                 refused.tick(pos -> ripe, (pos, ticks) -> false);
@@ -617,6 +617,43 @@ public class FarmProcessTest {
             }
         }
         fail("stands on it for ever");
+    }
+
+    // the only thing left to do while the rest grows
+    @Test
+    public void whatFellOverTheEdgeIsNotTheEndOfTheFarm() throws Exception {
+        settings.farmWaitForGrowth.value = true;
+        field(0, 2);
+        drop(20.5, 8.5);
+        drop(40.5, 8.5);
+        entities.get(0).setId(1);
+        entities.get(1).setId(2);
+        farm.farm();
+        Goal goal = whereTo();
+        assertTrue(goal.isInGoal(20, 70, 8) && goal.isInGoal(40, 70, 8));
+        goal = farm.onTick(true, true).goal; // no way to either
+        assertTrue("farm failed", farm.isActive());
+        assertFalse("the closest one first", goal.isInGoal(20, 70, 8));
+        assertTrue(goal.isInGoal(40, 70, 8));
+        assertNull(farm.onTick(true, true).goal);
+        staysAndWaits();
+        wheat(8, 8, 7);
+        assertTrue(whereTo().isInGoal(8, 70, 8));
+    }
+
+    @Test
+    public void withoutAWayToTheCropsItIsTheEnd() throws Exception {
+        settings.notificationOnFarmFail.value = false;
+        try {
+            field(0, 2);
+            wheat(8, 8, 7);
+            farm.farm();
+            assertTrue(whereTo().isInGoal(8, 70, 8));
+            assertNull(farm.onTick(true, true).goal);
+            assertFalse(farm.isActive());
+        } finally {
+            settings.notificationOnFarmFail.reset();
+        }
     }
 
     // the player looks around for real here

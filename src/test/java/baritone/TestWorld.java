@@ -137,8 +137,9 @@ public final class TestWorld implements IPlayerContext {
         }
 
         @Override
-        public boolean onClimbable() {
-            return false;
+        public boolean onClimbable() { // which blocks those are is in the data packs, and there are none
+            BlockPos in = blockPosition();
+            return in != null && (level().getBlockState(in).is(Blocks.LADDER) || level().getBlockState(in).is(Blocks.VINE));
         }
 
         @Override

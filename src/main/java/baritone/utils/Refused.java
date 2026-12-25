@@ -42,8 +42,10 @@ import java.util.function.Function;
  */
 public final class Refused {
 
-    // a server that can't keep up puts a block back too, and breaks it itself a moment later
     static final int TIMES = 2;
+    // a server that can't keep up puts a block back too, a few times, and breaks it itself a moment later. and some take a click
+    // back now and then. so before we leave anything alone, that many have to fail with nothing that works in between
+    static final int IN_A_ROW = 6;
     // that many different ones in a chunk where nothing else worked, and it's not about the block but about the place
     static final int BLOCKS_IN_CHUNK = 4;
     // the claim can end, or its owner can let us in
@@ -91,6 +93,7 @@ public final class Refused {
 
         private BlockState before;
         private int times;
+        private boolean leftAlone;
         private long until;
     }
 
@@ -98,7 +101,9 @@ public final class Refused {
     private final Map<Long, Refusal> refusals = new HashMap<>();
     private final Map<Long, Long> closedChunks = new HashMap<>(); // until when
     private final Map<Long, Long> openChunks = new HashMap<>(); // something we did in there has worked. until when that counts
+    private int inARow;
     private long now;
+    private long sayAgain;
     private volatile Known known;
 
     /**
@@ -127,6 +132,7 @@ public final class Refused {
         }
         long key = pos.asLong();
         if (changes.removeIf(change -> change.pos == key && change.before != state)) {
+            inARow = 0;
             long chunk = chunkOf(key);
             openChunks.put(chunk, now + TICKS_REMEMBERED);
             if (closedChunks.remove(chunk) != null) {
@@ -135,6 +141,7 @@ public final class Refused {
         }
         Refusal refusal = refusals.get(key);
         if (refusal != null && refusal.before != state) {
+            inARow = 0;
             refusals.remove(key); // so it can be changed after all, if maybe not by us
             publish();
         }
@@ -144,7 +151,7 @@ public final class Refused {
      * @param world   What is where now
      * @param dropped Whether something was dropped at a block in the last so many ticks. Some servers put the next block
      *                into the place of a broken one before we get to see the hole
-     * @return Whether this is the first block that we have to leave alone, after there was none
+     * @return Whether this is the first block that we have to leave alone, after there was none, and it wasn't said lately
      */
     public boolean tick(Function<BlockPos, BlockState> world, BiPredicate<BlockPos, Long> dropped) {
         now++;
@@ -172,17 +179,27 @@ public final class Refused {
                 publish();
             }
         }
-        return !any && known != null;
+        if (any || known == null || now < sayAgain) {
+            return false;
+        }
+        sayAgain = now + TICKS_REMEMBERED;
+        return true;
     }
 
     private void refused(Change change) {
         Refusal refusal = refusals.computeIfAbsent(change.pos, pos -> new Refusal());
-        refusal.times = refusal.before == change.before ? refusal.times + 1 : 1;
+        if (refusal.before != change.before) {
+            refusal.times = 0;
+            refusal.leftAlone = false;
+        }
+        refusal.times++;
+        inARow++;
         refusal.before = change.before;
         refusal.until = now + TICKS_REMEMBERED;
-        if (refusal.times == TIMES) {
+        if (!refusal.leftAlone && refusal.times >= TIMES && inARow >= IN_A_ROW) {
+            refusal.leftAlone = true;
             long chunk = chunkOf(change.pos);
-            if (!openChunks.containsKey(chunk) && refusals.entrySet().stream().filter(entry -> entry.getValue().times >= TIMES && chunkOf(entry.getKey()) == chunk).count() >= BLOCKS_IN_CHUNK) {
+            if (!openChunks.containsKey(chunk) && refusals.entrySet().stream().filter(entry -> entry.getValue().leftAlone && chunkOf(entry.getKey()) == chunk).count() >= BLOCKS_IN_CHUNK) {
                 closedChunks.put(chunk, now + TICKS_REMEMBERED);
             }
             publish();
@@ -192,7 +209,7 @@ public final class Refused {
     private void publish() {
         LongOpenHashSet blocks = new LongOpenHashSet();
         refusals.forEach((pos, refusal) -> {
-            if (refusal.times >= TIMES) {
+            if (refusal.leftAlone) {
                 blocks.add(pos.longValue());
             }
         });
@@ -211,6 +228,8 @@ public final class Refused {
         refusals.clear();
         closedChunks.clear();
         openChunks.clear();
+        inARow = 0;
+        sayAgain = 0;
         known = null;
     }
 }
