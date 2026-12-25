@@ -160,8 +160,9 @@ public class MovementDescend extends Movement {
         if (!MovementHelper.canWalkThrough(context, destX, y - 2, destZ, below)) {
             return false;
         }
-        if (context.minFallHeight <= 3 && MovementHelper.isWater(below) && y - 3 >= context.minY && MovementHelper.isWater(context.get(destX, y - 3, destZ)) && MovementHelper.canWalkOn(context, destX, y - 3, destZ)) {
+        if (frontBreak == 0 && context.minFallHeight <= 3 && MovementHelper.isWater(below) && y - 3 >= context.minY && MovementHelper.isWater(context.get(destX, y - 3, destZ)) && MovementHelper.canWalkOn(context, destX, y - 3, destZ)) {
             // the surface of deep water, that's as far as we fall. from the next block down it looks like there's no way in
+            // but not through something that we'd have to break. that can be the lid of a pool, with no way out of there
             res.x = destX;
             res.y = y - 2;
             res.z = destZ;
@@ -303,7 +304,10 @@ public class MovementDescend extends Movement {
             return state;
         }
 
-        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
+        // sneaking holds us at the edge until we're nearly over it, and then we speed up right where safe mode has to turn around.
+        // and it would hold us for ever above magma that we have yet to come down on
+        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.player().onGround() && ctx.world().getBlockState(ctx.playerFeet().below()).is(Blocks.MAGMA_BLOCK)
+                && !MovementHelper.hasFrostWalker(ctx) && !somethingBadBehindDest());
 
         if (safeMode()) {
             double destX = (src.getX() + 0.5) * 0.17 + (dest.getX() + 0.5) * 0.83;
@@ -363,13 +367,17 @@ public class MovementDescend extends Movement {
         if (forceSafeMode) {
             return true;
         }
-        // (dest - src) + dest is offset 1 more in the same direction
-        // so it's the block we'd need to worry about running into if we decide to sprint straight through this descend
-        BlockPos into = dest.subtract(src.below()).offset(dest);
         if (skipToAscend()) {
             // if dest extends into can't walk through, but the two above are can walk through, then we can overshoot and glitch in that weird way
             return true;
         }
+        return somethingBadBehindDest();
+    }
+
+    private boolean somethingBadBehindDest() {
+        // (dest - src) + dest is offset 1 more in the same direction
+        // so it's the block we'd need to worry about running into if we decide to sprint straight through this descend
+        BlockPos into = dest.subtract(src.below()).offset(dest);
         for (int y = 0; y <= 2; y++) { // we could hit any of the three blocks
             if (MovementHelper.avoidWalkingInto(BlockStateInterface.get(ctx, into.above(y)))) {
                 return true;

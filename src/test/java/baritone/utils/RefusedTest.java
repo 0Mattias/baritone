@@ -125,26 +125,74 @@ public class RefusedTest {
         ticks(Refused.TICKS_TO_EXPLAIN + 1);
     }
 
+    /**
+     * As often as it takes until we don't try it again
+     */
+    private void isRefusedForGood(BlockPos pos, int ping) {
+        for (int i = 0; i < Refused.IN_A_ROW; i++) {
+            isRefused(pos, ping);
+        }
+    }
+
     private boolean isKnown(BlockPos pos) {
         return refused.known() != null && refused.known().contains(pos.getX(), pos.getY(), pos.getZ());
     }
 
     @Test
-    public void whatIsPutBackTwiceIsLeftAlone() {
+    public void whatIsPutBackEveryTimeIsLeftAlone() {
         for (int ping : new int[]{1, 6, 100}) {
             refused.clear();
-            isRefused(POS, ping);
-            assertFalse("a slow server does that too", isKnown(POS));
-            isRefused(POS, ping);
+            for (int i = 0; i < Refused.IN_A_ROW; i++) {
+                assertFalse("a slow server does that too", isKnown(POS));
+                isRefused(POS, ping);
+            }
             assertTrue("after " + ping, isKnown(POS));
             assertFalse(isKnown(POS.above()));
+            isRefused(POS.above(), ping);
+            assertFalse(isKnown(POS.above()));
+            isRefused(POS.above(), ping);
+            assertTrue("the ones after that don't take as long", isKnown(POS.above()));
         }
         assertEquals("said once each time", 3, said);
     }
 
+    /**
+     * Plugins against cheats do that, and servers that have too much to do
+     */
+    @Test
+    public void aServerThatTakesBackAClickNowAndThenIsForgiven() {
+        for (int i = 0; i < 50; i++) {
+            isRefused(POS, 3);
+            isRefused(POS, 3);
+            isRefused(POS.above(), 3);
+            isRefused(POS.above(), 3);
+            weBreak(POS.below(i));
+            ticks(3);
+            serverSays(POS.below(i), AIR);
+            assertNull(refused.known());
+        }
+        assertEquals(0, said);
+    }
+
+    @Test
+    public void isSaidOnceInFiveMinutes() {
+        isRefusedForGood(POS, 3);
+        for (int i = 0; i < 10; i++) {
+            serverSays(POS, AIR);
+            assertNull(refused.known());
+            isRefusedForGood(POS, 3);
+            assertTrue(isKnown(POS));
+        }
+        assertEquals(1, said);
+        ticks(Refused.TICKS_REMEMBERED + 200);
+        assertNull(refused.known());
+        isRefusedForGood(POS, 3);
+        assertEquals(2, said);
+    }
+
     @Test
     public void alsoWhenItIsBrokenAgainRightAway() {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 2 * Refused.IN_A_ROW; i++) {
             weBreak(POS);
             ticks(2);
             isPutBack(POS, STONE);
@@ -156,7 +204,7 @@ public class RefusedTest {
 
     @Test
     public void whatWeMayNotPlaceIsLeftAloneToo() {
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < Refused.IN_A_ROW; i++) {
             world.put(POS, STONE);
             refused.changed(POS, AIR);
             ticks(3);
@@ -172,7 +220,7 @@ public class RefusedTest {
     @Test
     public void whatComesBackAfterTheServerHasSeenTheHoleIsNotRefused() {
         for (int after : new int[]{0, 1, 5, 40}) {
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 2 * Refused.IN_A_ROW; i++) {
                 weBreak(POS);
                 ticks(3);
                 serverSays(POS, AIR);
@@ -186,7 +234,7 @@ public class RefusedTest {
 
     @Test
     public void whatTheServerExplainsATickLaterIsNotRefused() {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2 * Refused.IN_A_ROW; i++) {
             world.put(POS, STONE);
             weBreak(POS);
             ticks(3);
@@ -203,20 +251,21 @@ public class RefusedTest {
      */
     @Test
     public void aServerThatCannotKeepUpIsForgiven() {
-        isRefused(POS, 3);
-        isRefused(POS, 3);
+        isRefusedForGood(POS, 3);
         assertTrue(isKnown(POS));
         serverSays(POS, AIR);
         assertFalse(isKnown(POS));
         assertNull(refused.known());
-        isRefused(POS, 3);
-        assertFalse("starts from the beginning", isKnown(POS));
+        for (int i = 1; i < Refused.IN_A_ROW; i++) {
+            isRefused(POS, 3);
+            assertFalse("starts from the beginning", isKnown(POS));
+        }
     }
 
     @Test
     public void aCropThatIsPlantedAgainIsNotRefused() {
         BlockState ripe = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 2 * Refused.IN_A_ROW; i++) {
             world.put(POS, ripe);
             weBreak(POS);
             ticks(3);
@@ -229,13 +278,14 @@ public class RefusedTest {
     @Test
     public void aBlockThatDroppedSomethingIsNotRefused() {
         drops = true;
-        isRefused(POS, 3);
-        isRefused(POS, 3);
-        isRefused(POS, 3);
+        isRefusedForGood(POS, 3);
         assertFalse(isKnown(POS));
     }
 
     private void refuseFour() {
+        for (int i = Refused.TIMES; i < Refused.IN_A_ROW; i++) {
+            isRefused(POS, 2);
+        }
         for (int i = 0; i < Refused.BLOCKS_IN_CHUNK; i++) {
             assertFalse(isKnown(POS.above(20)));
             isRefused(POS.above(i), 2);
@@ -339,7 +389,7 @@ public class RefusedTest {
         player.input = new PlayerMovementInput(input);
         input.setInputForceState(Input.SNEAK, true); // so that Baritone is the one who controls the player
         TickEvent tick = new TickEvent(EventState.PRE, TickEvent.Type.IN, 0);
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < Refused.IN_A_ROW; i++) {
             assertFalse(isProtected(baritone, POS));
             input.setInputForceState(Input.CLICK_LEFT, true);
             input.onTick(tick);
@@ -396,7 +446,7 @@ public class RefusedTest {
     }
 
     private static void isRefusedBy(InputOverrideHandler input) {
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < Refused.IN_A_ROW; i++) {
             input.getRefused().changed(POS, STONE);
             for (int j = 0; j < 10; j++) {
                 input.getRefused().tick(pos -> STONE, (pos, since) -> false);
