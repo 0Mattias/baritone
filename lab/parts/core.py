@@ -351,7 +351,7 @@ def c27(b):
     "Leaving saves the map"
     b.clean(); cache = lambda: list(b.g.dir.glob("baritone/*/minecraft/overworld_384/cache/r.9.9.bcr")); before = cache(); b.g.leave(); b.g.join(); time.sleep(45); b.c("tp @p 4700 -60 4700", "(10 s)", "tp @p 0 -60 0", "(10 s)"); m = b.g.mark(); b.g.leave(); time.sleep(5); log = b.g.log.since(m); lines = [l in log for l in ("mc.world unloaded unnoticed!", "Started saving the world in a new thread", "Saving region 9,9 to disk")]
     n = 0
-    if cache(): n = int((re.search(r"\d+", subprocess.run([sys.executable, "-I", str(b.lab.src / "mac-test/count.py"), str(cache()[0])], capture_output=True, text=True).stdout) or [0])[0])
+    if cache(): n = int((re.search(r"\d+", subprocess.run([sys.executable, "-I", str(b.lab.tool("count.py")), str(cache()[0])], capture_output=True, text=True).stdout) or [0])[0])
     b.check("1.27", c27.__doc__, None if before else all(lines) and n >= 100, f"the three lines: {lines}, {n} chunks", "all three, 100 or more"); b.g.join()
 
 

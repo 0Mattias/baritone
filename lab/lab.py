@@ -280,6 +280,14 @@ class Lab:
 
     def since(self, *version): return minecraft.num(self.version) >= version
 
+    def tool(self, name):
+        """A helper of the test lists: the build's own, or the lab's copy where a build has none"""
+        f = self.src / "mac-test" / name; return f if f.exists() else pathlib.Path(__file__).parent / "data/mac-test" / name
+
+    def plans(self):
+        """The houses and what counts them: the build's own, or the lab's copy where a build has none"""
+        f = self.src / "swarm/plans"; return f if f.exists() else pathlib.Path(__file__).parent / "data/plans"
+
     def trace(self, s):
         self.tr.write(f"{time.monotonic() - self.t0:8.1f} {s}\n"); self.tr.flush()
 

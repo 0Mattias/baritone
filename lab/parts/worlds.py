@@ -27,9 +27,9 @@ def world(lab, seed, b, only, view, out):
     r = out[b] = []; s = g = None
     try:
         k = 0 if b == "new" else 1
-        s = lab.server(f"{b}-{seed}", props={"level-seed": seed, "server-port": 25565 + 10 * k, "rcon.port": 25665 + k, "view-distance": view + 1, "simulation-distance": 8}, heap="2500M"); pack = s.world / "datapacks/plans"; pack.parent.mkdir(parents=True, exist_ok=True); shutil.copytree(lab.src / "swarm/plans/datapack", pack, dirs_exist_ok=True); s.start()
+        s = lab.server(f"{b}-{seed}", props={"level-seed": seed, "server-port": 25565 + 10 * k, "rcon.port": 25665 + k, "view-distance": view + 1, "simulation-distance": 8}, heap="2500M"); pack = s.world / "datapacks/plans"; pack.parent.mkdir(parents=True, exist_ok=True); shutil.copytree(lab.plans() / "datapack", pack, dirs_exist_ok=True); s.start()
         s("gamerule keepInventory true", "gamerule doImmediateRespawn true", "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule spawnRadius 0", "time set noon", "weather clear")
-        g = lab.game(f"{b.capitalize()}{seed % 100000}", b, view=view, server=s, heap="2500M", settings={"elytraTermsAccepted": "true", "chatDebug": "true"}); (g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(lab.src / "swarm/plans/house.schem", g.dir / "schematics"); g.start().join(seconds=120)
+        g = lab.game(f"{b.capitalize()}{seed % 100000}", b, view=view, server=s, heap="2500M", settings={"elytraTermsAccepted": "true", "chatDebug": "true"}); (g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(lab.plans() / "house.schem", g.dir / "schematics"); g.start().join(seconds=120)
         w = World(lab, s, g, seed, b)
         for t in only:
             try: r.append(w.trip(t))
@@ -90,7 +90,7 @@ class World:
     def house(self):
         """The blocks of the house that aren't right, and what stands there"""
         x, y, z = self.site; b = self.g.dump(x, y, z, x + 8, y + 4, z + 8); bad = []
-        for l in (self.lab.src / "swarm/plans/datapack/data/swarm/function/house.mcfunction").read_text().split("\n"):
+        for l in (self.lab.plans() / "datapack/data/swarm/function/house.mcfunction").read_text().split("\n"):
             m = re.match(r"execute if block ~(\d+) ~(\d+) ~(\d+) minecraft:(\w+)(?:\[(.*?)\])? run .*right", l)
             if m:
                 i, j, k = int(m[1]), int(m[2]), int(m[3]); h = b.get((x + i, y + j, z + k), "?")
