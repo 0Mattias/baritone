@@ -64,7 +64,7 @@ class D:
         """Tells of the first few times that a bot stands still for 12 seconds above the ground: where exactly, and what is around him"""
         at = {}
         while not over.wait(1) and most:
-            for g in self.lab.gs:
+            for g in self.gs:
                 try: st = g.state()
                 except Exception: return
                 if st is None: continue
