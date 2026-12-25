@@ -1572,7 +1572,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final class Attempts {
 
         private final Set<BetterBlockPos> from = new HashSet<>();
-        private final Set<Direction> sides = EnumSet.noneOf(Direction.class); // where there has been something to click on
+        private final Set<Direction> sides = EnumSet.noneOf(Direction.class); // where there has been something outside the build to click on
         private int gaveUp; // how often
         private int waitFor; // how many have to be built before it's worth another look
 
@@ -1583,8 +1583,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             waitFor = built + (1 << Math.min(gaveUp++, 20));
         }
 
-        // with something on another side of it, like what we've put there only to stand on, it may do from where it didn't
-        // before. only once for every side, or we'd go round and round
+        // with something on another side of it, that we've put there only to stand on, it may do from where it didn't before.
+        // only once for every side, or we'd go round and round. what is built beside it counts once we've given up
         private void lookAround(Set<Direction> now) {
             if (sides.addAll(now)) {
                 from.clear();
@@ -1646,7 +1646,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             Goal goal = goalToPlace(bcc, pos);
             if (goal.isInGoal(feet.x, feet.y, feet.z)) {
                 Attempts tried = attempts.computeIfAbsent(pos, p -> new Attempts());
-                tried.lookAround(sidesToClickOn(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+                tried.lookAround(sidesOutside(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
                 tried.from.add(feet);
                 if (tried.from.size() >= MAX_SPOTS || goal instanceof GoalBeside && !beside(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))).isAnywhere()) {
                     tried.giveUp(built);
@@ -2029,7 +2029,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         if (attempts.containsKey(pos)) {
-            attempts.get(pos).lookAround(sidesToClickOn(bcc, pos, desired));
+            attempts.get(pos).lookAround(sidesOutside(bcc, pos, desired));
             not.addAll(attempts.get(pos).from);
         }
         return new GoalBeside(pos, lowest, not);
@@ -2097,6 +2097,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 sides.add(side);
             }
         }
+        return sides;
+    }
+
+    private static Set<Direction> sidesOutside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
+        Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
+        sides.removeIf(side -> bcc.getSchematic(pos.x + side.getStepX(), pos.y + side.getStepY(), pos.z + side.getStepZ(), bcc.bsi.get0(pos.relative(side))) != null);
         return sides;
     }
 
