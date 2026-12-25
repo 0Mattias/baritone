@@ -1048,7 +1048,7 @@ public interface MovementHelper extends ActionCosts, Helper {
 
     static boolean hurtsToTouch(IPlayerContext ctx, BlockPos pos) {
         BlockState state = BlockStateInterface.get(ctx, pos);
-        return isLava(state) || state.getBlock() instanceof BaseFireBlock || state.is(Blocks.CACTUS);
+        return isLava(state) || state.getBlock() instanceof BaseFireBlock || state.is(Blocks.CACTUS) || isArmedTripwire(state);
     }
 
     /**
