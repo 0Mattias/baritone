@@ -316,6 +316,11 @@ public class MovementDescend extends Movement {
             return state;
         }
 
+        if (playerFeet.equals(src) && ctx.player().onGround() && MovementHelper.wouldBrush(ctx, src, dest, 3)) {
+            MovementHelper.moveTowards(ctx, state, src);
+            return state;
+        }
+
         // sneaking holds us at the edge until we're nearly over it, and then we speed up right where safe mode has to turn around.
         // and it would hold us for ever above magma that we have yet to come down on
         state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.player().onGround() && ctx.world().getBlockState(ctx.playerFeet().below()).is(Blocks.MAGMA_BLOCK)

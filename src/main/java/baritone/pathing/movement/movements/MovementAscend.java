@@ -24,6 +24,7 @@ import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
+import baritone.api.utils.VecUtils;
 import baritone.api.utils.input.Input;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
@@ -33,14 +34,18 @@ import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PlacedBlocks;
 import com.google.common.collect.ImmutableSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 public class MovementAscend extends Movement {
 
@@ -252,6 +257,16 @@ public class MovementAscend extends Movement {
         if (placedBlocks.mustWaitFor(positionToPlace)) {
             return state.setInput(Input.SNEAK, true); // so far only we say that it's there, the server may take it back
         }
+        if (ctx.playerFeet().equals(src) && ctx.player().onGround()) {
+            double drift = driftTowardsLava();
+            if (drift > 0.17) {
+                MovementHelper.moveTowards(ctx, state, src);
+                return state;
+            }
+            if (drift > -1 && lateralMotionTowardsLava() > 0.03) {
+                return state; // comes to a stop first. in the air it would go on and on
+            }
+        }
         MovementHelper.moveTowards(ctx, state, dest);
 
         state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && jumpingOnto.is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
@@ -288,6 +303,39 @@ public class MovementAscend extends Movement {
         // This is slightly more efficient because otherwise we might start jumping before moving, and fall down without moving onto the block we want to jump onto
         // Also wait until we are close enough, because we might jump and hit our head on an adjacent block
         return state.setInput(Input.JUMP, true);
+    }
+
+    /**
+     * How far over on the side of lava or the like we'd come to a stop, measured from the middle of our own block. Around a
+     * corner we get here with the speed of the way before, and a jump takes that along
+     *
+     * @return -1 if there's nothing like that beside the step
+     */
+    private double driftTowardsLava() {
+        double drift = -1;
+        Vec3 offset = ctx.player().position().subtract(VecUtils.getBlockPosCenter(src));
+        for (Direction side : sidesWithLava()) {
+            drift = Math.max(drift, (offset.x + 1.2 * ctx.player().getDeltaMovement().x) * side.getStepX() + (offset.z + 1.2 * ctx.player().getDeltaMovement().z) * side.getStepZ());
+        }
+        return drift;
+    }
+
+    private double lateralMotionTowardsLava() {
+        double fastest = 0;
+        for (Direction side : sidesWithLava()) {
+            fastest = Math.max(fastest, ctx.player().getDeltaMovement().x * side.getStepX() + ctx.player().getDeltaMovement().z * side.getStepZ());
+        }
+        return fastest;
+    }
+
+    private List<Direction> sidesWithLava() {
+        List<Direction> sides = new ArrayList<>(2);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (side.getStepX() != 0 == (dest.x == src.x) && Stream.of(src.above(), src.above(2), dest, dest.above()).anyMatch(pos -> MovementHelper.hurtsToTouch(ctx, pos.relative(side)))) {
+                sides.add(side);
+            }
+        }
+        return sides;
     }
 
     public boolean headBonkClear() {
