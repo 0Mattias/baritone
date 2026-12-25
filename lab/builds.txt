@@ -12,5 +12,5 @@ v1.21.11 e59a9f5b3253208a51d5beec88e6ce2166e42b59  1.21.11  claude/joined-2-1.21
 v26.1    af59815a88d5c3e7e8f31e307d1f252c0c221f42  26.1.2   claude/joined-2-26.1
 cured    ab7935488b1b54847f97392058ec26e3aaec6248  claude/joined-2-circling, with teleports and lava
 mended   4ca2a15832c63bb839715d3d74f1a614c52eef34  claude/joined-2-circling, with teleports
-fitted   dd7476d93259357ab552d8372a4a37326d3912de  claude/circling-for-fork, the cures on group 2 with the lava dodging
-lava2    cb74f6700f775a2e4f874bcb3e991ff765cd9887  claude/fork-next-2-more, without the cures
+stuck    f9aba8a4142315a7e0926620facefa3101fa86b4  claude/fork-next-stuck, group 3 with the cures for stuck and circling
+group3   f2ee32d8702ef2954882dabe8a17e98797733ced  the same without them
