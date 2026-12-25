@@ -21,3 +21,6 @@ n1.21.10 439a03e95258bb49754a03c565adc9ac151fc6dd 1.21.10 claude/fork-next-1.21.
 n1.21.11 abf4f42edd3e00192030054afebe8d5c76d30ce9 1.21.11 claude/fork-next-1.21.11
 n26.1 7bc4e0d0abe0aa4eb24abd9146f1ee265e386dad 26.1.2 claude/fork-next-26.1
 n26.2 f7721623ba15ad685af44e5767570e60f61f6a1b 26.2 claude/fork-next-26.2
+go a583c4c502d6240f2129efd8a1d491515d702b61  claude/fork-next-3-go
+group1 e586cccae31ce30350a80926f82566300a280ab0  1.21.4 of the fork since December 25
+g5 0b7989848290e24160cba6e6ed5ea0075447840b  claude/fork-next-5

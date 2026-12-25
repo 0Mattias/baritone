@@ -1,10 +1,14 @@
-# fifth run: the next two groups. g3 is group 1, the cures, the lab's repairs and the small choices. g4 adds the swarm on foot and the faster build
-V26.2-foot | versions | n26.2 | 1 2 4 5 6 7 8 9
-& V26.2-air | versions | n26.2 | 3
-& V26.2-look | second_look | n26.2 | a,b,c,e
-V1.21.10-foot | versions | n1.21.10 | 1 2 4 5 6 7 8 9
-& V1.21.10-air | versions | n1.21.10 | 3
-V1.21.5-short | versions | n1.21.5 | 1 2 5 6
-V1.21.8-short | versions | n1.21.8 | 1 2 5 6
-V1.21.11-short | versions | n1.21.11 | 1 2 5 6
-V26.1-short | versions | n26.1 | 1 2 5 6
+# seventh run: groups 2 and 3 for the fork, and stage B of SECOND-TEST with the newest bots
+GO-look | second_look | go | a,b,c,e
+& GO-look2 | second_look_hazards | go | flow,past,wall,ledge,ore,low
+GO-core | core | go |
+GO-34 | batch34 | go |
+GO-56 | batch56 | go |
+GO-789 | batch789 | go |
+GO-10 | batch10 | go |
+GO-gaps | gaps | go vs group1 |
+& GO-lava | finds | go | lava
+GO-build | build | go vs group1 | C3,C5
+GO-routes | flights | go | routes --n 1
+GO-worlds*3 | worlds | go vs group1 | --part {i} --each 2 --base 7000025
+B-mountains*3 | soar | g5 | M:{i}
