@@ -108,7 +108,7 @@ impl Note {
 
 /// An order in words, for whoever is watching.
 fn words(act: &Act) -> String {
-    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Land => "landing".into(), _ => "unknown order".into() }
+    match act { Act::Fly { .. } => "getting into place".into(), Act::Meet { other, .. } => format!("going for {other}"), Act::Glide { .. } => "gliding".into(), Act::Travel { .. } => "travelling".into(), Act::Scout { .. } => "scouting".into(), Act::Refill { .. } => "fetching supplies".into(), Act::Land => "landing".into(), _ => "unknown order".into() }
 }
 
 struct Running { id: JobId, job: Box<dyn Job>, stage: Stage, net: Vec<Vec3> }

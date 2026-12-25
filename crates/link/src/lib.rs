@@ -5,6 +5,7 @@
 
 pub mod feed;
 pub mod ground;
+pub mod spy;
 
 use ground::{Area, Glance, Goods, Report, Sight, Spot};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -49,6 +50,10 @@ pub enum Up {
     Chest { bot: String, t: i64, at: Spot, holds: Goods, /** Empty slots. */ room: u32 },
     /// The answer to a `look`, with its number.
     Seen { bot: String, t: i64, id: u64, what: Sight },
+    /// A scout: what the chunks that it loads look like from far, and what in them isn't plain nature.
+    Spied(spy::Spied),
+    /// A scout: things that it passes and that move or hang on a wall.
+    Met(spy::Met),
     #[serde(other)]
     Unknown,
 }
@@ -160,6 +165,13 @@ pub enum Act {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dim: Option<String>,
     },
+    /// Go that way high over the land and with hardly any fireworks, and tell about it. For a bot with `scout` in `can`.
+    Scout {
+        #[serde(serialize_with = "milli", deserialize_with = "finite")]
+        to: Vec3,
+    },
+    /// Fly to the chest and take fireworks and an elytra there. For a bot with `refill` in `can`.
+    Refill { at: ground::Spot, rockets: u32, wing: u32, #[serde(default, skip_serializing_if = "Option::is_none")] dim: Option<String> },
     /// Stop flying where it is safe.
     Land,
     /// Stop working on foot as soon as it is safe, let go of all keys, and stand there. In the air: come down like `Land`.
@@ -183,11 +195,11 @@ pub enum Act {
 
 impl Act {
     pub fn name(&self) -> &'static str {
-        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Unknown => "unknown",
+        match self { Act::Fly { .. } => "fly", Act::Meet { .. } => "meet", Act::Glide { .. } => "glide", Act::Travel { .. } => "travel", Act::Land => "land", Act::Scout { .. } => "scout", Act::Refill { .. } => "refill", Act::Unknown => "unknown",
             Act::Halt => "halt", Act::Go { .. } => "go", Act::Build { .. } => "build", Act::Farm { .. } => "farm", Act::Fish { .. } => "fish", Act::Take { .. } => "take", Act::Put { .. } => "put" }
     }
     /// For a bot that walks.
-    pub fn on_foot(&self) -> bool { !matches!(self, Act::Fly { .. } | Act::Meet { .. } | Act::Glide { .. } | Act::Travel { .. } | Act::Land | Act::Unknown) }
+    pub fn on_foot(&self) -> bool { !matches!(self, Act::Fly { .. } | Act::Meet { .. } | Act::Glide { .. } | Act::Travel { .. } | Act::Scout { .. } | Act::Refill { .. } | Act::Land | Act::Unknown) }
 }
 
 impl Up {

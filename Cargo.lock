@@ -100,6 +100,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "scouts"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "swarm-link",
+ "swarm-planner",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
