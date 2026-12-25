@@ -3,7 +3,7 @@
 
 use crate::brain::team::{Job, Mate, Team};
 use crate::brain::{Brain, Policy};
-use crate::order::Order;
+use crate::order::{Find, Order};
 use crate::play::{Mark, Tale};
 use crate::sight::{Dim, Sight, Spot};
 use crate::things::{Bag, Item};
@@ -19,13 +19,15 @@ pub struct Crew {
     called: f64,
     /// How many stay at home
     pub home: usize,
+    /// Since when each of them hasn't got away from where it is, and with how much in its bag
+    stays: Vec<(f64, f64, f64, u32)>,
 }
 
 impl Crew {
     pub fn new(n: usize, policy: Policy) -> Crew {
         let policy = Policy { stash: n > 1, ..policy };
         let mate = Mate { up: false, dim: Dim::Overworld, x: 0.0, z: 0.0, deep: 0.0, hp: 20.0, armour: 0.0, bag: Bag::default(), wears: vec![], order: Order::Wait, leg: None, bed: false, lost: None };
-        Crew { brains: (0..n).map(|_| Brain::new(policy)).collect(), mates: vec![mate; n], builder: 0, keeper: 0, called: -100.0, home: 0 }
+        Crew { brains: (0..n).map(|_| Brain::new(policy)).collect(), mates: vec![mate; n], builder: 0, keeper: 0, called: -100.0, home: 0, stays: vec![(0.0, 0.0, 0.0, 0); n] }
     }
 
     /// What bot `i` does next
@@ -45,11 +47,40 @@ impl Crew {
         };
         self.brains[i].mem.taken = self.taken(i);
         self.brains[i].team = Some(team);
-        let order = self.brains[i].think(s);
+        let order = if self.makes_room(i, s) {
+            let b = &mut self.brains[i];
+            b.why = "make room, there are too many in this hole".into();
+            b.by_guard = true;
+            b.order = Order::Mine { what: Find::Stone, n: 8 };
+            b.order.clone()
+        } else {
+            self.brains[i].think(s)
+        };
         self.mates[i].order = order.clone();
         self.mates[i].leg = self.brains[i].leg();
         self.tell(i);
         order
+    }
+
+    /// Several of them in one narrow hole are in each other's way and none gets out. One goes at a time, and the others dig into the wall
+    fn makes_room(&mut self, i: usize, s: &Sight) -> bool {
+        let has: u32 = s.bag.list().iter().filter(|b| !matches!(b.0, Item::Cobble | Item::Junk)).map(|b| (b.0 as u32 + 1) * b.1).sum();
+        let (since, x, z, had) = self.stays[i];
+        if s.far(x, z) > 2.5 || has != had || s.dead {
+            self.stays[i] = (s.t, s.x, s.z, has);
+            return false;
+        }
+        let moves = |o: &Order| matches!(o, Order::Go { .. } | Order::Hunt { .. } | Order::Mine { .. } | Order::Surface | Order::FillBucket);
+        if s.t - since < 30.0 || !moves(&self.brains[i].order) || s.hp < 12.0 || s.wet || s.in_lava || s.bag.best_pick().is_none() {
+            return false;
+        }
+        let me = &self.mates[i];
+        let wedged = |j: usize| {
+            let m = &self.mates[j];
+            j == i || m.up && m.dim == me.dim && s.far(m.x, m.z) < 1.8 && (m.deep - me.deep).abs() < 3.0 && moves(&self.brains[j].order) && s.t - self.stays[j].0 > 20.0
+        };
+        let all: Vec<usize> = (0..self.mates.len()).filter(|&j| wedged(j)).collect();
+        all.len() > 1 && all[(s.t / 15.0) as usize % all.len()] != i
     }
 
     /// Bot `i` is gone for now, or back
