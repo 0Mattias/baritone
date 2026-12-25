@@ -221,7 +221,7 @@ class Game:
         w = self.do("state").split()
         if w[0] != "T": return None
         n = [float(x) for x in w[4:15]]
-        return {"tick": int(w[1]), "time": int(w[2]), "pos": n[0:3], "vel": n[3:6], "yaw": n[6], "pitch": n[7], "hp": n[8], "food": n[9], "air": n[10], "flags": w[15], "rockets": int(w[16]), "wing": int(w[17]), "burning": int(w[18]), "dim": w[19]}
+        return {"tick": int(w[1]), "time": int(w[2]), "pos": n[0:3], "vel": n[3:6], "yaw": n[6], "pitch": n[7], "hp": n[8], "food": n[9], "air": n[10], "flags": w[15], "rockets": int(w[16]), "wing": int(w[17]), "burning": int(w[18]), "dim": w[-1]}
 
     def dump(self, x1, y1, z1, x2, y2, z2):
         """{(x, y, z): block} as his own game sees it"""

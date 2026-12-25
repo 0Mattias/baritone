@@ -118,8 +118,17 @@ public final class Lab {
         for (Entity e : mc.level.getEntities(p, p.getBoundingBox().inflate(4), e -> e instanceof FireworkRocketEntity)) {
             burning++;
         }
-        return String.format(Locale.ROOT, "T %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.2f %.2f %.1f %d %d %s %d %d %d", ticks, mc.level.getGameTime(), gap, p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z,
-                p.getYRot(), p.getXRot(), p.getHealth(), p.getFoodData().getFoodLevel(), p.getAirSupply(), f, rockets, wing, burning);
+        // how far the land is there on the way ahead, how high it is right here, and what hurt last
+        Vec3 way = new Vec3(v.x, 0, v.z);
+        way = way.length() < 0.05 ? new Vec3(1, 0, 0) : way.normalize();
+        int ahead = 0;
+        while (ahead < 480 && mc.level.getChunkSource().hasChunk((int) Math.floor(p.getX() + way.x * ahead) >> 4, (int) Math.floor(p.getZ() + way.z * ahead) >> 4)) {
+            ahead += 8;
+        }
+        int land = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getBlockX(), p.getBlockZ());
+        net.minecraft.world.damagesource.DamageSource source = p.getLastDamageSource();
+        return String.format(Locale.ROOT, "T %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.2f %.2f %.1f %d %d %s %d %d %d %d %d %s", ticks, mc.level.getGameTime(), gap, p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z,
+                p.getYRot(), p.getXRot(), p.getHealth(), p.getFoodData().getFoodLevel(), p.getAirSupply(), f, rockets, wing, burning, ahead, land, source == null ? "-" : source.getMsgId());
     }
 
     private static void event(String s) {
