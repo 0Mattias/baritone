@@ -119,6 +119,8 @@ pub struct Talker {
     hopeless: Vec<(Dim, Place)>,
     /// Where it poured water and no obsidian came of it, or where it couldn't pour
     dry: Vec<(Dim, Place)>,
+    /// When it wasn't lying in the bed yet
+    up: i64,
     /// How much obsidian there was when it poured the last time
     poured: Option<u32>,
     /// Where it saw something of a bastion
@@ -241,6 +243,7 @@ impl Talker {
             hopeless: vec![],
             dry: vec![],
             poured: None,
+            up: 0,
             ruins: vec![],
             spilt: None,
             known: HashMap::new(),
@@ -834,7 +837,13 @@ impl Talker {
                 self.ask(Asked::Chunks, Json::map().with("at", "near").with("far", 1).with("blocks", names).with("chunks", true).with("most", 256));
             }
         }
-        if self.state == State::Acting && self.is_filled() {
+        // whoever lies in it comes back there. The night can pass without it
+        let lies = self.order == Order::SetSpawn
+            && self.mine(Item::Bed, 48.0).is_some_and(|b| (b[0] + 0.5 - self.at[0]).hypot(b[2] + 0.5 - self.at[2]) < 1.8 && (0.6..0.8).contains(&(self.at[1] - b[1])));
+        if !lies {
+            self.up = self.now;
+        }
+        if self.state == State::Acting && (self.is_filled() || self.now - self.up > 30) {
             self.last = Some(Ok(()));
             self.look_again();
         }
