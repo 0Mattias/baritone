@@ -57,6 +57,16 @@ public class LavaDodgeTest {
         }
     }
 
+    // so that it has no hole to flow into, and we have none to step over
+    private void walls(int fromX, int toX) {
+        for (int x = fromX; x <= toX; x++) {
+            for (int z : new int[]{7, 9}) {
+                world.set(x, FEET, z, Blocks.STONE.defaultBlockState());
+                world.set(x, FEET + 1, z, Blocks.STONE.defaultBlockState());
+            }
+        }
+    }
+
     // 0 is a source, 7 the thinnest. 8 falls
     private static BlockState lava(int level) {
         return Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, level);
@@ -126,12 +136,8 @@ public class LavaDodgeTest {
     @Test
     public void toTheEndOfADeadEnd() {
         floor(0, 9, 8, 8);
-        for (int x = 0; x <= 9; x++) {
-            for (int side : new int[]{7, 9}) {
-                world.set(x, FEET, side, Blocks.STONE.defaultBlockState());
-                world.set(x, FEET + 1, side, Blocks.STONE.defaultBlockState());
-            }
-        }
+        walls(0, 10);
+        world.set(10, FEET, 8, Blocks.STONE.defaultBlockState());
         world.set(6, FEET, 8, Blocks.STONE.defaultBlockState());
         world.set(6, FEET + 1, 8, Blocks.STONE.defaultBlockState());
         world.set(6, FEET + 2, 8, Blocks.STONE.defaultBlockState());
@@ -175,6 +181,7 @@ public class LavaDodgeTest {
     @Test
     public void ratherWaitsThanGoThroughIt() {
         floor(0, 15, 8, 8);
+        walls(0, 15);
         world.set(6, FEET, 8, lava(0));
         world.set(9, FEET, 8, Blocks.STONE.defaultBlockState());
         world.set(9, FEET + 1, 8, Blocks.STONE.defaultBlockState());
@@ -196,9 +203,11 @@ public class LavaDodgeTest {
 
     @Test
     public void neverGoesOverTheEdge() {
-        floor(8, 10, 8, 8); // three blocks over a deep hole, and the lava comes along them
+        floor(8, 15, 8, 8); // over a deep hole, and the lava comes along them. on our block it has the hole on every side
+        walls(9, 15);
         world.set(10, FEET, 8, lava(0));
         world.set(9, FEET, 8, lava(2));
+        assertTrue(comes());
         assertEquals(null, goesTo());
         world.set(8, FEET - 3, 7, Blocks.STONE.defaultBlockState()); // that's two down
         assertEquals(null, goesTo());
@@ -208,12 +217,39 @@ public class LavaDodgeTest {
 
     @Test
     public void stepsUpWhereThatIsSafe() {
-        floor(8, 10, 8, 8);
+        floor(8, 15, 8, 8);
+        walls(9, 15);
         world.set(9, FEET, 8, lava(2));
         world.set(7, FEET, 8, Blocks.STONE.defaultBlockState());
         assertEquals(new BetterBlockPos(7, FEET + 1, 8), goesTo());
         world.set(8, FEET + 2, 8, Blocks.STONE.defaultBlockState());
         assertEquals("no room to jump", null, goesTo());
+    }
+
+    /**
+     * It takes the shortest way down and leaves the other sides dry, for as long as the hole is there
+     */
+    @Test
+    public void isNotAfraidOfLavaThatRunsIntoAHole() {
+        floor(0, 15, 0, 15);
+        world.set(9, FEET, 8, lava(0));
+        world.set(11, FEET - 1, 8, Blocks.AIR.defaultBlockState());
+        assertFalse("two past it", comes());
+        assertEquals("it stays where it is", Integer.MAX_VALUE, LavaDodge.spread(world.world(), HERE).get(HERE.asLong()));
+        world.set(11, FEET - 1, 8, Blocks.NETHERRACK.defaultBlockState());
+        assertTrue("it was closed", comes());
+        world.set(13, FEET - 1, 8, Blocks.AIR.defaultBlockState());
+        assertTrue("too far, unless we're in the nether", comes());
+        world.set(13, FEET - 1, 8, Blocks.NETHERRACK.defaultBlockState());
+        world.set(7, FEET - 1, 8, Blocks.AIR.defaultBlockState());
+        assertTrue("past us", comes());
+        world.set(10, FEET, 9, Blocks.STONE.defaultBlockState());
+        world.set(10, FEET - 1, 8, Blocks.AIR.defaultBlockState());
+        assertFalse("the nearer one", comes());
+        world.set(10, FEET - 1, 8, lava(8));
+        assertFalse("it's running already", comes());
+        world.set(10, FEET, 8, Blocks.STONE.defaultBlockState());
+        assertTrue("a wall before it", comes());
     }
 
     @Test
