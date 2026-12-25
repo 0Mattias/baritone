@@ -37,7 +37,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -313,7 +313,7 @@ public class MovementAscend extends Movement {
 
     static boolean isPlantInTheWay(BlockState atOurFeet) {
         Settings settings = Baritone.settings();
-        return settings.allowBreak.value && atOurFeet.getBlock() instanceof BushBlock && atOurFeet.getBlock().defaultDestroyTime() == 0
+        return settings.allowBreak.value && atOurFeet.getBlock() instanceof VegetationBlock && atOurFeet.getBlock().defaultDestroyTime() == 0
                 && !settings.blocksToAvoidBreaking.value.contains(atOurFeet.getBlock()) && !settings.blocksToDisallowBreaking.value.contains(atOurFeet.getBlock());
     }
 

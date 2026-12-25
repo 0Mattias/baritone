@@ -334,7 +334,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             final BetterBlockPos end = this.behavior.pathManager.path.getLast();
             // having given up, or at the end of a path that never got there, it has yet to come down
             final boolean atDeadEnd = !this.goingToLandingSpot && (this.comingDown || end != null && this.endsShort(end));
-            if (end != null && !atDeadEnd && (ctx.player().position().distanceToSqr(end.getCenter()) < 1 || isInLandingColumn(ctx.player().position()))) {
+            if (end != null && !atDeadEnd && (ctx.player().position().distanceToSqr(Vec3.atCenterOf(end)) < 1 || isInLandingColumn(ctx.player().position()))) {
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
                     logNotification(this.landingShort && !this.landHere ? "Emergency landing" : "Pathing complete", false);
                 }
