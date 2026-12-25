@@ -244,6 +244,49 @@ public class ElytraOnFootTest {
         assertTrue("it comes up by itself when the window loses focus", hops(60));
     }
 
+    @Test
+    public void walksOutFromUnderALowCeiling() {
+        touchDown();
+        for (int x = 5; x <= 11; x++) {
+            for (int z = 5; z <= 11; z++) {
+                yard.put(x, 66, z, Blocks.STONE);
+            }
+        }
+        assertTrue(hopsOrWalks(60));
+        assertTrue(yard.chat.toString(), says("too low to take off"));
+        Goal open = tick().goal;
+        assertFalse(open.isInGoal(8, 64, 8));
+        assertFalse("still beside it", open.isInGoal(8, 64, 12));
+        assertTrue(open.isInGoal(8, 64, 13));
+        assertTrue("or up onto it", open.isInGoal(8, 67, 8));
+        yard.stand(8, 64, 13);
+        assertTrue(hops(60));
+    }
+
+    @Test
+    public void triesFromUnderTheCeilingWhenThereIsNoWay() {
+        touchDown();
+        for (int x = 0; x <= 15; x++) {
+            for (int z = 0; z <= 15; z++) {
+                yard.put(x, 66, z, Blocks.STONE);
+            }
+        }
+        yard.put(3, 66, 3, Blocks.AIR);
+        assertTrue(hopsOrWalks(60));
+        process.onTick(true, true);
+        assertTrue(process.isActive());
+        assertTrue(hops(60));
+    }
+
+    private boolean hopsOrWalks(int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            if (tick().goal != null || process.isTakingOff()) {
+                return !process.isTakingOff();
+            }
+        }
+        return false;
+    }
+
     private void giveUp() {
         TestBaritone.set(ElytraProcess.class, process, "comingDown", true);
         TestBaritone.set(ElytraProcess.class, process, "onTheWayDownAt", yard.me().position());

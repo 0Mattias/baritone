@@ -34,11 +34,16 @@ import java.util.function.Predicate;
 public final class WayOut implements Goal {
 
     private static final int MAX_SNOW = 20_000;
+    private static final int ROOM_DISTANCE = 16;
+    private static final int ROOM_HEIGHT_DIFFERENCE = 5;
+    private static final int ROOM = 4; // to jump, and for the start of the flight
 
-    private final LongOpenHashSet snow;
+    private final LongOpenHashSet snow; // or null
+    private final LongOpenHashSet spots; // or null
 
-    private WayOut(LongOpenHashSet snow) {
+    private WayOut(LongOpenHashSet snow, LongOpenHashSet spots) {
         this.snow = snow;
+        this.spots = spots;
     }
 
     /** Out of the powder snow that somebody stands in, all of it that hangs together */
@@ -56,11 +61,51 @@ public final class WayOut implements Goal {
                 queue.add(new BlockPos(pos.getX() + side.getStepX(), pos.getY() + side.getStepY(), pos.getZ() + side.getStepZ()));
             }
         }
-        return new WayOut(snow);
+        return new WayOut(snow, null);
+    }
+
+    /**
+     * Out from under a ceiling, to anywhere close by with the sky or a high ceiling above it
+     *
+     * @return null if there's no such place
+     */
+    public static WayOut toOpenRoom(BetterBlockPos feet, Predicate<BlockPos> air, Predicate<BlockPos> hotOrWet) {
+        final LongOpenHashSet spots = new LongOpenHashSet();
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = feet.x - ROOM_DISTANCE; x <= feet.x + ROOM_DISTANCE; x++) {
+            for (int z = feet.z - ROOM_DISTANCE; z <= feet.z + ROOM_DISTANCE; z++) {
+                for (int y = feet.y - ROOM_HEIGHT_DIFFERENCE; y <= feet.y + ROOM_HEIGHT_DIFFERENCE; y++) {
+                    if (air.test(pos.set(x, y, z)) && !air.test(pos.set(x, y - 1, z)) && !hotOrWet.test(pos) && hasRoom(x, y, z, air, pos)) {
+                        spots.add(BlockPos.asLong(x, y, z));
+                    }
+                }
+            }
+        }
+        return spots.isEmpty() ? null : new WayOut(null, spots);
+    }
+
+    private static boolean hasRoom(int x, int y, int z, Predicate<BlockPos> air, BlockPos.MutableBlockPos pos) {
+        for (int up = 1; up <= ROOM; up++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (!air.test(pos.set(x + dx, y + up, z + dz))) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    public boolean isOutOfSnow() {
+        return this.snow != null;
     }
 
     @Override
     public boolean isInGoal(int x, int y, int z) {
+        if (this.spots != null) {
+            return this.spots.contains(BlockPos.asLong(x, y, z));
+        }
         return !this.snow.contains(BlockPos.asLong(x, y, z)) && !this.snow.contains(BlockPos.asLong(x, y + 1, z));
     }
 
@@ -71,6 +116,6 @@ public final class WayOut implements Goal {
 
     @Override
     public String toString() {
-        return "WayOut{out of " + this.snow.size() + " powder snow}";
+        return this.spots != null ? "WayOut{to one of " + this.spots.size() + " open places}" : "WayOut{out of " + this.snow.size() + " powder snow}";
     }
 }
