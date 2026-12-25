@@ -33,6 +33,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -47,6 +49,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     private Predicate<Entity> filter;
     private List<Entity> cache;
     private boolean into; // walk straight into the target, regardless of settings
+    private final DroppedItems drops = new DroppedItems(); // for the same case, where the targets are items
 
     public FollowProcess(Baritone baritone) {
         super(baritone);
@@ -55,14 +58,46 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         scanWorld();
+        if (into) {
+            if (calcFailed) {
+                // behind bars or across lava. one after the other, as the search may only not have got to the others
+                cache.stream().min(Comparator.comparingDouble(entity -> entity.distanceToSqr(ctx.player()))).ifPresent(closest -> {
+                    logDirect("No way to " + ((ItemEntity) closest).getItem().getHoverName().getString() + ", leaving it there");
+                    drops.giveUp(closest.getId());
+                    cache.remove(closest);
+                });
+            }
+            checkItemsWeStandOn();
+            if (cache.isEmpty()) {
+                onLostControl();
+                return null; // that was the last one
+            }
+        }
         Goal goal = new GoalComposite(cache.stream().map(this::towards).toArray(Goal[]::new));
         return new PathingCommand(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+    }
+
+    /**
+     * Standing on it is where the way to an item ends. When it stays there, there's no use in waiting for it
+     */
+    private void checkItemsWeStandOn() {
+        for (Entity entity : new ArrayList<>(cache)) {
+            ItemStack stack = ((ItemEntity) entity).getItem();
+            if (drops.standsOnFull(entity.getId(), DroppedItems.whereItLies(ctx.world(), entity.position()), ctx.playerFeet(), ctx.player().getInventory(), stack)) {
+                logDirect("No room in the inventory for " + stack.getHoverName().getString() + ", waiting here until there is");
+            }
+            if (drops.givenUp(entity.getId())) {
+                logDirect("I can't pick up " + stack.getHoverName().getString() + ", leaving it there");
+                cache.remove(entity);
+            }
+        }
     }
 
     private Goal towards(Entity following) {
         BlockPos pos;
         if (Baritone.settings().followOffsetDistance.value == 0 || into) {
-            pos = following.blockPosition();
+            // an item gets walked to where it can be picked up, not dug out from what it lies on
+            pos = into ? DroppedItems.whereItLies(ctx.world(), following.position()) : following.blockPosition();
         } else {
             GoalXZ g = GoalXZ.fromDirection(following.position(), Baritone.settings().followOffsetDirection.value, Baritone.settings().followOffsetDistance.value);
             pos = new BetterBlockPos(g.getX(), following.position().y, g.getZ());
@@ -84,8 +119,11 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
         if (entity.equals(ctx.player())) {
             return false;
         }
+        if (into && drops.givenUp(entity.getId())) {
+            return false;
+        }
         int maxDist = Baritone.settings().followTargetMaxDistance.value;
-        if (maxDist != 0 && entity.distanceToSqr(ctx.player()) > maxDist * maxDist) {
+        if (maxDist != 0 && entity.distanceToSqr(ctx.player()) > (double) maxDist * maxDist) {
             return false;
         }
         // this used to also check that the entity is in ctx.entitiesStream(), which it is, because that's where
@@ -118,19 +156,29 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
 
     @Override
     public String displayName0() {
-        return "Following " + cache;
+        return "Following " + cache.stream().map(FollowProcess::describe).collect(Collectors.toList());
+    }
+
+    /**
+     * What to call an entity in chat. The game's own description of one ends in where it is
+     */
+    public static String describe(Entity entity) {
+        return Baritone.settings().censorCoordinates.value ? entity.getName().getString() : entity.toString();
     }
 
     @Override
     public void follow(Predicate<Entity> filter) {
+        baritone.getPathingControlManager().orderGiven(this);
         this.filter = filter;
         this.into = false;
     }
 
     @Override
     public void pickup(Predicate<ItemStack> filter) {
+        baritone.getPathingControlManager().orderGiven(this);
         this.filter = e -> e instanceof ItemEntity && filter.test(((ItemEntity) e).getItem());
         this.into = true;
+        this.drops.clear();
     }
 
     @Override

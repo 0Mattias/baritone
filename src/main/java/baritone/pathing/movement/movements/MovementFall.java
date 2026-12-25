@@ -30,13 +30,14 @@ import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import baritone.pathing.movement.MovementState.MovementTarget;
 import baritone.utils.pathing.MutableMoveResult;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
@@ -44,14 +45,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.WaterFluid;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.HashSet;
 import java.util.Optional;
-import java.util.Set;
 
 public class MovementFall extends Movement {
 
     private static final ItemStack STACK_BUCKET_WATER = new ItemStack(Items.WATER_BUCKET);
     private static final ItemStack STACK_BUCKET_EMPTY = new ItemStack(Items.BUCKET);
+
+    // whether the water at dest is out of our bucket. a reset doesn't change that
+    private boolean poured = false;
 
     public MovementFall(IBaritone baritone, BetterBlockPos src, BetterBlockPos dest) {
         super(baritone, src, dest, MovementFall.buildPositionsToBreak(src, dest));
@@ -91,7 +93,12 @@ public class MovementFall extends Movement {
         }
 
         BlockPos playerFeet = ctx.playerFeet();
-        Rotation toDest = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), VecUtils.getBlockPosCenter(dest), ctx.playerRotations());
+        Vec3 destCenter = VecUtils.getBlockPosCenter(dest); // we are moving to the 0.5 center not the edge (like if we were falling on a ladder)
+        Direction ladder = avoid();
+        // where to push to end up in the middle
+        Vec3 push = push(destCenter, ladder != null);
+        Vec3 aim = ladder == null ? new Vec3(ctx.player().position().x + push.x, destCenter.y, ctx.player().position().z + push.z) : destCenter;
+        Rotation toDest = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), aim, ctx.playerRotations());
         Rotation targetRotation = null;
         BlockState destState = ctx.world().getBlockState(dest);
         Block destBlock = destState.getBlock();
@@ -102,7 +109,7 @@ public class MovementFall extends Movement {
 
         boolean isWater = destState.getFluidState().getType() instanceof WaterFluid;
         if (!isWater && willPlaceBucket() && !playerFeet.equals(dest)) {
-            if (!Inventory.isHotbarSlot(ctx.player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER)) || ctx.world().dimension() == Level.NETHER) {
+            if (!Inventory.isHotbarSlot(ctx.player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER)) || MovementHelper.waterEvaporates(ctx.world())) {
                 return state.setStatus(MovementStatus.UNREACHABLE);
             }
 
@@ -113,6 +120,7 @@ public class MovementFall extends Movement {
 
                 if (ctx.isLookingAt(dest) || ctx.isLookingAt(dest.below())) {
                     state.setInput(Input.CLICK_RIGHT, true);
+                    poured = true;
                 }
             }
         }
@@ -126,9 +134,9 @@ public class MovementFall extends Movement {
         } else {
             state.setTarget(new MovementTarget(toDest, false));
         }
-        if (playerFeet.equals(dest) && (ctx.player().position().y - playerFeet.getY() < 0.094 || isWater)) { // 0.094 because lilypads
+        if (playerFeet.equals(dest) && (ctx.player().position().y - playerFeet.getY() < 0.094 || ctx.player().onGround() || isWater)) { // 0.094 because lilypads. a repeater is higher
             if (isWater) { // only match water, not flowing water (which we cannot pick up with a bucket)
-                if (Inventory.isHotbarSlot(ctx.player().getInventory().findSlotMatchingItem(STACK_BUCKET_EMPTY))) {
+                if (poured && Inventory.isHotbarSlot(ctx.player().getInventory().findSlotMatchingItem(STACK_BUCKET_EMPTY))) {
                     ctx.player().getInventory().setSelectedSlot(ctx.player().getInventory().findSlotMatchingItem(STACK_BUCKET_EMPTY));
                     if (ctx.player().getDeltaMovement().y >= 0) {
                         return state.setInput(Input.CLICK_RIGHT, true);
@@ -144,29 +152,88 @@ public class MovementFall extends Movement {
                 return state.setStatus(MovementStatus.SUCCESS);
             }
         }
-        Vec3 destCenter = VecUtils.getBlockPosCenter(dest); // we are moving to the 0.5 center not the edge (like if we were falling on a ladder)
-        if (Math.abs(ctx.player().position().x + ctx.player().getDeltaMovement().x - destCenter.x) > 0.1 || Math.abs(ctx.player().position().z + ctx.player().getDeltaMovement().z - destCenter.z) > 0.1) {
-            if (!ctx.player().onGround() && Math.abs(ctx.player().getDeltaMovement().y) > 0.4) {
+        if (isFar(push)) {
+            if (!ctx.player().onGround() && Math.abs(ctx.player().getDeltaMovement().y) > 0.4
+                    && (ladder != null || isInColumn(destCenter)) // sneaking we push with a third of the strength only
+                    && !ctx.world().getBlockState(dest.below()).is(Blocks.SCAFFOLDING)) { // sneaking we'd sink into that
                 state.setInput(Input.SNEAK, true);
             }
             state.setInput(Input.MOVE_FORWARD, true);
         }
-        Vec3i avoid = Optional.ofNullable(avoid()).map(Direction::getUnitVec3i).orElse(null);
-        if (avoid == null) {
-            avoid = src.subtract(dest);
-        } else {
+        if (ladder != null) {
+            Vec3i avoid = ladder.getUnitVec3i();
             double dist = Math.abs(avoid.getX() * (destCenter.x - avoid.getX() / 2.0 - ctx.player().position().x)) + Math.abs(avoid.getZ() * (destCenter.z - avoid.getZ() / 2.0 - ctx.player().position().z));
             if (dist < 0.6) {
                 state.setInput(Input.MOVE_FORWARD, true);
             } else if (!ctx.player().onGround()) {
                 state.setInput(Input.SNEAK, false);
             }
+            aim = new Vec3(aim.x + 0.125 * avoid.getX(), aim.y, aim.z + 0.125 * avoid.getZ());
         }
         if (targetRotation == null) {
-            Vec3 destCenterOffset = new Vec3(destCenter.x + 0.125 * avoid.getX(), destCenter.y, destCenter.z + 0.125 * avoid.getZ());
-            state.setTarget(new MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), destCenterOffset, ctx.playerRotations()), false));
+            state.setTarget(new MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), aim, ctx.playerRotations()), false));
         }
         return state;
+    }
+
+    /**
+     * What keeps us from ending up in the middle, sideways. Nothing to do when that's {@link #isFar not far}.
+     */
+    private Vec3 push(Vec3 center, boolean ladder) {
+        Vec3 pos = ctx.player().position();
+        Vec3 motion = ctx.player().getDeltaMovement();
+        Vec3 left = new Vec3(center.x - pos.x, 0, center.z - pos.z);
+        Vec3 next = left.add(-motion.x, 0, -motion.z);
+        if (ladder || ctx.player().isInWater()) {
+            return next;
+        }
+        double friction = 1; // of the air
+        double strength = 0.02;
+        if (ctx.player().onGround()) {
+            // out over the edge it's still the block behind us that we stand on
+            BetterBlockPos feet = ctx.playerFeet();
+            boolean overTheEdge = feet.x == dest.x && feet.y == src.y && feet.z == dest.z;
+            friction = ctx.world().getBlockState(overTheEdge ? src.below() : feet.below()).getBlock().getFriction();
+            if (friction <= 0.6F) {
+                return next; // as good as standing still
+            }
+            strength = 0.1 * 0.216 / (friction * friction * friction);
+        }
+        // the air and ice take only a tenth of our speed a tick. coming off ice that carries us past the column,
+        // and onto whatever sticks up beside it
+        double speed = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
+        double braking = speed == 0 ? 0 : slide(speed, friction * 0.91, strength * 0.7) / speed; // 0.98 at best, and not always right against it
+        double coasting = 1 / (1 - friction * 0.91);
+        Vec3 push = left.add(-motion.x * braking, 0, -motion.z * braking);
+        if (ctx.player().onGround()) {
+            // first get straight in front of the column, there's time for that only up here
+            if (dest.x == src.x && Math.abs(push.x) > 0.1) {
+                push = new Vec3(push.x, 0, 0);
+            } else if (dest.z == src.z && Math.abs(push.z) > 0.1) {
+                push = new Vec3(0, 0, push.z);
+            }
+        }
+        return isFar(push) ? push : left.add(-motion.x * coasting, 0, -motion.z * coasting);
+    }
+
+    /**
+     * How far we still go when we push against it from now on
+     */
+    private static double slide(double speed, double drag, double strength) {
+        double far = 0;
+        for (double left = speed - strength; left > 0; left = left * drag - strength) {
+            far += left;
+        }
+        return far;
+    }
+
+    private static boolean isFar(Vec3 push) {
+        return Math.abs(push.x) > 0.1 || Math.abs(push.z) > 0.1;
+    }
+
+    private boolean isInColumn(Vec3 center) {
+        // half a block less half of our width
+        return Math.abs(ctx.player().position().x - center.x) < 0.2 && Math.abs(ctx.player().position().z - center.z) < 0.2;
     }
 
     private Direction avoid() {

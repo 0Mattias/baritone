@@ -48,6 +48,12 @@ import java.util.Set;
 
 public class MovementDescend extends Movement {
 
+    /**
+     * Coming down on farmland turns it to dirt more often than not, already from one block up, and the crop is gone.
+     * Worth a detour of about ten blocks, but not worth giving up a field that has no other way in.
+     */
+    private static final double TRAMPLE_COST = 40;
+
     private int numTicks = 0;
     public boolean forceSafeMode = false;
 
@@ -101,7 +107,7 @@ public class MovementDescend extends Movement {
         }
 
         Block fromDown = context.get(x, y - 1, z).getBlock();
-        if (MovementHelper.isClimbable(fromDown)) {
+        if (MovementHelper.isClimbable(fromDown) || destDown.getBlock() == Blocks.SCAFFOLDING) { // we'd end up on top of that
             return;
         }
 
@@ -135,6 +141,9 @@ public class MovementDescend extends Movement {
             walk *= WALK_ONE_OVER_SOUL_SAND_COST / WALK_ONE_BLOCK_COST;
         }
         totalCost += walk + Math.max(FALL_N_BLOCKS_COST[1], CENTER_AFTER_FALL_COST);
+        if (below.getBlock() == Blocks.FARMLAND) {
+            totalCost += TRAMPLE_COST;
+        }
         res.x = destX;
         res.y = y - 1;
         res.z = destZ;
@@ -151,6 +160,14 @@ public class MovementDescend extends Movement {
         if (!MovementHelper.canWalkThrough(context, destX, y - 2, destZ, below)) {
             return false;
         }
+        if (context.minFallHeight <= 3 && MovementHelper.isWater(below) && y - 3 >= context.minY && MovementHelper.isWater(context.get(destX, y - 3, destZ)) && MovementHelper.canWalkOn(context, destX, y - 3, destZ)) {
+            // the surface of deep water, that's as far as we fall. from the next block down it looks like there's no way in
+            res.x = destX;
+            res.y = y - 2;
+            res.z = destZ;
+            res.cost = WALK_OFF_BLOCK_COST + FALL_N_BLOCKS_COST[2] + frontBreak;
+            return false;
+        }
         double costSoFar = 0;
         int effectiveStartHeight = y;
         for (int fallHeight = 3; true; fallHeight++) {
@@ -164,6 +181,9 @@ public class MovementDescend extends Movement {
             BlockState ontoBlock = context.get(destX, newY, destZ);
             int unprotectedFallHeight = fallHeight - (y - effectiveStartHeight); // equal to fallHeight - y + effectiveFallHeight, which is equal to -newY + effectiveFallHeight, which is equal to effectiveFallHeight - newY
             double tentativeCost = WALK_OFF_BLOCK_COST + FALL_N_BLOCKS_COST[unprotectedFallHeight] + frontBreak + costSoFar;
+            if (ontoBlock.getBlock() == Blocks.FARMLAND) {
+                tentativeCost += TRAMPLE_COST;
+            }
             if (reachedMinimum && MovementHelper.isWater(ontoBlock) && !MovementHelper.isWaterloggedSolidTop(ontoBlock) && !MovementHelper.isWaterloggedObstacle(ontoBlock)) {
                 if (!MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
                     return false;
@@ -201,7 +221,7 @@ public class MovementDescend extends Movement {
                 effectiveStartHeight = newY;
                 continue;
             }
-            if (MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
+            if (ontoBlock.getBlock() != Blocks.SCAFFOLDING && MovementHelper.canWalkThrough(context, destX, newY, destZ, ontoBlock)) {
                 continue;
             }
             if (!MovementHelper.canWalkOn(context, destX, newY, destZ, ontoBlock)) {
@@ -283,6 +303,8 @@ public class MovementDescend extends Movement {
             return state;
         }
 
+        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
+
         if (safeMode()) {
             double destX = (src.getX() + 0.5) * 0.17 + (dest.getX() + 0.5) * 0.83;
             double destZ = (src.getZ() + 0.5) * 0.17 + (dest.getZ() + 0.5) * 0.83;
@@ -301,8 +323,6 @@ public class MovementDescend extends Movement {
         double z = ctx.player().position().z - (src.getZ() + 0.5);
         double fromStart = Math.sqrt(x * x + z * z);
 
-        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
-
         if (!playerFeet.equals(dest) || ab > 0.25) {
             if (numTicks++ < 20 && fromStart < 1.25) {
                 MovementHelper.moveTowards(ctx, state, fakeDest);
@@ -311,6 +331,32 @@ public class MovementDescend extends Movement {
             }
         }
         return state;
+    }
+
+    @Override
+    protected boolean safeToCancel(MovementState state) {
+        // with the keys let go in the air we'd slide on and over that edge
+        return state.getStatus() != MovementStatus.RUNNING || ctx.player().onGround() || MovementHelper.isLiquid(ctx, ctx.playerFeet()) || !edgeAfterDest();
+    }
+
+    /**
+     * Whether we'd fall, or walk into something bad, if we went on in the same direction after dest. One more step down
+     * or water is fine
+     */
+    public boolean edgeAfterDest() {
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        int x = dest.x * 2 - src.x;
+        int z = dest.z * 2 - src.z;
+        for (int y = dest.y - 1; y >= dest.y - 2; y--) {
+            BlockState floor = bsi.get0(x, y, z);
+            if (MovementHelper.canWalkOn(bsi, x, y, z, floor) || MovementHelper.isWater(floor)) {
+                return false;
+            }
+            if (!MovementHelper.canWalkThrough(bsi, x, y, z, floor)) {
+                return true;
+            }
+        }
+        return true;
     }
 
     public boolean safeMode() {

@@ -212,6 +212,62 @@ public class BaritoneRegionTest {
         }
     }
 
+    /** A region with every chunk in it. All of them are air with one block at (1, 2, 3) */
+    private static byte[] fullRegion() throws Exception {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        final byte[] data = new byte[2 * 16 * 16 * 256 / 8];
+        data[positionIndex(1, 2, 3) >> 3] = (byte) (3 << (positionIndex(1, 2, 3) & 7));
+        try (GZIPOutputStream gz = new GZIPOutputStream(bytes); DataOutputStream out = new DataOutputStream(gz)) {
+            out.writeInt(456022911);
+            for (int i = 0; i < 32 * 32; i++) {
+                out.writeByte(1);
+                out.write(data);
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test
+    public void aGeneratedChunkNeverTakesThePlaceOfASavedOne() throws Exception {
+        neverGenerates(200); // the goal is looked at before the search gets there
+        neverGenerates(560); // and flying through on the way to somewhere else
+    }
+
+    private static void neverGenerates(int goalX) throws Exception {
+        final Path dir = Files.createTempDirectory("np-generate");
+        final Path regions = dir.resolve("the_nether_128").resolve("cache");
+        Files.createDirectories(regions);
+        Files.write(regions.resolve("r.0.0.bcr"), fullRegion());
+        try {
+            // elytraPredictTerrain, from open air in a region that isn't saved into one that is
+            final NetherPathfinder ctx = new NetherPathfinder(1, regions.toString(), NetherPathfinder.Dimension.NETHER, 128);
+            for (int z = 0; z < 6; z++) {
+                for (int x = 1; x <= 6; x++) {
+                    ctx.allocateAndInsertChunk(-x, z);
+                    ctx.allocateAndInsertChunk(31 + x, z);
+                }
+            }
+            final PathSegment segment = ctx.pathFind(-60, 60, 40, goalX, 60, 40, true, false, 10000, false, 8.0);
+            assertNotNull(segment);
+            assertTrue("it has to get into the other region for this", segment.finished);
+            for (int x = 0; x < 32; x++) {
+                for (int z = 0; z < 32; z++) {
+                    assertSaved(ctx, x, z);
+                }
+            }
+        } finally {
+            Files.deleteIfExists(regions.resolve("r.0.0.bcr"));
+            Files.deleteIfExists(regions);
+            Files.deleteIfExists(regions.getParent());
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    private static void assertSaved(NetherPathfinder ctx, int x, int z) {
+        assertTrue("chunk " + x + ", " + z + " is made up", ctx.hasChunkFromCaller(x, z));
+        assertTrue(ctx.getChunk(x, z).isSolid(1, 2, 3));
+    }
+
     @Test
     public void directoryNamesDecideTheDimension() {
         assertEquals(NetherPathfinder.Dimension.NETHER, BaritoneRegion.dimensionOf("/a/b/the_nether_128/cache"));

@@ -27,7 +27,7 @@ import java.util.function.IntBinaryOperator;
  * A player in a layer of air with a floor, a roof and maybe a wall or mountains, moved by the elytra step that {@link SwarmAir}
  * looks ahead with. So this can't show that the step is right, only what the bot does with it.
  */
-class SwarmSky implements SwarmBot.Body {
+final class SwarmSky implements SwarmBot.Body {
 
     static final double GRAVITY = 0.08;
 
