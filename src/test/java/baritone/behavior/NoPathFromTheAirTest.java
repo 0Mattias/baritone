@@ -22,6 +22,7 @@ import baritone.TestWorld;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalYLevel;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -195,6 +196,29 @@ public class NoPathFromTheAirTest {
         command = PathingCommandType.CANCEL_AND_SET_GOAL;
         tick();
         assertFalse("doesn't let go", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+    }
+
+    private boolean arrives(double y, boolean onGround) {
+        CustomGoalProcess goals = (CustomGoalProcess) baritone.getCustomGoalProcess();
+        goals.setGoalAndPath(new GoalYLevel((int) y));
+        world.standAt(5.5, y, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
+        goals.onTick(false, true); // asks for a path
+        goals.onTick(false, true);
+        boolean arrived = !goals.isActive();
+        goals.onLostControl();
+        return arrived;
+    }
+
+    /**
+     * Digging down to a level, it can break into a cave there
+     */
+    @Test
+    public void aLevelThatItFallsPastIsNotReached() {
+        assertFalse(arrives(80, false));
+        assertTrue(arrives(61, true));
+        abilities.flying = true;
+        assertTrue(arrives(80, false));
     }
 
     @Test
