@@ -1,0 +1,49 @@
+0:15:50	0.7	19.3	Overworld	fight	hit	-2	creeper!4 creeper!6 creeper:17 skeleton:21
+0:22:40	1.9	18.1	Overworld	fight	hit	-2	skeleton!2 creeper:10 creeper!10 creeper!13
+0:22:41	1.9	16.2	Overworld	fight	hit	-2	creeper!6 creeper!8 creeper!10 skeleton!11
+0:32:13	1.9	18.1	Nether	fight	hit	-2	enderman!3
+0:32:14	1.9	16.2	Nether	fight	hit	-2	enderman!2
+0:34:18	1.9	15.3	Nether	fight	hit	-2	enderman!4 zombified_piglin:9 zombified_piglin:10
+0:34:18	1.9	13.4	Nether	fight	hit	-2	enderman!2 zombified_piglin:8 zombified_piglin:9
+0:34:21	1.0	11.9	Nether	eat	eat	-2	zombified_piglin:3 zombified_piglin:11 burns
+0:34:26	0.5	14.2	Nether	hide	nothing	-2	zombified_piglin:5 zombified_piglin:16 piglin:23 burns
+0:34:27	0.7	14.0	Nether	hide	nothing	-2	zombified_piglin:5 zombified_piglin:15 piglin:23 burns
+0:34:28	0.8	13.3	Nether	hide	nothing	-2	zombified_piglin:5 zombified_piglin:14 piglin:24 burns
+0:34:29	0.8	12.7	Nether	hide	nothing	-2	zombified_piglin:6 zombified_piglin:14 piglin:24 burns
+0:34:30	1.0	11.7	Nether	hide	nothing	-2	zombified_piglin:7 zombified_piglin:14 piglin:24 burns
+0:34:31	1.0	10.7	Nether	hide	nothing	-2	zombified_piglin:8 zombified_piglin:15 piglin:24 burns
+0:34:32	1.0	9.7	Nether	hide	nothing	-2	zombified_piglin:8 zombified_piglin:16 piglin:22 piglin:24 burns
+0:37:15	1.9	18.1	Nether	fight	hit	-2	enderman!3
+0:37:52	1.9	18.1	Nether	fight	hit	-2	enderman!2 enderman!3 enderman!4
+0:37:53	1.9	16.2	Nether	fight	hit	-2	enderman!3 enderman!4
+0:37:54	1.9	14.3	Nether	fight	hit	-2	enderman!1 enderman!2
+0:37:55	1.9	12.4	Nether	fight	hit	-2	enderman!1 enderman!4
+0:44:51	1.9	18.1	Nether	fight	hit	-2	enderman!4 zombified_piglin:9 zombified_piglin:19 zombified_piglin:23
+0:45:54	1.9	18.1	Nether	fight	hit	-2	enderman!4 zombified_piglin:21 zombified_piglin:24
+0:47:09	1.0	19.0	Nether	fight	hit	-2	enderman:8 enderman:15
+0:47:11	1.0	18.0	Nether	go	go	-2	enderman:7 enderman:16 burns
+0:47:12	1.0	17.0	Nether	go	go	-2	enderman:8 enderman:15 burns
+0:47:13	1.0	16.0	Nether	go	go	-2	enderman:9 enderman:16 burns
+0:47:14	1.0	16.0	Nether	go	go	-6	enderman:12 enderman:19 burns
+0:47:15	1.0	15.0	Nether	ambush	build	-2	enderman:14 enderman:22 burns
+0:47:16	1.0	14.0	Nether	eat	eat	-2	enderman:14 enderman:22 burns
+0:47:18	0.5	14.2	Nether	hide	go	-8	enderman:14 enderman:22 burns
+0:47:19	0.7	14.0	Nether	hide	nothing	-2	enderman:15 enderman:23 burns
+0:47:20	0.8	13.4	Nether	hide	nothing	-2	enderman:15 enderman:23 burns
+0:47:21	0.8	12.7	Nether	hide	nothing	-2	enderman:15 enderman:23 burns
+0:47:22	1.0	11.7	Nether	hide	nothing	-2	enderman:15 enderman:23 burns
+0:47:23	1.0	10.7	Nether	hide	nothing	-2	enderman:15 enderman:23 burns
+0:47:24	1.0	9.7	Nether	hide	nothing	-2	enderman:15 enderman:23 burns
+0:48:44	1.9	18.1	Nether	fight	hit	-2	enderman!3 enderman:13
+0:49:22	1.9	17.2	Nether	fight	hit	-2	enderman!4 enderman:9
+0:51:18	1.9	18.1	Nether	fight	hit	-2	enderman!3
+0:53:30	1.9	18.1	Nether	fight	hit	-5	enderman!4 enderman:4 enderman:5 enderman:7
+0:53:30	1.9	16.2	Nether	fight	hit	-8	enderman!2 enderman:6 enderman:7 enderman:8
+0:54:15	1.9	18.1	Nether	fight	hit	-2	enderman!3 enderman:3 enderman:3
+0:54:18	1.9	16.2	Nether	fight	hit	-5	enderman:1 enderman!5
+0:54:19	1.9	15.3	Nether	fight	hit	-2	enderman:1 enderman!2
+0:54:22	1.9	13.4	Nether	fight	hit	-9	enderman!4 enderman!5
+0:54:23	1.9	11.6	Nether	fight	hit	-2	enderman!1 enderman!2
+0:55:11	1.9	15.2	Nether	fight	hit	-2	enderman!3 enderman:11 enderman:21 enderman:24
+0:55:12	1.9	13.3	Nether	fight	hit	0	enderman!4 enderman:12 enderman:23
+0:55:55	1.9	18.1	Nether	ambush	hit	-2	enderman!4
