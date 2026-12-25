@@ -73,8 +73,7 @@ public class TrapPlateTest {
 
     @Test
     public void doesNotStepOnThatOfAPyramid() {
-        double free = across(new MadeUpWorld());
-        assertTrue("walks over it", across(pyramid()) > free);
+        assertEquals("walks over it, or runs up to it to break it", ActionCosts.COST_INF, across(pyramid()), 0);
         assertFalse(MovementHelper.canWalkThrough(pyramid(), 1, Y, 0));
         assertEquals("touches it", ActionCosts.COST_INF, pastTheCorner(pyramid()), 0);
         assertFalse(MovementHelper.fullyPassable(pyramid().context(), 1, Y, 0));
