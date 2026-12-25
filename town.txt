@@ -1,0 +1,223 @@
+0.0 2423 blocks to change in (98, 22, 47, 141, 47, 106)
+21.7 the land stands: 25 pieces
+117.9 the land differs from the plan's in 0 of 68640 blocks: 
+118.0 houses [('house 1', (117, 27, 72, 128, 42, 82)), ('house 2', (118, 29, 51, 129, 43, 61)), ('house 3', (102, 27, 57, 116, 40, 65))], the rest in 12 tiles
+118.0 Bot1 starts house 1: 12 by 11, 700 blocks to change
+118.0 Bot2 starts house 2: 12 by 11, 597 blocks to change
+118.0 Bot3 starts house 3: 15 by 9, 639 blocks to change
+257.5 Bot3 on house 3: Traceback (most recent call last):
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 225, in go
+    try: told.append(t.build(g, *j))
+                     ~~~~~~~^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 162, in build
+    if time.monotonic() - since > 75: last = "nothing happened for 75 seconds"; st = g.state(); self.say(f"  {g.name} at {st and [round(c, 1) for c in st['pos']]}: {g.around(st['pos']) if st else ''}"); break
+                                                                                                                                                                     ~~~~~~~~^^^^^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in around
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+    ^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in <genexpr>
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+               ^^^^
+NameError: name 'math' is not defined. Did you forget to import 'math'?
+
+290.6 Bot1 on house 1: Traceback (most recent call last):
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 225, in go
+    try: told.append(t.build(g, *j))
+                     ~~~~~~~^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 162, in build
+    if time.monotonic() - since > 75: last = "nothing happened for 75 seconds"; st = g.state(); self.say(f"  {g.name} at {st and [round(c, 1) for c in st['pos']]}: {g.around(st['pos']) if st else ''}"); break
+                                                                                                                                                                     ~~~~~~~~^^^^^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in around
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+    ^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in <genexpr>
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+               ^^^^
+NameError: name 'math' is not defined. Did you forget to import 'math'?
+
+404.1 Bot2 on house 2: Traceback (most recent call last):
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 225, in go
+    try: told.append(t.build(g, *j))
+                     ~~~~~~~^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 162, in build
+    if time.monotonic() - since > 75: last = "nothing happened for 75 seconds"; st = g.state(); self.say(f"  {g.name} at {st and [round(c, 1) for c in st['pos']]}: {g.around(st['pos']) if st else ''}"); break
+                                                                                                                                                                     ~~~~~~~~^^^^^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in around
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+    ^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in <genexpr>
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+               ^^^^
+NameError: name 'math' is not defined. Did you forget to import 'math'?
+
+404.1 Bot1 starts tile 9-4: 14 by 14, 221 blocks to change
+404.1 Bot2 starts tile 7-5: 6 by 14, 89 blocks to change
+404.1 Bot3 starts tile 8-4: 14 by 14, 506 blocks to change
+447.7   Bot1, tile 9-4 up to layer 5 of 5: 122 to do, 122 left, 44 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+447.7   Bot2, tile 7-5 up to layer 4 of 4: 89 to do, 89 left, 44 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+491.2   Bot1, tile 9-4 up to layer 5 of 5: 122 to do, 122 left, 87 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+491.3   Bot2, tile 7-5 up to layer 4 of 4: 89 to do, 89 left, 87 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+510.7 Bot3 on tile 8-4: Traceback (most recent call last):
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 225, in go
+    try: told.append(t.build(g, *j))
+                     ~~~~~~~^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/parts/town.py", line 162, in build
+    if time.monotonic() - since > 75: last = "nothing happened for 75 seconds"; st = g.state(); self.say(f"  {g.name} at {st and [round(c, 1) for c in st['pos']]}: {g.around(st['pos']) if st else ''}"); break
+                                                                                                                                                                     ~~~~~~~~^^^^^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in around
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+    ^^^^^^^
+  File "/home/runner/work/baritone/baritone/lab/lab.py", line 235, in <genexpr>
+    x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+               ^^^^
+NameError: name 'math' is not defined. Did you forget to import 'math'?
+
+534.8   Bot1, tile 9-4 up to layer 5 of 5: 122 to do, 122 left, 131 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+534.8 tile 9-4 by Bot1: 99 of 221 right, 122 wrong in its box, 6 turned, 131 s
+534.8     (128, 29, 56): air, planned stone_bricks
+534.8     (133, 29, 58): grass_block[snowy=false], planned gravel
+534.8     (134, 29, 58): dirt, planned andesite
+534.8     (131, 29, 59): grass_block[snowy=false], planned andesite
+534.8     (132, 29, 59): grass_block[snowy=false], planned cobblestone
+534.8     (133, 29, 59): grass_block[snowy=false], planned cobblestone
+534.8     (134, 29, 59): grass_block[snowy=false], planned mossy_cobblestone
+534.8     (127, 29, 60): air, planned cobblestone
+534.8     (128, 29, 60): grass_block[snowy=false], planned cobblestone
+534.8     (131, 29, 60): grass_block[snowy=false], planned gravel
+534.8     (132, 29, 60): grass_block[snowy=false], planned andesite
+534.8     (133, 29, 60): grass_block[snowy=false], planned cobblestone
+534.9   Bot2, tile 7-5 up to layer 4 of 4: 89 to do, 89 left, 131 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+534.9 tile 7-5 by Bot2: 0 of 89 right, 89 wrong in its box, 0 turned, 131 s
+534.9     (106, 26, 72): grass_block[snowy=false], planned dirt
+534.9     (106, 26, 73): grass_block[snowy=false], planned dirt
+534.9     (107, 26, 73): grass_block[snowy=false], planned dirt
+534.9     (106, 26, 74): grass_block[snowy=false], planned dirt
+534.9     (107, 26, 74): grass_block[snowy=false], planned dirt
+534.9     (107, 26, 75): grass_block[snowy=false], planned dirt
+534.9     (108, 26, 75): grass_block[snowy=false], planned dirt
+534.9     (107, 26, 76): grass_block[snowy=false], planned dirt
+534.9     (108, 26, 76): grass_block[snowy=false], planned dirt
+534.9     (107, 26, 77): grass_block[snowy=false], planned dirt
+534.9     (108, 26, 77): grass_block[snowy=false], planned dirt
+534.9     (108, 26, 78): grass_block[snowy=false], planned andesite
+534.9 Bot1 starts tile 7-6: 6 by 14, 71 blocks to change
+535.0 Bot2 starts tile 8-5: 13 by 14, 543 blocks to change
+578.5   Bot1, tile 7-6 up to layer 7 of 7: 71 to do, 71 left, 44 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+622.0   Bot1, tile 7-6 up to layer 7 of 7: 71 to do, 71 left, 87 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+665.5   Bot1, tile 7-6 up to layer 7 of 7: 71 to do, 71 left, 131 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+665.5 tile 7-6 by Bot1: 0 of 71 right, 71 wrong in its box, 0 turned, 131 s
+665.5     (106, 25, 89): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 90): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 91): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 92): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 93): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 94): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 95): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 96): grass_block[snowy=false], planned dirt
+665.5     (106, 25, 97): grass_block[snowy=false], planned dirt
+665.5     (107, 26, 84): grass_block[snowy=false], planned cobblestone
+665.5     (108, 26, 84): grass_block[snowy=false], planned gravel
+665.5     (109, 26, 84): grass_block[snowy=false], planned packed_mud
+665.6 Bot1 starts tile 7-4: 12 by 14, 431 blocks to change
+693.2   Bot2, tile 8-5 up to layer 3 of 3: 113 to do, 4 left, 158 s. [Baritone] Unable to do it. Pausing. resume to resume, cancel to cancel | [Baritone] Missing materials for at least: / [Baritone] 1x Block{minecraft:grass_block}[snowy=false] / [Baritone] 1x Block{minecraft:short_grass} / [Baritone] Have these, but found no way to place them like this: / [Baritone] 2x Block{minecraft:stripped_spruce_log}[axis=z]
+695.0   Bot2, tile 8-5 up to layer 3 of 3: 4 to do, 2 left, 160 s. [Baritone] Unable to do it. Pausing. resume to resume, cancel to cancel | [Baritone] Have these, but found no way to place them like this: / [Baritone] 2x Block{minecraft:stripped_spruce_log}[axis=z]
+696.1   Bot2, tile 8-5 up to layer 3 of 3: 2 to do, 2 left, 161 s. [Baritone] Unable to do it. Pausing. resume to resume, cancel to cancel | [Baritone] Have these, but found no way to place them like this: / [Baritone] 2x Block{minecraft:stripped_spruce_log}[axis=z]
+697.2   Bot2, tile 8-5 up to layer 3 of 3: 2 to do, 2 left, 162 s. [Baritone] Unable to do it. Pausing. resume to resume, cancel to cancel | [Baritone] Have these, but found no way to place them like this: / [Baritone] 2x Block{minecraft:stripped_spruce_log}[axis=z]
+698.4   Bot2, tile 8-5 up to layer 3 of 3: 2 to do, 2 left, 163 s. [Baritone] Unable to do it. Pausing. resume to resume, cancel to cancel | [Baritone] Have these, but found no way to place them like this: / [Baritone] 2x Block{minecraft:stripped_spruce_log}[axis=z]
+698.4 tile 8-5 by Bot2: 541 of 543 right, 2 wrong in its box, 1 turned, 163 s
+698.4     (114, 28, 71): air, planned stripped_spruce_log[axis=z]
+698.4     (114, 28, 72): air, planned stripped_spruce_log[axis=z]
+698.5 Bot2 starts tile 7-7: 3 by 7, 23 blocks to change
+709.1   Bot1, tile 7-4 up to layer 3 of 3: 77 to do, 77 left, 43 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+721.2   Bot2, tile 7-7 up to layer 3 of 3: 23 to do, 0 left, 23 s. [Baritone] Done building
+721.2 tile 7-7 by Bot2: 23 of 23 right, 0 wrong in its box, 0 turned, 23 s
+721.4 Bot2 starts tile 9-3: 14 by 7, 123 blocks to change
+752.7   Bot1, tile 7-4 up to layer 3 of 3: 77 to do, 77 left, 87 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+771.4   Bot2, tile 9-3 up to layer 4 of 4: 30 to do, 0 left, 50 s. [Baritone] Done building
+771.4 tile 9-3 by Bot2: 123 of 123 right, 0 wrong in its box, 6 turned, 50 s
+771.5 Bot2 starts tile 9-5: 2 by 8, 9 blocks to change
+779.1   Bot2, tile 9-5 up to layer 2 of 2: 9 to do, 0 left, 8 s. [Baritone] Done building
+779.1 tile 9-5 by Bot2: 9 of 9 right, 0 wrong in its box, 0 turned, 8 s
+779.3 Bot2 starts tile 7-3: 5 by 1, 3 blocks to change
+789.7   Bot2, tile 7-3 up to layer 2 of 2: 3 to do, 0 left, 10 s. [Baritone] Done building
+789.7 tile 7-3 by Bot2: 3 of 3 right, 0 wrong in its box, 0 turned, 10 s
+789.8 Bot2 starts tile 8-3: 9 by 7, 125 blocks to change
+794.1   Bot2, tile 8-3 up to layer 1 of 1: 3 to do, 0 left, 4 s. [Baritone] Done building
+794.2 tile 8-3 by Bot2: 125 of 125 right, 0 wrong in its box, 0 turned, 4 s
+794.3 Bot2 starts tile 8-6: 1 by 1, 1 blocks to change
+796.2   Bot1, tile 7-4 up to layer 3 of 3: 77 to do, 77 left, 131 s. [Baritone] I get stuck at the same step again and again, so there's no way on
+796.2 tile 7-4 by Bot1: 354 of 431 right, 77 wrong in its box, 1 turned, 131 s
+796.2     (102, 27, 65): grass_block[snowy=false], planned dirt
+796.2     (103, 27, 65): grass_block[snowy=false], planned dirt
+796.2     (104, 27, 65): grass_block[snowy=false], planned dirt
+796.2     (105, 27, 65): grass_block[snowy=false], planned dirt
+796.2     (106, 27, 65): grass_block[snowy=false], planned dirt
+796.2     (107, 27, 65): grass_block[snowy=false], planned dirt
+796.2     (108, 27, 65): grass_block[snowy=false], planned dirt
+796.2     (100, 27, 66): air, planned poppy
+796.2     (101, 27, 67): air, planned poppy
+796.2     (109, 27, 67): grass_block[snowy=false], planned andesite
+796.2     (110, 27, 67): grass_block[snowy=false], planned stone_bricks
+796.2     (111, 27, 67): dirt, planned stone_bricks
+802.3   Bot2, tile 8-6 up to layer 1 of 1: 1 to do, 0 left, 8 s. [Baritone] Done building
+802.3 tile 8-6 by Bot2: 1 of 1 right, 0 wrong in its box, 0 turned, 8 s
+instead of dark_oak_stairs: air: 206
+instead of stripped_spruce_log: air: 200
+instead of mushroom_stem: air: 175
+instead of oak_planks: air: 132
+instead of stripped_dark_oak_log: air: 112
+instead of deepslate_tile_stairs: air: 96
+instead of smooth_sandstone: air: 64
+instead of cobblestone: grass_block: 49
+instead of spruce_stairs: air: 49
+instead of gravel: grass_block: 46
+instead of glass_pane: air: 46
+instead of oak_planks: grass_block: 43
+instead of andesite: grass_block: 35
+instead of dark_oak_trapdoor: air: 34
+too many: short_grass: 33
+instead of dirt: grass_block: 32
+instead of stone_bricks: grass_block: 27
+instead of cobblestone: air: 24
+instead of packed_mud: grass_block: 23
+instead of dark_oak_slab: air: 22
+instead of spruce_fence: air: 20
+instead of bricks: air: 16
+instead of grass_block: dirt: 14
+too many: grass_block: 14
+instead of lantern: air: 14
+too many: birch_leaves: 14
+instead of polished_andesite: grass_block: 11
+instead of spruce_slab: air: 10
+instead of stone_bricks: air: 9
+too many: oak_leaves: 9
+instead of andesite: air: 8
+instead of mossy_cobblestone: grass_block: 8
+instead of ladder: air: 8
+instead of andesite: dirt: 7
+instead of deepslate_tile_slab: air: 7
+instead of poppy: air: 5
+instead of cobblestone: dirt: 5
+instead of cobblestone_slab: air: 5
+instead of cobblestone_slab: grass_block: 5
+instead of gravel: air: 4
+turned, spruce_trapdoor open: 22
+turned, dark_oak_trapdoor open: 20
+turned, glass_pane east: 5
+turned, spruce_door open: 4
+turned, glass_pane west: 3
+turned, dark_oak_door open: 2
+turned, glass_pane south: 2
+turned, glass_pane east,west: 1
+turned, glass_pane north: 1
+tile 9-4: 122 wrong of 221, 6 turned, 131 s
+tile 7-5: 89 wrong of 89, 0 turned, 131 s
+tile 7-6: 71 wrong of 71, 0 turned, 131 s
+tile 8-5: 2 wrong of 543, 1 turned, 163 s
+tile 7-7: 0 wrong of 23, 0 turned, 23 s
+tile 9-3: 0 wrong of 123, 6 turned, 50 s
+tile 9-5: 0 wrong of 9, 0 turned, 8 s
+tile 7-3: 0 wrong of 3, 0 turned, 11 s
+tile 8-3: 0 wrong of 125, 0 turned, 4 s
+tile 7-4: 77 wrong of 431, 1 turned, 131 s
+tile 8-6: 0 wrong of 1, 0 turned, 8 s
