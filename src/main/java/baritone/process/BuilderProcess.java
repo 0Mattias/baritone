@@ -193,7 +193,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int waitedToDry;
     private List<Item> hotbarThatLacksIt; // while we wait for something that is only in the backpack
     private boolean saidItsInTheBackpack;
-    private boolean fillsWater; // there was some to fill in, then
+    private boolean fillsWater; // there was some to fill in, when we last looked for something to do
     private boolean isDrying; // there was water that runs, when we last looked for something to do
     private int waitedToPlace; // ticks since the last time we could, with something to place from here
     private boolean paused;
@@ -1313,7 +1313,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             place(toPlace.get(), desirableOnHotbar.get(desirableOnHotbar.size() - 1)); // the search ended with that one
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        if (toPlace.isPresent() && closesHoleAbove && isSafeToCancel && standsStill()) {
+        if (toPlace.isPresent() && closesHoleAbove && !fillsWater && isSafeToCancel && standsStill()) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL); // if we set off to close it from above, we'd have to get back down for what we climb on
         }
 
