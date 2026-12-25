@@ -1331,8 +1331,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
                 if (goal == null && (turnedUnknown || lookForStandsAgain)) {
-                    lookForStandsAgain = false; // others have been built since we looked, and there may be a way now
-                    turned.values().removeIf(stand -> !stand.isPresent());
+                    if (!turnedUnknown) { // or it would look at the same few again in the next tick, and never get to the others
+                        lookForStandsAgain = false; // others have been built since we looked, and there may be a way now
+                        turned.values().removeIf(stand -> !stand.isPresent());
+                    }
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
                 }
                 goal = assemble(bcc, approxPlaceable, !saidItsInTheBackpack);
