@@ -66,6 +66,9 @@ public class BuilderFallingWaterTest {
     public void setUp() {
         TestSettings.get();
         builder = new BuilderProcess(TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
+            if (method.getName().equals("playerFeet")) {
+                return new BetterBlockPos(0, 65, 0);
+            }
             throw new UnsupportedOperationException(method.getName());
         })));
     }
