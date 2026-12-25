@@ -20,6 +20,7 @@ package baritone.behavior;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.pathing.movement.MovementHelper;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,9 +28,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.LavaFluid;
@@ -43,6 +46,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.stream.Collectors;
 
 /**
  * While we stand and think, in a pause, or in front of what we build or dig, lava can flow onto our block. A search from in
@@ -57,6 +61,8 @@ final class LavaDodge {
     private static final int STEP = 6; // ticks
     private static final int NEVER = Integer.MAX_VALUE;
     private static final int MARGIN = 60; // ticks, too
+    private static final byte OPEN = 2; // lava can flow through there
+    private static final byte HOLE = 4; // and down from there
     private static final int KEEP_AWAY = 3; // blocks to the next lava, if there's such a place
 
     private LavaDodge() {}
@@ -94,14 +100,31 @@ final class LavaDodge {
      * Where lava comes in next and touches us, which can be the block beside our own when we stand at the edge
      */
     static BetterBlockPos whereItComes(IPlayerContext ctx) {
-        AABB box = ctx.player().getBoundingBox().deflate(0.001);
-        BetterBlockPos feet = ctx.playerFeet();
-        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))) {
+        for (BetterBlockPos pos : whereWeStand(ctx)) {
             if (lavaIsComing(ctx.world(), pos)) {
-                return new BetterBlockPos(pos);
+                return pos;
             }
         }
         return null;
+    }
+
+    /**
+     * The same, but a while before
+     */
+    static BetterBlockPos whereItGetsTo(IPlayerContext ctx, Long2IntOpenHashMap arrival, int ticks) {
+        for (BetterBlockPos pos : whereWeStand(ctx)) {
+            if (comesTo(arrival, pos) <= ticks) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    private static List<BetterBlockPos> whereWeStand(IPlayerContext ctx) {
+        AABB box = ctx.player().getBoundingBox().deflate(0.001);
+        BetterBlockPos feet = ctx.playerFeet();
+        return BlockPos.betweenClosedStream(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))
+                .map(BetterBlockPos::new).collect(Collectors.toList());
     }
 
     /**
@@ -139,7 +162,7 @@ final class LavaDodge {
                 continue;
             }
             for (Direction side : Direction.Plane.HORIZONTAL) {
-                if (spreads(world, pos.relative(side))) {
+                if (spreads(world, pos.relative(side)) && goesTo(world, pos.relative(side), side.getOpposite())) {
                     return true;
                 }
             }
@@ -154,6 +177,81 @@ final class LavaDodge {
         }
         BlockState below = world.getBlockState(pos.below());
         return !letsLavaIn(below) && (fluid.isSource() || !isLava(world, pos.below())); // it goes down first
+    }
+
+    /**
+     * With a hole close by it only flows there and stays that way, however long we wait on its other sides
+     */
+    private static boolean goesTo(Level world, BlockPos lava, Direction to) {
+        return (sidesToFlowTo(lava, MovementHelper.lavaIsFast(world) ? 4 : 2, new Long2ByteOpenHashMap(), world) & 1 << to.get2DDataValue()) != 0;
+    }
+
+    /**
+     * As the game does it: of the sides that it can flow to, those with the shortest way to a hole. All of them if there's none
+     *
+     * @param known what was asked about already
+     * @return a bit for each of the four sides
+     */
+    private static int sidesToFlowTo(BlockPos lava, int farthest, Long2ByteOpenHashMap known, Level world) {
+        int open = 0;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if ((look(world, lava.relative(side), known) & OPEN) != 0) {
+                open |= 1 << side.get2DDataValue();
+            }
+        }
+        if (Integer.bitCount(open) < 2) {
+            return open;
+        }
+        // all four at once, a step at a time, each with a bit for the side that it set out to
+        Map<BlockPos, Integer> edge = new HashMap<>();
+        Map<BlockPos, Integer> seen = new HashMap<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if ((open & 1 << side.get2DDataValue()) != 0) {
+                edge.put(lava.relative(side), 1 << side.get2DDataValue());
+            }
+        }
+        for (int steps = 0; steps <= farthest && !edge.isEmpty(); steps++) {
+            int found = 0;
+            Map<BlockPos, Integer> next = new HashMap<>();
+            for (Map.Entry<BlockPos, Integer> entry : edge.entrySet()) {
+                BlockPos pos = entry.getKey();
+                int fresh = entry.getValue() & ~seen.getOrDefault(pos, 0);
+                if (fresh == 0) {
+                    continue;
+                }
+                seen.merge(pos, fresh, (a, b) -> a | b);
+                if ((look(world, pos, known) & HOLE) != 0) {
+                    found |= fresh;
+                }
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    if ((look(world, pos.relative(side), known) & OPEN) != 0) {
+                        next.merge(pos.relative(side), fresh, (a, b) -> a | b);
+                    }
+                }
+            }
+            if (found != 0) {
+                return found;
+            }
+            edge = next;
+        }
+        return open;
+    }
+
+    private static int look(Level world, BlockPos pos, Long2ByteOpenHashMap known) {
+        long key = pos.asLong();
+        byte is = known.get(key);
+        if (is == 0) {
+            BlockState state = world.getBlockState(pos);
+            is = 1;
+            if (letsLavaIn(state) || isLava(world, pos) && !world.getFluidState(pos).isSource()) {
+                is |= OPEN;
+                if (letsLavaIn(world.getBlockState(pos.below())) || isLava(world, pos.below())) {
+                    is |= HOLE;
+                }
+            }
+            known.put(key, is);
+        }
+        return is;
     }
 
     private static boolean letsLavaIn(BlockState state) {
@@ -182,8 +280,7 @@ final class LavaDodge {
     }
 
     /**
-     * Where the lava around here gets to in what time, as it flows by itself. It doesn't look for holes to go to first, so
-     * some of it may stay dry
+     * Where the lava around here gets to in what time, as it flows by itself
      *
      * @return Ticks by position, 0 where it already is
      */
@@ -193,6 +290,9 @@ final class LavaDodge {
         Long2IntOpenHashMap arrival = new Long2IntOpenHashMap();
         arrival.defaultReturnValue(NEVER);
         Long2IntOpenHashMap amounts = new Long2IntOpenHashMap();
+        Long2ByteOpenHashMap known = new Long2ByteOpenHashMap();
+        int farthest = fast ? 4 : 2;
+        int lowest = feet.getY() - 3 * MOST_STEPS; // whatever is down there, we don't go there
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-FAR, -MOST_STEPS / 2, -FAR), feet.offset(FAR, HIGH, FAR))) {
             FluidState fluid = world.getFluidState(pos);
@@ -208,15 +308,16 @@ final class LavaDodge {
             int amount = amounts.get(pos.asLong());
             BlockPos below = pos.below();
             boolean falls = letsLavaIn(world.getBlockState(below));
-            if (falls) {
+            if (falls && below.getY() >= lowest) {
                 flowTo(below, 7 + dropOff, then, arrival, amounts, queue);
             }
             if (falls || amount <= dropOff || isLava(world, below) && !world.getFluidState(pos).isSource()) {
                 continue;
             }
+            int sides = sidesToFlowTo(pos, farthest, known, world);
             for (Direction side : Direction.Plane.HORIZONTAL) {
                 BlockPos next = pos.relative(side);
-                if (Math.abs(next.getX() - feet.getX()) <= FAR && Math.abs(next.getZ() - feet.getZ()) <= FAR && letsLavaIn(world.getBlockState(next))) {
+                if ((sides & 1 << side.get2DDataValue()) != 0 && Math.abs(next.getX() - feet.getX()) <= FAR && Math.abs(next.getZ() - feet.getZ()) <= FAR && letsLavaIn(world.getBlockState(next))) {
                     flowTo(next, amount - dropOff, then, arrival, amounts, queue);
                 }
             }
@@ -320,7 +421,12 @@ final class LavaDodge {
         return isOpen(ctx, to.below()) && MovementHelper.canWalkOn(ctx, to.below(2)) ? to.below() : null;
     }
 
+    // doors and gates get opened on a path, not by just walking there
     private static boolean isOpen(IPlayerContext ctx, BetterBlockPos pos) {
+        BlockState state = ctx.world().getBlockState(pos);
+        if ((state.getBlock() instanceof DoorBlock || state.getBlock() instanceof FenceGateBlock) && !state.getValue(BlockStateProperties.OPEN)) {
+            return false;
+        }
         return MovementHelper.canWalkThrough(ctx, pos) || isLava(ctx.world(), pos) || isFire(ctx.world(), pos);
     }
 }

@@ -189,6 +189,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int waitedToDry;
     private List<Item> hotbarThatLacksIt; // while we wait for something that is only in the backpack
     private boolean saidItsInTheBackpack;
+    private boolean fillsWater; // there was some to fill in, when we last looked for something to do
     private boolean isDrying; // there was water that runs, when we last looked for something to do
     private int waitedToPlace; // ticks since the last time we could, with something to place from here
     private boolean paused;
@@ -427,6 +428,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     @Override
     public boolean isPaused() {
         return paused;
+    }
+
+    public boolean isWaitingForTheHotbar() {
+        return hotbarThatLacksIt != null;
     }
 
     @Override
@@ -903,6 +908,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * go back down to dig up what we've just climbed on
      */
     private boolean isFreeButForUs(BlockPos pos, BlockState state) {
+        if (fillsWater) {
+            return placementPlausible(pos, state); // a wall that we're in the middle of is a good place to stop, before we get into the water
+        }
         VoxelShape voxelshape = state.getCollisionShape(ctx.world(), pos);
         return voxelshape.isEmpty() || ctx.world().isUnobstructed(ctx.player(), voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
     }
@@ -1305,7 +1313,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             place(toPlace.get(), desirableOnHotbar.get(desirableOnHotbar.size() - 1)); // the search ended with that one
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        if (toPlace.isPresent() && closesHoleAbove && isSafeToCancel && standsStill()) {
+        if (toPlace.isPresent() && closesHoleAbove && !fillsWater && isSafeToCancel && standsStill()) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL); // if we set off to close it from above, we'd have to get back down for what we climb on
         }
 
@@ -1373,15 +1381,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 goal = assemble(bcc, approxPlaceable, !saidItsInTheBackpack);
             }
             if (goal == null) {
-                if (Baritone.settings().skipFailedLayers.value && inLayers() && layer * layerHeight() < realSchematic.heightY()) {
-                    logDirect("Skipping layer that I cannot construct! Layer #" + layer);
-                    layer++;
-                    onlyNewLayer = incorrectPositions.isEmpty(); // or there's something on the list that we'd lose
-                    return onTick(calcFailed, isSafeToCancel, recursions + 1);
-                }
-                if (turnedUnknown) {
-                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
-                }
                 if (!part && !Baritone.settings().allowInventory.value && ctx.player().getInventory().getNonEquipmentItems().stream().skip(9)
                         .anyMatch(stack -> stack.getItem() instanceof BlockItem && missing.keySet().stream().anyMatch(state -> state.getBlock() == ((BlockItem) stack.getItem()).getBlock()))) {
                     // the last of a stack is gone. whoever plays, or another mod, puts the next one there
@@ -1391,6 +1390,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                     hotbarThatLacksIt = hotbar();
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                }
+                if (Baritone.settings().skipFailedLayers.value && inLayers() && layer * layerHeight() < realSchematic.heightY()) {
+                    logDirect("Skipping layer that I cannot construct! Layer #" + layer);
+                    layer++;
+                    onlyNewLayer = incorrectPositions.isEmpty(); // or there's something on the list that we'd lose
+                    return onTick(calcFailed, isSafeToCancel, recursions + 1);
+                }
+                if (turnedUnknown) {
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
                 }
                 say("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;
@@ -1933,6 +1941,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         });
         incorrectPositions.removeAll(outOfBounds);
         isDrying |= !flowingLiquids.isEmpty();
+        fillsWater = !sourceLiquids.isEmpty();
         onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, placeable);
         List<Goal> toBreak = new ArrayList<>();
         breakable.stream()
