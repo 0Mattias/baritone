@@ -35,6 +35,8 @@ import baritone.utils.accessor.IFireworkRocketEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -142,7 +144,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.greeted = true;
             this.saidTrouble = false;
             if (this.bot == null) { // else it's in the air with an order, and stays there while the planner comes back
-                this.bot = new SwarmBot(ctx.player().getGameProfile().getName(), Baritone.settings().swarmSightDelay.value);
+                this.bot = new SwarmBot(ctx.player().getGameProfile().name(), Baritone.settings().swarmSightDelay.value);
             }
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
