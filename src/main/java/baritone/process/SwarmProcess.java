@@ -267,7 +267,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         if (this.note == null) {
             this.note = new SwarmNote(baritone.getDirectory(), ctx.player().getGameProfile().getName());
             final String left = this.note.read();
-            if (left != null && !this.address.isEmpty()) {
+            if (left != null && !this.address.isEmpty() && !this.stopped) {
                 this.cutOff = left;
             }
         }

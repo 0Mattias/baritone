@@ -62,6 +62,8 @@ const LATE: i64 = 600;
 /// with that protection on, or a crash wouldn't show.
 const SAFE_SECONDS: i64 = 10;
 const SAFE_TICKS: i64 = 400;
+/// The runner lights one about every 26 ticks, and most flights are over in a third of the time they may take.
+const FLIGHT_ROCKET: u32 = 26 * 3;
 
 /// What to type into the server's console to bring a player back. To the ground and never into the air: a player who isn't
 /// gliding falls from there. It may still arrive with speed, so nothing hurts it for a moment.
@@ -373,8 +375,9 @@ impl Show {
     /// The bots that are here and can fly.
     fn fit(&self) -> Vec<String> { self.planner.bots.values().filter(|b| b.state.is_some() && !b.spent && b.tired(&self.planner.rules).is_none()).map(|b| b.id.clone()).collect() }
 
-    /// Why the runner can't start a flight, if so. It may be hurt, and the bots wouldn't be let go like that.
-    fn worn(&self, s: &State) -> Option<&'static str> { if s.hp <= 0. { Some("dead") } else if s.wing < self.planner.rules.wing_at(s.p[1]) + (self.set.limit / 20).clamp(0, 200) as u32 { Some("short of elytra for a whole flight") } else { self.planner.rules.tired(&State { hp: 20., ..s.clone() }) } }
+    /// Why the runner can't start a flight, if so. One that began with the last few fireworks would end at once, and count.
+    /// It may be hurt, and the bots wouldn't be let go like that.
+    fn worn(&self, s: &State) -> Option<&'static str> { if s.hp <= 0. { Some("dead") } else if s.wing < self.planner.rules.wing_at(s.p[1]) + (self.set.limit / 20).clamp(0, 200) as u32 { Some("short of elytra for a whole flight") } else if s.rockets < self.planner.rules.rockets + self.set.limit.clamp(0, 4000) as u32 / FLIGHT_ROCKET { Some("short of fireworks for a flight") } else { self.planner.rules.tired(&State { hp: 20., ..s.clone() }) } }
     /// Its elytra or its fireworks last for the way down and not much longer. It flies on until it drops, over lava as well,
     /// and nobody else says when to stop.
     fn runner_sinks(&self) -> Option<&'static str> {

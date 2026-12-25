@@ -582,3 +582,16 @@ fn a_runner_that_runs_out_of_fireworks_lands_with_the_last_of_them() {
     w.all_flights();
     assert_eq!(w.show.flown.len(), 2);
 }
+
+/// With so few it isn't sent into the next flight. That would be over at once, and count as one that nobody touched.
+#[test]
+fn a_runner_that_is_short_of_fireworks_waits_for_more() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net; 1]), 11);
+    (w.left, w.empty) = (6, Some((0, w.t, i64::MAX)));
+    for _ in 0..1500 { w.tick(); }
+    assert!(!w.show.news.iter().any(|n| n == "closing in"), "{:?}", w.show.news);
+    assert!(w.show.news.iter().any(|n| n.contains("short of fireworks")), "{:?}", w.show.news);
+    w.empty = None;
+    w.all_flights();
+    assert_eq!(w.show.flown.len(), 1);
+}
