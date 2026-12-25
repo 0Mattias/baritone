@@ -435,7 +435,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         BetterBlockPos feet = ctx.playerFeet();
         for (Pair<BlockPos, BlockState> change : event.getBlocks()) {
             BlockPos pos = change.first();
-            if (change.second().getFluidState().getType() instanceof LavaFluid && Math.abs(pos.getX() - feet.x) <= 10 && Math.abs(pos.getZ() - feet.z) <= 10 && Math.abs(pos.getY() - feet.y) <= 10) {
+            // a block beside it that we've dug out lets it out, and it takes a second or two until the first of it moves
+            if (Math.abs(pos.getX() - feet.x) <= 10 && Math.abs(pos.getZ() - feet.z) <= 10 && Math.abs(pos.getY() - feet.y) <= 10
+                    && (change.second().getFluidState().getType() instanceof LavaFluid || LavaDodge.letsOut(ctx.world(), pos, change.second()))) {
                 lavaFlowedAt = ticks;
             }
         }
