@@ -318,6 +318,7 @@ public class BuilderTickTest {
 
     @After
     public void restore() {
+        Collections.reverse(restore); // a test can change what setUp has changed
         restore.forEach(Runnable::run);
     }
 
@@ -596,7 +597,9 @@ public class BuilderTickTest {
         }
     }
 
-    private static final BlockState UPPER_SLAB = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+    private static BlockState upperSlab() {
+        return Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+    }
 
     private boolean goesInto(PathingCommand command, int x, int y, int z) {
         return command.goal != null && command.goal.isInGoal(x, y, z);
@@ -608,6 +611,7 @@ public class BuilderTickTest {
      */
     @Test
     public void triesAgainWhenThereIsSomethingNewToClickOn() {
+        standAt(14, 64, 14); // stairs look at all that's around them, and there's no other chunk
         PathingCommand command = want(Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP), Items.OAK_STAIRS);
         assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
         standAt(SIZE + 1, 64, 1);
@@ -652,15 +656,15 @@ public class BuilderTickTest {
     @Test
     public void placesWhatHasToBeTurnedFromBesideItInAPond() {
         BlockState stone = Blocks.STONE.defaultBlockState();
-        for (BlockState state : new BlockState[]{UPPER_SLAB, UPPER_SLAB.setValue(SlabBlock.WATERLOGGED, true), log(Direction.Axis.X)}) {
-            for (BlockState beside : new BlockState[]{stone, UPPER_SLAB.setValue(SlabBlock.WATERLOGGED, true)}) {
+        for (BlockState state : new BlockState[]{upperSlab(), upperSlab().setValue(SlabBlock.WATERLOGGED, true), log(Direction.Axis.X)}) {
+            for (BlockState beside : new BlockState[]{stone, upperSlab().setValue(SlabBlock.WATERLOGGED, true)}) {
                 PathingCommand command = wantInAPond(1, state, state.getBlock().asItem(), beside);
                 assertTrue(state + " goes to " + command.goal, goesInto(command, 13, 63, 12));
                 assertFalse(state + " goes right above it", goesInto(command, 12, 64, 12));
             }
         }
         // we don't place anything while we swim
-        PathingCommand command = wantInAPond(2, UPPER_SLAB, Items.OAK_SLAB, stone);
+        PathingCommand command = wantInAPond(2, upperSlab(), Items.OAK_SLAB, stone);
         assertFalse("swims there", goesInto(command, 13, 63, 12));
         assertTrue("goes to " + command.goal, goesInto(command, 13, 64, 12));
     }
@@ -668,13 +672,13 @@ public class BuilderTickTest {
     @Test
     public void putsSomethingDownFirstWhereThereIsOnlyWater() {
         BlockState water = Blocks.WATER.defaultBlockState();
-        wantInAPond(1, UPPER_SLAB, Items.OAK_SLAB, water);
+        wantInAPond(1, upperSlab(), Items.OAK_SLAB, water);
         assertTrue("with nothing to put there", builder.isPaused());
         assertSays("found no way to place them");
         set(settings.allowPlace, true);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
         player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
-        PathingCommand command = wantInAPond(1, UPPER_SLAB, Items.OAK_SLAB, water);
+        PathingCommand command = wantInAPond(1, upperSlab(), Items.OAK_SLAB, water);
         assertFalse("says " + chat, builder.isPaused());
         for (int[] beside : new int[][]{{11, 12}, {13, 12}, {12, 11}, {12, 13}}) {
             assertTrue("goes to " + command.goal, goesInto(command, beside[0], 64, beside[1]));
@@ -692,7 +696,7 @@ public class BuilderTickTest {
                 put(x, 62, z, Blocks.STONE);
             }
         }
-        PathingCommand command = want(UPPER_SLAB, Items.OAK_SLAB);
+        PathingCommand command = want(upperSlab(), Items.OAK_SLAB);
         assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
         for (int y = 62; y < 64; y++) {
             assertFalse("digs to " + y, goesInto(command, SIZE + 1, y, 1) || goesInto(command, SIZE, y, 2) || goesInto(command, SIZE, y, 1));
@@ -708,7 +712,7 @@ public class BuilderTickTest {
                 put(beside[0], y, beside[1], Blocks.DIRT);
             }
         }
-        want(UPPER_SLAB, Items.OAK_SLAB);
+        want(upperSlab(), Items.OAK_SLAB);
         assertTrue(builder.isPaused());
         assertSays("found no way to place them");
         put(SIZE, 66, 2, Blocks.AIR); // still no room for the head
@@ -726,7 +730,7 @@ public class BuilderTickTest {
         }
         put(SIZE, 66, 1, Blocks.STONE);
         put(SIZE, 66, 2, Blocks.STONE);
-        want(UPPER_SLAB, Items.OAK_SLAB);
+        want(upperSlab(), Items.OAK_SLAB);
         assertTrue("there's room beside it, but only for who is in there", builder.isPaused());
         assertSays("found no way to place them");
         standAt(SIZE, 64, 2);
@@ -961,7 +965,7 @@ public class BuilderTickTest {
     @Test
     public void sneaksForWhatItOnlySeesFromLowerDown() {
         standAt(12, 64, 12);
-        put(12, 65, 13, Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        put(12, 65, 13, upperSlab());
         put(12, 65, 15, Blocks.STONE);
         builder.build("one block", new FillSchematic(1, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(12, 65, 15));
         lookingAt = new BlockPos(12, 65, 13);
