@@ -591,6 +591,41 @@ public class SwarmGroundTest {
     }
 
     /**
+     * What it stood on falls down when it's taken away, and some of that stayed on the ground beside the house
+     */
+    @Test
+    public void picksUpWhatHasFallenDown() {
+        final int[] corner = {6, 64, 6};
+        for (int x = 6; x < 10; x++) {
+            for (int y = 64; y < 67; y++) {
+                for (int z = 6; z < 10; z++) {
+                    this.yard.put(x, y, z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.stand(3, 64, 3);
+        this.yard.drop(new ItemStack(Items.DIRT), 11.5, 64, 11.5);
+        final SwarmTask part = SwarmTask.build("w", "house.schem", corner, new SwarmBox(6, 64, 6, 9, 66, 9), null, List.of());
+        this.start(part);
+        this.ground.look(part);
+        assertTrue("its part is done", this.ground.look(part).done);
+        final SwarmTask all = SwarmTask.build("x", "house.schem", corner, new SwarmBox(4, 64, 4, 11, 66, 11), null, List.of());
+        this.start(all);
+        this.ground.look(all);
+        SwarmWork.Progress progress = this.ground.look(all);
+        assertFalse(progress.done);
+        assertEquals(1, progress.extra);
+        assertTrue(this.walk.isActive());
+        assertTrue(this.walk.onTick(false, true).goal.isInGoal(11, 64, 11));
+        assertEquals("not through the house", COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(7, 65, 7, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        for (int tick = 0; tick < 250; tick++) {
+            progress = this.ground.look(all);
+        }
+        assertTrue("it can't get there, and that's no reason to stand here for ever", progress.done);
+        assertFalse(this.walk.isActive());
+    }
+
+    /**
      * That is another block than a torch on the ground, though there is only one item
      */
     @Test

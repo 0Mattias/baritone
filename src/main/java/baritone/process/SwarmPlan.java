@@ -24,6 +24,7 @@ import baritone.process.swarm.SwarmBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -99,6 +100,7 @@ final class SwarmPlan implements ISchematic {
      */
     private static final int NEARLY_DONE = 8;
     private Set<Long> rooms;
+    private Set<String> materials;
 
     /**
      * Where somebody could stand once all of it is built, and wouldn't get out without breaking something
@@ -145,6 +147,38 @@ final class SwarmPlan implements ISchematic {
         }
         final BlockState wanted = this.planned(x, y, z, Blocks.AIR.defaultBlockState());
         return wanted == null || wanted.isAir() || wanted.getBlock() instanceof DoorBlock || wanted.getBlock() instanceof FenceGateBlock || wanted.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
+    }
+
+    /**
+     * Whether this isn't one of its parts but all of it with what is around it, which comes last
+     */
+    boolean isAllOfIt() {
+        return this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ;
+    }
+
+    /**
+     * Whether this came out of building it: something to build with or to stand on, and near enough
+     */
+    boolean isLeftOver(final ItemEntity drop) {
+        final BlockPos at = drop.blockPosition();
+        if (!drop.onGround() || !this.site.has(at.getX(), at.getY(), at.getZ()) || this.isShutIn(at.getX(), at.getY(), at.getZ())) {
+            return false;
+        }
+        if (this.materials == null) {
+            this.materials = new HashSet<>();
+            for (int x = this.building.minX; x <= this.building.maxX; x++) {
+                for (int y = this.building.minY; y <= this.building.maxY; y++) {
+                    for (int z = this.building.minZ; z <= this.building.maxZ; z++) {
+                        final BlockState wanted = this.planned(x, y, z, Blocks.AIR.defaultBlockState());
+                        if (wanted != null && !wanted.isAir()) {
+                            this.materials.add(name(wanted));
+                        }
+                    }
+                }
+            }
+        }
+        final Item item = drop.getItem().getItem();
+        return Baritone.settings().acceptableThrowawayItems.value.contains(item) || this.materials.contains(name(item));
     }
 
     /**

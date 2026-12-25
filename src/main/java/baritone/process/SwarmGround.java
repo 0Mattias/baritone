@@ -36,6 +36,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -49,8 +50,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +62,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * The game for {@link SwarmWork}: has Baritone's own processes do the work, and looks at how far it is.
@@ -101,6 +105,10 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean aside;
     private CompletableFuture<Read> file;
     private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
+    private static final int MAX_TICKS_TO_PICK_UP = 200;
+    private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to
+    private int picksUp; // the drop that it's on its way to
+    private int ticksToPickUp;
     private SwarmPlan plan;
     private SwarmPlan.Count count;
     private SwarmWork.Progress counted;
@@ -157,6 +165,7 @@ final class SwarmGround implements SwarmWork.Ground {
         private final long id;
         private final SwarmTask part;
         private final CompletableFuture<Read> file;
+        private SwarmPlan plan;
         private SwarmPlan.Count count;
 
         private Look(final long id, final SwarmTask part, final CompletableFuture<Read> file) {
@@ -285,6 +294,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.anyWay = false;
         this.jumpsDown = false;
         this.plan = null;
+        this.picksUp = 0;
         this.count = null;
         this.counted = null;
         this.file = null;
@@ -597,6 +607,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 return progress;
             }
             if (!this.dimension().equals(this.knownIn)) {
+                this.leaveLying.clear();
                 this.scaffolding.clear();
             }
             this.plan = new SwarmPlan(read.plan, task.corner, task.area, this.scaffolding);
@@ -627,6 +638,12 @@ final class SwarmGround implements SwarmWork.Ground {
             }
             this.count = null;
         }
+        if (this.counted != null && this.counted.left == 0 && this.isPickingUp(task)) {
+            progress.counted = true;
+            progress.extra = 1;
+            progress.left = 1;
+            return progress;
+        }
         if (this.counted != null) {
             progress.counted = true;
             progress.need = this.counted.need;
@@ -644,6 +661,45 @@ final class SwarmGround implements SwarmWork.Ground {
             this.findWhoIsInTheWay(progress);
         }
         return progress;
+    }
+
+    /**
+     * When all of it is built, what has fallen down while it took away what it stood on goes back into its bag. Not for ever:
+     * some of it nobody gets to
+     */
+    private boolean isPickingUp(final SwarmTask task) {
+        final ItemEntity drop = this.plan.isAllOfIt() && this.room() > 0 ? this.nearestDrop() : null;
+        final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
+        if (drop == null) {
+            if (this.picksUp != 0) {
+                this.picksUp = 0;
+                walk.drop();
+                this.update(task);
+            }
+            return false;
+        }
+        if (this.picksUp != drop.getId()) {
+            this.picksUp = drop.getId();
+            this.ticksToPickUp = 0;
+            this.builder().dropPart();
+            this.limits = new SwarmLimits(task.off, this.plan.site, this.plan::isRightThere);
+        }
+        if (++this.ticksToPickUp > MAX_TICKS_TO_PICK_UP || walk.state() == SwarmWalkProcess.State.NO_WAY) {
+            this.leaveLying.add(this.picksUp);
+            walk.drop();
+        } else if (walk.state() != SwarmWalkProcess.State.GOING && walk.state() != SwarmWalkProcess.State.PUSHED_ASIDE) {
+            final BlockPos at = drop.blockPosition();
+            walk.walk(new SwarmWalkProcess.About(at.getX(), at.getY(), at.getZ(), 0, 1));
+        }
+        return true;
+    }
+
+    private ItemEntity nearestDrop() {
+        return this.drops(this.plan).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : drop.distanceToSqr(ctx.player()))).orElse(null);
+    }
+
+    private Stream<ItemEntity> drops(final SwarmPlan plan) {
+        return ctx.entitiesStream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast).filter(drop -> !this.leaveLying.contains(drop.getId()) && plan.isLeftOver(drop));
     }
 
     private void build(final SwarmTask task) {
@@ -753,6 +809,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.aside = false;
         this.limits = null;
         this.plan = null;
+        this.picksUp = 0;
         this.count = null;
         this.counted = null;
     }
@@ -934,7 +991,8 @@ final class SwarmGround implements SwarmWork.Ground {
                     this.answers.add(SwarmWork.nothing(look.id, problem));
                     continue;
                 }
-                look.count = new SwarmPlan.Count(new SwarmPlan(read.plan, look.part.corner, look.part.area, this.scaffolding), this::seen);
+                look.plan = new SwarmPlan(read.plan, look.part.corner, look.part.area, this.scaffolding);
+                look.count = new SwarmPlan.Count(look.plan, this::seen);
             }
             blocks = look.count.go(blocks);
             if (look.count.isOver()) {
@@ -943,7 +1001,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra());
+                    what.addProperty("extra", look.count.extra() + (look.plan.isAllOfIt() ? (int) this.drops(look.plan).count() : 0));
                     this.answers.add(answer(look.id, what));
                 }
             }
