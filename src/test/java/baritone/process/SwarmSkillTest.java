@@ -1001,6 +1001,26 @@ public class SwarmSkillTest {
         assertEquals(second, SwarmUseProcess.wayOut(this.yard.world(), feet, false).getLast());
     }
 
+    @Test
+    public void swimsToTheBankThatItCanDigItsWayThrough() {
+        for (int x = 2; x < 14; x++) {
+            for (int z = 2; z < 14; z++) {
+                this.yard.put(x, 60, z, Blocks.NETHERRACK);
+                for (int y = 61; y < 64; y++) {
+                    this.yard.put(x, y, z, Math.abs(x - 8) <= 1 && Math.abs(z - 8) <= 1 ? y == 61 ? Blocks.LAVA : Blocks.AIR : Blocks.NETHERRACK);
+                }
+            }
+        }
+        final BlockPos feet = new BlockPos(8, 61, 8);
+        assertNull("nothing beside it", SwarmUseProcess.bankToCut(this.yard.world(), feet, Set.of()));
+        final List<BlockPos> way = SwarmUseProcess.wayToBank(this.yard.world(), feet, Set.of());
+        assertEquals(2, way.size());
+        assertNotNull(SwarmUseProcess.bankToCut(this.yard.world(), way.get(1), Set.of()));
+        this.yard.stand(8, 61, 8);
+        this.begin(SwarmTask.at(SwarmTask.Kind.OUT, "o", null)).onTick(false, true);
+        assertTrue(this.presses(Input.MOVE_FORWARD));
+    }
+
     /**
      * Its arm is longer than theirs
      */

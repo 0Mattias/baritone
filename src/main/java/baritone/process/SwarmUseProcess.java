@@ -68,6 +68,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -1016,7 +1017,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (++this.since > OUT_TICKS) {
             return this.end(State.NO_WAY);
         }
-        final List<BlockPos> way = wayOut(ctx.world(), feet, !lava && ctx.player().isUnderWater());
+        List<BlockPos> way = wayOut(ctx.world(), feet, !lava && ctx.player().isUnderWater());
         // with nowhere to go the top is still the best place
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         if (lava && (way.isEmpty() || way.size() > LONG_WAY)) {
@@ -1036,6 +1037,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                     baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, isFree(ctx.world(), feet.below()));
                     return STAY;
                 }
+            } else if (way.isEmpty()) {
+                way = wayToBank(ctx.world(), feet, this.hopeless); // in the middle of it there is nothing to dig
             }
         }
         if (!lava && way.isEmpty()) {
@@ -1091,19 +1094,34 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     }
 
     /**
+     * Through the lava to where it can dig its way into the bank, or nothing if there is no such place near
+     */
+    static List<BlockPos> wayToBank(final Level world, final BlockPos from, final Set<BlockPos> hopeless) {
+        return way(from, at -> bankToCut(world, at, hopeless) != null, (at, next) -> isWet(world, next) && isFree(world, next.above()));
+    }
+
+    /**
      * From there to the nearest place to stand on that nothing burns at, or nothing if there is none near
      *
      * @param forAir any place will do where its head is out of the water
      */
     static List<BlockPos> wayOut(final Level world, final BlockPos from, final boolean forAir) {
+        return way(from, at -> forAir ? isDry(world, at.above()) : isDry(world, at) && isDry(world, at.above()) && world.getFluidState(at.below()).isEmpty() && !isFree(world, at.below()),
+                // it doesn't fly: up only where there is something to swim in, or one block higher at the shore
+                (at, next) -> isFree(world, next) && isFree(world, next.above()) && (next.getY() <= at.getY() || isWet(world, at)));
+    }
+
+    /**
+     * The shortest one, with where it is as the first
+     */
+    private static List<BlockPos> way(final BlockPos from, final Predicate<BlockPos> isThere, final BiPredicate<BlockPos, BlockPos> isOpen) {
         final Map<BlockPos, BlockPos> before = new HashMap<>();
         final Deque<BlockPos> open = new ArrayDeque<>();
         before.put(from, null);
         open.add(from);
         while (!open.isEmpty() && before.size() < OUT_PLACES) {
             final BlockPos at = open.poll();
-            final boolean good = forAir ? isDry(world, at.above()) : isDry(world, at) && isDry(world, at.above()) && world.getFluidState(at.below()).isEmpty() && !isFree(world, at.below());
-            if (!at.equals(from) && good) {
+            if (!at.equals(from) && isThere.test(at)) {
                 final LinkedList<BlockPos> way = new LinkedList<>();
                 for (BlockPos pos = at; pos != null; pos = before.get(pos)) {
                     way.addFirst(pos);
@@ -1112,9 +1130,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             }
             for (final Direction side : Direction.values()) {
                 final BlockPos next = at.relative(side);
-                // it doesn't fly: up only where there is something to swim in, or one block higher at the shore
-                final boolean floats = !world.getFluidState(at).isEmpty();
-                if (!before.containsKey(next) && isFree(world, next) && isFree(world, next.above()) && (side != Direction.UP || floats)) {
+                if (!before.containsKey(next) && isOpen.test(at, next)) {
                     before.put(next, at);
                     open.add(next);
                 }
