@@ -688,6 +688,30 @@ public class BuilderTickTest {
     }
 
     /**
+     * One closed room for all of them, not once more for each of them and each side
+     */
+    @Test
+    public void goesOverAClosedRoomOnce() {
+        for (int x = 1; x < 7; x++) {
+            for (int z = 1; z < 7; z++) {
+                put(x, 65, z, Blocks.AIR);
+                put(x, 66, z, Blocks.AIR);
+            }
+        }
+        int[] asked = {0};
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        builder.build("slabs", new FillSchematic(SIZE, SIZE, SIZE, Blocks.STONE.defaultBlockState()) {
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                asked[0]++;
+                return x > 0 && x < 7 && z > 0 && z < 7 && y > 0 && y < 3 ? y == 2 ? UPPER_SLAB : Blocks.AIR.defaultBlockState() : super.desiredState(x, y, z, current, approxPlaceable);
+            }
+        }, new Vec3i(0, 64, 0));
+        builder.onTick(false, true);
+        assertTrue("asked " + asked[0] + " times", asked[0] < 10000);
+    }
+
+    /**
      * Something above and around a hole, and the way to it leads through the ground
      */
     @Test
