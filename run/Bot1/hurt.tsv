@@ -1,0 +1,30 @@
+0:12:18	3.0	17.0	Overworld	hide	shut	-12	zombie:2 creeper:9 creeper:21
+0:12:19	3.0	14.0	Overworld	fight	hit	-5	zombie!2 creeper!7 creeper:22
+0:17:33	14.0	0.0	Overworld	hide	go	-2	creeper!2 creeper!2 creeper!11 skeleton:12
+0:17:51	4.0	16.0	Overworld	hide	mine	3	skeleton!2 zombie:22 skeleton:23
+0:17:55	4.0	14.5	Overworld	flee	go	-2	zombie!12 skeleton!13 zombie!14
+0:18:37	2.0	14.7	Overworld	fight	hit	-6	spider!2 zombie:22 zombie:23 skeleton!23
+0:18:42	2.0	12.7	Overworld	fight	hit	-6	spider!2 zombie:23 zombie:23
+0:19:12	4.0	8.7	Overworld	flee	go	-0	skeleton!12 husk!12 skeleton!13 spider!13 wet
+0:19:15	4.0	4.7	Overworld	flee	go	-0	skeleton!11 skeleton!11 husk!15 spider!16 wet
+0:19:18	4.0	0.7	Overworld	flee	go	-0	skeleton!6 skeleton!9 husk!17 zombie!17 wet
+0:19:21	0.7	0.0	Overworld	flee	go	-0	skeleton!8 skeleton!10 zombie!20 husk!21 wet
+0:19:41	4.0	16.0	Overworld	fight	hit	-6	spider:6 skeleton!9 enderman:18 zombie!20
+0:19:44	4.0	14.2	Overworld	fight	hit	-2	skeleton!4 spider:7 enderman:11 zombie!18
+0:19:47	4.0	10.5	Overworld	fight	hit	-2	enderman:2 skeleton!3 zombie!14 husk:17
+0:19:50	4.0	7.5	Overworld	fight	hit	-2	enderman:4 skeleton!4 zombie!9 husk:17
+0:20:41	3.0	5.5	Overworld	fight	hit	-2	skeleton!4 zombie:17 enderman:17 spider:18
+0:20:44	4.0	1.5	Overworld	go	nothing	-2	zombie:17 enderman:17 spider:18 wet
+0:29:29	3.0	17.0	Overworld	fight	hit	-9	zombie!3 zombie!4
+0:29:30	3.0	14.0	Overworld	fight	hit	-6	zombie!3 zombie!6
+0:31:13	3.0	17.0	Overworld	fight	hit	-2	zombie:0 zombie:7 zombie!22
+0:31:53	1.0	19.0	Overworld	fight	hit	-2	zombie!5 creeper!5 zombie!8 creeper:11
+0:32:10	3.0	16.0	Overworld	fight	hit	-2	zombie!3 skeleton!6 skeleton!10
+0:32:17	5.0	11.0	Overworld	fight	nothing	-2	skeleton!8 skeleton:19 skeleton:23
+0:46:03	0.9	19.1	Overworld	fight	hit	-2	spider:1 zombie!3 skeleton:21
+0:54:16	1.9	18.1	Overworld	fight	hit	-2	creeper!4 skeleton!12 spider!13 spider!14
+0:54:18	2.5	15.6	Overworld	fight	hit	-2	creeper!4 spider!10 skeleton!10 spider!11
+0:54:21	0.9	14.7	Overworld	fight	hit	-2	spider:2 creeper!3 skeleton!5 spider!5
+0:54:21	1.4	13.3	Overworld	fight	hit	-2	spider!3 zombie!6 creeper!6 skeleton!7
+0:54:24	1.9	11.4	Overworld	fight	hit	-8	zombie!3 spider!4 creeper!6 skeleton!7
+0:55:43	1.4	18.6	Overworld	fight	hit	-2	zombie:2 zombie!23
