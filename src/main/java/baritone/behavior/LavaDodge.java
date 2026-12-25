@@ -56,6 +56,7 @@ final class LavaDodge {
     private static final int HIGH = 12;
     private static final int STEP = 6; // ticks
     private static final int NEVER = Integer.MAX_VALUE;
+    private static final int MARGIN = 60; // ticks, too
     private static final int KEEP_AWAY = 3; // blocks to the next lava, if there's such a place
 
     private LavaDodge() {}
@@ -87,6 +88,43 @@ final class LavaDodge {
         }
         AABB box = ctx.player().getBoundingBox().deflate(0.001);
         return BlockPos.betweenClosedStream(box).anyMatch(pos -> ctx.world().getBlockState(pos).getBlock() instanceof BaseFireBlock);
+    }
+
+    /**
+     * Where lava comes in next and touches us, which can be the block beside our own when we stand at the edge
+     */
+    static BetterBlockPos whereItComes(IPlayerContext ctx) {
+        AABB box = ctx.player().getBoundingBox().deflate(0.001);
+        BetterBlockPos feet = ctx.playerFeet();
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))) {
+            if (lavaIsComing(ctx.world(), pos)) {
+                return new BetterBlockPos(pos);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param times when we get to each of these
+     * @return Whether lava is there first, or soon after us. We may be slower than we think, or have to wait at the end
+     */
+    static boolean cutsOff(Long2IntOpenHashMap arrival, List<BetterBlockPos> way, double[] times) {
+        for (int i = 0; i < times.length; i++) {
+            BetterBlockPos pos = way.get(i);
+            if (comesTo(arrival, pos) <= times[i] + MARGIN) {
+                return true;
+            }
+            for (Direction side : Direction.Plane.HORIZONTAL) { // it can fall down right beside us, and we stick out
+                for (BetterBlockPos beside : new BetterBlockPos[]{pos.relative(side), pos.relative(side).above()}) {
+                    int comes = arrival.get(beside.asLong());
+                    // past what is there already we do walk, but we don't stop there
+                    if ((comes > 0 || i == way.size() - 1) && comes <= times[i] + MARGIN) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -195,6 +233,10 @@ final class LavaDodge {
         }
     }
 
+    private static int comesTo(Long2IntOpenHashMap arrival, BetterBlockPos feet) {
+        return Math.min(arrival.get(feet.asLong()), arrival.get(feet.above().asLong()));
+    }
+
     /**
      * To the nearest place that no lava gets to, and out of its way in time. If it gets everywhere, to where that takes it
      * longest
@@ -210,13 +252,14 @@ final class LavaDodge {
         queue.add(feet);
         BetterBlockPos best = null;
         int bestCost = Integer.MAX_VALUE;
+        boolean inIt = isHot(ctx.world(), feet) || burns(ctx);
         while (!queue.isEmpty()) {
             BetterBlockPos pos = queue.poll();
             int cost = costs.get(pos);
             if (cost >= bestCost) {
                 break;
             }
-            int comes = Math.min(arrival.get(pos.asLong()), arrival.get(pos.above().asLong()));
+            int comes = comesTo(arrival, pos);
             int toStay = cost + 2 * STEP * tooClose(ctx.world(), pos) + (comes == NEVER ? 0 : 1000 - Math.min(comes, 500));
             if (toStay < bestCost && comes > cost && isDry(ctx, pos)) {
                 best = pos;
@@ -228,7 +271,10 @@ final class LavaDodge {
                     continue;
                 }
                 int there = cost + STEP * (1 + Math.abs(next.y - pos.y));
-                boolean burns = isHot(ctx.world(), next) || Math.min(arrival.get(next.asLong()), arrival.get(next.above().asLong())) <= there;
+                boolean burns = isHot(ctx.world(), next) || comesTo(arrival, next) <= there;
+                if (burns && !inIt) {
+                    continue; // to touch it once is nearly enough to die
+                }
                 costs.put(next, there + (burns ? 6 * STEP : 0));
                 cameFrom.put(next, pos);
                 queue.add(next);
