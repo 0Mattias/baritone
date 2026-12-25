@@ -1178,6 +1178,42 @@ public class BuilderTickTest {
         assertFalse(builder.isPaused());
     }
 
+    /**
+     * It broke a block of the wall, and closed that before it was in there, for a minute
+     */
+    @Test
+    public void keepsTheWallOpenUntilItIsDoneInThere() {
+        for (int y = 69; y < 71; y++) {
+            for (int x = 2; x < 6; x++) {
+                for (int z = 2; z < 6; z++) {
+                    put(x, y, z, Blocks.AIR);
+                }
+            }
+        }
+        BlockState[][][] house = new BlockState[SIZE][SIZE][SIZE];
+        for (int x = 0; x < SIZE; x++) {
+            for (int y = 0; y < SIZE; y++) {
+                for (int z = 0; z < SIZE; z++) {
+                    house[x][z][y] = world.getBlockState(new BlockPos(x, 64 + y, z));
+                }
+            }
+        }
+        house[2][2][5] = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.SOUTH);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.FURNACE, 1));
+        standAt(3, 72, 3);
+        builder.build("house", new StaticSchematic(house), new Vec3i(0, 64, 0));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 2, 69, 3));
+        put(3, 71, 4, Blocks.AIR); // the way in
+        for (int i = 0; i < 10; i++) {
+            command = builder.onTick(false, true);
+            assertNotNull("closes it again", command.goal);
+        }
+        assertTrue("goes to " + command.goal, goesInto(command, 2, 69, 3));
+        assertFalse("waits to close it", goesInto(command, 3, 72, 3));
+    }
+
     @Test
     public void closesTheHoleAboveItWhenThereIsADoor() {
         getInThroughTheRoof(true);
