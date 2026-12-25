@@ -52,6 +52,7 @@ import baritone.utils.schematic.litematica.LitematicaHelper;
 import baritone.utils.schematic.schematica.SchematicaHelper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
@@ -179,6 +180,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private HashSet<BetterBlockPos> incorrectPositions;
     private final Map<BetterBlockPos, Integer> undone = new HashMap<>(); // how often it was right already, and then wrong again as we had to get through there
+    private final Long2IntOpenHashMap bent = new Long2IntOpenHashMap(); // how often a rail turned to the one beside it, see staysBent
+    private final LongOpenHashSet bentNow = new LongOpenHashSet();
     private volatile LongOpenHashSet undoneTooOften = new LongOpenHashSet(); // replaced and never changed, searches read it
     private static final int UNDONE_TOO_OFTEN = 4;
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
@@ -415,6 +418,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private void forgetUndone() {
         undone.clear();
+        bent.clear();
+        bentNow.clear();
         undoneTooOften = new LongOpenHashSet();
         noWayRound = 0;
         ticksWithoutPath = 0;
@@ -575,10 +580,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * A rail that lies beside the end of another track turns to it as soon as it's there. We'd take it out and place it
+     * again for ever, so after a few times it stays as it is
+     */
+    private boolean staysBent(int x, int y, int z, BlockState current, BlockState desired) {
+        return isBent(current, desired) && bent.get(BetterBlockPos.longHash(x, y, z)) >= UNDONE_TOO_OFTEN;
+    }
+
+    private static boolean isBent(BlockState current, BlockState desired) {
+        return isFlatRail(desired) && current.getBlock() == desired.getBlock();
+    }
+
+    /**
      * What makes way is still in the way of where we'd click, so where a block of ours goes it may be broken in any case
      */
     private boolean mayBreakFor(BuilderCalculationContext bcc, int x, int y, int z, BlockState state, BlockState desired) {
-        return mayBreak(bcc, state) || carries(desired.getBlock()) && makesWay(bcc, x, y, z, state);
+        return !staysBent(x, y, z, state, desired) && (mayBreak(bcc, state) || carries(desired.getBlock()) && makesWay(bcc, x, y, z, state));
     }
 
     private static boolean isOutsideWorld(BuilderCalculationContext bcc, int y) {
@@ -1671,7 +1688,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             incorrectPositions.remove(pos);
                             continue;
                         }
-                        if (valid(current, desired, false)) {
+                        boolean isRight = valid(current, desired, false);
+                        if (isRight || !isBent(current, desired)) {
+                            bentNow.remove(BetterBlockPos.longHash(pos));
+                        } else if (bentNow.add(BetterBlockPos.longHash(pos))) {
+                            bent.addTo(BetterBlockPos.longHash(pos), 1);
+                        }
+                        if (isRight) {
                             if (incorrectPositions.remove(pos)) {
                                 doneWithOne();
                                 attempts.remove(pos);

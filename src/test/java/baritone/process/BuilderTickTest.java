@@ -1663,6 +1663,38 @@ public class BuilderTickTest {
     }
 
     /**
+     * Beside the end of another track it turns to that as soon as it's there. That's no reason to place it for ever
+     */
+    @Test
+    public void aRailThatAlwaysTurnsAwayStaysAsItIs() {
+        BlockState rail = Blocks.RAIL.defaultBlockState();
+        standAt(13, 64, 11);
+        player.getInventory().setItem(0, new ItemStack(Items.RAIL, 64));
+        builder.build("track", new StaticSchematic(new BlockState[][][]{{{rail.setValue(BlockStateProperties.RAIL_SHAPE, RailShape.EAST_WEST)}}}), new Vec3i(11, 64, 11));
+        for (int z = 8; z < 15; z++) {
+            put(10, 64, z, Blocks.STONE);
+        }
+        player.setYRot(90);
+        player.setXRot(35); // at it
+        lookingAt = new BlockPos(11, 64, 11);
+        int rounds = 0;
+        for (; rounds < 12; rounds++) {
+            put(11, 64, 11, Blocks.AIR);
+            builder.onTick(false, true);
+            put(11, 64, 11, rail);
+            boolean takesItOut = false;
+            for (int tick = 0; tick < 20 && builder.isActive() && !takesItOut; tick++) {
+                builder.onTick(false, true);
+                takesItOut = clicks();
+            }
+            if (!takesItOut) {
+                break;
+            }
+        }
+        assertTrue("took it out " + rounds + " times, " + chat, rounds > 1 && rounds < 6);
+    }
+
+    /**
      * From the ground we can see the top of a block that stands on it
      */
     @Test
