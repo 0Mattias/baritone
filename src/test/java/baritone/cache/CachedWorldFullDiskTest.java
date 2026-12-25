@@ -18,6 +18,7 @@
 package baritone.cache;
 
 import baritone.TestSettings;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.Rule;
@@ -49,7 +50,7 @@ public class CachedWorldFullDiskTest {
         TestSettings.get();
         Path cache = folder.getRoot().toPath().resolve("cache");
         Files.write(cache, new byte[1]); // there can't be a folder of that name, so nothing can be saved
-        CachedWorld world = new CachedWorld(cache, WorldProviderTest.dimension());
+        CachedWorld world = new CachedWorld(cache, WorldProviderTest.dimension(), Level.OVERWORLD);
         try {
             BlockState[] overview = new BlockState[256];
             Arrays.fill(overview, Blocks.STONE.defaultBlockState());
