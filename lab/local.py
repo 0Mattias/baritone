@@ -5,7 +5,7 @@
     local.py fly --dir CHECKOUT "PART | MORE"   the same with the build of a checkout on this computer, not pushed yet
 LAB_CONTROL=FILE in front takes a controller of your own for the parts with several bots.
 Everything lies in ~/flight-lab. The servers listen on 127.0.0.1 only."""
-import hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
+import fcntl, hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
 here = pathlib.Path(__file__).parent; sys.path.insert(0, str(here)); home = pathlib.Path(os.environ.get("LAB_HOME", pathlib.Path.home() / "flight-lab"))
 import mc
 FORK = "0mattias/baritone"
@@ -25,6 +25,7 @@ def game(version):
 
 def gradle(src, out, mod=False):
     """Builds the Fabric jar of a checkout with Fabric's own Loom, or the lab's mod. The same source as on GitHub, another build tool: Baritone's own asks for a site that our computers may not open"""
+    home.mkdir(parents=True, exist_ok=True); held = open(home / "build.lock", "w"); fcntl.flock(held, fcntl.LOCK_EX)  # one build at a time, they share a folder. Let go of when this returns
     d = home / ("build-mod" if mod else "build"); shutil.copytree(here / "local", d, dirs_exist_ok=True); shutil.rmtree(d / "build", ignore_errors=True); g = shutil.which("gradle") or sys.exit("gradle 8.12 or newer is missing")
     for i in range(6):  # Maven Central holds back who asks too often. What came so far is kept
         r = sh(g, "--no-daemon", "--max-workers=3", "build", "-x", "test", f"-Psrc={src}", *(["-Pkind=mod"] if mod else []), cwd=d, capture_output=True, text=True)
