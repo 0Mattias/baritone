@@ -308,6 +308,32 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     /**
+     * Whether it lies on water, where canWalkThrough says yes to it. We walk over it, but from below it's in the way
+     */
+    static boolean isLidOnWater(Block block) {
+        return block == Blocks.LILY_PAD || block instanceof CarpetBlock;
+    }
+
+    /**
+     * What it takes to get such a lid off the water that we swim up in
+     */
+    static double costOfLid(CalculationContext context, int x, int y, int z, BlockState lid) {
+        return costOfBreaking(context, x, y, z, lid, false);
+    }
+
+    /**
+     * The lid that costOfLid is about, on a way that leads up from src
+     */
+    static List<BetterBlockPos> lidAbove(BlockStateInterface bsi, BetterBlockPos src, BetterBlockPos dest) {
+        BetterBlockPos lid = src.above(2);
+        if (dest.y <= src.y || !isLidOnWater(bsi.get0(lid.x, lid.y, lid.z).getBlock())
+                || !isWater(bsi.get0(src.x, src.y, src.z)) || !isWater(bsi.get0(src.x, src.y + 1, src.z))) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(lid);
+    }
+
+    /**
      * Whether this is a pressure plate with TNT at it, as in the chest room of a desert pyramid. It gives power to whatever
      * is beside it and to whatever touches the block that it stands on. Breaking it wouldn't set it off, but whoever comes running to do that ends up on it
      */
