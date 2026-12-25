@@ -329,6 +329,10 @@ public final class SwarmBot {
 
     // how far ahead the land has to be loaded, or else it climbs, this steep, to a height that few mountains have
     private static final double UNKNOWN_NEAR = 24;
+    // unless it's this close to whoever it is with, seen in the last few ticks, and the land is there for this long
+    private static final double WITH_THEM = 40;
+    private static final long WITH_THEM_TICKS = 10;
+    private static final double UNKNOWN_SOON_TICKS = 12;
     private static final double UNKNOWN_FAR = 64;
     private static final double UNKNOWN_HEIGHT = 200;
     private static final double UNKNOWN_CLIMB = 0.75;
@@ -981,7 +985,8 @@ public final class SwarmBot {
                 : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
                 : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
         final Vec3 towards = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
-        final Vec3 climb = this.overUnknown(body, towards);
+        // without a firework it would only stall up there
+        final Vec3 climb = body.fireworks() == 0 || order.kind == SwarmOrder.Kind.GLIDE || this.isWithThem(body, now, order) ? null : this.overUnknown(body, towards);
         final Vec3 steered = climb == null ? towards : climb;
         final int late = this.late(body, now);
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
@@ -1039,6 +1044,15 @@ public final class SwarmBot {
         } else if (sink > 0) {
             this.fallen += sink;
         }
+    }
+
+    /**
+     * Beside whoever it is to touch or to guard it stays, over land that both of us see. What's further on can wait
+     */
+    private boolean isWithThem(final Body body, final long now, final SwarmOrder order) {
+        final SwarmFix them = order.kind == SwarmOrder.Kind.MEET || order.kind == SwarmOrder.Kind.GUARD ? this.seen(order.other) : null;
+        return them != null && now - them.time <= WITH_THEM_TICKS && them.on(now).distanceTo(body.position()) < WITH_THEM
+                && body.loaded(them.at) && body.loaded(body.position().add(body.motion().scale(UNKNOWN_SOON_TICKS)));
     }
 
     /**

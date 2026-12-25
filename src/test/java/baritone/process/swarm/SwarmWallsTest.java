@@ -153,7 +153,7 @@ public class SwarmWallsTest {
                     down += sky.gliding ? 0 : 1;
                     off += other.distanceTo(sky.pos) / FLIGHTS;
                 }
-// before the bots looked after the server's copy it was 9 to 16 hits
+                // before the bots looked after the server's copy it was 9 to 16 hits
                 assertTrue(hits + " hits, " + lost + " health, " + down + " down, " + off + " blocks off", hits <= 3 && down == 0 && off < (soar ? 80 : 160));
             }
         }
@@ -185,5 +185,34 @@ public class SwarmWallsTest {
             off += (950 - sky.pos.x) / FLIGHTS / 2;
         }
         assertTrue(hits + " hits, " + lost + " health, " + off + " blocks behind", hits <= 2 && off < 250);
+    }
+
+    /**
+     * Land that is still to come ahead of both is no reason to leave whoever it touches or guards
+     */
+    @Test
+    public void staysWithThemWhereTheLandAheadIsNotLoaded() {
+        for (final boolean soar : new boolean[]{false, true}) {
+            for (final int ahead : new int[]{100, 60, 40}) {
+                final Mountains sky = new Mountains(1, 2, new Vec3(-30, 95, 0));
+                sky.ground = (x, z) -> 70;
+                final SwarmBot bot = new SwarmBot("a", 0, soar);
+                double off = 0;
+                for (int t = 0; t < 600; t++) {
+                    final double x = 1.5 * t;
+                    sky.edge = x + ahead;
+                    if (t % 5 == 0) {
+                        bot.hear("{\"k\":\"order\",\"bot\":\"a\",\"n\":" + (t + 1) + ",\"t\":" + t + ",\"until\":" + (t + 40)
+                                + ",\"act\":{\"do\":\"meet\",\"other\":\"r\",\"at\":[" + x + ",90,0],\"vel\":[1.5,0,0],\"from\":" + t + "}}", t);
+                    }
+                    sky.others = Collections.singletonList(new SwarmBot.Other("r", new Vec3(x, 90, 0), true, false));
+                    sky.health = 20;
+                    sky.move(bot.tick(sky, t));
+                    bot.lines();
+                    off += t < 200 ? 0 : sky.pos.distanceTo(new Vec3(x, 90, 0)) / 400;
+                }
+                assertTrue("land for " + ahead + " blocks, " + (soar ? "climbs and dives, " : "") + off + " from them", off < 25);
+            }
+        }
     }
 }
