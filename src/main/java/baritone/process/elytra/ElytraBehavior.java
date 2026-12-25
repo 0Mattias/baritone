@@ -2023,21 +2023,23 @@ public final class ElytraBehavior implements Helper {
     }
 
     public boolean raytrace(double startX, double startY, double startZ, double endX, double endY, double endZ) {
-        final int maxHeight = npfContext.getMaxHeight() + ctx.world().getMinY();
-        final int minHeight = ctx.world().getMinY();
-        final boolean isOOB = startY >= maxHeight || endY >= maxHeight || startY < minHeight || endY < minHeight;
-        if (isOOB) {
-            Vec3 start = new Vec3(startX, startY, startZ);
-            Vec3 end = new Vec3(endX, endY, endZ);
-            return ctx.world().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx.player())).getType() == HitResult.Type.MISS;
-        }
-
-        return npfContext.raytrace(startX, startY, startZ, endX, endY, endZ);
+        return this.raytrace(new Vec3(startX, startY, startZ), new Vec3(endX, endY, endZ));
     }
 
     public boolean raytrace(Vec3 start, Vec3 end) {
         final int maxHeight = npfContext.getMaxHeight() + ctx.world().getMinY();
         final int minHeight = ctx.world().getMinY();
+        if ((start.y >= maxHeight || end.y >= maxHeight) && maxHeight > ctx.world().getMaxY()) {
+            // above the build limit is nothing but air, so only the part of the line below counts. asking the world instead
+            // costs many times as much, and a flight up there asks thousands of times a tick. over a roof there can be blocks
+            final double top = maxHeight - 1.0E-6;
+            if (start.y >= maxHeight && end.y >= maxHeight) {
+                return true;
+            }
+            final double part = (top - start.y) / (end.y - start.y);
+            final Vec3 cut = new Vec3(start.x + (end.x - start.x) * part, top, start.z + (end.z - start.z) * part);
+            return start.y >= maxHeight ? this.raytrace(cut, end) : this.raytrace(start, cut);
+        }
         final boolean isOOB = start.y >= maxHeight || end.y >= maxHeight || start.y < minHeight || end.y < minHeight;
         if (isOOB) {
             return ctx.world().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx.player())).getType() == HitResult.Type.MISS;
@@ -2064,7 +2066,7 @@ public final class ElytraBehavior implements Helper {
             for (int i = 0; i < count; i++) {
                 Vec3 start = new Vec3(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
                 Vec3 end = new Vec3(dst[i * 3], dst[i * 3 + 1], dst[i * 3 + 2]);
-                if (ctx.world().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx.player())).getType() != HitResult.Type.MISS) {
+                if (!this.raytrace(start, end)) {
                     return false;
                 }
             }
