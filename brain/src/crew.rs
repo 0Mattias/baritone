@@ -86,6 +86,8 @@ impl Crew {
     fn tell(&mut self, i: usize) {
         let m = &mut self.brains[i].mem;
         let gone = std::mem::take(&mut m.gone);
+        // where one has died twice, or two of them once, nobody goes for a while
+        let grave = m.graves.last().copied();
         let squares = std::mem::take(&mut m.new_squares);
         let (chest, stashed, up, down, rays, stronghold, eyes, open) = (m.stash, m.stashed.clone(), m.overworld_portal, m.nether_portal, m.rays.clone(), m.stronghold, m.missing_eyes, m.end_open);
         for (j, b) in self.brains.iter_mut().enumerate() {
@@ -97,6 +99,11 @@ impl Crew {
                 m.drop_spot(dim, spot, x, z);
             }
             m.seen.extend(squares.iter().copied());
+            if let Some(g) = grave
+                && !m.graves.contains(&g)
+            {
+                m.graves.push(g);
+            }
             m.stash = chest;
             m.stashed = stashed.clone();
             m.overworld_portal = up;

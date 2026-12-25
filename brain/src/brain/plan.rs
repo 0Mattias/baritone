@@ -231,6 +231,19 @@ impl Brain {
     /// Goes to the nearest one that it knows, or looks for one
     fn gather(&mut self, s: &Sight, spot: Spot, order: Order) -> Option<Order> {
         self.say(format!("{} for it", order.words()));
+        // not down the same hole as the others. one bad cave killed three of four
+        if s.deep <= 4.0
+            && matches!(spot, Spot::Iron | Spot::Coal | Spot::Diamond | Spot::Gold)
+            && let Some(t) = &self.team
+        {
+            let mines: Vec<(f64, f64)> = t.others().filter(|m| m.up && m.dim == s.dim && (m.deep > 4.0 || matches!(m.order, Order::Mine { .. }))).map(|m| (m.x, m.z)).collect();
+            if mines.iter().any(|m| s.far(m.0, m.1) < 40.0)
+                && let Some(k) = self.mem.near_but(s, spot, |k| mines.iter().all(|m| (m.0 - k.x).hypot(m.1 - k.z) > 56.0) && s.far(k.x, k.z) < 160.0)
+            {
+                self.say(format!("a mine of its own, {}", order.words()));
+                return Some(Order::Go { x: k.x, z: k.z });
+            }
+        }
         match self.mem.near(s, spot, 1) {
             Some(k) if s.far(k.x, k.z) <= 100.0 => Some(order),
             Some(k) if s.far(k.x, k.z) <= 1500.0 => Some(Order::Go { x: k.x, z: k.z }),

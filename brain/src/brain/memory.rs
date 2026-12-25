@@ -81,6 +81,12 @@ impl Memory {
         self.spots.get(&(s.dim, spot))?.iter().filter(|k| k.n >= least && k.not_before <= s.t && !self.is_bad(s.dim, k.x, k.z, s.t) && !self.is_taken(s.dim, spot, k)).min_by(|a, b| far(a).total_cmp(&far(b))).copied()
     }
 
+    /// The nearest one that somebody has nothing against
+    pub fn near_but(&self, s: &Sight, spot: Spot, good: impl Fn(&Known) -> bool) -> Option<Known> {
+        let far = |k: &Known| (k.x - s.x).hypot(k.z - s.z);
+        self.spots.get(&(s.dim, spot))?.iter().filter(|k| k.n > 0 && good(k) && !self.is_bad(s.dim, k.x, k.z, s.t)).min_by(|a, b| far(a).total_cmp(&far(b))).copied()
+    }
+
     /// Whether something waits there that has killed it more than once lately
     pub fn is_bad(&self, dim: Dim, x: f64, z: f64, now: f64) -> bool {
         self.graves.iter().filter(|g| g.0 == dim && (g.1 - x).hypot(g.2 - z) < 48.0 && now - g.3 < 1200.0).count() > 1
