@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.Strategy;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -60,7 +61,7 @@ public class SwarmLandTest {
     private static LevelChunkSection[] chunk(final Land land) {
         final LevelChunkSection[] sections = new LevelChunkSection[SECTIONS];
         for (int s = 0; s < SECTIONS; s++) {
-            final PalettedContainer<BlockState> states = new PalettedContainer<>(net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES);
+            final PalettedContainer<BlockState> states = new PalettedContainer<>(Blocks.AIR.defaultBlockState(), Strategy.createForBlockStates(net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY));
             for (int i = 0; i < 4096; i++) {
                 final BlockState state = land.at(i & 15, s << 4 | i >> 8, i >> 4 & 15);
                 if (state != null) {

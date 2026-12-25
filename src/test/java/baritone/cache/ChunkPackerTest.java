@@ -424,7 +424,7 @@ public class ChunkPackerTest {
     public void magmaIsPackedByWhatTheSettingIsAtThatBlock() {
         Settings settings = TestSettings.get();
         BlockState magma = Blocks.MAGMA_BLOCK.defaultBlockState();
-        PalettedContainer<BlockState> states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
+        PalettedContainer<BlockState> states = new PalettedContainer<>(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY));
         for (int y = 0; y < 16; y++) {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
@@ -479,7 +479,7 @@ public class ChunkPackerTest {
         private BlockState[] palette = {water, Blocks.STONE.defaultBlockState()};
 
         private Kept() {
-            super(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
+            super(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY));
         }
 
         @Override
@@ -515,7 +515,7 @@ public class ChunkPackerTest {
         }
         LevelChunkSection[] sections = new LevelChunkSection[16];
         for (int i = 0; i < sections.length; i++) {
-            sections[i] = new LevelChunkSection(i == 0 ? kept : new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), null) {
+            sections[i] = new LevelChunkSection(i == 0 ? kept : new PalettedContainer<>(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null) {
                 @Override
                 public boolean hasOnlyAir() {
                     return getStates() != kept;
