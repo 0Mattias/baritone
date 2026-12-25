@@ -245,6 +245,8 @@ public final class Bench {
         steps.next().run();
     }
 
+    private static final List<String> SAID = Collections.synchronizedList(new ArrayList<>());
+
     private static void quit(int code) {
         out.print(SLOW_AT);
         out.close();
@@ -766,7 +768,8 @@ public final class Bench {
 
     // a field of nine by nine with water in the middle, all of it ripe. how many ticks until none of it is, from another place each time
     private static void farmRound(List<Runnable> s, int round) {
-        int range = round % 3 == 2 ? 14 : 8;
+        boolean look = Integer.getInteger("baritone.bench.rounds", 0) > 60; // for the ones that never end
+        int range = round % 3 == 2 && !look ? 14 : 8;
         Random random = new Random(1000 + round);
         int side = round % 4;
         double along = random.nextInt(9) + 0.5;
@@ -778,6 +781,12 @@ public final class Bench {
             baritone.getPathingBehavior().cancelEverything();
             waitTicks(20); // or the last crop is back in the same tick in which it was broken, as if the server hadn't allowed it
         });
+        if (round == 0 && look) {
+            s.add(() -> {
+                BaritoneAPI.getSettings().chatDebug.value = true;
+                BaritoneAPI.getSettings().logger.value = c -> SAID.add((job == null ? -1 : job.ticks) + " " + where() + " " + c.getString());
+            });
+        }
         if (round == 0) {
             s.add(() -> command("gamemode spectator @a", "tp @a " + (fieldX() + 24) + " " + (y + 3) + " " + (spawn.getZ() + 24)));
             s.add(() -> waitTicks(40));
@@ -812,7 +821,23 @@ public final class Bench {
                 }
                 return true;
             };
-            startJob("round" + range + "-" + round, 1500, none, () -> where() + ",ripe=" + java.util.stream.IntStream.range(0, 81).mapToObj(i -> new BlockPos(fieldX() + 20 + i % 9, y, spawn.getZ() + 20 + i / 9))
+            SAID.clear();
+            boolean[] was = {false};
+            BooleanSupplier watched = () -> {
+                boolean active = baritone.getFarmProcess().isActive();
+                if (look && active != was[0]) {
+                    SAID.add((job == null ? -1 : job.ticks) + " farm active " + active + " at " + where() + " goal " + baritone.getPathingBehavior().getGoal());
+                }
+                was[0] = active;
+                boolean over = none.getAsBoolean();
+                if (look && !over && job != null && job.ticks == 690) {
+                    say("STALL round" + range + "-" + round + " at " + mc().player.position() + " ground " + mc().player.onGround() + " active " + active + " in control " + baritone.getPathingControlManager().mostRecentInControl().map(q -> q.displayName()).orElse("nobody")
+                            + " path " + baritone.getPathingBehavior().getCurrent() + " searching " + baritone.getPathingBehavior().getInProgress() + " goal " + baritone.getPathingBehavior().getGoal());
+                    SAID.forEach(l -> say("STALL   " + l.replace("\n", " ")));
+                }
+                return over;
+            };
+            startJob("round" + range + "-" + round, look ? 700 : 1500, watched, () -> where() + ",ripe=" + java.util.stream.IntStream.range(0, 81).mapToObj(i -> new BlockPos(fieldX() + 20 + i % 9, y, spawn.getZ() + 20 + i / 9))
                     .filter(p -> p.distSqr(center) <= range * range && mc().level.getBlockState(p).getBlock() == Blocks.WHEAT && mc().level.getBlockState(p).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7).map(p -> p.toShortString().replace(" ", "")).collect(java.util.stream.Collectors.joining(";")), () -> baritone.getFarmProcess().farm(range));
         });
     }
