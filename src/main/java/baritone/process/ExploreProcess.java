@@ -37,6 +37,7 @@ import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
@@ -119,9 +120,12 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
     private Goal[] closestUncachedChunks(BlockPos center, IChunkFilter filter) {
         int chunkX = center.getX() >> 4;
         int chunkZ = center.getZ() >> 4;
+        long[] listed = filter.closestFirst(chunkX, chunkZ);
+        if (listed != null) {
+            return closestUncachedOf(listed, chunkX, chunkZ, filter);
+        }
         int count = Math.min(filter.countRemain(), Baritone.settings().exploreChunkSetMinimumSize.value);
-        List<BlockPos> centers = new ArrayList<>();
-        int renderDistance = Baritone.settings().worldExploringChunkOffset.value;
+        List<Goal> goals = new ArrayList<>();
         for (int dist = distanceCompleted; ; dist++) {
             for (int dx = -dist; dx <= dist; dx++) {
                 int zval = dist - Math.abs(dx);
@@ -142,34 +146,51 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
                             continue; // note: this continues the for
                         default:
                     }
-                    int centerX = ((chunkX + dx) << 4) + 8;
-                    int centerZ = ((chunkZ + dz) << 4) + 8;
-                    int offset = renderDistance << 4;
-                    if (dx < 0) {
-                        centerX -= offset;
-                    } else {
-                        centerX += offset;
-                    }
-                    if (dz < 0) {
-                        centerZ -= offset;
-                    } else {
-                        centerZ += offset;
-                    }
-                    centers.add(new BlockPos(centerX, 0, centerZ));
+                    goals.add(goalBeyond(chunkX, chunkZ, dx, dz));
                 }
             }
             if (dist % 10 == 0) {
                 count = Math.min(filter.countRemain(), Baritone.settings().exploreChunkSetMinimumSize.value);
             }
-            if (centers.size() >= count) {
-                return centers.stream().map(pos -> createGoal(pos.getX(), pos.getZ())).toArray(Goal[]::new);
+            if (goals.size() >= count) {
+                return goals.toArray(new Goal[0]);
             }
-            if (centers.isEmpty()) {
+            if (goals.isEmpty()) {
                 // we have explored everything from 0 to dist inclusive
                 // next time we should start our check at dist+1
                 distanceCompleted = dist + 1;
             }
         }
+    }
+
+    /**
+     * When only a few chunks may be explored at all, going round and round until they turn up can take for ever: one can be
+     * on the list twice, or be a million blocks away
+     */
+    private static Goal[] closestUncachedOf(long[] listed, int chunkX, int chunkZ, IChunkFilter filter) {
+        List<Goal> goals = new ArrayList<>();
+        for (long chunk : listed) {
+            int x = ChunkPos.getX(chunk);
+            int z = ChunkPos.getZ(chunk);
+            Status status = filter.isAlreadyExplored(x, z);
+            if (status == Status.UNKNOWN) {
+                return null; // awaiting load
+            }
+            if (status == Status.NOT_EXPLORED) {
+                goals.add(goalBeyond(chunkX, chunkZ, x - chunkX, z - chunkZ));
+                if (goals.size() >= Baritone.settings().exploreChunkSetMinimumSize.value) {
+                    break;
+                }
+            }
+        }
+        return goals.isEmpty() ? null : goals.toArray(new Goal[0]); // the last one can have been cached since we counted them
+    }
+
+    private static Goal goalBeyond(int chunkX, int chunkZ, int dx, int dz) {
+        int offset = Baritone.settings().worldExploringChunkOffset.value << 4;
+        int centerX = ((chunkX + dx) << 4) + 8;
+        int centerZ = ((chunkZ + dz) << 4) + 8;
+        return createGoal(dx < 0 ? centerX - offset : centerX + offset, dz < 0 ? centerZ - offset : centerZ + offset);
     }
 
     private static Goal createGoal(int x, int z) {
@@ -195,6 +216,13 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
         Status isAlreadyExplored(int chunkX, int chunkZ);
 
         int countRemain();
+
+        /**
+         * @return The only chunks that this leaves to explore, the closest to this one first, or {@code null} if that's nearly all there are
+         */
+        default long[] closestFirst(int chunkX, int chunkZ) {
+            return null;
+        }
     }
 
     private class BaritoneChunkCache implements IChunkFilter {
@@ -226,6 +254,8 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
         private final boolean invert; // if true, the list is interpreted as a list of chunks that are NOT explored, if false, the list is interpreted as a list of chunks that ARE explored
         private final LongOpenHashSet inFilter;
         private final MyChunkPos[] positions;
+        private long[] sorted;
+        private long sortedFrom;
 
         private JsonChunkFilter(Path path, boolean invert) throws Exception { // ioexception, json exception, etc
             this.invert = invert;
@@ -275,6 +305,21 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
             }
             return countRemain;
         }
+
+        @Override
+        public synchronized long[] closestFirst(int chunkX, int chunkZ) {
+            if (!invert) {
+                return null;
+            }
+            long from = ChunkPos.asLong(chunkX, chunkZ);
+            if (sorted == null || sortedFrom != from) {
+                sorted = inFilter.longStream().boxed()
+                        .sorted(Comparator.comparingLong(chunk -> Math.abs((long) ChunkPos.getX(chunk) - chunkX) + Math.abs((long) ChunkPos.getZ(chunk) - chunkZ)))
+                        .mapToLong(Long::longValue).toArray();
+                sortedFrom = from;
+            }
+            return sorted;
+        }
     }
 
     private class EitherChunk implements IChunkFilter {
@@ -298,6 +343,11 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
         @Override
         public int countRemain() {
             return Math.min(a.countRemain(), b.countRemain());
+        }
+
+        @Override
+        public long[] closestFirst(int chunkX, int chunkZ) {
+            return a.closestFirst(chunkX, chunkZ);
         }
     }
 
