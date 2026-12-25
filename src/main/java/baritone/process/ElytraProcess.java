@@ -173,6 +173,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean hasFlown;
     private Hop hop = new Hop();
     private boolean jumpedInLava;
+    private boolean jumpWasDown; // in the last tick, see tapJump()
     private boolean saidHealing; // since the last time in the air
 
     private WayOut wayOut; // on foot, see walkOut()
@@ -266,6 +267,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         final boolean waitedOnGround = this.waitingOnGround;
         this.waitingOnGround = false;
+        this.jumpWasDown = baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP);
         try {
             final long seedSetting = Baritone.settings().elytraNetherSeed.value;
             if (seedSetting != this.behavior.npfContext.getSeed()) {
@@ -525,7 +527,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
             if (ctx.player().getDeltaMovement().y < -0.377) {
-                baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+                this.tapJump();
             }
             this.waitingOnGround = ctx.player().onGround();
             if (waitedOnGround && this.waitingOnGround) {
@@ -641,6 +643,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
+     * Only pressing the key opens the elytra, not holding it. The server can refuse the first time, when it doesn't know yet
+     * that we're off the ground, and it can be shut again before we've seen it open. So on and off until it stays open
+     */
+    private void tapJump() {
+        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, !this.jumpWasDown);
+    }
+
+    /**
      * Brushing over a ledge closes the elytra, and then the player stands there with a good path ahead, waiting for
      * someone to jump off something high. A jump on the spot is enough to open it again, and the firework does the
      * rest. Only for a flight that came down by itself, and not over and over where it doesn't work.
@@ -695,8 +705,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 logNotification("Can't take off from here", true);
             }
         }
-        if (action == Hop.Action.JUMP || action == Hop.Action.OPEN_ELYTRA) {
+        if (action == Hop.Action.JUMP) {
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        } else if (action == Hop.Action.OPEN_ELYTRA) {
+            this.tapJump();
         }
         return this.hop.isInHop();
     }

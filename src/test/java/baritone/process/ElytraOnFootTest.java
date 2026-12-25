@@ -165,6 +165,7 @@ public class ElytraOnFootTest {
         tick();
         for (ElytraProcess.State state : new ElytraProcess.State[]{ElytraProcess.State.LOCATE_JUMP, ElytraProcess.State.PAUSE}) {
             process.state = state;
+            yard.baritone.getInputOverrideHandler().clearAllKeys(); // as whenever he stands still
             move(true, new Vec3(0, -0.0784, 0));
             tick();
             assertEquals("still on the ground", state, process.state);
@@ -175,6 +176,24 @@ public class ElytraOnFootTest {
             tick();
             assertEquals(ElytraProcess.State.START_FLYING, process.state);
             assertTrue(yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+        }
+    }
+
+    /**
+     * Whoever fell from high up after the server had refused once held the key down all the way to the ground
+     */
+    @Test
+    public void pressesTheKeyAgainWhenTheElytraDoesNotOpen() {
+        yard.stand(8, 100, 8);
+        for (boolean autoJump : new boolean[]{true, false}) {
+            yard.set(yard.settings.elytraAutoJump, autoJump);
+            move(false, new Vec3(0, -0.2, 0));
+            tick();
+            move(false, new Vec3(0, -0.5, 0));
+            for (int i = 0; i < 6; i++) {
+                tick();
+                assertEquals("tick " + i, i % 2 == 0, yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+            }
         }
     }
 
