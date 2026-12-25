@@ -74,6 +74,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     // of what we're after, what no tool on the hotbar gets anything out of. replaced and never changed, scans read it
     private volatile Set<Block> outOfReach = Collections.emptySet();
     private int ticksWithoutTool; // for any of it
+    private int ticksFetching; // one out of the bag, for some of it
     private final Death death;
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
@@ -163,7 +164,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         List<BlockPos> curr = new ArrayList<>(knownOreLocations);
         // rescan does nothing in legit mode, so don't copy the chunk provider and spin up a thread for it to do nothing
         LongScan longScan = this.longScan;
-        if ((mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 || longScan.isDue()) && !Baritone.settings().legitMine.value && !rescanning) { // big brain
+        if (!isToolOnItsWay() && (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 || longScan.isDue()) && !Baritone.settings().legitMine.value && !rescanning) { // big brain
             CalculationContext context = new CalculationContext(baritone, true);
             rescanning = true; // it can take longer than the interval, so don't start another one on top of it
             Baritone.getExecutor().execute(() -> {
@@ -322,6 +323,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             sayNoTool("I stopped mining. Put one there and say mine again to go on");
             return null;
         }
+        if (isToolOnItsWay()) {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
         // we don't know any ore locations at the moment
         if (!legit && onlyKnown) {
             // what is in this chunk may have come only now, and what was dug up may still be falling
@@ -421,6 +425,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (filter == null || onlyKnown || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
             outOfReach = Collections.emptySet();
             ticksWithoutTool = 0;
+            ticksFetching = 0;
             return;
         }
         ToolSet tools = new ToolSet(ctx.player());
@@ -440,17 +445,29 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
         outOfReach = without;
         withoutTool.retainAll(without);
+        boolean comes = !without.isEmpty() && baritone.getInventoryBehavior().fetch(stack -> isToolForOneOf(without, stack),
+                stack -> filter.blocks().stream().map(BlockOptionalMeta::getBlock).anyMatch(block -> block.defaultBlockState().requiresCorrectToolForDrops() && isToolForOneOf(Collections.singleton(block), stack)));
+        ticksFetching = comes ? ticksFetching + 1 : 0;
         if (any) {
             ticksWithoutTool = 0;
-            if (withoutTool.addAll(without)) {
+            if (!isToolOnItsWay() && withoutTool.addAll(without)) {
                 sayNoTool("I'm leaving that alone");
             }
         } else {
             ticksWithoutTool++;
-            if (baritone.getInventoryBehavior().fetch(stack -> !ToolSet.isSaved(stack) && without.stream().anyMatch(block -> stack.isCorrectToolForDrops(block.defaultBlockState())))) {
+            if (comes) {
                 ticksWithoutTool = Math.min(ticksWithoutTool, TICKS_WITHOUT_TOOL - 1); // it can take a while, like until a chest is closed
             }
         }
+    }
+
+    private static boolean isToolForOneOf(Set<Block> blocks, ItemStack stack) {
+        return !ToolSet.isSaved(stack) && blocks.stream().anyMatch(block -> stack.isCorrectToolForDrops(block.defaultBlockState()));
+    }
+
+    // it can take long, like until a chest is closed. the other kinds don't wait for that
+    private boolean isToolOnItsWay() {
+        return ticksFetching > 0 && ticksFetching < TICKS_WITHOUT_TOOL;
     }
 
     private boolean hasToolFor(ToolSet tools, Block block) {
@@ -1007,6 +1024,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.withoutTool.clear();
         this.outOfReach = Collections.emptySet();
         this.ticksWithoutTool = 0;
+        this.ticksFetching = 0;
         this.death.forget();
         this.longScan = new LongScan();
         if (filter != null) {
