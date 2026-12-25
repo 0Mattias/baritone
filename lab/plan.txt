@@ -1,6 +1,5 @@
-# the last pass of the building fixes, with controller 4.3 (b541bf5)
-D-house | together | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 5.2 5.3 5.4 --rounds 4
-D-chests | together | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 5.9 5.5 --rounds 6
-D-floor | together | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 5.13 5.14 --rounds 4
-D-sea | storm | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 7c
-D-farm | together | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 5.12 --rounds 4
+# the building fixes joined with claude/fork-next-6, and controller 4.3 (e652587)
+N-house | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.2 5.3 5.4 --rounds 4
+N-chests | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.9 5.5 --rounds 4
+N-farm | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.10 --rounds 2
+N-rest | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.13 5.14 5.11 --rounds 2
