@@ -49,6 +49,10 @@ def run(lab, more):
         odd = [n for n, f, c in fs if any(w in l for l in f["chat"] for w in WORDS)]
         lab.result(f"circling 8 {names[0]}..{names[-1]}", "Ordinary flights lose nothing", all(f["end"] == "LANDED" for _, f, _ in fs) and sum(bool(f["hurt"]) for _, f, _ in fs) <= 2 and not odd, f"{sum(f['end'] == 'LANDED' for _, f, _ in fs)} of {len(fs)} landed, {sum(f['end'] == 'DIED' for _, f, _ in fs)} died, {sum(bool(f['hurt']) for _, f, _ in fs)} hit something, said a word of the cure: {odd}", "36 of 36, nobody dies, at most 2 hit a wall, none says one")
         return
+    if row == 15:  # where one stood for five minutes: what does he do there?
+        seed, start, goal = WHERE["H1"]; spot = tuple(float(c) for c in a.only.split(",")); s = server(lab, seed, a.view); g = lab.game("Cure", "new", view=a.view, heap="3G").start().join()
+        for i in range(a.n or 3): f = fly(lab, s, g, goal, start, ("elytraChatSpam true",), 1400, over=moved(lab, s, g, spot, 5)); say(lab, "new", "that place", i + 1, f); why(lab, g, f, 0)
+        g.stop(); return
     if row == 10:  # put somewhere else right after #elytra, as by #home or a server that has something to say about where he is
         seed, start, goal = WHERE["H3"]; other = WHERE["H2"][1]; s = server(lab, seed, a.view); got = {}
         for build, n in (("new", a.n or 10), ("old", 3)):
@@ -67,7 +71,7 @@ def run(lab, more):
     for build, n in [(b, n) for b, n in plan if lab.jars.get(b)]:
         g = lab.game("Cure" if build == "new" else "Without", build, view=a.view, heap="3G").start().join(); fs = got.setdefault(build, [])
         for i in range(a.n if a.n and build == "new" else n):
-            if row in (5, 6, 11, 14): fs.append(platform(lab, s, g, build, i, start, goal, row == 6, -1 if row == 14 else (3 if i % 2 == 0 else 1) if row == 11 else 0)); continue
+            if row in (5, 6, 11, 14): fs.append(platform(lab, s, g, build, i, start, goal, row == 6, -1 if row == 14 else (3 if i % 2 == 0 else 1) if row == 11 else 0, {"pit": 5, "box": 8}.get(a.only, 0))); continue
             if row == 7: fs.append(leaving(lab, s, g, start, goal, sets)); continue
             f = fly(lab, s, g, goal, start, sets, 1900 if row == 4 else 6000, over=(lambda st: "g" in st["flags"] and "f" not in st["flags"] and st["hp"] > 0 and abs(st["vel"][0]) + abs(st["vel"][2]) < .01 and flew(g)) if row in (1, 4) else None)
             if f["end"] == "OVER": f["end"] = "GROUND"
@@ -117,7 +121,7 @@ def flew(g):
     return any("f" in r[10] for r in g.ticks()[-1800:-40])
 
 
-def platform(lab, s, g, build, i, start, goal, chest, lava=0):
+def platform(lab, s, g, build, i, start, goal, chest, lava=0, pit=0):
     """Puts a stone platform with a rim into the open beside the way, and the bot on it in the middle of its flight"""
     if not hasattr(lab, "spot"):
         f = fly(lab, s, g, goal, start); lab.say(f"a flight to find the way: {f['end']}")
@@ -135,6 +139,7 @@ def platform(lab, s, g, build, i, start, goal, chest, lava=0):
     x, y, z = lab.spot
     if lava: s(NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + 2} {z + 3} air")
     s(NETHER + f"setblock {x + 2} {y + 1} {z} {'chest' if chest else 'air'}")
+    if pit: s(NETHER + f"fill {x - 4} {y + 1} {z - 4} {x + 4} {y + pit} {z + 4} stone", NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + pit} {z + 3} air", *([NETHER + f"fill {x - 4} {y + pit + 1} {z - 4} {x + 4} {y + pit + 1} {z + 4} stone", NETHER + f"fill {x - 3} {y + 5} {z - 4} {x + 3} {y + pit} {z - 4} air"] if pit == 8 else []));
     state = {"put": None}
     def over(st):
         if state["put"] is None and "f" in st["flags"] and math.dist(st["pos"][::2], (start[0], start[2])) > 200:
@@ -142,16 +147,16 @@ def platform(lab, s, g, build, i, start, goal, chest, lava=0):
             if lava > 0: s(NETHER + f"setblock {x + lava} {y + 1} {z} lava")  # it flows a block in half a second
             if lava == -1:
                 e = time.monotonic() + 8
-                while time.monotonic() < e and not (abs((q := g.ticks()[-1])[3][0] - x) < 3 and q[3][1] > y + 1.3 and "f" not in q[10]): time.sleep(.01)  # he jumps, and where he was there's lava
-                s(NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + 2} {z + 3} lava")
+                while time.monotonic() < e and not (abs((q := g.ticks()[-1])[3][0] - x) < 3 and (q[3][1] > y + 1.3 or pit) and "f" not in q[10]): time.sleep(.01)  # he jumps, and where he was there's lava
+                s(NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + (4 if pit == 8 else 5 if pit else 2)} {z + 3} lava")
             if chest:
                 g.do("look -90 40"); time.sleep(.2); g.do("click use"); time.sleep(.5); state["open"] = g.do("screen"); time.sleep(20); state["stayed"] = "g" in g.state()["flags"] and g.do("screen") == "container"; g.do("close"); state["put"] = len(g.ticks())
         return False
-    f = fly(lab, s, g, goal, start, (), 6000, over); rows = g.ticks()[state["put"] or 0:]
+    f = fly(lab, s, g, goal, start, ("elytraChatSpam true",) if pit else (), 6000, over); rows = g.ticks()[state["put"] or 0:]
     up = next((k for k, r in enumerate(rows) if "f" in r[10] and k > 2), None)
     r = {"up": bool(state["put"] and up is not None and up <= 125), "landed": f["end"] == "LANDED" and f["off"] <= 60, "died": f["end"] == "DIED", "stayed": state.get("stayed")}
-    if lava: s(NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + 2} {z + 3} air"); r["lava"] = lava; lab.say("    from the platform on, every 2 ticks: " + "  ".join("%.1f,%.1f,%.1f" % q[3] + f" {q[7]:.0f} {q[10]} r{q[11]}" for q in rows[:120:2]))
-    lab.say(f"FLIGHT {build} platform{f' with lava {lava} away' if lava else ''} {i + 1}: {f['end']}, in the air again after {up and up / 20} s, {f['off']} from the goal, {f['lost']} lost" + (f", screen {state.get('open')}, stayed {state.get('stayed')}" if chest else "")); return r
+    if lava: s(NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + 5} {z + 3} air"); r["lava"] = lava; lab.say("    from the platform on, every 2 ticks: " + "  ".join("%.1f,%.1f,%.1f" % q[3] + f" {q[7]:.0f} {q[10]} r{q[11]}" for q in rows[:120:2]))
+    lab.say(f"FLIGHT {build} platform{f' with lava {lava} away' if lava else ''} {i + 1}: {f['end']}, in the air again after {up and up / 20} s, {f['off']} from the goal, {f['lost']} lost" + (f", {sum('climbing out of the lava' in l for l in f['chat'])} ticks of climbing out" if pit else "") + (f", screen {state.get('open')}, stayed {state.get('stayed')}" if chest else "")); return r
 
 
 def leaving(lab, s, g, start, goal, sets):

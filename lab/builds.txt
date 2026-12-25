@@ -14,5 +14,5 @@ cured    ab7935488b1b54847f97392058ec26e3aaec6248  claude/joined-2-circling, wit
 mended   4ca2a15832c63bb839715d3d74f1a614c52eef34  claude/joined-2-circling, with teleports
 stuck    f9aba8a4142315a7e0926620facefa3101fa86b4  claude/fork-next-stuck, group 3 with the cures for stuck and circling
 group3   f2ee32d8702ef2954882dabe8a17e98797733ced  the same without them
-last     f5c4a4c4443924c07cb15941ef6b28d2d5f16105  claude/circling-last: the review's 1deff081 with the way out of lava and the pull up before the ground
+last     cdd549cde0ae4cd689a973c3d27be8ab955175c7  claude/circling-last: the review's 1deff081 with the way out of lava and the pull up before the ground
 read     1deff0811c0ab228ae0ef3e436cad6fd587f7fe5  claude/second-look-stuck, what the review read
