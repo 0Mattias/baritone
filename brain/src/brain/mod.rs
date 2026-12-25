@@ -111,6 +111,8 @@ pub struct Brain {
     /// Since when it has been going round in circles: where, when, with what, and how many orders ago
     rut: (f64, f64, f64, u32, u32),
     away_until: f64,
+    /// Since when it has been digging or hunting without getting anything for it, and what it had then
+    dry: (f64, u32),
     /// When and where it threw something away
     tossed: (f64, f64, f64),
     last: Option<Sight>,
@@ -148,6 +150,7 @@ impl Brain {
             lurks: 0.0,
             rut: (0.0, 0.0, 0.0, 0, 0),
             away_until: 0.0,
+            dry: (0.0, 0),
             tossed: (0.0, 0.0, 0.0),
             last: None,
         }
@@ -220,6 +223,17 @@ impl Brain {
             }
             self.say("it hangs, begin again");
             return Order::Wait;
+        }
+        // looking for something that isn't there takes as long as it is let
+        if self.dry.1 != mark.4 || !matches!(self.order, Order::Mine { .. } | Order::Hunt { .. }) {
+            self.dry = (s.t, mark.4);
+        } else if s.t - self.dry.0 > 100.0 && s.can.may(&Order::Go { x: 0.0, z: 0.0 }) {
+            self.dry.0 = s.t;
+            self.learn_from(s, Why::NoneSeen);
+            self.away_until = s.t + 40.0;
+            let go = self.elsewhere(s);
+            self.say("nothing comes of it, look somewhere else");
+            return go;
         }
         // an order that goes well is left alone, except that on the way somewhere it looks up now and then
         let walking = matches!(self.order, Order::Go { .. } | Order::Bridge { .. } | Order::Ambush);

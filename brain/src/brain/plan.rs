@@ -503,7 +503,7 @@ impl Brain {
                 return Some(Order::Hide);
             }
             // nothing to close a hole with. the wood for the next tools it needs anyway
-            if s.bag.best_pick().is_none() && s.bag.count(Item::Log) < 6 {
+            if s.bag.best_pick().is_none() && s.bag.count(Item::Log) < 6 && self.mem.near(s, Spot::Logs, 1).is_some_and(|k| s.far(k.x, k.z) < 60.0) {
                 self.say("wood, while it is dark");
                 return Some(Order::Mine { what: Find::Logs, n: 6 });
             }
