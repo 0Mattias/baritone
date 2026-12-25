@@ -53,9 +53,9 @@ def run(d, game, jar, jvm):
     for old in (game / "mods").glob("*.jar"): old.unlink()
     (game / "mods/baritone.jar").write_bytes(pathlib.Path(jar).read_bytes())
     (game / "options.txt").write_text("\n".join(["version:4189", "renderDistance:" + os.environ.get("LAB_VIEW", "10"), "simulationDistance:6", "pauseOnLostFocus:false", "onboardAccessibility:false", "tutorialStep:none",
-        "maxFps:120", "enableVsync:false", "inactivityFpsLimit:\"minimized\"", "skipMultiplayerWarning:true", "joinedFirstServer:true", "soundCategory_master:0.0", "narrator:0"] + FILM) + "\n")
+        "maxFps:" + ("120" if os.environ.get("LAB_FILM") else "60"), "enableVsync:false", "inactivityFpsLimit:\"minimized\"", "skipMultiplayerWarning:true", "joinedFirstServer:true", "soundCategory_master:0.0", "narrator:0"] + FILM) + "\n")
     cp = ":".join(str(d / p) for p in info["cp"])
-    cmd = ["java", "-Xms2G", "-Xmx4G", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M",
+    cmd = ["java", *(["-Xms2G", "-Xmx4G"] if os.environ.get("LAB_FILM") else ["-Xms1G", "-Xmx1900M"]), "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=" + ("32M" if os.environ.get("LAB_FILM") else "4M"),
            *jvm, "-cp", cp, info["main"], "--username", "Bot", "--version", VERSION, "--gameDir", str(game), "--assetsDir", str(d / "assets"), "--assetIndex", info["index"],
            "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", os.environ.get("LAB_WIDTH", "854"), "--height", os.environ.get("LAB_HEIGHT", "480"), *os.environ.get("LAB_ARGS", "").split()]
     os.chdir(game); os.execvp("java", cmd)

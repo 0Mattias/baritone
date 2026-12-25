@@ -23,7 +23,7 @@ jobs:
         python3 - >> "$GITHUB_OUTPUT" <<'P'
         import json
         p = json.load(open("lab/plan.json"))
-        print("runs=" + json.dumps(p["runs"])); print("bots=" + json.dumps(sorted({r["bot"] for r in p["runs"]}))); print("test=" + p.get("test", ""))
+        per = p.get("per", 3); print("runs=" + json.dumps([p["runs"][i:i + per] for i in range(0, len(p["runs"]), per)])); print("bots=" + json.dumps(sorted({r["bot"] for r in p["runs"]}))); print("test=" + p.get("test", ""))
         P
 
   build:
@@ -53,19 +53,12 @@ jobs:
         mkdir -p ../dist; cp dist/baritone-unoptimized-fabric-*.jar ../dist/bot.jar
     - uses: actions/upload-artifact@v7
       with: {name: "bot-${{ matrix.bot }}", path: dist, retention-days: 3}
-
-  test:
-    needs: plan
-    if: needs.plan.outputs.test != ''
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v6
-      with: {ref: "${{ needs.plan.outputs.test }}"}
-    - uses: actions/setup-java@v5
-      with: {java-version: '21', distribution: temurin, cache: gradle}
-    - run: chmod +x gradlew && ./gradlew test
-    - if: failure()
-      run: grep -h -A14 "<failure" build/test-results/test/*.xml | head -80
+    - name: The bot's own tests
+      if: needs.plan.outputs.test != ''
+      continue-on-error: true
+      run: |
+        rm -rf own; git init -q own && cd own && git fetch -q --depth 1 https://github.com/${{ github.repository }} ${{ needs.plan.outputs.test }} && git checkout -q FETCH_HEAD
+        chmod +x gradlew; timeout 900 ./gradlew test 2>&1 | grep -vE "^\s*$" | tail -60; grep -h -A14 "<failure" build/test-results/test/*.xml | head -150; ls build/test-results/test/*.xml | wc -l
 
   play:
     needs: [plan, build]
@@ -73,20 +66,18 @@ jobs:
     timeout-minutes: 358
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 1
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     env:
       GITHUB_TOKEN: ${{ github.token }}
-      LAB_PUSH: claude/survival-out-${{ matrix.run.slot }}
-      LAB_KIT: ${{ matrix.run.kit }}
-      LAB_NAME: "${{ matrix.run.kit }} run ${{ github.run_id }}, seed ${{ matrix.run.seed }}, bot ${{ matrix.run.bot }}, lab ${{ github.sha }}, ${{ matrix.run.minutes }} minutes at ${{ matrix.run.rate }}"
+      WORLDS: ${{ toJSON(matrix.run) }}
     steps:
     - uses: actions/checkout@v6
     - uses: actions/setup-java@v5
       with: {java-version: '21', distribution: temurin}
     - uses: actions/download-artifact@v7
-      with: {name: "bot-${{ matrix.run.bot }}", path: dist}
+      with: {name: "bot-${{ matrix.run[0].bot }}", path: dist}
     - uses: actions/cache@v4
       with: {path: mc, key: "lab-mc-1.21.4-1"}
     - name: Get ready
@@ -96,14 +87,14 @@ jobs:
         cargo --version; (cd brain && cargo build --release 2>&1 | tail -3)
         nproc; free -g | head -2; df -h . | tail -1
     - name: Play
-      run: python3 lab/play.py mc dist/bot.jar brain/target/release/baritone-brain ${{ matrix.run.seed }} ${{ matrix.run.minutes }} out ${{ matrix.run.rate }}
+      run: python3 lab/worlds.py
     - name: What happened
       if: always()
       run: |
-        grep -E "MARK|DIED|STILL" out/story.log | tail -100; echo; grep -vE "Rcon|RCON" out/server.log | grep -E "advancement|Bot " | tail -80; tail -3 out/machine.tsv; ls -la out | head -40
+        for w in w*; do echo "== $w"; grep -E "MARK|DIED|STILL" $w/out/story.log | tail -60; grep -vE "Rcon|RCON" $w/out/server.log | grep -E "advancement|Bot " | tail -50; tail -2 $w/out/machine.tsv; done; free -m
     - uses: actions/upload-artifact@v7
       if: always()
-      with: {name: "tap-${{ matrix.run.slot }}", path: "out/tap.zst", retention-days: 10}
+      with: {name: "tap-${{ matrix.run[0].slot }}", path: "w*/out/tap.zst", retention-days: 10}
     - uses: actions/upload-artifact@v7
       if: always()
-      with: {name: "world-${{ matrix.run.slot }}", path: server/world, retention-days: 5}
+      with: {name: "world-${{ matrix.run[0].slot }}", path: "w*/server/world", retention-days: 5}

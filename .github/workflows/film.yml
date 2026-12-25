@@ -20,7 +20,7 @@ jobs:
     steps:
     - uses: actions/checkout@v6
     - id: p
-      run: python3 -c "import json; p = json.load(open('lab/film.json')); print(f'run={p[\"run\"]}\nslot={p[\"slot\"]}\nbot={p[\"bot\"]}')" >> "$GITHUB_OUTPUT"
+      run: python3 -c "import json; p = json.load(open('lab/film.json')); print(f'world={p.get(\"world\", \"tap\")}\nrun={p[\"run\"]}\nslot={p[\"slot\"]}\nbot={p[\"bot\"]}')" >> "$GITHUB_OUTPUT"
     - uses: actions/setup-java@v5
       with: {java-version: '21', distribution: temurin}
     - id: jar
@@ -45,6 +45,6 @@ jobs:
         date; sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb zstd ffmpeg python3-pil libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
         date; mkdir -p mc; python3 lab/launch.py setup mc
         (cd brain && cargo build --release 2>&1 | tail -3)
-        python3 lab/film.py mc dist/bot.jar brain/target/release/baritone-brain tape/tap.zst out
+        python3 lab/film.py mc dist/bot.jar brain/target/release/baritone-brain "$(find tape -name tap.zst | grep "${{ steps.p.outputs.world }}" | head -1)" out
     - if: always()
       run: bash lab/push.sh out claude/survival-film
