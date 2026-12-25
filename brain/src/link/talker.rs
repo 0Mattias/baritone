@@ -875,14 +875,29 @@ impl Talker {
                     self.phase = 0;
                     return Act(act("out"));
                 }
+                let endermen = self.alive.iter().filter(|a| a.what == "enderman" && self.after_us.get(&a.id).is_some_and(|t| self.now - t < 60) && self.far(a.at) < 6.0 && (a.at[1] - me[1]).abs() < 5.0).count();
+                let hp = self.me.get("hp").num().unwrap_or(20.0);
+                if phase == 0 {
+                    (self.tries, self.goal) = (0, endermen.min(1) as _);
+                }
+                // it stays in its water for as long as they stand around it, and until it's well again
+                if phase == 1 && self.goal == 1 && last != Some(Err("noway".into())) && self.tries < 30 && (endermen > 0 || hp < 18.0 || self.tries < 4) {
+                    self.tries += 1;
+                    self.phase = 1;
+                    let food = [Item::Meat, Item::Bread].iter().find_map(|&f| self.holds(f).first().map(|h| h.0.clone()));
+                    return match food {
+                        Some(f) if self.me.get("food").num().unwrap_or(20.0) < 18.0 && self.tries % 4 == 1 => Act(act("eat").with("what", f)),
+                        _ => Sleep(10),
+                    };
+                }
                 match phase {
                     // water is gone at once down there
-                    0 if self.me.get("burns").is() && self.dim != Dim::Nether && self.count(Item::WaterBucket) > 0 => {
+                    0 if (self.me.get("burns").is() || endermen > 0) && self.dim != Dim::Nether && self.count(Item::WaterBucket) > 0 => {
                         self.spot = feet;
                         Act(act("use").with("what", "water_bucket").with("on", [feet[0], feet[1] - 1.0, feet[2]]).with("side", "up"))
                     }
                     // in a shaft the lava comes from above, and the water is all that holds it back
-                    1 if last == Some(Ok(())) && self.deep() < 6.0 => Act(act("use").with("what", "bucket").with("on", self.spot)),
+                    1 if (last == Some(Ok(())) || self.goal == 1) && self.deep() < 6.0 => Act(act("use").with("what", "bucket").with("on", self.spot)),
                     _ => End(How::Done),
                 }
             }
@@ -1347,15 +1362,20 @@ impl Talker {
                     return End(How::Done);
                 }
                 self.tries += 1;
-                if self.tries > 12 {
+                if self.tries > 40 {
                     return stuck(Why::NoneSeen);
                 }
-                if let Some(Err(why)) = &last {
+                if let Some(Err(why)) = &last
+                    && !self.lies.iter().any(|l| l.what == "elytra")
+                {
                     let none = self.count(Item::EndStone) + self.count(Item::Cobble) + self.count(Item::Netherrack) == 0;
                     return stuck(if none { Why::Lacks } else { failed(why) });
                 }
                 if let Some(l) = self.lies.iter().find(|l| l.what == "elytra") {
-                    return if self.is_at(l.at) { Sleep(10) } else { Act(go(l.at, 1, 1)) };
+                    // the shulkers lift it up, and from up there it doesn't reach
+                    let at = l.at;
+                    let near = (self.tries % 3 == 1) as i64;
+                    return if self.far(at) < 1.0 && (at[1] - me[1]).abs() < 0.7 { Sleep(10) } else { Act(go(at, near, near)) };
                 }
                 if let Some(&(id, at)) = self.frames.first() {
                     return if self.spot == at { Act(act("hit").with("id", id)) } else {
@@ -1363,9 +1383,10 @@ impl Talker {
                         Act(go([at[0], at[1] - 1.0, at[2]], 3, 2))
                     };
                 }
-                let ship = self.known.iter().filter(|(k, v)| k.0 == Dim::End && k.1 == Spot::Ship && v.0 > 0).map(|(k, _)| [k.2 as f64 * 16.0 + 8.0, 64.0, k.3 as f64 * 16.0 + 8.0]).min_by(|a, b| self.far(*a).total_cmp(&self.far(*b)));
+                // the head at its bow, which is high up in the air. from there its hold is in sight
+                let ship = self.known.iter().filter(|(k, v)| k.0 == Dim::End && k.1 == Spot::Ship && v.0 > 0).map(|(_, v)| v.1).min_by(|a, b| self.far(*a).total_cmp(&self.far(*b)));
                 match ship {
-                    Some(s) if self.far(s) > 12.0 => Act(go(s, 6, ANY)),
+                    Some(s) if self.far(s) > 8.0 || (s[1] - me[1]).abs() > 7.0 => Act(go(s, 6, 5)),
                     _ => stuck(Why::NoneSeen),
                 }
             }

@@ -37,6 +37,14 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f6
     if s.burning && s.bag.has(Item::WaterBucket) && s.dim != Dim::Nether {
         return say(Order::GetOut, "on fire");
     }
+    // one of them it beats, and several at once beat it. but none of them stands in water
+    let crowd = s.mobs.iter().filter(|m| m.kind == Kind::Enderman && m.angry && s.far(m.x, m.z).hypot(m.up) < 6.0).count();
+    if s.dim != Dim::Nether
+        && s.can.may(&Order::GetOut)
+        && (*now == Order::GetOut && s.how == How::Going && s.dim == Dim::End || s.bag.has(Item::WaterBucket) && !s.wet && (crowd > 1 && s.hp < 17.0 || crowd > 0 && s.hp < 9.0))
+    {
+        return say(Order::GetOut, "water against the endermen");
+    }
     // digging and fetching water leads into it, and nothing else is as sure to kill
     if s.wet && (s.air < 5.0 || s.air < 13.0 && matches!(now, Order::Hide | Order::Sleep | Order::Smelt { .. }) || s.air < 10.0 && *now == Order::GetOut) {
         return say(Order::GetOut, "out of air");

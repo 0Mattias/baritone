@@ -931,7 +931,7 @@ impl Brain {
         self.keep.blocks = blocks + 64;
         // at sea there is nothing to pack, and nowhere to put a table down
         // half of the bridge is enough to go with. the rest it digs in the End, and here it's deep down, with lava around it and all its eyes on it
-        let fit = self.policy.route == Route::Bridge && s.bag.blocks() >= 928 && s.bag.uses(Item::DiamondPick) >= 500 && s.armour() >= 18.0 && s.bag.food() >= self.policy.food && s.bag.best_sword().is_some();
+        let fit = self.policy.route == Route::Bridge && s.bag.blocks() >= 928 && s.bag.uses(Item::DiamondPick) + s.bag.uses(Item::IronPick) >= 240 && s.armour() >= 18.0 && s.bag.food() >= self.policy.food && s.bag.best_sword().is_some();
         if !s.wet && !fit && (!there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0) {
             if let Some(order) = self.ready(s, blocks) {
                 return order;
@@ -1022,7 +1022,7 @@ impl Brain {
         let out = s.x.hypot(s.z);
         let on_island = self.mem.is_at(Dim::End, Spot::Island, s.x, s.z);
         let stranded = s.how == How::Stuck(Why::Lacks) && s.bag.blocks() == 0 && !on_island && out > 90.0;
-        if stranded || s.bag.best_pick().is_none() && s.bag.blocks() < 20 && self.order != Order::TakeElytra {
+        if s.t > 20.0 && (stranded || s.bag.best_pick().is_none() && s.bag.blocks() < 20 && self.order != Order::TakeElytra) {
             self.say("no blocks and no way to get any, so this life is over");
             return Order::Jump;
         }

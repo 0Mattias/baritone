@@ -54,6 +54,22 @@ impl World {
                 if self.burning > 0.0 && self.bag.has(Item::WaterBucket) && self.dim != Dim::Nether && after(w, 0.75) {
                     self.burning = 0.0;
                 }
+                let (x, z) = (self.x, self.z);
+                let close = |b: &super::Beast| b.kind == Kind::Enderman && b.angry && (b.x - x).hypot(b.z - z) < 6.0;
+                if self.bag.has(Item::WaterBucket) && self.dim != Dim::Nether && self.beasts.iter().any(close) {
+                    if !after(w, 0.75) {
+                        return How::Going;
+                    }
+                    // the water sends them away, and half of them have had enough
+                    for i in 0..self.beasts.len() {
+                        if close(&self.beasts[i]) {
+                            let a = self.dice.between(0.0, 6.28);
+                            let calm = self.dice.chance(0.5);
+                            let b = &mut self.beasts[i];
+                            (b.x, b.z, b.angry) = (b.x + 16.0 * a.cos(), b.z + 16.0 * a.sin(), !calm);
+                        }
+                    }
+                }
                 if self.burning > 0.0 { How::Going } else { How::Done }
             }
             Go { x, z } | Bridge { x, z } => self.travel(*x, *z, 0.0, 2.0),
