@@ -699,11 +699,28 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (current.getFluidState().isSource() && !valid(current, desired, false)) {
                 wet.add(pos);
             }
-        } else if (!wet.isEmpty() && !(current.getBlock() instanceof AirBlock) && wet.remove(pos) && isHeldBack(bcc, x, y, z)) {
+        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) || isBesideADam(bcc, x, y, z)) && isHeldBack(bcc, x, y, z)) {
             LongOpenHashSet more = new LongOpenHashSet(dams);
             more.add(pos);
+            // we only fill in from above, and what's below a dam has just lost its way in. so that stays water
+            for (int below = y - 1; isToBeFilled(bcc, x, below, z); below--) {
+                more.add(BlockPos.asLong(x, below, z));
+            }
             dams = more;
             return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether it's beside water that stays because it's below a dam
+     */
+    private boolean isBesideADam(BuilderCalculationContext bcc, int x, int y, int z) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockState there = dams.isEmpty() ? null : bcc.bsi.get0(x + side.getStepX(), y, z + side.getStepZ());
+            if (there != null && there.getBlock() instanceof LiquidBlock && isDam(dams, x + side.getStepX(), y, z + side.getStepZ(), there)) {
+                return true;
+            }
         }
         return false;
     }
@@ -723,9 +740,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return false;
     }
 
+    /**
+     * Whether that's one of them, or still the water that it stands on
+     */
     private static boolean isDam(LongOpenHashSet dams, int x, int y, int z, BlockState current) {
-        return !dams.isEmpty() && dams.contains(BlockPos.asLong(x, y, z))
-                && !(current.getBlock() instanceof AirBlock) && !(current.getBlock() instanceof LiquidBlock);
+        return !dams.isEmpty() && dams.contains(BlockPos.asLong(x, y, z)) && !(current.getBlock() instanceof AirBlock)
+                && (!(current.getBlock() instanceof LiquidBlock) || dams.contains(BlockPos.asLong(x, y + 1, z)));
     }
 
     private void forgetWater() {
@@ -1244,7 +1264,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return onTick(calcFailed, isSafeToCancel, recursions + 1);
             }
             if (!dams.isEmpty()) {
-                say(String.format("Left %s blocks standing at the edge, or the water from outside would run back in", dams.size()));
+                BlockStateInterface bsi = bcc.bsi;
+                long standing = dams.stream().filter(there -> !(bsi.get0(BlockPos.of(there)).getBlock() instanceof LiquidBlock)).count();
+                say(String.format("Left %s blocks standing at the edge, or the water from outside would run back in", standing));
                 forgetWater();
             }
             Vec3i repeat = Baritone.settings().buildRepeat.value;
