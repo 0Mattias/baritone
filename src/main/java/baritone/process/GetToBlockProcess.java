@@ -55,6 +55,7 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
     private ResourceKey<Level> dimension; // where the known locations are
     private boolean exploreAtAnyCost; // as in MineProcess
     private volatile boolean rescanning; // on another thread
+    private volatile LongScan longScan = new LongScan(); // as in MineProcess
 
     public GetToBlockProcess(Baritone baritone) {
         super(baritone);
@@ -67,6 +68,7 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
             baritone.getPathingControlManager().startOver(this);
         }
         onLostControl();
+        longScan = new LongScan();
         gettingTo = block;
         start = ctx.playerFeet();
         blacklist = new ArrayList<>();
@@ -88,7 +90,9 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         }
         // before the check for none, or exploring never finds what it is looking for
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
-        if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0) { // big brain
+        LongScan longScan = this.longScan;
+        boolean onlyLookedNearby = longScan.isDue(); // before asking what it has found
+        if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0 || onlyLookedNearby && !rescanning) { // big brain
             CalculationContext context = new GetToBlockCalculationContext(true);
             forgetOtherDimension(context.world.dimension());
             if (!rescanning) { // it can take longer than the interval, so don't start another one on top of it
@@ -98,6 +102,7 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
                     try {
                         rescan(current, context);
                     } finally {
+                        longScan.lookedAround();
                         rescanning = false;
                     }
                 });
@@ -105,6 +110,9 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         }
         if (mineGoalUpdateInterval == 0) {
             forgetOtherDimension(ctx.world().dimension());
+        }
+        if (knownLocations.isEmpty() && onlyLookedNearby) {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
         if (knownLocations.isEmpty()) {
             if (Baritone.settings().exploreForBlocks.value && (!calcFailed || !exploreAtAnyCost)) {
@@ -248,16 +256,18 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
     private void rescan(List<BlockPos> known, CalculationContext context) {
         BlockOptionalMeta target;
         List<BlockPos> blacklistSnapshot;
+        LongScan longScan;
         synchronized (this) {
             target = gettingTo;
             if (target == null) {
                 return; // cancelled before the executor got to us
             }
             blacklistSnapshot = new ArrayList<>(blacklist);
+            longScan = this.longScan;
         }
         // the scan is the slow part, and it used to run while holding the lock that onTick also takes
         // so every mineGoalUpdateInterval ticks the client thread sat and waited for a whole world scan to finish
-        List<BlockPos> positions = MineProcess.searchWorld(context, new BlockOptionalMetaLookup(target), 64, known, blacklistSnapshot, Collections.emptyList());
+        List<BlockPos> positions = MineProcess.searchWorld(context, new BlockOptionalMetaLookup(target), 64, known, blacklistSnapshot, Collections.emptyList(), longScan);
         synchronized (this) {
             if (gettingTo != target || context.world.dimension() != dimension) {
                 return; // we're getting to something else now (or nothing), or somewhere else, this answer is for the old one
