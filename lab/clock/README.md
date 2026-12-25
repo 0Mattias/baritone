@@ -22,10 +22,14 @@ LAB_TIMER=Runner:3 python3 lab/local.py fly "bots | 1a2b3c... | A1"        # onl
 
 | Test | Ask for | You get | Same results as at normal speed |
 |---|---|---|---|
-| `pace`, `core`: on foot, one game | `LAB_FASTER=10` | about 5 times | yes, 60 of 60 jobs right and the times within 3% |
+| `pace`: jobs on foot, one game | `LAB_FASTER=10` | about 5 times | yes, 60 of 60 right and the times within 3% |
+| `core` | `LAB_FASTER=5` | 2.5 times | 24 of 26, see below |
 | `flights`: elytra in the Nether | `LAB_FASTER=4` | about 1.2 times | yes, 10 of 10 landed unhurt |
 | `bots`: four games at once | nothing | | the computer is busy with them already |
 
-Nothing else may run beside it that needs the computer: it stays right, but gets slower. The last run before a merge stays at normal speed on GitHub's machines, where this isn't wired up.
+**A pass counts, a miss gets flown again at normal speed.** A few things hang on a single tick of the server or on how long the computer takes to load land, and those can miss on a faster clock:
 
-**A pass counts, a miss gets flown again at normal speed.** Two of about 55 falls with a water bucket went wrong at 5 times (the water was still running off when he looked for his way), none of 31 at normal speed. That's too few to blame the clock, or to clear it.
+- **1.2, the water bucket while the player looks around:** misses about 1 in 7 falls at 5 times, none at normal speed. The water spreads one tick before he picks it up again, he finds no way through it and gives up. Fly it at normal speed.
+- **1.12, the worn elytra:** its first run began before the land was there. The others were right.
+
+The last run before a merge stays at normal speed on GitHub's machines, where this isn't wired up.

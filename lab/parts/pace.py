@@ -43,6 +43,11 @@ def bucket(b, i):
     b.t("#goto 106 -60 100"); t = there(b, 106, -60, 100, 20); hp = b.hp(); has = b.passed("items entity @p hotbar.0 water_bucket"); b.t("#stop"); return t, (hp == 20) / 2 + has / 2
 
 
+def look(b, i):
+    "Down 18 blocks with a water bucket while the player looks around"
+    b.t("#blockFreeLook true"); r = bucket(b, i); b.t("#blockFreeLook false"); return r
+
+
 def goto(b, i):
     "#goto 215 blocks over ten walls"
     b.walk(); b.c("forceload add 0 29500 220 29504", "(2 s)", *(f"fill {10 + 20 * k} -60 29490 {20 + 20 * k} {-58 + k % 3} 29515 stone" for k in range(10)), PLACE, "tp @p 0.5 -60 29502.5 -90 0", "(3 s)"); b.t("#goto 215 -60 29502"); t = there(b, 215, -60, 29502, 120); hp = b.hp(); b.t("#stop"); return t, t is not None and hp == 20
@@ -99,7 +104,7 @@ def house(b, i):
     return t, (n[0] - max(0, n[1])) / 226
 
 
-ALL = {f.__name__: f for f in (down, ice, bucket, goto, bridge, pillar, mine, dig, hard, tunnel, farm, house)}
+ALL = {f.__name__: f for f in (down, ice, bucket, goto, bridge, pillar, mine, dig, hard, tunnel, farm, house, look)}
 
 
 def run(lab, more):
