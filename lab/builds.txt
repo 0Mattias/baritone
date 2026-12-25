@@ -55,3 +55,10 @@ i1.21.10 cc868501006035528f161d60349aeb65bb2c5dca 1.21.10 claude/fork-next-13-1.
 i1.21.11 dc0c0aa4b7473402331a4deeaced5fb5ca686137 1.21.11 claude/fork-next-13-1.21.11
 i26.1 e16391766899936c24a53ef6bac798e0c1fef7a1 26.1.2 claude/fork-next-13-26.1
 i26.2 3437e2cade99310007b3b4bf8a1edde8a0c8161b 26.2 claude/fork-next-13-26.2
+fourteen 4a570811efe3e6b49b141ee125388ae3a6cbc42f  claude/second-look-13, out from under a waterfall and the idle bots' mend on top
+h1.21.5 594ff3594edb91f4fa7112f012395093fc36b017 1.21.5 claude/fork-next-14-1.21.5
+h1.21.8 626b0461f55475796255b6472e7057e71073e139 1.21.8 claude/fork-next-14-1.21.8
+h1.21.10 261677c7f7c5b894a8ef3c7772201dc50f0f8b13 1.21.10 claude/fork-next-14-1.21.10
+h1.21.11 378af1dedaf1c2b31d5ae6fa760abaaad86fc890 1.21.11 claude/fork-next-14-1.21.11
+h26.1 e7dc8a5926f5e4976ff6a307686fb6d3f2f67d00 26.1.2 claude/fork-next-14-26.1
+h26.2 8c6a12ead5059d365d662d1d2a5b10e406312819 26.2 claude/fork-next-14-26.2

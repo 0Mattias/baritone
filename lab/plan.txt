@@ -1,18 +1,19 @@
-# seventeenth run: the scouts (off by default) and the way out of a spring on top, here and on the newer versions
-Q-soar-2 | soar | ten | F:2
-Q-soar-3 | soar | ten | F:3
-R-spring | worlds | thirteen vs ten | 7000065,7000050 --trips down,up,walk --each 3
-R-worlds | worlds | thirteen vs ten | --each 2 --base 7000090
-R-soar*3 | soar | thirteen | F:{i}
-R-stop | ways | thirteen | 4.4
-R-together | together | thirteen | 5.2 5.3 5.5
-R-core | core | thirteen |
-& R-look2 | second_look_hazards | thirteen | flow,past,wall,low
-R-skills | skills | thirteen |
-R-routes | flights | thirteen | routes --n 1
-Z26.2 | versions | i26.2 | 1 2 5 6 7 8 9
-Z1.21.10 | versions | i1.21.10 | 1 2 3 5 6 7
-Z1.21.5 | versions | i1.21.5 | 1 2 3 5 6 7
-Z1.21.8 | versions | i1.21.8 | 1 2 3 5 6 7
-Z1.21.11 | versions | i1.21.11 | 1 2 3 5 6 7
-Z26.1 | versions | i26.1 | 1 2 3 5 6 7
+# eighteenth run: claude/second-look-13, the last thing before it goes in, here and on the newer versions
+U-spring | spring | fourteen vs ten | --each 3
+U-water | second_look_hazards | fourteen | flow,past,wall
+& U-snow | snow | fourteen |
+U-worlds | worlds | fourteen vs ten | 7000065,7000091 --each 2
+U-together | together | fourteen | 5.2 5.3 5.5 5.pairs
+U-stop | ways | fourteen | 4.4
+P26.2 | spring | h26.2 | --each 2
+& O26.2 | versions | h26.2 | 1 2 9
+P1.21.10 | spring | h1.21.10 | --each 2
+& O1.21.10 | versions | h1.21.10 | 1 2 9
+P1.21.5 | spring | h1.21.5 | --each 2
+& O1.21.5 | versions | h1.21.5 | 1 2 9
+P1.21.8 | spring | h1.21.8 | --each 2
+& O1.21.8 | versions | h1.21.8 | 1 2 9
+P1.21.11 | spring | h1.21.11 | --each 2
+& O1.21.11 | versions | h1.21.11 | 1 2 9
+P26.1 | spring | h26.1 | --each 2
+& O26.1 | versions | h26.1 | 1 2 9
