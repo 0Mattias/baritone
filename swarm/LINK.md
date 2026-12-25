@@ -22,6 +22,8 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 | `work` | on foot, see below | `bot`, `t`, `n`, `job`, `how`, `need`, `extra`, `bag`, `room`, `rod` |
 | `chest` | it has a chest open, once its contents are there and after each change | `bot`, `t`, `at`, `holds`, `room` empty slots |
 | `seen` | the answer to `look` | `bot`, `t`, `id`, `what` |
+| `spied` | a scout gets new chunks, see below | `bot`, `t`, `dim`, `of` up to 16 chunks |
+| `met` | a scout's game shows it something new that moves or hangs on a wall | `bot`, `t`, `dim`, `of` things with `id`, `what` and `at` |
 | `ground` | the answer to `scan`, one for each chunk | see [The land](#the-land) |
 
 `t` in `saw` is the tick on which the player **was** there, not the tick of sending. In Baritone `swarmSightDelay` says how many ticks
@@ -60,6 +62,7 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 | `guard` | `other`, `off`, `at`, `vel`, `from`, `foes`, `out` | Stay `off` from that player, closely, and hit any of `foes` who is in reach. Go for the first of them, or else for the one nearest to the player, as long as they are within `out` blocks of the player. Never hit anybody else. Steer by its own sight, and by `at`, `vel` and `from` only while it doesn't see the player. Only for a bot with `guard` in `can` |
 | `refill` | `at`, `rockets`, `wing`, `dim` | Fly to the chest at `at`, land near it, and take fireworks and an elytra until it has that many fireworks and an elytra with that much durability left. Then stay there. With `dim`, only while it is in that dimension. Whatever is missing there it says with `cannot`, and it looks again after a minute. When it finds no way there it lands where it is, says so, and tries again after a minute. When it only came down on the way, it goes on after two seconds, twice. Only for a bot with `refill` in `can` |
 | `travel` | `to`, `land`, `dim` | Go there however far it is, by Baritone's own elytra pathfinder: take off, climb clear of what is around, look for a way, fly it, and circle there. With `land` true, or under a roof, land there instead, within 150 blocks of `to`, and be done. With `dim`, only while it is in that dimension. Only for bots with `travel` in `can` |
+| `scout` | `to`, `high` | Go that way, only x and z count, in long waves high over the land and with few fireworks, no higher than about `high`, 330 by default. For a bot with `scout` in `can`. It circles while the land ahead hasn't come yet, and puts on another elytra when one is worn out. Under a roof it says `cannot` |
 | `land` | | Come down on dry ground. Over lava, water, the void or land that isn't loaded it first looks where a glide without fireworks would end: on open land, on land too narrow to circle over, or on a hillside, and where nothing hurts, such as magma or powder snow, if it can. If no glide ends well it goes to the nearest dry spot that nothing stands in the way of, with fireworks also up on a cliff or over a ridge. With nothing dry in sight it flies on, for as long as it has fireworks, and over the void too. When they are gone it comes down wherever it is. In water it swims up and stays afloat until it gets another order. On ground that hurts it goes on sneaking, because magma does nothing to whoever sneaks. Under a roof Baritone's pathfinder does the landing |
 
 - An order with a lower `n` than the last is ignored.
@@ -78,8 +81,11 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 {"k":"hello","v":1,"bot":"bot1","name":"Dev1","can":["fly","meet","land"]}
 {"k":"state","bot":"bot1","t":100,"p":[80.5,76,0.5],"v":[1.68,0,0],"look":[-90,0],"hp":20,"gliding":true,"rockets":64,"wing":431,"order":6}
 {"k":"saw","bot":"bot1","t":97,"other":"Runner","p":[0.5,76,0.5],"gliding":true}
+{"k":"spied","bot":"bot1","t":98,"dim":"minecraft:overworld","of":[{"at":[5,0],"top":"B0oBRAdJAUYHRwdIAUMHRwFCAUMHRwdDAUIHRwdHB0U=","age":[9,0],"has":{"chest":[2,0,4,64,4,5,64,4],"oak_planks":[93,49,2,64,2,8,67,8]}}]}
+{"k":"met","bot":"bot1","t":98,"dim":"minecraft:overworld","of":[{"id":412,"what":"oak_boat","at":[91,63,-4]}]}
 {"k":"where","bot":"bot1","t":99,"server":"127.0.0.1:25565","dim":"minecraft:overworld","roof":false}
 {"k":"order","bot":"bot1","n":6,"t":60,"until":100,"job":"2","act":{"do":"travel","to":[4000,200,-3000],"dim":"minecraft:overworld"}}
+{"k":"order","bot":"bot1","n":6,"t":60,"until":100,"job":"3","act":{"do":"scout","to":[4000,0,-3000]}}
 {"k":"order","bot":"bot1","n":7,"t":101,"until":141,"job":"1","act":{"do":"meet","other":"Runner","at":[0.5,76,0.5],"vel":[1.683,0,0],"from":97}}
 ```
 
@@ -117,6 +123,28 @@ bit says that more follow. Which is 0 for one that isn't seen, 1 for air, and fr
 {"k":"scan","bot":"bot1","id":3,"at":[[5,-3],[5,-2,"9f02c1aa"]]}
 {"k":"ground","bot":"bot1","t":812,"id":3,"dim":"minecraft:overworld","at":[5,-2],"sum":"9f02c1aa"}
 ```
+
+## Scouts
+
+With `#set swarmScout true` a bot has `scout` in `can`. From then on it tells about every chunk that the server sends it, in `spied`, whether
+it was sent out or not. It only counts. What that means is up to the planner, which sees more than one chunk (`crates/scouts`).
+
+A chunk in `of` has
+
+- `at`: x and z of the chunk, not of blocks.
+- `top`: base64 of 32 bytes, two for each 4 by 4 columns, x first. The first is the game's map color (0 is none), the second half the
+  height of the highest block over the bottom of the world.
+- `age`, if anything can be told: `[from the disk, just made]`. A server lists the blocks of a section in another order when it has read
+  it from its disk than when it has just made it. Two or more from the disk and none just made means that somebody was here before.
+- `has`, if anything stands there that isn't plain nature: by block, for every stretch of height eight numbers: how many, how many of them
+  under the open sky, and the lowest and the highest corner of the box around them, `x y z x y z`. x and z count within the chunk, y in the world.
+  `+tower X` and `+shaft X` are single columns of X that stand out of the land or go down into it by 4 blocks or more.
+
+What is buried is left out: blocks lower than the lowest ground within 6 columns. With `swarmScoutDeep` it is told too. The server sends that
+anyway, but a player couldn't see it, and most servers count looking at it as cheating.
+
+`what` in `met` is a boat, a minecart, an armor stand, an item frame, a villager, `tame wolf`, `named cow` and so on. Never a name, never what is
+written on a sign, and nothing of what is in chests. Players are in `saw`, as always.
 
 ## Work on foot
 
