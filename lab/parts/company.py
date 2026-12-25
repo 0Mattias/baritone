@@ -1,4 +1,4 @@
-"""The company account's finds, in the real game: company [--only fill,leap,scan] [--times N]
+"""Finds of another check, in the real game: company [--only fill,leap,scan] [--times N]
 fill: "#sel set" of blocks that turn, 5x2x5 on the ground: how much of the ground is dug, how many are missing
 leap: allowParkourPlace over the void: gaps of three and four, from a stand and at a run, all four ways
 turn, kinds, death, dam: rails and signs, #mine of two kinds, #resume after a death, clearing at a shore
