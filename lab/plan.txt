@@ -6,3 +6,5 @@ W1.21.5 | versions | m1.21.5 | 1 2 3 5 6 7
 W1.21.8 | versions | m1.21.8 | 1 2 3 5 6 7
 W1.21.11 | versions | m1.21.11 | 1 2 3 5 6 7
 W26.1 | versions | m26.1 | 1 2 3 5 6 7
+W26.2-swarm | versions | m26.2 | 10 11 13c
+W1.21.10-swarm | versions | m1.21.10 | 10 11 13c
