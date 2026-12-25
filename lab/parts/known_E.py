@@ -31,7 +31,7 @@ def job(b, name, size, plan, before, bag, start, seconds=60, extra=()):
     at = lambda cmd, dz=0, dy=0: re.sub(r"\{([xyz])([+-]?\d*)\}", lambda m: str({"x": x, "y": y + dy, "z": Z + dz}[m[1]] + int(m[2] or 0)), cmd)
     b.c(*(at(c, 24) for c in plan), *(at(c) for c in before), *(f"item replace entity @p {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(bag) if t), at(f"tp @p {start}"), "(2 s)")
     wanted = b.cells(x, y, Z + 24, x + w - 1, y + h - 1, Z + 24 + l - 1); old = b.cells(x - 9, -64, Z - 9, x + 17, -49, Z + 18); b.g.do(f"mark {name}"); b.mark()
-    b.t(f"#sel 1 {x} {y} {Z + 24}", f"#sel 2 {x + w - 1} {y + h - 1} {Z + 24 + l - 1}", f"#sel copy {x} {y} {Z + 24}", f"#sel paste {x} {y} {Z}"); s = watch(b, seconds, END); time.sleep(.6); b.t("#stop"); time.sleep(.3)
+    b.t(f"#sel 1 {x} {y} {Z + 24}", f"#sel 2 {x + w - 1} {y + h - 1} {Z + 24 + l - 1}", f"#sel copy {x} {y} {Z + 24}", f"#sel paste {x} {y} {Z}"); s = watch(b, seconds, END + "|only the hotbar is used"); time.sleep(.6); b.t("#stop"); time.sleep(.3)
     now = b.cells(x - 9, -64, Z - 9, x + 17, -49, Z + 18); wrong = [f"{p[0] - x} {p[1] - y} {p[2] - Z - 24} {now.get((p[0], p[1], p[2] - 24))} for {c}" for p, c in wanted.items() if now.get((p[0], p[1], p[2] - 24)) != c]
     out = [p for p in old if not (0 <= p[0] - x < w and 0 <= p[1] - y < h and 0 <= p[2] - Z < l) and re.sub(r"\[.*", "", old[p]) != re.sub(r"\[.*", "", now[p])]
     dug = [p for p in out if old[p] != "air"]; left = [p for p in out if old[p] == "air"]; inside = shut(now, s.end) if s.end else None; done = bool(s.line and "Done" in s.line)
@@ -111,7 +111,7 @@ def exact(b):
 MIX = ["cobblestone", "oak_planks", "glass", "oak_log", "oak_log[axis=x]", "oak_log[axis=z]", "oak_slab", "oak_slab[type=top]", "furnace[facing=north]", "furnace[facing=east]", "oak_stairs[facing=west]", "oak_stairs[facing=north,half=top]", "oak_stairs[facing=south]", "oak_stairs[facing=east,half=top]", "chest[facing=south]", "red_carpet", "lantern", "piston[facing=up]"]
 
 
-def mixed(b, number, doc, need, spare):
+def mixed(b, number, doc, inbag=False, fine=None):
     runs = []
     for seed in range(FIRST[0], FIRST[0] + (N[0] or 30)):
         r = random.Random(1000 + seed); w, h, l = r.randint(1, 5), r.randint(1, 3), r.randint(1, 5); dense = .3 + .7 * r.random(); kinds = r.sample(MIX, r.randint(1, 4)); plan, used = [], set()
@@ -119,18 +119,23 @@ def mixed(b, number, doc, need, spare):
             for i in range(w):
                 for k in range(l):
                     if r.random() < dense: s = r.choice(kinds); plan.append(f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {s}"); used.add(s.split("[")[0])
-        bag = [f"{u} 64" for u in sorted(used)][:5]; start = r.choice(("{x-3}.5 {y} {z1}.5 -90 0", "{x6}.5 {y} {z6}.5 135 0")); before = []
+        kinds_used = sorted(used); r.shuffle(kinds_used) if inbag else None; bag = [f"{u} 64" for u in kinds_used][:5]; deep = bag.pop() if inbag and bag else None; start = r.choice(("{x-3}.5 {y} {z1}.5 -90 0", "{x6}.5 {y} {z6}.5 135 0")); before = []
         if r.random() < .3: before = ["fill {x} {y} {z" + str(l) + "} {x" + str(w) + "} {y" + str(h) + "} {z" + str(l) + "} stone"]
-        runs.append(job(b, f"seed {seed}, {w}x{h}x{l} {' '.join(kinds)}", (w, h, l), plan or ["setblock {x} {y} {z} cobblestone"], before, [*(bag or ["cobblestone 64"]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"], start, 120))
-    report(b, number, doc, runs)
+        runs.append(job(b, f"seed {seed}, {w}x{h}x{l} {' '.join(kinds)}", (w, h, l), plan or ["setblock {x} {y} {z} cobblestone"], before, [*(bag or ["cobblestone 64"]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"] if not deep else [*(x := [*bag, "dirt 64", "diamond_pickaxe"]), *[None] * (12 - len(x)), deep], start, 90 if inbag else 120))
+    report(b, number, doc, runs, *([fine] if fine else []))
 
 
 def randoms(b):
     "Random little builds, with enough of everything"
-    mixed(b, "random", randoms.__doc__, None, None)
+    mixed(b, "random", randoms.__doc__)
 
 
-CHECKS = [("holes", holes), ("rooms", rooms), ("shell", shell), ("box", box), ("air", air), ("exact", exact), ("random", randoms)]
+def backpack(b):
+    "Random little builds, with one of the kinds only in the backpack: has to end by itself, with that kind missing"
+    mixed(b, "bag", backpack.__doc__, True, lambda r: "Pausing" in r["line"] or "only the hotbar" in r["line"] or r["done"])
+
+
+CHECKS = [("holes", holes), ("rooms", rooms), ("shell", shell), ("box", box), ("air", air), ("exact", exact), ("random", randoms), ("bag", backpack)]
 
 
 def run(lab, more):

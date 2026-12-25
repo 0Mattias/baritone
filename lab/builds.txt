@@ -107,3 +107,4 @@ n26.1 3502f06551c39fa47c5c4ebf14f9f437a2774727 26.1.2 claude/fork-next-19-26.1
 n26.2 e731b5bcc32ebd68e179502a0e9eb61b37ccf449 26.2 claude/fork-next-19-26.2
 E0 5f798b656dd963e5c3526decced9aa6d467a1d65 before helper E's repairs
 E1 6c14c9795463e110358d396200b0cf629b27682b looks over the edge of a hole, digs into closed rooms
+E2 b5fce246c5dd2ceda23306d79a135ed0dc87b8d6 and closes the last hole of a house from outside
