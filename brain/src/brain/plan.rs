@@ -716,7 +716,10 @@ impl Brain {
             if let Some(order) = self.ready(s, 128) {
                 return order;
             }
-            return self.idle(s);
+            // whoever has nothing left to do makes one as well. the first that burns is for all of them
+            if s.armour() < 15.0 || s.hp < 16.0 || self.team.as_ref().is_some_and(|t| t.mates.iter().any(|m| m.up && m.bag.count(Item::Obsidian) >= 10)) {
+                return self.idle(s);
+            }
         }
         if self.mem.overworld_portal.is_none() && !s.cold_portal {
             // water puts out what the lava down there does to it
