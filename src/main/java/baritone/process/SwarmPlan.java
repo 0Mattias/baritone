@@ -24,11 +24,15 @@ import baritone.process.swarm.SwarmBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,7 +42,10 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -84,6 +91,146 @@ final class SwarmPlan implements ISchematic {
         this.area = area;
         this.site = new SwarmBox(area.minX - AROUND, area.minY - AROUND, area.minZ - AROUND, area.maxX + AROUND, area.maxY + ABOVE, area.maxZ + AROUND);
         this.scaffolding = scaffolding;
+    }
+
+    // a building larger than this isn't looked at for rooms, which would hold up the game
+    private static final int MAX_ROOMS = 200_000;
+    /**
+     * With this many blocks still out, somebody in there may be shut in by the next one
+     */
+    private static final int NEARLY_DONE = 8;
+    private Set<Long> rooms;
+    private Set<String> materials;
+
+    /**
+     * Where somebody could stand once all of it is built, and wouldn't get out without breaking something
+     */
+    private Set<Long> rooms() {
+        if (this.rooms != null) {
+            return this.rooms;
+        }
+        this.rooms = new HashSet<>();
+        final SwarmBox box = this.building.withRim(1, 1);
+        if (box.volume() > MAX_ROOMS) {
+            return this.rooms;
+        }
+        final Deque<BlockPos> next = new ArrayDeque<>();
+        for (int x = box.minX; x <= box.maxX; x++) {
+            for (int z = box.minZ; z <= box.maxZ; z++) {
+                for (int y = box.minY; y <= box.maxY; y++) {
+                    if (!this.isRoom(x, y, z) || !this.isRoom(x, y + 1, z)) {
+                        continue;
+                    }
+                    if (x == box.minX || x == box.maxX || z == box.minZ || z == box.maxZ || y == box.maxY) {
+                        next.add(new BlockPos(x, y, z));
+                    } else {
+                        this.rooms.add(BlockPos.asLong(x, y, z));
+                    }
+                }
+            }
+        }
+        while (!next.isEmpty()) {
+            final BlockPos pos = next.poll();
+            for (final Direction side : Direction.values()) {
+                final BlockPos beside = pos.relative(side);
+                if (this.rooms.remove(beside.asLong())) {
+                    next.add(beside);
+                }
+            }
+        }
+        return this.rooms;
+    }
+
+    private boolean isRoom(final int x, final int y, final int z) {
+        if (!this.building.has(x, y, z)) {
+            return true;
+        }
+        final BlockState wanted = this.planned(x, y, z, Blocks.AIR.defaultBlockState());
+        return wanted == null || wanted.isAir() || wanted.getBlock() instanceof DoorBlock || wanted.getBlock() instanceof FenceGateBlock || wanted.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
+    }
+
+    /**
+     * Whether this isn't one of its parts but all of it with what is around it, which comes last
+     */
+    boolean isAllOfIt() {
+        return this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ;
+    }
+
+    boolean isNear(final ItemEntity drop) {
+        final BlockPos at = drop.blockPosition();
+        return at.getX() >= this.building.minX - AROUND && at.getX() <= this.building.maxX + AROUND && at.getZ() >= this.building.minZ - AROUND && at.getZ() <= this.building.maxZ + AROUND;
+    }
+
+    /**
+     * Whether this came out of building it: something to build with or to stand on, and near enough
+     */
+    boolean isLeftOver(final ItemEntity drop) {
+        final BlockPos at = drop.blockPosition();
+        if (!drop.onGround() || !this.site.has(at.getX(), at.getY(), at.getZ()) || this.isShutIn(at.getX(), at.getY(), at.getZ())) {
+            return false;
+        }
+        if (this.materials == null) {
+            this.materials = new HashSet<>();
+            for (int x = this.building.minX; x <= this.building.maxX; x++) {
+                for (int y = this.building.minY; y <= this.building.maxY; y++) {
+                    for (int z = this.building.minZ; z <= this.building.maxZ; z++) {
+                        final BlockState wanted = this.planned(x, y, z, Blocks.AIR.defaultBlockState());
+                        if (wanted != null && !wanted.isAir()) {
+                            this.materials.add(name(wanted));
+                        }
+                    }
+                }
+            }
+        }
+        final Item item = drop.getItem().getItem();
+        return Baritone.settings().acceptableThrowawayItems.value.contains(item) || this.materials.contains(name(item));
+    }
+
+    /**
+     * Whether whoever stands there is shut in when the last blocks go in
+     */
+    boolean isShutIn(final int x, final int y, final int z) {
+        return this.rooms().contains(BlockPos.asLong(x, y, z));
+    }
+
+    /**
+     * Whether a block of the building can be got at from outside of all its rooms once the rest is there
+     */
+    boolean isOutside(final int x, final int y, final int z) {
+        for (final Direction side : Direction.values()) {
+            final int bx = x + side.getStepX();
+            final int by = y + side.getStepY();
+            final int bz = z + side.getStepZ();
+            // the ground below it is no way to get there
+            if (by >= this.building.minY && this.isRoom(bx, by, bz) && !this.isShutIn(bx, by, bz) && !this.isShutIn(bx, by - 1, bz)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether it has rooms without a way out, and hardly anything of it is missing any more
+     */
+    boolean isClosing(final Count.BlockGetter world) {
+        if (this.rooms().isEmpty()) {
+            return false;
+        }
+        int out = 0;
+        final SwarmBox box = this.building;
+        for (int x = box.minX; x <= box.maxX; x++) {
+            for (int y = box.minY; y <= box.maxY; y++) {
+                for (int z = box.minZ; z <= box.maxZ; z++) {
+                    if (!this.isRoom(x, y, z)) {
+                        final BlockState current = world.get(x, y, z);
+                        if ((current == null || current.canBeReplaced()) && ++out > NEARLY_DONE) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     void leaveAlone(final List<SwarmBox> off) {
