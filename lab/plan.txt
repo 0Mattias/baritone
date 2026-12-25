@@ -1,6 +1,4 @@
-# for the join task: its random worlds, and what missed only because this build has no mac-test and no swarm/plans folder
-J-worlds*8 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | --part {i} --each 2 --base 7000001
-J-day | build | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | C1,C2,C3,C4,C5
-& J-789 | batch789 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 9.1,9.6,8.2,8.3,7.9
-J-magma | batch34 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 3.6
-& J-magma-second | batch34 | second | 3.6
+# for the join task: the checks with a slow line, which this build brings no helper for
+J-delay-core | core | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 1.25,1.10 --times 3
+& J-delay-bridge | batch10 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 10.30
+J-delay-gaps | gaps | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 5,6,12,13
