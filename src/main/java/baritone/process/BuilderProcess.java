@@ -117,6 +117,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.io.File;
 import java.io.FileInputStream;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -1820,8 +1821,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private List<Goal> standsToDigFor(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
-        double eyes = ctx.player().getEyeHeight(Pose.CROUCHING);
-        double reach = ctx.playerController().getBlockReachDistance() - 0.2;
         List<Goal> stands = new ArrayList<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             for (int y = pos.y - 1; y <= pos.y + 1; y++) {
@@ -1829,49 +1828,62 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (standsInVain.contains(stand) || !canMakeRoom(bcc, stand) || !canMakeRoom(bcc, stand.above()) || isDeep(bcc, stand) || !MovementHelper.canWalkOn(bcc.bsi, stand.x, stand.y - 1, stand.z)) {
                     continue;
                 }
-                BlockGetter dug = new BlockGetter() {
-                    @Override
-                    public BlockEntity getBlockEntity(BlockPos at) {
-                        return ctx.world().getBlockEntity(at);
-                    }
-
-                    @Override
-                    public BlockState getBlockState(BlockPos at) {
-                        return at.equals(stand) || at.equals(stand.above()) ? Blocks.AIR.defaultBlockState() : ctx.world().getBlockState(at);
-                    }
-
-                    @Override
-                    public FluidState getFluidState(BlockPos at) {
-                        return getBlockState(at).getFluidState();
-                    }
-
-                    @Override
-                    public int getHeight() {
-                        return ctx.world().getHeight();
-                    }
-
-                    @Override
-                    public int getMinY() {
-                        return ctx.world().getMinY();
-                    }
-                };
-                Vec3 from = whereToStandIn(stand, pos).add(0, eyes, 0);
-                if (Arrays.stream(Direction.values()).anyMatch(against -> {
-                    BlockPos on = pos.relative(against);
-                    VoxelShape shape = dug.getBlockState(on).getShape(dug, on);
-                    if (shape.isEmpty() || MovementHelper.isReplaceable(on.getX(), on.getY(), on.getZ(), bcc.bsi.get0(on), bcc.bsi)) {
-                        return false;
-                    }
-                    AABB aabb = shape.bounds();
-                    return Arrays.stream(aabbSideMultipliers(against)).anyMatch(part -> canPlaceFrom(dug, from,
-                            new Vec3(on.getX() + aabb.minX * part.x + aabb.maxX * (1 - part.x), on.getY() + aabb.minY * part.y + aabb.maxY * (1 - part.y), on.getZ() + aabb.minZ * part.z + aabb.maxZ * (1 - part.z)),
-                            on, against, reach, desired));
-                })) {
+                if (wouldDoFrom(pos, desired, stand, at -> at.equals(stand) || at.equals(stand.above()) ? Blocks.AIR.defaultBlockState() : ctx.world().getBlockState(at))) {
                     stands.add(new GoalStand(stand, pos.y));
                 }
             }
         }
         return stands;
+    }
+
+    /**
+     * Whether it could be placed the right way round from there, in a world that isn't quite like that yet
+     */
+    private boolean wouldDoFrom(BetterBlockPos pos, BlockState desired, BetterBlockPos stand, Function<BlockPos, BlockState> then) {
+        BlockGetter world = new BlockGetter() {
+            @Override
+            public BlockEntity getBlockEntity(BlockPos at) {
+                return ctx.world().getBlockEntity(at);
+            }
+
+            @Override
+            public BlockState getBlockState(BlockPos at) {
+                return then.apply(at);
+            }
+
+            @Override
+            public FluidState getFluidState(BlockPos at) {
+                return getBlockState(at).getFluidState();
+            }
+
+            @Override
+            public int getHeight() {
+                return ctx.world().getHeight();
+            }
+
+            @Override
+            public int getMinY() {
+                return ctx.world().getMinY();
+            }
+        };
+        Vec3 eyes = whereToStandIn(stand, pos).add(0, ctx.player().getEyeHeight(Pose.CROUCHING), 0);
+        double reach = ctx.playerController().getBlockReachDistance() - 0.2;
+        for (Direction against : Direction.values()) {
+            BlockPos on = pos.relative(against);
+            BlockState there = world.getBlockState(on);
+            VoxelShape shape = there.getShape(world, on);
+            if (shape.isEmpty() || there.canBeReplaced()) {
+                continue;
+            }
+            AABB aabb = shape.bounds();
+            for (Vec3 side : aabbSideMultipliers(against)) {
+                Vec3 click = new Vec3(on.getX() + aabb.minX * side.x + aabb.maxX * (1 - side.x), on.getY() + aabb.minY * side.y + aabb.maxY * (1 - side.y), on.getZ() + aabb.minZ * side.z + aabb.maxZ * (1 - side.z));
+                if (canPlaceFrom(world, eyes, click, on, against, reach, desired)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean canMakeRoom(BuilderCalculationContext bcc, BetterBlockPos pos) {
@@ -2746,7 +2758,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (!mayDigFor(bcc, pos, desired) || beside.isAnywhere()) {
             return beside;
         }
-        Optional<Goal> stand = !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) ? Optional.<Goal>empty() : whereToTurn(pos, desired);
+        Optional<Goal> stand = part || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) ? Optional.<Goal>empty() : whereToTurn(pos, desired);
         return stand == null ? null : stand.orElseGet(() -> new GoalBeside(pos, pos.y, Collections.emptySet()));
     }
 
@@ -2978,13 +2990,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * round, or nowhere to click on it from. To get on top of the place beside it we have to put something there, and that will do for both.
      * Only where the build wants nothing. As long as it's the only one to click on, it isn't taken out again
      */
-    private static List<Goal> goalsToPutSomethingBeside(BuilderCalculationContext bcc, BetterBlockPos pos) {
+    private List<Goal> goalsToPutSomethingBeside(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
         List<Goal> goals = new ArrayList<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
             if (isRightSide(side, desired) && !(desired.getBlock() instanceof StairBlock && side == desired.getValue(StairBlock.FACING).getOpposite()) // stairs go up away from us
-                    && isToStayFree(bcc, beside) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)) {
+                    && isToStayFree(bcc, beside) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)
+                    && (bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock || wouldDoWith(bcc, pos, desired, beside))) {
                 goals.add(new GoalBlock(beside.above()));
             }
         }

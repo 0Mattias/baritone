@@ -790,11 +790,30 @@ public class BuilderTickTest {
         builder.resume();
         PathingCommand command = builder.onTick(false, true);
         assertFalse("says " + chat, builder.isPaused());
-        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 10) && goesInto(command, 10, 66, 11));
-        put(11, 65, 10, Blocks.DIRT);
+        assertTrue("goes to " + command.goal, goesInto(command, 9, 66, 10) && goesInto(command, 10, 66, 11));
+        assertFalse("from there it would face the other way", goesInto(command, 11, 66, 10));
+        put(9, 65, 10, Blocks.DIRT);
         command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    /**
+     * It put something on one side of it after the other, and more to stand on, and then gave up
+     */
+    @Test
+    public void putsSomethingWhereAnObserverLooks() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OBSERVER, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(3, 64, 14);
+        for (Direction looks : new Direction[]{Direction.NORTH, Direction.EAST, Direction.WEST}) { // not what it would be from here
+            builder.build("observer", new StaticSchematic(new BlockState[][][]{{{Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, looks)}}}), new Vec3i(10, 66, 10));
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue(looks + " goes to " + command.goal, goesInto(command, 10 + looks.getStepX(), 67, 10 + looks.getStepZ()));
+            assertFalse(looks + " goes to " + command.goal, goesInto(command, 10 - looks.getStepX(), 67, 10 - looks.getStepZ()));
+        }
     }
 
     /**
