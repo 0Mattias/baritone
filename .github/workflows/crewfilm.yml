@@ -1,0 +1,61 @@
+name: Crew film
+
+# Plays what was written down of a crew's run once more, one machine for each view, and makes pictures of it. lab/crewfilm.json says which.
+on:
+  push:
+    branches: [claude/crew-lab]
+    paths: [lab/crewfilm.json]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {views: "${{ steps.p.outputs.views }}", run: "${{ steps.p.outputs.run }}", slot: "${{ steps.p.outputs.slot }}", bot: "${{ steps.p.outputs.bot }}"}
+    steps:
+    - uses: actions/checkout@v6
+    - id: p
+      run: python3 -c "import json; p = json.load(open('lab/crewfilm.json')); print('views=' + json.dumps([v['name'] for v in p['views']])); print(f'run={p[\"run\"]}\nslot={p[\"slot\"]}\nbot={p[\"bot\"]}')" >> "$GITHUB_OUTPUT"
+  film:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        view: ${{ fromJSON(needs.plan.outputs.views) }}
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      LAB_NAME: "crew film ${{ matrix.view }}, run ${{ needs.plan.outputs.run }}, lab ${{ github.sha }}"
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-java@v5
+      with: {java-version: '21', distribution: temurin}
+    - id: jar
+      uses: actions/cache@v4
+      with:
+        path: dist
+        key: lab-jar-${{ needs.plan.outputs.bot }}-${{ hashFiles('lab/overlay/**', 'lab/overlay.py') }}
+    - name: Build
+      if: steps.jar.outputs.cache-hit != 'true'
+      run: |
+        git init -q src && cd src && git fetch -q --depth 1 https://github.com/${{ github.repository }} ${{ needs.plan.outputs.bot }} && git checkout -q FETCH_HEAD
+        python3 ../lab/overlay.py .
+        chmod +x gradlew
+        ./gradlew :fabric:build -x test -Pavailable_loaders=fabric -Pmod_version=1.0.0 2>&1 | tail -80
+        mkdir -p ../dist; cp dist/baritone-unoptimized-fabric-*.jar ../dist/bot.jar
+    - uses: actions/download-artifact@v7
+      with: {name: "tap-${{ needs.plan.outputs.slot }}", path: tapes, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}"}
+    - uses: actions/cache@v4
+      with: {path: mc, key: "lab-mc-1.21.4-1"}
+    - name: Film
+      run: |
+        find tapes -type f | head; sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb zstd ffmpeg python3-pil libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
+        mkdir -p mc; python3 lab/launch.py setup mc
+        (cd brain && cargo build --release 2>&1 | tail -3)
+        python3 lab/filmcrew.py mc dist/bot.jar brain/target/release/baritone-brain tapes ${{ matrix.view }} out
+    - if: always()
+      run: bash lab/push.sh out claude/crew-film-${{ matrix.view }}
