@@ -256,7 +256,7 @@ public class BuilderWaterElsewhereTest {
         TestChunks chunks = TestBaritone.allocate(TestChunks.class);
         chunks.chunk = chunk;
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
-        TestBaritone.set(Level.class, world, "worldBorder", new WorldBorder());
+        TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(ClientLevel.class, world, "entityStorage", new TransientEntitySectionManager<>(Entity.class, null));
         TestBaritone.set(ClientLevel.class, world, "dragonParts", new ArrayList<>());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
