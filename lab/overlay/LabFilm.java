@@ -283,8 +283,23 @@ public final class LabFilm {
         final double at = Math.toRadians(base + this.aside + s.yaw + s.turn * done);
         final double ease = done * done * (3 - 2 * done);
         final double far = s.far + (s.farTo - s.far) * ease;
-        final double up = Math.toRadians(s.high);
-        final Vec3 way = new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up));
+        if (!s.through) {
+            // with something in between it looks over it instead of coming close
+            double best = -1;
+            double over = 0;
+            for (double k = 0; k <= 60 && s.high + k < 85; k += 12) {
+                final double open = this.free(mid, way(at, Math.toRadians(s.high + k)), far) / far - k * 0.002;
+                if (open > best + 0.05) {
+                    best = open;
+                    over = k;
+                }
+            }
+            this.over = this.center == null ? over : this.over + (over - this.over) * 0.07;
+        } else {
+            this.over = 0;
+        }
+        final double up = Math.toRadians(s.high + this.over);
+        final Vec3 way = way(at, up);
         final Vec3 focus = mid.add(ahead.x * 0.12, 0, ahead.z * 0.12);
         final double free = Math.max(0.6, s.through ? far : this.free(mid, way, far));
         this.reach = this.center == null ? free : Math.min(free, this.reach + (free - this.reach) * 0.06);
@@ -314,6 +329,11 @@ public final class LabFilm {
     }
 
     private double aside;
+    private double over;
+
+    private static Vec3 way(final double at, final double up) {
+        return new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up));
+    }
 
     /** The side from which nothing stands in front of it for the whole shot, as near as can be to the one that was asked for */
     private double sight(final Shot s, final double base) {
@@ -329,7 +349,7 @@ public final class LabFilm {
                 final double at = Math.toRadians(base + off + s.yaw + s.turn * done);
                 final double up = Math.toRadians(s.high);
                 final Vec3 mid = this.smooth(this.time + done * s.seconds * s.speed * 1000, 350).add(0, 1.2, 0);
-                final double free = Math.min(1, this.free(mid, new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up)), far) / far);
+                final double free = Math.min(1, this.free(mid, way(at, up), far) / far);
                 sum += free / 6;
                 least = Math.min(least, free);
             }
