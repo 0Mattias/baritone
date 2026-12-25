@@ -126,12 +126,43 @@ public final class Bench {
             return 0;
         }
         frameBytes -= THREADS.getThreadAllocatedBytes(gameThread.threadId());
+        cardNow = 0;
         return System.nanoTime();
+    }
+
+    private static long cardTime;
+    private static long vertices;
+
+    /** What the graphics card's driver takes. Without a card, as here, that's a program that draws, and has nothing to do with Baritone */
+    public static void card(long took, int count) {
+        cardTime += took;
+        vertices += count;
+        cardNow += took;
+    }
+
+    private static long cardNow;
+    private static int leftOut;
+    private static int wronglyLeftOut;
+
+    /** Whether any of the lines of a goal that isn't drawn would have been in the picture, by the game's own matrices */
+    public static void leftOut(com.mojang.blaze3d.vertex.PoseStack stack, double x, double y, double z) {
+        leftOut++;
+        if (!wants("drawcheck")) {
+            return;
+        }
+        org.joml.Matrix4f all = new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix()).mul(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(stack.last().pose());
+        for (int i = 0; i < 1000; i++) {
+            org.joml.Vector4f at = all.transform(new org.joml.Vector4f((float) x + (i % 10) / 9F, (float) y + (i / 10 % 10) / 4.5F, (float) z + (i / 100) / 9F, 1));
+            if (at.w > 0 && Math.abs(at.x) <= at.w && Math.abs(at.y) <= at.w && Math.abs(at.z) <= at.w) {
+                wronglyLeftOut++;
+                return;
+            }
+        }
     }
 
     public static void endFrame(long start) {
         if (start != 0 && job != null) {
-            FRAMES.add(System.nanoTime() - start);
+            FRAMES.add(System.nanoTime() - start - cardNow);
             frameBytes += THREADS.getThreadAllocatedBytes(gameThread.threadId());
         }
     }
@@ -293,6 +324,10 @@ public final class Bench {
         }
         FRAMES.clear();
         frameBytes = 0;
+        cardTime = 0;
+        vertices = 0;
+        leftOut = 0;
+        wronglyLeftOut = 0;
         skipRender = !name.startsWith("draw");
         long bytes = THREADS.getThreadAllocatedBytes(gameThread.threadId());
         j.startedAt = System.nanoTime();
@@ -349,7 +384,8 @@ public final class Bench {
                 at(whole, 0.5) / 1e3, at(whole, 0.99) / 1e3, at(whole, 1) / 1e3, result));
         if (!FRAMES.isEmpty()) {
             long[] frames = FRAMES.stream().mapToLong(Long::longValue).toArray();
-            say(String.format(Locale.ROOT, "FIXED %s-frame n=%d frame_us=%.1f frame_p50=%.1f frame_p99=%.1f frame_max=%.1f frame_KB=%.1f", j.name, frames.length, sum(frames) / 1e3 / frames.length, at(frames, 0.5) / 1e3, at(frames, 0.99) / 1e3, at(frames, 1) / 1e3, frameBytes / 1e3 / frames.length));
+            say("LEFTOUT " + j.name + " " + leftOut + " wrongly " + wronglyLeftOut);
+            say(String.format(Locale.ROOT, "FIXED %s-frame n=%d frame_us=%.1f frame_p50=%.1f frame_p99=%.1f frame_max=%.1f frame_KB=%.1f card_us=%.1f vertices=%.0f", j.name, frames.length, sum(frames) / 1e3 / frames.length, at(frames, 0.5) / 1e3, at(frames, 0.99) / 1e3, at(frames, 1) / 1e3, frameBytes / 1e3 / frames.length, cardTime / 1e3 / frames.length, (double) vertices / frames.length));
         }
         StringBuilder slow = new StringBuilder();
         for (int i = 0; i < ours.length; i++) {
@@ -649,7 +685,7 @@ public final class Bench {
             ready(s, "tp @a FX 160 SZ", "execute positioned FX " + PLATFORM + " SZ run tp @a ~5 ~1 ~-95");
             s.add(() -> startJob("farm", 1200, Bench::idle, () -> where() + ",ripe=" + ripe(), () -> baritone.getFarmProcess().farm(0)));
         }
-        if (wants("draw")) {
+        if (wants("draw") || wants("drawcheck")) {
             ready(s, "execute positioned SX 0 SZ positioned over motion_blocking_no_leaves run tp @a ~ ~ ~");
             s.add(() -> {
                 BaritoneAPI.getSettings().renderPath.value = true;

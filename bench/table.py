@@ -23,7 +23,7 @@ for f in sys.argv[1:]:
             else:
                 try: data[(name, k)][b].append(float(v.split(",")[0]))
                 except ValueError: pass
-want = ["ticks", "frame_us", "frame_p99", "frame_max", "frame_KB", "seconds", "main_us_per_tick", "p99_us", "max_us", "main_KB_per_tick", "bg_cpu_ms", "bg_MB", "pool_cpu_ms", "pool_MB", "whole_p99_us", "whole_max_us", "gc_ms", "median_ms", "sum_of_best_ms", "first_ms", "MB", "ms", "nodes"]
+want = ["ticks", "frame_us", "frame_p99", "frame_max", "frame_KB", "card_us", "vertices", "seconds", "main_us_per_tick", "p99_us", "max_us", "main_KB_per_tick", "bg_cpu_ms", "bg_MB", "pool_cpu_ms", "pool_MB", "whole_p99_us", "whole_max_us", "gc_ms", "median_ms", "sum_of_best_ms", "first_ms", "MB", "ms", "nodes"]
 print(f"{'':34}" + "".join(f"{b:>30}" for b in builds))
 for (name, k), per in data.items():
     if k not in want: continue

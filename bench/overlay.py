@@ -29,3 +29,12 @@ t = t.replace("baritone.bench.Bench", "Bench").replace("import baritone.Baritone
 f.write_text(t)
 f = root / "scripts/proguard.pro"
 f.write_text("-keep class baritone.bench.** { *; }\n-dontwarn java.lang.management.**\n-dontwarn com.sun.management.**\n-dontwarn jdk.jfr.**\n" + f.read_text())
+
+f = root / "src/main/java/baritone/utils/IRenderer.java"; t = f.read_text()
+new = t.replace("BufferUploader.drawWithShader(meshData);", "int benchCount = meshData.drawState().vertexCount();\n            long benchStart = System.nanoTime();\n            BufferUploader.drawWithShader(meshData);\n            baritone.bench.Bench.card(System.nanoTime() - benchStart, benchCount);")
+assert new != t; f.write_text(new)
+
+f = root / "src/main/java/baritone/utils/PathRenderer.java"; t = f.read_text()
+if "inView.canSee(" in t:
+    new = t.replace("x + 1, bottom + 2, z + 1)) {\n", "x + 1, bottom + 2, z + 1)) {\n                        baritone.bench.Bench.leftOut(stack, x, bottom, z);\n")
+    assert new != t; f.write_text(new)
