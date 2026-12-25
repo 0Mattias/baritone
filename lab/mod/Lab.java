@@ -57,6 +57,37 @@ public final class Lab {
 
     private Lab() {}
 
+    /** How many milliseconds a tick takes, 0 for what the game wants */
+    public static volatile float fast;
+
+    /** All that the process with that name in Baritone's own words knows, and where its paths stand */
+    private static String inside(String getter) throws Exception {
+        Object provider = Class.forName("baritone.api.BaritoneAPI").getMethod("getProvider").invoke(null);
+        Object baritone = Class.forName("baritone.api.IBaritoneProvider").getMethod("getPrimaryBaritone").invoke(provider);
+        StringBuilder said = new StringBuilder();
+        for (Object of : new Object[]{baritone.getClass().getMethod(getter).invoke(baritone), baritone.getClass().getMethod("getPathingBehavior").invoke(baritone), baritone.getClass().getMethod("getInputOverrideHandler").invoke(baritone), baritone.getClass().getMethod("getLookBehavior").invoke(baritone)}) {
+            for (Class<?> c = of.getClass(); c != Object.class; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                        f.setAccessible(true);
+                        String v = String.valueOf(f.get(of)).replace('\n', ' ');
+                        said.append(c.getSimpleName()).append('.').append(f.getName()).append(" = ").append(v, 0, Math.min(3000, v.length())).append(" | ");
+                    }
+                }
+            }
+        }
+        Minecraft mc = Minecraft.getInstance();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            said.append(e).append(" at ").append(e.position()).append(" ground ").append(e.onGround()).append(" | ");
+        }
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            if (thread.getName().startsWith("Baritone")) {
+                said.append("thread ").append(thread.getName()).append(' ').append(thread.getState()).append(' ').append(java.util.Arrays.stream(stack).limit(14).map(StackTraceElement::toString).collect(java.util.stream.Collectors.joining(" < "))).append(" | ");
+            }
+        });
+        return said.toString().replace('\r', ' ');
+    }
+
     public static boolean skipRender() {
         Minecraft mc = Minecraft.getInstance();
         // the loading screen only goes away once the ground around the player has been drawn
@@ -301,6 +332,11 @@ public final class Lab {
                 }
                 return "ok";
             }
+            case "fast":
+                fast = Float.parseFloat(rest);
+                return "ok";
+            case "inside":
+                return inside(rest);
             case "quit":
                 mc.stop();
                 return "ok";

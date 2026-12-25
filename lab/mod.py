@@ -52,5 +52,5 @@ else:
         else: print("no refmap in here. That's right for 26.1 and up")
         b.writestr("labtool.mixins.json", json.dumps({"required": True, **({"refmap": "labtool.refmap.json"} if maps else {}), "package": "labtool.mixins", "compatibilityLevel": "JAVA_17", "client": mixins, "injectors": {"defaultRequire": 1}}))
         b.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "labtool", "version": "1", "name": "Flight lab", "environment": "client", "mixins": ["labtool.mixins.json"]}))
-    assert len(mixins) == 2, names
+    assert len(mixins) == 3, names
     print(names)
