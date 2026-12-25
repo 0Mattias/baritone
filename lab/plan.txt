@@ -1,6 +1,2 @@
-sea-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa vs second | sea --rounds 5
-pond-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa | pond --rounds 5
-copy-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa vs second | copy --rounds 5
-planks-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa vs second | planks --rounds 1
-worn-2 | bots | b28e63debd076ec95ba21f1771e9965bc0c6e8aa | A7 --rounds 5
-worn-old | bots | second | A7 --rounds 5
+bridge-1 | fixes | 6461d7469728b4cc58ec45f026979700527c093b vs second | bridge --rounds 5
+slabs-1 | fixes | 6461d7469728b4cc58ec45f026979700527c093b vs second | slabs --rounds 5

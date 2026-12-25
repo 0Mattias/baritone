@@ -1,7 +1,7 @@
-"""What the lab missed in the second build, one fault after the other and many times over: fixes sea|pond|copy|planks [--rounds N]"""
+"""What the lab missed in the second build, one fault after the other and many times over: fixes sea|pond|copy|planks|bridge|slabs [--rounds N]"""
 import argparse, re, time
 from batch import Batch, each
-from parts import gaps
+from parts import batch10, batch56, gaps
 from swarm import *
 
 
@@ -80,4 +80,16 @@ def again(check):
     return f
 
 
+def listed(module, number, loaded):
+    """A check of the lab's own list, many times over"""
+    def f(lab, build, n):
+        b = Batch(lab, build); b.c(loaded, "(10 s)"); r = []; result = lab.result; lab.result = lambda name, what, ok, got, want="", notes=(), *more: r.append((ok, got)) or lab.say(f"  round {len(r)}: {ok}, {got} {notes}")
+        try:
+            for i in range(n): each(b, [(number, dict((k, v) for k, v in module.CHECKS)[number])])
+        finally: lab.result = result
+        lab.result(f"{number} {build}", "", len(r) == n and all(x[0] for x in r), f"{sum(bool(x[0]) for x in r)} of {len(r)}", "all")
+    return f
+
+
 copy, planks = again(gaps.g5), again(gaps.g13)
+bridge, slabs = listed(batch10, "10.1", batch10.LOADED), listed(batch56, "6.2", batch56.LOADED["6"])
