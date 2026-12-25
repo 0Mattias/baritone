@@ -27,3 +27,5 @@ LAB_TIMER=Runner:3 python3 lab/local.py fly "bots | 1a2b3c... | A1"        # onl
 | `bots`: four games at once | nothing | | the computer is busy with them already |
 
 Nothing else may run beside it that needs the computer: it stays right, but gets slower. The last run before a merge stays at normal speed on GitHub's machines, where this isn't wired up.
+
+**A pass counts, a miss gets flown again at normal speed.** Two of about 55 falls with a water bucket went wrong at 5 times (the water was still running off when he looked for his way), none of 31 at normal speed. That's too few to blame the clock, or to clear it.
