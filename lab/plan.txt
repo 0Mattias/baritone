@@ -1,17 +1,4 @@
-# the trips that the lab's own script had lost, in the worlds of the first go
-K-7000001 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000001 --trips fly,nether,build
-K-7000002 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000002 --trips walk,mine,fly,nether,build
-K-7000005 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000005
-K-7000006 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000006 --trips walk,down,up,fly,nether,build
-K-7000007 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000007
-K-7000008 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000008 --trips down,up,fly,nether,build
-K-7000009 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000009 --trips down,up
-K-7000010 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000010 --trips fly,nether,hell,build
-K-7000011 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000011
-K-7000012 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000012 --trips fly,nether,build
-K-7000013 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000013
-K-7000014 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000014 --trips fly,nether,build
-K-7000015 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000015 --trips walk,trees,fly,nether,build
-K-7000016 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 7000016 --trips fly,nether,build
-# part C once more, two runs had shared a folder
-J-day-b | build | 46a1c16c3bc379f8417b5c65cef998062e0a560f | C1,C2,C3,C4,C5
+# houses with controller 4.3, the last pass of claude/controller-building
+D-house | together | 3e98eca6551f6d2275401f95e5654225423684a9 | 5.2 5.3 5.4 --rounds 4
+D-chests | together | 3e98eca6551f6d2275401f95e5654225423684a9 | 5.9 5.5 5.12 5.13 5.14 --rounds 4
+D-sea | storm | 3e98eca6551f6d2275401f95e5654225423684a9 | 7c
