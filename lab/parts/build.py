@@ -44,8 +44,8 @@ def C4(b):
 def house(b):
     "#build house.schem on a stone floor"
     import shutil
-    (b.g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(b.lab.src / "swarm/plans/house.schem", b.g.dir / "schematics")
-    shutil.copytree(b.lab.src / "swarm/plans/datapack", b.s.world / "datapacks/plans", dirs_exist_ok=True); b.c("reload", "forceload add 0 28000 47 28047", "(5 s)"); r = []
+    (b.g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(b.lab.plans() / "house.schem", b.g.dir / "schematics")
+    shutil.copytree(b.lab.plans() / "datapack", b.s.world / "datapacks/plans", dirs_exist_ok=True); b.c("reload", "forceload add 0 28000 47 28047", "(5 s)"); r = []
     for _ in range(2):
         b.clean(); b.c("fill 0 -60 28000 47 -47 28047 air", "fill 0 -63 28000 47 -61 28047 stone", "tp @p 10.5 -60 28010.5", "(2 s)")
         for i, x in enumerate(("cobblestone 64", "cobblestone 64", "oak_planks 64", "oak_planks 64", "oak_slab 64", "oak_slab 64", "dirt 64", "diamond_pickaxe", "diamond_axe")): b.c(f"item replace entity @p hotbar.{i} with {x}")
@@ -55,12 +55,16 @@ def house(b):
     b.c("forceload remove 0 28000 47 28047"); return r
 
 
+# what #farm 8 reaches from where he stands, 14 29008
+FIELD = [(x, z) for x in range(10, 19) for z in range(29010, 29019) if (x - 14) ** 2 + (z - 29008) ** 2 <= 64]
+
+
 def day(b):
     "#farm 8, #mine 16 oak_log and #goto over 200 blocks"
     r = {"farm": [], "mine": [], "goto": []}; b.c("forceload add 0 29000 63 29031", "(3 s)")
     for _ in range(2):
         b.clean(); b.c("fill 10 -61 29010 18 -61 29018 farmland[moisture=7]", "setblock 14 -61 29014 water", "fill 10 -60 29010 18 -60 29018 wheat[age=7]", "setblock 14 -60 29014 air", "tp @p 14.5 -60 29008.5", "give @p wheat_seeds 64", "(2 s)"); t = time.monotonic(); b.t("#farm 8"); end = time.monotonic() + 120
-        while time.monotonic() < end and "passed" in b.c("execute if block 0 0 0 air") and any(b.passed(f"block {x} -60 {z} wheat[age=7]") for x in range(10, 19) for z in range(29010, 29019)): time.sleep(.2)
+        while time.monotonic() < end and "passed" in b.c("execute if block 0 0 0 air") and any(b.passed(f"block {x} -60 {z} wheat[age=7]") for x, z in FIELD): time.sleep(.2)
         t = time.monotonic() - t; time.sleep(6); r["farm"].append((round(t, 1), b.count("wheat"))); b.t("#stop"); b.c("fill 10 -61 29010 18 -60 29018 air", "fill 10 -61 29010 18 -61 29018 grass_block", "kill @e[type=item]")
         b.clean(); b.c(*(f"fill {30 + 5 * i} -60 29010 {30 + 5 * i} -57 29010 oak_log" for i in range(5)), "give @p iron_axe", "tp @p 26.5 -60 29010.5", "(2 s)"); t = time.monotonic(); b.t("#mine 16 oak_log"); end = time.monotonic() + 120
         while time.monotonic() < end and b.count("oak_log") < 16: time.sleep(.1)
@@ -74,7 +78,7 @@ def farms(b, rounds):
     r = []; b.c("forceload add 0 29000 63 29031", "(3 s)")
     for _ in range(rounds):
         b.clean(); b.c("fill 10 -61 29010 18 -61 29018 farmland[moisture=7]", "setblock 14 -61 29014 water", "fill 10 -60 29010 18 -60 29018 wheat[age=7]", "setblock 14 -60 29014 air", "tp @p 14.5 -60 29008.5", "give @p wheat_seeds 64", "(2 s)"); t = time.monotonic(); b.t("#farm 8"); end = time.monotonic() + 120
-        while time.monotonic() < end and any(b.passed(f"block {x} -60 {z} wheat[age=7]") for x in range(10, 19) for z in range(29010, 29019)): time.sleep(.2)
+        while time.monotonic() < end and any(b.passed(f"block {x} -60 {z} wheat[age=7]") for x, z in FIELD): time.sleep(.2)
         t = time.monotonic() - t; time.sleep(6); r.append((round(t, 1), b.count("wheat"))); b.t("#stop"); b.c("fill 10 -61 29010 18 -60 29018 air", "fill 10 -61 29010 18 -61 29018 grass_block", "kill @e[type=item]")
     return r
 
