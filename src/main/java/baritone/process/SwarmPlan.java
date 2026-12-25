@@ -166,9 +166,18 @@ final class SwarmPlan implements ISchematic {
      */
     boolean isLeftOver(final ItemEntity drop) {
         final BlockPos at = drop.blockPosition();
-        if (!drop.onGround() || !this.site.has(at.getX(), at.getY(), at.getZ()) || this.isShutIn(at.getX(), at.getY(), at.getZ())) {
-            return false;
-        }
+        return drop.onGround() && this.site.has(at.getX(), at.getY(), at.getZ()) && !this.isShutIn(at.getX(), at.getY(), at.getZ()) && this.isMaterial(drop);
+    }
+
+    /**
+     * The same in a room that nobody gets into any more once all of it is built
+     */
+    boolean isLeftInside(final ItemEntity drop) {
+        final BlockPos at = drop.blockPosition();
+        return drop.onGround() && this.isShutIn(at.getX(), at.getY(), at.getZ()) && this.isMaterial(drop);
+    }
+
+    private boolean isMaterial(final ItemEntity drop) {
         if (this.materials == null) {
             this.materials = new HashSet<>();
             for (int x = this.building.minX; x <= this.building.maxX; x++) {
