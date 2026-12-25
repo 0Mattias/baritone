@@ -326,6 +326,31 @@ public class SwarmBotTest {
         }
     }
 
+    /**
+     * A game that gets through ten ticks a second was still in the air two minutes after everybody was told to land
+     */
+    @Test
+    public void isDownSoonFromHighUp() {
+        for (int way = 0; way < 12; way++) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, FLOOR + 230, 0));
+            sky.gliding = true;
+            sky.motion = SwarmPilot.unit(new Vec3(Math.cos(way * Math.PI / 6), 0.1 - 0.05 * way, Math.sin(way * Math.PI / 6))).scale(0.6 + 0.1 * way);
+            bot.connected();
+            bot.hear(order(1, 9000, fly(0, 200, 0, 0)), 0);
+            bot.hear(order(2, 9000, "{\"do\":\"land\"}"), 0);
+            int t = 0;
+            double fallen = 0;
+            for (; t < 2000 && !sky.landed; t++) {
+                sky.move(bot.tick(sky, t));
+                fallen = t < 100 ? 0 : Math.max(fallen, sky.fallen);
+            }
+            assertTrue("way " + way + " takes " + t + " ticks", t < 900);
+            assertEquals(20, sky.health, 0);
+            assertTrue("way " + way + " falls " + fallen, fallen < 2);
+        }
+    }
+
     private void lands(final double x, final double motion, final int fireworks) {
         final SwarmBot bot = new SwarmBot("a", 1);
         final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(x, 110, 0));
