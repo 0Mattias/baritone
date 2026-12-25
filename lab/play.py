@@ -12,7 +12,7 @@ out.mkdir(parents=True, exist_ok=True)
 server, game = pathlib.Path("server").resolve(), pathlib.Path("game").resolve()
 (game / "baritone").mkdir(parents=True, exist_ok=True); (game / "schematics").mkdir(exist_ok=True); server.mkdir(exist_ok=True)
 for f in (here.parent / "brain/plans").glob("*.schem"): shutil.copy(f, game / "schematics")
-(game / "baritone/settings.txt").write_text("swarmPlanner 127.0.0.1:4747\n")
+(game / "baritone/settings.txt").write_text("swarmPlanner 127.0.0.1:4747\navoidance true\n")
 (server / "eula.txt").write_text("eula=true\n")
 word = os.urandom(12).hex()
 (server / "server.properties").write_text("\n".join([f"level-seed={seed}", "server-ip=127.0.0.1", "server-port=25565", "online-mode=false", "difficulty=normal", "gamemode=survival",

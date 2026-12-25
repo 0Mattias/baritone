@@ -89,6 +89,7 @@ impl Crew {
         // where one has died twice, or two of them once, nobody goes for a while
         let grave = m.graves.last().copied();
         let squares = std::mem::take(&mut m.new_squares);
+        let camps = m.camps.clone();
         let (chest, stashed, up, down, rays, stronghold, eyes, open) = (m.stash, m.stashed.clone(), m.overworld_portal, m.nether_portal, m.rays.clone(), m.stronghold, m.missing_eyes, m.end_open);
         for (j, b) in self.brains.iter_mut().enumerate() {
             if j == i {
@@ -99,6 +100,12 @@ impl Crew {
                 m.drop_spot(dim, spot, x, z);
             }
             m.seen.extend(squares.iter().copied());
+            for c in &camps {
+                match m.camps.iter_mut().find(|o| (o.0 - c.0).hypot(o.1 - c.1) < 24.0) {
+                    Some(o) => o.2 = o.2.max(c.2),
+                    None => m.camps.push(*c),
+                }
+            }
             if let Some(g) = grave
                 && !m.graves.contains(&g)
             {

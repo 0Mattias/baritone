@@ -498,6 +498,10 @@ impl Talker {
                 let Some(spot) = wanted(self.dim).iter().flat_map(|w| w.iter()).find(|w| w.0 == name).and_then(|w| w.1) else { return };
                 let mut there = HashMap::new();
                 for (at, mut n) in all {
+                    // those further down stand in a trial chamber, and whoever lives there doesn't sleep
+                    if spot == Spot::Beds && at[1] < 50.0 {
+                        continue;
+                    }
                     if spot == Spot::Beds && self.crew {
                         // those that one of them put down aren't anybody's to take. each is two blocks
                         n = n.saturating_sub(2 * self.own.iter().chain(&self.theirs).filter(|o| o.0 == self.dim && o.1 == Item::Bed && chunk(o.2[0]) == chunk(at[0]) && chunk(o.2[2]) == chunk(at[2])).count() as u32);
@@ -1333,7 +1337,7 @@ impl Talker {
             Item::Planks => {
                 // each kind of log makes its own planks
                 let Some((log, logs)) = self.holds(Item::Log).into_iter().max_by_key(|h| h.1) else { return stuck(Why::Lacks) };
-                let planks = log.replace("_log", "_planks");
+                let planks = log.trim_start_matches("stripped_").replace("_log", "_planks");
                 let have = self.holds(Item::Planks).into_iter().find(|h| h.0 == planks).map_or(0, |h| h.1);
                 let mut grid = names::grid(item);
                 grid[0] = log;
