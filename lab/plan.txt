@@ -1,2 +1,2 @@
-land | choices | 2ca160563e201c28c2e68d87d9ef2021b5f18610 vs second | K5
-plate | choices | 2ca160563e201c28c2e68d87d9ef2021b5f18610 | K1
+stops | choices | 97cd1f5c83b65f3ef60f422f232827f0905932cd vs second | K7,K8,K9
+picks | choices | 97cd1f5c83b65f3ef60f422f232827f0905932cd vs second | K12,K13,K14
