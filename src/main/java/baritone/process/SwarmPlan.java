@@ -99,7 +99,7 @@ final class SwarmPlan implements ISchematic {
      * With this many blocks still out, somebody in there may be shut in by the next one
      */
     private static final int NEARLY_DONE = 8;
-    private Set<Long> rooms;
+    private volatile Set<Long> rooms; // searches read it. whole once it's there
     private Set<String> materials;
 
     /**
@@ -109,10 +109,11 @@ final class SwarmPlan implements ISchematic {
         if (this.rooms != null) {
             return this.rooms;
         }
-        this.rooms = new HashSet<>();
+        final Set<Long> found = new HashSet<>();
         final SwarmBox box = this.building.withRim(1, 1);
         if (box.volume() > MAX_ROOMS) {
-            return this.rooms;
+            this.rooms = found;
+            return found;
         }
         final Deque<BlockPos> next = new ArrayDeque<>();
         for (int x = box.minX; x <= box.maxX; x++) {
@@ -124,7 +125,7 @@ final class SwarmPlan implements ISchematic {
                     if (x == box.minX || x == box.maxX || z == box.minZ || z == box.maxZ || y == box.maxY) {
                         next.add(new BlockPos(x, y, z));
                     } else {
-                        this.rooms.add(BlockPos.asLong(x, y, z));
+                        found.add(BlockPos.asLong(x, y, z));
                     }
                 }
             }
@@ -133,12 +134,13 @@ final class SwarmPlan implements ISchematic {
             final BlockPos pos = next.poll();
             for (final Direction side : Direction.values()) {
                 final BlockPos beside = pos.relative(side);
-                if (this.rooms.remove(beside.asLong())) {
+                if (found.remove(beside.asLong())) {
                     next.add(beside);
                 }
             }
         }
-        return this.rooms;
+        this.rooms = found;
+        return found;
     }
 
     private boolean isRoom(final int x, final int y, final int z) {
@@ -203,6 +205,34 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * Whether it's part of such a room, also up at the head of whoever stands there
+     */
+    boolean isInRoom(final int x, final int y, final int z) {
+        return this.isShutIn(x, y, z) || this.isShutIn(x, y - 1, z);
+    }
+
+    /**
+     * Whether somebody has put that into such a room to stand on, and nobody else takes it away
+     */
+    private boolean isStep(final int x, final int y, final int z, final BlockState current) {
+        return current != null && !current.isAir() && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem())
+                && this.isInRoom(x, y, z) && !this.isRightThere(x, y, z, current) && this.off.stream().noneMatch(box -> box.has(x, y, z));
+    }
+
+    /**
+     * Whether there's a step like that below a block of the ceiling that still has to be placed. From up here it's in reach,
+     * and with the ceiling closed somebody would have to go in there for it
+     */
+    boolean isAboveAStep(final int x, final int y, final int z, final Count.BlockGetter world) {
+        for (int below = y - 1; below >= y - AROUND && this.isInRoom(x, below, z); below--) {
+            if (this.isStep(x, below, z, world.get(x, below, z))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether a block of the building can be got at from outside of all its rooms once the rest is there
      */
     boolean isOutside(final int x, final int y, final int z) {
@@ -257,7 +287,9 @@ final class SwarmPlan implements ISchematic {
         }
         final boolean goes = current != null && !current.isAir() && this.scaffolding.contains(BlockPos.asLong(x, y, z))
                 && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem())
-                && this.off.stream().noneMatch(box -> box.has(x, y, z)) && !this.isRightThere(x, y, z, current);
+                && this.off.stream().noneMatch(box -> box.has(x, y, z)) && !this.isRightThere(x, y, z, current)
+                // whoever closes the ceiling takes out what stands below it, no matter whose it is. not before the rooms are known, that takes a while
+                || this.rooms != null && y < this.area.minY && this.area.has(x, this.area.minY, z) && this.isStep(x, y, z, current);
         return goes ? Blocks.AIR.defaultBlockState() : null;
     }
 
