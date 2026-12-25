@@ -108,7 +108,7 @@ public final class LabFilm {
             }
         }
         this.log = new PrintWriter(Files.newBufferedWriter(dir.resolve("frames.tsv")), true);
-        this.link = new Socket("127.0.0.1", 25567);
+        this.link = new Socket("127.0.0.1", Integer.getInteger("lab.say", 25567));
         this.link.setTcpNoDelay(true);
         this.in = new BufferedReader(new InputStreamReader(this.link.getInputStream()));
         this.out = new PrintWriter(this.link.getOutputStream(), true);
