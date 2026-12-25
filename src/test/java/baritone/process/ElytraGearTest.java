@@ -356,6 +356,13 @@ public class ElytraGearTest {
         ClientLevel before = world;
         world = null;
         try {
+            player.onGround = false;
+            process.onTick(false, true);
+            assertEquals("the last bit down is still to come", settings.disconnectOnArrival.value, process.isActive());
+            if (!process.isActive()) {
+                return false;
+            }
+            player.onGround = true;
             process.onTick(false, true);
             return false;
         } catch (Disconnected e) {
