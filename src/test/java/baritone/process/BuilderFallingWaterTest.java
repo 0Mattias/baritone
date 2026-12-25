@@ -75,11 +75,11 @@ public class BuilderFallingWaterTest {
         return goal((x, y, z) -> water, POS, desired, carried);
     }
 
-    private Goal goal(World world, BetterBlockPos wrong, Block desired, Block carried) throws Exception {
+    private Goal goal(World blocks, BetterBlockPos wrong, Block desired, Block carried) throws Exception {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
-                return world.get(x, y, z);
+                return blocks.get(x, y, z);
             }
 
             @Override

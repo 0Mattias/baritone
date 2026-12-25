@@ -162,7 +162,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             );
 
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
-    private static final int MAX_WAIT_TO_DRY = 200; // seven blocks at 5 ticks each, or 30 for lava
+    private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
     private static final int MAX_SPOTS = 8;
     private static final int MAX_HOLE = 64;
@@ -1023,7 +1023,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         approxPlaceable = approxPlaceable(usable);
         turnedThisTick = 0;
         turnedUnknown = false;
-        if (part && ++turnedFor >= TURNED_TICKS) {
+        if (++turnedFor >= TURNED_TICKS) {
             turnedFor = 0;
             turned.clear(); // there may be more to place it against by now
         }
@@ -1765,6 +1765,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return;
             }
             surface.add(new BetterBlockPos(pos.x, y + 1, pos.z));
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
+            if (desired != null && desired.hasProperty(BlockStateProperties.WATERLOGGED) && carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                // like slabs: others of them around it are under water too, and we don't walk over those to get right above it
+                Optional<Goal> stand = whereToTurn(pos, desired);
+                if (stand != null) {
+                    stand.ifPresent(toPlace::add);
+                }
+            }
         });
         surface.forEach(pos -> toPlace.add(new GoalBlock(pos)));
 

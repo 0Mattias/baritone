@@ -302,6 +302,10 @@ public class BuilderTickTest {
         chunk.getSections()[(y + 64) >> 4].setBlockState(x, y & 15, z, block.defaultBlockState(), false);
     }
 
+    private void put(int x, int y, int z, BlockState state) {
+        chunk.getSections()[(y + 64) >> 4].setBlockState(x, y & 15, z, state, false);
+    }
+
     private void standAt(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.5));
@@ -409,6 +413,28 @@ public class BuilderTickTest {
         player.getInventory().setItem(0, new ItemStack(item, 64));
         builder.build("beam", new StaticSchematic(new BlockState[][][]{{{state}}}), new Vec3i(SIZE, 64, 1));
         return builder.onTick(false, true);
+    }
+
+    /**
+     * With all the others in place there's nothing left to stand on right around it, but the bank is near enough
+     */
+    @Test
+    public void theLastSlabInAPondIsPlacedFromTheBank() {
+        BlockState slab = Blocks.OAK_SLAB.defaultBlockState();
+        for (int x = 9; x < 16; x++) {
+            for (int z = 9; z < 16; z++) {
+                put(x, 62, z, Blocks.STONE);
+                if (x > 9 && x < 13 && z > 9 && z < 13) {
+                    put(x, 63, z, slab.setValue(SlabBlock.WATERLOGGED, true));
+                }
+            }
+        }
+        put(11, 63, 11, Blocks.WATER);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        builder.build("slab", new StaticSchematic(new BlockState[][][]{{{slab}}}), new Vec3i(11, 63, 11));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.isInGoal(13, 64, 11));
+        assertFalse("goes to " + command.goal, command.goal.isInGoal(15, 64, 11));
     }
 
     private static BlockState log(Direction.Axis axis) {
