@@ -1,6 +1,6 @@
 # Swarm planner for Baritone
 
-Decides where each bot goes. Baritone does the flying, on the fork's branch `claude/swarm-bots`. One kind of work is built, the
+Decides where each bot goes. Baritone does the flying, on the same branch of the fork as this folder. One kind of work is built, the
 elytra intercept.
 
 | Part | What it is |
@@ -10,9 +10,11 @@ elytra intercept.
 | `crates/link` | The messages, version 1, and the feed for the viewer. [LINK.md](LINK.md) describes them |
 | `crates/sim` | Fights against a fleeing flyer. It talks to the planner in the same text lines a real bot will use |
 | `crates/run` | `swarm-run`, the program for the real test: connects to the players, flies the fleeing one, and writes down what happened |
+| `crates/train` | `swarm-train`: fights against runners that flee like good players, over made-up land, and the search for a better plan |
+| `crates/moves` | `swarm-moves`: the longer jobs in simulation, each beside a simple way to do the same |
 | `pilot-cases.jsonl` | 600 orders, half of them with a flyer slower than the bots, with the direction the reference takes, to test the Java side against |
 
-`cargo test` runs 53 tests in a few seconds. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
+`cargo test` runs all tests in half a minute. `cargo run --release -p swarm-try -- camp` repeats an experiment: `same`, `first`,
 `link`, `camp`, `spoil`, `slow`, `lost` or `people`. Only serde and serde_json are needed.
 
 ## How the intercept works
@@ -21,6 +23,72 @@ elytra intercept.
    further off than it can see.
 2. **Close.** When there is a bot on every side, all go for it at once. From here each bot steers by its own eyes.
 3. **Stop.** After a touch, when it got out, when too few bots are left, or when nobody sees it. Bots land.
+
+**With `#set swarmSoar true` in every bot's game** they climb on fireworks and dive without them (`swarm_pilot::soar`), which is faster
+than fireworks alone. When the whole crew does that, the planner skips the net and sends everybody at once, and when nobody sees the
+flyer they go on to where it should be for 17 seconds. Off unless it's set, and not flown in the game yet: [SOAR-TEST.md](SOAR-TEST.md).
+
+## Longer jobs
+
+Four more things that the planner can do. All are off unless somebody starts them, and the bots need `#set swarmMoves true`. **None of it has
+been in the real game yet.** `swarm-go` starts them with real bots, and [MOVES-TEST.md](MOVES-TEST.md) is the test.
+
+| | What it does |
+| --- | --- |
+| `Search` | Looks for somebody whom nobody sees, in a square or from where somebody was last seen. It keeps 500 guesses of where that is, and each bot flies where it rules out the most of them |
+| `Escort` | Stays with a player and hits attackers. Only those count who were named, or who hurt the player or a bot, unless the player went for them first |
+| `Pack` | Several runners at once. Bots are shared out evenly, and move over when one is caught or lost |
+| `Rules::swap` | Any job for longer than one bot's fireworks last: a full bot sets out before the other one has to go home |
+
+What `swarm-moves` says about them, on kinds of land, runners and attackers that were kept apart from those they were tuned on. The marks were set before
+any of it was built:
+
+| | Simple way | This | Mark | |
+| --- | --- | --- | --- | --- |
+| Somebody lost is seen again within a minute | 48% | **82%** | 70%, and 20 points more | met |
+| Found within 4 minutes in 3,000 by 3,000 blocks | 36%, in lanes | 41% | 10 points more | missed |
+| The player lives for 90 seconds, against one to three attackers | 47%, bots beside them (16% with none) | 67% | 85%, and at most two thirds of the hits | missed: also 80% of the hits |
+| Runners hit within 90 seconds | 70%, split evenly for good | 76% | 10 points more | missed |
+| At least four bots on duty, over 40 minutes | 29% of the time. 80% when each goes home as it runs low | **99%** | 95% of the time | met |
+
+**What that says.** An escort can't stop the first blow: seven in ten hits came from somebody who hadn't been hit yet, and most of them in one
+fast pass. Bots that stay close make the attacker pay for it and drive off the second one. Against attackers who turn on the bots it costs bots, three to
+ten in a hundred in 90 seconds.
+Moving bots over pays more the longer it goes on: after 3 minutes 84% of the runners are hit against 76%.
+Lanes are nearly as good at finding somebody as anything cleverer.
+
+**How far to trust it.** Runners, attackers and bots were all written by the same hand. Everybody has 20 health, loses 5 with every blow and doesn't heal, an attacker
+gives up after three, and landing is simplified. After the marks were set, the escort's attackers were made harder for every way alike. Over
+islands the swap showed three faults in the scene, and each time it was flown again over new land with that one mended for every way alike: bots circled down into
+lava, since the simulator has no landing code; the player flew down into the void; and bots on their way to the supplies got stuck beneath an island, which
+cost 11 of 360 and 97% in place of 99%. Real bots go there by Baritone's pathfinder. A fresh reader also found 14 faults, one of them lanes that began at the
+far end of the square, and everything was flown again over new land with those mended. Last, the stress test showed that a sweep climbed up to
+680 blocks, which won it nothing, so now it climbs 100 at most, and all of it was flown again. The numbers are from that last time. Over all four times
+the escort had 55 to 67% against 43 to 50%, and `Pack` 71 to 76% against 67 to 70%.
+
+**In trouble.** The bots' real code, with this and `swarm-go`'s own, in a made-up Minecraft where servers stall and restart and games lag, hang and crash: in 1,000
+cases of seven minutes 6 of about 3,400 bots died, and 75 cases had a fault of any kind, most of them a landing that took long. With all of it off, 1,200 cases come out exactly as they did before. How to run it is in
+`storm` of the stress test, with the job `moves`.
+
+## Journeys
+
+The planner's own jobs don't use this. It is for a controller that sends bots over long ways: the order `travel` in [LINK.md](LINK.md).
+
+`fly` goes straight at a point and looks half a second ahead, which is right for a fight and wrong for a mountain range. With `travel` the
+bot takes off, climbs until it has clear air below and ahead, asks Baritone's own elytra pathfinder for a way, and lets that fly. From 100 blocks before the end it takes over again and
+circles. In the Nether there is no room to circle, so it lands there, and `land` goes by the pathfinder too. A bot also says which server and
+dimension it is in, because places in two of them have nothing to do with each other.
+
+The code is `SwarmTrip` and `SwarmPlace`, and `SwarmProcess` hands the controls over to `ElytraProcess` and takes them back. How bots fly
+for `fly`, `meet` and `glide` is the same as before, tick for tick: 280,000 simulated ticks came out identical. **An older build of this missed
+its marks in the real game,** with 27 of 40 ways where 37 were needed. [FOURTH-TEST.md](FOURTH-TEST.md) says why, and is the test for this one.
+
+## From an empty bag
+
+A controller can also order what one needs to get anywhere from nothing: craft, smelt, wear, eat, sleep, hit a mob, use a thing on a block,
+throw an eye, step into a portal, come back after dying, and look at what is around. The section "Skills" in [LINK.md](LINK.md) has all of
+them. A bot does one of them, says how it went, and waits: it knows no recipe and no next step. Without an order none of it does anything.
+[SIXTH-TEST.md](SIXTH-TEST.md) is the test, and `skills.py` plays most of it. **None of this has been in the real game yet.**
 
 ## What the real game says
 
@@ -39,7 +107,15 @@ unless it says otherwise.
 
 `bf0ec113` is made for delay between a game and the server. Those flights had none, so they show that it does no harm, not that it helps.
 [SECOND-TEST.md](SECOND-TEST.md) says what is left, and [THIRD-TEST.md](THIRD-TEST.md) tests what goes on around the flights: landing,
-`#stop`, running out of fireworks, and coming back.
+`#stop`, running out of fireworks, and coming back. All eight parts met their marks on December 24, at `f4cb850a`.
+[HILLSIDE-TEST.md](HILLSIDE-TEST.md) is for a fix after that, to landing beside cliffs and hillsides. It met every mark, at `63e54a62`.
+[SLOW-TEST.md](SLOW-TEST.md) is for servers that stop for a moment, and for what else came out of a check of the whole fork. At `5bca6cde`
+the clock was right, but a bot slid off a ledge after it had landed, and five flights ended early.
+[LEDGE-TEST.md](LEDGE-TEST.md) is for the fixes to those two. At `29a91b95` neither came back, but 1 of 24 landings cost 8.3 points of health.
+[BRAKE-TEST.md](BRAKE-TEST.md) is for that one, a landing in the middle of a firework. It hasn't flown yet.
+[CLIFF-TEST.md](CLIFF-TEST.md) is for the version of it before.
+
+**The next flights on a Mac** are in [mac-test/JOINED-TEST.md](../mac-test/JOINED-TEST.md): one list for all branches that are joined here.
 
 **Why it missed three times.** In all three, one or two bots passed the runner, ended up 5 to 8 blocks behind it at the same speed, and stayed
 there until the planner gave up. The third steering change below came after it, and with that the bots touched 20 of 20 on the same day.

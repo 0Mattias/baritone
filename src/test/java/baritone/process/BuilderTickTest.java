@@ -40,6 +40,7 @@ import baritone.behavior.Behavior;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.accessor.ILoadedChunks;
 import baritone.utils.schematic.StaticSchematic;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -170,8 +171,8 @@ public class BuilderTickTest {
         }
 
         @Override
-        public ClientChunkCache createThreadSafeCopy() {
-            return this;
+        public ILoadedChunks createThreadSafeCopy() {
+            return (x, z) -> getChunk(x, z, ChunkStatus.FULL, false);
         }
 
         @Override

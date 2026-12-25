@@ -343,7 +343,14 @@ public class ElytraGearTest {
     }
 
     private boolean disconnectsOnceDown(boolean landingShort) throws Exception {
+        return disconnectsOnceDown(landingShort, false);
+    }
+
+    private boolean disconnectsOnceDown(boolean landingShort, boolean told) throws Exception {
         startFlight();
+        if (told) {
+            process.landHere();
+        }
         process.state = ElytraProcess.State.LANDING;
         TestBaritone.set(ElytraProcess.class, process, "landingShort", landingShort);
         ClientLevel before = world;
@@ -364,6 +371,7 @@ public class ElytraGearTest {
         assertFalse(disconnectsOnceDown(true));
         settings.disconnectOnArrival.value = true;
         assertTrue(disconnectsOnceDown(true));
+        assertFalse("a bot that its swarm told to land has more to do", disconnectsOnceDown(true, true));
     }
 
     /**
