@@ -20,10 +20,12 @@ package baritone.behavior;
 import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestWorld;
+import baritone.api.event.events.BlockChangeEvent;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.Pair;
 import baritone.api.utils.input.Input;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
@@ -33,8 +35,10 @@ import baritone.utils.PathingControlManager;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,6 +48,7 @@ import org.junit.Test;
 
 import java.util.List;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -179,5 +184,26 @@ public class LavaDodgeKeysTest {
             tick();
         }
         assertTrue("walks on over the edge for " + ticks + " ticks", ticks <= 1);
+    }
+
+    /**
+     * We dig out the last block in front of a pool. It flows only a second later, and by then we're on the way past
+     */
+    @Test
+    public void digsALavaPoolOpenAndLooksOut() {
+        world.set(5, 61, 8, Blocks.LAVA.defaultBlockState());
+        BlockPos stone = new BlockPos(6, 61, 8);
+        waitForMaterials();
+        for (int i = 0; i < 60; i++) {
+            tick();
+        }
+        change(new BlockPos(6, 61, 9));
+        assertEquals("nothing flows from there", -1000, TestBaritone.get(PathingBehavior.class, pathing, "lavaFlowedAt"));
+        change(stone);
+        assertEquals(TestBaritone.get(PathingBehavior.class, pathing, "ticks"), TestBaritone.get(PathingBehavior.class, pathing, "lavaFlowedAt"));
+    }
+
+    private void change(BlockPos pos) {
+        pathing.onBlockChange(new BlockChangeEvent(new ChunkPos(pos), List.of(new Pair<>(pos, Blocks.AIR.defaultBlockState()))));
     }
 }
