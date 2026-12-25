@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
 public final class FallBehavior extends Behavior {
 
     /** Falls that a path has in it come with their own water */
-    private static final float DEEP = 7;
+    private static final float DEEP = 4.5f;
     private static final double REACH = 4.4;
     private static final int GIVE_UP = 60;
 
@@ -78,11 +78,17 @@ public final class FallBehavior extends Behavior {
             return;
         }
         final Vec3 eyes = me.getEyePosition();
-        final BlockHitResult below = ctx.world().clip(new ClipContext(eyes, eyes.add(0, -REACH, 0), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, me));
-        if (below.getType() == HitResult.Type.BLOCK && below.getDirection() == Direction.UP) {
-            this.use(me, 90, me.getYRot());
-            this.poured = below.getBlockPos().above();
-            this.since = 0;
+        final Vec3 on = me.getDeltaMovement().multiply(1, 0, 1);
+        // what is below it now, or where it will be in a moment when it falls at a slant
+        for (int ahead = 0; ahead <= 2; ahead++) {
+            final Vec3 way = on.scale(ahead).add(0, -REACH, 0).normalize().scale(REACH);
+            final BlockHitResult below = ctx.world().clip(new ClipContext(eyes, eyes.add(way), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, me));
+            if (below.getType() == HitResult.Type.BLOCK && below.getDirection() == Direction.UP) {
+                this.use(me, (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())), way.horizontalDistance() < 0.01 ? me.getYRot() : (float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+                this.poured = below.getBlockPos().above();
+                this.since = 0;
+                return;
+            }
         }
     }
 
