@@ -271,7 +271,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             if (!locs2.isEmpty()) {
                 checkTool(context, locs2.get(0));
                 // can't reassign locs, gotta make a new var locs2, because we use it in a lambda right here, and variables you use in a lambda must be effectively final
-                Goal goal = GoalOres.of(locs2.stream().map(loc -> coalesce(loc, locs2, context)).toArray(Goal[]::new));
+                LongOpenHashSet wanted = new LongOpenHashSet(locs2.size()); // each of them asks about its neighbours
+                locs2.forEach(loc -> wanted.add(loc.asLong()));
+                Goal goal = GoalOres.of(locs2.stream().map(loc -> coalesce(loc, wanted, context)).toArray(Goal[]::new));
                 return new PathingCommand(goal, legit ? PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH : PathingCommandType.REVALIDATE_GOAL_AND_PATH);
             }
         }
@@ -385,9 +387,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
     }
 
-    private boolean internalMiningGoal(BlockPos pos, CalculationContext context, List<BlockPos> locs) {
+    private boolean internalMiningGoal(BlockPos pos, CalculationContext context, LongOpenHashSet locs) {
         // Here, BlockStateInterface is used because the position may be in a cached chunk (the targeted block is one that is kept track of)
-        if (locs.contains(pos)) {
+        if (locs.contains(pos.asLong())) {
             return true;
         }
         BlockState state = context.bsi.get0(pos);
@@ -397,7 +399,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return filter.has(state) && plausibleToBreak(context, pos);
     }
 
-    private Goal coalesce(BlockPos loc, List<BlockPos> locs, CalculationContext context) {
+    private Goal coalesce(BlockPos loc, LongOpenHashSet locs, CalculationContext context) {
         boolean assumeVerticalShaftMine = !(baritone.bsi.get0(loc.above()).getBlock() instanceof FallingBlock);
         if (!Baritone.settings().forceInternalMining.value) {
             if (assumeVerticalShaftMine) {
