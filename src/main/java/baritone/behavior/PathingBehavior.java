@@ -290,7 +290,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
         if (!baritone.getPathingControlManager().mostRecentInControl().isPresent() || ticksLeftInLava > 0 || player.isDeadOrDying()
                 || player.getAbilities().invulnerable || player.getAbilities().flying || player.isPassenger() || player.isFallFlying()
-                || player.hasEffect(MobEffects.FIRE_RESISTANCE) || isLeftToThePlayer() || !dodging.isEmpty() && !isOnTheWay()) {
+                || player.hasEffect(MobEffects.FIRE_RESISTANCE) || ((ElytraProcess) baritone.getElytraProcess()).isTakingOff()
+                || isLeftToThePlayer() || !dodging.isEmpty() && !isOnTheWay()) {
             holdingSince = 0;
             return stopDodging();
         }
@@ -303,12 +304,12 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             BetterBlockPos where = !burns && (stands || holdingSince != 0) && player.onGround() ? LavaDodge.whereItComes(ctx) : null;
             if (where == null && flows && !burns && player.onGround() && ticks % 4 == 0) {
                 Long2IntOpenHashMap arrival = LavaDodge.spread(ctx.world(), feet);
-                if (!stands && ticks > noHoldingUntil && isCutOff(arrival)) {
+                if (!stands && safeToCancel && ticks > noHoldingUntil && isCutOff(arrival)) {
                     // the search didn't know of it, and wouldn't for as long as it flows
                     logDebug("Lava gets to the path before us, waiting for where it flows to");
                     secretInternalSegmentCancel();
                     safeToCancel = true;
-                    holdingSince = ticks;
+                    holdingSince = holdingSince == 0 ? ticks : holdingSince; // a new path that is cut off too is no new wait
                     stands = true;
                 }
                 if (stands || holdingSince != 0) {
@@ -436,6 +437,11 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 lavaFlowedAt = ticks;
             }
         }
+    }
+
+    /** Whether we walk out of the way of lava or fire. Nobody else should press a key then */
+    public boolean isDodgingLava() {
+        return !dodging.isEmpty();
     }
 
     private boolean stopDodging() {
