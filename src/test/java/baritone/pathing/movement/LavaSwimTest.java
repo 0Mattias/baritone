@@ -159,6 +159,52 @@ public class LavaSwimTest {
     }
 
     @Test
+    public void wadesAwayFromTheFootOfAWaterfall() {
+        world = new TestWorld();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                set(x, 60, z, Blocks.STONE);
+            }
+        }
+        BlockState water = Blocks.WATER.defaultBlockState();
+        // from a spring in mid-air it comes down in five columns
+        for (int[] side : new int[][]{{7, 7}, {6, 7}, {8, 7}, {7, 6}, {7, 8}}) {
+            for (int y = 61; y < 70; y++) {
+                world.set(side[0], y, side[1], water.setValue(LiquidBlock.LEVEL, 8));
+            }
+        }
+        world.standAt(7.5, 61, 7.5);
+        List<BetterBlockPos> way = LavaSwim.findShore(world);
+        assertEquals("up there he'd only fall down again", at(7, 61, 7), way.get(0));
+        assertEquals(3, way.size());
+        assertEquals(61, way.get(2).y);
+    }
+
+    @Test
+    public void stillWaterIsFarEnough() {
+        world = new TestWorld();
+        // a ditch that runs into a deep pond
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = 58; y < 64; y++) {
+                    set(x, y, z, y == 58 || x < 3 || x < 6 && z != 7 ? Blocks.STONE : y > 61 ? Blocks.AIR : Blocks.WATER);
+                }
+            }
+        }
+        for (int x = 3; x < 6; x++) {
+            set(x, 60, 7, Blocks.STONE);
+            world.set(x, 61, 7, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, x == 3 ? 2 : 1));
+        }
+        world.standAt(3.5, 61, 7.5);
+        List<BetterBlockPos> way = LavaSwim.findShore(world);
+        assertEquals(Arrays.asList(at(3, 61, 7), at(4, 61, 7), at(5, 61, 7), at(6, 61, 7)), way.subList(0, 4));
+        BetterBlockPos last = way.get(way.size() - 1);
+        assertEquals(5, way.size());
+        world.standAt(last.x + 0.5, 61, last.z + 0.5);
+        assertFalse("there it's still", LavaSwim.isStream(world, last));
+    }
+
+    @Test
     public void goesFromBlockToBlock() {
         List<BetterBlockPos> way = Arrays.asList(at(5, 61, 7), at(4, 61, 7), at(4, 61, 8), at(4, 62, 9));
         assertEquals(new Vec3(4.5, 0, 7.5), LavaSwim.next(way, new Vec3(5.9, 61, 7.9)));
