@@ -243,8 +243,8 @@ def c3_24(b):
     "What the careful step costs"
     b.walk(); b.c("fill 0 -46 440 2 -46 440 stone", "setblock 3 -47 440 stone", "setblock 4 -48 440 stone", "fill 5 -49 440 30 -49 440 stone"); times = []
     for _ in range(5):
-        b.c("tp @p 0.5 -45 440.5 -90 0", "(3 s)"); b.mark(); k = now(b); b.t("#goto 30 -48 440"); b.wait("All done", 30); b.t("#stop"); since(b, k)
-        sent = [int(l.split()[1]) for l in open(b.g.rec, encoding="utf-8", errors="replace") if l.startswith("S ") and "#goto 30 -48 440" in l]; done = [t for t, l in b.g.said(k) if "All done" in l]; times.append(done[0] - sent[-1] if done else None)
+        b.c("tp @p 0.5 -45 440.5 -90 0", "(3 s)"); b.mark(); k = now(b); b.t("#goto 30 -48 440"); b.g.until(lambda q: q["pos"][0] >= 30, 30); time.sleep(.3); b.t("#stop"); rows = since(b, k)
+        sent = [int(l.split()[1]) for l in open(b.g.rec, encoding="utf-8", errors="replace") if l.startswith("S ") and "#goto 30 -48 440" in l]; done = [r[0] for r in rows if r[3][0] >= 30]; times.append(done[0] - sent[-1] if done else None)
     ok = sorted(t for t in times if t is not None); b.check("3.24", c3_24.__doc__, None, f"{times} ticks, the middle one {ok[len(ok) // 2] if len(ok) == 5 else None}. Part 2 isn't in this run, so these are only noted. --build old gives the times to compare with", "the middle time at most 2 ticks over the old build's")
 
 

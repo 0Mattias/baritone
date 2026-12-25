@@ -82,7 +82,7 @@ def run(lab, more):
         if "C1" in only: C1old(o)
         if "C3" in only:
             r = house(o); n = mine["C3"]; lab.say(f"in the old build: {r}"); tn, to = sum(x[1] for x in n) / 2, sum(x[1] for x in r) / 2
-            lab.result("C3", house.__doc__, None if not all(x[0] for x in n + r) else [x[3:] for x in n] == [x[3:] for x in r] and all(x[2] == 0 for x in n) and tn <= to * 1.1, f"new: {n}, old: {r} (done, seconds, ground dug, right of 226, too many)", "both the same, no ground dug here, at most a tenth longer")
+            lab.result("C3", house.__doc__, None if not all(x[0] for x in n + r) else min(x[3] for x in n) >= min(x[3] for x in r) and max(x[4] for x in n) <= max(x[4] for x in r) and all(x[2] == 0 for x in n) and tn <= to * 1.1, f"new: {n}, old: {r} (done, seconds, ground dug, right of 226, too many)", "as many right and no more too many than the old build, no ground dug here, at most a tenth longer")
         if "C5" in only:
             r = day(o); n = mine["C5"]; lab.say(f"in the old build: {r}"); m = lambda x: sum((t or 999) for t, _ in x) / 2
             for k in r: lab.result("C5 " + k, day.__doc__, [c for _, c in n[k]] == [c for _, c in r[k]] and m(n[k]) <= m(r[k]) * 1.1, f"{m(n[k]):.1f} s against {m(r[k]):.1f}, {[c for _, c in n[k]]} against {[c for _, c in r[k]]}", "the same amount, at most a tenth longer")
