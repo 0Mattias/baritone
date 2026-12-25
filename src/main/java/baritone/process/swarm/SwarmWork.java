@@ -598,6 +598,8 @@ public final class SwarmWork {
                 return "coming back";
             case STEP:
                 return "going into a portal";
+            case OUT:
+                return "getting out of lava";
             case SHUT:
                 return "closing itself in";
             default:
