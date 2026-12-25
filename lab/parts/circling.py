@@ -49,6 +49,15 @@ def run(lab, more):
         odd = [n for n, f, c in fs if any(w in l for l in f["chat"] for w in WORDS)]
         lab.result(f"circling 8 {names[0]}..{names[-1]}", "Ordinary flights lose nothing", all(f["end"] == "LANDED" for _, f, _ in fs) and sum(bool(f["hurt"]) for _, f, _ in fs) <= 2 and not odd, f"{sum(f['end'] == 'LANDED' for _, f, _ in fs)} of {len(fs)} landed, {sum(f['end'] == 'DIED' for _, f, _ in fs)} died, {sum(bool(f['hurt']) for _, f, _ in fs)} hit something, said a word of the cure: {odd}", "36 of 36, nobody dies, at most 2 hit a wall, none says one")
         return
+    if row == 10:  # put somewhere else right after #elytra, as by #home or a server that has something to say about where he is
+        seed, start, goal = WHERE["H3"]; other = WHERE["H2"][1]; s = server(lab, seed, a.view); got = {}
+        for build, n in (("new", a.n or 10), ("old", 3)):
+            g = lab.game("Cure" if build == "new" else "Without", build, view=a.view, heap="3G").start().join()
+            for i in range(n):
+                f = fly(lab, s, g, goal, other, limit=2400, over=moved(lab, s, g, start, 0.3 + i % 5)); c = say(lab, build, "teleported", i + 1, f); why(lab, g, f, 0) if i < 2 else None; got.setdefault(build, []).append(f)
+            g.stop()
+        n, o = got["new"], got["old"]; good = lambda fs: sum(f["end"] == "LANDED" and f["off"] <= 100 for f in fs)
+        lab.result("circling 10", "Teleported on the way", good(n) == len(n), f"with the cure {good(n)} of {len(n)} land at the goal, without it {good(o)} of {len(o)}", "all"); return
     route = {1: "M11", 2: "M11", 3: "S2-5", 4: "H4", 5: "S2-5", 6: "S2-5", 7: "H4"}[row]; seed, start, goal = WHERE[route]
     sets = {1: ["elytraFindWayOut false"], 4: ["elytraFindWayOut false"], 7: ["elytraFindWayOut false", "disconnectOnArrival true"]}.get(row, [])
     plan = {1: [("new", 4), ("old", 2)], 2: [("new", 4), ("old", 4)], 3: [("new", 20)], 4: [("new", 20)], 5: [("new", 10), ("old", 2)], 6: [("new", 2)], 7: [("new", 3)]}[row]
@@ -75,6 +84,15 @@ def run(lab, more):
     elif row == 5: lab.result("circling 5", "Touched down on the way", sum(f["up"] and f["landed"] for f in n) >= 9 * len(n) // 10 and not any(f["died"] for f in n), f"with the cure {sum(bool(f['up']) for f in n)} of {len(n)} in the air within 6 s, {sum(f['landed'] for f in n)} land at the goal, {sum(f['died'] for f in n)} died. Without it {sum(bool(f['up']) for f in o)} of {len(o)} take off", "9 of 10, none dies")
     elif row == 6: lab.result("circling 6", "The same with a chest open", all(f["stayed"] and f["up"] for f in n), f"{[(f['stayed'], f['up']) for f in n]} (stayed while it was open, in the air within 6 s)", "2 of 2")
     elif row == 7: lab.result("circling 7", "Logging out", all(f["out"] and f["ground"] for f in n), f"{[(f['out'], f['ground'], f['say']) for f in n]} (logged out, stood on the ground)", "3 of 3 on the ground")
+
+
+def moved(lab, s, g, to, after):
+    t = {"at": None}
+    def over(st):
+        if t["at"] is None and "nether" in st["dim"]: t["at"] = time.monotonic() + after
+        if t["at"] and time.monotonic() > t["at"]: s(NETHER + f"tp {g.name} {to[0]} {to[1]} {to[2]} 0 0"); t["at"] = float("inf")
+        return False
+    return over
 
 
 def flew(g):
