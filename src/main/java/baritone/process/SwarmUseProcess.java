@@ -987,6 +987,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                 }
                 this.since = before;
                 if (digs) {
+                    // whoever floats digs five times as slowly, and here each second counts
+                    baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, isFree(ctx.world(), feet.below()));
                     return STAY;
                 }
             }
