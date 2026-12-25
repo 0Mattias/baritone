@@ -114,7 +114,7 @@ impl Walkers for Crew {
         out.into_iter().map(|d| match d {
             plan::Down::Order(o) => Down::Order(Order { bot: o.bot, n: o.n, t: now, until: o.until, job: format!("w{}", o.task), act: match o.act {
                 plan::Act::Halt => Act::Halt,
-                plan::Act::Go { to, near } => Act::Go { to: spot(to), near: near.max(0) as u32 },
+                plan::Act::Go { to, near, gently } => Act::Go { to: spot(to), near: near.max(0) as u32, gently },
                 plan::Act::Build { site, area: a, off } => { let (corner, sum) = self.corner(&site); Act::Build { file: site.name.clone(), corner, sum, area: area(a), off: off.into_iter().map(area).collect() } }
                 plan::Act::Farm { area: a, seeds } => Act::Farm { area: area(a), seeds: seeds.map(|s| s.to_string()) },
                 plan::Act::Fish { stand, water } => Act::Fish { stand: spot(stand), water: spot(water) },

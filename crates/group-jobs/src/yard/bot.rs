@@ -147,7 +147,7 @@ impl Bot {
         if self.report.how != How::Going { return; }
         match o.act {
             Act::Halt => self.report.how = How::Done,
-            Act::Go { to, near } => {
+            Act::Go { to, near, .. } => {
                 if self.at.flat(to) <= f64::from(near) + 0.5 && (self.at.y - to.y).abs() <= 3 { self.report.how = How::Done; return; }
                 let goals = Area::new(to, to).grow(near, 3, 3).all().filter(|p| w.stand(*p)).map(|p| (p, 0.)).collect();
                 if !self.walk(w, others, now, goals, None, &[]) { self.report.how = How::Stuck(Why::NoWay); }

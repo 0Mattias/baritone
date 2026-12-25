@@ -316,10 +316,10 @@ impl Boss {
                 }
             }
             for (to, who) in far {
-                let going = |b: &Bot| b.order.as_ref().is_some_and(|o| o.act == Act::Go { to, near: 4 } && matches!(b.on(o.task), On::NotYet | On::Going));
+                let going = |b: &Bot| b.order.as_ref().is_some_and(|o| o.act == Act::Go { to, near: 4, gently: false } && matches!(b.on(o.task), On::NotYet | On::Going));
                 let free = self.bots.values().filter(|b| b.here() && !acts.contains_key(&b.id) && who.as_ref().is_none_or(|w| w.contains(&b.id)));
                 let Some(b) = free.min_by(|a, b| going(b).cmp(&going(a)).then(a.at().flat(to).total_cmp(&b.at().flat(to)))) else { continue };
-                if !going(b) { self.next += 1; acts.insert(b.id.clone(), (0, self.next, Act::Go { to, near: 4 })); }
+                if !going(b) { self.next += 1; acts.insert(b.id.clone(), (0, self.next, Act::Go { to, near: 4, gently: false })); }
             }
             self.park(&shoo, &mut acts);
         }
@@ -386,16 +386,26 @@ impl Boss {
             // On its way out already.
             if let Some(o) = &bot.order && let Act::Go { .. } = o.act && matches!(bot.on(o.task), On::NotYet | On::Going) { acts.insert(b.clone(), (0, o.task, o.act.clone())); continue; }
             let p = bot.at();
-            let Some(g) = grounds.iter().find(|g| g.grow(1, 2, 3).has(p)) else { if shoo.contains(&b) { self.next += 1; acts.insert(b.clone(), (0, self.next, Act::Go { to: p.add(3, 0, 3), near: 1 })); } continue };
+            let Some(g) = grounds.iter().find(|g| g.grow(1, 2, 3).has(p)) else {
+                if shoo.contains(&b) {
+                    let to = p.add(3, 0, 3);
+                    let gently = bot.order.as_ref().is_none_or(|o| o.act != Act::Go { to, near: 1, gently: true });
+                    self.next += 1;
+                    acts.insert(b.clone(), (0, self.next, Act::Go { to, near: 1, gently }));
+                }
+                continue
+            };
             let (w, e, n, s) = (p.x - g.min.x, g.max.x - p.x, p.z - g.min.z, g.max.z - p.z);
             let y = g.min.y;
             let mut out = [(w, Pos { x: g.min.x - 4, y, z: p.z }), (e, Pos { x: g.max.x + 4, y, z: p.z }), (n, Pos { x: p.x, y, z: g.min.z - 4 }), (s, Pos { x: p.x, y, z: g.max.z + 4 })];
             out.sort_by_key(|o| o.0);
-            // Off the nearest side, or the next one if there was no way to the last.
-            let last = bot.order.as_ref().and_then(|o| out.iter().position(|(_, q)| o.act == Act::Go { to: *q, near: 1 }));
-            let to = out[last.map_or(0, |i| (i + 1) % 4)].1;
+            // Off the nearest side, or the next one if there was no way to the last. Somebody's house may stand there, so nothing gets
+            // broken before all four have been tried.
+            let last = bot.order.as_ref().and_then(|o| if let Act::Go { to, near: 1, gently } = o.act { out.iter().position(|(_, q)| *q == to).map(|i| (i, gently)) } else { None });
+            let (side, gently) = match last { None => (0, true), Some((3, _)) => (0, false), Some((i, gently)) => (i + 1, gently) };
+            let to = out[side].1;
             self.next += 1;
-            acts.insert(b.clone(), (0, self.next, Act::Go { to, near: 1 }));
+            acts.insert(b.clone(), (0, self.next, Act::Go { to, near: 1, gently }));
         }
     }
 }

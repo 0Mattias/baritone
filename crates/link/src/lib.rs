@@ -165,7 +165,7 @@ pub enum Act {
     /// Stop working on foot as soon as it is safe, let go of all keys, and stand there. In the air: come down like `Land`.
     Halt,
     /// Walk to within `near` blocks of `to`.
-    Go { to: Spot, near: u32 },
+    Go { to: Spot, near: u32, /** Without breaking or placing anything on the way. A bot that finds no way like that is stuck. */ #[serde(default, skip_serializing_if = "std::ops::Not::not")] gently: bool },
     /// Make `area` as the plan in `file` says, with the plan's lowest corner at `corner`. Every bot has that file itself. `off` are
     /// the parts of others: no digging and no scaffolding there.
     Build { file: String, corner: Spot, area: Area, /** CRC-32 of the planner's own copy of the file, as 8 hex digits. */ #[serde(default, skip_serializing_if = "Option::is_none")] sum: Option<String>, #[serde(default, skip_serializing_if = "Vec::is_empty")] off: Vec<Area> },
@@ -233,7 +233,7 @@ mod tests {
     fn work_on_foot_survives_the_trip() {
         let goods = Goods::from([("oak_planks".into(), 64), ("glass".into(), 3)]);
         let (a, area) = ([-5, 64, 12], [[-5, 64, 12], [4, 70, 20]]);
-        let acts = [Act::Halt, Act::Go { to: a, near: 1 }, Act::Build { file: "house.schem".into(), corner: a, area, sum: Some("0a1b2c3d".into()), off: vec![area] }, Act::Build { file: "house.schem".into(), corner: a, area, sum: None, off: vec![] }, Act::Farm { area, seeds: None }, Act::Farm { area, seeds: Some("carrot".into()) }, Act::Fish { stand: a, water: a }, Act::Take { chest: a, goods: goods.clone() }, Act::Put { chest: a, keep: Goods::new() }];
+        let acts = [Act::Halt, Act::Go { to: a, near: 1, gently: false }, Act::Go { to: a, near: 1, gently: true }, Act::Build { file: "house.schem".into(), corner: a, area, sum: Some("0a1b2c3d".into()), off: vec![area] }, Act::Build { file: "house.schem".into(), corner: a, area, sum: None, off: vec![] }, Act::Farm { area, seeds: None }, Act::Farm { area, seeds: Some("carrot".into()) }, Act::Fish { stand: a, water: a }, Act::Take { chest: a, goods: goods.clone() }, Act::Put { chest: a, keep: Goods::new() }];
         for act in acts { assert!(act.on_foot()); let d = Down::Order(Order { bot: "a".into(), n: 7, t: 41, until: 81, job: "w3".into(), act }); assert_eq!(Down::read(&d.line()).unwrap(), d); }
         for what in [Glance::Build { file: "house.schem".into(), corner: a, area, sum: None }, Glance::Build { file: "house.schem".into(), corner: a, area, sum: Some("0a1b2c3d".into()) }, Glance::Crops { area }, Glance::Water { area }] { let d = Down::Look { bot: "a".into(), id: 9, what }; assert_eq!(Down::read(&d.line()).unwrap(), d); }
         for how in [How::Going, How::Done, How::Stuck { why: "out".into(), who: None, at: None }, How::Stuck { why: "blocked".into(), who: Some("Bravo".into()), at: Some(a) }] {
