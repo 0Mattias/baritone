@@ -324,6 +324,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             logDirect("Joined the swarm at " + this.address);
         }
         this.bot.sightDelay(Baritone.settings().swarmSightDelay.value);
+        this.bot.pace(baritone.ticksPerServerTick());
         for (String line = this.link.poll(); line != null; line = this.link.poll()) {
             if (this.land != null && this.land.hear(line, ctx.player().getGameProfile().getName(), ctx.world(), this.link::send, this.link::hasRoom)) {
                 continue;
