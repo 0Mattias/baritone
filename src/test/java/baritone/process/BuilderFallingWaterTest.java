@@ -79,7 +79,7 @@ public class BuilderFallingWaterTest {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
-                return blocks.get(x, y, z);
+                return blocks.get(x, y + minY, z);
             }
 
             @Override
