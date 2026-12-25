@@ -136,10 +136,13 @@ public class SwarmSoarTest {
     }
 
     @Test
-    public void staysLowWhereTheLandIsNotLoaded() {
-        final SwarmSky sky = sky(4000, 80);
-        sky.edge = 0;
-        chase(new SwarmBot("a", 0, true), sky, new Vec3(300, 80, 0), new Vec3(1.68, 0, 0), 600);
-        assertTrue("up to " + sky.highest, sky.highest < 100);
+    public void overLandThatIsNotLoadedItOnlyClimbsOverTheMountains() {
+        for (final int left : new int[]{400, 90}) {
+            final SwarmSky sky = sky(4000, 80);
+            sky.edge = 0;
+            sky.elytra = left;
+            chase(new SwarmBot("a", 0, true), sky, new Vec3(300, 80, 0), new Vec3(1.68, 0, 0), 600);
+            assertTrue("with " + left + " left up to " + sky.highest, left > 100 ? sky.highest > 190 && sky.highest < 215 : sky.highest < 100);
+        }
     }
 }

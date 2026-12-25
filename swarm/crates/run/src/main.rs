@@ -87,8 +87,13 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
     let mut t: Vec<_> = touched.into_iter().collect();
     t.sort();
     for (how, (hit, all)) in t { println!("{how}: touched in {hit} of {all} flights"); }
-    let sum = |f: fn(&swarm_run::measure::Trouble) -> u32| show.flown.iter().flat_map(|(f, _)| f.trouble.values()).map(f).sum::<u32>();
-    println!("walls hit: {}, came down: {}, died: {}", sum(|t| t.walls), sum(|t| (t.down && !t.died) as u32), sum(|t| t.died as u32));
+    // The runner by itself, so that the first numbers say how well the bots fly.
+    let runner = show.runner().to_string();
+    let sum = |its: bool, f: fn(&swarm_run::measure::Trouble) -> u32| show.flown.iter().flat_map(|(f, _)| &f.trouble).filter(|(b, _)| (**b == runner) == its).map(|(_, t)| f(t)).sum::<u32>();
+    let all = |its: bool| (sum(its, |t| t.walls), sum(its, |t| (t.down && !t.died) as u32), sum(its, |t| t.died as u32));
+    let ((w, c, d), (rw, rc, rd)) = (all(false), all(true));
+    println!("walls hit: {w}, came down: {c}, died: {d}");
+    println!("and the runner: {rw} walls, came down {rc} times, died {rd} times");
 }
 
 fn stamp() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
