@@ -25,10 +25,12 @@ import baritone.api.utils.gui.BaritoneToast;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CopperChestBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 
@@ -256,6 +258,10 @@ public final class Settings {
             // Leave Empty by Default
     ));
 
+    private static Stream<Block> copperChests() {
+        return BuiltInRegistries.BLOCK.stream().filter(CopperChestBlock.class::isInstance); // four ages, each of them waxed or not
+    }
+
     /**
      * blocks that baritone shouldn't break, but can if it needs to.
      */
@@ -268,7 +274,7 @@ public final class Settings {
             Blocks.TURTLE_EGG, // these two are gone for good
             Blocks.SPAWNER,
             Blocks.SHULKER_BOX
-    ), Blocks.DYED_SHULKER_BOX.asList().stream()).collect(Collectors.toCollection(ArrayList::new)));
+    ), Stream.concat(Blocks.DYED_SHULKER_BOX.asList().stream(), copperChests())).collect(Collectors.toCollection(ArrayList::new)));
 
     /**
      * this multiplies the break speed, if set above 1 it's "encourage breaking" instead
@@ -1685,6 +1691,20 @@ public final class Settings {
      * It tells the planner's computer what is built around this player.
      */
     public final Setting<Boolean> swarmLand = new Setting<>(false);
+
+    /**
+     * Whether a swarm's planner may send this player out as a scout. It then flies high over the land with hardly any
+     * fireworks, and tells the planner about each chunk that the server sends: a tiny map, and which blocks and things in it aren't
+     * plain nature. What is buried is left out, see {@link #swarmScoutDeep}. Text on signs, names of pets and what is in chests is
+     * never told. To change it later, reset {@link #swarmPlanner} and set it again.
+     */
+    public final Setting<Boolean> swarmScout = new Setting<>(false);
+
+    /**
+     * With {@link #swarmScout}, also tell of what is below the ground, where a player couldn't see it. The server sends that with
+     * each chunk, but most servers count it as cheating to look.
+     */
+    public final Setting<Boolean> swarmScoutDeep = new Setting<>(false);
 
     /**
      * Sneak when magma blocks are under feet

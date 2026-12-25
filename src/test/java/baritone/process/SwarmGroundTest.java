@@ -318,6 +318,43 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Whoever had nothing left to build went to stand in the house next door, through its wall
+     */
+    @Test
+    public void makesRoomWithoutBreakingAnything() {
+        this.yard.stand(1, 64, 1);
+        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true, new SwarmBox(-3, 60, -2, 6, 70, 9));
+        assertNull(this.ground.begin(go));
+        assertEquals(COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(5, 63, 1, Blocks.DIRT.defaultBlockState()), 0);
+        this.ground.isPlacing(new BlockPos(5, 63, 2), new ItemStack(Items.DIRT));
+        final CalculationContext context = new CalculationContext(this.yard.baritone);
+        assertEquals(COST_INF, context.costOfPlacingAt(5, 65, 1, Blocks.AIR.defaultBlockState()), 0);
+        assertEquals(COST_INF, context.breakCostMultiplierAt(5, 63, 1, Blocks.DIRT.defaultBlockState()), 0);
+        assertEquals("what it stood on itself", 1, context.breakCostMultiplierAt(5, 63, 2, Blocks.DIRT.defaultBlockState()), 0);
+        final Goal out = this.walk.onTick(false, true).goal;
+        assertFalse(out.isInGoal(6, 64, 1));
+        assertTrue("whichever side", out.isInGoal(7, 64, 1) && out.isInGoal(1, 64, -3) && out.isInGoal(-4, 66, 1));
+        assertTrue("north is nearest", out.heuristic(1, 64, 0) < out.heuristic(1, 64, 1) && out.heuristic(2, 64, 1) == out.heuristic(1, 64, 1));
+        this.wait(40);
+        this.walk.onTick(true, true);
+        assertTrue(this.ground.look(go).noWay);
+
+        // out of what it has built itself it may climb, and nobody's house is in there
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        this.start(build(LEFT));
+        assertNull(this.ground.begin(SwarmTask.go("i", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true, new SwarmBox(-3, 60, -2, 6, 70, 9))));
+        final CalculationContext inside = new CalculationContext(this.yard.baritone);
+        assertTrue(inside.costOfPlacingAt(1, 65, 1, Blocks.AIR.defaultBlockState()) < COST_INF);
+        assertEquals(COST_INF, inside.costOfPlacingAt(20, 65, 1, Blocks.AIR.defaultBlockState()), 0);
+        assertEquals(COST_INF, inside.breakCostMultiplierAt(1, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+
+        final SwarmTask hard = SwarmTask.go("h", new int[]{9, 64, 1}, 1);
+        assertNull(this.ground.begin(hard));
+        this.walk.onTick(true, true);
+        assertFalse("there it may dig", this.ground.look(hard).noWay);
+    }
+
+    /**
      * With nothing to put under its feet it dug itself out of the roof it had just helped to finish, and nobody looked there again
      */
     @Test
@@ -610,6 +647,77 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It went back in through the last hole for what somebody had stood on, had to put something there again to get out, and in
+     * one house of fifty was shut in and dug its way out below the floor
+     */
+    @Test
+    public void takesStepsOutThroughTheHoleAboveThem() {
+        final BlockState[][][] box = new BlockState[4][4][4];
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                for (int y = 0; y < 4; y++) {
+                    final boolean inside = x % 3 != 0 && z % 3 != 0 && y % 3 != 0;
+                    box[x][z][y] = (inside ? Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    if (!inside && !(x == 1 && z == 1 && y == 3)) {
+                        this.yard.put(4 + x, 64 + y, 4 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.put(5, 65, 5, Blocks.DIRT);
+        this.yard.file("box.schem", box);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.stand(1, 64, 1);
+        final SwarmTask ceiling = SwarmTask.build("w", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 67, 4, 7, 67, 7), null, List.of());
+        this.start(ceiling);
+        Goal goal = this.builderTick(false).goal;
+        assertNotNull(goal);
+        assertTrue("from the edge of the hole", goal.isInGoal(6, 68, 5) && goal.isInGoal(5, 68, 6));
+        assertFalse("not in there", goal.isInGoal(5, 66, 5) || goal.isInGoal(6, 65, 5) || goal.isInGoal(5, 68, 5));
+        this.ground.look(ceiling);
+        assertEquals("somebody else's, but it's in the way", 1, this.ground.look(ceiling).extra);
+        this.builderTick(true);
+        this.builderTick(true);
+        goal = this.builderTick(false).goal;
+        assertTrue("unless there's no other way", goal.isInGoal(5, 66, 5) || goal.isInGoal(6, 65, 5) || goal.isInGoal(5, 68, 5));
+
+        this.yard.put(5, 65, 5, Blocks.AIR);
+        this.start(SwarmTask.build("x", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 67, 4, 7, 67, 7), null, List.of()));
+        goal = this.builderTick(false).goal;
+        assertTrue("then it's closed", goal.isInGoal(5, 68, 5) || goal.isInGoal(6, 68, 5));
+    }
+
+    /**
+     * Whoever was in there while somebody else closed the ceiling dug their way out
+     */
+    @Test
+    public void leavesAHoleOpenForWhoeverIsInThere() {
+        final BlockState[][][] box = new BlockState[4][4][4];
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                for (int y = 0; y < 4; y++) {
+                    final boolean inside = x % 3 != 0 && z % 3 != 0 && y % 3 != 0;
+                    box[x][z][y] = (inside ? Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    if (!inside && !(x == 1 && z == 1 && y == 3)) {
+                        this.yard.put(4 + x, 64 + y, 4 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("box.schem", box);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.stand(1, 64, 1);
+        this.yard.someoneAt("Bravo", 6.5, 65, 6.5);
+        this.start(SwarmTask.build("w", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 67, 4, 7, 67, 7), null, List.of()));
+        Goal goal = this.builderTick(false).goal;
+        assertTrue("it waits where it is", goal.isInGoal(1, 64, 1));
+        for (int tick = 0; tick < 200; tick++) {
+            goal = this.builderTick(false).goal;
+        }
+        assertFalse("but not for ever", goal.isInGoal(1, 64, 1));
+    }
+
+    /**
      * What it stood on falls down when it's taken away, and some of that stayed on the ground beside the house
      */
     @Test
@@ -688,6 +796,44 @@ public class SwarmGroundTest {
         this.builderTick(true);
         progress = this.ground.look(task);
         assertTrue(progress.noWay);
+    }
+
+    /**
+     * Cobblestone is something to stand on as well, so a bot took the first house down again when it built the next one close by
+     */
+    @Test
+    public void leavesItsLastHouseAlone() {
+        final BlockState[][][] floor = new BlockState[3][3][1];
+        for (final BlockState[][] row : floor) {
+            for (final BlockState[] column : row) {
+                column[0] = Blocks.COBBLESTONE.defaultBlockState();
+            }
+        }
+        this.yard.file("floor.schem", floor);
+        this.yard.stand(4, 64, 4);
+        final SwarmTask first = SwarmTask.build("w", "floor.schem", new int[]{6, 64, 6}, new SwarmBox(4, 64, 4, 10, 66, 10), null, List.of());
+        this.start(first);
+        for (int x = 6; x < 9; x++) {
+            for (int z = 6; z < 9; z++) {
+                this.ground.isPlacing(new BlockPos(x, 64, z), new ItemStack(Items.COBBLESTONE));
+                this.yard.put(x, 64, z, Blocks.COBBLESTONE);
+            }
+        }
+        this.ground.isPlacing(new BlockPos(9, 64, 9), new ItemStack(Items.COBBLESTONE));
+        this.yard.put(9, 64, 9, Blocks.COBBLESTONE);
+        this.ground.look(first);
+        assertEquals("only what it stood on", 1, this.ground.look(first).extra);
+        this.yard.put(9, 64, 9, Blocks.AIR);
+        this.ground.look(first);
+        assertTrue(this.ground.look(first).done);
+        for (final int[] corner : new int[][]{{9, 64, 6}, {10, 64, 6}, {11, 64, 6}, {6, 65, 6}}) {
+            final SwarmTask next = SwarmTask.build("x", "floor.schem", corner, new SwarmBox(corner[0] - 2, corner[1], corner[2] - 2, corner[0] + 4, corner[1] + 2, corner[2] + 4), null, List.of());
+            this.start(next);
+            this.ground.look(next);
+            final SwarmWork.Progress progress = this.ground.look(next);
+            assertEquals("the one at " + corner[0] + " " + corner[1], 0, progress.extra);
+            assertEquals(9, progress.left);
+        }
     }
 
     /**

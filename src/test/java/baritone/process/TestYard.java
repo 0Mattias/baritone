@@ -757,6 +757,7 @@ final class TestYard implements AutoCloseable {
         Other other = TestBaritone.allocate(Other.class);
         other.profile = new GameProfile(new UUID(0, name.hashCode()), name);
         TestBaritone.set(Entity.class, other, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, other, "blockPosition", BlockPos.containing(x, y, z));
         TestBaritone.set(Entity.class, other, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
         players.add(other);
     }
