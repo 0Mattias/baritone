@@ -491,7 +491,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (ticksLeftInLava == 0) {
             return;
         }
-        boolean out = !isSwimmingInLava() && !isInAStream() && (ctx.player().onGround() || ctx.player().getAbilities().flying);
+        boolean out = !isSwimmingInLava() && !isInAStream() && (ctx.player().onGround() || ctx.player().getAbilities().flying
+                || MovementHelper.isWater(ctx.world().getBlockState(ctx.playerFeet()))); // still water will do, a path goes on from there
         if (ticksLeftInLava < 0) {
             ticksLeftInLava = out ? 0 : -1;
             return;
