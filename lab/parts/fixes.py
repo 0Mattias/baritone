@@ -30,7 +30,7 @@ def sea(lab, build, n):
     s("forceload add -112 200 111 260", "(5 s)", "fill -60 63 210 60 63 250 water")
     for i in range(n):
         for how in got:
-            refill(s); d = leader(lab)
+            s("clear @a elytra", "(3 s)"); refill(s); d = leader(lab) # whoever still glides goes on doing so after a tp
             for j, x in enumerate(names): s(f"effect give {x} resistance 3 4 true", f"tp {x} {-30 + 20 * j}.5 63 {0.5 if how == 'deep' else 230.5} 0 0")
             d.wait(names, lambda st: True, 60)
             s("clear @a firework_rocket"); d.order(names, {"do": "land"}); time.sleep(6)
