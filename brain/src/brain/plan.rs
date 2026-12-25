@@ -931,7 +931,7 @@ impl Brain {
         self.keep.blocks = blocks + 64;
         // at sea there is nothing to pack, and nowhere to put a table down
         // half of the bridge is enough to go with. the rest it digs in the End, and here it's deep down, with lava around it and all its eyes on it
-        let fit = self.policy.route == Route::Bridge && s.bag.blocks() >= 512 && s.bag.uses(Item::DiamondPick) >= 500 && s.armour() >= 18.0 && s.bag.food() >= self.policy.food && s.bag.best_sword().is_some();
+        let fit = self.policy.route == Route::Bridge && s.bag.blocks() >= 928 && s.bag.uses(Item::DiamondPick) >= 500 && s.armour() >= 18.0 && s.bag.food() >= self.policy.food && s.bag.best_sword().is_some();
         if !s.wet && !fit && (!there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0) {
             if let Some(order) = self.ready(s, blocks) {
                 return order;
@@ -1061,6 +1061,11 @@ impl Brain {
             if s.bag.blocks() < 900 && out < 90.0 {
                 self.say("more blocks for the bridge");
                 return Order::Mine { what: Find::EndStone, n: 960 };
+            }
+            // it comes in on a platform next to the island, and the stones are on the island
+            if s.bag.blocks() < 900 && out < 200.0 && s.bag.best_pick().is_some() && !matches!(self.order, Order::Bridge { .. }) {
+                self.say("more blocks for the bridge");
+                return Order::Go { x: (s.x * 60.0 / out).round(), z: (s.z * 60.0 / out).round() };
             }
             // straight out from where it is
             let k = 1100.0 / out.max(1.0);

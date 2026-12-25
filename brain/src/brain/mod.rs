@@ -183,7 +183,7 @@ impl Brain {
             s
         };
         if s.bag.count(Item::Eye) >= 6 {
-            self.keep.blocks = self.keep.blocks.max(640);
+            self.keep.blocks = self.keep.blocks.max(self.policy.bridge + 64);
         }
         if self.policy.guard
             && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, s.t - self.lurks, &mut self.why)
