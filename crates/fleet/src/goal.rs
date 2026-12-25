@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use scouts::area::Way;
 use swarm_link::ground::Spot;
 
 /// Bots by name, groups by name, or `all`. Spelling in capitals or not doesn't matter.
@@ -27,6 +28,23 @@ impl Shape {
     pub fn name(self) -> &'static str { match self { Shape::Wedge => "wedge", Shape::Line => "line", Shape::Trail => "trail", Shape::Ring => "ring" } }
 }
 
+/// The land that scouts are to look at, in blocks: x and z.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Look {
+    /// Between two corners.
+    Box([i32; 2], [i32; 2]),
+    /// So far around a place.
+    Round([i32; 2], i32),
+    /// So far around where they are now.
+    Here(i32),
+    /// From where they are now in one direction.
+    Way { way: Way, far: i32, wide: i32 },
+}
+/// How far scouts look around when nobody says, and how wide a strip is.
+pub const AROUND: i32 = 2000;
+pub const WIDE: i32 = 2000;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "lowercase")]
 pub enum Goal {
@@ -36,6 +54,9 @@ pub enum Goal {
     Follow { who: Who, whom: String, #[serde(default)] shape: Shape },
     /// Surround another player and close in.
     Intercept { who: Who, whom: String },
+    /// Fly over all of that land, keep what they see, and tell where people made something. A number as `who` means any so many. With
+    /// `again` they also look at what is known already.
+    Scout { who: Who, to: Look, #[serde(default, skip_serializing_if = "std::ops::Not::not")] again: bool },
     /// Circle where they are now.
     Hold { who: Who },
     /// Drop what they're doing and come down where they are.
@@ -62,6 +83,12 @@ pub const WORDS: &str = "\
 goto WHO X Z [HEIGHT]        fly there and circle
 follow WHO NAME [SHAPE]      stay with a player or a bot: wedge, line, trail, ring
 intercept WHO NAME           surround another player and close in
+scout WHO DIRECTION FAR [WIDE]
+                             map a strip and tell where people made something: scout 3 north 5000
+scout WHO X Z RADIUS         the same around a place, or X1 Z1 X2 Z2 for two corners, or just a
+                             RADIUS around them. A number as WHO means any so many. With again
+                             at the end they also look at what is known already
+finds [HOW MANY]             what scouts found, best first
 hold WHO                     circle here
 land WHO                     come down here
 stop                         everybody comes down, and nothing starts until you say release
@@ -96,6 +123,24 @@ impl Goal {
                 Goal::Follow { who: who(1)?, whom: word(2, "somebody to follow")?.into(), shape }
             }
             "intercept" | "catch" => { most(3)?; Goal::Intercept { who: who(1)?, whom: word(2, "somebody to intercept")?.into() } }
+            "scout" | "map" | "explore" => {
+                let again = w.len() > 2 && w[w.len() - 1].eq_ignore_ascii_case("again");
+                let n = w.len() - again as usize;
+                let who = who(1)?;
+                let to = match w.get(2).filter(|_| n > 2) {
+                    None => Look::Here(AROUND),
+                    Some(d) => if let Some(way) = Way::read(d) {
+                        if n > 5 { return Err(format!("what is {}?", w[5])); }
+                        Look::Way { way, far: if n > 3 { whole(3, "how far")? } else { return Err("scout needs how far".into()) }, wide: if n > 4 { whole(4, "how wide")? } else { WIDE } }
+                    } else { match n {
+                        3 => Look::Here(whole(2, "a radius")?),
+                        5 => Look::Round([whole(2, "X and Z")?, whole(3, "X and Z")?], whole(4, "a radius")?),
+                        6 => Look::Box([whole(2, "two corners")?, whole(3, "two corners")?], [whole(4, "two corners")?, whole(5, "two corners")?]),
+                        _ => return Err("scout needs a direction and how far, or X Z RADIUS, or X1 Z1 X2 Z2".into()),
+                    } }
+                };
+                Goal::Scout { who, to, again }
+            }
             "hold" | "wait" => { most(2)?; Goal::Hold { who: who(1)? } }
             "land" => { most(2)?; Goal::Land { who: who(1)? } }
             // A stop is never misread. Whatever comes after it that isn't a name of its own means everybody.
@@ -122,6 +167,16 @@ impl fmt::Display for Goal {
             Goal::Goto { who, x, z, y } => { write!(f, "goto {who} {} {}", x.round(), z.round())?; if let Some(y) = y { write!(f, " {}", y.round())?; } Ok(()) }
             Goal::Follow { who, whom, shape } => write!(f, "follow {who} {whom} {}", shape.name()),
             Goal::Intercept { who, whom } => write!(f, "intercept {who} {whom}"),
+            Goal::Scout { who, to, again } => {
+                match to {
+                    Look::Box(a, b) => write!(f, "scout {who} {} {} {} {}", a[0], a[1], b[0], b[1]),
+                    Look::Round(m, r) => write!(f, "scout {who} {} {} {r}", m[0], m[1]),
+                    Look::Here(r) => write!(f, "scout {who} {r}"),
+                    Look::Way { way, far, wide } => write!(f, "scout {who} {} {far} {wide}", way.name()),
+                }?;
+                if *again { f.write_str(" again")?; }
+                Ok(())
+            }
             Goal::Hold { who } => write!(f, "hold {who}"),
             Goal::Land { who } => write!(f, "land {who}"),
             Goal::Stop => f.write_str("stop"),
@@ -143,11 +198,16 @@ mod tests {
 
     #[test]
     fn words_and_json_say_the_same() {
-        for l in ["goto Alpha,Bravo 100 -200", "goto all 5 6 180", "follow A Runner ring", "intercept all Runner", "hold B", "land Echo", "stop", "release", "group A Alpha,Bravo", "group A none", "end 4"] {
+        for l in ["goto Alpha,Bravo 100 -200", "goto all 5 6 180", "follow A Runner ring", "intercept all Runner", "scout 3 north 5000 800", "scout all -5 6 700", "scout A,B 0 0 -900 800 again", "scout all 900", "hold B", "land Echo", "stop", "release", "group A Alpha,Bravo", "group A none", "end 4"] {
             let g = Goal::read(l).unwrap();
             assert_eq!(g.to_string(), l);
             assert_eq!(Goal::read(&serde_json::to_string(&g).unwrap()).unwrap(), g);
         }
+    }
+    #[test]
+    fn scouts_go_with_few_words() {
+        for (l, g) in [("scout 2 North 5000", Goal::Scout { who: Who::one("2"), to: Look::Way { way: Way::North, far: 5000, wide: WIDE }, again: false }), ("scout all", Goal::Scout { who: Who::all(), to: Look::Here(AROUND), again: false }), ("scout all again", Goal::Scout { who: Who::all(), to: Look::Here(AROUND), again: true })] { assert_eq!(Goal::read(l), Ok(g), "{l}"); }
+        for (l, says) in [("scout", "needs a bot"), ("scout all north", "how far"), ("scout all 1 2", "needs a direction"), ("scout all 1 2 3 4 5", "needs a direction"), ("scout all up 5", "needs a direction"), ("scout all 1 b 3", "whole number")] { let e = Goal::read(l).unwrap_err(); assert!(e.contains(says), "{l}: {e}"); }
     }
     const FOOT: [&str; 5] = ["build house.schem -10 64 200 all", "farm 0 63 0 9 64 -9 Alpha,Bravo", "fish 5 62 5 12 62 20 fishers", "fish 5 62 5 12 62 20 all 40", "chest 7 64 -7"];
     /// Without JSON, so that these also run where there is none.

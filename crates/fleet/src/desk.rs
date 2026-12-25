@@ -29,6 +29,8 @@ pub struct Options {
     pub ground: Option<Ground>,
     /// The folder with plans of buildings, or where Minecraft usually has them.
     pub plans: Option<PathBuf>,
+    /// The folder where the land is kept that scouts see, for every server on its own. Without it that is forgotten at the end.
+    pub scouted: Option<PathBuf>,
     /// Writes down everything that happens, for the flight viewer.
     pub record: Option<PathBuf>,
     /// Also hands those lines to [`Desk::recording`]. For a window.
@@ -41,7 +43,7 @@ enum Note { New(u64, SyncSender<String>, TcpStream), Line(u64, String, Unread), 
 struct Unread(Arc<AtomicUsize>);
 impl Drop for Unread { fn drop(&mut self) { self.0.fetch_sub(1, Ordering::AcqRel); } }
 
-pub struct Desk { tell: Sender<Note>, view: Arc<Mutex<Arc<Snapshot>>>, recording: Receiver<Vec<String>>, thread: Option<JoinHandle<()>>, pub door: SocketAddr }
+pub struct Desk { scouted: crate::scout::Scouted, tell: Sender<Note>, view: Arc<Mutex<Arc<Snapshot>>>, recording: Receiver<Vec<String>>, thread: Option<JoinHandle<()>>, pub door: SocketAddr }
 
 impl Desk {
     pub fn open(o: Options) -> Result<Desk, String> {
@@ -54,9 +56,12 @@ impl Desk {
         let view = Arc::new(Mutex::new(Arc::new(Snapshot::default())));
         let t = tell.clone();
         thread::Builder::new().name("door".into()).spawn(move || for (id, c) in door.incoming().flatten().enumerate() { if greet(id as u64, c, &t).is_err() { return; } }).map_err(|e| e.to_string())?;
-        let work = Worker { fleet: Fleet::new(o.ground).with_walkers(Box::new(Crew::new(o.plans.unwrap_or_else(plan_file::usual_folder)))), doors: HashMap::new(), names: HashMap::new(), complained: HashMap::new(), file, show: o.watch.then_some(show), view: view.clone() };
+        let fleet = Fleet::new(o.ground);
+        let fleet = match o.scouted { Some(f) => fleet.with_scouted(f), None => fleet };
+        let scouted = fleet.scouted();
+        let work = Worker { fleet: fleet.with_walkers(Box::new(Crew::new(o.plans.unwrap_or_else(plan_file::usual_folder)))), doors: HashMap::new(), names: HashMap::new(), complained: HashMap::new(), file, show: o.watch.then_some(show), view: view.clone() };
         let thread = thread::Builder::new().name("fleet".into()).spawn(move || work.run(&hear)).map_err(|e| e.to_string())?;
-        Ok(Desk { tell, view, recording, thread: Some(thread), door: at })
+        Ok(Desk { scouted, tell, view, recording, thread: Some(thread), door: at })
     }
     /// The answer comes when the goal was taken, which is at once. Don't wait for it in a window.
     pub fn ask(&self, goal: Goal, from: &str) -> Receiver<Result<String, String>> {
@@ -67,6 +72,8 @@ impl Desk {
     pub fn ask_now(&self, goal: Goal, from: &str) -> Result<String, String> { self.ask(goal, from).recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("no answer".into())) }
     /// For a thread of its own that watches and gives goals, but never as a person.
     pub fn line(&self) -> Line { Line { tell: self.tell.clone(), view: self.view.clone() } }
+    /// All land that scouts have seen. The bots wait while somebody holds on to it, so look something up and let go.
+    pub fn scouted(&self) -> crate::scout::Scouted { self.scouted.clone() }
     /// As of the last tick.
     pub fn snapshot(&self) -> Arc<Snapshot> { self.view.lock().unwrap_or_else(PoisonError::into_inner).clone() }
     pub fn recording(&self) -> Vec<String> { self.recording.try_iter().flatten().collect() }
@@ -184,6 +191,8 @@ impl Worker {
             Ok(Up::Saw(s)) => self.own(id, &s.bot, l),
             Ok(Up::Where { bot, .. } | Up::Route { bot, .. }) => self.own(id, &bot, l),
             Ok(Up::Work(r)) => self.own(id, &r.bot, l),
+            Ok(Up::Spied(s)) => self.own(id, &s.bot, l),
+            Ok(Up::Met(m)) => self.own(id, &m.bot, l),
         };
         if let Err(e) = done { let n = self.complained.entry(id).or_default(); *n += 1; if *n == 1 { self.fleet.complain(&e); } }
     }

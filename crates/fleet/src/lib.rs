@@ -18,9 +18,11 @@ pub mod jobs;
 pub mod place;
 pub mod plan_file;
 mod record;
+pub mod scout;
 pub mod walk;
 
-pub use goal::{Goal, Shape, WORDS, Who};
+pub use goal::{Goal, Look, Shape, WORDS, Who};
+pub use scouts::finds::Find;
 use jobs::{Catch, Follow, Goto, Ground, Hold, Land, Lead, Roofs, Shared};
 use place::{Place, same_server, word};
 use record::Record;
@@ -127,6 +129,8 @@ pub struct Snapshot {
     pub jobs: Vec<JobView>,
     pub groups: BTreeMap<String, Vec<String>>,
     pub news: Vec<News>,
+    /// What scouts found, best first.
+    pub finds: Vec<Find>,
 }
 
 struct Work { id: JobId, asked: Vec<String>, goal: Goal, from: String, shared: Shared, since: i64, net: Vec<Vec3>, /** How it ended, and when. */ over: Option<(Going, String, i64)> }
@@ -172,6 +176,7 @@ pub struct Fleet {
     news: VecDeque<News>,
     told: u64,
     record: Record,
+    scouts: scout::Scouts,
     /// States in a row from another time.
     odd: u32,
     /// See [`Snapshot`].
@@ -183,7 +188,7 @@ impl Fleet {
     pub fn new(ground: Option<Ground>) -> Fleet {
         // A bot with 20 seconds of elytra left can't get down from 200 blocks in time. This many can.
         let rules = Rules { wing: 60, silent: SILENT, ..Rules::default() };
-        Fleet { planner: Planner::new(rules), feet: None, ground, known: BTreeMap::new(), groups: BTreeMap::new(), works: vec![], stopped: None, lead: Lead::default(), roofs: Roofs::default(), home: None, alone: 0, elsewhere: 0, seen_in: BTreeMap::new(), now: None, clocks: Clocks::default(), out: vec![], news: VecDeque::new(), told: 0, record: Record::new(), odd: 0, hand: 0, stops: 0 }
+        Fleet { planner: Planner::new(rules), feet: None, ground, known: BTreeMap::new(), groups: BTreeMap::new(), works: vec![], stopped: None, lead: Lead::default(), roofs: Roofs::default(), home: None, alone: 0, elsewhere: 0, seen_in: BTreeMap::new(), now: None, clocks: Clocks::default(), out: vec![], news: VecDeque::new(), told: 0, record: Record::new(), scouts: scout::Scouts::default(), odd: 0, hand: 0, stops: 0 }
     }
 
     fn say(&mut self, weight: Weight, text: impl Into<String>) {
@@ -211,6 +216,8 @@ impl Fleet {
             Up::Route { bot, at, .. } => { if let Some(k) = self.known.get_mut(bot) { k.ahead = at.clone(); } return Ok(()); }
             Up::Work(r) => r.bot.clone(),
             Up::Chest { bot, .. } | Up::Seen { bot, .. } => bot.clone(),
+            Up::Spied(s) => s.bot.clone(),
+            Up::Met(m) => m.bot.clone(),
             Up::Unknown => return Ok(()),
         };
         // Its clock, its places and whom it sees mean nothing here.
@@ -224,7 +231,7 @@ impl Fleet {
                 // While only bots from elsewhere talk, one of them keeps the time here, so that the silence of the others is noticed.
                 self.elsewhere += 1;
                 if self.elsewhere > 10 && self.known.iter().find(|(_, k)| k.gone.as_ref().is_some_and(|w| w.starts_with("on another server"))).is_some_and(|(n, _)| *n == bot) { self.idle(); self.idle(); }
-                if self.alone > 100 { (self.home, self.alone) = (Some(place.server.clone()), 0); return self.arrived(&bot, place); }
+                if self.alone > 100 { (self.home, self.alone) = (Some(place.server.clone()), 0); self.scouted_here(&place.server); return self.arrived(&bot, place); }
             }
             return Ok(());
         }
@@ -239,6 +246,7 @@ impl Fleet {
             Up::Work(r) => r.n = r.n.saturating_sub(k.base),
             _ => {}
         } }
+        if self.scouted_heard(&msg) { return Ok(()); }
         // From here on all is by the time here, whatever the server does to the bot's clock.
         match &msg {
             Up::Hello { .. } => self.clocks.join(&bot),
@@ -316,7 +324,7 @@ impl Fleet {
     /// A bot says where it is, first of all and when that changes.
     fn arrived(&mut self, bot: &str, place: Place) -> Result<(), String> {
         let now = self.now.unwrap_or(0);
-        if self.home.is_none() && !place.server.is_empty() { self.home = Some(place.server.clone()); }
+        if self.home.is_none() && !place.server.is_empty() { self.home = Some(place.server.clone()); self.scouted_here(&place.server); }
         let here = self.is_here(&place);
         let Some(k) = self.known.get_mut(bot) else { return Err(format!("{bot} has not said hello")) };
         let old = k.place.replace(place.clone());
@@ -441,6 +449,7 @@ impl Fleet {
         for n in notes { self.note(n, t); }
         if t % 10 == 0 { self.catch(t); }
         self.finish(t);
+        self.scouted_step(t);
         for (name, track) in &self.planner.others { if track.age(t) == 0 || t % 2 == 0 && track.age(t) <= 4 { if let Some(f) = track.fix() { self.record.other(name, f.t, f.at, track.gliding); } } }
     }
 
@@ -517,6 +526,8 @@ impl Fleet {
             w.net.clear();
         }
         for (k, s) in said { self.say(k, s); }
+        let ended: Vec<(JobId, Going)> = self.works.iter().filter(|w| matches!(w.goal, Goal::Scout { .. })).filter_map(|w| Some((w.id, w.over.as_ref()?.0))).collect();
+        for (id, how) in ended { self.scouted_over(id, how); }
         // Finished jobs stay on the list for a while. One that still has bots has to stay: they circle in it, also when they
         // are silent just now, and nobody could take them off a job that is forgotten.
         let over = self.works.iter().filter(|w| w.over.is_some()).count();
@@ -612,6 +623,7 @@ impl Fleet {
                 self.start(goal, from, s.clone(), Hold::new(s, self.ground.clone()));
                 Ok(format!("{} where they are.", count(n, "circles", "circle")))
             }
+            Goal::Scout { who, to, again } => self.scout(who, to, *again, from),
             Goal::Goto { who, x, z, y } => {
                 if x.abs() > 3e7 || z.abs() > 3e7 { return Err("that is outside the world".into()); }
                 if let Some(y) = y && !(-64. ..=2000.).contains(y) { return Err(format!("{y} is no height to fly at")); }
@@ -767,6 +779,7 @@ impl Fleet {
                         (Goal::Goto { x, z, .. }, _) => if w.shared.lock().places.get(name).is_some_and(|p| (p[0] - s.p[0]).hypot(p[2] - s.p[2]) < 45.) { if s.gliding { "circling" } else { "there, on the ground" }.into() } else { format!("to {x:.0} {z:.0}") },
                         (Goal::Follow { whom, .. }, _) => format!("with {whom}"),
                         (Goal::Intercept { whom, .. }, _) => match self.planner.stage(w.id) { Some(Stage::Going(g)) if g == "closing in" => format!("going for {whom}"), Some(Stage::Going(_)) => format!("round {whom}"), _ => format!("waits for {whom}") },
+                        (Goal::Scout { .. }, _) => self.scouts.reports.get(&w.id).and_then(|r| r.lock().ok()?.phases.get(name).copied()).unwrap_or("about to scout").into(),
                         (Goal::Hold { .. }, _) => if s.gliding { "circling".into() } else { "on the ground".into() },
                         (Goal::Land { .. }, _) => if s.gliding { "coming down".into() } else { "on the ground".into() },
                         _ => String::new(),
@@ -782,7 +795,7 @@ impl Fleet {
             let (going, says) = match &w.over { Some((g, s, _)) => (*g, s.clone()), None => match self.planner.stage(w.id) { Some(Stage::Going(s)) => (Going::Going, s.clone()), Some(s) => (Going::Waiting, s.text().into()), None => (Going::Waiting, String::new()) } };
             JobView { id: w.id, goal: w.goal.clone(), says, going, crew: w.shared.lock().crew.iter().cloned().collect(), asked: w.asked.clone(), net: w.net.clone(), from: w.from.clone(), since: w.since }
         }).collect();
-        Snapshot { now, stopped: self.stopped.is_some(), hand: self.hand, stops: self.stops, bots, others, jobs, groups: self.groups.iter().map(|(k, v)| (k.clone(), v.iter().cloned().collect())).collect(), news: self.news.iter().cloned().collect() }
+        Snapshot { now, stopped: self.stopped.is_some(), hand: self.hand, stops: self.stops, bots, others, jobs, groups: self.groups.iter().map(|(k, v)| (k.clone(), v.iter().cloned().collect())).collect(), news: self.news.iter().cloned().collect(), finds: self.scouts.list.clone() }
     }
 }
 

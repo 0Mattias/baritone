@@ -60,7 +60,10 @@ impl World {
         let bad = |e: std::io::Error| format!("{}: {e}", path.display());
         let new = !path.exists();
         if !new { w.read(BufReader::new(std::fs::File::open(path).map_err(bad)?)).map_err(bad)?; }
+        // Whoever broke off in the middle of a line leaves its end to be written.
+        let torn = !new && std::fs::File::open(path).and_then(|mut f| { use std::io::{Read, Seek, SeekFrom}; let mut b = [b'\n']; if f.seek(SeekFrom::End(0))? > 0 { f.seek(SeekFrom::End(-1))?; f.read_exact(&mut b)?; } Ok(b[0] != b'\n') }).map_err(bad)?;
         let mut f = std::io::BufWriter::new(std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(bad)?);
+        if torn { writeln!(f).map_err(bad)?; }
         if new { writeln!(f, "{}", serde_json::to_string(&Line::Scouted { v: 1, server: server.into() }).unwrap_or_default()).map_err(bad)?; }
         w.log = Some(f);
         Ok(w)

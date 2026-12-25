@@ -56,9 +56,11 @@ impl fmt::Display for Area {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Way { North, South, West, East }
 impl Way {
+    pub fn name(self) -> &'static str { match self { Way::North => "north", Way::South => "south", Way::West => "west", Way::East => "east" } }
     pub fn read(s: &str) -> Option<Way> { Some(match s.to_lowercase().as_str() { "north" | "n" => Way::North, "south" | "s" => Way::South, "west" | "w" => Way::West, "east" | "e" => Way::East, _ => return None }) }
 }
 

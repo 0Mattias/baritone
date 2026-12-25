@@ -50,7 +50,7 @@ const FIELD: i32 = 256;
 const POND: i32 = 64;
 const DEEP: i32 = 16;
 
-pub(crate) struct Feet { crew: Box<dyn Walkers>, /** The numbers of jobs, here and there. */ jobs: BTreeMap<JobId, u32>, chests: BTreeSet<Spot>, /** Where all of that is, once a bot has said so. */ dim: Option<String> }
+pub(crate) struct Feet { crew: Box<dyn Walkers>, /** The numbers of jobs, here and there. */ jobs: BTreeMap<JobId, u32>, pub(crate) chests: BTreeSet<Spot>, /** Where all of that is, once a bot has said so. */ dim: Option<String> }
 
 /// Keeps a job on foot on the swarm planner's list, so that it has a number, a stage and an end like the others. It takes no bots.
 struct OnFoot(Shared);

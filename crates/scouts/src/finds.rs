@@ -42,6 +42,9 @@ pub struct Find {
     pub within: Vec<String>,
     /// Nothing of it is under the open sky.
     pub hidden: bool,
+    /// There is something in it that the game hardly ever builds.
+    #[serde(skip)]
+    pub strong: bool,
     /// Seconds since 1970, when it was seen last.
     pub when: u64,
     pub by: String,
@@ -157,12 +160,16 @@ fn within(s: &Sum) -> Vec<&'static str> {
 }
 
 /// Somewhere that people made something. Best first.
-pub fn finds(w: &World, dim: &str) -> Vec<Find> { w.dim(dim).map_or_else(Vec::new, |d| in_dim(w, d)) }
+pub fn finds(w: &World, dim: &str) -> Vec<Find> { w.dim(dim).map_or_else(Vec::new, |d| { let mut l = in_dim(w, d, None); l.extend(people(d)); l.sort_by(|a, b| b.worth().total_cmp(&a.worth())); l }) }
+/// The same for a part of it, without players: from the first to the last chunk each way.
+pub fn finds_between(w: &World, dim: &str, low: At, high: At) -> Vec<Find> { w.dim(dim).map_or_else(Vec::new, |d| in_dim(w, d, Some([low, high]))) }
 
-fn in_dim(w: &World, d: &Dim) -> Vec<Find> {
+fn in_dim(w: &World, d: &Dim, part: Option<[At; 2]>) -> Vec<Find> {
     let mut p: Vec<Piece> = vec![];
-    for c in d.cells.values() { for q in &c.parts { let kind = w.kind(q.kind); if !kind.starts_with("+shaft") { p.push(Piece { kind: kind.into(), n: q.n, open: q.open, low: q.low, high: q.high, when: c.when, by: c.by }); } } }
-    for (t, when) in d.things.values() { p.push(Piece { kind: format!("!{}", t.what), n: 1, open: 1, low: t.at, high: t.at, when: *when, by: 0 }); }
+    let cells: Vec<&crate::world::Cell> = match part { None => d.cells.values().collect(), Some([a, b]) => (a[0]..=b[0]).flat_map(|x| (a[1]..=b[1]).filter_map(move |z| d.cells.get(&[x, z]))).collect() };
+    let there = |at: [i32; 3]| part.is_none_or(|[a, b]| (a[0]..=b[0]).contains(&(at[0] >> 4)) && (a[1]..=b[1]).contains(&(at[2] >> 4)));
+    for c in cells { for q in &c.parts { let kind = w.kind(q.kind); if !kind.starts_with("+shaft") { p.push(Piece { kind: kind.into(), n: q.n, open: q.open, low: q.low, high: q.high, when: c.when, by: c.by }); } } }
+    for (t, when) in d.things.values().filter(|t| there(t.0.at)) { p.push(Piece { kind: format!("!{}", t.what), n: 1, open: 1, low: t.at, high: t.at, when: *when, by: 0 }); }
     // Always the same answer, however they came.
     p.sort_by(|a, b| (a.low, &a.kind).cmp(&(b.low, &b.kind)));
     let mut rest: Vec<(Piece, Vec<&'static str>)> = vec![];
@@ -178,7 +185,6 @@ fn in_dim(w: &World, d: &Dim) -> Vec<Find> {
         inside.remove("fossil");
         if let Some(f) = judge(w, &s, g.iter().map(|i| &left[*i]).collect(), inside) { out.push(f); }
     }
-    for f in people(d) { out.push(f); }
     out.sort_by(|a, b| b.worth().total_cmp(&a.worth()));
     out
 }
@@ -215,7 +221,6 @@ fn sum<'a>(d: &Dim, p: impl Iterator<Item = &'a Piece>) -> Sum<'a> {
 
 fn judge(w: &World, s: &Sum, p: Vec<&Piece>, inside: BTreeSet<&str>) -> Option<Find> {
     let y = (s.low[1] + s.high[1]) / 2;
-    let deep = s.high[1] < 0;
     let mut why: Vec<(f64, String)> = vec![];
     for (k, n) in &s.of {
         let one = weight(k, *n, y) * (if weight(k, *n, y) >= 2. { 1. } else { 0.55 } + 0.22 * (*n as f64).log2()).min(1.6);
@@ -225,14 +230,14 @@ fn judge(w: &World, s: &Sum, p: Vec<&Piece>, inside: BTreeSet<&str>) -> Option<F
     }
     why.sort_by(|a, b| b.0.total_cmp(&a.0));
     let all: f64 = why.iter().map(|x| x.0).sum();
-    let _ = deep;
     let sure = 1. - (-all).exp();
     if sure < LEAST { return None; }
     let blocks: u32 = p.iter().map(|q| if q.kind.starts_with(['+', '!']) { 0 } else { q.n }).sum();
     let what = what(s, blocks, &p);
     let mid = middle(&p);
+    let inside_none = inside.is_empty();
     let last = p.iter().max_by_key(|q| q.when)?;
-    Some(Find { what, sure, word: word(sure), at: mid, low: s.low, high: s.high, blocks, why: why.into_iter().take(5).map(|x| x.1).collect(), within: inside.into_iter().map(Into::into).collect(), hidden: p.iter().all(|q| q.open == 0), when: last.when, by: w.bot_name(last.by) })
+    Some(Find { what, sure, word: word(sure), at: mid, low: s.low, high: s.high, blocks, why: why.into_iter().take(5).map(|x| x.1).collect(), within: inside.into_iter().map(Into::into).collect(), hidden: p.iter().all(|q| q.open == 0), strong: inside_none && s.of.iter().any(|(k, n)| weight(k, *n, y) >= 2.), when: last.when, by: w.bot_name(last.by) })
 }
 
 /// Where most of it is.
@@ -273,14 +278,14 @@ fn long(s: &Sum, p: &[&Piece]) -> Option<bool> {
 }
 
 /// Players that were seen, each where it was seen last, and once for every hour.
-fn people(d: &Dim) -> Vec<Find> {
+pub fn people(d: &Dim) -> Vec<Find> {
     let mut last: BTreeMap<(&str, u64), Vec<&crate::world::Sighting>> = BTreeMap::new();
     for s in &d.players { last.entry((&s.other, s.when / 3600)).or_default().push(s); }
     last.into_values().filter_map(|l| {
         let s = l.last()?;
         let at = s.at.map(|v| v.floor() as i32);
         let b = l.iter().map(|s| s.at.map(|v| v.floor() as i32)).fold((at, at), |(a, b), p| ([0, 1, 2].map(|i| a[i].min(p[i])), [0, 1, 2].map(|i| b[i].max(p[i]))));
-        Some(Find { what: What::Player, sure: 1., word: "sure", at, low: b.0, high: b.1, blocks: 0, why: vec![s.other.clone(), if s.gliding { "flying".into() } else { "on foot".into() }], within: vec![], hidden: false, when: s.when, by: s.by.clone() })
+        Some(Find { what: What::Player, sure: 1., word: "sure", at, low: b.0, high: b.1, blocks: 0, why: vec![s.other.clone(), if s.gliding { "flying".into() } else { "on foot".into() }], within: vec![], hidden: false, strong: true, when: s.when, by: s.by.clone() })
     }).collect()
 }
 

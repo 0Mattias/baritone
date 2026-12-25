@@ -53,6 +53,21 @@ pub fn draw(d: &Dim, frame: [At; 2], scale: usize, age: bool, until: Option<i64>
 
 const DIGITS: [[u8; 7]; 10] = [[14, 17, 19, 21, 25, 17, 14], [4, 12, 4, 4, 4, 4, 14], [14, 17, 1, 2, 4, 8, 31], [31, 2, 4, 2, 1, 17, 14], [2, 6, 10, 18, 31, 2, 2], [31, 16, 30, 1, 1, 17, 14], [6, 8, 16, 30, 17, 17, 14], [31, 1, 2, 4, 8, 8, 8], [14, 17, 17, 14, 17, 17, 14], [14, 17, 17, 15, 1, 2, 12]];
 
+/// The list of finds and the map with them, beside the file that has the land: `X.finds.txt`, `X.finds.json` and `X.png`.
+pub fn write_beside(file: &std::path::Path, dim: &str) -> Result<(), String> {
+    let bad = |e: std::io::Error| format!("{}: {e}", file.display());
+    let mut w = crate::world::World::default();
+    w.read(std::io::BufReader::new(std::fs::File::open(file).map_err(bad)?)).map_err(bad)?;
+    let l = crate::finds::finds(&w, dim);
+    let Some(d) = w.dim(dim) else { return Ok(()) };
+    let text: String = l.iter().enumerate().map(|(i, f)| format!("{:3}. {}\n", i + 1, f.text())).collect();
+    // First beside it and then in one go, so that nobody ever opens half of one.
+    let put = |end: &str, b: &[u8]| { let (to, part) = (file.with_extension(end), file.with_extension(format!("{end}.part"))); std::fs::write(&part, b).and_then(|()| std::fs::rename(&part, &to)).map_err(bad) };
+    put("finds.txt", format!("{:.1} square kilometers seen, {} finds, best first\n\n{text}", d.cells.len() as f64 * 256e-6, l.len()).as_bytes())?;
+    put("finds.json", &serde_json::to_vec(&l).map_err(|e| e.to_string())?)?;
+    if let Some(f) = frame(d, None) { let mut p = draw(d, f, 1, false, None); p.mark(&l); put("png", &p.png())?; }
+    Ok(())
+}
 pub fn color(w: What) -> [u8; 3] {
     match w { What::Player => [255, 70, 70], What::Base | What::Storage => [255, 196, 64], What::Portal => [196, 120, 255], What::Road => [120, 220, 255], What::Farm | What::Animals => [140, 235, 120], What::Machine => [255, 130, 90], _ => [235, 235, 235] }
 }

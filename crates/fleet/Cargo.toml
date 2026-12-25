@@ -11,6 +11,7 @@ swarm-link.workspace = true
 swarm-pilot.workspace = true
 swarm-planner.workspace = true
 group-jobs.workspace = true
+scouts.workspace = true
 flate2.workspace = true
 serde.workspace = true
 serde_json.workspace = true

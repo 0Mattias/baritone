@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
-pub const HELP: &str = "baritone-control run --listen PORT [-c \"goal; goal\"] [--do FILE] [--record FILE] [--plans FOLDER] [--json]\n";
+pub const HELP: &str = "baritone-control run --listen PORT [-c \"goal; goal\"] [--do FILE] [--record FILE] [--plans FOLDER] [--scouted FOLDER] [--json]\n";
 const MORE: &str = "\
 wait SECONDS | there | done | down   go on after that, when the newest job is there or over, or when nobody flies
 wait bots NUMBER             go on when that many bots are here
@@ -19,7 +19,7 @@ who                          every bot and what it does
 quit                         everybody lands, and this ends";
 
 #[derive(Default)]
-struct Args { listen: u16, lines: Option<Vec<String>>, json: bool, record: Option<PathBuf>, plans: Option<PathBuf> }
+struct Args { listen: u16, lines: Option<Vec<String>>, json: bool, record: Option<PathBuf>, plans: Option<PathBuf>, scouted: Option<PathBuf> }
 
 fn read(a: Vec<String>) -> Result<Args, String> {
     let mut out = Args::default();
@@ -32,6 +32,7 @@ fn read(a: Vec<String>) -> Result<Args, String> {
             "--do" => { let f = v()?; out.lines = Some(std::fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?.lines().map(Into::into).collect()); }
             "--record" => out.record = Some(PathBuf::from(v()?)),
             "--plans" => out.plans = Some(PathBuf::from(v()?)),
+            "--scouted" => out.scouted = Some(PathBuf::from(v()?)),
             "--listen" => out.listen = v()?.parse().map_err(|_| "--listen needs a port")?,
             "--json" => out.json = true,
             _ => return Err(format!("what is {k}?\n\n{HELP}")),
@@ -91,7 +92,7 @@ fn typed() -> Receiver<String> {
 }
 
 fn run(a: Args) -> Result<(), String> {
-    let desk = Desk::open(Options { door: SocketAddr::from((Ipv4Addr::LOCALHOST, a.listen)), ground: None, plans: a.plans.clone(), record: a.record.clone(), watch: false })?;
+    let desk = Desk::open(Options { door: SocketAddr::from((Ipv4Addr::LOCALHOST, a.listen)), ground: None, plans: a.plans.clone(), scouted: a.scouted.clone(), record: a.record.clone(), watch: false })?;
     let say = |s: &str| if a.json { eprintln!("{s}"); } else { println!("{s}"); };
     say(&format!("In each game: #set swarmPlanner {}", desk.door));
     let script = a.lines.is_some();
@@ -134,6 +135,7 @@ fn run(a: Args) -> Result<(), String> {
             "quit" | "exit" => break,
             "help" => { say(&format!("{WORDS}\n{MORE}")); Ok(()) }
             "who" => { say(&who(&s)); Ok(()) }
+            "finds" => { say(&finds(&s, rest.trim().parse().unwrap_or(10))); Ok(()) }
             "wait" => wait(rest).map(|w| waits = Some(w)),
             _ => Goal::read(line).and_then(|g| desk.ask_now(g, YOU)).map(|a| say(&format!("           {a}"))),
         };
@@ -146,6 +148,11 @@ fn run(a: Args) -> Result<(), String> {
 fn clock(t: i64, s: &Snapshot) -> f64 {
     static ZERO: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     (t - ZERO.get_or_init(|| s.news.iter().map(|n| n.t).filter(|t| *t > 0).min().unwrap_or(t))).max(0) as f64 / 20.
+}
+
+pub fn finds(s: &Snapshot, most: usize) -> String {
+    if s.finds.is_empty() { return "nothing found so far".into(); }
+    s.finds.iter().take(most).enumerate().map(|(i, f)| format!("{:3}. {}", i + 1, f.text())).collect::<Vec<_>>().join("\n")
 }
 
 pub fn who(s: &Snapshot) -> String {
