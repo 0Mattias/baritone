@@ -111,6 +111,11 @@ pub struct Talker {
     obsidian: u32,
     /// The squares with obsidian in them that there was no way to, or none any more, and those of the last look
     barren: Vec<(i32, i32)>,
+    /// Obsidian that it couldn't dig up, so it is not what comes of its water
+    duds: Vec<Place>,
+    dug_in_vain: bool,
+    /// Where it ran out of air while it was digging. What lies there stays there
+    soaked: Vec<Place>,
     dark: Vec<(i32, i32)>,
     /// Where it was under the open sky the last time, and where it has been trying to get up from, since when and how often
     open: Option<Place>,
@@ -212,6 +217,9 @@ impl Talker {
             roof: None,
             obsidian: 0,
             barren: vec![],
+            duds: vec![],
+            dug_in_vain: false,
+            soaked: vec![],
             dark: vec![],
             open: None,
             climb: ([f64::NAN; 3], 0, 0),
@@ -717,6 +725,12 @@ impl Talker {
         if *order == self.order && self.how == How::Going {
             return;
         }
+        if *order == Order::GetOut && matches!(self.order, Order::Mine { .. }) && self.me.get("wet").is() {
+            self.soaked.push(spot(self.at));
+            if self.soaked.len() > 24 {
+                self.soaked.remove(0);
+            }
+        }
         self.order = order.clone();
         self.how = How::Going;
         self.state = State::Ready;
@@ -932,17 +946,20 @@ impl Talker {
                     if let Some(of) = of {
                         a = a.with("of", of);
                     }
+                    let mut off: Vec<Json> = vec![];
                     if what == Find::Bed {
                         // those of others, not the one it has put down
-                        let own: Vec<Json> = self.own.iter().chain(&self.theirs).filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(64).map(|o| around(o.2)).collect();
-                        if !own.is_empty() {
-                            a = a.with("off", own);
-                        }
+                        off.extend(self.own.iter().chain(&self.theirs).filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(48).map(|o| around(o.2)));
+                    }
+                    off.extend(self.soaked.iter().filter(|p| self.far(**p) < 80.0).map(|p| Json::from(vec![Json::from([p[0] - 5.0, p[1] - 8.0, p[2] - 5.0]), Json::from([p[0] + 5.0, p[1] + 3.0, p[2] + 5.0])])));
+                    if !off.is_empty() {
+                        a = a.with("off", off);
                     }
                     return Act(a);
                 }
                 if what == Find::Obsidian && matches!(last, Some(Err(_))) {
                     self.barren.append(&mut self.dark);
+                    self.dug_in_vain = true;
                     self.obsidian = 0;
                 }
                 match last {
@@ -997,6 +1014,8 @@ impl Talker {
             Order::Smelt { item, n } => {
                 let Some(r) = recipe(item) else { return stuck(Why::Refused) };
                 let Some(at) = self.mine(Item::Furnace, 48.0) else { return stuck(Why::NoneSeen) };
+                // the nearest is another one after each step, so not one that is already full
+                let at = self.own.iter().filter(|o| o.0 == self.dim && o.1 == Item::Furnace && self.far(o.2) < 8.0 && !self.filled.iter().any(|f| f.1 == o.2)).map(|o| o.2).min_by(|a, b| self.far(*a).total_cmp(&self.far(*b))).unwrap_or(at);
                 let from = self.holds(r.from[0].0);
                 let raw: u32 = from.iter().map(|f| f.1).sum();
                 if phase == 0 {
@@ -1235,7 +1254,11 @@ impl Talker {
                 0 => Ask(&["lava[level=0]", "obsidian"]),
                 1 => {
                     self.tries += 1;
-                    let made = self.exact.get("obsidian").map_or(0, |o| o.len() as u32);
+                    let there: Vec<Place> = self.exact.get("obsidian").cloned().unwrap_or_default();
+                    if std::mem::take(&mut self.dug_in_vain) {
+                        self.duds.extend(there.iter().copied());
+                    }
+                    let made = there.iter().filter(|p| !self.duds.contains(p)).count() as u32;
                     self.obsidian = self.obsidian.max(made);
                     if made > 0 {
                         self.barren.clear();

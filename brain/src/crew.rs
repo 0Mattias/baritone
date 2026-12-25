@@ -124,7 +124,7 @@ impl Crew {
 
     fn share_out(&mut self) {
         // whoever is furthest on the way to it makes the portal
-        let done = |m: &Mate| if !m.up || m.dim != Dim::Overworld { 0 } else { 1 + 100 * m.has(Item::Obsidian) + 60 * m.has(Item::DiamondPick).min(1) + 3 * m.has(Item::Diamond).min(5) + 2 * m.has(Item::IronPick).min(1) };
+        let done = |m: &Mate| if !m.up || m.dim != Dim::Overworld { 0 } else { 1 + 100 * m.has(Item::Obsidian) + 60 * m.has(Item::DiamondPick).min(1) + 3 * m.has(Item::Diamond).min(5) + 2 * m.has(Item::IronPick).min(1) + if m.armour >= 13.0 { 55 } else { 0 } };
         let best = (0..self.mates.len()).max_by_key(|&i| (done(&self.mates[i]), usize::MAX - i)).unwrap();
         if !self.mates[self.builder].up || done(&self.mates[best]) > done(&self.mates[self.builder]) + 50 {
             self.builder = best;

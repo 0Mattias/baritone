@@ -108,6 +108,9 @@ pub struct Brain {
     hangs: u32,
     /// Since when it waits for an enderman that doesn't come
     lurks: f64,
+    /// Since when it has been going round in circles: where, when, with what, and how many orders ago
+    rut: (f64, f64, f64, u32, u32),
+    away_until: f64,
     /// When and where it threw something away
     tossed: (f64, f64, f64),
     last: Option<Sight>,
@@ -143,6 +146,8 @@ impl Brain {
             hung_at: (0.0, 0.0),
             hangs: 0,
             lurks: 0.0,
+            rut: (0.0, 0.0, 0.0, 0, 0),
+            away_until: 0.0,
             tossed: (0.0, 0.0, 0.0),
             last: None,
         }
@@ -222,6 +227,9 @@ impl Brain {
             return self.order.clone();
         }
         self.looked = s.t;
+        if s.t < self.away_until && s.how == How::Going && matches!(self.order, Order::Go { .. }) {
+            return self.order.clone();
+        }
         if let How::Stuck(why) = s.how
             && !was_guard
         {
@@ -240,6 +248,23 @@ impl Brain {
             return self.elsewhere(s);
         }
         let order = self.plan(s);
+        // each order for itself looks fine, but nothing comes of them all together
+        let loot = s.bag.list().iter().filter(|i| !matches!(i.0, crate::things::Item::Junk | crate::things::Item::Cobble)).map(|i| (i.0 as u32 + 1) * 1009 * i.1).fold(0u32, u32::wrapping_add);
+        let rests = matches!(order, Order::Wait | Order::Hide | Order::Sleep | Order::Ambush | Order::Smelt { .. } | Order::Fight { .. });
+        if s.far(self.rut.0, self.rut.1) > 14.0 || loot != self.rut.3 || rests {
+            self.rut = (s.x, s.z, s.t, loot, 0);
+        } else if order != self.order {
+            self.rut.4 += 1;
+            if s.t - self.rut.2 > 60.0 && self.rut.4 >= 8 && s.can.may(&Order::Go { x: 0.0, z: 0.0 }) {
+                self.rut = (s.x, s.z, s.t, loot, 0);
+                self.order = order;
+                self.learn_from(s, Why::NoneSeen);
+                self.away_until = s.t + 40.0;
+                let go = self.elsewhere(s);
+                self.say("round in circles here, go somewhere else");
+                return go;
+            }
+        }
         if s.can.may(&order) { order } else { Order::Wait }
     }
 
