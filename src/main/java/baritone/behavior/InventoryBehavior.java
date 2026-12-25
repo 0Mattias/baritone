@@ -132,11 +132,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
         NonNullList<ItemStack> items = ctx.player().getInventory().items;
         for (int i = 9; i < items.size(); i++) {
             if (wanted.test(items.get(i))) {
-                if (items.get(i).getItem() instanceof PickaxeItem) {
-                    requestSwapWithHotBar(i, 0); // where the best one goes anyway
-                } else {
-                    attemptToPutOnHotbar(i, slot -> false);
-                }
+                attemptToPutOnHotbar(i, slot -> false); // not to the first slot, a pickaxe that is faster on stone would push it out again
                 return true;
             }
         }

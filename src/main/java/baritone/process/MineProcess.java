@@ -118,15 +118,16 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 return null;
             }
         }
+        boolean nothingToGoTo = knownOreLocations.stream().noneMatch(this::isWithinReach); // what we have no tool for stays on the list
         if (calcFailed) {
-            if (!knownOreLocations.isEmpty() && Baritone.settings().blacklistClosestOnFailure.value) {
+            if (!nothingToGoTo && Baritone.settings().blacklistClosestOnFailure.value) {
                 logDirect("Unable to find any path to " + filter + ", blacklisting presumably unreachable closest instance...");
                 if (Baritone.settings().notificationOnMineFail.value) {
                     logNotification("Unable to find any path to " + filter + ", blacklisting presumably unreachable closest instance...", true);
                 }
                 knownOreLocations.stream().filter(this::isWithinReach).min(Comparator.comparingDouble(ctx.playerFeet()::distSqr)).ifPresent(blacklist::add);
                 knownOreLocations.removeIf(blacklist::contains);
-            } else if (knownOreLocations.isEmpty() && !failedWithoutOres) {
+            } else if (nothingToGoTo && !failedWithoutOres) {
                 failedWithoutOres = true; // that search can still have been for the last ore, which is gone by now. look once more
                 exploreAtAnyCost = true; // or it was exploring, and a tunnel is too expensive for that. so ask for more this time
                 branchPointRunaway = null;
@@ -145,7 +146,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
         checkDropsWeStandOn();
         checkTools();
-        failedWithoutOres &= knownOreLocations.isEmpty();
+        failedWithoutOres &= knownOreLocations.stream().noneMatch(this::isWithinReach);
         updateLoucaSystem();
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
         List<BlockPos> curr = new ArrayList<>(knownOreLocations);
@@ -360,7 +361,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         for (BlockOptionalMeta bom : filter.blocks()) {
             Block block = bom.getBlock();
             if (block.defaultBlockState().requiresCorrectToolForDrops()
-                    && !ctx.player().getInventory().getItem(tools.getBestSlot(block, Baritone.settings().preferSilkTouch.value, true)).isCorrectToolForDrops(block.defaultBlockState())) {
+                    && !hasToolFor(tools, block)) {
                 without.add(block);
             } else {
                 any = true;
@@ -375,8 +376,19 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             }
         } else {
             ticksWithoutTool++;
-            baritone.getInventoryBehavior().fetch(stack -> !ToolSet.isSaved(stack) && without.stream().anyMatch(block -> stack.isCorrectToolForDrops(block.defaultBlockState())));
+            if (baritone.getInventoryBehavior().fetch(stack -> !ToolSet.isSaved(stack) && without.stream().anyMatch(block -> stack.isCorrectToolForDrops(block.defaultBlockState())))) {
+                ticksWithoutTool = Math.min(ticksWithoutTool, TICKS_WITHOUT_TOOL - 1); // it can take a while, like until a chest is closed
+            }
         }
+    }
+
+    private boolean hasToolFor(ToolSet tools, Block block) {
+        BlockState state = block.defaultBlockState();
+        if (Baritone.settings().autoTool.value) {
+            return ctx.player().getInventory().getItem(tools.getBestSlot(block, Baritone.settings().preferSilkTouch.value, true)).isCorrectToolForDrops(state);
+        }
+        // whoever plays, or another mod, takes it into the hand. right now there may be something to place in there
+        return ctx.player().getInventory().items.stream().limit(9).anyMatch(stack -> !ToolSet.isSaved(stack) && stack.isCorrectToolForDrops(state));
     }
 
     private void sayNoTool(String so) {

@@ -75,6 +75,7 @@ import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -364,8 +365,8 @@ public class MineProcessTest {
         List<Integer> clicks = new ArrayList<>();
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             clicks.add((Integer) args[1]);
-            assertEquals("the slot that the best pickaxe goes to", 0, args[2]);
-            player.getInventory().setItem(0, player.getInventory().removeItemNoUpdate((Integer) args[1]));
+            assertNotEquals("the slot that the one that's fastest on stone goes back to", 0, args[2]);
+            player.getInventory().setItem((Integer) args[2], player.getInventory().removeItemNoUpdate((Integer) args[1]));
             return null;
         });
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.context((proxy, method, args) -> method.getName().equals("player") ? player : controller));
@@ -374,6 +375,55 @@ public class MineProcessTest {
         assertEquals(List.of(20), clicks);
         assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
         assertEquals(0, said("No usable tool"));
+    }
+
+    /**
+     * With a chest open the game wouldn't take it out of there
+     */
+    @Test
+    public void waitsForThePickaxeWhileAChestIsOpen() {
+        set(settings.allowInventory, true);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Player.class, player, "containerMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.context((proxy, method, args) -> player));
+        player.getInventory().setItem(20, player.getInventory().removeItemNoUpdate(0));
+        for (int i = 0; i < 200; i++) {
+            assertNotNull(process.onTick(false, true));
+        }
+        assertTrue(process.isActive());
+        assertEquals(0, said("No usable tool"));
+    }
+
+    /**
+     * There is a block in the hand after a bridge, and with autoTool off nobody but the player takes the pickaxe again
+     */
+    @Test
+    public void withAutoToolOffAPickaxeOnTheHotbarWillDo() {
+        set(settings.autoTool, false);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        player.getInventory().setItem(4, new ItemStack(Items.COBBLESTONE));
+        player.getInventory().selected = 4;
+        for (int i = 0; i < 100; i++) {
+            assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
+        }
+    }
+
+    /**
+     * What it has no tool for stays on the list, but there's nothing to go to on it
+     */
+    @Test
+    public void looksForTheOtherKindWhenOnlyWhatItHasNoToolForIsThere() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.COAL_ORE));
+        player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
+        assertTrue(process.onTick(false, true).goal instanceof GoalRunAway);
+        assertTrue(process.onTick(true, true).goal instanceof GoalRunAway);
+        process.onTick(false, true);
+        assertNull("searches the same for ever", process.onTick(true, true));
+        assertFalse(process.isActive());
+        assertEquals(0, said("blacklisting"));
     }
 
     @Test

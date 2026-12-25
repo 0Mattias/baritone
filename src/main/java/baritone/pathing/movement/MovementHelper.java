@@ -735,9 +735,6 @@ public interface MovementHelper extends ActionCosts, Helper {
             if (strVsBlock <= 0) {
                 return COST_INF;
             }
-            if (block == Blocks.TURTLE_EGG) {
-                strVsBlock *= Baritone.settings().avoidBreakingMultiplier.value; // only if there's no other way
-            }
             double result = 1 / strVsBlock;
             result += context.breakBlockAdditionalCost;
             result *= mult;
