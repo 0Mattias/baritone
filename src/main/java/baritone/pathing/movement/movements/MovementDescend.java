@@ -160,8 +160,9 @@ public class MovementDescend extends Movement {
         if (!MovementHelper.canWalkThrough(context, destX, y - 2, destZ, below)) {
             return false;
         }
-        if (context.minFallHeight <= 3 && MovementHelper.isWater(below) && y - 3 >= context.minY && MovementHelper.isWater(context.get(destX, y - 3, destZ)) && MovementHelper.canWalkOn(context, destX, y - 3, destZ)) {
+        if (frontBreak == 0 && context.minFallHeight <= 3 && MovementHelper.isWater(below) && y - 3 >= context.minY && MovementHelper.isWater(context.get(destX, y - 3, destZ)) && MovementHelper.canWalkOn(context, destX, y - 3, destZ)) {
             // the surface of deep water, that's as far as we fall. from the next block down it looks like there's no way in
+            // but not through something that we'd have to break. that can be the lid of a pool, with no way out of there
             res.x = destX;
             res.y = y - 2;
             res.z = destZ;
