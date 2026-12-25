@@ -358,6 +358,37 @@ public class MineProcessTest {
     }
 
     /**
+     * Of what it's after it has no tool for the one, and allowBreak leaves out the other
+     */
+    private void endsWithoutAnythingItMayMine(boolean explores) {
+        set(settings.exploreForBlocks, explores);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.OAK_LOG));
+        set(settings.mineGoalUpdateInterval, 5);
+        TestBaritone.set(MineProcess.class, process, "rescanning", true); // it's at it
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        set(settings.allowBreakAnyway, Collections.singletonList(Blocks.DIAMOND_ORE));
+        set(settings.allowBreak, false);
+        for (int ticks = 0; process.isActive(); ticks++) {
+            assertTrue("goes on for ever", ticks < 100);
+            PathingCommand command = process.onTick(false, true);
+            assertTrue("walks off to look for nothing", command == null || command.goal == null);
+        }
+        assertEquals(1, said("say mine again to go on"));
+        assertEquals("the log isn't left alone for want of a tool", 0, said("leaving that alone"));
+    }
+
+    @Test
+    public void endsWhenAllItMayMineNeedsATool() {
+        endsWithoutAnythingItMayMine(false);
+    }
+
+    @Test
+    public void doesNotExploreWhenAllItMayMineNeedsATool() {
+        endsWithoutAnythingItMayMine(true);
+    }
+
+    /**
      * What the last pickaxe got out of the last ore is still taken along
      */
     @Test
