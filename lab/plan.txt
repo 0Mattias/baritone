@@ -1,8 +1,5 @@
 # the second build with the second speed round, claude/speed-2
-speed-core | core | 449db5d2636e4f34ba00311ce0348a5ab1964d52 |
-speed-skills | skills | 449db5d2636e4f34ba00311ce0348a5ab1964d52 |
-speed-gaps | gaps | 449db5d2636e4f34ba00311ce0348a5ab1964d52 |
-speed-day | build | 449db5d2636e4f34ba00311ce0348a5ab1964d52 vs second | C3,C5
-speed-ticks | speed | 449db5d2636e4f34ba00311ce0348a5ab1964d52 vs first |
-speed-land | flights | 449db5d2636e4f34ba00311ce0348a5ab1964d52 vs first | routes --only H1,H7,N1 --n 3 --vs --warm --view 20
-speed-routes | flights | 449db5d2636e4f34ba00311ce0348a5ab1964d52 | routes --n 1
+fast-1.12 | core | 0324e99febf8d470f05da613cde3b49d42ae5b52 | 1.12 --times 6
+second-1.12 | core | 11d196ba6f38b3b157aba79a5f9638586fe9b9c7 | 1.12 --times 6
+fast-1.25 | core | 0324e99febf8d470f05da613cde3b49d42ae5b52 | 1.25 --times 4
+second-1.25 | core | 11d196ba6f38b3b157aba79a5f9638586fe9b9c7 | 1.25 --times 4
