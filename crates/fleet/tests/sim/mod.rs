@@ -8,7 +8,7 @@ use swarm_link::spy::{Chunk, Spied};
 use swarm_link::{Act, Down, Saw, State, Up, Vec3};
 
 /// Blocks a tick over a long way, and degrees a tick in a turn. A wave rises and falls between these heights.
-const PACE: f64 = 1.62;
+const PACE: f64 = 1.6;
 const TURN: f64 = 4.;
 const HIGH: f64 = 200.;
 const GROUND: f64 = 70.;
@@ -67,8 +67,8 @@ impl Sim {
                 b.way += pace;
                 if down { b.p[1] -= 0.4; b.yaw += TURN; if b.p[1] <= GROUND { b.p[1] = GROUND; b.gliding = false; } }
                 else { b.p[1] = (b.p[1] + 1.).min(HIGH + 70. * ((t as f64) / 60.).sin()); }
-                // About three a minute, as in the game.
-                if (t - b.up) % 1200 == 1199 && b.rockets > 0 { b.rockets -= 1; b.used += 1; }
+                // About two a minute.
+                if (t - b.up) % 560 == 559 && b.rockets > 0 { b.rockets -= 1; b.used += 1; }
             }
             let c = [b.p[0], b.p[2]].map(|v| (v / 16.).floor() as i32);
             let r = self.view;

@@ -20,6 +20,7 @@ BUILT={'desert_pyramid':'chest chiseled_sandstone cut_sandstone sandstone_stairs
  'stronghold':'stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks infested_stone_bricks infested_mossy_stone_bricks infested_cracked_stone_bricks infested_chiseled_stone_bricks stone_brick_stairs stone_brick_slab smooth_stone_slab iron_bars iron_door oak_door stone_button oak_planks oak_fence bookshelf cobweb ladder torch wall_torch chest cobblestone cobblestone_stairs end_portal_frame end_portal spawner',
  'fortress':'nether_bricks nether_brick_fence nether_brick_stairs nether_brick_slab nether_wart chest spawner','monument':'prismarine prismarine_bricks dark_prismarine sea_lantern wet_sponge gold_block',
  'mineshaft':'oak_planks dark_oak_planks oak_fence dark_oak_fence cobweb rail chain chest wall_torch spawner','buried_treasure':'chest','jungle_pyramid':'cobblestone mossy_cobblestone cobblestone_stairs lever tripwire tripwire_hook dispenser sticky_piston redstone_wire repeater chest chiseled_stone_bricks'}
+for t in out: out[t]=[k for k in out[t] if k!='obsidian'] # lava and water make it anywhere
 for t in set(T)|set(BUILT): out[t]=sorted((set(out.get(t,[]))|set(T.get(t,[]))|set(BUILT.get(t,'').split()))-PLAIN-{'jigsaw','structure_block','structure_void','barrier','diamond_block' if t!='mansion' else ''})
 out['dungeon']=['chest','cobblestone','mossy_cobblestone','spawner']; out['fossil']=['bone_block']
 json.dump(out,open(sys.argv[1],'w'),indent=0,sort_keys=True); print({t:(N[t],len(out.get(t,[]))) for t in out})

@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 const NEAR: i32 = 10;
 const NEAR_UP: i32 = 8;
 /// The same for what is left over, which is scattered more.
-const SPREAD: i32 = 28;
+const SPREAD: i32 = 34;
 const SPREAD_UP: i32 = 24;
 /// Less sure than this isn't worth telling.
 pub const LEAST: f64 = 0.3;
@@ -67,9 +67,15 @@ fn nature() -> &'static BTreeMap<String, BTreeSet<String>> {
     N.get_or_init(|| serde_json::from_str(include_str!("nature.json")).expect("made by nature.py"))
 }
 
+/// Whether the game uses this kind anywhere in what it builds.
+fn built(k: &str) -> bool {
+    static N: OnceLock<BTreeSet<String>> = OnceLock::new();
+    N.get_or_init(|| nature().values().flatten().cloned().collect()).contains(k)
+}
+
 /// How much one block of a kind says that people were there, alone in the wild. 1 is about two chances in three.
 fn weight(k: &str, n: u32, y: i32) -> f64 {
-    if let Some(t) = k.strip_prefix("+tower ") { return if ["dirt", "cobblestone", "netherrack", "cobbled_deepslate", "coarse_dirt"].contains(&t) || t.contains("planks") { 1.6 } else if t == "grass_block" || t == "podzol" || t.contains("log") { 0.05 } else { 0.15 }; }
+    if let Some(t) = k.strip_prefix("+tower ") { return if ["dirt", "cobblestone", "netherrack", "cobbled_deepslate"].contains(&t) || t.contains("planks") { 1.6 } else if t == "grass_block" || t == "podzol" || t.contains("log") { 0.05 } else { 0.15 }; }
     if k.starts_with("+shaft") { return 0.; }
     if let Some(t) = k.strip_prefix('!') {
         return match t { "chest_minecart" | "villager" | "zombie_villager" | "painting" => 0., "armor_stand" => 1., "item_frame" | "glow_item_frame" | "leash_knot" | "end_crystal" => 2., _ if t.starts_with("named") => 2.5, _ if t.starts_with("tame") => 1.4, _ => 1.2 };
@@ -141,8 +147,8 @@ fn within(s: &Sum) -> Vec<&'static str> {
     add(s.has("crying_obsidian") || s.has("obsidian") && (s.has("gold_block") || s.any(&["mossy_stone_brick_slab", "mossy_stone_brick_stairs", "stone_brick_slab"])) && only("ruined_portal"), "ruined_portal");
     add(s.has("spawner") && s.has("mossy_cobblestone") && s.has("cobblestone") || s.hidden && s.has("mossy_cobblestone") && only("dungeon"), "dungeon");
     add(s.has("bone_block"), "fossil");
-    add(s.wet > 0.02 && s.high[1] < 70 && s.any(&["suspicious_gravel", "suspicious_sand"]) && s.any(&["mossy_stone_bricks", "cracked_stone_bricks", "cut_sandstone"]) || s.wet > 0.2 && (s.has("suspicious_gravel") || s.has("suspicious_sand") || s.any(&["mossy_stone_bricks", "cracked_stone_bricks"])) && s.high[1] < 66 || s.wet > 0.05 && s.high[1] < 66 && !s.has("chest") && only("ocean_ruin"), "ocean_ruin");
-    add(s.any(&["mud_bricks", "packed_mud"]) && s.like("suspicious") || s.like("suspicious_gravel") && s.wet < 0.2, "trail_ruins");
+    add(s.wet > 0.02 && s.high[1] < 70 && s.any(&["suspicious_gravel", "suspicious_sand"]) && s.any(&["mossy_stone_bricks", "cracked_stone_bricks", "cut_sandstone"]) || s.wet > 0.02 && s.high[1] < 66 && s.has("cut_sandstone") && s.has("polished_granite") && only("ocean_ruin") || s.wet > 0.2 && (s.has("suspicious_gravel") || s.has("suspicious_sand") || s.any(&["mossy_stone_bricks", "cracked_stone_bricks"])) && s.high[1] < 66 || s.wet > 0.05 && s.high[1] < 66 && !s.has("chest") && only("ocean_ruin"), "ocean_ruin");
+    add(s.any(&["mud_bricks", "packed_mud"]) && s.like("suspicious") || s.like("suspicious_gravel") && s.wet < 0.2 || s.any(&["mud_bricks", "mud_brick_slab"]) && only("trail_ruins"), "trail_ruins");
     let lumber = |w: &str| s.has(&format!("{w}_planks")) && [ "stairs", "fence", "slab", "trapdoor" ].iter().filter(|k| s.has(&format!("{w}_{k}"))).count() >= 2;
     add(s.wet > 0.05 && !s.any(&["torch", "wall_torch", "crafting_table", "furnace", "glass_pane", "glass"]) && ["oak", "spruce", "birch", "jungle", "dark_oak"].iter().any(|w| lumber(w)) && s.of.len() <= 16 || s.wet > 0.05 && s.high[1] < 72 && !s.has("chest") && only("shipwreck"), "shipwreck");
     add(s.any(&["end_portal_frame", "infested_stone_bricks", "infested_mossy_stone_bricks"]) && s.high[1] < 60, "stronghold");
@@ -223,9 +229,9 @@ fn judge(w: &World, s: &Sum, p: Vec<&Piece>, inside: BTreeSet<&str>) -> Option<F
     let y = (s.low[1] + s.high[1]) / 2;
     let mut why: Vec<(f64, String)> = vec![];
     for (k, n) in &s.of {
-        let one = weight(k, *n, y) * (if weight(k, *n, y) >= 2. { 1. } else { 0.55 } + 0.22 * (*n as f64).log2()).min(1.6);
+        let one = if *k == "chest" && s.hidden { 0.4 } else { 1. } * weight(k, *n, y) * (if weight(k, *n, y) >= 2. { 1. } else { 0.55 } + 0.22 * (*n as f64).log2()).min(1.6);
         // The game's structures may hold a few blocks that weren't counted, because they are rare.
-        let one = if inside.is_empty() || one >= 2. { one } else { one * 0.45 };
+        let one = if inside.is_empty() || one >= 2. || !built(k) { one } else { one * 0.45 };
         if one > 0. { why.push((one, if *n == 1 { k.trim_start_matches(['+', '!']).to_string() } else { format!("{n} {}", k.trim_start_matches(['+', '!'])) }.replace('_', " "))); }
     }
     why.sort_by(|a, b| b.0.total_cmp(&a.0));

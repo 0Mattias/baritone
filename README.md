@@ -8,7 +8,7 @@ The flight lab on `claude/flight-lab` builds it for the checks that need it. It 
 
 `scout 3 north 5000` sends any three bots that have `#set swarmScout true` over a strip of 5000 by 2000 blocks from where they are. `scout all 0 0 3000` takes
 everything within 3000 blocks of a place, `scout all X1 Z1 X2 Z2` a square. They split it up, take over what a lost one leaves, give every
-stranger 176 blocks of room, and come home while the elytra still lasts. After `chest X Y Z` they fetch new gear there and go on by themselves.
+stranger about 170 blocks of room, and come home while the elytra still lasts. After `chest X Y Z` they fetch new gear there and go on by themselves.
 What they find is told as it comes, and `finds` lists it, best first. With `--scouted FOLDER` all land is kept, one file for each server, with
 `SERVER.finds.txt` and the map `SERVER.png` beside it, and the next order only looks at what is still missing (or at everything with `again`).
 

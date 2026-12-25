@@ -32,7 +32,7 @@ const HOME: f64 = 250.;
 /// Fireworks that are kept for the way home.
 const ROCKETS: u32 = 8;
 /// Strangers are given this much room, for this many ticks after they were last seen.
-pub const KEEP: f64 = 176.;
+pub const KEEP: f64 = 208.;
 const REMEMBER: i64 = 3600;
 /// Chunks that a scout surely sees to each side, before the first has come.
 const REACH: i32 = 7;
@@ -53,8 +53,9 @@ struct Me {
     count: Option<(i64, u32)>,
     /// It goes round strangers on this side.
     side: f64,
-    /// The most chunks to a side that ever came.
-    reach: i32,
+    /// Blocks a tick, and how many chunks came so far to its side while it flew straight on: ahead and behind they may be late.
+    going: [f64; 2],
+    beside: [u16; 34],
     why: &'static str,
 }
 
@@ -100,13 +101,17 @@ impl Scouting {
     }
 
     /// Takes in what came since the last time.
-    fn look(&mut self) {
+    fn look(&mut self, t: i64) {
         let w = self.world.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(d) = w.dim(&self.dim) else { return };
         for c in &d.came[self.upto.min(d.came.len())..] {
             if let Some(l) = &mut self.lanes { l.saw(*c); }
-            let by = d.cells.get(c).map(|x| w.bot(x.by));
-            if let Some(m) = by.and_then(|b| self.me.get_mut(b)) { let p = m.scout.at.map(|v| v.floor() as i32); let r = (c[0] - p[0]).abs().max((c[1] - p[1]).abs()); if r <= 33 { m.reach = m.reach.max(r); } }
+            let Some(cell) = d.cells.get(c).filter(|x| (0..100).contains(&(t - x.t))) else { continue };
+            let Some(m) = self.me.get_mut(w.bot(cell.by)) else { continue };
+            let [x, z] = m.going.map(f64::abs);
+            let i = if x > 1. && x > 5. * z { 1 } else if z > 1. && z > 5. * x { 0 } else { continue };
+            let side = (c[i] - m.scout.at[i].floor() as i32).unsigned_abs() as usize;
+            if let Some(n) = m.beside.get_mut(side) { *n = n.saturating_add(1); }
         }
         self.upto = d.came.len();
     }
@@ -212,17 +217,18 @@ impl Job for Scouting {
         for (n, m) in &mut self.me { if !states.iter().any(|s| s.0 == *n) { (m.scout.leg, m.scout.on) = (None, false); } }
         for (n, s) in &states {
             let at = [s.p[0] / 16., s.p[2] / 16.];
-            let m = self.me.entry(n.clone()).or_insert_with(|| Me { scout: Scout { name: n.clone(), at, leg: None, on: false }, home: s.p, phase: Phase::Out, lasts: 20., count: None, side: 0., reach: 0, why: "" });
+            let m = self.me.entry(n.clone()).or_insert_with(|| Me { scout: Scout { name: n.clone(), at, leg: None, on: false }, home: s.p, phase: Phase::Out, lasts: 20., count: None, side: 0., going: [0.; 2], beside: [0; 34], why: "" });
             m.scout.at = at;
+            m.going = [s.v[0], s.v[2]];
             // How long a point really lasts. With Unbreaking that is up to four times as long.
             match m.count {
                 Some((t, w)) if s.gliding && s.wing <= w && v.now > t => { let lost = w - s.wing; if lost >= 15 { m.lasts = ((v.now - t) as f64 / lost as f64).clamp(15., 90.); } }
                 _ => m.count = s.gliding.then_some((v.now, s.wing)),
             }
         }
-        self.look();
+        self.look(v.now);
         self.strangers(v);
-        let sees = self.me.values().map(|m| m.reach).max().filter(|r| *r > 1);
+        let sees = self.me.values().filter_map(|m| m.beside.iter().rposition(|n| *n >= 6)).max().map(|r| r as i32).filter(|r| *r > 1);
         let reach = sees.unwrap_or(REACH);
         // The lanes are laid when the first land has come, and again when a scout turns out to see further or less far.
         if self.lanes.as_ref().is_none_or(|l| sees.is_some() && (l.reach < reach - 1)) && (sees.is_some() || self.lanes.is_none()) { self.lay(reach); }
@@ -253,7 +259,7 @@ impl Job for Scouting {
             // A moment on the ground, so that nobody is told to land who is still coming down.
             let since = *self.ended.get_or_insert(v.now);
             if over && v.now - since > 40 { return Plan { stage: Stage::Done(if left == 0 { much } else { format!("{much}, the rest never came") }), acts, net: vec![] }; }
-            if !over { return Plan { stage: Stage::Waiting(format!("{much}. Everybody is home and needs a new elytra")), acts, net: vec![] }; }
+            if !over { return Plan { stage: Stage::Waiting(format!("{much}. Everybody is home and needs fireworks or a new elytra")), acts, net: vec![] }; }
         } else { self.ended = None; }
         let stage = format!("{much}, {away} out{}", if worn > 0 { format!(", {worn} home") } else { String::new() });
         Plan { stage: Stage::Going(stage), acts, net: vec![] }
