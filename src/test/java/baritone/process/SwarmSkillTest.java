@@ -1067,6 +1067,19 @@ public class SwarmSkillTest {
     }
 
     @Test
+    public void neverHitsAPlayer() {
+        this.yard.stand(8, 64, 8);
+        final int somebody = this.yard.player(9.5, 64, 8.5);
+        assertNotNull("not even when it's told to", this.yard.baritone.getSwarmHitProcess().refuses(somebody));
+        final int told = this.yard.zombie(8.5, 64, 4.5);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", told, null, false));
+        for (int i = 0; i < 20; i++) {
+            process.onTick(false, true);
+        }
+        assertEquals("whoever stands beside it", 0, this.yard.hits());
+    }
+
+    @Test
     public void leavesACreeperNoTimeToGoOff() {
         final int creeper = this.yard.creeper(8.5, 64, 4.5);
         this.yard.stand(8, 64, 8);
@@ -1209,5 +1222,42 @@ public class SwarmSkillTest {
         assertTrue(this.ground.wasPushedAside());
         this.ground.forget();
         assertFalse(this.ground.wasPushedAside());
+    }
+
+    /**
+     * @return How often it has used what is in its hand after a fall of that many blocks
+     */
+    private int fallsFrom(final int blocks) {
+        final baritone.behavior.FallBehavior behavior = new baritone.behavior.FallBehavior(this.yard.baritone);
+        final baritone.api.event.events.TickEvent tick = new baritone.api.event.events.TickEvent(baritone.api.event.events.type.EventState.PRE, baritone.api.event.events.TickEvent.Type.IN, 0);
+        this.yard.uses = 0;
+        this.yard.use = hand -> InteractionResult.SUCCESS;
+        this.yard.standAt(8.5, 64 + blocks, 8.5);
+        behavior.onTick(tick);
+        while (this.yard.position().y > 65) {
+            this.yard.fall(1);
+            behavior.onTick(tick);
+        }
+        return this.yard.uses;
+    }
+
+    @Test
+    public void poursWaterUnderAFallOnlyForASwarm() {
+        this.yard.set(TestSettings.get().allowWaterBucketFall, true);
+        this.bag(2, Items.WATER_BUCKET, 1);
+        this.yard.inventory.selected = 0;
+        assertEquals("somebody plays by hand", 0, this.fallsFrom(12));
+        assertEquals(0, this.yard.inventory.selected);
+        baritone.TestBaritone.set(SwarmProcess.class, this.yard.baritone.getSwarmProcess(), "bot", new baritone.process.swarm.SwarmBot("me", 0, false, false, this.ground));
+        assertEquals(1, this.fallsFrom(12));
+        assertEquals("too little to hurt much", 0, this.fallsFrom(4));
+    }
+
+    @Test
+    public void putsDownNothingButBlocksAnywhere() {
+        this.bag(2, Items.FLINT_AND_STEEL, 1);
+        this.yard.stand(8, 64, 10);
+        assertTrue("sets fire to everything around it", this.run(SwarmTask.use("u", "flint_and_steel", null, null)).noWay);
+        assertEquals(0, this.yard.uses);
     }
 }

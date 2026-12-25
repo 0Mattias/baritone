@@ -549,6 +549,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (this.carries(what) == 0) {
             return this.end(State.OUT);
         }
+        if (Stream.concat(ctx.player().getInventory().items.stream(), Stream.of(ctx.player().getOffhandItem())).filter(what).noneMatch(stack -> stack.getItem() instanceof BlockItem)) {
+            return this.end(State.NO_WAY); // flint and steel would set fire to everything around it
+        }
         final BlockPos feet = new BlockPos(ctx.playerFeet());
         final List<BlockPos> around = new ArrayList<>();
         for (final BlockPos pos : BlockPos.betweenClosed(feet.offset(-3, -2, -3), feet.offset(3, 2, 3))) {

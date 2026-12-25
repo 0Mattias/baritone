@@ -235,6 +235,11 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
+        public boolean onClimbable() {
+            return false;
+        }
+
+        @Override
         public void closeContainer() {
             containerMenu = inventoryMenu;
         }
@@ -733,6 +738,8 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Player.class, me, "abilities", new Abilities());
         TestBaritone.set(Player.class, me, "foodData", new FoodData());
         TestBaritone.set(Player.class, me, "cooldowns", new ItemCooldowns());
+        TestBaritone.set(Player.class, me, "abilities", new net.minecraft.world.entity.player.Abilities());
+        TestBaritone.set(net.minecraft.world.entity.LivingEntity.class, me, "activeEffects", new java.util.HashMap<>());
         TestBaritone.set(Player.class, me, "inventoryMenu", new InventoryMenu(inventory, true, me));
         TestBaritone.set(Player.class, me, "containerMenu", me.inventoryMenu);
         TestBaritone.set(Entity.class, me, "level", world);
@@ -746,6 +753,7 @@ final class TestYard implements AutoCloseable {
                     return GameType.SURVIVAL;
                 case "getBlockReachDistance":
                     return 4.5;
+                case "syncHeldItem":
                 case "setHittingBlock":
                 case "resetBlockRemoving":
                     return null;
@@ -849,6 +857,16 @@ final class TestYard implements AutoCloseable {
     }
 
     /**
+     * One tick of falling, from where it is
+     */
+    void fall(double speed) {
+        Vec3 from = me.position();
+        TestBaritone.set(Entity.class, me, "onGround", false);
+        TestBaritone.set(Entity.class, me, "deltaMovement", new Vec3(0, -speed, 0));
+        standAt(from.x, from.y - speed, from.z);
+    }
+
+    /**
      * Nothing can be put where it stands
      */
     void takeRoom() {
@@ -935,6 +953,18 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, other, "blockPosition", BlockPos.containing(x, y, z));
         TestBaritone.set(Entity.class, other, "bb", new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3));
         players.add(other);
+    }
+
+    /**
+     * The same, and among everything that moves here
+     */
+    int player(double x, double y, double z) {
+        someoneAt("somebody", x, y, z);
+        Entity other = players.get(players.size() - 1);
+        TestBaritone.set(Entity.class, other, "id", 1000 + drops.size());
+        TestBaritone.set(Entity.class, other, "level", me.level());
+        drops.add(other);
+        return other.getId();
     }
 
     /**
