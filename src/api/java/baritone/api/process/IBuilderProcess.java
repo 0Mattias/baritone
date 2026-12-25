@@ -86,16 +86,17 @@ public interface IBuilderProcess extends IBaritoneProcess {
      */
     List<BlockState> getApproxPlaceable();
     /**
-     * Returns the lower bound of the current mining layer if mineInLayers is true.
-     * If mineInLayers is false, this will return an empty optional.
-     * @return The lower bound of the current mining layer
+     * Returns the number of the layer that is being built if buildInLayers is true, counted from 0 at the first one.
+     * If buildInLayers is false, this will return an empty optional. It isn't a height: a layer is layerHeight blocks
+     * high, and with layerOrder on the first one is at the top.
+     * @return The number of the current layer
      */
     Optional<Integer> getMinLayer();
 
     /**
-     * Returns the upper bound of the current mining layer if mineInLayers is true.
-     * If mineInLayers is false, this will return an empty optional.
-     * @return The upper bound of the current mining layer
+     * Returns how many blocks high what is being built is if buildInLayers is true, no matter which layer it's at.
+     * If buildInLayers is false, this will return an empty optional.
+     * @return The height in blocks at which the build is done
      */
     Optional<Integer> getMaxLayer();
 }

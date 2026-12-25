@@ -74,16 +74,18 @@ public final class Settings {
 
     /**
      * Allow Baritone to place blocks
+     * <p>
+     * A build that you order still places its own blocks with this off, only the scaffolding for it stops
      */
     public final Setting<Boolean> allowPlace = new Setting<>(true);
 
     /**
-     * Allow Baritone to place blocks in fluid source blocks
+     * Allow Baritone to place blocks in fluid source blocks. The blocks of a build go there in any case
      */
     public final Setting<Boolean> allowPlaceInFluidsSource = new Setting<>(true);
 
     /**
-     * Allow Baritone to place blocks in flowing fluid
+     * Allow Baritone to place blocks in flowing fluid. The blocks of a build go there in any case
      */
     public final Setting<Boolean> allowPlaceInFluidsFlow = new Setting<>(true);
 
@@ -233,7 +235,9 @@ public final class Settings {
             Blocks.DIRT.asItem(),
             Blocks.COBBLESTONE.asItem(),
             Blocks.NETHERRACK.asItem(),
-            Blocks.STONE.asItem()
+            Blocks.STONE.asItem(),
+            Blocks.COBBLED_DEEPSLATE.asItem(), // below y 0 there is hardly anything else to dig up
+            Blocks.TUFF.asItem()
     )));
 
     /**
@@ -257,7 +261,27 @@ public final class Settings {
             Blocks.CRAFTING_TABLE,
             Blocks.FURNACE,
             Blocks.CHEST,
-            Blocks.TRAPPED_CHEST
+            Blocks.TRAPPED_CHEST,
+            Blocks.DAYLIGHT_DETECTOR,
+            Blocks.TURTLE_EGG, // these two are gone for good
+            Blocks.SPAWNER,
+            Blocks.SHULKER_BOX,
+            Blocks.WHITE_SHULKER_BOX,
+            Blocks.ORANGE_SHULKER_BOX,
+            Blocks.MAGENTA_SHULKER_BOX,
+            Blocks.LIGHT_BLUE_SHULKER_BOX,
+            Blocks.YELLOW_SHULKER_BOX,
+            Blocks.LIME_SHULKER_BOX,
+            Blocks.PINK_SHULKER_BOX,
+            Blocks.GRAY_SHULKER_BOX,
+            Blocks.LIGHT_GRAY_SHULKER_BOX,
+            Blocks.CYAN_SHULKER_BOX,
+            Blocks.PURPLE_SHULKER_BOX,
+            Blocks.BLUE_SHULKER_BOX,
+            Blocks.BROWN_SHULKER_BOX,
+            Blocks.GREEN_SHULKER_BOX,
+            Blocks.RED_SHULKER_BOX,
+            Blocks.BLACK_SHULKER_BOX
     )));
 
     /**
@@ -1232,7 +1256,7 @@ public final class Settings {
     public final Setting<Integer> axisHeight = new Setting<>(120);
 
     /**
-     * Disconnect from the server upon arriving at your goal
+     * Disconnect from the server upon arriving at your goal. After a flight that's once you stand on the ground there
      */
     public final Setting<Boolean> disconnectOnArrival = new Setting<>(false);
 

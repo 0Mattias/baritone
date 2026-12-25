@@ -29,6 +29,8 @@ import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.IPlayerController;
+import baritone.behavior.Behavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.BlockStateInterface;
@@ -41,7 +43,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -61,6 +66,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -69,6 +75,7 @@ import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -82,6 +89,9 @@ public class MineProcessTest {
     private final List<Runnable> restore = new ArrayList<>();
     private Settings settings;
     private GameType mode = GameType.SURVIVAL;
+    private final List<String> chat = new ArrayList<>();
+    private Baritone baritone;
+    private TestPlayer player;
 
     /**
      * Never made with this constructor
@@ -139,12 +149,13 @@ public class MineProcessTest {
         set(settings.allowWaterBucketFall, false);
         set(settings.allowSprint, false);
         set(settings.considerPotionEffects, false);
+        set(settings.doDeathWaypoints, false);
         set(settings.mineScanDroppedItems, false);
         set(settings.legitMine, false);
         set(settings.legitMineYLevel, settings.legitMineYLevel.defaultValue);
         set(settings.mineGoalUpdateInterval, 0);
         set(settings.notificationOnMineFail, false);
-        set(settings.logger, message -> {});
+        set(settings.logger, message -> chat.add(message.getString()));
         // chat goes through Minecraft.execute, which does it right away on the thread of the game
         Minecraft mc = Minecraft.getInstance();
         TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
@@ -184,8 +195,8 @@ public class MineProcessTest {
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         Minecraft mc = TestBaritone.allocate(Minecraft.class);
         TestBaritone.set(Minecraft.class, mc, "gameThread", Thread.currentThread());
-        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
-        TestBaritone.giveInventory(player);
+        wakeUp();
+        player.getInventory().setItem(0, TestBaritone.toolFor(Items.IRON_PICKAXE, Blocks.DIAMOND_ORE));
 
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
@@ -209,7 +220,7 @@ public class MineProcessTest {
                     throw new UnsupportedOperationException(method.getName());
             }
         });
-        Baritone baritone = TestBaritone.with(ctx);
+        baritone = TestBaritone.with(ctx);
         baritone.bsi = new BlockStateInterface(ctx);
         MineProcess process = new MineProcess(baritone);
         TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
@@ -217,6 +228,202 @@ public class MineProcessTest {
         TestBaritone.set(MineProcess.class, process, "blacklist", new ArrayList<BlockPos>());
         TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<BlockPos, Long>());
         return process;
+    }
+
+    // with nothing
+    private void wakeUp() {
+        player = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.giveInventory(player);
+    }
+
+    private long said(String what) {
+        return chat.stream().filter(line -> line.contains(what)).count();
+    }
+
+    /**
+     * From a bed it would go on without a pickaxe, and what it had lies somewhere else
+     */
+    @Test
+    public void endsAfterADeath() {
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        goTo(Level.OVERWORLD, process);
+        TestBaritone.set(MineProcess.class, process, "dimension", Level.OVERWORLD);
+        assertNotNull(process.onTick(false, true));
+        baritone.getGameEventHandler().onPlayerDeath();
+        assertNotNull("not before it's clear where that is", process.onTick(false, true));
+        wakeUp();
+        assertNull(process.onTick(false, true));
+        assertFalse(process.isActive());
+        assertEquals(1, said("I died, so I stopped mining. Say mine again"));
+    }
+
+    @Test
+    public void whatIsAskedForAfterADeathGoesOn() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        goTo(Level.OVERWORLD, process);
+        baritone.getGameEventHandler().onPlayerDeath();
+        wakeUp();
+        player.getInventory().setItem(3, TestBaritone.toolFor(Items.IRON_PICKAXE, Blocks.DIAMOND_ORE));
+        settings.legitMine.value = true; // or it would scan the chunk for ores right away
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        settings.legitMine.value = false;
+        assertNotNull(process.onTick(false, true));
+        assertEquals(0, said("I died"));
+    }
+
+    /**
+     * An ore that is dug with a tool that is too poor for it is gone, and nothing comes of it
+     */
+    @Test
+    public void endsWhenTheLastPickaxeIsGone() {
+        set(settings.exploreForBlocks, true); // nor does it go looking for more
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        assertNotNull(process.onTick(false, true).goal);
+        player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
+        int ticks = 0;
+        for (PathingCommand command = process.onTick(false, true); command != null; command = process.onTick(false, true)) {
+            assertNull("digs on without one", command.goal);
+            assertTrue("never ends", ++ticks < 100);
+        }
+        assertTrue("one that changes places is gone for a moment: " + ticks, ticks >= 20);
+        assertFalse(process.isActive());
+        assertEquals(1, said("No usable tool"));
+        assertEquals(1, said("say mine again to go on"));
+    }
+
+    @Test
+    public void goesOnWhenThePickaxeIsBack() {
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        ItemStack pickaxe = player.getInventory().removeItemNoUpdate(0);
+        for (int i = 0; i < 10; i++) {
+            assertNull(process.onTick(false, true).goal);
+        }
+        player.getInventory().setItem(5, pickaxe);
+        assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
+        assertEquals(0, said("No usable tool"));
+    }
+
+    /**
+     * What the last pickaxe got out of the last ore is still taken along
+     */
+    @Test
+    public void picksUpWhatFellBeforeItEnds() {
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        set(settings.mineScanDroppedItems, true);
+        // stands for the item. what's in one is only known with the mixins
+        TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<>(Collections.singletonMap(new BlockPos(9, 64, 5), Long.MAX_VALUE)));
+        for (int i = 0; i < 100; i++) {
+            Goal goal = process.onTick(false, true).goal;
+            assertTrue(goal.isInGoal(9, 64, 5));
+            assertFalse("the ore it has no tool for", goal.isInGoal(5, 64, 5));
+        }
+        TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<>());
+        assertNull(process.onTick(false, true));
+        assertFalse(process.isActive());
+    }
+
+    @Test
+    public void leavesOnlyThatAloneWhichItHasNoToolFor() {
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.COAL_ORE));
+        LevelChunk chunk = (LevelChunk) ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world().getChunk(0, 0);
+        chunk.getSections()[(64 + 64) >> 4].setBlockState(9, 64 & 15, 9, Blocks.COAL_ORE.defaultBlockState(), false);
+        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<>(List.of(new BlockPos(5, 64, 5), new BlockPos(9, 64, 9))));
+        player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
+        for (int i = 0; i < 100; i++) {
+            Goal goal = process.onTick(false, true).goal;
+            assertTrue(goal.isInGoal(9, 64, 9));
+            assertFalse(goal.isInGoal(5, 64, 5));
+        }
+        assertEquals(1, said("No usable tool"));
+        assertEquals(1, said("leaving that alone"));
+    }
+
+    @Test
+    public void needsNoToolInCreative() {
+        mode = GameType.CREATIVE;
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        for (int i = 0; i < 100; i++) {
+            assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
+        }
+    }
+
+    /**
+     * It only gets there by itself while there is a way to walk, and there is none any more
+     */
+    @Test
+    public void takesThePickaxeOutOfTheBag() {
+        set(settings.allowInventory, true);
+        set(settings.ticksBetweenInventoryMoves, 0);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        InventoryMenu menu = TestBaritone.allocate(InventoryMenu.class);
+        TestBaritone.set(Player.class, player, "inventoryMenu", menu);
+        TestBaritone.set(Player.class, player, "containerMenu", menu);
+        List<Integer> clicks = new ArrayList<>();
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            clicks.add((Integer) args[1]);
+            assertNotEquals("the slot that the one that's fastest on stone goes back to", 0, args[2]);
+            player.getInventory().setItem((Integer) args[2], player.getInventory().removeItemNoUpdate((Integer) args[1]));
+            return null;
+        });
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.context((proxy, method, args) -> method.getName().equals("player") ? player : controller));
+        player.getInventory().setItem(20, player.getInventory().removeItemNoUpdate(0));
+        assertNotNull(process.onTick(false, true));
+        assertEquals(List.of(20), clicks);
+        assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
+        assertEquals(0, said("No usable tool"));
+    }
+
+    /**
+     * With a chest open the game wouldn't take it out of there
+     */
+    @Test
+    public void waitsForThePickaxeWhileAChestIsOpen() {
+        set(settings.allowInventory, true);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Player.class, player, "containerMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.context((proxy, method, args) -> player));
+        player.getInventory().setItem(20, player.getInventory().removeItemNoUpdate(0));
+        for (int i = 0; i < 200; i++) {
+            assertNotNull(process.onTick(false, true));
+        }
+        assertTrue(process.isActive());
+        assertEquals(0, said("No usable tool"));
+    }
+
+    /**
+     * There is a block in the hand after a bridge, and with autoTool off nobody but the player takes the pickaxe again
+     */
+    @Test
+    public void withAutoToolOffAPickaxeOnTheHotbarWillDo() {
+        set(settings.autoTool, false);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        player.getInventory().setItem(4, new ItemStack(Items.COBBLESTONE));
+        player.getInventory().setSelectedSlot(4);
+        for (int i = 0; i < 100; i++) {
+            assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
+        }
+    }
+
+    /**
+     * What it has no tool for stays on the list, but there's nothing to go to on it
+     */
+    @Test
+    public void looksForTheOtherKindWhenOnlyWhatItHasNoToolForIsThere() {
+        set(settings.exploreForBlocks, true);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.COAL_ORE));
+        player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
+        assertTrue(process.onTick(false, true).goal instanceof GoalRunAway);
+        assertTrue(process.onTick(true, true).goal instanceof GoalRunAway);
+        process.onTick(false, true);
+        assertNull("searches the same for ever", process.onTick(true, true));
+        assertFalse(process.isActive());
+        assertEquals(0, said("blacklisting"));
     }
 
     @Test

@@ -200,6 +200,9 @@ public class MovementDiagonal extends Movement {
         }
         BlockState pb0 = context.get(x, y, destZ);
         BlockState pb2 = context.get(destX, y, z);
+        if (MovementHelper.isTrap(context.bsi, x, y, destZ, pb0) || MovementHelper.isTrap(context.bsi, destX, y, z, pb2)) {
+            return;
+        }
         if (ascend) {
             boolean ATop = MovementHelper.canWalkThrough(context, x, y + 2, destZ);
             boolean AMid = MovementHelper.canWalkThrough(context, x, y + 1, destZ);

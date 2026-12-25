@@ -81,6 +81,7 @@ public final class BlockOptionalMeta {
     private final ImmutableSet<Integer> stackHashes;
     private static final Map<BlockState, List<Item>> normalDrops = new HashMap<>();
     private static final Map<BlockState, List<Item>> dropsIncludingSilkTouch = new HashMap<>();
+    private static final Set<Item> SEEDS = Set.of(Items.WHEAT_SEEDS, Items.BEETROOT_SEEDS);
 
     public BlockOptionalMeta(@Nonnull Block block) {
         this(block, false);
@@ -233,7 +234,8 @@ public final class BlockOptionalMeta {
 
     /**
      * Most blocks drop the same in every state, and some have a thousand of them, so it's the default one that counts. Unless
-     * that isn't one of those selected, or drops nothing: wheat[age=7] drops wheat, but the default age drops only seeds
+     * that isn't one of those selected, or drops nothing: wheat[age=7] drops wheat, but the default age drops only seeds.
+     * Ripe wheat drops seeds as well, but nobody who asks for it by its age is after those
      *
      * @param selected The states that are selected
      * @param drops    What a state drops
@@ -247,6 +249,9 @@ public final class BlockOptionalMeta {
         Set<Item> items = new HashSet<>();
         for (BlockState state : selected) {
             items.addAll(drops.apply(state));
+        }
+        if (!SEEDS.containsAll(items)) {
+            items.removeAll(SEEDS);
         }
         // the upper half of a door drops nothing, but the lower one breaks with it
         return items.isEmpty() ? byDefault : items;
