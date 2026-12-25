@@ -22,6 +22,8 @@ def say(lab, build, name, i, f):
     c = circles(f["rows"]); own = [l for l in f["chat"] if any(w in l for w in WORDS)]
     lab.say(f"FLIGHT {build} {name} {i}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} lost, {f['off']} from the goal{', CIRCLES' if c else ''}" + (f"; said {' | '.join(own)[:300]}" if own else ""))
     if c or f["end"] != "LANDED": lab.say(f"    ended at {f['rows'][-1][3] if f['rows'] else None}; chat: {' | '.join(f['chat'][-6:])[:700]}")
+    if f["end"] in ("DIED", "TIMEOUT"):
+        r = f["rows"]; lab.say("    every second, place, health, flags: " + "  ".join("%.0f,%.0f,%.0f" % q[3] + f" {q[7]:.0f} {q[10]}" for q in (r[:700:20] + r[-300::20] if len(r) > 1000 else r[::20]))); lab.say(f"    hurt: {[(i, round(h, 1), r[i][10]) for i, h in f['hurt'][-12:]]}; wing {r[-1][12]}, rockets {r[-1][11]}")
     return c
 
 
