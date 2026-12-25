@@ -1,0 +1,1076 @@
+[00:19:42] the bot has connected
+[00:20:13] 0:00:00 Overworld -2 2 -0 hp 20 food 20 | go to 249 3 (look for logs)
+[00:20:14] 0:00:00     {"do":"go","to":[249,64,3],"near":2,"high":4096}
+[00:20:14] 0:00:00 BAG [] wears []
+[00:20:20] 0:00:06 Overworld 19 1 -0 hp 20 food 20 | mine logs until 8 (mine logs until 8 for it)
+[00:20:20] 0:00:06     {"do":"mine","blocks":["#logs"],"n":8}
+[00:20:21] 0:00:00 BAG [] wears []
+[00:20:31] 0:00:08 MARK wood at 24 4, 0 deaths
+[00:20:50] 0:00:28 Overworld 24 4 -0 hp 20 food 20 | craft 3 planks (make planks)
+[00:20:50] 0:00:29     {"do":"craft","make":"dark_oak_planks","n":3,"grid":["dark_oak_log","","",""]}
+[00:20:51] 0:00:30 Overworld 24 4 -0 hp 20 food 20 | craft 2 sticks (make sticks)
+[00:20:51] 0:00:30     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[00:20:52] 0:00:31 Overworld 24 4 -0 hp 20 food 20 | craft 1 planks (make planks)
+[00:20:53] 0:00:31     {"do":"craft","make":"dark_oak_planks","n":3,"grid":["dark_oak_log","","",""]}
+[00:20:54] 0:00:32 Overworld 24 4 -0 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:20:54] 0:00:32     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:20:55] 0:00:34 Overworld 24 4 -0 hp 20 food 20 | craft 1 planks (make planks)
+[00:20:55] 0:00:34     {"do":"craft","make":"dark_oak_planks","n":3,"grid":["dark_oak_log","","",""]}
+[00:20:56] 0:00:35 Overworld 24 4 -0 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:20:57] 0:00:35     {"do":"use","what":"crafting_table"}
+[00:20:57] 0:00:36 Overworld 24 4 -0 hp 20 food 20 | craft 1 wooden pickaxe (make wooden pickaxe)
+[00:20:58] 0:00:36     {"do":"craft","make":"wooden_pickaxe","n":1,"grid":["#planks","#planks","#planks","","stick","","","stick",""],"at":[23,68,4]}
+[00:21:01] 0:00:40 Overworld 24 4 -0 hp 20 food 20 | mine stone until 16 (dig stone)
+[00:21:02] 0:00:40     {"do":"mine","blocks":["stone","cobblestone"],"n":16}
+[00:21:31] 0:01:10 Overworld 38 1 -8 hp 20 food 20 | craft 1 planks (make planks)
+[00:21:31] 0:01:10     {"do":"craft","make":"dark_oak_planks","n":4,"grid":["dark_oak_log","","",""]}
+[00:21:32] 0:01:11 Overworld 38 1 -8 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:21:33] 0:01:11     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:21:34] 0:01:12 Overworld 38 1 -8 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:21:34] 0:01:13     {"do":"use","what":"crafting_table"}
+[00:21:35] 0:01:13 Overworld 38 1 -8 hp 20 food 20 | craft 1 stone pickaxe (make stone pickaxe)
+[00:21:35] 0:01:14     {"do":"craft","make":"stone_pickaxe","n":1,"grid":["cobblestone","cobblestone","cobblestone","","stick","","","stick",""],"at":[36,63,0]}
+[00:21:39] 0:01:17 MARK stone pickaxe at 38 1, 0 deaths
+[00:21:39] 0:01:17 Overworld 38 1 -8 hp 20 food 20 | craft 1 sticks (make sticks)
+[00:21:39] 0:01:17     {"do":"craft","make":"stick","n":1,"grid":["#planks","","#planks",""]}
+[00:21:40] 0:01:18 Overworld 38 1 -8 hp 20 food 20 | craft 1 stone sword (make stone sword)
+[00:21:40] 0:01:19     {"do":"craft","make":"stone_sword","n":1,"grid":["","cobblestone","","","cobblestone","","","stick",""],"at":[36,63,0]}
+[00:21:44] 0:01:22 Overworld 38 1 -8 hp 20 food 20 | craft 1 stone axe (make stone axe)
+[00:21:44] 0:01:22     {"do":"craft","make":"stone_axe","n":1,"grid":["cobblestone","cobblestone","","cobblestone","stick","","","stick",""],"at":[36,63,0]}
+[00:21:48] 0:01:26 Overworld 38 1 -8 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:21:48] 0:01:26     {"do":"hit","id":4,"with":"stone_sword"}
+[00:22:11] 0:01:50     {"do":"go","to":[-28,78,-12],"near":1,"high":1}
+[00:22:13] 0:01:51     {"do":"hit","id":3,"with":"stone_sword"}
+[00:22:16] 0:01:55     {"do":"go","to":[-36,78,-2],"near":1,"high":1}
+[00:22:17] 0:01:55 Overworld -34 -2 -0 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:22:17] 0:01:56     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-32,79,-9]}
+[00:22:21] 0:01:59 Overworld -34 -5 -0 hp 20 food 20 | place a furnace (put down a furnace)
+[00:22:21] 0:02:00     {"do":"use","what":"furnace"}
+[00:22:22] 0:02:00 Overworld -34 -5 -0 hp 20 food 20 | smelt 2 cooked meat (smelt cooked meat)
+[00:22:22] 0:02:01     {"do":"smelt","make":"cooked_mutton","n":2,"from":"mutton","fuel":"dark_oak_planks","at":[-36,79,-6]}
+[00:22:36] 0:02:14 MARK cooked food at -34 -5, 0 deaths
+[00:22:41] 0:02:19     {"do":"smelt","make":"cooked_mutton","n":2,"from":"mutton","fuel":"dark_oak_log","at":[-36,79,-6]}
+[00:22:55] 0:02:33 Overworld -34 -5 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:22:55] 0:02:33     {"do":"hit","id":21,"with":"stone_sword"}
+[00:23:00] 0:02:39 Overworld -56 -1 -0 hp 20 food 20 | go to -8 -104 (hunt animals for it)
+[00:23:01] 0:02:39     {"do":"go","to":[-8,64,-104],"near":2,"high":4096}
+[00:23:04] 0:02:43 Overworld -51 -19 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:23:05] 0:02:43     {"do":"hit","id":18,"with":"stone_sword"}
+[00:23:12] 0:02:51     {"do":"go","to":[-53,82,8],"near":1,"high":1}
+[00:23:13] 0:02:52 Overworld -53 9 -0 hp 20 food 20 | smelt 3 cooked meat (smelt cooked meat)
+[00:23:13] 0:02:52     {"do":"smelt","make":"cooked_porkchop","n":3,"from":"porkchop","fuel":"dark_oak_log","at":[-36,79,-6]}
+[00:23:53] 0:03:32 Overworld -39 -3 -0 hp 20 food 20 | hunt sheep (hunt sheep for it)
+[00:23:53] 0:03:32 STUCK NoneSeen hunt sheep, smelt out
+[00:23:53] 0:03:32 Overworld -39 -3 -0 hp 20 food 20 | go to 24 -136 (hunt sheep for it)
+[00:23:54] 0:03:32     {"do":"go","to":[24,64,-136],"near":2,"high":4096}
+[00:23:57] 0:03:36 Overworld -28 -16 -0 hp 20 food 20 | go to -8 -120 (hunt sheep for it)
+[00:23:58] 0:03:36     {"do":"go","to":[-8,64,-120],"near":2,"high":4096}
+[00:23:59] 0:03:38 Overworld -25 -24 -0 hp 20 food 20 | hunt sheep (hunt sheep for it)
+[00:24:00] 0:03:38 STUCK NoneSeen hunt sheep, smelt out
+[00:24:00] 0:03:38 Overworld -24 -25 -0 hp 20 food 20 | go to 72 -24 (a mine of its own, mine iron until 4)
+[00:24:00] 0:03:38     {"do":"go","to":[72,64,-24],"near":2,"high":4096}
+[00:24:04] 0:03:42 Overworld -11 -28 -0 hp 20 food 19 | hunt sheep (hunt sheep for it)
+[00:24:04] 0:03:42     {"do":"hit","id":42,"with":"stone_sword"}
+[00:24:17] 0:03:55     {"do":"go","to":[21,71,-68],"near":1,"high":1}
+[00:24:18] 0:03:56     {"do":"hit","id":132,"with":"stone_sword"}
+[00:24:27] 0:04:06     {"do":"go","to":[14,71,-112],"near":1,"high":1}
+[00:24:28] 0:04:06     {"do":"go","to":[14,71,-113],"near":1,"high":1}
+[00:24:28] 0:04:07 Overworld 15 -111 -0 hp 20 food 17 | mine logs until 8 (mine logs until 8 for it)
+[00:24:29] 0:04:07     {"do":"mine","blocks":["#logs"],"n":8}
+[00:24:39] 0:04:18 Overworld 15 -106 -0 hp 20 food 17 | craft 3 planks (make planks)
+[00:24:39] 0:04:18     {"do":"craft","make":"birch_planks","n":3,"grid":["birch_log","","",""]}
+[00:24:40] 0:04:19 Overworld 15 -106 -0 hp 20 food 17 | craft 1 bed (make bed)
+[00:24:41] 0:04:19     {"do":"craft","make":"white_bed","n":1,"grid":["white_wool","white_wool","white_wool","#planks","#planks","#planks","","",""],"at":[-14,66,-106]}
+[00:24:48] 0:04:27 Overworld -9 -105 -0 hp 20 food 16 | mine iron until 4 (mine iron until 4 for it)
+[00:24:49] 0:04:27     {"do":"mine","blocks":["#iron_ores"],"n":4}
+[00:25:06] 0:04:44 Overworld -13 -109 -12 hp 20 food 16 | craft 3 planks (make planks)
+[00:25:06] 0:04:44     {"do":"craft","make":"birch_planks","n":4,"grid":["birch_log","","",""]}
+[00:25:07] 0:04:45 Overworld -13 -109 -12 hp 20 food 16 | craft 1 crafting table (make crafting table)
+[00:25:07] 0:04:46     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:25:09] 0:04:47 Overworld -13 -109 -12 hp 20 food 16 | place a crafting table (put down a crafting table)
+[00:25:09] 0:04:47     {"do":"use","what":"crafting_table"}
+[00:25:10] 0:04:48 Overworld -13 -109 -12 hp 20 food 16 | craft 1 furnace (make furnace)
+[00:25:10] 0:04:48     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-13,53,-110]}
+[00:25:14] 0:04:52 Overworld -13 -109 -12 hp 20 food 16 | place a furnace (put down a furnace)
+[00:25:14] 0:04:52     {"do":"use","what":"furnace"}
+[00:25:22] 0:05:01 Overworld -13 -109 -12 hp 20 food 16 | hide (close the hole before it cooks)
+[00:25:22] 0:05:01     {"do":"shut","what":"dirt"}
+[00:25:23] 0:05:01 Overworld -13 -109 -12 hp 20 food 16 | smelt 4 iron ingots (smelt iron ingots)
+[00:25:23] 0:05:01     {"do":"smelt","make":"iron_ingot","n":4,"from":"raw_iron","fuel":"birch_planks","at":[-12,53,-109]}
+[00:25:36] 0:05:14 MARK iron at -13 -109, 0 deaths
+[00:25:41] 0:05:19     {"do":"smelt","make":"iron_ingot","n":4,"from":"raw_iron","fuel":"birch_log","at":[-12,53,-109]}
+[00:26:18] 0:05:56 Overworld -13 -109 -12 hp 20 food 16 | craft 2 planks (make planks)
+[00:26:18] 0:05:56     {"do":"craft","make":"birch_planks","n":2,"grid":["birch_log","","",""]}
+[00:26:19] 0:05:57 Overworld -13 -109 -12 hp 20 food 16 | craft 1 sticks (make sticks)
+[00:26:19] 0:05:58     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[00:26:20] 0:05:59 Overworld -13 -109 -12 hp 20 food 16 | craft 1 iron pickaxe (make iron pickaxe)
+[00:26:20] 0:05:59     {"do":"craft","make":"iron_pickaxe","n":1,"grid":["iron_ingot","iron_ingot","iron_ingot","","stick","","","stick",""],"at":[-13,53,-110]}
+[00:26:23] 0:06:02 Overworld -13 -109 -12 hp 20 food 16 | craft 4 planks (make planks)
+[00:26:23] 0:06:02     {"do":"craft","make":"birch_planks","n":6,"grid":["birch_log","","",""]}
+[00:26:24] 0:06:03 Overworld -13 -109 -12 hp 20 food 16 | craft 1 shield (make shield)
+[00:26:25] 0:06:03     {"do":"craft","make":"shield","n":1,"grid":["#planks","iron_ingot","#planks","#planks","#planks","#planks","","#planks",""],"at":[-13,53,-110]}
+[00:26:28] 0:06:07 Overworld -13 -109 -12 hp 20 food 16 | put on shield (put it on)
+[00:26:28] 0:06:07     {"do":"wear","what":"shield"}
+[00:26:29] 0:06:07 Overworld -13 -109 -12 hp 20 food 16 | mine iron until 30 (mine iron until 30 for it)
+[00:26:29] 0:06:07     {"do":"mine","blocks":["#iron_ores"],"n":30}
+[00:26:48] 0:06:27 Overworld -15 -111 -17 hp 20 food 16 | fight (spider)
+[00:26:48] 0:06:27     {"do":"hit","id":893,"with":"stone_sword"}
+[00:26:56] 0:06:35 Overworld -15 -114 -20 hp 20 food 16 | mine iron until 30 (mine iron until 30 for it)
+[00:26:56] 0:06:35     {"do":"mine","blocks":["#iron_ores"],"n":30}
+[00:26:58] 0:06:37 Overworld -15 -113 -21 hp 20 food 16 | fight (spider)
+[00:26:59] 0:06:37     {"do":"hit","id":893,"with":"stone_sword"}
+[00:27:01] 0:06:40 Overworld -14 -113 -25 hp 20 food 16 | mine iron until 30 (mine iron until 30 for it)
+[00:27:02] 0:06:40     {"do":"mine","blocks":["#iron_ores"],"n":30}
+[00:27:53] 0:07:32 Overworld -24 -122 -48 hp 20 food 15 | mine coal until 10 (mine coal until 10 for it)
+[00:27:53] 0:07:32     {"do":"mine","blocks":["#coal_ores"],"n":10}
+[00:28:24] 0:08:02 Overworld -22 -126 -37 hp 20 food 15 | craft 4 planks (make planks)
+[00:28:24] 0:08:02     {"do":"craft","make":"birch_planks","n":4,"grid":["birch_log","","",""]}
+[00:28:25] 0:08:03 Overworld -22 -126 -37 hp 20 food 15 | craft 1 crafting table (make crafting table)
+[00:28:25] 0:08:03     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:28:26] 0:08:05 Overworld -22 -126 -37 hp 20 food 15 | place a crafting table (put down a crafting table)
+[00:28:26] 0:08:05     {"do":"use","what":"crafting_table"}
+[00:28:27] 0:08:06 Overworld -22 -126 -37 hp 20 food 15 | craft 1 furnace (make furnace)
+[00:28:27] 0:08:06     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-23,27,-126]}
+[00:28:31] 0:08:10 Overworld -22 -126 -37 hp 20 food 15 | place a furnace (put down a furnace)
+[00:28:31] 0:08:10     {"do":"use","what":"furnace"}
+[00:28:56] 0:08:34 Overworld -22 -126 -37 hp 20 food 15 | wait (it hangs, begin again)
+[00:28:56] 0:08:35 Overworld -22 -126 -37 hp 20 food 15 | place a furnace (put down a furnace)
+[00:28:56] 0:08:35     {"do":"use","what":"furnace"}
+[00:29:21] 0:09:00 Overworld -22 -126 -37 hp 20 food 15 | wait (it hangs, begin again)
+[00:29:22] 0:09:00 Overworld -22 -126 -37 hp 20 food 15 | place a furnace (put down a furnace)
+[00:29:22] 0:09:00     {"do":"use","what":"furnace"}
+[00:29:31] 0:09:09 STILL for 60 s: place a furnace {"do":"use","what":"furnace"}
+[00:29:47] 0:09:25 Overworld -22 -126 -37 hp 20 food 15 | surface (it hangs here, try somewhere else)
+[00:29:47] 0:09:26     {"do":"go","to":[-23,64,-127],"near":1,"high":1}
+[00:29:55] 0:09:33 Overworld -21 -120 -47 hp 20 food 14 | eat cooked meat (hungry)
+[00:29:55] 0:09:33     {"do":"eat","what":"cooked_mutton"}
+[00:29:57] 0:09:35 Overworld -22 -120 -48 hp 20 food 20 | place a furnace (put down a furnace)
+[00:29:57] 0:09:35     {"do":"use","what":"furnace"}
+[00:29:58] 0:09:36 Overworld -22 -120 -48 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:29:58] 0:09:36     {"do":"use","what":"crafting_table"}
+[00:29:59] 0:09:37 Overworld -22 -120 -48 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:29:59] 0:09:37     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-23,16,-122]}
+[00:30:03] 0:09:41 Overworld -22 -120 -48 hp 20 food 20 | place a furnace (put down a furnace)
+[00:30:03] 0:09:41     {"do":"use","what":"furnace"}
+[00:30:04] 0:09:42 Overworld -22 -120 -48 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:30:04] 0:09:42     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-23,16,-122]}
+[00:30:07] 0:09:45 Overworld -22 -120 -48 hp 20 food 20 | place a furnace (put down a furnace)
+[00:30:07] 0:09:45     {"do":"use","what":"furnace"}
+[00:30:08] 0:09:46 Overworld -22 -120 -48 hp 20 food 20 | hide (close the hole before it cooks)
+[00:30:08] 0:09:46     {"do":"shut","what":"cobblestone"}
+[00:30:09] 0:09:48     {"do":"go","to":[-23,13,-121],"near":1,"high":0}
+[00:30:11] 0:09:50     {"do":"shut","what":"cobblestone"}
+[00:30:12] 0:09:50 Overworld -22 -120 -51 hp 20 food 20 | smelt 30 iron ingots (smelt iron ingots)
+[00:30:12] 0:09:50     {"do":"smelt","make":"iron_ingot","n":30,"from":"raw_iron","fuel":"coal","at":[-22,16,-120]}
+[00:30:22] 0:10:00 BAG [(Stick, 3), (Cobble, 35), (Junk, 17), (Coal, 9), (Bed, 1), (RawMeat, 3), (Meat, 4), (WoodPick, 1), (StonePick, 1), (IronPick, 1), (StoneAxe, 1), (StoneSword, 1)] wears []
+[00:35:20] 0:14:59 Overworld -22 -120 -51 hp 20 food 20 | craft 1 iron sword (make iron sword)
+[00:35:20] 0:14:59     {"do":"craft","make":"iron_sword","n":1,"grid":["","iron_ingot","","","iron_ingot","","","stick",""],"at":[-23,16,-122]}
+[00:35:24] 0:15:03 Overworld -22 -120 -51 hp 20 food 20 | craft 1 bucket (make bucket)
+[00:35:25] 0:15:03     {"do":"craft","make":"bucket","n":1,"grid":["iron_ingot","","iron_ingot","","iron_ingot","","","",""],"at":[-23,16,-122]}
+[00:35:28] 0:15:06 Overworld -22 -120 -51 hp 20 food 20 | craft 1 iron chestplate (make iron chestplate)
+[00:35:28] 0:15:07     {"do":"craft","make":"iron_chestplate","n":1,"grid":["iron_ingot","","iron_ingot","iron_ingot","iron_ingot","iron_ingot","iron_ingot","iron_ingot","iron_ingot"],"at":[-23,16,-122]}
+[00:35:32] 0:15:10 Overworld -22 -120 -51 hp 20 food 20 | put on iron chestplate (put it on)
+[00:35:32] 0:15:10     {"do":"wear","what":"iron_chestplate"}
+[00:35:32] 0:15:11 Overworld -22 -120 -51 hp 20 food 20 | craft 1 iron leggings (make iron leggings)
+[00:35:32] 0:15:11     {"do":"craft","make":"iron_leggings","n":1,"grid":["iron_ingot","iron_ingot","iron_ingot","iron_ingot","","iron_ingot","iron_ingot","","iron_ingot"],"at":[-23,16,-122]}
+[00:35:35] 0:15:13 Overworld -22 -120 -51 hp 20 food 20 | put on iron leggings (put it on)
+[00:35:35] 0:15:13     {"do":"wear","what":"iron_leggings"}
+[00:35:35] 0:15:14 Overworld -22 -120 -51 hp 20 food 20 | craft 1 iron helmet (make iron helmet)
+[00:35:35] 0:15:14     {"do":"craft","make":"iron_helmet","n":1,"grid":["iron_ingot","iron_ingot","iron_ingot","iron_ingot","","iron_ingot","","",""],"at":[-23,16,-122]}
+[00:35:39] 0:15:17 Overworld -22 -120 -51 hp 20 food 20 | put on iron helmet (put it on)
+[00:35:39] 0:15:17     {"do":"wear","what":"iron_helmet"}
+[00:35:39] 0:15:18 MARK iron armour at -22 -120, 0 deaths
+[00:35:39] 0:15:18 Overworld -22 -120 -51 hp 20 food 20 | craft 1 iron boots (make iron boots)
+[00:35:39] 0:15:18     {"do":"craft","make":"iron_boots","n":1,"grid":["iron_ingot","","iron_ingot","iron_ingot","","iron_ingot","","",""],"at":[-23,16,-122]}
+[00:35:41] 0:15:20 Overworld -22 -120 -51 hp 20 food 20 | put on iron boots (put it on)
+[00:35:41] 0:15:20     {"do":"wear","what":"iron_boots"}
+[00:35:42] 0:15:21 Overworld -22 -120 -51 hp 20 food 20 | mine gravel until 1 (mine gravel until 1 for it)
+[00:35:42] 0:15:21     {"do":"mine","blocks":["gravel"],"n":1,"of":"flint"}
+[00:36:06] 0:15:44 Overworld -24 -112 -54 hp 20 food 20 | craft 1 flint and steel (make flint and steel)
+[00:36:06] 0:15:44     {"do":"craft","make":"flint_and_steel","n":1,"grid":["iron_ingot","flint","",""]}
+[00:36:07] 0:15:45 Overworld -24 -112 -54 hp 20 food 20 | fill bucket (fill bucket for it)
+[00:36:07] 0:15:46     {"do":"use","what":"bucket","on":[-18,5,-106]}
+[00:36:28] 0:16:06 Overworld -19 -106 -59 hp 20 food 20 | mine iron until 3 (mine iron until 3 for it)
+[00:36:28] 0:16:06     {"do":"mine","blocks":["#iron_ores"],"n":3}
+[00:36:39] 0:16:17 Overworld -17 -109 -56 hp 20 food 20 | mine logs until 8 (mine logs until 8 for it)
+[00:36:39] 0:16:18     {"do":"mine","blocks":["#logs"],"n":8}
+[00:37:43] 0:17:22 Overworld -29 -120 -0 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:37:43] 0:17:22     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-14,66,-106]}
+[00:37:51] 0:17:29 Overworld -16 -109 -0 hp 20 food 20 | place a furnace (put down a furnace)
+[00:37:51] 0:17:30     {"do":"use","what":"furnace"}
+[00:37:52] 0:17:30 Overworld -16 -109 -0 hp 20 food 20 | hide (close the hole before it cooks)
+[00:37:52] 0:17:31     {"do":"go","to":[-17,63,-110],"near":1,"high":0}
+[00:37:55] 0:17:34     {"do":"shut","what":"cobblestone"}
+[00:37:56] 0:17:34 Overworld -16 -110 -3 hp 20 food 20 | smelt 3 iron ingots (smelt iron ingots)
+[00:37:56] 0:17:34     {"do":"smelt","make":"iron_ingot","n":3,"from":"raw_iron","fuel":"coal","at":[-16,65,-110]}
+[00:38:31] 0:18:09 Overworld -16 -110 -0 hp 20 food 20 | craft 1 iron pickaxe (make iron pickaxe)
+[00:38:31] 0:18:09     {"do":"craft","make":"iron_pickaxe","n":2,"grid":["iron_ingot","iron_ingot","iron_ingot","","stick","","","stick",""],"at":[-14,66,-106]}
+[00:38:34] 0:18:13 Overworld -15 -110 -0 hp 20 food 20 | mine diamond until 5 (mine diamond until 5 for it)
+[00:38:35] 0:18:13     {"do":"mine","blocks":["#diamond_ores"],"n":5}
+[00:38:53] 0:18:31 Overworld -13 -105 -50 hp 20 food 20 | fight (skeleton)
+[00:38:53] 0:18:32     {"do":"hit","id":5385,"with":"iron_sword"}
+[00:38:56] 0:18:34 Overworld -10 -100 -61 hp 20 food 20 | mine diamond until 5 (mine diamond until 5 for it)
+[00:38:56] 0:18:35     {"do":"mine","blocks":["#diamond_ores"],"n":5}
+[00:39:08] 0:18:46 MARK diamonds at -12 -106, 0 deaths
+[00:39:26] 0:19:05 Overworld -5 -109 -76 hp 20 food 20 | craft 2 planks (make planks)
+[00:39:27] 0:19:05     {"do":"craft","make":"birch_planks","n":2,"grid":["birch_log","","",""]}
+[00:39:28] 0:19:06 Overworld -5 -109 -76 hp 20 food 20 | craft 2 sticks (make sticks)
+[00:39:28] 0:19:06     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[00:39:29] 0:19:07 Overworld -5 -109 -76 hp 20 food 20 | craft 2 planks (make planks)
+[00:39:29] 0:19:08     {"do":"craft","make":"birch_planks","n":4,"grid":["birch_log","","",""]}
+[00:39:30] 0:19:09 Overworld -5 -109 -76 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:39:30] 0:19:09     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:39:32] 0:19:10 Overworld -5 -109 -76 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:39:32] 0:19:10     {"do":"use","what":"crafting_table"}
+[00:39:33] 0:19:11 Overworld -5 -109 -76 hp 20 food 20 | craft 1 diamond pickaxe (make diamond pickaxe)
+[00:39:33] 0:19:11     {"do":"craft","make":"diamond_pickaxe","n":1,"grid":["diamond","diamond","diamond","","stick","","","stick",""],"at":[-4,-5,-109]}
+[00:39:37] 0:19:15 Overworld -5 -109 -76 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:39:37] 0:19:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:39:38] 0:19:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:39:38] 0:19:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:39:39] 0:19:18     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:39:40] 0:19:18     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:39:40] 0:19:19 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:39:40] 0:19:19 Overworld -5 -109 -76 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:39:41] 0:19:19     {"do":"go","to":[-5,70,-109],"near":1,"high":1}
+[00:40:20] 0:19:59 STUCK NoWay surface, go noway
+[00:40:20] 0:19:59 Overworld -42 -123 -17 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:40:21] 0:19:59     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:21] 0:20:00     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:22] 0:20:00 BAG [(Log, 6), (Planks, 2), (Stick, 2), (Cobble, 65), (Junk, 95), (Coal, 5), (Diamond, 2), (FlintSteel, 1), (WaterBucket, 1), (Bed, 1), (RawMeat, 3), (Meat, 4), (WoodPick, 1), (StonePick, 1), (IronPick, 2), (DiamondPick, 1), (StoneAxe, 1), (StoneSword, 1), (IronSword, 1)] wears [IronHelmet, IronChest, IronLegs, IronBoots]
+[00:40:22] 0:20:01     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:23] 0:20:01     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:23] 0:20:02 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:40:23] 0:20:02 Overworld -42 -123 -17 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:40:24] 0:20:02     {"do":"go","to":[-42,64,-124],"near":1,"high":1}
+[00:40:37] 0:20:16 Overworld -25 -116 -0 hp 20 food 20 | fight (skeleton)
+[00:40:38] 0:20:16     {"do":"hit","id":6004,"with":"iron_sword"}
+[00:40:42] 0:20:20 Overworld -37 -113 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:40:42] 0:20:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:43] 0:20:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:44] 0:20:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:44] 0:20:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:45] 0:20:24     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:46] 0:20:24 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:40:46] 0:20:24 Overworld -37 -112 -0 hp 20 food 20 | go to 83 -112 (it doesn't work here, try somewhere else)
+[00:40:46] 0:20:24     {"do":"go","to":[83,64,-112],"near":2,"high":4096}
+[00:40:48] 0:20:26 Overworld -29 -110 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:40:48] 0:20:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:49] 0:20:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:49] 0:20:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:50] 0:20:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:51] 0:20:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:51] 0:20:30 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:40:51] 0:20:30 Overworld -28 -110 -0 hp 20 food 20 | go to 88 -141 (it doesn't work here, try somewhere else)
+[00:40:52] 0:20:30     {"do":"go","to":[88,64,-141],"near":2,"high":4096}
+[00:40:53] 0:20:32 Overworld -21 -107 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:40:54] 0:20:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:54] 0:20:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:55] 0:20:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:56] 0:20:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:57] 0:20:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:40:57] 0:20:36 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:40:57] 0:20:36 Overworld -20 -106 -0 hp 20 food 20 | go to 100 -106 (it doesn't work here, try somewhere else)
+[00:40:57] 0:20:36     {"do":"go","to":[100,64,-106],"near":2,"high":4096}
+[00:40:59] 0:20:38 Overworld -12 -103 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:40:59] 0:20:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:00] 0:20:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:01] 0:20:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:02] 0:20:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:02] 0:20:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:03] 0:20:41 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:03] 0:20:41 Overworld -10 -103 -0 hp 20 food 20 | go to 110 -103 (it doesn't work here, try somewhere else)
+[00:41:03] 0:20:42     {"do":"go","to":[110,64,-103],"near":2,"high":4096}
+[00:41:05] 0:20:43 Overworld -4 -102 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:41:05] 0:20:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:06] 0:20:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:07] 0:20:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:07] 0:20:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:08] 0:20:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:09] 0:20:47 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:09] 0:20:47 Overworld -2 -101 -0 hp 20 food 20 | go to 114 -132 (it doesn't work here, try somewhere else)
+[00:41:09] 0:20:47     {"do":"go","to":[114,64,-132],"near":2,"high":4096}
+[00:41:11] 0:20:49 Overworld 2 -102 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:41:11] 0:20:49     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:12] 0:20:50     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:12] 0:20:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:13] 0:20:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:14] 0:20:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:14] 0:20:53 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:14] 0:20:53 Overworld 4 -101 -0 hp 20 food 20 | go to 120 -133 (it doesn't work here, try somewhere else)
+[00:41:15] 0:20:53     {"do":"go","to":[120,64,-133],"near":2,"high":4096}
+[00:41:16] 0:20:55 Overworld 11 -101 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:41:17] 0:20:55     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:17] 0:20:56     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:18] 0:20:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:19] 0:20:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:20] 0:20:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:20] 0:20:59 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:20] 0:20:59 Overworld 13 -102 -0 hp 20 food 20 | go to 129 -133 (it doesn't work here, try somewhere else)
+[00:41:20] 0:20:59     {"do":"go","to":[129,64,-133],"near":2,"high":4096}
+[00:41:22] 0:21:01 Overworld 21 -103 -0 hp 20 food 19 | mine obsidian until 10 (dig the obsidian)
+[00:41:22] 0:21:01     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:23] 0:21:02     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:24] 0:21:02     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:25] 0:21:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:25] 0:21:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:26] 0:21:04 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:26] 0:21:04 Overworld 22 -103 -0 hp 20 food 19 | go to 138 -134 (it doesn't work here, try somewhere else)
+[00:41:26] 0:21:05     {"do":"go","to":[138,64,-134],"near":2,"high":4096}
+[00:41:28] 0:21:06 Overworld 29 -102 -0 hp 20 food 19 | mine obsidian until 10 (dig the obsidian)
+[00:41:28] 0:21:07     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:29] 0:21:07     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:30] 0:21:08     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:30] 0:21:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:31] 0:21:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:32] 0:21:10 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:32] 0:21:10 Overworld 30 -102 -0 hp 20 food 19 | go to 146 -134 (it doesn't work here, try somewhere else)
+[00:41:32] 0:21:10     {"do":"go","to":[146,64,-134],"near":2,"high":4096}
+[00:41:34] 0:21:12 Overworld 36 -102 -0 hp 20 food 19 | mine obsidian until 10 (dig the obsidian)
+[00:41:34] 0:21:12     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:35] 0:21:13     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:35] 0:21:14     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:36] 0:21:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:37] 0:21:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:37] 0:21:16 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:37] 0:21:16 Overworld 38 -102 -0 hp 20 food 19 | go to 142 -162 (it doesn't work here, try somewhere else)
+[00:41:38] 0:21:16     {"do":"go","to":[142,64,-162],"near":2,"high":4096}
+[00:41:39] 0:21:18 Overworld 43 -104 -0 hp 20 food 19 | mine obsidian until 10 (dig the obsidian)
+[00:41:40] 0:21:18     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:40] 0:21:19     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:41] 0:21:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:42] 0:21:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:43] 0:21:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:43] 0:21:22 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:43] 0:21:22 Overworld 44 -105 -0 hp 20 food 19 | go to 148 -165 (it doesn't work here, try somewhere else)
+[00:41:43] 0:21:22     {"do":"go","to":[148,64,-165],"near":2,"high":4096}
+[00:41:45] 0:21:24 Overworld 50 -108 -0 hp 20 food 19 | mine obsidian until 10 (dig the obsidian)
+[00:41:45] 0:21:24     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:46] 0:21:25     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:47] 0:21:25     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:48] 0:21:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:48] 0:21:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:49] 0:21:27 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:49] 0:21:27 Overworld 51 -109 -0 hp 20 food 19 | go to 155 -169 (it doesn't work here, try somewhere else)
+[00:41:49] 0:21:28     {"do":"go","to":[155,64,-169],"near":2,"high":4096}
+[00:41:51] 0:21:29 Overworld 53 -113 -0 hp 20 food 19 | mine obsidian until 10 (dig the obsidian)
+[00:41:51] 0:21:30     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:52] 0:21:30     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:53] 0:21:31     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:53] 0:21:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:54] 0:21:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:55] 0:21:33 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:41:55] 0:21:33 Overworld 55 -115 -0 hp 20 food 19 | go to 175 -115 (it doesn't work here, try somewhere else)
+[00:41:55] 0:21:33     {"do":"go","to":[175,64,-115],"near":2,"high":4096}
+[00:41:57] 0:21:35 Overworld 61 -113 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:41:57] 0:21:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:58] 0:21:36     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:58] 0:21:37     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:41:59] 0:21:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:00] 0:21:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:00] 0:21:39 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:00] 0:21:39 Overworld 62 -113 -0 hp 20 food 18 | go to 147 -198 (it doesn't work here, try somewhere else)
+[00:42:01] 0:21:39     {"do":"go","to":[147,64,-198],"near":2,"high":4096}
+[00:42:02] 0:21:41 Overworld 64 -118 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:42:03] 0:21:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:03] 0:21:42     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:04] 0:21:43     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:05] 0:21:43     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:06] 0:21:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:06] 0:21:45 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:06] 0:21:45 Overworld 65 -120 -0 hp 20 food 18 | go to 185 -120 (it doesn't work here, try somewhere else)
+[00:42:06] 0:21:45     {"do":"go","to":[185,64,-120],"near":2,"high":4096}
+[00:42:08] 0:21:47 Overworld 70 -117 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:42:08] 0:21:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:09] 0:21:48     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:10] 0:21:48     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:11] 0:21:49     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:11] 0:21:50     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:12] 0:21:50 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:12] 0:21:50 Overworld 71 -117 -0 hp 20 food 18 | go to 156 -202 (it doesn't work here, try somewhere else)
+[00:42:12] 0:21:51     {"do":"go","to":[156,64,-202],"near":2,"high":4096}
+[00:42:14] 0:21:52 Overworld 75 -121 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:42:14] 0:21:53     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:15] 0:21:53     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:16] 0:21:54     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:16] 0:21:55     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:17] 0:21:56     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:18] 0:21:56 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:18] 0:21:56 Overworld 76 -122 -0 hp 20 food 18 | go to 136 -226 (it doesn't work here, try somewhere else)
+[00:42:18] 0:21:56     {"do":"go","to":[136,64,-226],"near":2,"high":4096}
+[00:42:20] 0:21:58 Overworld 75 -130 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:42:20] 0:21:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:21] 0:21:59     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:21] 0:22:00     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:22] 0:22:01     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:23] 0:22:01     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:23] 0:22:02 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:23] 0:22:02 Overworld 75 -131 -0 hp 20 food 18 | go to 75 -251 (it doesn't work here, try somewhere else)
+[00:42:24] 0:22:02     {"do":"go","to":[75,64,-251],"near":2,"high":4096}
+[00:42:25] 0:22:04 Overworld 75 -139 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:42:26] 0:22:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:26] 0:22:05     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:27] 0:22:06     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:28] 0:22:06     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:29] 0:22:07     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:29] 0:22:08 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:29] 0:22:08 Overworld 76 -141 -0 hp 20 food 18 | go to 76 -261 (it doesn't work here, try somewhere else)
+[00:42:29] 0:22:08     {"do":"go","to":[76,64,-261],"near":2,"high":4096}
+[00:42:31] 0:22:10 Overworld 76 -150 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:42:31] 0:22:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:32] 0:22:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:33] 0:22:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:34] 0:22:12     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:34] 0:22:13     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:35] 0:22:13 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:35] 0:22:13 Overworld 76 -152 -0 hp 20 food 17 | go to 75 -272 (it doesn't work here, try somewhere else)
+[00:42:35] 0:22:14     {"do":"go","to":[75,64,-272],"near":2,"high":4096}
+[00:42:37] 0:22:15 Overworld 74 -159 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:42:37] 0:22:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:38] 0:22:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:39] 0:22:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:39] 0:22:18     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:40] 0:22:19     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:41] 0:22:19 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:41] 0:22:19 Overworld 73 -161 -0 hp 20 food 17 | go to 73 -281 (it doesn't work here, try somewhere else)
+[00:42:41] 0:22:19     {"do":"go","to":[73,64,-281],"near":2,"high":4096}
+[00:42:43] 0:22:21 Overworld 76 -169 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:42:43] 0:22:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:44] 0:22:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:44] 0:22:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:45] 0:22:24     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:46] 0:22:24     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:46] 0:22:25 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:46] 0:22:25 Overworld 76 -171 -0 hp 20 food 17 | go to 76 -291 (it doesn't work here, try somewhere else)
+[00:42:47] 0:22:25     {"do":"go","to":[76,64,-291],"near":2,"high":4096}
+[00:42:48] 0:22:27 Overworld 75 -178 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:42:49] 0:22:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:49] 0:22:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:50] 0:22:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:51] 0:22:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:52] 0:22:30     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:52] 0:22:31 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:52] 0:22:31 Overworld 75 -180 -0 hp 20 food 17 | go to 75 -300 (it doesn't work here, try somewhere else)
+[00:42:52] 0:22:31     {"do":"go","to":[75,64,-300],"near":2,"high":4096}
+[00:42:54] 0:22:33 Overworld 73 -189 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:42:54] 0:22:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:55] 0:22:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:56] 0:22:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:57] 0:22:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:58] 0:22:36     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:42:58] 0:22:37 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:42:58] 0:22:37 Overworld 72 -190 -0 hp 20 food 16 | go to 72 -310 (it doesn't work here, try somewhere else)
+[00:42:58] 0:22:37     {"do":"go","to":[72,64,-310],"near":2,"high":4096}
+[00:43:00] 0:22:39 Overworld 72 -195 -1 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:43:00] 0:22:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:01] 0:22:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:02] 0:22:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:03] 0:22:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:04] 0:22:42     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:04] 0:22:43 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:04] 0:22:43 Overworld 72 -196 -1 hp 20 food 16 | go to 72 -316 (it doesn't work here, try somewhere else)
+[00:43:05] 0:22:43     {"do":"go","to":[72,64,-316],"near":2,"high":4096}
+[00:43:06] 0:22:45 Overworld 74 -198 -1 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:43:07] 0:22:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:07] 0:22:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:08] 0:22:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:09] 0:22:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:10] 0:22:48     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:10] 0:22:49 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:10] 0:22:49 Overworld 75 -199 -0 hp 20 food 16 | go to 75 -319 (it doesn't work here, try somewhere else)
+[00:43:10] 0:22:49     {"do":"go","to":[75,64,-319],"near":2,"high":4096}
+[00:43:12] 0:22:51 Overworld 77 -205 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:43:12] 0:22:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:13] 0:22:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:14] 0:22:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:15] 0:22:53     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:15] 0:22:54     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:16] 0:22:54 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:16] 0:22:54 Overworld 78 -205 -0 hp 20 food 16 | go to 78 -325 (it doesn't work here, try somewhere else)
+[00:43:16] 0:22:55     {"do":"go","to":[78,64,-325],"near":2,"high":4096}
+[00:43:18] 0:22:56 Overworld 78 -214 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:43:18] 0:22:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:19] 0:22:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:20] 0:22:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:21] 0:22:59     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:21] 0:23:00     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:22] 0:23:00 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:22] 0:23:00 Overworld 78 -217 -0 hp 20 food 16 | go to 18 -321 (it doesn't work here, try somewhere else)
+[00:43:22] 0:23:01     {"do":"go","to":[18,64,-321],"near":2,"high":4096}
+[00:43:24] 0:23:02 Overworld 73 -223 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:43:24] 0:23:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:25] 0:23:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:26] 0:23:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:26] 0:23:05     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:27] 0:23:06     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:28] 0:23:06 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:28] 0:23:06 Overworld 71 -224 -0 hp 20 food 15 | go to 71 -344 (it doesn't work here, try somewhere else)
+[00:43:28] 0:23:06     {"do":"go","to":[71,64,-344],"near":2,"high":4096}
+[00:43:30] 0:23:08 Overworld 70 -231 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:43:30] 0:23:08     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:31] 0:23:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:31] 0:23:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:32] 0:23:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:33] 0:23:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:33] 0:23:12 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:33] 0:23:12 Overworld 71 -232 -0 hp 20 food 15 | go to 71 -352 (it doesn't work here, try somewhere else)
+[00:43:34] 0:23:12     {"do":"go","to":[71,64,-352],"near":2,"high":4096}
+[00:43:35] 0:23:14 Overworld 73 -239 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:43:36] 0:23:14     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:36] 0:23:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:37] 0:23:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:38] 0:23:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:39] 0:23:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:39] 0:23:18 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:39] 0:23:18 Overworld 73 -240 -0 hp 20 food 15 | go to -12 -325 (it doesn't work here, try somewhere else)
+[00:43:39] 0:23:18     {"do":"go","to":[-12,64,-325],"near":2,"high":4096}
+[00:43:41] 0:23:20 Overworld 73 -245 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:43:41] 0:23:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:42] 0:23:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:43] 0:23:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:44] 0:23:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:44] 0:23:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:45] 0:23:23 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:45] 0:23:23 Overworld 73 -247 -0 hp 20 food 15 | go to -11 -331 (it doesn't work here, try somewhere else)
+[00:43:45] 0:23:24     {"do":"go","to":[-11,64,-331],"near":2,"high":4096}
+[00:43:47] 0:23:25 Overworld 74 -250 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:43:47] 0:23:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:48] 0:23:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:49] 0:23:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:49] 0:23:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:50] 0:23:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:51] 0:23:29 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:51] 0:23:29 Overworld 74 -251 -0 hp 20 food 15 | go to -11 -336 (it doesn't work here, try somewhere else)
+[00:43:51] 0:23:29     {"do":"go","to":[-11,64,-336],"near":2,"high":4096}
+[00:43:53] 0:23:31 Overworld 70 -258 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:43:53] 0:23:31     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:54] 0:23:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:55] 0:23:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:55] 0:23:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:56] 0:23:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:57] 0:23:35 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:43:57] 0:23:35 Overworld 69 -259 -0 hp 20 food 15 | go to -16 -344 (it doesn't work here, try somewhere else)
+[00:43:57] 0:23:35     {"do":"go","to":[-16,64,-344],"near":2,"high":4096}
+[00:43:59] 0:23:37 Overworld 66 -267 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:43:59] 0:23:37     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:43:59] 0:23:38 Overworld 65 -268 -0 hp 20 food 14 | eat cooked meat (hungry)
+[00:43:59] 0:23:38     {"do":"eat","what":"cooked_mutton"}
+[00:44:01] 0:23:40 Overworld 65 -268 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:01] 0:23:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:02] 0:23:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:03] 0:23:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:04] 0:23:42     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:04] 0:23:43     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:05] 0:23:43 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:05] 0:23:43 Overworld 65 -268 -0 hp 20 food 20 | go to 65 -388 (it doesn't work here, try somewhere else)
+[00:44:05] 0:23:44     {"do":"go","to":[65,64,-388],"near":2,"high":4096}
+[00:44:07] 0:23:45 Overworld 63 -274 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:07] 0:23:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:08] 0:23:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:09] 0:23:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:09] 0:23:48     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:10] 0:23:49     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:11] 0:23:49 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:11] 0:23:49 Overworld 63 -276 -0 hp 20 food 20 | go to 94 -392 (it doesn't work here, try somewhere else)
+[00:44:11] 0:23:49     {"do":"go","to":[94,64,-392],"near":2,"high":4096}
+[00:44:13] 0:23:51 Overworld 65 -285 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:13] 0:23:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:14] 0:23:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:14] 0:23:53     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:15] 0:23:54     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:16] 0:23:54     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:16] 0:23:55 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:16] 0:23:55 Overworld 65 -286 -0 hp 20 food 20 | go to 97 -402 (it doesn't work here, try somewhere else)
+[00:44:17] 0:23:55     {"do":"go","to":[97,64,-402],"near":2,"high":4096}
+[00:44:18] 0:23:57 Overworld 65 -296 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:19] 0:23:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:20] 0:23:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:20] 0:23:59     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:21] 0:24:00     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:22] 0:24:00     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:22] 0:24:01 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:22] 0:24:01 Overworld 65 -298 -0 hp 20 food 20 | go to 97 -414 (it doesn't work here, try somewhere else)
+[00:44:23] 0:24:01     {"do":"go","to":[97,64,-414],"near":2,"high":4096}
+[00:44:24] 0:24:03 Overworld 66 -307 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:25] 0:24:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:25] 0:24:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:26] 0:24:05     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:27] 0:24:05     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:28] 0:24:06     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:28] 0:24:07 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:28] 0:24:07 Overworld 66 -309 -0 hp 20 food 20 | go to 97 -425 (it doesn't work here, try somewhere else)
+[00:44:28] 0:24:07     {"do":"go","to":[97,64,-425],"near":2,"high":4096}
+[00:44:30] 0:24:09 Overworld 66 -318 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:30] 0:24:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:31] 0:24:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:32] 0:24:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:33] 0:24:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:33] 0:24:12     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:34] 0:24:12 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:34] 0:24:12 Overworld 66 -320 -0 hp 20 food 20 | go to 97 -435 (it doesn't work here, try somewhere else)
+[00:44:34] 0:24:13     {"do":"go","to":[97,64,-435],"near":2,"high":4096}
+[00:44:36] 0:24:14 Overworld 62 -327 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:36] 0:24:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:37] 0:24:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:38] 0:24:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:39] 0:24:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:39] 0:24:18     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:40] 0:24:18 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:40] 0:24:18 Overworld 62 -329 -0 hp 20 food 20 | go to -58 -329 (it doesn't work here, try somewhere else)
+[00:44:40] 0:24:19     {"do":"go","to":[-58,64,-329],"near":2,"high":4096}
+[00:44:42] 0:24:20 Overworld 54 -330 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:42] 0:24:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:43] 0:24:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:44] 0:24:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:44] 0:24:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:45] 0:24:24     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:46] 0:24:24 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:46] 0:24:24 Overworld 52 -330 -0 hp 20 food 20 | go to -68 -330 (it doesn't work here, try somewhere else)
+[00:44:46] 0:24:24     {"do":"go","to":[-68,64,-330],"near":2,"high":4096}
+[00:44:48] 0:24:26 Overworld 43 -330 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:48] 0:24:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:49] 0:24:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:49] 0:24:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:50] 0:24:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:51] 0:24:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:51] 0:24:30 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:51] 0:24:30 Overworld 42 -330 -0 hp 20 food 20 | go to -78 -330 (it doesn't work here, try somewhere else)
+[00:44:52] 0:24:30     {"do":"go","to":[-78,64,-330],"near":2,"high":4096}
+[00:44:53] 0:24:32 Overworld 33 -330 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:54] 0:24:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:54] 0:24:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:55] 0:24:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:56] 0:24:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:57] 0:24:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:44:57] 0:24:36 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:44:57] 0:24:36 Overworld 32 -329 -0 hp 20 food 20 | go to -88 -329 (it doesn't work here, try somewhere else)
+[00:44:57] 0:24:36     {"do":"go","to":[-88,64,-329],"near":2,"high":4096}
+[00:44:59] 0:24:38 Overworld 25 -331 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:44:59] 0:24:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:00] 0:24:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:01] 0:24:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:02] 0:24:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:02] 0:24:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:03] 0:24:41 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:03] 0:24:41 Overworld 23 -331 -0 hp 20 food 20 | go to -97 -331 (it doesn't work here, try somewhere else)
+[00:45:03] 0:24:42     {"do":"go","to":[-97,64,-331],"near":2,"high":4096}
+[00:45:05] 0:24:43 Overworld 15 -331 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:05] 0:24:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:06] 0:24:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:07] 0:24:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:08] 0:24:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:08] 0:24:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:09] 0:24:47 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:09] 0:24:47 Overworld 13 -331 -0 hp 20 food 20 | go to -107 -331 (it doesn't work here, try somewhere else)
+[00:45:09] 0:24:48     {"do":"go","to":[-107,64,-331],"near":2,"high":4096}
+[00:45:11] 0:24:49 Overworld 6 -331 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:11] 0:24:50     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:12] 0:24:50     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:13] 0:24:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:13] 0:24:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:14] 0:24:53     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:15] 0:24:53 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:15] 0:24:53 Overworld 4 -331 -0 hp 20 food 20 | go to -116 -331 (it doesn't work here, try somewhere else)
+[00:45:15] 0:24:53     {"do":"go","to":[-116,64,-331],"near":2,"high":4096}
+[00:45:17] 0:24:55 Overworld -3 -331 -7 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:17] 0:24:55     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:18] 0:24:56     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:18] 0:24:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:19] 0:24:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:20] 0:24:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:20] 0:24:59 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:20] 0:24:59 Overworld -5 -331 -6 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:45:21] 0:24:59     {"do":"go","to":[-5,72,-332],"near":1,"high":1}
+[00:45:25] 0:25:03 Overworld -5 -331 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:25] 0:25:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:26] 0:25:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:26] 0:25:05     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:27] 0:25:06     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:28] 0:25:06     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:28] 0:25:07 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:28] 0:25:07 Overworld -5 -332 -0 hp 20 food 20 | go to -125 -332 (it doesn't work here, try somewhere else)
+[00:45:29] 0:25:07     {"do":"go","to":[-125,64,-332],"near":2,"high":4096}
+[00:45:30] 0:25:09 Overworld -7 -333 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:31] 0:25:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:32] 0:25:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:32] 0:25:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:33] 0:25:12     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:34] 0:25:12     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:34] 0:25:13 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:34] 0:25:13 Overworld -9 -334 -0 hp 20 food 20 | go to -129 -334 (it doesn't work here, try somewhere else)
+[00:45:35] 0:25:13     {"do":"go","to":[-129,64,-334],"near":2,"high":4096}
+[00:45:36] 0:25:15 Overworld -16 -335 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:37] 0:25:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:37] 0:25:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:38] 0:25:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:39] 0:25:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:40] 0:25:18     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:40] 0:25:19 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:40] 0:25:19 Overworld -17 -336 -0 hp 20 food 20 | go to -137 -336 (it doesn't work here, try somewhere else)
+[00:45:40] 0:25:19     {"do":"go","to":[-137,64,-336],"near":2,"high":4096}
+[00:45:42] 0:25:21 Overworld -25 -334 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:42] 0:25:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:43] 0:25:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:44] 0:25:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:45] 0:25:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:45] 0:25:24     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:46] 0:25:24 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:46] 0:25:24 Overworld -27 -334 -0 hp 20 food 20 | go to -87 -438 (it doesn't work here, try somewhere else)
+[00:45:46] 0:25:25     {"do":"go","to":[-87,64,-438],"near":2,"high":4096}
+[00:45:48] 0:25:26 Overworld -32 -336 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:48] 0:25:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:49] 0:25:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:50] 0:25:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:50] 0:25:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:51] 0:25:30     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:52] 0:25:30 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:52] 0:25:30 Overworld -34 -337 -0 hp 20 food 20 | go to -154 -337 (it doesn't work here, try somewhere else)
+[00:45:52] 0:25:30     {"do":"go","to":[-154,64,-337],"near":2,"high":4096}
+[00:45:54] 0:25:32 Overworld -41 -340 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:45:54] 0:25:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:55] 0:25:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:55] 0:25:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:56] 0:25:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:57] 0:25:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:45:57] 0:25:36 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:45:57] 0:25:36 Overworld -42 -341 -0 hp 20 food 20 | go to -162 -341 (it doesn't work here, try somewhere else)
+[00:45:58] 0:25:36     {"do":"go","to":[-162,64,-341],"near":2,"high":4096}
+[00:45:59] 0:25:38 Overworld -48 -342 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:00] 0:25:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:01] 0:25:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:01] 0:25:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:02] 0:25:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:03] 0:25:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:03] 0:25:42 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:03] 0:25:42 Overworld -48 -342 -1 hp 20 food 20 | go to -108 -445 (it doesn't work here, try somewhere else)
+[00:46:04] 0:25:42     {"do":"go","to":[-108,64,-445],"near":2,"high":4096}
+[00:46:05] 0:25:44 Overworld -51 -342 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:06] 0:25:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:06] 0:25:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:07] 0:25:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:08] 0:25:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:09] 0:25:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:09] 0:25:48 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:09] 0:25:48 Overworld -53 -343 -0 hp 20 food 20 | go to -84 -458 (it doesn't work here, try somewhere else)
+[00:46:09] 0:25:48     {"do":"go","to":[-84,64,-458],"near":2,"high":4096}
+[00:46:11] 0:25:50 Overworld -62 -342 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:11] 0:25:50     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:12] 0:25:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:13] 0:25:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:14] 0:25:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:15] 0:25:53     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:15] 0:25:54 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:15] 0:25:54 Overworld -64 -343 -0 hp 20 food 20 | go to -95 -458 (it doesn't work here, try somewhere else)
+[00:46:16] 0:25:54     {"do":"go","to":[-95,64,-458],"near":2,"high":4096}
+[00:46:17] 0:25:56 Overworld -65 -345 -1 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:18] 0:25:56     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:18] 0:25:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:19] 0:25:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:20] 0:25:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:21] 0:25:59     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:21] 0:26:00 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:21] 0:26:00 Overworld -66 -346 -1 hp 20 food 20 | go to -97 -462 (it doesn't work here, try somewhere else)
+[00:46:21] 0:26:00     {"do":"go","to":[-97,64,-462],"near":2,"high":4096}
+[00:46:23] 0:26:02 Overworld -68 -348 -1 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:23] 0:26:02     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:24] 0:26:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:25] 0:26:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:26] 0:26:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:26] 0:26:05     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:27] 0:26:05 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:27] 0:26:05 Overworld -68 -348 -1 hp 20 food 20 | go to -99 -464 (it doesn't work here, try somewhere else)
+[00:46:27] 0:26:06     {"do":"go","to":[-99,64,-464],"near":2,"high":4096}
+[00:46:29] 0:26:07 Overworld -70 -350 -1 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:29] 0:26:08     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:30] 0:26:08     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:31] 0:26:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:32] 0:26:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:32] 0:26:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:33] 0:26:11 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:33] 0:26:11 Overworld -71 -351 -1 hp 20 food 20 | go to -102 -467 (it doesn't work here, try somewhere else)
+[00:46:33] 0:26:12     {"do":"go","to":[-102,64,-467],"near":2,"high":4096}
+[00:46:35] 0:26:13 Overworld -73 -353 -1 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:35] 0:26:14     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:36] 0:26:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:37] 0:26:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:38] 0:26:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:38] 0:26:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:39] 0:26:17 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:39] 0:26:17 Overworld -74 -354 -1 hp 20 food 20 | go to -105 -470 (it doesn't work here, try somewhere else)
+[00:46:39] 0:26:18     {"do":"go","to":[-105,64,-470],"near":2,"high":4096}
+[00:46:41] 0:26:19 Overworld -76 -356 -1 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:41] 0:26:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:42] 0:26:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:43] 0:26:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:44] 0:26:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:44] 0:26:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:45] 0:26:23 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:45] 0:26:23 Overworld -77 -357 -1 hp 20 food 20 | go to -108 -473 (it doesn't work here, try somewhere else)
+[00:46:45] 0:26:24     {"do":"go","to":[-108,64,-473],"near":2,"high":4096}
+[00:46:47] 0:26:25 Overworld -79 -359 -1 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:47] 0:26:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:48] 0:26:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:49] 0:26:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:49] 0:26:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:50] 0:26:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:51] 0:26:29 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:51] 0:26:29 Overworld -79 -359 -1 hp 20 food 20 | go to -110 -475 (it doesn't work here, try somewhere else)
+[00:46:51] 0:26:29     {"do":"go","to":[-110,64,-475],"near":2,"high":4096}
+[00:46:53] 0:26:31 Overworld -81 -363 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:53] 0:26:31     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:54] 0:26:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:55] 0:26:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:55] 0:26:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:56] 0:26:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:46:57] 0:26:35 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:46:57] 0:26:35 Overworld -80 -364 -0 hp 20 food 20 | go to -140 -468 (it doesn't work here, try somewhere else)
+[00:46:57] 0:26:35     {"do":"go","to":[-140,64,-468],"near":2,"high":4096}
+[00:46:59] 0:26:37 Overworld -80 -374 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:46:59] 0:26:37     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:00] 0:26:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:00] 0:26:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:01] 0:26:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:02] 0:26:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:02] 0:26:41 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:47:02] 0:26:41 Overworld -81 -375 -0 hp 20 food 20 | go to -141 -479 (it doesn't work here, try somewhere else)
+[00:47:03] 0:26:41     {"do":"go","to":[-141,64,-479],"near":2,"high":4096}
+[00:47:04] 0:26:43 Overworld -88 -380 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:47:05] 0:26:43     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:05] 0:26:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:06] 0:26:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:07] 0:26:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:08] 0:26:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:08] 0:26:47 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:47:08] 0:26:47 Overworld -90 -381 -0 hp 20 food 20 | go to -150 -485 (it doesn't work here, try somewhere else)
+[00:47:08] 0:26:47     {"do":"go","to":[-150,64,-485],"near":2,"high":4096}
+[00:47:10] 0:26:49 Overworld -93 -388 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:47:10] 0:26:49     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:11] 0:26:50     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:12] 0:26:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:13] 0:26:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:14] 0:26:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:14] 0:26:53 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:47:14] 0:26:53 Overworld -93 -390 -0 hp 20 food 20 | go to -61 -506 (it doesn't work here, try somewhere else)
+[00:47:14] 0:26:53     {"do":"go","to":[-61,64,-506],"near":2,"high":4096}
+[00:47:16] 0:26:55 Overworld -94 -398 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:47:16] 0:26:55     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:17] 0:26:56     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:18] 0:26:56     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:19] 0:26:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:19] 0:26:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:20] 0:26:58 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:47:20] 0:26:58 Overworld -95 -398 -0 hp 20 food 20 | go to -63 -514 (it doesn't work here, try somewhere else)
+[00:47:20] 0:26:59     {"do":"go","to":[-63,64,-514],"near":2,"high":4096}
+[00:47:22] 0:27:00 Overworld -95 -406 -0 hp 20 food 20 | make 10 obsidian (make 10 obsidian for it)
+[00:47:22] 0:27:01     {"do":"use","what":"water_bucket","on":[-130,36,-427],"side":"up"}
+[00:47:40] 0:27:19 STUCK Lacks make 10 obsidian, use out
+[00:47:40] 0:27:19 Overworld -136 -423 -11 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:47:40] 0:27:19     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:41] 0:27:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:42] 0:27:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:43] 0:27:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:43] 0:27:22 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:47:43] 0:27:22 Overworld -136 -423 -11 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:47:43] 0:27:22     {"do":"go","to":[-136,63,-423],"near":1,"high":1}
+[00:47:51] 0:27:30 Overworld -135 -423 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:47:51] 0:27:30     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:52] 0:27:31     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:53] 0:27:31     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:54] 0:27:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:54] 0:27:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:55] 0:27:33 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:47:55] 0:27:33 Overworld -135 -423 -0 hp 20 food 20 | go to -50 -507 (it doesn't work here, try somewhere else)
+[00:47:55] 0:27:34     {"do":"go","to":[-50,64,-507],"near":2,"high":4096}
+[00:47:57] 0:27:35 Overworld -132 -424 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:47:57] 0:27:36     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:58] 0:27:36     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:47:59] 0:27:37     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:48:00] 0:27:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:48:00] 0:27:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:48:01] 0:27:39 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:48:01] 0:27:39 Overworld -132 -426 -0 hp 20 food 20 | go to -48 -511 (it doesn't work here, try somewhere else)
+[00:48:01] 0:27:40     {"do":"go","to":[-48,64,-511],"near":2,"high":4096}
+[00:48:03] 0:27:41 Overworld -130 -434 -0 hp 20 food 20 | mine obsidian until 10 (dig the obsidian)
+[00:48:03] 0:27:42     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:49:04] 0:28:43 MARK obsidian at -268 -589, 0 deaths
+[00:50:22] 0:30:00 BAG [(Log, 6), (Planks, 2), (Stick, 2), (Cobble, 72), (Junk, 103), (Coal, 5), (Diamond, 2), (FlintSteel, 1), (WaterBucket, 1), (Obsidian, 8), (Bed, 1), (RawMeat, 3), (Meat, 3), (WoodPick, 1), (StonePick, 1), (IronPick, 2), (DiamondPick, 1), (StoneAxe, 1), (StoneSword, 1), (IronSword, 1)] wears [IronHelmet, IronChest, IronLegs, IronBoots]
+[00:50:29] 0:30:08     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:30] 0:30:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:31] 0:30:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:32] 0:30:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:32] 0:30:11 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:50:32] 0:30:11 Overworld -269 -591 -6 hp 20 food 18 | surface (it doesn't work here, try somewhere else)
+[00:50:32] 0:30:11     {"do":"go","to":[-269,73,-591],"near":1,"high":1}
+[00:50:36] 0:30:14 Overworld -269 -591 -3 hp 20 food 18 | throw away 106 junk (bag is full)
+[00:50:36] 0:30:14     {"do":"drop","goods":{"andesite":17,"azalea":1,"bamboo":5,"chiseled_stone_bricks":1,"clay_ball":24,"cobbled_deepslate":7,"diorite":22,"dirt":7,"granite":9,"gravel":8,"moss_block":2,"moss_carpet":1,"mossy_stone_brick_stairs":1,"stone_bricks":1}}
+[00:50:36] 0:30:15 Overworld -269 -591 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:50:36] 0:30:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:37] 0:30:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:38] 0:30:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:39] 0:30:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:39] 0:30:18     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:40] 0:30:18 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:50:40] 0:30:18 Overworld -269 -591 -0 hp 20 food 18 | go to -153 -622 (it doesn't work here, try somewhere else)
+[00:50:40] 0:30:19     {"do":"go","to":[-153,64,-622],"near":2,"high":4096}
+[00:50:42] 0:30:20 Overworld -268 -592 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:50:42] 0:30:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:43] 0:30:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:44] 0:30:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:45] 0:30:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:45] 0:30:24     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:46] 0:30:24 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:50:46] 0:30:24 Overworld -266 -592 -0 hp 20 food 18 | go to -150 -561 (it doesn't work here, try somewhere else)
+[00:50:46] 0:30:25     {"do":"go","to":[-150,64,-561],"near":2,"high":4096}
+[00:50:48] 0:30:26 Overworld -262 -589 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:50:48] 0:30:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:49] 0:30:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:50] 0:30:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:51] 0:30:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:51] 0:30:30     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:52] 0:30:30 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:50:52] 0:30:30 Overworld -262 -587 -0 hp 20 food 18 | go to -202 -690 (it doesn't work here, try somewhere else)
+[00:50:52] 0:30:31     {"do":"go","to":[-202,64,-690],"near":2,"high":4096}
+[00:50:54] 0:30:32 Overworld -262 -591 -0 hp 20 food 18 | mine obsidian until 10 (dig the obsidian)
+[00:50:54] 0:30:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:55] 0:30:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:56] 0:30:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:56] 0:30:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:57] 0:30:36     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:50:58] 0:30:36 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:50:58] 0:30:36 Overworld -261 -592 -0 hp 20 food 17 | go to -261 -472 (it doesn't work here, try somewhere else)
+[00:50:58] 0:30:36     {"do":"go","to":[-261,64,-472],"near":2,"high":4096}
+[00:51:00] 0:30:38 Overworld -260 -587 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:51:00] 0:30:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:01] 0:30:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:01] 0:30:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:02] 0:30:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:03] 0:30:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:03] 0:30:42 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:03] 0:30:42 Overworld -259 -586 -0 hp 20 food 17 | go to -199 -690 (it doesn't work here, try somewhere else)
+[00:51:04] 0:30:42     {"do":"go","to":[-199,64,-690],"near":2,"high":4096}
+[00:51:05] 0:30:44 Overworld -258 -593 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:51:06] 0:30:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:06] 0:30:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:07] 0:30:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:08] 0:30:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:09] 0:30:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:09] 0:30:48 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:09] 0:30:48 Overworld -257 -594 -0 hp 20 food 17 | go to -257 -474 (it doesn't work here, try somewhere else)
+[00:51:09] 0:30:48     {"do":"go","to":[-257,64,-474],"near":2,"high":4096}
+[00:51:11] 0:30:50 Overworld -256 -585 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:51:11] 0:30:50     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:12] 0:30:51     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:13] 0:30:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:14] 0:30:52     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:15] 0:30:53     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:15] 0:30:54 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:15] 0:30:54 Overworld -256 -584 -0 hp 20 food 17 | go to -288 -468 (it doesn't work here, try somewhere else)
+[00:51:15] 0:30:54     {"do":"go","to":[-288,64,-468],"near":2,"high":4096}
+[00:51:17] 0:30:56 Overworld -256 -575 -0 hp 20 food 17 | mine obsidian until 10 (dig the obsidian)
+[00:51:17] 0:30:56     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:18] 0:30:57     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:19] 0:30:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:20] 0:30:58     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:21] 0:30:59     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:21] 0:31:00 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:21] 0:31:00 Overworld -256 -574 -0 hp 20 food 17 | go to -256 -454 (it doesn't work here, try somewhere else)
+[00:51:22] 0:31:00     {"do":"go","to":[-256,64,-454],"near":2,"high":4096}
+[00:51:23] 0:31:02 Overworld -256 -564 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:51:24] 0:31:02     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:24] 0:31:03     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:25] 0:31:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:26] 0:31:04     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:27] 0:31:05     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:27] 0:31:06 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:27] 0:31:06 Overworld -256 -562 -0 hp 20 food 16 | go to -288 -446 (it doesn't work here, try somewhere else)
+[00:51:27] 0:31:06     {"do":"go","to":[-288,64,-446],"near":2,"high":4096}
+[00:51:29] 0:31:08 Overworld -256 -553 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:51:29] 0:31:08     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:30] 0:31:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:31] 0:31:09     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:32] 0:31:10     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:32] 0:31:11     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:33] 0:31:11 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:33] 0:31:11 Overworld -256 -552 -0 hp 20 food 16 | go to -288 -436 (it doesn't work here, try somewhere else)
+[00:51:33] 0:31:12     {"do":"go","to":[-288,64,-436],"near":2,"high":4096}
+[00:51:35] 0:31:13 Overworld -257 -543 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:51:35] 0:31:14     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:36] 0:31:14     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:37] 0:31:15     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:38] 0:31:16     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:38] 0:31:17     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:39] 0:31:17 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:39] 0:31:17 Overworld -257 -542 -0 hp 20 food 16 | go to -226 -658 (it doesn't work here, try somewhere else)
+[00:51:39] 0:31:18     {"do":"go","to":[-226,64,-658],"near":2,"high":4096}
+[00:51:41] 0:31:19 Overworld -257 -551 -0 hp 20 food 16 | mine obsidian until 10 (dig the obsidian)
+[00:51:41] 0:31:20     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:42] 0:31:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:43] 0:31:21     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:44] 0:31:22     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:44] 0:31:23     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:45] 0:31:23 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:45] 0:31:23 Overworld -257 -553 -0 hp 20 food 16 | go to -257 -433 (it doesn't work here, try somewhere else)
+[00:51:45] 0:31:24     {"do":"go","to":[-257,64,-433],"near":2,"high":4096}
+[00:51:47] 0:31:25 Overworld -257 -544 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:51:47] 0:31:26     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:48] 0:31:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:49] 0:31:27     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:50] 0:31:28     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:50] 0:31:29     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:51] 0:31:29 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:51] 0:31:29 Overworld -257 -542 -0 hp 20 food 15 | go to -226 -658 (it doesn't work here, try somewhere else)
+[00:51:51] 0:31:30     {"do":"go","to":[-226,64,-658],"near":2,"high":4096}
+[00:51:53] 0:31:31 Overworld -257 -551 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:51:53] 0:31:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:54] 0:31:32     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:55] 0:31:33     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:56] 0:31:34     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:56] 0:31:35     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:51:57] 0:31:35 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:51:57] 0:31:35 Overworld -257 -553 -0 hp 20 food 15 | go to -257 -433 (it doesn't work here, try somewhere else)
+[00:51:57] 0:31:36     {"do":"go","to":[-257,64,-433],"near":2,"high":4096}
+[00:51:59] 0:31:37 Overworld -257 -545 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:51:59] 0:31:38     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:00] 0:31:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:01] 0:31:39     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:02] 0:31:40     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:03] 0:31:41     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:03] 0:31:42 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:52:03] 0:31:42 Overworld -258 -543 -0 hp 20 food 15 | go to -226 -659 (it doesn't work here, try somewhere else)
+[00:52:03] 0:31:42     {"do":"go","to":[-226,64,-659],"near":2,"high":4096}
+[00:52:05] 0:31:44 Overworld -257 -552 -0 hp 20 food 15 | mine obsidian until 10 (dig the obsidian)
+[00:52:05] 0:31:44     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:06] 0:31:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:07] 0:31:45     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:08] 0:31:46     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:09] 0:31:47     {"do":"mine","blocks":["obsidian"],"n":10}
+[00:52:09] 0:31:48 STUCK NoneSeen mine obsidian until 10, mine noway
+[00:52:09] 0:31:48 Overworld -257 -553 -0 hp 20 food 15 | go to -257 -433 (it doesn't work here, try somewhere else)
+[00:52:09] 0:31:48     {"do":"go","to":[-257,64,-433],"near":2,"high":4096}
+[00:52:10] 0:31:49 Overworld -256 -550 -0 hp 20 food 14 | eat cooked meat (hungry)
+[00:52:10] 0:31:49     {"do":"eat","what":"cooked_porkchop"}
+[00:52:12] 0:31:51 Overworld -256 -548 -0 hp 20 food 20 | craft 2 planks (make planks)
+[00:52:12] 0:31:51     {"do":"craft","make":"birch_planks","n":4,"grid":["birch_log","","",""]}
+[00:52:13] 0:31:52 Overworld -256 -548 -0 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:52:14] 0:31:52     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:52:15] 0:31:53 Overworld -256 -548 -0 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:52:15] 0:31:54     {"do":"use","what":"crafting_table"}
+[00:52:16] 0:31:54 Overworld -256 -548 -0 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:52:16] 0:31:55     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-258,68,-549]}
+[00:52:20] 0:31:58 Overworld -256 -548 -0 hp 20 food 20 | place a furnace (put down a furnace)
+[00:52:20] 0:31:59     {"do":"use","what":"furnace"}
+[00:52:21] 0:31:59 Overworld -256 -548 -0 hp 20 food 20 | hide (close the hole before it cooks)
+[00:52:21] 0:32:00     {"do":"go","to":[-257,65,-549],"near":1,"high":0}
+[00:52:25] 0:32:03     {"do":"shut","what":"cobblestone"}
+[00:52:26] 0:32:05 Overworld -256 -548 -3 hp 20 food 20 | fight (zombie)
+[00:52:26] 0:32:05     {"do":"hit","id":13238,"with":"iron_sword"}
+[00:52:31] 0:32:10 Overworld -255 -555 -0 hp 20 food 20 | hide (close the hole before it cooks)
+[00:52:32] 0:32:10     {"do":"go","to":[-255,65,-556],"near":1,"high":0}
+[00:52:35] 0:32:13     {"do":"shut","what":"cobblestone"}
+[00:52:35] 0:32:13 Overworld -254 -555 -3 hp 20 food 20 | craft 1 furnace (make furnace)
+[00:52:35] 0:32:14     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-258,68,-549]}
+[00:52:40] 0:32:19 Overworld -255 -552 -0 hp 20 food 20 | hide (close the hole before it cooks)
+[00:52:41] 0:32:19     {"do":"go","to":[-255,65,-553],"near":1,"high":0}
+[00:52:43] 0:32:22     {"do":"shut","what":"cobblestone"}
+[00:52:44] 0:32:22 Overworld -255 -552 -3 hp 20 food 20 | smelt 3 cooked meat (smelt cooked meat)
+[00:52:44] 0:32:23     {"do":"smelt","make":"cooked_mutton","n":3,"from":"mutton","fuel":"coal","at":[-256,68,-548]}
