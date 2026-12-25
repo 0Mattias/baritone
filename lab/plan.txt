@@ -1,9 +1,7 @@
-# is somebody shut in more often since the review's join? the same house by four bots, before it, with it, and with the newest
-before-1 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.3 --rounds 12
-before-2 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.3 --rounds 12
-before-3 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.3 --rounds 12
-join-1 | together | e9e3aaeca05756b09ab89afd8e5133fdf574f94e | 5.3 --rounds 12
-join-2 | together | e9e3aaeca05756b09ab89afd8e5133fdf574f94e | 5.3 --rounds 12
-join-3 | together | e9e3aaeca05756b09ab89afd8e5133fdf574f94e | 5.3 --rounds 12
-newest-1 | together | d3435c14cdbf09c6d65121154435704e81a8b871 | 5.3 --rounds 12
-newest-2 | together | d3435c14cdbf09c6d65121154435704e81a8b871 | 5.3 --rounds 12
+# whoever makes room leaves the nearest side of the area, on the fork as it is
+pairs-1 | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.pairs
+pairs-2 | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.pairs
+pairs-3 | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.pairs
+chests | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.9 --rounds 6
+house | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.2 5.3 5.4 --rounds 4
+farm | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.10 5.14
