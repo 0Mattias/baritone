@@ -1,4 +1,5 @@
 {
+ "pit": ["fill -5 64 2 -5 72 2 air", "fill -4 64 2 -4 69 2 air", "setblock -6 64 2 crafting_table", "give Bot stone_pickaxe", "give Bot wooden_pickaxe", "give Bot stone_sword", "give Bot oak_log 12", "give Bot cobblestone 14", "give Bot oak_planks 3", "tp Bot -4.5 64 2.5"],
  "nether": ["item replace entity Bot armor.head with diamond_helmet", "item replace entity Bot armor.chest with diamond_chestplate", "item replace entity Bot armor.legs with diamond_leggings", "item replace entity Bot armor.feet with diamond_boots", "item replace entity Bot weapon.offhand with shield",
   "give Bot diamond_sword", "give Bot diamond_pickaxe", "give Bot iron_pickaxe", "give Bot flint_and_steel", "give Bot water_bucket", "give Bot obsidian 10", "give Bot cobblestone 192", "give Bot cooked_beef 32", "give Bot white_bed", "give Bot oak_log 16", "give Bot stone_axe"],
  "eyes": ["item replace entity Bot armor.head with diamond_helmet", "item replace entity Bot armor.chest with diamond_chestplate", "item replace entity Bot armor.legs with diamond_leggings", "item replace entity Bot armor.feet with diamond_boots", "item replace entity Bot weapon.offhand with shield",

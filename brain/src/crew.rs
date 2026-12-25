@@ -51,7 +51,10 @@ impl Crew {
             let b = &mut self.brains[i];
             b.why = "make room, there are too many in this hole".into();
             b.by_guard = true;
-            b.order = Order::Mine { what: Find::Stone, n: 8 };
+            let has = s.bag.count(Item::Cobble);
+            if !matches!(b.order, Order::Mine { what: Find::Stone, n } if n > has) {
+                b.order = Order::Mine { what: Find::Stone, n: has + 8 };
+            }
             b.order.clone()
         } else {
             self.brains[i].think(s)
