@@ -33,11 +33,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -92,19 +92,70 @@ public class RefusedBridgeTest {
         assertEquals(SRC.east(), pathing.pathStart());
     }
 
+    /**
+     * @param speed Away from the last one
+     * @return Whether it goes back, which is forward since we look back at what we've placed the block against. Null when it
+     * does neither
+     */
+    private Boolean goesBack(Movement bridge, double x, double speed) {
+        world.standAt(x, FLOOR + 0.9375, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(speed, 0, 0));
+        MovementState state = bridge.updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertTrue(state.getInputStates().getOrDefault(Input.SNEAK, false));
+        boolean forward = state.getInputStates().getOrDefault(Input.MOVE_FORWARD, false);
+        return forward == state.getInputStates().getOrDefault(Input.MOVE_BACK, false) ? null : forward;
+    }
+
+    /**
+     * Any further out and we fall when the block is taken back. Any further in and we lose time on the way out again
+     */
     @Test
-    public void goesBackWhenItLeansOut() {
+    public void staysAtTheVeryEdgeMeanwhile() {
+        world.player().setYRot(90); // west
         Movement bridge = new MovementTraverse(baritone, SRC, SRC.east());
         update(bridge, false);
         set(6, FLOOR, Blocks.DIRT);
         blocks.onClick(1);
+        assertEquals(true, goesBack(bridge, 6.29, 0));
+        assertEquals("slides out too far", true, goesBack(bridge, 6.22, 0.05));
+        assertEquals("already on the way back", null, goesBack(bridge, 6.29, -0.02));
+        assertEquals(null, goesBack(bridge, 6.24, 0));
+        assertEquals(false, goesBack(bridge, 6.1, 0));
+    }
+
+    /**
+     * After the last movement had to give up we can lean out over the drop beside this one, and not with a slanted step
+     */
+    @Test
+    public void doesNotSlipOffOnTheOtherSide() {
+        world.player().setYRot(90); // west, so north is to the right
+        Movement bridge = new MovementTraverse(baritone, SRC, SRC.east());
+        update(bridge, false);
+        set(6, FLOOR, Blocks.DIRT);
+        blocks.onClick(1);
+        world.standAt(5.8, FLOOR + 0.9375, 6.28);
         MovementState state = bridge.updateState(new MovementState().setStatus(MovementStatus.WAITING));
-        // west
-        assertEquals(90, state.getTarget().getRotation().get().normalize().getYaw(), 1);
-        assertTrue(state.getInputStates().getOrDefault(Input.MOVE_FORWARD, false));
-        world.standAt(6.1, FLOOR + 0.9375, 5.5);
-        state = bridge.updateState(new MovementState().setStatus(MovementStatus.WAITING));
-        assertFalse(state.getInputStates().getOrDefault(Input.MOVE_FORWARD, false));
+        assertEquals(true, state.getInputStates().getOrDefault(Input.MOVE_RIGHT, false));
+        assertEquals(false, state.getInputStates().getOrDefault(Input.MOVE_LEFT, false));
+    }
+
+    /**
+     * The one below us is still there then, but it takes only a hop to get to the side of it
+     */
+    @Test
+    public void doesNotHopWhereItsPillarWasTakenBack() {
+        set(5, FLOOR, Blocks.AIR);
+        set(5, FLOOR - 1, Blocks.STONE);
+        world.standAt(6.2, FLOOR, 5.5);
+        assertEquals(MovementStatus.UNREACHABLE, update(new MovementTraverse(baritone, SRC, SRC.east()), false));
+    }
+
+    @Test
+    public void sneaksWhereItStillLeansOutBesideTheBridge() {
+        world.standAt(5.7, FLOOR + 0.9375, 6.28);
+        update(new MovementTraverse(baritone, SRC, SRC.east()), true);
+        world.standAt(5.7, FLOOR + 0.9375, 5.7);
+        update(new MovementTraverse(baritone, SRC, SRC.east()), false);
     }
 
     @Test

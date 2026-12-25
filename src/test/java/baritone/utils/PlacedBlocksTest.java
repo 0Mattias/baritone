@@ -16,7 +16,6 @@
  */
 package baritone.utils;
 
-import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.world.level.block.Block;
@@ -59,10 +58,7 @@ public class PlacedBlocksTest {
         blocks.onClick(++clicks);
     }
 
-    private void slowAnswer() {
-        for (int i = 0; i < 5; i++) {
-            blocks.onTick();
-        }
+    private void accept() {
         blocks.onAnswer(clicks);
     }
 
@@ -81,28 +77,17 @@ public class PlacedBlocksTest {
         assertFalse(blocks.mustWaitFor(at(3)));
     }
 
-    @Test
-    public void theOnesAfterThatDoNot() {
-        place(3);
-        slowAnswer();
-        for (int x = 4; x <= 10; x++) {
-            place(x);
-            assertFalse("block " + x, blocks.mustWaitFor(at(x)));
-            slowAnswer();
-        }
-    }
-
     /**
-     * That's where the land of a town begins, and it would be the end of the bridge and of us
+     * That the server has agreed to the last one says nothing about this one. A claim can begin anywhere in a chunk
      */
     @Test
-    public void theFirstOneInAnotherChunkDoes() {
-        TestBaritone.set(PlacedBlocks.class, blocks, "accepted", at(-1));
-        place(0);
-        assertTrue(blocks.mustWaitFor(at(0)));
-        slowAnswer();
-        place(1);
-        assertFalse(blocks.mustWaitFor(at(1)));
+    public void soDoTheOnesAfterThat() {
+        for (int x = 3; x <= 14; x++) {
+            place(x);
+            assertTrue("block " + x, blocks.mustWaitFor(at(x)));
+            accept();
+            assertFalse("block " + x, blocks.mustWaitFor(at(x)));
+        }
     }
 
     /**
@@ -122,24 +107,23 @@ public class PlacedBlocksTest {
         assertFalse(blocks.mustWaitFor(at(4)));
     }
 
-    @Test
-    public void anotherBridgeWaitsAgain() {
-        place(3);
-        blocks.onAnswer(clicks);
-        place(12);
-        assertTrue(blocks.mustWaitFor(at(12)));
-    }
-
+    /**
+     * Two blocks down doesn't hurt, but where one was taken back the next one can be too
+     */
     @Test
     public void afterOneWasTakenBackAllOfThemWait() {
+        for (int x = 3; x < 6; x++) {
+            set(x, FLOOR - 2, Blocks.STONE);
+        }
         place(3);
-        slowAnswer();
+        assertFalse(blocks.mustWaitFor(at(3)));
+        accept();
         place(4);
         refuse(4);
         for (int i = 0; i < PlacedBlocks.BLOCKS_IN_DOUBT; i++) {
             place(4);
             assertTrue("block " + i, blocks.mustWaitFor(at(4)));
-            slowAnswer();
+            accept();
             assertFalse(blocks.mustWaitFor(at(4)));
             set(4, FLOOR, Blocks.AIR);
         }
@@ -148,24 +132,25 @@ public class PlacedBlocksTest {
     }
 
     /**
-     * Hardly any time is lost there, and the first one that's refused in the middle doesn't kill us
+     * If the top of a pillar is taken back we land on the one under it, but not when we already lean out for the next block
      */
     @Test
-    public void allOfThemWaitForAServerThatAnswersAtOnce() {
-        for (int ticks = 0; ticks < 5; ticks++) {
-            setUp();
-            place(3);
-            for (int i = 0; i < ticks; i++) {
-                blocks.onTick();
-            }
-            blocks.onAnswer(clicks);
-            place(4);
-            assertEquals(ticks + " ticks", ticks <= PlacedBlocks.QUICK_ANSWER, blocks.mustWaitFor(at(4)));
-            blocks.onAnswer(clicks);
-            set(5, FLOOR - 2, Blocks.STONE);
-            place(5);
-            assertFalse("no drop", blocks.mustWaitFor(at(5)));
+    public void theTopOfAPillarWaitsBeforeABridgeFromThere() {
+        set(3, FLOOR - 1, Blocks.STONE);
+        place(3);
+        assertFalse("we'd only fall one down", blocks.mustWaitFor(at(3)));
+        assertTrue(blocks.mustWaitOn(at(3), at(4)));
+        assertFalse("we don't stand on that one", blocks.mustWaitOn(at(2), at(3)));
+        accept();
+        assertFalse(blocks.mustWaitOn(at(3), at(4)));
+        place(3);
+        set(4, FLOOR - 1, Blocks.STONE);
+        assertFalse("no drop there", blocks.mustWaitOn(at(3), at(4)));
+        set(4, FLOOR - 1, Blocks.AIR);
+        for (int i = 0; i < PlacedBlocks.LONGEST_WAIT; i++) {
+            assertTrue("tick " + i, blocks.mustWaitOn(at(3), at(4)));
         }
+        assertFalse("the server doesn't answer", blocks.mustWaitOn(at(3), at(4)));
     }
 
     @Test
@@ -197,11 +182,10 @@ public class PlacedBlocksTest {
         blocks.onClick(++clicks);
         assertFalse(blocks.mustWaitFor(at(4)));
         // nor does the answer to that mean that the server refuses blocks
-        slowAnswer();
+        accept();
+        set(5, FLOOR - 1, Blocks.STONE);
         place(5);
-        slowAnswer();
-        place(6);
-        assertFalse(blocks.mustWaitFor(at(6)));
+        assertFalse(blocks.mustWaitFor(at(5)));
     }
 
     @Test
