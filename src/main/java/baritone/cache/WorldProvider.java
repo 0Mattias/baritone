@@ -21,9 +21,11 @@ import baritone.Baritone;
 import baritone.api.cache.IWorldProvider;
 import baritone.api.utils.IPlayerContext;
 import baritone.utils.accessor.IBiomeManager;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.Connection;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
@@ -37,6 +39,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -46,12 +50,19 @@ import java.util.Optional;
  */
 public class WorldProvider implements IWorldProvider {
 
-    private static final Map<Path, WorldData> worldCache = new HashMap<>();
+    /**
+     * A bot that travels through a network, or a town of bots, would keep the map of every world in memory
+     */
+    private static final int MOST_OPEN = 8;
+
+    private static final Map<Path, WorldData> worldCache = new LinkedHashMap<>(16, 0.75F, true); // the one we've been to last comes last
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
     private volatile WorldData currentWorld;
     private WeakReference<Connection> connection = new WeakReference<>(null); // that we were last on
+    private WeakReference<ClientPacketListener> server = new WeakReference<>(null); // a network moves us to another one on the same connection
+    private final Map<Path, Long> seeds = new HashMap<>(); // of each dimension that we've been to there
 
     /**
      * This lets us detect a broken load/unload hook.
@@ -101,7 +112,12 @@ public class WorldProvider implements IWorldProvider {
             } catch (IOException ignored) {}
 
             System.out.println("Baritone world data dir: " + worldDataDir);
+            WorldData left = this.currentWorld;
             this.currentWorld = open(worldDataDir, world.dimensionType());
+            this.currentWorld.onOpen();
+            if (left != null) {
+                left.onClose();
+            }
             this.mcWorld = ctx.world();
         });
     }
@@ -117,7 +133,34 @@ public class WorldProvider implements IWorldProvider {
                 known.cache.close();
                 worldCache.remove(directory);
             }
-            return worldCache.computeIfAbsent(directory, d -> new WorldData(d, dimension));
+            WorldData world = worldCache.computeIfAbsent(directory, d -> new WorldData(d, dimension));
+            closeTheOldest();
+            return world;
+        }
+    }
+
+    // they were saved when we left them
+    private static void closeTheOldest() {
+        Iterator<WorldData> oldest = worldCache.values().iterator();
+        while (worldCache.size() > MOST_OPEN && oldest.hasNext()) {
+            WorldData world = oldest.next();
+            if (!oldest.hasNext()) {
+                return; // that's the one we want
+            }
+            if (world.isLeft()) {
+                world.cache.close();
+                oldest.remove();
+            }
+        }
+    }
+
+    /**
+     * @return What the world that is saved in the directory has in memory, or null
+     */
+    static WaypointCollection openWaypoints(Path directory) {
+        synchronized (worldCache) {
+            WorldData world = worldCache.get(directory);
+            return world == null ? null : (WaypointCollection) world.getWaypoints();
         }
     }
 
@@ -146,7 +189,22 @@ public class WorldProvider implements IWorldProvider {
         if (joined) {
             this.connection = new WeakReference<>(connection);
         }
-        return ServerWorlds.directory(directory, ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed(), joined);
+        if (player != null && player.connection != this.server.get()) {
+            this.server = new WeakReference<>(player.connection);
+            this.seeds.clear();
+        }
+        return this.folderFor(parent, directory, world.dimension(), ((IBiomeManager) world.getBiomeManager()).getBiomeZoomSeed(), joined);
+    }
+
+    final Path folderFor(Path parent, Path directory, ResourceKey<Level> dimension, long seed, boolean joined) {
+        boolean portal = !joined && !this.seeds.isEmpty();
+        Long before = this.seeds.put(directory, seed);
+        // an arena or a resource world can be made anew while we're there. those three aren't
+        boolean stays = dimension == Level.OVERWORLD || dimension == Level.NETHER || dimension == Level.END;
+        if (before != null && before != seed && stays && !ServerWorlds.isRandom(parent)) {
+            ServerWorlds.foundRandom(parent);
+        }
+        return ServerWorlds.isRandom(parent) ? ServerWorlds.together(directory) : ServerWorlds.directory(directory, seed, joined, portal);
     }
 
     /**
