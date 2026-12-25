@@ -590,8 +590,8 @@ public class BuilderTickTest {
     // from far away, with only that one missing
     private void goesForACarpet(int x, int y, int z) {
         chat.clear();
-        player.getInventory().setItem(0, new ItemStack(Items.RED_CARPET, 64));
-        builder.build("carpet", new FillSchematic(1, 1, 1, Blocks.RED_CARPET.defaultBlockState()), new Vec3i(x, y, z));
+        player.getInventory().setItem(0, new ItemStack(Blocks.CARPET.red(), 64));
+        builder.build("carpet", new FillSchematic(1, 1, 1, Blocks.CARPET.red().defaultBlockState()), new Vec3i(x, y, z));
         PathingCommand command = builder.onTick(false, true);
         assertFalse("says " + chat, builder.isPaused());
         assertNotNull("goes nowhere", command.goal);
