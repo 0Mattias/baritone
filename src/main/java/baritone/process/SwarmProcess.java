@@ -47,6 +47,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -677,6 +678,25 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         final double side = GLIDING_WIDTH / 2 + CLEARANCE;
         final AABB box = new AABB(feet.x - side, feet.y - CLEARANCE, feet.z - side, feet.x + side, feet.y + GLIDING_HEIGHT + CLEARANCE, feet.z + side)
                 .expandTowards(way.x, way.y, way.z);
-        return !ctx.world().noCollision(ctx.player(), box) || ctx.world().containsAnyLiquid(box);
+        return !ctx.world().noCollision(ctx.player(), box) || catches(ctx.world(), box);
+    }
+
+    /**
+     * Whether there is something in there that a player goes into, and that doesn't let it fly on: a liquid, powder snow or a cobweb.
+     * Powder snow only counts as solid for the game when somebody falls into it, so a glide goes in, stands still and freezes
+     */
+    private static boolean catches(final Level world, final AABB box) {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = Mth.floor(box.minX); x < Mth.ceil(box.maxX); x++) {
+            for (int z = Mth.floor(box.minZ); z < Mth.ceil(box.maxZ); z++) {
+                for (int y = Mth.floor(box.minY); y < Mth.ceil(box.maxY); y++) {
+                    final BlockState state = world.getBlockState(pos.set(x, y, z));
+                    if (!state.getFluidState().isEmpty() || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.COBWEB)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

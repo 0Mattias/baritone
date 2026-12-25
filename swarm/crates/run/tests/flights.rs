@@ -20,9 +20,9 @@ fn glide(m: Vec3, l: Vec3) -> Vec3 {
     [x * 0.99, y * 0.98, z * 0.99]
 }
 
-struct Body { name: String, p: Vec3, v: Vec3, burning: i64, gap: i64, order: Option<Order>, trail: Vec<Vec3>, safe: i64, wait: i64 }
+struct Body { /** The last place where it saw the runner, by the runner's trail. */ saw: Option<(Fix, Fix)>, name: String, p: Vec3, v: Vec3, burning: i64, gap: i64, order: Option<Order>, trail: Vec<Vec3>, safe: i64, wait: i64 }
 impl Body {
-    fn new(name: String, x: f64) -> Body { Body { name, p: [x, 100., 0.], v: [1., 0., 0.], burning: 0, gap: 0, order: None, trail: vec![], safe: 0, wait: 0 } }
+    fn new(name: String, x: f64) -> Body { Body { saw: None, name, p: [x, 100., 0.], v: [1., 0., 0.], burning: 0, gap: 0, order: None, trail: vec![], safe: 0, wait: 0 } }
     fn was(&self, ago: usize) -> Vec3 { self.trail[self.trail.len().saturating_sub(1 + ago)] }
 }
 
@@ -31,7 +31,8 @@ impl Body {
 /// `cave`: who gets shut in when a flight ends, until somebody brings it back.
 /// `soar`: whether the bots climb and dive to somebody they are to meet.
 /// `lenient`: a line that is refused doesn't fail the test.
-struct World { soar: bool, server: Option<Server>, lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, /** Whose elytra is nearly worn out. */ thin: Option<usize>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
+/// `far`: how far the bots and the runner are shown each other over the ground, the bots first.
+struct World { soar: bool, far: [f64; 2], server: Option<Server>, lenient: bool, empty: Option<(usize, i64, i64)>, left: u32, cave: Option<usize>, quiet: Option<(usize, i64, i64)>, hurt: Option<(usize, i64, i64)>, /** Whose elytra is nearly worn out. */ thin: Option<usize>, show: Show, all: Vec<Body>, mail: Vec<(i64, String, Order)>, floor: f64, roof: f64, dice: u64, t: i64, says: i64 }
 /// Its count, which every game's clock is set to every 20 of its ticks, and how fast it goes. Now and then a packet comes late.
 /// `behind` says how far each game's clock is behind the ticks that the game has really run.
 struct Server { count: f64, speed: f64, late: i64, packets: Vec<(i64, usize, i64)>, behind: Vec<i64> }
@@ -58,7 +59,7 @@ impl World {
         let names = std::iter::once(set.runner.clone()).chain((0..bots).map(|i| format!("bot{i}")));
         let all: Vec<Body> = names.enumerate().map(|(i, name)| Body::new(name, i as f64 * 5.)).collect();
         let (floor, roof) = (set.floor, set.roof);
-        let mut w = World { soar: false, server: None, lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, thin: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
+        let mut w = World { soar: false, far: [f64::INFINITY; 2], server: None, lenient: false, empty: None, left: 0, cave: None, quiet: None, hurt: None, thin: None, show: Show::new(set), all, mail: vec![], floor, roof, dice: seed * 2 + 1, t: 1000, says: AGE as i64 };
         for b in &w.all { w.show.hear(&hello(&b.name)).unwrap(); }
         w
     }
@@ -82,7 +83,7 @@ impl World {
         let down = |i| self.left == 0 && now(self.empty, i);
         if t % 2 == 0 { for (i, b) in self.all.iter().enumerate().filter(|(i, b)| !now(self.quiet, *i) && !away.contains(&b.name.as_str())) {
             // What it saw comes first, as in Baritone.
-            for o in self.all.iter().filter(|o| o.name != b.name) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says - self.behind(i), other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
+            for o in self.all.iter().filter(|o| o.name != b.name && flat(sub(o.p, b.p)) <= self.far[(i == 0) as usize]) { let r = self.show.hear(&Up::Saw(Saw { bot: b.name.clone(), t: t - self.says - self.behind(i), other: o.name.clone(), p: o.was(AGE), gliding: true }).line()); assert!(self.lenient || r.is_ok(), "{r:?}"); }
             let r = self.show.hear(&Up::State(State { bot: b.name.clone(), t: t - self.behind(i), p: b.p, v: b.v, look: None, hp: if now(self.hurt, i) { 3. } else { 20. }, gliding: self.cave != Some(i) && !down(i), rockets: if now(self.empty, i) { self.left } else { 640 }, wing: self.wing(i), order: b.order.as_ref().map_or(0, |o| o.n), trip: None }).line());
             assert!(self.lenient || r.is_ok(), "{r:?}");
         } }
@@ -104,7 +105,14 @@ impl World {
         let (age, p) = (AGE + t as usize % 2, self.all[i].p);
         let Some(o) = self.all[i].order.clone() else { return };
         let r = &self.all[0];
-        let eye = matches!(o.act, Act::Meet { .. }).then(|| Fix { at: r.was(age), vel: mul(sub(r.was(age), r.was(age + WATCH as usize)), 1. / WATCH as f64), t: t - age as i64 });
+        if i > 0 && flat(sub(r.p, p)) <= self.far[0] {
+            let f = |over: usize| Fix { at: r.was(age), vel: mul(sub(r.was(age), r.was(age + over)), 1. / over as f64), t: t - age as i64 };
+            self.all[i].saw = Some((f(WATCH as usize), f(30)));
+        }
+        let r = &self.all[0];
+        // A bot that climbs and dives forgets after a while whether somebody went up or down.
+        let known = self.all[i].saw.filter(|_| matches!(o.act, Act::Meet { .. })).map(|(e, s)| if self.soar { (soar::lost(e, t), soar::lost(s, t)) } else { (e, s) });
+        let eye = known.map(|k| k.0);
         // The runner has moved on this tick already.
         if eye.is_some_and(|e| len(sub(e.at, p)) < 3.3) && self.all[i].wait <= 0 && r.safe <= 0 && len(sub(r.p, p)) < 6.3 {
             self.show.hear(&Up::Touch { bot: self.all[i].name.clone(), t: t - self.behind(i), other: self.all[0].name.clone() }.line()).unwrap();
@@ -115,9 +123,7 @@ impl World {
         let mut coast = matches!(o.act, Act::Glide { .. });
         if self.soar && i > 0 && matches!(o.act, Act::Meet { .. }) {
             let me = Me { at: p, vel: self.all[i].v, burning: self.all[i].burning > 0, ground: p[1] - self.floor, room: if self.roof < 200. { self.roof - p[1] } else { 256. } };
-            let r = &self.all[0];
-            let steady = eye.map(|e| Fix { vel: mul(sub(r.was(age), r.was(age + 30)), 1. / 30.), ..e });
-            if let Some(s) = soar::steer(&me, &o.act, eye, steady, t, &Soar::default()) { (l, coast) = (s.look, s.coast); }
+            if let Some(s) = soar::steer(&me, &o.act, eye, known.map(|k| k.1), t, &Soar::default()) { (l, coast) = (s.look, s.coast); }
         }
         let open = self.soar && i > 0 && self.roof >= 200.; // there is only sky over a bot
         if p[1] > self.roof - 8. && !open { l[1] = l[1].min(if p[1] > self.roof - 2. { -0.2 } else { 0.05 }); }
@@ -136,6 +142,7 @@ impl World {
     fn all_flights(&mut self) { let end = self.t + 90_000; while !self.show.finished() { self.tick(); assert!(self.t < end, "never done: {:?}", self.show.news); } }
 }
 
+fn flat(v: Vec3) -> f64 { v[0].hypot(v[2]) }
 fn hello(name: &str) -> String { Up::Hello { v: VERSION, bot: name.into(), name: String::new(), can: vec![] }.line() }
 fn set(start: Start, flights: Vec<How>) -> Setup { Setup { runner: "Runner".into(), bots: 3, start, origin: [0., 108., 0.], heading: 30., floor: 64., roof: 152., react: 5, sight: 128., styles: vec![Style::Rule; flights.len()], eyes: Eyes::All, seed: 1, wide: 180., limit: 1200, home: None, flights } }
 /// Touched out of 80.
@@ -151,11 +158,14 @@ fn a_net_touches_the_runner_and_a_chase_does_not() {
     assert!(ring > 60 && camp > 60 && chase < 8, "{ring} {camp} {chase}");
 }
 
-/// Touched out of 80 by bots that start behind it or far ahead, against runners that see far under open sky.
-fn caught(start: Start, style: Style, soar: bool) -> (usize, u32) {
+/// Everybody sees everybody.
+const ALL: [f64; 2] = [f64::INFINITY; 2];
+/// Touched out of 80, and how often a bot came down, by bots that start behind it or far ahead, against runners that see far under open sky.
+fn caught(start: Start, style: Style, soar: bool, far: [f64; 2], limit: i64) -> (usize, u32) {
     let hands: Vec<_> = (0..8).map(|k| std::thread::spawn(move || {
-        let set = Setup { roof: 320., origin: [0., 110., 0.], sight: 320., styles: vec![style; 10], eyes: Eyes::Screen, limit: 2400, seed: 1 + k * 10, ..set(start, vec![How::Net; 10]) };
+        let set = Setup { roof: 320., origin: [0., 110., 0.], sight: 320., styles: vec![style; 10], eyes: Eyes::Screen, limit, seed: 1 + k * 10, ..set(start, vec![How::Net; 10]) };
         let mut w = if soar { World::soaring(set, 77 + k) } else { World::new(set, 77 + k) };
+        w.far = far;
         w.all_flights();
         (w.show.flown.iter().filter(|f| f.0.touched.is_some()).count(), w.show.flown.iter().flat_map(|f| f.0.trouble.values()).map(|t| t.down as u32).sum::<u32>())
     })).collect();
@@ -165,9 +175,20 @@ fn caught(start: Start, style: Style, soar: bool) -> (usize, u32) {
 #[test]
 fn bots_that_climb_and_dive_catch_up() {
     for start in [Start::Behind, Start::Camp] {
-        let (was, is) = (caught(start, Style::Rule, false), caught(start, Style::Rule, true));
+        let (was, is) = (caught(start, Style::Rule, false, ALL, 2400), caught(start, Style::Rule, true, ALL, 2400));
         println!("{start:?}, of 80: {} on fireworks, {} up and down", was.0, is.0);
         assert!(was.0 < 8 && is.0 > 60 && is.1 == 0);
+    }
+}
+
+#[test]
+fn bots_keep_after_a_runner_that_they_lost_sight_of() {
+    // It comes at a camp, turns round at the edge of sight, and is gone for the bots at once. It was 12 of 80 when they went on to
+    // where it had been flying to, and then waited.
+    for start in [Start::Camp, Start::Behind] {
+        let is = caught(start, Style::Rule, true, [320.; 2], 1800);
+        println!("{start:?}, everybody sees 320 blocks, of 80: {}", is.0);
+        assert!(is.0 > 56 && is.1 == 0);
     }
 }
 

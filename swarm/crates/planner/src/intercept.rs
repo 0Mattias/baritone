@@ -38,25 +38,35 @@ pub struct Settings {
     pub patience: i64,
     /// Ticks for the whole job.
     pub limit: i64,
-    /// For how many ticks after nobody sees the flyer any more bots that soar go on to where it should be by now.
+    /// For how many ticks bots that soar go on after a flyer that nobody sees any more.
     pub trust: i64,
     pub how: How,
 }
 impl Settings {
-    pub fn new(target: &str) -> Self { Settings { target: target.into(), min: 3, max: 8, floor: 64., roof: 320., wide: 180., touches: 1, patience: 200, limit: 2400, trust: 350, how: How::Net } }
+    pub fn new(target: &str) -> Self { Settings { target: target.into(), min: 3, max: 8, floor: 64., roof: 320., wide: 180., touches: 1, patience: 200, limit: 2400, trust: 800, how: How::Net } }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Phase { Placing, Closing }
 
-pub struct Intercept { pub set: Settings, phase: Phase, begun: Option<i64>, whole: i64, touches: u32, slots: BTreeMap<String, Vec3>, waits: BTreeMap<String, Vec3>, /** Whether the whole crew climbs and dives. */ soar: bool }
+pub struct Intercept { pub set: Settings, phase: Phase, begun: Option<i64>, whole: i64, touches: u32, slots: BTreeMap<String, Vec3>, waits: BTreeMap<String, Vec3>, /** Whether the whole crew climbs and dives. */ soar: bool,
+    /// How near everybody was to the flyer when it was last seen, at the most: about as far as players are shown to each other.
+    far: f64,
+    /// Where it is taken to be, since a tick, after nobody found it where it should have been.
+    fled: Option<Fix>,
+}
 
 impl Intercept {
-    pub fn new(set: Settings) -> Self { Intercept { set, phase: Phase::Placing, begun: None, whole: 0, touches: 0, slots: BTreeMap::new(), waits: BTreeMap::new(), soar: false } }
+    pub fn new(set: Settings) -> Self { Intercept { set, phase: Phase::Placing, begun: None, whole: 0, touches: 0, slots: BTreeMap::new(), waits: BTreeMap::new(), soar: false, far: 0., fled: None } }
     fn flat(&self, n: usize) -> bool { n < 4 || self.set.roof - self.set.floor < 1.5 * self.set.wide }
 
     fn end(&self, stage: Stage) -> Plan { Plan { stage, acts: BTreeMap::new(), net: vec![] } }
 }
+
+/// Somebody who wasn't seen for so many ticks is out of sight. Until then a place may only be late.
+const UNSEEN: i64 = 10;
+/// So many blocks inside the range of sight it would certainly be seen.
+const EDGE: f64 = 15.;
 
 /// How closed the net is: over every way out, how well the best placed bot covers it, and then the worst of those. 1 would be
 /// a bot in every direction. Below 0 there is a way out that leads away from everyone.
@@ -129,12 +139,12 @@ impl Job for Intercept {
         self.soar = soar;
         if soar && s.how == How::Net { s.how = How::Rush; }
         if self.touches >= s.touches { return self.end(Stage::Done(format!("{} touched", s.target))); }
-        let fix = v.others.get(&s.target).filter(|t| t.known() && t.age(v.now) <= if soar { s.trust } else { 40 }).and_then(|t| t.fix());
+        let fix = v.others.get(&s.target).filter(|t| if soar { t.age(v.now) <= if self.begun.is_some() { s.trust } else { 40 } } else { t.known() && t.age(v.now) <= 40 }).and_then(|t| t.fix());
         if v.crew.len() < s.min {
             let why = format!("{} bots, needs {}", v.crew.len(), s.min);
             return if self.begun.is_some() { self.end(Stage::Off(format!("too few left: {why}"))) } else { self.wait(v, why) };
         }
-        let fix = fix.map(|f| swarm_pilot::soar::lost(f, v.now));
+        let fix = fix.map(|f| swarm_pilot::soar::lost(f, v.now)).map(|f| if soar { self.after(v, f) } else { f });
         let Some(f) = fix else {
             // Those can still catch up when somebody sees it again.
             if soar && self.begun.is_none_or(|b| v.now - b <= s.limit) { return self.wait(v, format!("nobody sees {}", s.target)); }
@@ -165,6 +175,27 @@ impl Job for Intercept {
 }
 
 impl Intercept {
+    /// Where to go after somebody who may be out of sight. Players are shown to each other up to a distance, so nobody sees it because
+    /// it is further away than that. If it should be nearer by the way it went, it has turned round, and it flees from the crew.
+    fn after(&mut self, v: &View, f: Fix) -> Fix {
+        let bots: Vec<Vec3> = v.crew.iter().filter_map(|b| b.fix()).map(|b| b.on(v.now)).collect();
+        let near = |p: Vec3| bots.iter().map(|b| (b[0] - p[0]).hypot(b[2] - p[2])).fold(f64::INFINITY, f64::min);
+        if bots.is_empty() { return f; }
+        if v.now - f.t <= UNSEEN { (self.far, self.fled) = (self.far.max(near(f.at)), None); return f; }
+        let went = self.fled.unwrap_or(f);
+        if near(went.on(v.now)) > self.far - EDGE { return Fix { at: went.on(v.now), vel: went.vel, t: v.now }; }
+        let mid = mul(bots.iter().fold([0.; 3], |a, b| add(a, *b)), 1. / bots.len() as f64);
+        let from = went.on(if self.fled.is_none() { f.t } else { v.now });
+        let mut way = [from[0] - mid[0], 0., from[2] - mid[2]];
+        if len(way) < 1. { way = [went.vel[0], 0., went.vel[2]]; }
+        let vel = mul(unit(way), CRUISE);
+        let mut at = add(from, mul(vel, if self.fled.is_none() { (v.now - f.t) as f64 } else { 0. }));
+        // Not there either. Then it is still further out.
+        for _ in 0..60 { if near(at) > self.far { break; } at = add(at, mul(unit(way), 10.)); }
+        let fled = Fix { at, vel, t: v.now };
+        self.fled = Some(fled);
+        fled
+    }
     fn wait(&mut self, v: &View, why: String) -> Plan {
         // Stay up around where they were when the wait began, so that nobody lands with the job about to start.
         let mut acts = BTreeMap::new();

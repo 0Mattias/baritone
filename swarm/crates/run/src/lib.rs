@@ -157,6 +157,8 @@ impl Show {
         Show { set, planner: Planner::new(Rules::default()), runner: Runner::default(), phase: Phase::Joining, strays: None, now: None, hellos: vec![], clocks: Clocks::default(), feed: Feed::default(), measure: Measure::default(), ways: flee::ways(), gathered: vec![], done: 0, out: vec![], flown: vec![], news: vec![], console: vec![], behind: BTreeMap::new(), brought: None, missing: None }
     }
     pub fn finished(&self) -> bool { matches!(self.phase, Phase::Finished) }
+    /// The runner's name.
+    pub fn runner(&self) -> &str { &self.set.runner }
 
     /// One line from a player. An error says what is wrong with it, and changes nothing.
     pub fn hear(&mut self, line: &str) -> Result<(), String> {

@@ -217,7 +217,7 @@ pub fn fight(s: &Setup, plan: &Plan, w: &World, seed: u64, ways: &[Vec3], mut fi
         if let Some(f) = film.as_deref_mut() { f.push(Frame { runner: (e.p, e.look, e.hp, e.burn > 0), bots: b.iter().map(|x| (x.p, x.look, x.burn > 0, x.up)).collect(), hits, stage: stage.clone() }); }
         if out.third.is_some() || up.is_empty() { break; }
         unseen = if up.iter().all(|p| len(sub(*p, e.p)) > s.range) && t > 700 { unseen + 1 } else { 0 };
-        if unseen > 200 { out.fled = true; break; }
+        if unseen > 900 { out.fled = true; break; }
     }
     out.lost = b.iter().filter(|x| !x.up).count() as u32;
     out.fell = b.iter().filter(|x| !x.up && x.why != "struck").count() as u32;
