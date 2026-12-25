@@ -1,6 +1,5 @@
-# known faults of placing blocks, letter E: and the last hole of a house from outside
-E2-rooms | known_E | E2 | rooms,shell,box
-E2-random | known_E | E2 vs E0 | random --n 45 --first 200
-E2-exact | known_E | E2 vs E0 | exact,bag --n 40 --first 24
-E2-four | together | E2 | 5.3 5.2 --rounds 5
-E2-skills | skills | E2 |
+# known faults of placing blocks, letter E: all of it
+E3-rooms | known_E | E3 | shell,box,air
+E3-holes | known_E | E3 | holes,rooms
+E3-random*2 | known_E | E3 | random --n 40 --first {i}00
+E3-build | batch56 | E3 | 6
