@@ -65,7 +65,7 @@ class World:
 
     def land(self, t):
         """Dry ground near this trip's place"""
-        for i in range(12):
+        for i in range(24):
             x, z = self.x + self.off[t][0] + 60 * (i % 4), self.z + self.off[t][1] + 60 * (i // 4); self.load(x, z); y = self.top(x, z)
             if y is not None: return x, y, z
 
@@ -78,7 +78,7 @@ class World:
                 if not ground: return x, y, z
                 for k in range(y - 1, 31, -1):
                     if "passed" not in self.s(NETHER + f"execute if block {x} {k} {z} air"): break
-                if "passed" in self.s(NETHER + f"execute unless block {x} {k} {z} #minecraft:replaceable unless block {x} {k} {z} lava unless block {x} {k} {z} magma_block"): return x, k + 1, z
+                if "passed" in self.s(NETHER + f"execute unless block {x} {k} {z} #minecraft:replaceable unless block {x} {k} {z} lava unless block {x} {k} {z} magma_block") and all("passed" not in self.s(NETHER + f"execute if block {x + i} {j} {z + l} {b}") for i in (-1, 0, 1) for l in (-1, 0, 1) for j in (k, k + 1) for b in ("lava", "fire")): return x, k + 1, z
 
     # ---- a trip
     def kit(self, *more):
@@ -256,7 +256,7 @@ def soar(w):
 
 
 def nether(w):
-    p = w.open_nether("nether")
+    p = w.open_nether("nether", True)
     return p and wings(w, "nether", p, way(w, "nether", p[0], p[2], 1000), "the_nether")
 
 
