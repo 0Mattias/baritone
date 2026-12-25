@@ -1,5 +1,5 @@
 # numbers for the fork's README: the fork against upstream's newest, both on 1.21.4, in random worlds that nobody has flown before
-w*12 | worlds | 3363f0600fb22e694fe53f58c9e02be5420f1ca0 vs 1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9 | --part {i} --each 2 --base 12000001
 r1 | flights | 3363f0600fb22e694fe53f58c9e02be5420f1ca0 vs 1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9 | routes --only H1,H2,H3,H4,H5,H6,H7,H8,H9,H10,H11,H12 --n 2 --vs
 r2 | flights | 3363f0600fb22e694fe53f58c9e02be5420f1ca0 vs 1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9 | routes --only S2-1,S2-2,S2-3b,S2-4,S2-5,S2-6,S2-7,S2-8b,N1,N2,N3 --n 2 --vs
 r3 | flights | 3363f0600fb22e694fe53f58c9e02be5420f1ca0 vs 1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9 | routes --only S3-1,S3-2,S3-3,S3-4,S3-5,S3-6,S3-7,S3-8,R1,R2,R3,R4,R5 --n 2 --vs
+w*24 | worlds | 3363f0600fb22e694fe53f58c9e02be5420f1ca0 vs 1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9 | --part {i} --each 1 --base 13000001

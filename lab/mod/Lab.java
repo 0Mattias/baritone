@@ -49,6 +49,7 @@ import java.util.concurrent.TimeUnit;
 public final class Lab {
 
     private static PrintWriter rec;
+    private static final java.util.Queue<Runnable> ASKED = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static volatile boolean render = Boolean.getBoolean("lab.render");
     private static boolean started;
     private static long ticks;
@@ -68,6 +69,10 @@ public final class Lab {
         if (!started) {
             started = true;
             start();
+        }
+        // at the end of a tick, as when a player types. Inside one of the game's queued tasks, a command that waits for another task would wait for good
+        for (Runnable r; (r = ASKED.poll()) != null; ) {
+            r.run();
         }
         ticks++;
         if (rec == null) {
@@ -174,7 +179,7 @@ public final class Lab {
             for (String line; (line = in.readLine()) != null; ) {
                 String l = line;
                 CompletableFuture<String> f = new CompletableFuture<>();
-                Minecraft.getInstance().execute(() -> {
+                ASKED.add(() -> {
                     try {
                         f.complete(run(l));
                     } catch (Throwable t) {
