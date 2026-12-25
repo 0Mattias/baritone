@@ -11,7 +11,7 @@ def candle(b):
     for what in ("candle", "daylight_detector"):
         for doors in ((5,), (3, 5, 8)):
             b.clean(); b.c(f"fill -2 -60 {Z - 8} 14 -50 {Z + 8} air", f"fill -2 -61 {Z - 8} 14 -61 {Z + 8} stone", f"fill -2 -60 {Z - 2} 14 -57 {Z} bricks", f"fill -2 -60 {Z - 1} 14 -57 {Z - 1} air", *(c for x in doors for c in (f"fill {x} -60 {Z} {x} -59 {Z} air", f"setblock {x} -60 {Z - 1} {what}")), f"tp @p 0.5 -60 {Z - 1}.5", "(2 s)"); b.mark()
-            b.t(f"#goto 12 -60 {Z - 1}"); t = b.near(12, -60, Z - 1, 20); left = sum(b.passed(f"block {x} -60 {Z - 1} {what}") for x in doors); b.t("#stop"); r.append((what, t and round(t, 1), left, len(doors))); b.lab.say(f"  {r[-1]}")
+            b.t(f"#goto 12 -60 {Z - 1}"); t = b.near(12, -60, Z - 1, 20); b.lab.say(f"    {b.g.around((x + .5, -60, Z - .5)) if False else ''} way " + " ".join(f"{q[3][0]:.1f},{q[3][1]:.2f}" for q in b.g.ticks()[-60:]) + f" cells {b.cells(3, -60, Z - 1, 8, -60, Z - 1)}"[:400]) ; left = sum(b.passed(f"block {x} -60 {Z - 1} {what}") for x in doors); b.t("#stop"); r.append((what, t and round(t, 1), left, len(doors))); b.lab.say(f"  {r[-1]}")
     b.check("candle", candle.__doc__, all(t and left == n for _, t, left, n in r), " ".join(f"{w}: {t} s, {l} of {k} left;" for w, t, l, k in r), "there, all left")
 
 
@@ -28,7 +28,7 @@ def furnace(b):
     r = []
     for what in ("furnace[facing=north]", "furnace[facing=east]", "oak_stairs[facing=south]", "oak_stairs[facing=west,half=top]"):
         for up in (1, 2):
-            b.clean(); b.c("fill -8 -60 6360 20 -45 6390 air", "fill -8 -61 6360 20 -61 6390 stone", f"setblock 4 {-60 + up} 6385 {what}", *few(what.split("[")[0]), "tp @p 0.5 -60 6368.5", "(2 s)"); b.mark(); paste(b, f"4 {-60 + up} 6385", f"4 {-60 + up} 6385", f"4 {-60 + up} 6370"); t = time.monotonic(); said = b.wait(DONE + "|(?i)paus|no way", 60); t = time.monotonic() - t; b.t("#stop"); ok = b.passed(f"block 4 {-60 + up} 6370 {what}"); put = len([1 for l in b.chat() if "lace" in l])
+            b.clean(); b.c("fill -8 -60 6360 20 -45 6390 air", "fill -8 -61 6360 20 -61 6390 stone", f"setblock 4 {-60 + up} 6385 {what}", *few(what.split("[")[0]), "tp @p 0.5 -60 6368.5", "(2 s)"); b.mark(); paste(b, f"4 {-60 + up} 6385", f"4 {-60 + up} 6385", f"4 {-60 + up} 6370"); t = time.monotonic(); said = b.wait("(?i)" + DONE + "|paus|no way", 60); t = time.monotonic() - t; b.t("#stop"); ok = b.passed(f"block 4 {-60 + up} 6370 {what}"); put = len([1 for l in b.chat() if "lace" in l])
             r.append((what, up, ok, round(t))); b.lab.say(f"  {r[-1]}: {str(said)[:120]}, dirt left {b.count('dirt')}")
     b.check("furnace", furnace.__doc__, all(x[2] for x in r), f"{r}", "all placed")
 
