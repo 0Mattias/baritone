@@ -160,6 +160,13 @@ public class LavaDodgeTest {
         assertEquals(null, LavaDodge.whereItComes(world));
         world.standAt(8.86, FEET, 8.5);
         assertEquals(new BetterBlockPos(9, FEET, 8), LavaDodge.whereItComes(world));
+        world.set(10, FEET, 8, Blocks.AIR.defaultBlockState());
+        world.set(12, FEET, 8, lava(0)); // two more until it's there, and it gets no further
+        Long2IntOpenHashMap arrival = LavaDodge.spread(world.world(), HERE);
+        assertEquals(null, LavaDodge.whereItGetsTo(world, arrival, 45));
+        assertEquals(new BetterBlockPos(9, FEET, 8), LavaDodge.whereItGetsTo(world, arrival, 90));
+        world.standAt(8.6, FEET, 8.5);
+        assertEquals(null, LavaDodge.whereItGetsTo(world, arrival, 90));
     }
 
     @Test
