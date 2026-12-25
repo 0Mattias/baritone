@@ -73,6 +73,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -87,6 +88,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
     // how long we have been trying to plant on something, since it last had a crop. the scan reads it too
     private final Map<BlockPos, Integer> plantingTicks = new ConcurrentHashMap<>();
+
+    private final Set<BlockPos> cocoaAround = ConcurrentHashMap.newKeySet(); // boxes of 4 blocks with a pod in them since we've been here
 
     private final DroppedItems drops = new DroppedItems();
     // where they lay when the first search since the last failed one can have started, by entity id. null before that
@@ -168,6 +171,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         locations = null;
         scan = null; // that one was for the previous range
         plantingTicks.clear();
+        cocoaAround.clear();
         drops.clear();
         lookedFor = null;
     }
@@ -458,6 +462,22 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     }
 
     /**
+     * All of them but the plain log are building blocks, and somebody's house isn't a cocoa farm. That one has pods, or had
+     * some until we came. Or it's what is meant by a range
+     */
+    private boolean mayPlantCocoaOn(BlockPos log, Block kind) {
+        if (kind == Blocks.JUNGLE_LOG || range != 0) {
+            return true;
+        }
+        for (BlockPos box : BlockPos.betweenClosed((log.getX() >> 2) - 1, (log.getY() >> 2) - 1, (log.getZ() >> 2) - 1, (log.getX() >> 2) + 1, (log.getY() >> 2) + 1, (log.getZ() >> 2) + 1)) {
+            if (cocoaAround.contains(box)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Finds up to farmMaxScanSize blocks to farm. What can be harvested or planted right now goes first, because most of a
      * field is unripe crops and the farmland under them, and one chunk of those is enough to use up the limit
      */
@@ -471,6 +491,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         // where there can be something to do before the next scan, once the crop on it is harvested or we have seeds
         List<BlockPos> soon = new ArrayList<>();
         List<BlockPos> rest = new ArrayList<>();
+        List<BlockPos> doubtful = new ArrayList<>();
         boolean foundImmatureCrop = false;
         for (ChunkPos chunk : FasterWorldScanner.getChunkRange(feet.x >> 4, feet.z >> 4, 10)) {
             BlockPos closest = new BlockPos(Mth.clamp(center.getX(), chunk.getMinBlockX(), chunk.getMaxBlockX()), center.getY(), Mth.clamp(center.getZ(), chunk.getMinBlockZ(), chunk.getMaxBlockZ()));
@@ -482,6 +503,12 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                     continue;
                 }
                 BlockState state = world.getBlockState(pos);
+                if (state.getBlock() == Blocks.COCOA) {
+                    cocoaAround.add(new BlockPos(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2));
+                } else if (COCOA_LOGS.contains(state.getBlock()) && !mayPlantCocoaOn(pos, state.getBlock())) {
+                    doubtful.add(pos); // the pods can come later
+                    continue;
+                }
                 if (state.getBlock() == Blocks.FARMLAND || state.getBlock() == Blocks.SOUL_SAND) {
                     BlockState above = world.getBlockState(pos.above());
                     if (above.getBlock() instanceof AirBlock) {
@@ -513,6 +540,11 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             // don't look for what can't get into the list anymore. a jungle can have hundreds of thousands of logs
             if (rest.size() >= max && blocks.removeIf(block -> COCOA_LOGS.contains(block) ? !hasCocoa || useful.size() >= max : soon.size() >= max && (block == Blocks.FARMLAND ? !hasPlantable : block == Blocks.SOUL_SAND && !hasNetherWart))) {
                 filter = new BlockOptionalMetaLookup(blocks);
+            }
+        }
+        for (BlockPos pos : doubtful) {
+            if (mayPlantCocoaOn(pos, world.getBlockState(pos).getBlock())) {
+                (hasCocoa && hasRoomForCocoa(world, pos) ? useful : rest).add(pos);
             }
         }
         workable.addAll(useful);

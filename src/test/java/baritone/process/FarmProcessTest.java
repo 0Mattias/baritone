@@ -74,7 +74,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -407,9 +406,33 @@ public class FarmProcessTest {
 
     @Test
     public void cocoaGrowsOnStrippedLogsAndWoodToo() throws Exception {
+        put(40, 73, 9, Blocks.COCOA.defaultBlockState());
         for (Block log : new Block[]{Blocks.STRIPPED_JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.STRIPPED_JUNGLE_WOOD}) {
             logWithCocoaBeansInTheHotbar(40, log);
         }
+        put(40, 73, 9, Blocks.AIR.defaultBlockState()); // the last pod has been harvested
+        for (int i = 0; i < 50; i++) {
+            Goal goal = tick();
+            assertTrue("no longer a farm", goal != null && goal.isInGoal(39, 70, 8));
+        }
+        farm.farm(10, new BlockPos(40, 70, 8));
+        assertTrue("not even where it's told to", whereTo().isInGoal(39, 70, 8));
+    }
+
+    @Test
+    public void aHouseOfJungleWoodIsNoCocoaFarm() throws Exception {
+        settings.farmWaitForGrowth.value = true;
+        field(0, 2);
+        put(4, 69, 8, Blocks.COCOA.defaultBlockState()); // that one is somewhere else
+        for (int x = 36; x < 44; x++) {
+            for (int y = 70; y < 73; y++) {
+                put(x, y, 4, Blocks.STRIPPED_JUNGLE_LOG.defaultBlockState());
+                put(x, y, 10, (y == 71 ? Blocks.JUNGLE_WOOD : Blocks.STRIPPED_JUNGLE_WOOD).defaultBlockState());
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.COCOA_BEANS, 64));
+        farm.farm();
+        staysAndWaits();
     }
 
     // logs with unripe pods all around, more than farmMaxScanSize of them
