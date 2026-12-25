@@ -1,2 +1,3 @@
-# once more on a machine of their own: A4 had left its lava behind
-pillars | bots | ff8e6db4e5e48f8f97250171caa9c6114f7ce19f | A5 A6 A7 A8
+# part B once more, with the better place to start in the Nether
+ways-nether | ways | 372c5b6c79bbf89bee8f6adf256eb0b1776fdbdf | 4.5 4.6
+ways-hills | ways | 372c5b6c79bbf89bee8f6adf256eb0b1776fdbdf | 4.3
