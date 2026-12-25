@@ -1,7 +1,7 @@
 # the longer jobs with both cures, and what the pathfinder's one could break: long ways, and routes in the Nether
-E-swap | moves | 711aa10b6fd74f8d00b6a0d3f7afcb80048251ca | swap
-E-escort | moves | 711aa10b6fd74f8d00b6a0d3f7afcb80048251ca | escort --runs 3
-E-search | moves | 711aa10b6fd74f8d00b6a0d3f7afcb80048251ca | search --runs 4
-E-pack | moves | 711aa10b6fd74f8d00b6a0d3f7afcb80048251ca | pack --runs 5
-B-far | ways | 711aa10b6fd74f8d00b6a0d3f7afcb80048251ca | 4.3 --rounds 2 --place 1
-routes | flights | 711aa10b6fd74f8d00b6a0d3f7afcb80048251ca | routes --only H1,H7 --n 3
+E-swap | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | swap
+E-escort | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | escort --runs 3
+E-search | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | search --runs 4
+E-pack | moves | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | pack --runs 5
+B-far | ways | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | 4.3 --rounds 2 --place 1
+routes | flights | b8c8eb40dda4b5e07f505f503dded6acac41cfc5 | routes --only H1,H7 --n 3
