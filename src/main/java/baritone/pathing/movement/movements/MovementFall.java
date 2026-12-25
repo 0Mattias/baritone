@@ -113,7 +113,8 @@ public class MovementFall extends Movement {
             state.setInput(Input.SNEAK, true);
         }
 
-        boolean isWater = destState.getFluidState().getType() instanceof WaterFluid;
+        // a flat plant keeps the water off the ground, then it's one block higher and comes down to dest only later
+        boolean isWater = destState.getFluidState().getType() instanceof WaterFluid || poured && isWaterOnTop();
         if (!isWater && willPlaceBucket() && !playerFeet.equals(dest)) {
             if (!Inventory.isHotbarSlot(ctx.player().getInventory().findSlotMatchingItem(STACK_BUCKET_WATER)) || ctx.world().dimensionType().ultraWarm()) {
                 return state.setStatus(MovementStatus.UNREACHABLE);
@@ -182,6 +183,10 @@ public class MovementFall extends Movement {
         return state;
     }
 
+    private boolean isWaterOnTop() {
+        return ctx.world().getBlockState(dest.above()).getFluidState().getType() == Fluids.WATER;
+    }
+
     /**
      * Whether what's left of our own water still flows where the way goes on, or may yet turn up there. The next step would
      * be impossible, and there'd be no other way either
@@ -190,7 +195,7 @@ public class MovementFall extends Movement {
         if (!poured || ++ticksDryingUp > DRIES_UP_TICKS) {
             return false;
         }
-        PlayerInfo info = ctx.player().connection.getPlayerInfo(ctx.player().getUUID());
+        PlayerInfo info = ctx.player().connection == null ? null : ctx.player().connection.getPlayerInfo(ctx.player().getUUID());
         if (ticksDryingUp <= HEAR_BACK_TICKS + (info == null ? 0 : info.getLatency() / 50)) {
             return true;
         }
