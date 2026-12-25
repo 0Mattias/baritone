@@ -143,6 +143,16 @@ public class BuilderTickTest {
         }
 
         @Override
+        public boolean onClimbable() {
+            return false;
+        }
+
+        @Override
+        public boolean isSuppressingSlidingDownLadder() {
+            return sneaks;
+        }
+
+        @Override
         public boolean isFallFlying() {
             return false;
         }

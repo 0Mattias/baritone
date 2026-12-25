@@ -1041,6 +1041,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * On the ground, or holding on to a ladder or a vine. The game doesn't call it ground when we sneak in one, even with
+     * a block under our feet, and we sneak for every block we place
+     */
+    boolean standsStill() {
+        return ctx.player().onGround() || (ctx.player().onClimbable() || isOnLadder()) && ctx.player().isSuppressingSlidingDownLadder();
+    }
+
+    /**
      * Whether we can click now, or first have to finish turning. Already looking at the right side isn't enough, from
      * there it may still become the other half of a slab, or face another way
      */
@@ -1259,7 +1267,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         Optional<Tuple<Placement, BlockState>> underDam = searchUnderDam(bcc);
-        if (underDam.isPresent() && isSafeToCancel && stands()) {
+        if (underDam.isPresent() && isSafeToCancel && standsStill()) {
             if (ticks <= 0) {
                 place(underDam.get().getA(), underDam.get().getB());
             }
@@ -1267,7 +1275,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, goingToPlace); // we may only just have put it there
         Optional<Tuple<BetterBlockPos, Rotation>> toBreak = toBreakNearPlayer(bcc);
-        if (toBreak.isPresent() && isSafeToCancel && stands()) {
+        if (toBreak.isPresent() && isSafeToCancel && standsStill()) {
             // we'd like to pause to break this block
             // only change look direction if it's safe (don't want to fuck up an in progress parkour for example
             Rotation rot = toBreak.get().getB();
@@ -1287,12 +1295,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         List<BlockState> desirableOnHotbar = new ArrayList<>();
         Optional<Placement> toPlace = searchForPlacables(bcc, desirableOnHotbar);
-        if (toPlace.isPresent() && isSafeToCancel && stands() && ticks <= 0) {
+        if (toPlace.isPresent() && isSafeToCancel && standsStill() && ticks <= 0) {
             waitedToPlace = 0;
             place(toPlace.get(), desirableOnHotbar.get(desirableOnHotbar.size() - 1)); // the search ended with that one
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        if (toPlace.isPresent() && closesHoleAbove && isSafeToCancel && stands()) {
+        if (toPlace.isPresent() && closesHoleAbove && isSafeToCancel && standsStill()) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL); // if we set off to close it from above, we'd have to get back down for what we climb on
         }
 
@@ -1389,7 +1397,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         waitedToDry = 0;
         saidItsInTheBackpack = false;
         BetterBlockPos feet = ctx.playerFeet();
-        if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !stands() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
+        if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !standsStill() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
             stoodInVain = 0;
             ticksToTheMiddle = 0;
         } else if (stoodInVain > 1 && ctx.player().onGround() && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(feet)) {
@@ -1406,16 +1414,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Whether we stay where we are. Halfway up a ladder that takes sneaking. We'd slide down before there's time to place
-     * anything, and climb up to the same place again, for ever
+     * With nothing below us we'd slide down before there's time to place anything, and climb up to the same place again,
+     * for ever. Holding on takes sneaking, and at the very top there's only the ladder below
      */
-    private boolean stands() {
-        return ctx.player().onGround() || ctx.player().isCrouching() && isOnLadder();
-    }
-
     private boolean isOnLadder() {
+        if (ctx.player().onGround()) {
+            return false;
+        }
         BetterBlockPos feet = ctx.playerFeet();
-        return !ctx.player().onGround() && (MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, feet)) || MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, feet.below())));
+        return MovementHelper.isClimbable(ctx.world().getBlockState(feet).getBlock()) || MovementHelper.isClimbable(ctx.world().getBlockState(feet.below()).getBlock());
     }
 
     /**

@@ -21,6 +21,7 @@ import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.schematic.FillSchematic;
 import baritone.api.schematic.ISchematic;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Rotation;
@@ -29,7 +30,10 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -80,6 +84,8 @@ public class BuilderPlacementTest {
                     return world.player();
                 case "world":
                     return world.world();
+                case "playerFeet":
+                    return new BetterBlockPos(world.player().blockPosition());
                 case "playerRotations":
                     return turnedTo;
                 case "objectMouseOver":
@@ -184,6 +190,26 @@ public class BuilderPlacementTest {
         assertTrue("the upper half, no need to turn all the way", builder.mayClick(placement, wanted));
         crosshair = floor();
         assertFalse("the floor", builder.mayClick(placement, wanted));
+    }
+
+    /**
+     * The game says we're not on the ground while we sneak in a vine or on a ladder, with a floor under our feet or not
+     */
+    @Test
+    public void placesFromAVineToo() {
+        TestBaritone.set(Entity.class, world.player(), "blockPosition", new BlockPos(3, 61, 5));
+        TestBaritone.set(Player.class, world.player(), "abilities", new Abilities());
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        assertTrue(builder.standsStill());
+        TestBaritone.set(Entity.class, world.player(), "onGround", false);
+        assertFalse("in the air", builder.standsStill());
+        for (Block block : new Block[]{Blocks.VINE, Blocks.LADDER}) {
+            world.set(3, 61, 5, block.defaultBlockState());
+            sneak(true);
+            assertTrue(block + ", holding on", builder.standsStill());
+            sneak(false);
+            assertFalse(block + ", sliding down", builder.standsStill());
+        }
     }
 
     @Test
