@@ -26,6 +26,25 @@ public interface IPalettedContainer<T> {
 
     BitStorage getStorage();
 
+    /**
+     * Both of them, which in the game are taken at once. Its thread can put new ones in between two calls of the others, and
+     * then the numbers in one of them say nothing about the other
+     */
+    default IData<T> getData() {
+        Palette<T> palette = getPalette();
+        BitStorage storage = getStorage();
+        return new IData<>() {
+            @Override
+            public Palette<T> getPalette() {
+                return palette;
+            }
+
+            @Override
+            public BitStorage getStorage() {
+                return storage;
+            }
+        };
+    }
 
     public interface IData<T> {
 

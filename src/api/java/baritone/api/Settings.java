@@ -1659,7 +1659,7 @@ public final class Settings {
 
     /**
      * Where a swarm planner listens, as {@code host:port}. While this is set, this player tells the planner where it and
-     * the players around it are, and flies where the planner sends it. Empty means off.
+     * the players around it are, flies where the planner sends it, and builds or walks for it on foot. Empty means off.
      * <p>
      * The planner decides where this player goes and who it hits, so only point this at one you run yourself.
      */
@@ -1668,8 +1668,33 @@ public final class Settings {
     /**
      * How many ticks old another player's position is by the time it shows up here, for a swarm. The planner's test
      * program measures it. Chasing somebody who was seen two ticks ago as if that was now misses them.
+     * <p>
+     * It counts from the next time somebody is seen, also in the middle of a flight.
      */
     public final Setting<Integer> swarmSightDelay = new Setting<>(2);
+
+    /**
+     * Whether a bot of a swarm climbs on fireworks and dives without them on its way to somebody. That is a fifth to a third
+     * faster than fireworks alone, so it can catch up with a player who flees. To change it later, reset
+     * {@link #swarmPlanner} and set it again.
+     */
+    public final Setting<Boolean> swarmSoar = new Setting<>(false);
+
+    /**
+     * Whether a bot of a swarm takes the planner's longer jobs: sweep an area for somebody, stay with a player and keep
+     * attackers off, and fetch fireworks and an elytra from a chest. It also tells the planner which player it saw hurt which
+     * other one. To change it later, reset {@link #swarmPlanner} and set it again.
+     */
+    public final Setting<Boolean> swarmMoves = new Setting<>(false);
+
+    /**
+     * Whether a swarm's planner may ask this game what the land around this player looks like, to draw it. Only chunks that
+     * are loaded anyway are read, away from the game's own thread. To change it later, reset {@link #swarmPlanner} and set it
+     * again.
+     * <p>
+     * It tells the planner's computer what is built around this player.
+     */
+    public final Setting<Boolean> swarmLand = new Setting<>(false);
 
     /**
      * Sneak when magma blocks are under feet

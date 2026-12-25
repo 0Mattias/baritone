@@ -37,6 +37,7 @@ public final class SwarmSight {
     // how fast it flies comes from further back. over a network places come unevenly, and one tick more or less between the
     // last two makes a player look half as fast or twice as fast
     private static final int SPEED_TICKS = 8;
+    private static final int STEADY_TICKS = 30;
     private static final int KEPT = 24;
 
     private final Deque<SwarmFix> seen = new ArrayDeque<>();
@@ -99,6 +100,24 @@ public final class SwarmSight {
         final long ticks = last.time - oldest.time;
         final double length = way.length();
         return new SwarmFix(last.at, ticks > 0 && length > 1e-6 ? way.scale(path / ticks / length) : Vec3.ZERO, last.time);
+    }
+
+    /**
+     * The last place, and the movement up to it judged over a second and a half. For somebody far off, where a late turn does
+     * no harm and a wrong speed does
+     */
+    public SwarmFix steady() {
+        final SwarmFix last = this.seen.peekLast();
+        if (last == null) {
+            return null;
+        }
+        for (final SwarmFix f : this.seen) {
+            if (last.time - f.time <= STEADY_TICKS) {
+                final long ticks = last.time - f.time;
+                return new SwarmFix(last.at, ticks > 0 ? last.at.subtract(f.at).scale(1.0 / ticks) : Vec3.ZERO, last.time);
+            }
+        }
+        return null;
     }
 
     private SwarmFix before(final SwarmFix last) {

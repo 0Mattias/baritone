@@ -40,6 +40,7 @@ import baritone.behavior.Behavior;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.accessor.ILoadedChunks;
 import baritone.utils.schematic.StaticSchematic;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -64,6 +65,7 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FurnaceBlock;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -112,6 +114,9 @@ public class BuilderTickTest {
      */
     private static final class TestPlayer extends LocalPlayer {
 
+        private boolean inTheAir;
+        private boolean sneaks;
+
         private TestPlayer() {
             super(null, null, null, null, null, false, false);
         }
@@ -123,17 +128,27 @@ public class BuilderTickTest {
 
         @Override
         public boolean onGround() {
-            return true;
+            return !inTheAir;
         }
 
         @Override
         public boolean isCrouching() {
-            return false;
+            return sneaks;
         }
 
         @Override
         public boolean isShiftKeyDown() {
             return false;
+        }
+
+        @Override
+        public boolean onClimbable() {
+            return false;
+        }
+
+        @Override
+        public boolean isSuppressingSlidingDownLadder() {
+            return sneaks;
         }
 
         @Override
@@ -169,8 +184,8 @@ public class BuilderTickTest {
         }
 
         @Override
-        public ClientChunkCache createThreadSafeCopy() {
-            return this;
+        public ILoadedChunks createThreadSafeCopy() {
+            return (x, z) -> getChunk(x, z, ChunkStatus.FULL, false);
         }
 
         @Override
@@ -703,6 +718,81 @@ public class BuilderTickTest {
         command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    /**
+     * Beside a platform, with nothing below it. Stepping over put it against the platform, and there it lay down. It was
+     * dug out again and put back like that, for ever
+     */
+    @Test
+    public void doesNotBridgeWithAnUprightLog() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        put(9, 66, 10, Blocks.STONE);
+        standAt(8, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("log", new StaticSchematic(new BlockState[][][]{{{log(Direction.Axis.Y)}}}), new Vec3i(10, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertFalse("steps onto it " + command.goal, goesInto(command, 10, 67, 10));
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 66, 10));
+        put(10, 65, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalAdjacent"));
+        assertFalse("nor into it " + command.goal, goesInto(command, 10, 66, 10));
+    }
+
+    /**
+     * The side of a lower slab has nothing up there, so that click never came. It walked from one place beside it to the
+     * next for ever. Beside the other side the build wants air
+     */
+    @Test
+    public void doesNotClickAnUpperSlabOnALowerOne() {
+        set(settings.allowPlace, true);
+        BlockState lower = Blocks.OAK_SLAB.defaultBlockState();
+        BlockState upper = lower.setValue(SlabBlock.TYPE, SlabType.TOP);
+        put(9, 66, 10, lower);
+        put(9, 65, 10, Blocks.STONE);
+        standAt(8, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("slab", new StaticSchematic(new BlockState[][][]{{{lower}}, {{upper}}, {{Blocks.AIR.defaultBlockState()}}}), new Vec3i(9, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 67, 10));
+        assertFalse("nothing to click on yet " + command.goal, command.goal.toString().contains("GoalBeside"));
+        put(11, 66, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
+        assertFalse("leaves the dirt until then " + command.goal, command.goal.toString().contains("GoalBreak"));
+        put(11, 66, 10, Blocks.AIR);
+        put(10, 66, 9, Blocks.OAK_FENCE); // has something up there
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
+    }
+
+    /**
+     * It slid down before there was time to place anything, and climbed up again for ever
+     */
+    @Test
+    public void placesFromALadder() {
+        for (int y = 64; y < 67; y++) {
+            put(10, y, 10, Blocks.STONE);
+            put(11, y, 10, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
+        }
+        put(12, 65, 10, Blocks.STONE);
+        standAt(11, 66, 10);
+        player.inTheAir = true;
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("stone", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(12, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 10));
+        assertTrue("holds on", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        player.sneaks = true;
+        command = builder.onTick(false, true);
+        assertEquals("places it", PathingCommandType.CANCEL_AND_SET_GOAL, command.commandType);
+        assertTrue("and still holds on", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
     }
 
     // in the middle of still water, that many blocks deep
