@@ -69,6 +69,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.StandingAndWallBlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
@@ -97,6 +98,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -105,6 +107,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -146,6 +149,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int TURNED_TICKS = 40;
     private static final int TURNED_STANDS = 12;
     private static final int IN_VAIN_TICKS = 400;
+    private static final int MAX_LOOK_DOWN = 3; // from the edge of a hole, with the reach that there is
+    private static final double LEAN_OVER = 0.4; // still in the block that we stand on
 
     // what a block does by itself, or while somebody uses it. nobody can place it like that, and it goes back by itself too
     private static final Set<Property<?>> IN_USE_PROPS =
@@ -1630,7 +1635,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * @return Whether we're still on the way
      */
     private boolean walkToTheMiddle(BetterBlockPos feet) {
-        Vec3 middle = VecUtils.getBlockPosCenter(feet);
+        Vec3 middle = turned.entrySet().stream()
+                .filter(place -> isAtTheEdge(feet, place.getKey()) && place.getValue().isPresent() && place.getValue().get().isInGoal(feet.x, feet.y, feet.z) && incorrectPositions.contains(place.getKey()))
+                .map(place -> whereToStandIn(feet, place.getKey())).findFirst().orElseGet(() -> VecUtils.getBlockPosCenter(feet));
         double x = middle.x - ctx.player().getX();
         double z = middle.z - ctx.player().getZ();
         if (Math.max(Math.abs(x), Math.abs(z)) < 0.15) {
@@ -1709,7 +1716,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private Optional<Goal> standsToPlace(BetterBlockPos pos, BlockState desired) {
         List<Goal> stands = standsToPlace(pos, desired, true);
-        if (stands.isEmpty()) {
+        if (stands.isEmpty() && (part || !(ctx.world().getBlockState(pos).getBlock() instanceof AirBlock))) {
             stands = standsToPlace(pos, desired, false); // it has to put something under its feet first
         }
         return stands.isEmpty() ? Optional.empty() : Optional.of(new GoalComposite(stands.toArray(new Goal[0])));
@@ -1721,7 +1728,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         double reach = ctx.playerController().getBlockReachDistance() - 0.2;
         BlockStateInterface bsi = new BlockStateInterface(ctx);
         List<BlockPos> free = new ArrayList<>();
-        for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
+        for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, part || !onGround ? 1 : MAX_LOOK_DOWN, 2))) {
+            if (stand.getY() - pos.y > 1 && !isAtTheEdge(stand, pos)) {
+                continue;
+            }
             if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || standsInVain.contains(stand) || pos.y - stand.getY() == 1 && !isUpToTheClick(bsi, pos, desired) && bsi.get0(pos.x, pos.y + 1, pos.z).getBlock() instanceof AirBlock) {
                 continue; // it would be in the way itself, or that wasn't any good, or we don't place anything that far up
             }
@@ -1756,14 +1766,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (stands.contains(goal)) {
                         continue;
                     }
-                    Vec3 from = new Vec3(stand.getX() + 0.5, stand.getY() + eyes, stand.getZ() + 0.5);
-                    Vec3 way = click.subtract(from);
-                    if (way.x * against.getStepX() + way.y * against.getStepY() + way.z * against.getStepZ() <= 0 || way.length() > reach) {
-                        continue; // that side can't be seen from there
-                    }
-                    BlockHitResult hit = ctx.world().clip(new ClipContext(from, click.add(way.scale(0.02)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, ctx.player()));
-                    if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(on) && hit.getDirection() == against.getOpposite()
-                            && hasAnyItemThatWouldPlace(desired, hit, RotationUtils.calcRotationFromVec3d(from, click, ctx.playerRotations()), 36, true).isPresent()) {
+                    if (canPlaceFrom(ctx.world(), whereToStandIn(stand, pos).add(0, eyes, 0), click, on, against, isAtTheEdge(stand, pos) ? reach + 0.15 : reach, desired)) {
                         stands.add(goal);
                         if (stands.size() >= TURNED_STANDS) {
                             return stands;
@@ -1773,6 +1776,97 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return stands;
+    }
+
+    private boolean canPlaceFrom(BlockGetter world, Vec3 eyes, Vec3 click, BlockPos on, Direction against, double reach, BlockState desired) {
+        Vec3 way = click.subtract(eyes);
+        if (way.x * against.getStepX() + way.y * against.getStepY() + way.z * against.getStepZ() <= 0 || way.length() > reach) {
+            return false; // that side can't be seen from there
+        }
+        BlockHitResult hit = world.clip(new ClipContext(eyes, click.add(way.scale(0.02)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, ctx.player()));
+        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(on) && hit.getDirection() == against.getOpposite()
+                && hasAnyItemThatWouldPlace(desired, hit, RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations()), 36, true).isPresent();
+    }
+
+    /**
+     * Whether from there we'd look down into a hole that is too deep to be seen into from any further away
+     */
+    private static boolean isAtTheEdge(BlockPos stand, BlockPos pos) {
+        int down = stand.getY() - pos.getY();
+        return down > 1 && down <= MAX_LOOK_DOWN && Math.abs(stand.getX() - pos.getX()) + Math.abs(stand.getZ() - pos.getZ()) == 1;
+    }
+
+    /**
+     * In the middle of that block, or nearer to such a hole
+     */
+    private static Vec3 whereToStandIn(BlockPos stand, BlockPos pos) {
+        Vec3 middle = Vec3.atBottomCenterOf(stand);
+        return isAtTheEdge(stand, pos) ? middle.add((pos.getX() - stand.getX()) * LEAN_OVER, 0, (pos.getZ() - stand.getZ()) * LEAN_OVER) : middle;
+    }
+
+    /**
+     * Where to dig our way to when there's nowhere to stand to place that, like at the bottom of a deep hole. Only where it
+     * would then turn out the right way round, or we'd dig one side of it after the other
+     */
+    private List<Goal> standsToDigFor(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
+        double eyes = ctx.player().getEyeHeight(Pose.CROUCHING);
+        double reach = ctx.playerController().getBlockReachDistance() - 0.2;
+        List<Goal> stands = new ArrayList<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            for (int y = pos.y - 1; y <= pos.y + 1; y++) {
+                BetterBlockPos stand = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
+                if (standsInVain.contains(stand) || !canMakeRoom(bcc, stand) || !canMakeRoom(bcc, stand.above()) || isDeep(bcc, stand) || !MovementHelper.canWalkOn(bcc.bsi, stand.x, stand.y - 1, stand.z)) {
+                    continue;
+                }
+                BlockGetter dug = new BlockGetter() {
+                    @Override
+                    public BlockEntity getBlockEntity(BlockPos at) {
+                        return ctx.world().getBlockEntity(at);
+                    }
+
+                    @Override
+                    public BlockState getBlockState(BlockPos at) {
+                        return at.equals(stand) || at.equals(stand.above()) ? Blocks.AIR.defaultBlockState() : ctx.world().getBlockState(at);
+                    }
+
+                    @Override
+                    public FluidState getFluidState(BlockPos at) {
+                        return getBlockState(at).getFluidState();
+                    }
+
+                    @Override
+                    public int getHeight() {
+                        return ctx.world().getHeight();
+                    }
+
+                    @Override
+                    public int getMinY() {
+                        return ctx.world().getMinY();
+                    }
+                };
+                Vec3 from = whereToStandIn(stand, pos).add(0, eyes, 0);
+                if (Arrays.stream(Direction.values()).anyMatch(against -> {
+                    BlockPos on = pos.relative(against);
+                    VoxelShape shape = dug.getBlockState(on).getShape(dug, on);
+                    if (shape.isEmpty() || MovementHelper.isReplaceable(on.getX(), on.getY(), on.getZ(), bcc.bsi.get0(on), bcc.bsi)) {
+                        return false;
+                    }
+                    AABB aabb = shape.bounds();
+                    return Arrays.stream(aabbSideMultipliers(against)).anyMatch(part -> canPlaceFrom(dug, from,
+                            new Vec3(on.getX() + aabb.minX * part.x + aabb.maxX * (1 - part.x), on.getY() + aabb.minY * part.y + aabb.maxY * (1 - part.y), on.getZ() + aabb.minZ * part.z + aabb.maxZ * (1 - part.z)),
+                            on, against, reach, desired));
+                })) {
+                    stands.add(new GoalStand(stand, pos.y));
+                }
+            }
+        }
+        return stands;
+    }
+
+    private static boolean canMakeRoom(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        BlockState there = bcc.bsi.get0(pos);
+        return isRoom(bcc, pos) || MovementHelper.getMiningDurationTicks(bcc, pos.x, pos.y, pos.z, there, false) < COST_INF;
     }
 
     private boolean recalc(BuilderCalculationContext bcc) {
@@ -1968,7 +2062,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * see it from further off and are done before, like at the back of a niche. Not when there was room, and it was no use
      */
     private boolean mayDigFor(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
-        return !isUpToTheClick(bcc.bsi, pos, desired) && (!attempts.containsKey(pos) || attempts.get(pos).from.isEmpty());
+        return !isUpToTheClick(bcc.bsi, pos, desired) && hasNotBeenTried(pos);
+    }
+
+    private boolean hasNotBeenTried(BetterBlockPos pos) {
+        return !attempts.containsKey(pos) || attempts.get(pos).from.isEmpty();
     }
 
     /**
@@ -2043,7 +2141,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         for (BetterBlockPos pos : dependingOnTheSpot(bcc)) {
             Goal goal = goalToPlace(bcc, pos);
-            if (goal.isInGoal(feet.x, feet.y, feet.z)) {
+            if (goal != null && goal.isInGoal(feet.x, feet.y, feet.z)) {
                 Attempts tried = attempts.computeIfAbsent(pos, p -> new Attempts());
                 tried.lookAround(sidesOutside(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
                 tried.from.add(feet);
@@ -2188,6 +2286,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         Map<BlockState, Integer> wouldFall = new HashMap<>();
         Map<BlockState, Integer> noWayToPlace = new HashMap<>();
         List<BetterBlockPos> inTheAir = new ArrayList<>(); // nothing to click on
+        List<BetterBlockPos> noRoom = new ArrayList<>(); // to click on it from
         List<BetterBlockPos> stayOpen = new ArrayList<>();
         standsAboveSteps.clear();
         incorrectPositions.forEach(pos -> {
@@ -2233,6 +2332,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && sidesToClickOn(bcc, pos, desired).isEmpty()) {
                         inTheAir.add(pos);
                     }
+                    if (!part && isUpToTheClick(bcc.bsi, pos, desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !waitsForTheOneBelow(bcc.bsi, pos)
+                            && !gaveUpOn(pos) && hasNotBeenTried(pos) && canBeClickedOn(bcc, pos, desired)) {
+                        noRoom.add(pos);
+                    }
                 }
             } else {
                 if (state.getBlock() instanceof LiquidBlock) {
@@ -2268,7 +2371,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         lastOne = placeable.size() == 1 && toTurn.isEmpty() && toBreak.isEmpty() && sourceLiquids.isEmpty() ? placeable.get(0) : null;
         placeable.forEach(pos -> {
             if (!placeableSet.contains(pos.below()) && !placeableSet.contains(pos.below(2))) {
-                toPlace.add(fromOutside(pos, goalToPlace(bcc, pos)));
+                Goal goal = goalToPlace(bcc, pos);
+                if (goal != null) {
+                    toPlace.add(fromOutside(pos, goal));
+                }
             }
         });
         // what is only filled in, from the top down. above one that has water on it we'd be swimming, with nothing to place
@@ -2308,6 +2414,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             surface.add(new BetterBlockPos(pos.x, y + 1, pos.z));
         });
         surface.forEach(pos -> toPlace.add(new GoalBlock(pos)));
+        if (toPlace.isEmpty() && toBreak.isEmpty()) {
+            noRoom.forEach(pos -> {
+                Optional<Goal> stand = whereToTurn(pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)));
+                if (stand != null) {
+                    toPlace.addAll(stand.map(Collections::singletonList).orElseGet(() -> standsToDigFor(bcc, pos)));
+                }
+            });
+        }
         if (toPlace.isEmpty() && toBreak.isEmpty() && !turnedUnknown && bcc.hasThrowaway) {
             noStand.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
             inTheAir.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
@@ -2481,6 +2595,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * Where to go to place that. Not where we've already found out that it can't be placed from
+     *
+     * @return {@code null} if that isn't known yet
      */
     private Goal goalToPlace(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState there = bcc.bsi.get0(pos);
@@ -2489,7 +2605,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return placementGoal(pos, bcc);
         }
         GoalBeside beside = beside(bcc, pos, desired);
-        return !mayDigFor(bcc, pos, desired) || beside.isAnywhere() ? beside : new GoalBeside(pos, pos.y, Collections.emptySet());
+        if (!mayDigFor(bcc, pos, desired) || beside.isAnywhere()) {
+            return beside;
+        }
+        Optional<Goal> stand = !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) ? Optional.<Goal>empty() : whereToTurn(pos, desired);
+        return stand == null ? null : stand.orElseGet(() -> new GoalBeside(pos, pos.y, Collections.emptySet()));
     }
 
     private GoalBeside beside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {

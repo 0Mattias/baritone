@@ -983,9 +983,11 @@ public class BuilderTickTest {
                 put(beside[0], y, beside[1], Blocks.DIRT);
             }
         }
-        want(upperSlab(), Items.OAK_SLAB);
-        assertTrue(builder.isPaused());
-        assertSays("found no way to place them");
+        PathingCommand command = want(upperSlab(), Items.OAK_SLAB);
+        assertTrue("looks in from the top of it, not " + command.goal, goesInto(command, SIZE, 67, 2));
+        for (int y = 63; y < 67; y++) {
+            assertFalse("digs to " + y, goesInto(command, SIZE + 1, y, 1) || goesInto(command, SIZE, y, 0) || goesInto(command, SIZE, y, 2));
+        }
         put(SIZE, 66, 2, Blocks.AIR); // still no room for the head
         put(SIZE, 65, 2, Blocks.AIR);
         builder.resume();
@@ -993,7 +995,7 @@ public class BuilderTickTest {
     }
 
     @Test
-    public void digsNoWayIntoAClosedHole() {
+    public void digsItsWayIntoAClosedHoleWhenThatIsAllThereIsToDo() {
         for (int[] around : new int[][]{{SIZE + 1, 1}, {SIZE, 0}, {SIZE + 1, 2}, {SIZE, 3}}) {
             for (int y = 64; y < 67; y++) {
                 put(around[0], y, around[1], Blocks.STONE);
@@ -1001,9 +1003,9 @@ public class BuilderTickTest {
         }
         put(SIZE, 66, 1, Blocks.STONE);
         put(SIZE, 66, 2, Blocks.STONE);
-        want(upperSlab(), Items.OAK_SLAB);
-        assertTrue("there's room beside it, but only for who is in there", builder.isPaused());
-        assertSays("found no way to place them");
+        PathingCommand command = want(upperSlab(), Items.OAK_SLAB);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE, 64, 2));
+        assertFalse("digs beside it", goesInto(command, SIZE + 1, 64, 1) || goesInto(command, SIZE, 64, 0));
         standAt(SIZE, 64, 2);
         builder.resume();
         builder.onTick(false, true);
@@ -1091,8 +1093,8 @@ public class BuilderTickTest {
                 return super.desiredState(x, y, z, current, approxPlaceable);
             }
         }, new Vec3i(8, 64, 8));
-        builder.onTick(false, true);
-        assertTrue(builder.isPaused());
+        PathingCommand command = builder.onTick(false, true);
+        assertNotNull("says " + chat, command.goal);
         return looks[0];
     }
 
@@ -1104,6 +1106,69 @@ public class BuilderTickTest {
         int looks = looksAtTheWall(1);
         assertTrue(looks + " looks", looks > 0);
         assertTrue(looksAtTheWall(5) + " looks instead of " + looks, looksAtTheWall(5) <= 2 * looks);
+    }
+
+    // a hole in the cube, with only that one missing at the bottom of it
+    private PathingCommand atTheBottom(BlockState state, Item item, int deep) {
+        for (int y = 72 - deep; y < 72; y++) {
+            put(3, y, 3, Blocks.AIR);
+        }
+        player.getInventory().setItem(0, new ItemStack(item, 64));
+        builder.build("bottom", new StaticSchematic(new BlockState[][][]{{{state}}}), new Vec3i(3, 72 - deep, 3));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertNotNull("goes nowhere", command.goal);
+        return command;
+    }
+
+    /**
+     * It dug up the ground beside it, though it only takes a look over the edge
+     */
+    @Test
+    public void looksOverTheEdgeOfADeepHole() {
+        for (int deep = 2; deep <= 3; deep++) {
+            for (BlockState state : new BlockState[]{Blocks.TORCH.defaultBlockState(), Blocks.FURNACE.defaultBlockState()}) {
+                PathingCommand command = atTheBottom(state, state.getBlock().asItem(), deep);
+                assertTrue(deep + " deep, goes to " + command.goal, goesInto(command, 3, 72, 2) || goesInto(command, 3, 72, 4) || goesInto(command, 2, 72, 3) || goesInto(command, 4, 72, 3));
+                for (int y = 72 - deep; y < 72; y++) {
+                    assertFalse("digs to " + y, goesInto(command, 3, y, 2) || goesInto(command, 3, y, 4) || goesInto(command, 2, y, 3) || goesInto(command, 4, y, 3));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void stepsUpToTheEdgeToLookIn() {
+        atTheBottom(Blocks.TORCH.defaultBlockState(), Items.TORCH, 3);
+        standAt(3, 72, 2);
+        PathingCommand command = null;
+        for (int i = 0; i < 6 && !baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD); i++) {
+            command = builder.onTick(false, true);
+        }
+        assertTrue("stays in the middle, " + command.goal, baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        assertTrue("over the edge", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        TestBaritone.set(Entity.class, player, "position", new Vec3(3.5, 72, 2.8));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(3.2, 72, 2.5, 3.8, 73.8, 3.1));
+        player.zo = 2.8;
+        command = builder.onTick(false, true);
+        assertNull("places it from there", command.goal);
+    }
+
+    /**
+     * It paused at once. It takes room beside it, and only on the side where it turns out the right way round
+     */
+    @Test
+    public void digsDownBesideWhatHasToBeTurnedInADeepHole() {
+        PathingCommand command = atTheBottom(Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.NORTH), Items.FURNACE, 5);
+        assertTrue("goes to " + command.goal, goesInto(command, 3, 67, 2));
+        assertFalse("from behind it", goesInto(command, 3, 67, 4) || goesInto(command, 2, 67, 3) || goesInto(command, 4, 67, 3));
+        set(settings.allowBreak, false);
+        builder.resume();
+        for (int i = 0; i < 5; i++) {
+            builder.onTick(false, true);
+        }
+        assertTrue("may not dig", builder.isPaused());
+        assertSays("found no way to place them");
     }
 
     // from far away, with only that one missing
@@ -1149,9 +1214,12 @@ public class BuilderTickTest {
         put(3, 71, 3, Blocks.AIR);
         put(3, 70, 3, Blocks.AIR);
         goesForACarpet(3, 70, 3);
-        standAt(4, 70, 3); // sees nothing from in there
-        for (int i = 0; i < 30 && !builder.isPaused(); i++) {
-            builder.onTick(false, true);
+        reach = 2; // sees nothing of it from up there, and nothing from in there either
+        for (int[] at : new int[][]{{3, 72, 2}, {3, 72, 4}, {2, 72, 3}, {4, 72, 3}, {4, 70, 3}}) {
+            standAt(at[0], at[1], at[2]);
+            for (int i = 0; i < 40 && !builder.isPaused(); i++) {
+                builder.onTick(false, true);
+            }
         }
         assertTrue(builder.isPaused());
         assertSays("found no way to place them");
