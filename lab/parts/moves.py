@@ -19,6 +19,24 @@ def flight(g, mark):
     return {"dead": dead, "hurt": hurt, "downs": downs, "rockets": [rows[0][11], rows[-1][11]] if rows else None, "wing": [rows[0][12], rows[-1][12]] if rows else None, "t0": rows[0][0] if rows else 0}
 
 
+def close_look(gs, marks, seconds=30):
+    """After each round of blows on the player: where the others were, every fourth tick, ahead / to the right / above, in blocks, seen from the player and the way it flies. * is a blow taken"""
+    by = {g.name: {r[1]: r for r in g.ticks() if r[0] >= marks[g.name]} for g in gs}; w = by["Bot3"]; times = sorted(w); hit = {n: {b for a, b in zip(sorted(x), sorted(x)[1:]) if x[b][7] < x[a][7] - .01} for n, x in by.items()}
+    out, end = [], -1
+    for t in times:
+        if t not in hit["Bot3"] and t > end: continue
+        if t in hit["Bot3"]:
+            if t > end: out.append(f"-- blows from {t}"); 
+            end = t + 80
+        if t % 4 and not any(t in h for h in hit.values()): continue
+        v = w[t][4]; h = math.hypot(v[0], v[2]) or 1; f = (v[0] / h, v[2] / h); row = f"{t}{'*' if t in hit['Bot3'] else ' '} v {math.sqrt(sum(c * c for c in v)):.2f}"
+        for n in ("Runner", "Bot1", "Bot2"):
+            r = by[n].get(t) or by[n].get(t - 1) or by[n].get(t + 1)
+            if r: d = [a - b for a, b in zip(r[3], w[t][3])]; row += f" | {n[0]}{n[-1]} {d[0] * f[0] + d[2] * f[1]:6.1f} {d[2] * f[0] - d[0] * f[1]:6.1f} {d[1]:6.1f} v {math.sqrt(sum(c * c for c in r[4])):.2f}{'*' if t in hit[n] else ' '}"
+        out.append(row)
+    return out
+
+
 def run(lab, more):
     a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("what"); a.add_argument("--runs", type=int); a.add_argument("--first", type=int, default=0); a.add_argument("--minutes", type=int, default=15); a.add_argument("--view", type=int, default=20); a = a.parse_args(more)
     runs = a.runs or {"search": 3, "escort": 3, "swap": 1, "pack": 5}[a.what]
@@ -53,6 +71,7 @@ def run(lab, more):
         far = [(n, d) for n in bots for d in f[n]["downs"][:-1] if math.dist(d[1][::2], (4, 6)) > 40 and (d[2] or 9999) > 600] if a.what == "swap" else []; ok = ok and not far
         good.append((ok, a.what != "escort" or beside)); lab.say(f"RUN {a.what} {i + 1} {'ok' if ok else 'NOT ok'}: {said}; bots dead: {died or 'none'}" + (f"; came down away from the chest: {far}" if far else "") + "\n   " + "\n   ".join(p.lines[-40:]))
         for n, x in f.items(): lab.say(f"   {n}: dead {x['dead']}, hurt {len(x['hurt'])} times {x['hurt'][:12]}, came down {x['downs'][-12:]}, fireworks {x['rockets']}, elytra {x['wing']}, first tick {x['t0']}")
+        if a.what == "escort": print("\n".join("   " + l for l in close_look(gs, marks)[:260]), flush=True)
         notes.append(said + (f", died {died}" if died else ""))
     n = sum(g[0] for g in good); need = {"search": math.ceil(runs * 2 / 3), "escort": runs, "swap": runs, "pack": math.ceil(runs * 3 / 5)}[a.what]
     ok = n >= need and (a.what != "escort" or sum(g[1] for g in good) >= math.ceil(runs * 2 / 3)); alive = not any("died" in x for x in notes)

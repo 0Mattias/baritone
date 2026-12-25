@@ -1,5 +1,3 @@
-# the longer jobs, MOVES-TEST.md, on the second build
-E-search | moves | second | search --runs 4
-E-escort | moves | second | escort --runs 3
-E-swap | moves | second | swap
-E-pack | moves | second | pack --runs 5
+# a closer look at the escort: where everybody is while the attacker lands blows
+E-escort-a | moves | second | escort --runs 6
+E-escort-b | moves | second | escort --runs 6
