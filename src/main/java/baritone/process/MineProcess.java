@@ -292,6 +292,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
 
         boolean legit = Baritone.settings().legitMine.value;
+        LongScan longScan = this.longScan;
         boolean onlyLookedNearby = longScan.isDue(); // before asking what it has found
         // an item can fall or drift away on water. where it was when we last looked for ores there's nothing now, and until
         // we look again we'd turn round for something else
@@ -330,8 +331,12 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
         if (!legit && !Baritone.settings().exploreForBlocks.value) {
-            // it can still know of some that it has no tool for, and nothing of the others behind those. the next scan does
-            boolean scansAgain = !knownOreLocations.isEmpty() && Baritone.settings().mineGoalUpdateInterval.value != 0;
+            if (longScan.isPutOff()) {
+                longScan.hurry(); // that would be the end of it, so it can't wait
+            }
+            // digging the last one can have laid others open, and there can be some behind those that it has no tool for. the
+            // next scan finds them, or ends it
+            boolean scansAgain = longScan.isDue() || Baritone.settings().mineGoalUpdateInterval.value != 0;
             return scansAgain ? new PathingCommand(null, PathingCommandType.REQUEST_PAUSE) : null;
         }
         // only when we should explore for blocks or are in legit mode we do this
@@ -517,7 +522,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 return; // turned on in the meantime
             }
             emptyScans = locs.isEmpty() ? emptyScans + 1 : 0;
-            boolean onlyLookedNearby = !context.safeForThreadedUse && longScan.isDue();
+            boolean onlyLookedNearby = !context.safeForThreadedUse && longScan.isDue() || longScan.isPutOff();
             if (!locs.isEmpty() || Baritone.settings().exploreForBlocks.value || onlyLookedNearby) {
                 knownOreLocations = locs;
                 return;
@@ -810,8 +815,11 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             // the scan ends at max hits. when most of those may not be mined there can be others further away that may.
             // the blacklist doesn't count here: once there's no way to any of the nearest, it's time to look elsewhere,
             // and not to go through all the others down there, one failed search after another
-            if (max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, Collections.emptyList(), Collections.emptyList()).size() < max / 2.0
-                    && (longScan == null || longScan.mayStart(!ctx.safeForThreadedUse))) {
+            boolean hides = max > 0 && hits.size() >= max && prune(ctx, hits, filter, max, Collections.emptyList(), Collections.emptyList()).size() < max / 2.0;
+            if (!hides && longScan != null) {
+                longScan.notNeeded();
+            }
+            if (hides && (longScan == null || longScan.mayStart(!ctx.safeForThreadedUse))) {
                 hits = scanForPlausible(ctx, filter, max);
                 if (longScan != null) {
                     longScan.ended();

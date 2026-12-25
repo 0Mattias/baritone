@@ -354,7 +354,9 @@ public class MineProcessTest {
         TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.COAL_ORE));
         player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
         assertNotNull("ends without having looked", process.onTick(false, true));
-        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<BlockPos>()); // there are no others
+        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<BlockPos>());
+        assertNotNull("nor when it knows of none any more", process.onTick(false, true));
+        settings.mineGoalUpdateInterval.value = 0; // nobody will
         assertNull(process.onTick(false, true));
     }
 
