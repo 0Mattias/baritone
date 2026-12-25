@@ -42,6 +42,7 @@ public class PathingControlManager implements IPathingControlManager {
     private final List<IBaritoneProcess> active;
     private final Set<IBaritoneProcess> ordered = new LinkedHashSet<>(); // told to do something since the last tick, the last one at the end
     private final Set<IBaritoneProcess> repeated = new HashSet<>(); // told the same thing since the last tick that they hear all the time
+    private final Set<IBaritoneProcess> deferring = new HashSet<>(); // active, but in their last tick they had nothing to do
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
     private IBaritoneProcess inCharge; // the last one in control that wasn't temporary. the path there is, is for that one
@@ -101,11 +102,11 @@ public class PathingControlManager implements IPathingControlManager {
 
     /**
      * Whether something that only ever pauses, like #pause, would get its turn if this process let it. For what works
-     * during a pause of its own
+     * during a pause of its own. Not those that are always active and only pause now and then, as long as they don't
      */
     public boolean isPausedBehind(IBaritoneProcess process) {
         for (IBaritoneProcess other : active) {
-            if (other != process && other.isTemporary() && other.isActive() && other.priority() < process.priority()) {
+            if (other != process && other.isTemporary() && other.isActive() && !deferring.contains(other) && other.priority() < process.priority()) {
                 return true;
             }
         }
@@ -332,6 +333,7 @@ public class PathingControlManager implements IPathingControlManager {
                 }
             } else {
                 active.remove(process);
+                deferring.remove(process);
             }
         }
         synchronized (ordered) {
@@ -361,7 +363,10 @@ public class PathingControlManager implements IPathingControlManager {
                     throw new IllegalStateException(proc.displayName() + " actively returned null PathingCommand");
                 }
                 // no need to call onLostControl; they are reporting inactive.
-            } else if (exec.commandType != PathingCommandType.DEFER) {
+            } else if (exec.commandType == PathingCommandType.DEFER) {
+                deferring.add(proc);
+            } else {
+                deferring.remove(proc);
                 inControlThisTick = proc;
                 if (!proc.isTemporary()) {
                     for (IBaritoneProcess lost : queue.subList(i + 1, queue.size())) {

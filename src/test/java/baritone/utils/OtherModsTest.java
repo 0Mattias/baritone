@@ -29,6 +29,7 @@ import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.calc.AStarPathFinder;
+import baritone.process.BackfillProcess;
 import baritone.process.CustomGoalProcess;
 import org.junit.Before;
 import org.junit.Test;
@@ -217,5 +218,47 @@ public class OtherModsTest {
         walk.setGoalAndPath(new GoalXZ(1000, 0));
         manager.preTick();
         assertSame(walk, manager.mostRecentInControl().orElse(null));
+    }
+
+    /**
+     * A pause that is always active and defers as long as it has nothing to do, like our InventoryPauserProcess
+     */
+    @Test
+    public void aPauseThatOnlyDefersLeavesBackfillAlone() {
+        Addon pause = new Addon();
+        pause.temporary = true;
+        pause.active = true;
+        pause.command = new PathingCommand(null, PathingCommandType.DEFER);
+        BackfillProcess backfill = new BackfillProcess(baritone);
+        tick();
+        assertSame(PathingCommandType.REQUEST_PAUSE, backfill.onTick(false, false).commandType);
+        pause.command = new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        tick();
+        assertSame("works in a pause", PathingCommandType.DEFER, backfill.onTick(false, false).commandType);
+        // one like #pause is only active while it pauses
+        pause.command = new PathingCommand(null, PathingCommandType.DEFER);
+        tick();
+        pause.active = false;
+        tick();
+        pause.active = true;
+        pause.command = new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        manager.registerProcess(new Addon() {
+            {
+                active = true;
+                temporary = true;
+            }
+
+            @Override
+            public double priority() {
+                return 5;
+            }
+
+            @Override
+            public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+                return new PathingCommand(null, manager.isPausedBehind(this) ? PathingCommandType.DEFER : PathingCommandType.REQUEST_PAUSE);
+            }
+        });
+        tick();
+        assertSame("doesn't let the pause have its turn", pause, manager.mostRecentInControl().orElse(null));
     }
 }
