@@ -139,9 +139,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     /**
-     * Whether a planner has this player, busy or not
+     * Whether a swarm's planner has this player, also while there is nothing to do
      */
-    public boolean isInASwarm() {
+    public boolean isInSwarm() {
         return this.bot != null;
     }
 

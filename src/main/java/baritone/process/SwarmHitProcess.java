@@ -125,6 +125,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     private static final double SWEEP = 3.5;
     private static final float SOFT_FROM = 0.68F;
     private static final float SOFT_TO = 0.8F;
+    private static final float SOFT_DOWN = 0.58F; // the shield, as long before that blow as before a hard one
 
     private enum Ground {
         /**
@@ -314,7 +315,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(eyes, aim, ctx.playerRotations()), true);
         }
         // between two blows there is time to hold up the shield, against whoever hits or shoots back
-        final boolean covers = prey instanceof Enemy && this.hasShield() && strength < SHIELD_DOWN;
+        final boolean covers = prey instanceof Enemy && this.hasShield() && strength < (soft ? SOFT_DOWN : SHIELD_DOWN);
         this.shield(covers);
         final boolean rises = this.leap > 0 && !ctx.player().onGround() && ctx.player().fallDistance <= 0;
         if (!covers && ready && !rises) {
