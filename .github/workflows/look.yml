@@ -1,0 +1,13 @@
+name: Look into old logs
+on: {push: {branches: [claude/speed-look]}}
+permissions: {actions: read, contents: read}
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v7
+      with: {run-id: 51711933855, github-token: "${{ github.token }}", pattern: "result-*", path: f}
+    - uses: actions/download-artifact@v7
+      with: {run-id: 51706666358, github-token: "${{ github.token }}", pattern: "result-*", path: b}
+    - run: bash look.sh
