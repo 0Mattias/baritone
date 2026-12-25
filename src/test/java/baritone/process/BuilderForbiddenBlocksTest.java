@@ -308,7 +308,7 @@ public class BuilderForbiddenBlocksTest {
     // as in somebody's claim, for the first three of the row
     private static void putBack(BuilderCalculationContext bcc, BlockState state) {
         Refused refused = new Refused();
-        for (int i = 0; i < 2 * 3; i++) {
+        for (int i = 0; i < 3 * 3; i++) { // see Refused.IN_A_ROW
             refused.changed(new BlockPos(i % 3, 64, 0), state);
             for (int j = 0; j < 10; j++) {
                 refused.tick(pos -> state, (pos, ticks) -> false);
