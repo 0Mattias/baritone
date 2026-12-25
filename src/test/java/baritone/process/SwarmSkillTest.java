@@ -39,6 +39,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -1202,7 +1203,7 @@ public class SwarmSkillTest {
     @Test
     public void holdsUpItsShieldWhenABowIsDrawn() {
         this.yard.stand(8, 64, 12);
-        this.yard.inventory.offhand.set(0, new ItemStack(Items.SHIELD));
+        this.yard.inventory.setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.SHIELD));
         final int skeleton = this.yard.skeleton(8.5, 64, 2.5);
         final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", skeleton, null, false));
         assertNotNull(process.onTick(false, true).goal);
