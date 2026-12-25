@@ -1478,9 +1478,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSearchState.nanos += System.nanoTime() - before;
         // a spot we can't get to is skipped and the search goes on from where it was
         if (this.landingSearchState.exhausted) {
-            this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
-            if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
-                this.landingSearchRest.end(); // those are worth a look right away
+            if (landingSpot == null) { // or one beside lava, if there's no better one anywhere. the next search passes over it if we can't get there
+                this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
+                if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
+                    this.landingSearchRest.end(); // those are worth a look right away
+                }
             }
             this.landingSearchState = null;
         }
