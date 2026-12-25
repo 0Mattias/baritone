@@ -148,6 +148,7 @@ public class MineProcessTest {
         set(settings.allowWaterBucketFall, false);
         set(settings.allowSprint, false);
         set(settings.considerPotionEffects, false);
+        set(settings.doDeathWaypoints, false);
         set(settings.mineScanDroppedItems, false);
         set(settings.legitMine, false);
         set(settings.legitMineYLevel, settings.legitMineYLevel.defaultValue);

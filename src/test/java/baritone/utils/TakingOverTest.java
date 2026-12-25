@@ -133,6 +133,7 @@ public class TakingOverTest {
         intervalBefore = settings.mineGoalUpdateInterval.value;
         settings.mineGoalUpdateInterval.value = 0;
         settings.mineScanDroppedItems.value = false; // nothing lies around
+        settings.considerPotionEffects.value = false; // the player is never made, so there's no telling
         ClientLevel world = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(Level.class, world, "dimension", Level.OVERWORLD);
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
@@ -169,6 +170,7 @@ public class TakingOverTest {
     public void restore() {
         TestSettings.get().mineGoalUpdateInterval.value = intervalBefore;
         TestSettings.get().mineScanDroppedItems.reset();
+        TestSettings.get().considerPotionEffects.reset();
     }
 
     private Process process(boolean temporary) {
