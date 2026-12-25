@@ -1,0 +1,29 @@
+name: Crew fetch
+
+# Puts something of ours that only GitHub's machines can get at onto a branch, for the computer where the crew is tried: the mod as it was
+# built, or what was written down of a run. lab/crewfetch.json says which.
+on:
+  push:
+    branches: [claude/crew-lab]
+    paths: [lab/crewfetch.json]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+    - uses: actions/checkout@v6
+    - id: p
+      run: python3 -c "import json; p = json.load(open('lab/crewfetch.json')); print('\n'.join(f'{k}={v}' for k, v in p.items()))" >> "$GITHUB_OUTPUT"
+    - uses: actions/download-artifact@v7
+      with: {name: "${{ steps.p.outputs.name }}", path: got, run-id: "${{ steps.p.outputs.run }}", github-token: "${{ github.token }}"}
+    - run: |
+        cd got; find . -type f -size +45M | while read f; do split -b 45M "$f" "$f.part"; rm "$f"; done; find . -type f | xargs ls -la
+        git init -q; git config user.name lab; git config user.email lab@users.noreply.github.com
+        # a push that is too big is refused, so each piece goes by itself
+        git checkout -qb x; for f in $(find . -type f -not -path "./.git/*"); do git add -f $f; git commit -qm "$f"; git push -qf "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/${{ steps.p.outputs.branch }}; done
