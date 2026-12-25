@@ -193,7 +193,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int waitedToDry;
     private List<Item> hotbarThatLacksIt; // while we wait for something that is only in the backpack
     private boolean saidItsInTheBackpack;
-    private boolean fillsWater; // there was some to fill in, when we last looked for something to do
+    private boolean fillsWater; // there was some to fill in right around us, when we last looked for something to do
     private boolean isDrying; // there was water that runs, when we last looked for something to do
     private int waitedToPlace; // ticks since the last time we could, with something to place from here
     private boolean paused;
@@ -1936,7 +1936,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         });
         incorrectPositions.removeAll(outOfBounds);
         isDrying |= !flowingLiquids.isEmpty();
-        fillsWater = !sourceLiquids.isEmpty();
+        BetterBlockPos feet = ctx.playerFeet();
+        fillsWater = sourceLiquids.stream().anyMatch(pos -> Math.abs(pos.x - feet.x) <= 3 && Math.abs(pos.y - feet.y) <= 3 && Math.abs(pos.z - feet.z) <= 3);
         onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, placeable);
         List<Goal> toBreak = new ArrayList<>();
         breakable.stream()
