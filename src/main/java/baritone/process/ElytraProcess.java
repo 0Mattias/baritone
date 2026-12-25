@@ -44,6 +44,7 @@ import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.PathingCommandContext;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
@@ -55,6 +56,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
@@ -109,6 +111,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int AUTO_JUMP_AIR_TICKS = 200; // of 300, enough to get up again from as deep as it sinks meanwhile
     private static final int AFLOAT_AIR_TICKS = 250; // sooner, there's nothing on the bottom to go for
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(15); // it starts over every ten ticks or so while the player flies on, and has to get through by then
+    // so much further away a landing spot may be if no lava can flow onto that one
+    private static final int FURTHER_FOR_NO_LAVA = 32;
+    private static final int[] NO_LAVA = new int[0];
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private final RefusedLandingSpots badLandingSpots = new RefusedLandingSpots();
     private LandingSearchState landingSearchState;
@@ -1503,6 +1508,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final boolean aroundOrigin;
         // whether it passed over a position because its chunk wasn't loaded yet
         private boolean skippedUnloaded;
+        // the first spot that would do but for lava that can flow onto it
+        private BetterBlockPos besideLava;
+        private int besideLavaColumn;
+        private double besideLavaDistance;
+        private final BetterBlockPos target;
+        private final Long2ObjectOpenHashMap<int[]> lava = new Long2ObjectOpenHashMap<>(); // by chunk, see looseLava
 
         private LandingSearchState(BetterBlockPos origin, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, BetterBlockPos dest, boolean useHeightmap, boolean nearPlayer) {
             this.origin = origin;
@@ -1510,6 +1521,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.nearPlayer = nearPlayer;
 
             final BetterBlockPos target = isChunkLoaded(dest) ? dest : origin;
+            this.target = target;
             this.aroundOrigin = target.equals(origin);
             this.queue = new LandingQueue(target.x, target.z);
             // the goal itself is often inside the ground (#goal x z in the nether), and the underground search only
@@ -1553,6 +1565,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     final long next = this.queue.poll();
                     final int x = BlockPos.getX(next);
                     final int z = BlockPos.getZ(next);
+                    if (this.besideLava != null && Math.hypot(x - this.target.x, z - this.target.z) > this.besideLavaDistance + FURTHER_FOR_NO_LAVA) {
+                        this.visited.remove(next); // for when that spot is refused
+                        this.visit(x, BlockPos.getY(next), z);
+                        final BetterBlockPos spot = this.spotBesideLava();
+                        this.besideLava = null;
+                        if (spot != null) {
+                            return spot;
+                        }
+                        continue;
+                    }
                     if (!landingTerrain.isLoaded(x >> 4, z >> 4)) {
                         this.skippedUnloaded = true;
                         continue;
@@ -1566,7 +1588,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 landingTerrain = null; // the blocks can change until we're here again
             }
             this.exhausted = true;
-            return null;
+            return this.spotBesideLava();
         }
 
         private BetterBlockPos advanceUnderground(int x, int y, int z) {
@@ -1590,10 +1612,55 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             final BetterBlockPos pos = new BetterBlockPos(x, y, z);
             final BetterBlockPos ground = pos.below(SHORT_LANDING_COLUMN_HEIGHT);
             if (!isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !badLandingSpots.contains(pos)) {
-                landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
-                return pos;
+                return this.unlessBesideLava(ground, pos, SHORT_LANDING_COLUMN_HEIGHT);
             }
             return null;
+        }
+
+        /**
+         * Whether lava near the spot, higher than its ground, may flow onto it. From a spring in the roof it falls and
+         * then runs down whatever steps there are, so it gets further than over flat ground
+         */
+        private boolean canLavaFlowTo(BetterBlockPos ground) {
+            final int reach = ctx.world().dimensionType().ultraWarm() ? 12 : 6;
+            for (int x = ground.x - reach; x <= ground.x + reach; x++) {
+                final int left = reach - Math.abs(x - ground.x);
+                for (int z = ground.z - left; z <= ground.z + left; z++) {
+                    final int[] lava = this.lava.computeIfAbsent(ChunkPos.asLong(x >> 4, z >> 4), key -> {
+                        final int[] found = landingTerrain.looseLava(ChunkPos.getX(key), ChunkPos.getZ(key));
+                        return found == null ? NO_LAVA : found;
+                    });
+                    if (lava != NO_LAVA && lava[(x & 15) * 16 + (z & 15)] > ground.y) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private BetterBlockPos spotBesideLava() {
+            if (this.besideLava == null || badLandingSpots.contains(this.besideLava)) {
+                return null;
+            }
+            landingColumnHeight = this.besideLavaColumn;
+            return this.besideLava;
+        }
+
+        /**
+         * The spot, or null to look on because lava can flow onto it. If there's nothing better nearby the first of
+         * those is it
+         */
+        private BetterBlockPos unlessBesideLava(BetterBlockPos ground, BetterBlockPos top, int column) {
+            if (this.canLavaFlowTo(ground)) {
+                if (this.besideLava == null) {
+                    this.besideLava = top;
+                    this.besideLavaColumn = column;
+                    this.besideLavaDistance = Math.hypot(top.x - this.target.x, top.z - this.target.z);
+                }
+                return null;
+            }
+            landingColumnHeight = column;
+            return top;
         }
 
         private boolean canFlyThrough(int posX, int posY, int posZ) {
@@ -1627,10 +1694,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 this.visit(pos.x - 1, pos.y, pos.z);
                 BetterBlockPos actualLandingSpot = checkLandingSpot(pos, this.checkedPositions);
                 if (actualLandingSpot != null) {
-                    landingColumnHeight = ctx.playerFeet().y - actualLandingSpot.y < LONG_LANDING_COLUMN_HEIGHT ? SHORT_LANDING_COLUMN_HEIGHT : LONG_LANDING_COLUMN_HEIGHT;
-                    final BetterBlockPos top = actualLandingSpot.above(landingColumnHeight);
+                    final int column = ctx.playerFeet().y - actualLandingSpot.y < LONG_LANDING_COLUMN_HEIGHT ? SHORT_LANDING_COLUMN_HEIGHT : LONG_LANDING_COLUMN_HEIGHT;
+                    final BetterBlockPos top = actualLandingSpot.above(column);
                     if (hasAirBubble(top) && hasRoomToCircleDown(actualLandingSpot, top) && !badLandingSpots.contains(top)) {
-                        return top;
+                        return this.unlessBesideLava(actualLandingSpot, top, column);
                     }
                 }
             }
