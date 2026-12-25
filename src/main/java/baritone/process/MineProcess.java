@@ -129,7 +129,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 if (Baritone.settings().notificationOnMineFail.value) {
                     logNotification("Unable to find any path to " + filter + ", blacklisting presumably unreachable closest instance...", true);
                 }
-                knownOreLocations.stream().min(Comparator.comparingDouble(ctx.playerFeet()::distSqr)).ifPresent(blacklist::add);
+                knownOreLocations.stream().filter(this::isWithinReach).min(Comparator.comparingDouble(ctx.playerFeet()::distSqr)).ifPresent(blacklist::add);
                 knownOreLocations.removeIf(blacklist::contains);
             } else if (knownOreLocations.isEmpty() && !failedWithoutOres) {
                 failedWithoutOres = true; // that search can still have been for the last ore, which is gone by now. look once more
@@ -175,7 +175,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         Optional<BlockPos> shaft = curr.stream()
                 .filter(pos -> pos.getX() == ctx.playerFeet().getX() && pos.getZ() == ctx.playerFeet().getZ())
                 .filter(pos -> pos.getY() >= ctx.playerFeet().getY())
-                .filter(pos -> !outOfReach.contains(BlockStateInterface.get(ctx, pos).getBlock()))
+                .filter(this::isWithinReach)
                 .filter(pos -> !(BlockStateInterface.get(ctx, pos).getBlock() instanceof AirBlock)) // after breaking a block, it takes mineGoalUpdateInterval ticks for it to actually update this list =(
                 .min(Comparator.comparingDouble(ctx.playerFeet().above()::distSqr));
         baritone.getInputOverrideHandler().clearAllKeys();
@@ -272,7 +272,6 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (filter == null) {
             return null;
         }
-        filter = withinReach(filter);
 
         boolean legit = Baritone.settings().legitMine.value;
         // an item can fall or drift away on water. where it was when we last looked for ores there's nothing now, and until
@@ -282,8 +281,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         locs.addAll(dropped);
         if (!locs.isEmpty()) {
             CalculationContext context = new CalculationContext(baritone);
-            List<BlockPos> locs2 = prune(context, locs, filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, dropped);
-            knownOreLocations = locs2;
+            knownOreLocations = prune(context, locs, filter, Baritone.settings().mineMaxOreLocationsCount.value, blacklist, dropped);
+            // it still knows of the others, a tool can come back
+            List<BlockPos> locs2 = knownOreLocations.stream().filter(this::isWithinReach).collect(Collectors.toList());
             // when that was the last of them there is nothing to path to. a search with no goals fails, and that cancels the mine
             if (!locs2.isEmpty()) {
                 checkTool(context, locs2.get(0));
@@ -292,7 +292,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 return new PathingCommand(goal, legit ? PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH : PathingCommandType.REVALIDATE_GOAL_AND_PATH);
             }
         }
-        if (filter.blocks().isEmpty()) {
+        if (ticksWithoutTool > 0) {
             // what it got before that has been picked up by now
             if (ticksWithoutTool < TICKS_WITHOUT_TOOL) {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
@@ -406,6 +406,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (Baritone.settings().notificationOnMineFail.value && ticksWithoutTool > 0) {
             logNotification("No usable tool on the hotbar gets anything out of " + what + ", so " + so, true);
         }
+    }
+
+    private boolean isWithinReach(BlockPos pos) {
+        return outOfReach.isEmpty() || !outOfReach.contains(baritone.bsi.get0(pos).getBlock());
     }
 
     private BlockOptionalMetaLookup withinReach(BlockOptionalMetaLookup filter) {
