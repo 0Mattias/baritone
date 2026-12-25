@@ -1,10 +1,7 @@
-# ninth run: everything the review said go for, on the newer versions
-W26.2 | versions | m26.2 | 1 2 4 5 6 7 8 9
-& W26.2-look | second_look | m26.2 | a,b,c,e
-W1.21.10 | versions | m1.21.10 | 1 2 3 5 6 7 8 9
-W1.21.5 | versions | m1.21.5 | 1 2 3 5 6 7
-W1.21.8 | versions | m1.21.8 | 1 2 3 5 6 7
-W1.21.11 | versions | m1.21.11 | 1 2 3 5 6 7
-W26.1 | versions | m26.1 | 1 2 3 5 6 7
-W26.2-swarm | versions | m26.2 | 10 11 13c
-W1.21.10-swarm | versions | m1.21.10 | 10 11 13c
+# tenth run: the small group on top of everything
+T-look | second_look | six | a,b,c,e
+& T-look2 | second_look_hazards | six | flow,past,wall,low
+T-gaps | gaps | six |
+T-34 | batch34 | six |
+T-routes | flights | six | routes --only S2-1,S2-5,H1,H4,H9,N1,R1,S3-1,S3-3 --n 1
+T-worlds*2 | worlds | six vs group1 | --part {i} --each 2 --base 7000041

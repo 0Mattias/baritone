@@ -31,3 +31,4 @@ m1.21.10 fee6d061c03693e6cbcafc1ddef381f67c223f48 1.21.10 claude/fork-next-5-1.2
 m1.21.11 463ff20c35c02b1d5d975d885ce2e75907143536 1.21.11 claude/fork-next-5-1.21.11
 m26.1 ae07fba641d7b3980de46813e17024f5cd5f93d5 26.1.2 claude/fork-next-5-26.1
 m26.2 5519f30f9340eb29e18a58299831e3157f8c82c0 26.2 claude/fork-next-5-26.2
+six 96f5b5f82af780ba50897827c995ae6db2691acb  claude/fork-next-6, the small group on top
