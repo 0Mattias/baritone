@@ -71,6 +71,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
@@ -100,6 +101,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -154,7 +156,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final Set<Property<?>> CLICK_PROPS =
             ImmutableSet.of(
                     RotatedPillarBlock.AXIS, HorizontalDirectionalBlock.FACING, BlockStateProperties.FACING, StairBlock.HALF, SlabBlock.TYPE,
-                    DoorBlock.HINGE, BlockStateProperties.ATTACH_FACE, BlockStateProperties.HANGING, BlockStateProperties.FACING_HOPPER
+                    DoorBlock.HINGE, BlockStateProperties.ATTACH_FACE, BlockStateProperties.HANGING, BlockStateProperties.FACING_HOPPER,
+                    BlockStateProperties.ROTATION_16
             );
 
     // how many of them are in one block, which takes that many items. unlike slabs and snow, a sneaking player puts the
@@ -851,7 +854,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired) && !bcc.isPossiblyProtected(x, y, z)) {
-                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(desired) && !wasRight) {
+                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(bcc.bsi, new BetterBlockPos(x, y, z), desired) && !wasRight) {
                             continue; // see GoalBeside for those
                         }
                         if (dy > 0 && wouldKeepUsDown(desired, x, y, z)) {
@@ -1574,14 +1577,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockStateInterface bsi = new BlockStateInterface(ctx);
         List<BlockPos> free = new ArrayList<>();
         for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
-            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || standsInVain.contains(stand) || pos.y - stand.getY() == 1 && !isUpToTheClick(desired) && bsi.get0(pos.x, pos.y + 1, pos.z).getBlock() instanceof AirBlock) {
+            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || standsInVain.contains(stand) || pos.y - stand.getY() == 1 && !isUpToTheClick(bsi, pos, desired) && bsi.get0(pos.x, pos.y + 1, pos.z).getBlock() instanceof AirBlock) {
                 continue; // it would be in the way itself, or that wasn't any good, or we don't place anything that far up
             }
             if (bsi.get0(stand).getBlock() instanceof LiquidBlock && bsi.get0(stand.below()).getBlock() instanceof LiquidBlock) {
                 continue; // there we'd swim, and we only place something with our feet on the ground
             }
             BlockState below = onGround ? null : placeAt(stand.getX(), stand.getY() - 1, stand.getZ(), bsi.get0(stand.below()));
-            if (below != null && isUpToTheClick(dry(below))) {
+            if (below != null && isUpToTheClick(bsi, stand.below(), dry(below))) {
                 continue; // another one of them goes there. below our feet it would turn out the wrong way round
             }
             if (MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY(), stand.getZ()) && MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY() + 1, stand.getZ())
@@ -1759,17 +1762,40 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether it's one that we have, but that may turn out another way: a log that is to lie down needs something beside
      * it to click on, and stairs turn with us
      */
-    private boolean isUpToTheClick(BlockState desired) {
+    private boolean isUpToTheClick(BlockStateInterface bsi, BlockPos pos, BlockState desired) {
         return carries(desired.getBlock()) && canTurnOutAs(desired)
-                && (desired.hasProperty(HorizontalDirectionalBlock.FACING) || desired.hasProperty(BlockStateProperties.FACING) || !containsBlockState(approxPlaceable, desired));
+                && (hasToFace(bsi, pos, desired) || !containsBlockState(approxPlaceable, desired));
+    }
+
+    /**
+     * Whether it's better to look for the right side to place it from. #sel fill takes a furnace whichever way it faces,
+     * so that is built from the top like any other cube. What won't hold us we can't get on top of. In a
+     * chunk that isn't loaded we don't ask, as a mask would remember that furnace as what is there
+     */
+    private boolean hasToFace(BlockStateInterface bsi, BlockPos pos, BlockState desired) {
+        for (Property<Direction> facing : ImmutableList.of(HorizontalDirectionalBlock.FACING, BlockStateProperties.FACING)) {
+            if (desired.hasProperty(facing)) {
+                return !holdsUs(desired) || !bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) || !isAlsoRight(desired.setValue(facing, desired.getValue(facing).getOpposite()), desired, pos);
+            }
+        }
+        return desired.hasProperty(BlockStateProperties.ROTATION_16) || isFlatRail(desired); // they turn with us, too
+    }
+
+    // up a slope or round a corner it only goes once there are others beside it
+    private static boolean isFlatRail(BlockState state) {
+        if (!(state.getBlock() instanceof BaseRailBlock)) {
+            return false;
+        }
+        RailShape shape = state.getValue(((BaseRailBlock) state.getBlock()).getShapeProperty());
+        return shape == RailShape.NORTH_SOUTH || shape == RailShape.EAST_WEST;
     }
 
     /**
      * Whether it's one that we have, but that we may have to try from more than one side. Only by standing there do we
      * find out. What won't hold us, like a carpet, can't be placed on the way up through there either
      */
-    private boolean mayDependOnTheSpot(BlockState desired) {
-        return isUpToTheClick(desired) || !holdsUs(desired) && containsBlockState(approxPlaceable, desired);
+    private boolean mayDependOnTheSpot(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        return isUpToTheClick(bcc.bsi, pos, desired) || !holdsUs(desired) && containsBlockState(approxPlaceable, desired);
     }
 
     private static boolean holdsUs(BlockState state) {
@@ -1780,15 +1806,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether it's worth going there with one of those
      */
     private boolean isWorthATry(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
-        return mayDependOnTheSpot(desired) && !gaveUpOn(pos) && (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || canBeClickedOn(bcc, pos, desired) && (mayDigFor(pos, desired) || beside(bcc, pos, desired).isAnywhere()));
+        return mayDependOnTheSpot(bcc, pos, desired) && !gaveUpOn(pos) && (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || canBeClickedOn(bcc, pos, desired) && (mayDigFor(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()));
     }
 
     /**
      * What goes there whichever way we click on it is worth digging for when there's no room beside it. Most of the time we
      * see it from further off and are done before, like at the back of a niche. Not when there was room, and it was no use
      */
-    private boolean mayDigFor(BetterBlockPos pos, BlockState desired) {
-        return !isUpToTheClick(desired) && (!attempts.containsKey(pos) || attempts.get(pos).from.isEmpty());
+    private boolean mayDigFor(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
+        return !isUpToTheClick(bcc.bsi, pos, desired) && (!attempts.containsKey(pos) || attempts.get(pos).from.isEmpty());
     }
 
     private boolean gaveUpOn(BetterBlockPos pos) {
@@ -1800,7 +1826,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return incorrectPositions.stream().filter(pos -> {
             BlockState there = bcc.bsi.get0(pos);
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-            return there.getBlock() instanceof AirBlock && desired != null && mayDependOnTheSpot(desired) && !gaveUpOn(pos);
+            return there.getBlock() instanceof AirBlock && desired != null && mayDependOnTheSpot(bcc, pos, desired) && !gaveUpOn(pos);
         }).collect(Collectors.toList());
     }
 
@@ -1986,7 +2012,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     toTurn.add(stand.get());
                 } else if (stand != null && hasSomethingBeside(pos)) {
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0)); // it would only stand there and not get to place it
-                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (part || !wouldLieDown(bcc, pos, desired)) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
+                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (part || !wouldLieDown(bcc, pos, desired)) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(bcc.bsi, pos, desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
                         || !turns && isWorthATry(bcc, pos, desired)) {
                     if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
                         placeable.add(pos);
@@ -1997,8 +2023,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                 } else {
                     boolean liesDown = !part && containsBlockState(approxPlaceable, desired) && wouldLieDown(bcc, pos, desired);
-                    (liesDown || mayDependOnTheSpot(desired) ? noWayToPlace : missing).merge(desired, 1, Integer::sum);
-                    if (!part && (liesDown || isUpToTheClick(desired)) && holdsUs(desired) && !gaveUpOn(pos)
+                    (liesDown || mayDependOnTheSpot(bcc, pos, desired) ? noWayToPlace : missing).merge(desired, 1, Integer::sum);
+                    if (!part && (liesDown || isUpToTheClick(bcc.bsi, pos, desired)) && holdsUs(desired) && !gaveUpOn(pos)
                             && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && sidesToClickOn(bcc, pos, desired).isEmpty()) {
                         inTheAir.add(pos);
                     }
@@ -2058,7 +2084,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
             boolean loaded = bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z);
-            boolean turns = loaded && desired != null && isTurned(desired) && isUpToTheClick(dry(desired));
+            boolean turns = loaded && desired != null && isTurned(desired) && isUpToTheClick(bcc.bsi, pos, dry(desired));
             if (turns || loaded && desired != null && desired.hasProperty(BlockStateProperties.WATERLOGGED) && carries(desired.getBlock())) {
                 // like slabs: others of them around it are under water too, and we don't walk over those to get right above it
                 boolean nothingBeside = turns && sidesToClickOn(bcc, pos, desired).isEmpty();
@@ -2211,16 +2237,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Goal goalToPlace(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        if (isPartOf(there, desired) || !mayDependOnTheSpot(desired) || containsBlockState(approxPlaceable, desired) && !canBeClickedOnWhatStays(bcc, pos, desired)) {
+        if (isPartOf(there, desired) || !mayDependOnTheSpot(bcc, pos, desired) || containsBlockState(approxPlaceable, desired) && !canBeClickedOnWhatStays(bcc, pos, desired)) {
             return placementGoal(pos, bcc);
         }
         GoalBeside beside = beside(bcc, pos, desired);
-        return !mayDigFor(pos, desired) || beside.isAnywhere() ? beside : new GoalBeside(pos, pos.y, Collections.emptySet());
+        return !mayDigFor(bcc, pos, desired) || beside.isAnywhere() ? beside : new GoalBeside(pos, pos.y, Collections.emptySet());
     }
 
     private GoalBeside beside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
         // the sides of the blocks beside it can also be seen from further down
-        int lowest = pos.y - (isUpToTheClick(desired) ? 2 : bcc.bsi.get0(pos.above()).getBlock() instanceof AirBlock ? 0 : 1);
+        int lowest = pos.y - (isUpToTheClick(bcc.bsi, pos, desired) ? onlyStands(desired) ? 1 : 2 : bcc.bsi.get0(pos.above()).getBlock() instanceof AirBlock ? 0 : 1);
         Set<BetterBlockPos> not = new HashSet<>();
         for (Direction side : Direction.values()) {
             for (int y = lowest; y <= pos.y + 1; y++) {
@@ -2336,7 +2362,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (BetterBlockPos pos : placeable) {
             BlockState there = bcc.bsi.get0(pos);
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-            if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !holdsUs(desired) || !isUpToTheClick(desired)) {
+            if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !holdsUs(desired) || !isUpToTheClick(bcc.bsi, pos, desired)) {
                 continue; // a torch would only fall off again with it
             }
             Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
@@ -2371,6 +2397,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * Whether only the top of the block below it will do. That can be seen from one further down, but no more
+     */
+    private static boolean onlyStands(BlockState desired) {
+        return Arrays.stream(Direction.values()).noneMatch(side -> side != Direction.DOWN && isRightSide(side, desired));
+    }
+
+    /**
      * Whether it can turn out like this by clicking on the block on that side of it
      */
     private static boolean isRightSide(Direction side, BlockState desired) {
@@ -2392,6 +2425,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (desired.getBlock().asItem() instanceof StandingAndWallBlockItem) { // torches, signs, banners and heads
             return side == (desired.hasProperty(HorizontalDirectionalBlock.FACING) ? desired.getValue(HorizontalDirectionalBlock.FACING).getOpposite() : Direction.DOWN);
+        }
+        if (desired.getBlock() instanceof BaseRailBlock) {
+            return side == Direction.DOWN;
         }
         if (desired.getBlock() instanceof LadderBlock) {
             return side == desired.getValue(LadderBlock.FACING).getOpposite();
@@ -2957,6 +2993,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (desired.hasProperty(prop)) {
                 placed = copyValue(prop, desired, placed);
             }
+        }
+        if (isFlatRail(desired)) {
+            placed = copyValue(((BaseRailBlock) desired.getBlock()).getShapeProperty(), desired, placed);
         }
         IntegerProperty count = countOf(desired);
         if (count != null) {
