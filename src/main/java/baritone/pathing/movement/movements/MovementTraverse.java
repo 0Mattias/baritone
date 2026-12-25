@@ -34,8 +34,10 @@ import baritone.utils.BlockStateInterface;
 import baritone.utils.PlacedBlocks;
 import com.google.common.collect.ImmutableSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarpetBlock;
@@ -273,6 +275,10 @@ public class MovementTraverse extends Movement {
                 // wait until we're on the ground
                 return state;
             }
+            if (feet.equals(src) && wouldBrush()) {
+                MovementHelper.moveTowards(ctx, state, src);
+                return state;
+            }
             BlockPos into = dest.subtract(src).offset(dest);
             BlockState intoBelow = BlockStateInterface.get(ctx, into);
             BlockState intoAbove = BlockStateInterface.get(ctx, into.above());
@@ -381,6 +387,25 @@ public class MovementTraverse extends Movement {
             MovementHelper.moveTowardsWithSlightRotation(ctx, state, dest);
             return state;
         }
+    }
+
+    /**
+     * Whether lava or the like is beside dest, and we're so far over on that side that we'd touch it on the way in
+     */
+    private boolean wouldBrush() {
+        Vec3 offset = ctx.player().position().subtract(VecUtils.getBlockPosCenter(src));
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos beside = dest.relative(side);
+            if (side.getStepX() != 0 == (dest.x == src.x) && offset.x * side.getStepX() + offset.z * side.getStepZ() > 0.17 && (hurtsToTouch(beside) || hurtsToTouch(beside.above()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hurtsToTouch(BlockPos pos) {
+        BlockState state = BlockStateInterface.get(ctx, pos);
+        return MovementHelper.isLava(state) || state.getBlock() instanceof BaseFireBlock || state.is(Blocks.CACTUS);
     }
 
     /**
