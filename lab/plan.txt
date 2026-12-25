@@ -1,3 +1,7 @@
-# climb and dive: who is hurt in the mountains, and by what
-hills-1 | soar | second | F:1
-hills-3 | soar | second | F:3
+# climb and dive: the camp and the mountains again, and who is hurt there by what
+camp | soar | lost | D
+hills-3 | soar | lost | F:3
+hills-3-before | soar | second | F:3
+hills-1 | soar | lost | F:1
+hills-2 | soar | lost | F:2
+behind | soar | lost | C
