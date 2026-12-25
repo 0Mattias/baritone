@@ -84,6 +84,12 @@ pub struct Build {
     leaves: Option<String>,
     /// Since when everybody has been told to come out of it, before it's looked over.
     out_since: Option<i64>,
+    /// When the last look round began, and the last tick on which one of the bots was in there. Whoever is shut in breaks something
+    /// to get out, so a look counts only if nobody has been in there since.
+    looked: i64,
+    entered: i64,
+    /// How often it has been looked over only for that.
+    again: u32,
     /// Who has built since the last time that everybody was asked what is left of its scaffolding.
     climbed: BTreeSet<String>,
     /// Of those, who couldn't be asked any more.
@@ -117,13 +123,15 @@ const LONGEST: i32 = 48;
 const COME_OUT: i64 = 600;
 /// What is left over goes back into a chest at the end, but nobody waits longer than this for that.
 const TIDY: i64 = 600;
+/// How often it's looked over once more because somebody has been in there since. One that can't get out isn't to hold up the rest.
+const LOOK_AGAIN: u32 = 3;
 /// So often nobody has said what is there.
 const NO_ANSWER: u32 = 6;
 
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, looked: 0, entered: 0, again: 0, climbed: BTreeSet::new(), gone: BTreeSet::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -410,8 +418,12 @@ impl Job for Build {
         let peeks = self.hands.values().all(|h| h.part.is_none() && matches!(h.act, Act::Take { .. }));
         let over = !looking && !busy && peeks && (0..self.parts.len()).all(|i| self.settled(i, &got));
         let waited = std::mem::replace(&mut self.waiting, false);
+        // The building itself, without the two blocks around it, and all of the bots, whatever they are on: a hole is a hole.
+        let still = desk.bots.values().find(|b| b.here() && self.site.area.grow(-2, 2, 0).has(b.at())).map(|b| b.id.clone());
+        if still.is_some() { self.entered = desk.now; }
+        let stale = self.round > 0 && self.entered >= self.looked && self.again < LOOK_AGAIN;
         let inside = || desk.bots.values().any(|b| self.near(desk, &b.id) && self.site.area.grow(0, 2, 0).has(b.at()));
-        let coming = over && !waited && (self.round == 0 || self.worked) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
+        let coming = over && !waited && (self.round == 0 || self.worked || stale) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
         if coming { self.out_since.get_or_insert(desk.now); } else { self.out_since = None; }
         let stage = if coming { Stage::Going("coming out, to look it all over".into()) } else if over {
             // Somebody else's body is nothing that more blocks would help with.
@@ -421,9 +433,11 @@ impl Job for Build {
             let steps = self.parts.iter().filter(|p| p.only.is_some()).map(|p| p.extra).sum::<u32>();
             let short = self.missing(&got);
             if self.better.is_none() { self.short = short.clone(); }
-            let stage = if (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2) {
+            let more = (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2);
+            let stage = if more || stale && lost == 0 && short.is_empty() {
                 // Look at all of it once more, in tiles that reach from the ground to the top.
-                self.round += 1;
+                if more { self.round += 1; } else { self.again += 1; }
+                self.looked = desk.now;
                 self.worked = false;
                 self.joined = false;
                 self.parts = tiles(&self.site, self.cut.all);
@@ -443,7 +457,8 @@ impl Job for Build {
                 let (climbed, away): (Vec<String>, Vec<String>) = std::mem::take(&mut self.climbed).into_iter().partition(|b| desk.bots.get(b).is_some_and(|b| b.here()));
                 for b in &climbed { self.gone.remove(b); }
                 self.gone.extend(away);
-                if self.cut.all || climbed.is_empty() && self.gone.is_empty() { Stage::Done("built and looked over".into()) }
+                if (self.cut.all || climbed.is_empty()) && let Some(who) = &still { Stage::Done(format!("built and looked over, but {who} is still in it, and may break something to get out")) }
+                else if self.cut.all || climbed.is_empty() && self.gone.is_empty() { Stage::Done("built and looked over".into()) }
                 else if climbed.is_empty() || self.round >= ROUNDS { Stage::Done("built and looked over, but something that they climbed on may still be there".into()) }
                 else {
                     self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None }).collect();
