@@ -33,6 +33,15 @@ def furnace(b):
     b.check("furnace", furnace.__doc__, all(x[2] for x in r), f"{r}", "all placed")
 
 
+def turns(b):
+    "All that can be turned some way, two above the ground with nothing beside"
+    r = {}; F = ("north", "south", "east", "west"); b.clean()
+    for what in [f"oak_stairs[facing={f},half={h}]" for f in F for h in ("bottom", "top")] + [f"oak_log[axis={a}]" for a in "xyz"] + [f"{k}[facing={f}]" for k in ("furnace", "observer", "piston") for f in (*F, *(() if k == "furnace" else ("up", "down")))] + ["oak_slab[type=top]", "oak_slab[type=bottom]", "chest[facing=west]", "barrel[facing=up]"]:
+        b.clean(); b.c("fill -4 -60 6362 12 -45 6388 air", "fill -4 -61 6362 12 -61 6388 stone", f"setblock 4 -58 6385 {what}", *few(what.split("[")[0]), "tp @p 0.5 -60 6368.5", "(1 s)"); b.mark(); paste(b, "4 -58 6385", "4 -58 6385", "4 -58 6370"); said = b.wait("(?i)" + DONE + "|paus|no way", 60); b.t("#stop"); ok = b.passed(f"block 4 -58 6370 {what}"); left = b.fill("fill 0 -60 6366 8 -50 6374 glass replace dirt") or 0
+        r[what] = (ok, bool(said), left); b.lab.say(f"  {what}: right {ok}, says {str(said)[:80]}, {left} dirt left standing")
+    b.check("turns", turns.__doc__, all(s for _, s, _ in r.values()), f"{sum(o for o, _, _ in r.values())} of {len(r)} right, wrong: {[k for k, v in r.items() if not v[0]]}, never ends: {[k for k, v in r.items() if not v[1]]}", "all end")
+
+
 def refill(b):
     "A floor of 150 blocks when the hotbar has only 64 of them and the rest is in the backpack"
     b.clean(); b.c("fill -8 -60 6400 24 -50 6430 air", "fill -8 -61 6400 24 -61 6430 stone", "item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64", *(f"item replace entity @p hotbar.{i} with stick" for i in range(2, 9)), "item replace entity @p inventory.3 with cobblestone 64", "item replace entity @p inventory.9 with cobblestone 64", "tp @p 0.5 -60 6405.5", "(2 s)"); b.mark()
@@ -45,14 +54,14 @@ def rare(b):
     b.check("rare", rare.__doc__, n > idle * .9, f"{n:.1f} ticks a second, {idle:.1f} before", "as before")
 
 
-CHECKS = [(f.__name__, f) for f in (candle, pickup, furnace, refill, rare)]
+CHECKS = [(f.__name__, f) for f in (candle, pickup, furnace, refill, rare, turns)]
 
 
 def run(lab, more):
     a = argparse.ArgumentParser(); a.add_argument("what", nargs="?"); a = a.parse_args(more)
     for build in ("new", "old"):
         if lab.jars[build]:
-            lab.say(f"=== {build} ==="); b = Batch(lab, build); b.c("forceload add -16 5984 47 6271", "forceload add -16 6272 47 6463", "(8 s)"); names = a.what.split(",") if a.what else [n for n, _ in CHECKS]; each(b, CHECKS + night.CHECKS, names)
+            lab.say(f"=== {build} ==="); b = Batch(lab, build); b.c("forceload add -16 5984 47 6271", "forceload add -16 6272 47 6463", "(8 s)"); names = a.what.split(",") if a.what else [n for n, _ in CHECKS if n != "turns"]; each(b, CHECKS + night.CHECKS, names)
             for g in lab.games: g.stop()
             for s in lab.servers: s.stop()
             lab.games.clear()
