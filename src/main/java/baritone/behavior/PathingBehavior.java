@@ -290,7 +290,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
         if (!baritone.getPathingControlManager().mostRecentInControl().isPresent() || ticksLeftInLava > 0 || player.isDeadOrDying()
                 || player.getAbilities().invulnerable || player.getAbilities().flying || player.isPassenger() || player.isFallFlying()
-                || player.hasEffect(MobEffects.FIRE_RESISTANCE) || pausedThisTick && ctx.minecraft().options != null && isWalkingByHand()) {
+                || player.hasEffect(MobEffects.FIRE_RESISTANCE) || ((ElytraProcess) baritone.getElytraProcess()).isTakingOff() || pausedThisTick && ctx.minecraft().options != null && isWalkingByHand()) {
             holdingSince = 0;
             return stopDodging();
         }
@@ -407,6 +407,11 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 lavaFlowedAt = ticks;
             }
         }
+    }
+
+    /** Whether we walk out of the way of lava or fire. Nobody else should press a key then */
+    public boolean isDodgingLava() {
+        return !dodging.isEmpty();
     }
 
     private boolean stopDodging() {
