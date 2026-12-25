@@ -797,6 +797,23 @@ public class BuilderTickTest {
     }
 
     /**
+     * What stands for stone has an axis, but the stone doesn't. So it may lie
+     */
+    @Test
+    public void whatStandsForStoneMayLie() {
+        set(settings.allowPlace, true);
+        set(settings.buildSubstitutes, Collections.singletonMap(Blocks.STONE, Collections.singletonList(Blocks.OAK_LOG)));
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        put(9, 66, 10, Blocks.STONE);
+        standAt(8, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        builder.build("stone", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertNotNull("says " + chat, command.goal);
+    }
+
+    /**
      * The side of a lower slab has nothing up there, so that click never came. It walked from one place beside it to the
      * next for ever. Beside the other side the build wants air
      */
