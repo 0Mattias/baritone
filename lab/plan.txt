@@ -1,3 +1,6 @@
-# part B once more, with the better place to start in the Nether
-ways-nether | ways | 372c5b6c79bbf89bee8f6adf256eb0b1776fdbdf | 4.5 4.6
-ways-hills | ways | 372c5b6c79bbf89bee8f6adf256eb0b1776fdbdf | 4.3
+# does the lab still work on GitHub's machines with the clock's third mixin in its mod, on every version
+c1.21.4 | core | 4fcb1e1546070e4c568491a21a9824881d92cd80 | 1.7,1.3
+c26.2 | versions | v26.2 | 1
+c26.1 | versions | v26.1 | 1
+c1.21.11 | versions | v1.21.11 | 1
+c1.21.5 | versions | v1.21.5 | 1

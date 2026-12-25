@@ -3,6 +3,7 @@
     local.py setup [VERSION]             gets the game, the server and the builds' sources ready, and starts both once
     local.py fly "PART | BUILD | MORE"   flies a line of the plan here: BUILD is a name out of builds.txt or a commit, "A vs B" two of them
     local.py fly --dir CHECKOUT "PART | MORE"   the same with the build of a checkout on this computer, not pushed yet
+    local.py quick "PART | BUILD | MORE"   the same for a part on foot, sooner: on a faster clock, and what doesn't pass there flies once more at normal speed, which is what counts
 LAB_CONTROL=FILE in front takes a controller of your own for the parts with several bots.
 LAB_FASTER=3 in front lets the test's clock run three times as fast, for the server, the games and the scripts alike. See clock/README.md.
 LAB_TIMER=3 in front lets only the games run three times as fast, as a player's timer mod does, and the server as always. LAB_TIMER=Runner:3 only that one.
@@ -70,14 +71,19 @@ def clock():
     return f
 
 
+# the parts on foot that say the same on a faster clock: how many times as fast to ask for, and how a result's name leads to the check that flies again
+FOOT = {"core": (5, r"(\d+\.\d+)"), "batch34": (5, r"(\d+\.\d+)"), "batch56": (5, r"(\d+\.\d+)"), "batch789": (5, r"(\d+\.\d+)"), "batch10": (5, r"(\d+\.\d+)"), "gaps": (5, r"F(\d+)"), "build": (5, r"(C\d)"), "skills": (5, r"skill (\S+)"), "pace": (10, r"pace (\S+)")}
+
+
 def sh_bg(c, cwd, out): return subprocess.Popen(c, cwd=cwd, stdout=open(out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
 
 
-def fly(a):
+def fly(a, faster=os.environ.get("LAB_FASTER"), instead=None):
+    """instead: what comes after the build, in place of what the line says. Returns how it ended, and where everything lies"""
     tools(); own = None
     if a[0] == "--dir": own = pathlib.Path(a[1]).resolve(); a = a[2:]
     q = [x.strip() for x in a[0].split("|")]; known = {l.split()[0]: l.split() for l in (here / "builds.txt").read_text().split("\n") if l.strip() and not l.startswith("#")}
-    part, b, more = (q[0], None, q[1] if len(q) > 1 else "") if own else (q[0], q[1], q[2] if len(q) > 2 else ""); names = (b or "").split(" vs ")
+    part, b, more = (q[0], None, q[1] if len(q) > 1 else "") if own else (q[0], q[1], q[2] if len(q) > 2 else ""); names = (b or "").split(" vs "); more = more if instead is None else instead
     commit = lambda n: known[n][1] if n in known else n
     version = next((known[n][2] for n in names if n in known and len(known[n]) > 2 and known[n][2] in mc.LOADERS), mc.VERSION); d = game(version)
     if own: src, jars = own, [gradle(own, home / f"jars/own-{os.getpid()}.jar")]
@@ -87,15 +93,32 @@ def fly(a):
         m = home / "mod-src"; shutil.rmtree(m, ignore_errors=True); m.mkdir(parents=True); shutil.copy(src / "gradle.properties", m); sh(sys.executable, here / "mod.py", "put", m, check=True); gradle(m, mod, True)
     n = f"{part}-{time.strftime('%H%M%S')}-{os.getpid()}"; out = home / f"out/{n}"
     fast = []
-    if os.environ.get("LAB_FASTER"): out.mkdir(parents=True); fast = ["env", f"LD_PRELOAD={clock()}", f"LAB_CLOCK={out / 'clock'}"]
+    if faster: out.mkdir(parents=True); fast = ["env", f"LD_PRELOAD={clock()}", f"LAB_CLOCK={out / 'clock'}", f"LAB_FASTER={faster}"]
     c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", *fast, sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
     if "lab.control" in (here / f"parts/{part}.py").read_text() or re.search("from swarm|import swarm", (here / f"parts/{part}.py").read_text()): c += ["--control", os.environ.get("LAB_CONTROL") or controller()]
     if os.geteuid() == 0 and shutil.which("unshare"): c = ["unshare", "-n", sys.executable, here / "lo.py", *c]  # so two flights at once don't take each other's ports, and nobody else reaches the server
-    e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}"); sys.exit(e)
+    e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}", flush=True); return e, out
+
+
+def quick(a):
+    """A round on foot on a faster clock. A pass there counts. Whatever else comes out flies once more at normal speed, since a few things hang on a single tick"""
+    line = [x.strip() for x in a[-1].split("|")]; part = line[0]; more = (line[1:] if a[0] == "--dir" else line[2:]) or [""]; more = more[0].split(); t = time.time()
+    if part not in FOOT: sys.exit(f"{part} isn't on foot, or was never held against normal speed. Take fly for it. On foot are: {', '.join(FOOT)}")
+    e, out = fly(a, os.environ.get("LAB_FASTER") or FOOT[part][0]); f = out / "results.jsonl"; got = [json.loads(l) for l in f.read_text().split("\n") if l] if f.exists() else []; took = time.time() - t
+    again = [] if part == "pace" else list(dict.fromkeys(m[1] if (m := re.match(FOOT[part][1], r["check"])) else r["check"] for r in got if r["ok"] is not True)); good = sum(r["ok"] is True for r in got)
+    print(f"=== QUICK: {good} of {len(got)} passed on the faster clock, {took:.0f} s with everything" + (f". Once more at normal speed: {', '.join(again)}" if again else "") + ("" if not e else ". It broke off, so what has no result above hasn't flown"), flush=True)
+    if not again: return e, out
+    if part == "skills": rest = re.sub(r"--only \S+", "", " ".join(more)) + " --only " + ",".join(again)
+    else: rest = " ".join([",".join(again), *(more[1:] if more and not more[0].startswith("-") else more)])
+    e2, out2 = fly(a, None, rest); f = out2 / "results.jsonl"; now = [json.loads(l) for l in f.read_text().split("\n") if l] if f.exists() else []; last = {r["check"]: True for r in now}
+    for r in now: last[r["check"]] = False if r["ok"] is False or last[r["check"]] is False else None if r["ok"] is None or last[r["check"]] is None else True
+    names = lambda ok: ", ".join(k for k, v in last.items() if v is ok) or "none"
+    print(f"=== QUICK, the end: missed at normal speed too: {names(False)}. Can not say: {names(None)}. Everything else passed. {time.time() - t:.0f} s with everything" + ("" if not (e or e2) else ". But a run broke off, see above")); return e or e2, out2
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["setup"]: setup(*a[1:])
-    elif a[:1] == ["fly"] and len(a) > 1: fly(a[1:])
+    elif a[:1] == ["fly"] and len(a) > 1: sys.exit(fly(a[1:])[0])
+    elif a[:1] == ["quick"] and len(a) > 1: sys.exit(quick(a[1:])[0])
     else: print(__doc__)
