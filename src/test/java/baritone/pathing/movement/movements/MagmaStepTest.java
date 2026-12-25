@@ -88,4 +88,41 @@ public class MagmaStepTest {
         assertFalse("on stone", sneaks(Blocks.STONE, Blocks.STONE, Blocks.AIR, 5.7, 62, true));
         assertFalse("in the air", sneaks(Blocks.MAGMA_BLOCK, Blocks.MAGMA_BLOCK, Blocks.AIR, 6.5, 61.7, false));
     }
+
+    /**
+     * We dug out a pocket of lava, and step down into the hollow beside what ran out of it
+     */
+    @Test
+    public void tapsItsWayDownInFrontOfLava() {
+        assertTrue("sets out", walks(Blocks.LAVA, 5.5, 62, true, 0));
+        assertFalse("at a walk", walks(Blocks.LAVA, 5.7, 62, true, 0.054));
+        assertTrue("brakes, turned around", walks(Blocks.LAVA, 6.5, 61.7, false, 0.06));
+        assertTrue("at a walk, where nothing is behind", walks(Blocks.AIR, 5.7, 62, true, 0.054));
+    }
+
+    @Test
+    public void isNotDownYetInTheAirInFrontOfLava() {
+        assertEquals(MovementStatus.RUNNING, step(Blocks.LAVA, 6.6, 61.2, false, 0.06).getStatus());
+        assertEquals(MovementStatus.SUCCESS, step(Blocks.LAVA, 6.6, 61, true, 0).getStatus());
+        assertEquals(MovementStatus.SUCCESS, step(Blocks.AIR, 6.6, 61.2, false, 0.06).getStatus());
+    }
+
+    private static boolean walks(Block behind, double x, double y, boolean onGround, double speed) {
+        return step(behind, x, y, onGround, speed).getInputStates().getOrDefault(Input.MOVE_FORWARD, false);
+    }
+
+    private static MovementState step(Block behind, double x, double y, boolean onGround, double speed) {
+        TestWorld world = new TestWorld();
+        world.set(5, 61, 5, Blocks.STONE.defaultBlockState());
+        world.set(6, 60, 5, Blocks.STONE.defaultBlockState());
+        world.set(7, 60, 5, Blocks.STONE.defaultBlockState());
+        world.set(7, 61, 5, behind.defaultBlockState());
+        world.standAt(x, y, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
+        TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(x, y, 5.5));
+        world.player().setBoundingBox(new AABB(x - 0.3, y, 5.2, x + 0.3, y + 1.8, 5.8));
+        world.player().setDeltaMovement(speed, 0, 0);
+        return new MovementDescend(TestBaritone.with(world), new BetterBlockPos(5, 62, 5), new BetterBlockPos(6, 61, 5))
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+    }
 }
