@@ -91,7 +91,7 @@ def house(b, i):
         (b.g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(b.lab.plans() / "house.schem", b.g.dir / "schematics"); shutil.copytree(b.lab.plans() / "datapack", b.s.world / "datapacks/plans", dirs_exist_ok=True); b.c("reload", "forceload add 0 28000 47 28047", "(5 s)")
     b.clean(); b.c("fill 0 -60 28000 47 -47 28047 air", "fill 0 -63 28000 47 -61 28047 stone", "tp @p 10.5 -60 28010.5", "(2 s)")
     for k, x in enumerate(("cobblestone 64", "cobblestone 64", "oak_planks 64", "oak_planks 64", "oak_slab 64", "oak_slab 64", "dirt 64", "diamond_pickaxe", "diamond_axe")): b.c(f"item replace entity @p hotbar.{k} with {x}")
-    b.mark(); b.t("#build house.schem 20 -60 28020"); t = b.wait("Done building", 420) and round(time.monotonic() - b.since, 1); b.t("#stop"); b.c("execute positioned 20 -60 28020 run function swarm:house")
+    time.sleep(1); b.mark(); b.t("#build house.schem 20 -60 28020"); t = b.wait("Done building", 420) and round(time.monotonic() - b.since, 1); b.t("#stop"); b.c("execute positioned 20 -60 28020 run function swarm:house")
     n = [int((re.search(r"has (-?\d+)", b.c(f"scoreboard players get {x} swarm")) or [0, -1])[1]) for x in ("right", "left_over")]; return t, (n[0] - max(0, n[1])) / 226
 
 
