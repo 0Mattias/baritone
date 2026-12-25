@@ -18,6 +18,7 @@
 package baritone.process;
 
 import baritone.Baritone;
+import baritone.api.event.events.ChunkEvent;
 import baritone.api.event.events.PacketEvent;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
@@ -36,6 +37,7 @@ import baritone.process.swarm.SwarmLand;
 import baritone.process.swarm.SwarmLink;
 import baritone.process.swarm.SwarmNote;
 import baritone.process.swarm.SwarmPlace;
+import baritone.process.swarm.SwarmSigns;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.InputOverrideHandler;
 import baritone.utils.accessor.IFireworkRocketEntity;
@@ -56,6 +58,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -65,6 +68,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -89,6 +93,11 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private static final double GLIDING_HEIGHT = 0.6;
 
     private static final int PAUSED_TICKS = 40;
+    private static final int MEET_TICKS = 10;
+    // of the player's own inventory
+    private static final int CHEST_SLOT = 6;
+    // a spare elytra with less than this isn't worth putting on
+    private static final int WORN_OUT = 30;
     private static final String BED_IS_HOME = "block.minecraft.set_spawn";
 
     private final SwarmGround ground;
@@ -97,6 +106,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private SwarmLink link;
     // null unless the planner may ask for the land
     private SwarmLand land;
+    // null unless this one is a scout
+    private SwarmSigns signs;
+    private final SwarmMet met = new SwarmMet();
     private String address = "";
     // the last link's trouble is said once, and not again on every try
     private boolean saidTrouble;
@@ -321,8 +333,14 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.forgetLand();
             this.land = Baritone.settings().swarmLand.value ? new SwarmLand(Baritone.getExecutor()) : null;
             this.bot.scans(this.land != null);
+            this.signs = Baritone.settings().swarmScout.value ? new SwarmSigns(Baritone.getExecutor(), Baritone.settings().swarmScoutDeep.value) : null;
+            this.bot.scouts(this.signs != null);
+            this.met.forget();
             this.bot.connected();
             logDirect("Joined the swarm at " + this.address);
+            if (this.signs != null) {
+                this.spyAround();
+            }
         }
         this.bot.sightDelay(Baritone.settings().swarmSightDelay.value);
         this.bot.pace(baritone.ticksPerServerTick());
@@ -336,6 +354,12 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         }
         final SwarmBot.Move move = this.bot.tick(this, now);
         this.bot.lines().forEach(this.link::send);
+        if (this.signs != null && Math.floorMod(now, MEET_TICKS) == 0 && this.link.hasRoom()) {
+            final String line = this.met.look(ctx, ctx.player().getGameProfile().name());
+            if (line != null) {
+                this.link.send(line);
+            }
+        }
         return move;
     }
 
@@ -377,6 +401,10 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         if (this.land != null) {
             this.land.stop();
             this.land = null;
+        }
+        if (this.signs != null) {
+            this.signs.stop();
+            this.signs = null;
         }
     }
 
@@ -436,6 +464,32 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             baritone.getInputOverrideHandler().clearAllKeys();
         }
         logDirect("Left the swarm. To go back, reset swarmPlanner and set it again");
+    }
+
+    @Override
+    public void onChunkEvent(final ChunkEvent event) {
+        if (this.signs != null && event.getState() == EventState.POST && event.getType() == ChunkEvent.Type.POPULATE_FULL && this.link != null) {
+            this.spy(event.getX(), event.getZ());
+        }
+    }
+
+    private void spy(final int x, final int z) {
+        this.signs.loaded(x, z, ctx.world(), ctx.player().getGameProfile().name(), this.link::send, this.link::hasRoom);
+    }
+
+    /**
+     * What was there already before it was a scout
+     */
+    private void spyAround() {
+        final int far = ctx.minecraft().options.getEffectiveRenderDistance() + 1;
+        final BlockPos feet = ctx.player().blockPosition();
+        for (int x = -far; x <= far; x++) {
+            for (int z = -far; z <= far; z++) {
+                if (ctx.world().getChunkSource().hasChunk((feet.getX() >> 4) + x, (feet.getZ() >> 4) + z)) {
+                    this.spy((feet.getX() >> 4) + x, (feet.getZ() >> 4) + z);
+                }
+            }
+        }
     }
 
     @Override
@@ -604,6 +658,44 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     @Override
+    public int spareElytra() {
+        final List<ItemStack> inventory = ctx.player().getInventory().getNonEquipmentItems();
+        int left = 0;
+        for (int i = 0; i < inventory.size() && this.mayChangeElytra(); i++) {
+            left += this.lasts(inventory.get(i));
+        }
+        return left;
+    }
+
+    private int lasts(final ItemStack stack) {
+        final int left = stack.getItem() == Items.ELYTRA ? stack.getMaxDamage() - stack.getDamageValue() : 0;
+        return left > WORN_OUT ? left : 0;
+    }
+
+    private boolean mayChangeElytra() {
+        return Baritone.settings().elytraAutoSwap.value && ctx.player().containerMenu == ctx.player().inventoryMenu && ctx.player().inventoryMenu.getCarried().isEmpty();
+    }
+
+    @Override
+    public void changeElytra() {
+        final List<ItemStack> inventory = ctx.player().getInventory().getNonEquipmentItems();
+        int best = -1;
+        for (int i = 0; i < inventory.size() && this.mayChangeElytra(); i++) {
+            if (this.lasts(inventory.get(i)) > (best < 0 ? 0 : this.lasts(inventory.get(best)))) {
+                best = i;
+            }
+        }
+        if (best < 0) {
+            return;
+        }
+        // the two change places in one click, so there is no moment without any
+        final int slot = best < 9 ? best + 36 : best;
+        for (final int click : new int[]{slot, CHEST_SLOT, slot}) {
+            ctx.playerController().windowClick(ctx.player().inventoryMenu.containerId, click, 0, ContainerInput.PICKUP, ctx.player());
+        }
+    }
+
+    @Override
     public List<SwarmBot.Other> others() {
         final List<SwarmBot.Other> others = new ArrayList<>();
         for (final Player player : ctx.world().players()) {
@@ -628,6 +720,11 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     public boolean loaded(final Vec3 at) {
         final BlockPos pos = BlockPos.containing(at);
         return ctx.world().getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    @Override
+    public double top(final Vec3 at) {
+        return this.loaded(at) ? ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(at.x), Mth.floor(at.z)) : Double.NaN;
     }
 
     static double dryGround(final Level world, final Vec3 from) {
