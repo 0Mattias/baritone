@@ -498,7 +498,7 @@ public class FarmProcessTest {
         assertTrue(goal.isInGoal(8, 70, 8) && goal.isInGoal(3, 70, 3));
         Refused refused = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getInputOverrideHandler().getRefused();
         BlockState ripe = world.getBlockState(new BlockPos(8, 70, 8));
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 6; i++) {
             refused.changed(new BlockPos(8, 70, 8), ripe);
             for (int j = 0; j < 10; j++) {
                 refused.tick(pos -> ripe, (pos, ticks) -> false);
@@ -657,6 +657,23 @@ public class FarmProcessTest {
         staysAndWaits();
         wheat(8, 8, 7);
         assertTrue(whereTo().isInGoal(8, 70, 8));
+    }
+
+    // a search can take two seconds to fail, and what lies next to us by then wasn't there when it started
+    @Test
+    public void whatFellMeanwhileWasNotInThatSearch() throws Exception {
+        settings.farmWaitForGrowth.value = true;
+        field(0, 2);
+        drop(40.5, 8.5);
+        entities.get(0).setId(1);
+        farm.farm();
+        assertTrue(whereTo().isInGoal(40, 70, 8));
+        drop(12.5, 8.5);
+        entities.get(1).setId(2);
+        Goal goal = farm.onTick(true, true).goal;
+        assertTrue("gave up the one that just fell", goal.isInGoal(12, 70, 8));
+        assertFalse(goal.isInGoal(40, 70, 8));
+        assertNull("now it was in there", farm.onTick(true, true).goal);
     }
 
     @Test
