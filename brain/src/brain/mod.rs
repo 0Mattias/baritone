@@ -111,6 +111,8 @@ pub struct Brain {
     lurks: f64,
     /// When and where it began to fight, lately
     flips: Vec<(f64, f64, f64)>,
+    /// On its way for something it wants to have along to the End
+    packing: bool,
     /// Since when it stands at a spawner that nothing comes out of
     waits: f64,
     /// When and where it threw something away
@@ -151,6 +153,7 @@ impl Brain {
             lurks: 0.0,
             waits: 0.0,
             flips: Vec::new(),
+            packing: false,
             tossed: (0.0, 0.0, 0.0),
             soaked: vec![],
             last: None,

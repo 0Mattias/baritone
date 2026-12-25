@@ -934,8 +934,14 @@ impl Brain {
         // at sea there is nothing to pack, and nowhere to put a table down
         // half of the bridge is enough to go with. the rest it digs in the End, and here it's deep down, with lava around it and all its eyes on it
         let fit = self.policy.route == Route::Bridge && s.bag.blocks() >= 928 && s.bag.uses(Item::DiamondPick) + s.bag.uses(Item::IronPick) >= 240 && s.armour() >= 18.0 && s.bag.food() >= self.policy.food && s.bag.best_sword().is_some();
+        // half way across a river is no place to think of something else
+        if s.wet && self.packing && matches!(self.order, Order::Go { .. }) && s.how != How::Done && !matches!(s.how, How::Stuck(_)) {
+            return self.order.clone();
+        }
+        self.packing &= s.wet;
         if !s.wet && !fit && (!there || s.bag.blocks() + 40 < blocks || s.bag.food() < self.policy.food || s.armour() < 10.0) {
             if let Some(order) = self.ready(s, blocks) {
+                self.packing = true;
                 return order;
             }
             if self.policy.route == Route::Dragon {

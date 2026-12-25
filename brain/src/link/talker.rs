@@ -897,7 +897,7 @@ impl Talker {
                         Act(act("use").with("what", "water_bucket").with("on", [feet[0], feet[1] - 1.0, feet[2]]).with("side", "up"))
                     }
                     // in a shaft the lava comes from above, and the water is all that holds it back
-                    1 if (last == Some(Ok(())) || self.goal == 1) && self.deep() < 6.0 => Act(act("use").with("what", "bucket").with("on", self.spot)),
+                    1 if (last == Some(Ok(())) || self.goal == 1) && self.deep() < 6.0 => Act(act("use").with("what", "bucket").with("on", if self.goal == 1 && self.me.get("wet").is() { feet } else { self.spot })),
                     _ => End(How::Done),
                 }
             }

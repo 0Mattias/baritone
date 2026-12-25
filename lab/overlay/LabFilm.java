@@ -154,7 +154,7 @@ public final class LabFilm {
         final Shot s = this.shots.get(this.shot);
         if (this.sent < this.time - 1500) {
             // up to there as fast as it goes, and nobody sees it
-            this.hear(Math.min(this.time - 1000, this.sent + 1000));
+            this.hear(Math.min(this.time - 1000, this.sent + 4000));
             this.partial = 1;
             return 1;
         }
@@ -282,14 +282,14 @@ public final class LabFilm {
         final double far = s.far + (s.farTo - s.far) * ease;
         final Vec3 focus = mid.add(ahead.x * 0.12, 0, ahead.z * 0.12);
         final double at = base + s.yaw + s.turn * done;
-        if (!s.through && (this.center == null || this.free(mid, at + this.aside, s.high + this.above, far) < Math.min(far, 3.5) * 0.9)) {
+        if (!s.through && (this.center == null || this.free(mid, at + this.aside, s.high + this.above, far) < Math.min(far, 6) * 0.8)) {
             // something is in the way: around it, by the shortest way that shows enough
             double most = -1;
             for (int up = 0; up <= 60; up += 20) {
                 for (int i = 0; i < 24; i++) {
                     final double off = (i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 15.0;
-                    final double free = Math.min(this.free(mid, at + off, Math.min(80, s.high + up), far), Math.min(far, 5));
-                    final double worth = free - Math.abs(Mth.wrapDegrees(off - this.aside)) * 0.006 - Math.abs(up - this.above) * 0.01;
+                    final double free = Math.min(this.free(mid, at + off, Math.min(80, s.high + up), far), Math.min(far, 9));
+                    final double worth = free - Math.abs(Mth.wrapDegrees(off - this.aside)) * 0.012 - Math.abs(up - this.above) * 0.01;
                     if (worth > most) {
                         most = worth;
                         this.asideTo = off;
