@@ -44,13 +44,17 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class FallBehavior extends Behavior {
 
-    /** Falls that a path has in it come with their own water */
-    private static final float DEEP = 4.5f;
+    private static final double DEEP = 4.5;
     private static final double REACH = 4.4;
     private static final int GIVE_UP = 60;
+    /** Nobody falls that far in a tick, so somebody has put it there, and the server counts from there on */
+    private static final double MOVED = 5;
 
     private BlockPos poured;
     private int since;
+    // from where it falls. the game counts that for the player itself only from 1.21.5 on
+    private double top = Double.NEGATIVE_INFINITY;
+    private double last;
 
     public FallBehavior(final Baritone baritone) {
         super(baritone);
@@ -61,8 +65,14 @@ public final class FallBehavior extends Behavior {
         final LocalPlayer me = ctx.player();
         if (event.getType() == TickEvent.Type.OUT || me == null || ctx.world() == null || !Baritone.settings().allowWaterBucketFall.value) {
             this.poured = null;
+            this.top = Double.NEGATIVE_INFINITY;
             return;
         }
+        final double y = me.getY();
+        if (y > this.top || Math.abs(y - this.last) > MOVED || me.onGround() || me.isInWater() || me.isFallFlying() || me.onClimbable() || me.isPassenger()) {
+            this.top = y;
+        }
+        this.last = y;
         if (this.poured != null) {
             if (++this.since > GIVE_UP || !me.isAlive()) {
                 this.poured = null;
@@ -73,7 +83,7 @@ public final class FallBehavior extends Behavior {
             }
             return;
         }
-        if (me.fallDistance < DEEP || me.getDeltaMovement().y > -0.6 || me.onGround() || me.isInWater() || me.isFallFlying() || ctx.world().dimensionType().ultraWarm()
+        if (this.top - y < DEEP || me.getDeltaMovement().y > -0.6 || me.onGround() || me.isInWater() || me.isFallFlying() || ctx.world().dimensionType().ultraWarm()
                 || me.hasEffect(MobEffects.LEVITATION) || me.hasEffect(MobEffects.SLOW_FALLING) || me.getAbilities().flying || me.getAbilities().invulnerable
                 || !this.isAtWork() || this.isPlanned()) {
             return;

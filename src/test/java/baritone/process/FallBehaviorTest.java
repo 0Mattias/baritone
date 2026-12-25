@@ -59,12 +59,9 @@ public class FallBehaviorTest {
         yard.set(yard.settings.allowWaterBucketFall, true);
         yard.inventory.setItem(4, new ItemStack(Items.WATER_BUCKET));
         falls = new FallBehavior(yard.baritone);
-        // two blocks above the ground, after ten
-        yard.standAt(5.5, 66, 5.5);
         TestBaritone.set(Entity.class, yard.me(), "onGround", false);
         TestBaritone.set(Entity.class, yard.me(), "deltaMovement", new Vec3(0, -1, 0));
         TestBaritone.set(LivingEntity.class, yard.me(), "activeEffects", new HashMap<>());
-        yard.me().fallDistance = 10;
         work(yard.baritone.getMineProcess());
     }
 
@@ -77,13 +74,23 @@ public class FallBehaviorTest {
         TestBaritone.set(PathingControlManager.class, yard.baritone.getPathingControlManager(), "inControlThisTick", process);
     }
 
+    /**
+     * Ten blocks down, and two above the ground at the end
+     */
+    private void fall() {
+        for (int y = 76; y >= 66; y -= 2) {
+            yard.standAt(5.5, y, 5.5);
+            tick();
+        }
+    }
+
     private void tick() {
         falls.onTick(new TickEvent(EventState.PRE, TickEvent.Type.IN, 0));
     }
 
     @Test
     public void poursWaterBelowIt() {
-        tick();
+        fall();
         assertEquals(1, yard.uses);
         assertEquals(4, yard.inventory.selected);
     }
@@ -91,7 +98,7 @@ public class FallBehaviorTest {
     @Test
     public void leavesTheBucketOfSomebodyWhoPlaysByHand() {
         work(null);
-        tick();
+        fall();
         assertEquals(0, yard.uses);
         assertEquals(0, yard.inventory.selected);
     }
@@ -99,7 +106,7 @@ public class FallBehaviorTest {
     @Test
     public void leavesAPlannedFallToThePath() {
         plan(5, 5);
-        tick();
+        fall();
         assertEquals(0, yard.uses);
         assertEquals(0, yard.inventory.selected);
     }
@@ -107,13 +114,31 @@ public class FallBehaviorTest {
     @Test
     public void poursWhenItWasKnockedOutOfThePlannedFall() {
         plan(8, 5);
-        tick();
+        fall();
         assertEquals(1, yard.uses);
     }
 
     @Test
     public void poursNothingIntoWater() {
         yard.put(5, 64, 5, Blocks.WATER);
+        fall();
+        assertEquals(0, yard.uses);
+    }
+
+    @Test
+    public void aStepDownIsNoFall() {
+        yard.standAt(5.5, 67, 5.5);
+        tick();
+        yard.standAt(5.5, 66, 5.5);
+        tick();
+        assertEquals(0, yard.uses);
+    }
+
+    @Test
+    public void whoeverIsPutFurtherDownHasNotFallen() {
+        yard.standAt(5.5, 90, 5.5);
+        tick();
+        yard.standAt(5.5, 66, 5.5);
         tick();
         assertEquals(0, yard.uses);
     }
@@ -123,10 +148,10 @@ public class FallBehaviorTest {
         yard.inventory.setItem(4, ItemStack.EMPTY);
         yard.inventory.setItem(20, new ItemStack(Items.WATER_BUCKET));
         yard.set(yard.settings.allowInventory, false);
-        tick();
+        fall();
         assertEquals(0, yard.windowClicks);
         yard.set(yard.settings.allowInventory, true);
-        tick();
+        fall();
         assertEquals(1, yard.windowClicks);
         assertEquals(1, yard.uses);
     }

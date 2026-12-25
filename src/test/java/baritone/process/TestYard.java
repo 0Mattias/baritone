@@ -189,6 +189,11 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
+        public boolean isSpectator() {
+            return false; // else it asks the server's list of players
+        }
+
+        @Override
         public float getCurrentItemAttackStrengthDelay() {
             return 12.5F;
         }
