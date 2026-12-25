@@ -37,7 +37,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 /**
- * A nether that a server has beside the usual one isn't called the nether. It may have no roof, and then paths under it would never end.
+ * A nether that a server has beside the usual one isn't called the nether, but has a roof at the same height.
  */
 public class SecondNetherTest {
 
@@ -85,7 +85,7 @@ public class SecondNetherTest {
 
     @Test
     public void staysUnderTheRoof() {
-        join(Level.NETHER, BuiltinDimensionTypes.NETHER);
+        join(Level.OVERWORLD, BuiltinDimensionTypes.NETHER);
         assertEquals(128, height());
         assertFalse("a path through the roof, up to above the build limit", fliesOverTheRoof());
         ElytraProcess process = (ElytraProcess) ElytraProcess.create(game.baritone);
@@ -102,10 +102,6 @@ public class SecondNetherTest {
 
     @Test
     public void otherWorldsHaveNoRoof() {
-        join(Level.OVERWORLD, BuiltinDimensionTypes.NETHER);
-        assertEquals(256, height());
-        assertTrue(fliesOverTheRoof());
-        game.close();
         join(Level.OVERWORLD, BuiltinDimensionTypes.OVERWORLD);
         assertEquals(384, height());
         assertTrue(fliesOverTheRoof());

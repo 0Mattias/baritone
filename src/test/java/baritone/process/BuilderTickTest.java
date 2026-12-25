@@ -386,16 +386,19 @@ public class BuilderTickTest {
     }
 
     /**
-     * The player, or a mod that fills up the hotbar, may be a tick late
+     * Or it would go there and wait for a stack that nobody moves
      */
     @Test
-    public void anEmptyHotbarIsNoEnd() {
+    public void whatIsNotOnTheHotbarDoesNotCountWithoutAllowInventory() {
         put(0, 65, 1, Blocks.AIR);
         player.getInventory().setItem(20, new ItemStack(Items.STONE, 64));
-        assertNotNull(start().goal);
-        assertFalse(builder.isPaused());
+        start();
+        assertTrue(builder.isPaused());
+        assertSays("1x " + Blocks.STONE.defaultBlockState());
+        assertSays("in your inventory");
         // put on the hotbar, it goes on
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.resume();
         assertNotNull(builder.onTick(false, true).goal);
         assertFalse(builder.isPaused());
     }
