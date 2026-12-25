@@ -413,7 +413,7 @@ public class MineProcessTest {
             assertTrue("fails forever", ++failed < 10);
             assertNotNull(process.onTick(false, true)); // while it looks once more
         }
-        assertEquals("once more, at any cost", 1, failed);
+        assertEquals("once more at any cost, and once more off its level", 2, failed);
         assertFalse(process.isActive());
     }
 
@@ -623,6 +623,28 @@ public class MineProcessTest {
         goal = process.onTick(false, true).goal;
         assertTrue(goal.heuristic(50, 68, 5) - goal.heuristic(50, 64, 5) < 40);
         assertTrue(goal.heuristic(5, 0, 5) < goal.heuristic(5, 64, 5));
+    }
+
+    /**
+     * In a hole between bedrock and lava the only way on is up
+     */
+    @Test
+    public void leavesItsLevelWhenThereIsNoOtherWay() {
+        set(settings.exploreForBlocks, true);
+        settings.legitMine.value = true;
+        settings.legitMineYLevel.value = 64;
+        MineProcess process = afterTheLastOre();
+        process.onTick(false, true);
+        Goal goal = process.onTick(true, true).goal; // at any cost
+        assertTrue(goal.heuristic(50, 80, 5) > goal.heuristic(5, 64, 5));
+        process.onTick(false, true);
+        goal = process.onTick(true, true).goal;
+        assertTrue("stays in the hole", goal.heuristic(50, 80, 5) < goal.heuristic(5, 64, 5));
+        process.onTick(false, true);
+        assertNull("for ever", process.onTick(true, true));
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE));
+        goal = process.onTick(false, true).goal;
+        assertTrue("a new one starts on its level", goal.heuristic(50, 80, 5) > goal.heuristic(5, 64, 5));
     }
 
     /**
