@@ -416,7 +416,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     @Override
     public void buildOpenSchematic() {
         if (SchematicaHelper.isSchematicaPresent()) {
-            Optional<Pair<IStaticSchematic, BlockPos>> schematic = SchematicaHelper.getOpenSchematic();
+            Optional<Tuple<IStaticSchematic, BlockPos>> schematic = SchematicaHelper.getOpenSchematic();
             if (schematic.isPresent()) {
                 IStaticSchematic raw = schematic.get().getA();
                 BlockPos origin = schematic.get().getB();
@@ -434,7 +434,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (LitematicaHelper.isLitematicaPresent()) {
             //if java.lang.NoSuchMethodError is thrown see comment in SchematicPlacementManager
             if (LitematicaHelper.hasLoadedSchematic(i)) {
-                Pair<IStaticSchematic, Vec3i> schematic = LitematicaHelper.getSchematic(i);
+                Tuple<IStaticSchematic, Vec3i> schematic = LitematicaHelper.getSchematic(i);
                 Vec3i correctedOrigin = schematic.getB();
                 build(schematic.getA().toString(), applyMapArt(schematic.getA()), correctedOrigin, false, Baritone.settings().buildOnlySelection.value);
             } else {
@@ -694,7 +694,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return less;
     }
 
-    private Optional<Pair<BetterBlockPos, Rotation>> toBreakNearPlayer(BuilderCalculationContext bcc) {
+    private Optional<Tuple<BetterBlockPos, Rotation>> toBreakNearPlayer(BuilderCalculationContext bcc) {
         BetterBlockPos center = ctx.playerFeet();
         BetterBlockPos pathStart = baritone.getPathingBehavior().pathStart();
         for (int dx = -5; dx <= 5; dx++) {
@@ -715,7 +715,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
                         if (rot.isPresent()) {
-                            return Optional.of(new Pair<>(pos, rot.get()));
+                            return Optional.of(new Tuple<>(pos, rot.get()));
                         }
                     }
                 }
@@ -787,7 +787,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * Water under a dam that we can see, and any throwaway in the hotbar for it
      */
-    private Optional<Pair<Placement, BlockState>> searchUnderDam(BuilderCalculationContext bcc) {
+    private Optional<Tuple<Placement, BlockState>> searchUnderDam(BuilderCalculationContext bcc) {
         if (dams.isEmpty()) {
             return Optional.empty();
         }
@@ -804,7 +804,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             BlockState fill = ((BlockItem) item).getBlock().defaultBlockState();
                             Optional<Placement> placement = possibleToPlace(fill, center.x + dx, center.y + dy, center.z + dz, bcc.bsi);
                             if (placement.isPresent()) {
-                                return Optional.of(new Pair<>(placement.get(), fill));
+                                return Optional.of(new Tuple<>(placement.get(), fill));
                             }
                         }
                     }
@@ -1165,14 +1165,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             trim();
         }
 
-        Optional<Pair<Placement, BlockState>> underDam = searchUnderDam(bcc);
+        Optional<Tuple<Placement, BlockState>> underDam = searchUnderDam(bcc);
         if (underDam.isPresent() && isSafeToCancel && ctx.player().onGround()) {
             if (ticks <= 0) {
-                place(underDam.get().first(), underDam.get().second());
+                place(underDam.get().getA(), underDam.get().getB());
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        Optional<Pair<BetterBlockPos, Rotation>> toBreak = toBreakNearPlayer(bcc);
+        Optional<Tuple<BetterBlockPos, Rotation>> toBreak = toBreakNearPlayer(bcc);
         if (toBreak.isPresent() && isSafeToCancel && ctx.player().onGround()) {
             // we'd like to pause to break this block
             // only change look direction if it's safe (don't want to fuck up an in progress parkour for example
