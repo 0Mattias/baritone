@@ -139,18 +139,20 @@ class Town:
             if "trapdoor" in b and split(b)[0] == split(w)[0] and split(b)[1].get("open") != split(w)[1].get("open") and (step == "rest" or p[1] == step - 1):
                 dx, dz = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}[split(w)[1]["facing"]]; shut.append((p, (p[0] - dx, p[1] + 1, p[2] - dz)))
         here = (g.state() or {"pos": (0, 0, 0)})["pos"]; done = 0
+        if not shut: return
         while shut and time.monotonic() < self.end:
             shut.sort(key=lambda q: abs(q[1][0] - here[0]) + abs(q[1][2] - here[2])); p, (x, y, z) = shut.pop(0); here = (x, y, z)
             if step == "rest" or now.get((x, y, z), AIR) != AIR or now.get((x, y + 1, z), AIR) != AIR: continue
-            g.say(f"#goto {x} {y + OY} {z}")
+            g.say("#allowBreak false", "#allowPlace false", f"#goto {x} {y + OY} {z}")
             if g.until(lambda s: math.floor(s["pos"][0]) == x and math.floor(s["pos"][2]) == z and abs(s["pos"][1] - y - OY) < .3 and s["vel"][0] ** 2 + s["vel"][2] ** 2 < 1e-4, 7) is None: g.say("#stop"); continue
             g.say("#stop"); time.sleep(.1); st = g.state()["pos"]; dx, dy, dz = p[0] + .5 - st[0], p[1] + OY + .12 - st[1] - 1.62, p[2] + .5 - st[2]
             g.do(f"look {math.degrees(math.atan2(-dx, dz)):.2f} {math.degrees(math.atan2(-dy, math.hypot(dx, dz))):.2f}"); time.sleep(.15); g.do("click use"); time.sleep(.2); done += "open=true" in self.dump(g, (*p, *p))[p]
-        if done or here != (0, 0, 0) and step != "rest" and done: self.say(f"  {g.name} opened {done} shutters by hand")
+        g.say("#stop", "#allowBreak true", "#allowPlace true")
+        if done: self.say(f"  {g.name} opened {done} shutters by hand")
 
     def build(self, g, name, box):
         """One box: first what has to go, then layer by layer from the bottom, and at the end once more whatever didn't work. What is wrong at the end"""
-        t0 = time.monotonic(); x1, y1, z1, x2, y2, z2 = box; later = set(); stood = 0; full = [p for p in self.changed if x1 <= p[0] <= x2 and z1 <= p[2] <= z2]; own = set(full); f = f"{name.replace(' ', '')}.schem"
+        t0 = time.monotonic(); x1, y1, z1, x2, y2, z2 = box; later = set(); stood = 0; full = [p for p in self.changed if x1 <= p[0] <= x2 and z1 <= p[2] <= z2]; own = set(full); f = f"{re.sub('[^a-z0-9-]', '', name)}.schem"
         self.say(f"{g.name} starts {name}: {x2 - x1 + 1} by {z2 - z1 + 1}, {len(full)} blocks to change")
         def due(p): return p[1] + (split(self.want(p))[1].get("hanging") == "true")  # a lantern can't hang before there is something above it
         for step in ["clear", *range(y1, y2 + 2), "rest", "rest", "rest"]:
@@ -166,7 +168,7 @@ class Town:
                 things = things[:35] + ["dirt 64"] * min(2, 36 - len(things[:35]))
                 self.s(f"clear {g.name}", f"effect give {g.name} instant_health 1 4 true", f"effect give {g.name} saturation 1 10 true", *(f"item replace entity {g.name} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things)))
                 # what isn't its turn stays as it is
-                self.count += 1; f = f"{name.replace(' ', '')}-{self.count}.schem"; schem(g.dir / "schematics" / f, (x2 - x1 + 1, top - y1 + 1, z2 - z1 + 1), lambda x, y, z: self.want(q) if (q := (x + x1, y + y1, z + z1)) in todo or q not in bads else now[q]) if (bads := set(bad)) else None
+                self.count += 1; f = f"{re.sub('[^a-z0-9-]', '', name)}-{self.count}.schem"; schem(g.dir / "schematics" / f, (x2 - x1 + 1, top - y1 + 1, z2 - z1 + 1), lambda x, y, z: self.want(q) if (q := (x + x1, y + y1, z + z1)) in todo or q not in bads else now[q]) if (bads := set(bad)) else None
                 m = g.mark(); g.say(f"#build {f} {x1} {y1 + OY} {z1}"); last, since, best = "", time.monotonic(), len(left); spot, still, seen = None, time.monotonic(), len(left); is_wrong = lambda: [p for p, b in self.dump(g, part).items() if p in todo and fits(b, self.want(p)) == "wrong"]
                 while time.monotonic() < self.end:
                     l = g.wait(r"Done building|Unable to do it|again and again|Can't read|Cannot|not found", 1.5, m); n = len(is_wrong())
@@ -181,7 +183,7 @@ class Town:
                         # to another place on what he has built, or on the ground beside it
                         up = [(x, h, z) for (x, h, z), b in d.items() if abs(h - y) < 2 and h > y1 and b == AIR and d.get((x, h + 1, z), AIR) == AIR and re.search("planks|log|stone|brick|dirt|grass_block|stem|andesite|mud", split(d.get((x, h - 1, z), AIR))[0]) and "stairs" not in d[x, h - 1, z] and 3 < abs(x - st["pos"][0]) + abs(z - st["pos"][2]) < 14] if st else []
                         x, h, z = random.choice(up) if up and idle < 2 else (x1 - 3 if stood % 2 else x2 + 3, None, z1 - 3 if stood % 4 < 2 else z2 + 3)
-                        g.say(f"#goto {x} {h + OY} {z}" if h is not None else f"#goto {x} {z}"); g.until(lambda s: abs(s["pos"][0] - x - .5) < 1.2 and abs(s["pos"][2] - z - .5) < 1.2, 9); break
+                        g.say("#allowBreak false", "#allowPlace false", f"#goto {x} {h + OY} {z}" if h is not None else f"#goto {x} {z}"); g.until(lambda s: abs(s["pos"][0] - x - .5) < 1.2 and abs(s["pos"][2] - z - .5) < 1.2, 9); g.say("#stop", "#allowBreak true", "#allowPlace true"); break
                 g.say("#stop"); time.sleep(.2); after = is_wrong(); why = [c for c in g.chat(m) if re.search("Missing|found no way|Not allowed|Would fall|x Block|\\dx ", c)][-6:]
                 self.say(f"  {g.name}, {name}, {step if isinstance(step, str) else f'layer {step - y1 + 1} of {y2 - y1 + 1}'}: {len(left)} to do, {len(after)} left, {time.monotonic() - t0:.0f} s. {last[-60:]}" + (" | " + " / ".join(w[-160:] for w in why) if after and why else ""))
                 tries += 1; idle = idle + 1 if len(after) >= len(left) else 0
@@ -189,7 +191,7 @@ class Town:
         bad, now = self.wrong(g, box); turned = [p for p, b in now.items() if fits(b, self.want(p)) == "turned"]
         self.say(f"{name} by {g.name}: {len(full) - sum(p in own for p in bad)} of {len(full)} right, {len(bad)} wrong in its box, {len(turned)} turned, {stood} times it stood still, {time.monotonic() - t0:.0f} s")
         for p in bad[:12]: self.say(f"    {p}: {now[p]}, planned {self.want(p)}")
-        g.say(f"#goto {self.middle[0] + 3} {self.middle[2] + 3}"); return name, len(full), len(bad), len(turned), time.monotonic() - t0
+        g.say("#stop"); return name, len(full), len(bad), len(turned), time.monotonic() - t0
 
     # ---- the pictures and the record
     def watch(self, cam):
@@ -236,18 +238,31 @@ def run(lab, more):
     t.end = time.monotonic() + a.minutes * 60; ts = [threading.Thread(target=t.record, args=(cam, gs), daemon=True)] + ([threading.Thread(target=t.watch, args=(cam,), daemon=True)] if a.film else [])
     houses, rest = t.tiles(); t.look = tuple(min(b[1][i] for b in (houses[:1] if a.only == 'house' else houses)) for i in range(3)) + tuple(max(b[1][i] for b in (houses[:1] if a.only == 'house' else houses)) for i in range(3, 6)); t.say(f"houses {houses}, the rest in {len(rest)} tiles"); told = []; start = time.monotonic()
     for q in ts: q.start()
-    for part in ([houses] if a.only == "houses" else [houses[:1]] if a.only == "house" else [houses, rest]):
-        todo = list(part)
-        def go(g):
-            while True:
-                with t.lock:
-                    if not todo: return
-                    j = todo.pop(0)
-                try: told.append(t.build(g, *j))
-                except Exception as e: import traceback; t.say(f"{g.name} on {j[0]}: {traceback.format_exc()}"); return
+    todo = list(houses if a.only == "houses" else houses[:1] if a.only == "house" else houses + rest); busy = {n: b for n, b in todo if n.startswith("house")}
+    def go(g):
+        while True:
+            with t.lock:
+                # nobody works in the box of a house that somebody else still builds
+                j = next((j for j in todo if j[0].startswith("house") or not any(j[1][0] <= b[3] + 1 and b[0] - 1 <= j[1][3] and j[1][2] <= b[5] + 1 and b[2] - 1 <= j[1][5] for b in busy.values())), None)
+                if not todo: return
+                if j: todo.remove(j)
+            if not j: time.sleep(1); continue
+            try: told.append(t.build(g, *j))
+            except Exception as e: import traceback; t.say(f"{g.name} on {j[0]}: {traceback.format_exc()}")
+            with t.lock: busy.pop(j[0], None)
+    def all_go():
         ws = [threading.Thread(target=go, args=(g,)) for g in gs]
         for w in ws: w.start()
         for w in ws: w.join()
+    all_go()
+    for i in range(4):  # what somebody has trodden down or left behind
+        if a.only: break
+        bad, now = t.wrong(cam, t.box)
+        if not bad: break
+        t.say(f"once more around: {len(bad)} blocks, " + "; ".join(f"{p} {split(now[p])[0]} for {split(t.want(p))[0]}" for p in bad[:12])); k = collections.defaultdict(list)
+        for p in bad: k[p[0] // 14, p[2] // 14].append(p)
+        for c, ps in k.items(): todo.append((f"round {i + 1}, {c[0]}-{c[1]}", tuple(min(q[i] for q in ps) for i in range(3)) + tuple(max(q[i] for q in ps) for i in range(3))))
+        all_go()
     took = time.monotonic() - start; time.sleep(4); bad, now = t.wrong(cam, t.box); own = set(t.changed); kinds = collections.Counter(); turned = collections.Counter()
     for p in bad: kinds[("instead of " + split(t.want(p))[0] + ": " + split(now[p])[0]) if t.want(p) != AIR else "too many: " + split(now[p])[0]] += 1
     for p, b in now.items():
