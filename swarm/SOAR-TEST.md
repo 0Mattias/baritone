@@ -16,10 +16,13 @@ Refill after every part. A flight can end 4,000 blocks from the start, so most o
 | C | flat | 150 blocks behind | `rule`, sees 320 | **on** | 15 | 10 touched, and nobody dies |
 | D | flat | from a camp | `rule`, sees 320 | on | 15 | 9 touched, and nobody dies |
 | E | flat | in place | `rule` | on | 10 | 8 touched, and nobody dies |
-| F | mountains, three places | 150 blocks behind | `rule`, sees 320 | on | 3 x 20 | Nobody dies in 60, at most 3 walls hit, and 30 touched |
+| F | mountains, three places | 150 blocks behind | `rule`, sees 320 | on | 3 x 20 | No bot dies in 60, the bots hit at most 3 walls, and 30 touched |
 
 **Stop** at the first death in C, D, E or F, and keep the recording. If B touches more than 1, go on: then the simulator is wrong about
 today's bots, and C shows less.
+
+**Whose walls?** `swarm-run` counts the bots at the end, and the runner on a line of its own. The runner only has to be hard to catch: what it flies into says nothing about
+the bots.
 
 **No mark, only to know:** ten more flights like C with `--style swoop`, a runner that climbs and dives itself. In the simulator it gets
 away more often than not.

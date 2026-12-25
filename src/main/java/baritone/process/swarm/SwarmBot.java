@@ -304,6 +304,7 @@ public final class SwarmBot {
     private static final double FALL_WET = 2;
     // slower than this it doesn't get anywhere any more, only down
     private static final double STALLED = 0.2;
+    private static final double SLOW = 0.5;
     private static final double STEEP = 0.05;
     // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
     private static final double CATCH_TICKS = 14;
@@ -325,6 +326,17 @@ public final class SwarmBot {
     private static final double SOAR_SEARCH = 256;
     private static final double SOAR_STEP = 4;
     private static final double SOAR_AHEAD_TICKS = 12;
+
+    // how far ahead the land has to be loaded, or else it climbs, this steep, to a height that few mountains have
+    private static final double UNKNOWN_NEAR = 24;
+    // unless it's this close to whoever it is with, seen in the last few ticks, and the land is there for this long
+    private static final double WITH_THEM = 40;
+    private static final long WITH_THEM_TICKS = 10;
+    private static final double UNKNOWN_SOON_TICKS = 12;
+    private static final double UNKNOWN_FAR = 64;
+    private static final double UNKNOWN_HEIGHT = 200;
+    private static final double UNKNOWN_CLIMB = 0.75;
+    private static final double UNKNOWN_SKY = 128;
     // it takes up to 80 points of an elytra to come down from where it climbs to
     private static final int SOAR_ELYTRA = 100;
 
@@ -371,6 +383,9 @@ public final class SwarmBot {
     private boolean dives;
     private boolean glided;
     private long nextFirework = Long.MIN_VALUE;
+    // how many ticks after it was lit the last firework began to push. that's the way to the server and back
+    private int pushLate = SwarmAir.LATE_TICKS;
+    private boolean pushed;
     private long nextHit = Long.MIN_VALUE;
     private SwarmPlace place;
     private boolean placeSaid;
@@ -969,24 +984,32 @@ public final class SwarmBot {
                 : !this.soars(body, order) ? null
                 : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
                 : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
-        final Vec3 steered = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
+        final Vec3 towards = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
+        // without a firework it would only stall up there
+        final Vec3 climb = body.fireworks() == 0 || order.kind == SwarmOrder.Kind.GLIDE || this.isWithThem(body, now, order) ? null : this.overUnknown(body, towards);
+        final Vec3 steered = climb == null ? towards : climb;
+        final int late = this.late(body, now);
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        move.firework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast) && (!waiting
+        final boolean wantsFirework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast || climb != null) && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
                 || order.told.at.y > pos.y + CLIMB_BLOCKS);
-        final Vec3 wanted = this.fallen > FALL_BLOCKS && this.nearGround(body) ? SwarmAir.level(motion, steered, body.boosted() || move.firework, SINK) : steered;
-        move.look = SwarmAir.avoid(pos, motion, wanted, body.boosted() || move.firework, body);
-        if (canFire && !move.firework) {
-            // too slow or too low to glide clear of everything, a firework may still do it
-            final int gliding = SwarmAir.clearTicks(pos, motion, move.look, false, body);
-            if (gliding < SwarmAir.LOOKAHEAD_TICKS) {
-                final Vec3 look = SwarmAir.avoid(pos, motion, wanted, true, body);
-                if (SwarmAir.clearTicks(pos, motion, look, true, body) > gliding) {
-                    move.firework = true;
-                    move.look = look;
-                }
-            }
+        final boolean falls = this.fallen > FALL_BLOCKS && this.nearGround(body);
+        SwarmAir.Way way = null;
+        if (wantsFirework) {
+            way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, this.pushLate, body);
+            move.firework = true;
         }
+        // one that hardly moves lights it all the same. a slow glide stays clear for long, and gets nowhere
+        if (way == null || !way.isClear() && flat(motion) > SLOW) {
+            final SwarmAir.Way without = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, body.boosted(), SINK) : steered, late, body);
+            if (way == null && canFire && !without.isClear()) {
+                // too slow or too low to glide clear of everything, a firework may still do it
+                way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, this.pushLate, body);
+            }
+            move.firework = way != null && (wantsFirework ? !without.isBetterThan(way) : way.isBetterThan(without));
+            way = move.firework ? way : without;
+        }
+        move.look = way.look;
         if (move.firework) {
             this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
         }
@@ -1021,6 +1044,52 @@ public final class SwarmBot {
         } else if (sink > 0) {
             this.fallen += sink;
         }
+    }
+
+    /**
+     * Beside whoever it is to touch or to guard it stays, over land that both of us see. What's further on can wait
+     */
+    private boolean isWithThem(final Body body, final long now, final SwarmOrder order) {
+        final SwarmFix them = order.kind == SwarmOrder.Kind.MEET || order.kind == SwarmOrder.Kind.GUARD ? this.seen(order.other) : null;
+        return them != null && now - them.time <= WITH_THEM_TICKS && them.on(now).distanceTo(body.position()) < WITH_THEM
+                && body.loaded(them.at) && body.loaded(body.position().add(body.motion().scale(UNKNOWN_SOON_TICKS)));
+    }
+
+    /**
+     * What isn't loaded looks like air, and the hills there are only for the server to hit. On a slow server a flight gets to the end
+     * of what is loaded. So it climbs in time to pass over nearly everything, or stays up there, as long as there is open sky
+     *
+     * @return where to look, or {@code null} when the land ahead is known, there is a roof, or the elytra may not last for the way down
+     */
+    private Vec3 overUnknown(final Body body, final Vec3 wanted) {
+        final Vec3 pos = body.position();
+        final Vec3 ahead = flat(new Vec3(wanted.x, 0, wanted.z)) < 0.1 ? body.motion() : wanted;
+        final Vec3 way = SwarmPilot.unit(new Vec3(ahead.x, 0, ahead.z));
+        if (body.loaded(pos.add(way.scale(UNKNOWN_NEAR))) && body.loaded(pos.add(way.scale(UNKNOWN_FAR)))
+                || body.elytra() < SOAR_ELYTRA || free(body, pos, 1) < UNKNOWN_SKY) {
+            return null;
+        }
+        final double least = pos.y < UNKNOWN_HEIGHT ? UNKNOWN_CLIMB : 0;
+        return wanted.y >= least ? wanted : new Vec3(way.x * Math.sqrt(1 - least * least), least, way.z * Math.sqrt(1 - least * least));
+    }
+
+    /**
+     * In how many ticks a firework that is lit pushes, see {@link SwarmAir#fly}. One that should have begun by now may never do it,
+     * and then only the server's copy is taken to have it
+     */
+    private int late(final Body body, final long now) {
+        final boolean lit = now < this.nextFirework;
+        final int since = lit ? (int) (now - this.nextFirework) + FIREWORK_COOLDOWN_TICKS : 0;
+        // the firework is there before the player moves on this tick, and pushes after that. so it shows in the next move
+        final boolean begins = body.boosted() && !this.pushed;
+        if (begins && lit) {
+            this.pushLate = since + 1;
+        }
+        this.pushed = body.boosted();
+        if (this.pushed || !lit) {
+            return begins ? 1 : this.pushed ? 0 : SwarmAir.NO_FIREWORK;
+        }
+        return since <= this.pushLate + 1 ? Math.max(0, this.pushLate - since) : SwarmAir.LOOKAHEAD_TICKS;
     }
 
     private boolean nearGround(final Body body) {

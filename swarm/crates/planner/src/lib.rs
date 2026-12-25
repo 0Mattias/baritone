@@ -206,7 +206,12 @@ impl Planner {
                 if !self.bots.contains_key(&s.bot) { return Err(format!("{} has not said hello", s.bot)); }
                 if s.t > now + 20 { return Err(format!("{} is {} ticks ahead of the server", s.bot, s.t - now)); }
                 self.look(&s);
-                if !self.bots.contains_key(&s.other) { self.soon |= self.others.entry(s.other).or_default().see(s.t, s.p, s.gliding); }
+                if !self.bots.contains_key(&s.other) {
+                    let off = self.bots.get(&s.bot).and_then(|b| b.fix()).map(|b| (b.at[0] - s.p[0]).hypot(b.at[2] - s.p[2]));
+                    let other = self.others.entry(s.other).or_default();
+                    self.soon |= other.see(s.t, s.p, s.gliding);
+                    if other.seen_at(s.t) { other.off = off; }
+                }
             }
             Up::Touch { bot, other, .. } => {
                 let job = self.bots.get(&bot).ok_or_else(|| format!("{bot} has not said hello"))?.job;

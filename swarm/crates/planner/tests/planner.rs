@@ -215,14 +215,14 @@ fn bots_that_soar_go_at_once_and_go_on_when_nobody_sees_it() {
         let bots = ["a", "b", "c"];
         for b in bots { p.hear(Up::Hello { v: VERSION, bot: b.into(), name: String::new(), can: can.clone() }, 0).unwrap(); }
         let (mut met, mut down) = (vec![], 0f64);
-        for t in 0..900 {
+        for t in 0..1300 {
             for (i, b) in bots.iter().enumerate() { here(&mut p, b, t, [CRUISE * t as f64, 80., 20. * i as f64]); }
             // Seen for ten seconds, then not for a long while, and then again.
-            if t < 200 || t > 800 { p.hear(Up::Saw(Saw { bot: "a".into(), t, other: "runner".into(), p: [200. + 1.5 * t as f64, 400. - 0.7 * t as f64, 0.], gliding: true }), t).unwrap(); }
-            for o in orders(&p.tick(t).0).values() { if let Act::Meet { at, vel, from, .. } = o.act { met.push(t); down = down.max(400. - 0.7 * 200. - (at[1] + vel[1] * (t - from) as f64) - if t > 800 { 1e3 } else { 0. }); } }
+            if t < 200 || t > 1200 { p.hear(Up::Saw(Saw { bot: "a".into(), t, other: "runner".into(), p: [200. + 1.5 * t as f64, 400. - 0.7 * t as f64, 0.], gliding: true }), t).unwrap(); }
+            for o in orders(&p.tick(t).0).values() { if let Act::Meet { at, vel, from, .. } = o.act { met.push(t); down = down.max(400. - 0.7 * 200. - (at[1] + vel[1] * (t - from) as f64) - if t > 1200 { 1e3 } else { 0. }); } }
         }
         let within = |a: i64, b: i64| met.iter().any(|t| (a..b).contains(t));
-        assert_eq!([within(0, 20), within(300, 540), within(560, 800), within(800, 900)], if soar { [true, true, false, true] } else { [false; 4] }, "{soar}");
+        assert_eq!([within(0, 20), within(300, 990), within(1010, 1200), within(1200, 1300)], if soar { [true, true, false, true] } else { [false; 4] }, "{soar}");
         assert!(down < 40., "nobody knows whether it still goes down, and it was followed down by {down}");
         assert_eq!(p.stage(job).unwrap().over(), !soar);
     }
