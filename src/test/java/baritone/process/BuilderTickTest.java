@@ -65,6 +65,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -334,6 +335,7 @@ public class BuilderTickTest {
     private void standAt(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.5));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(x + 0.2, y, z + 0.2, x + 0.8, y + 1.8, z + 0.8));
         player.xo = x + 0.5;
         player.yo = y;
         player.zo = z + 0.5;
@@ -659,6 +661,51 @@ public class BuilderTickTest {
         assertFalse("that's nothing new", goesInto(builder.onTick(false, true), SIZE + 1, 64, 1));
     }
 
+    /**
+     * One block up with nothing beside it, so we put dirt there to climb on. That is to go again, but not before there's a
+     * furnace on it, or we'd put it back for ever
+     */
+    @Test
+    public void keepsWhatThereIsToClickOnUntilItIsPlaced() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState(); // the way we look, it turns out like this
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        put(10, 64, 10, Blocks.DIRT);
+        standAt(3, 64, 14); // too far away to place it
+        builder.build("furnace", new StaticSchematic(new BlockState[][][]{{{Blocks.AIR.defaultBlockState(), furnace}}}), new Vec3i(10, 64, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 10));
+        assertFalse("digs it out", goesInto(command, 10, 64, 10));
+        assertEquals("digs through it", ActionCosts.COST_INF, ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(10, 64, 10, Blocks.DIRT.defaultBlockState()), 0);
+        standAt(11, 64, 9);
+        lookingAt = new BlockPos(10, 64, 10);
+        builder.onTick(false, true);
+        assertFalse("breaks it", clicks());
+        put(10, 65, 10, furnace);
+        builder.onTick(false, true);
+        assertTrue("leaves it there", clicks());
+    }
+
+    @Test
+    public void putsSomethingBesideWhatIsUpInTheAir() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.EAST); // not what it would be from here
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        standAt(3, 64, 14);
+        builder.build("furnace", new StaticSchematic(new BlockState[][][]{{{furnace}}}), new Vec3i(10, 65, 10));
+        builder.onTick(false, true);
+        assertTrue("with nothing to put there", builder.isPaused());
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.resume();
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 10) && goesInto(command, 10, 66, 11));
+        put(11, 65, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
+        assertFalse("says " + chat, builder.isPaused());
+    }
+
     // in the middle of still water, that many blocks deep
     private PathingCommand wantInAPond(int deep, BlockState state, Item item, BlockState beside) {
         for (int x = 9; x < 16; x++) {
@@ -778,6 +825,77 @@ public class BuilderTickTest {
         builder.resume();
         builder.onTick(false, true);
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    // sneaking, as we do to place something
+    private void sneakAt(double x, double y, double z) {
+        TestBaritone.set(Entity.class, player, "position", new Vec3(x, y, z));
+        feet = new BetterBlockPos((int) x, (int) y, (int) z);
+        world.body = new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.5, z + 0.3);
+        TestBaritone.set(Entity.class, player, "bb", world.body);
+    }
+
+    /**
+     * It just fits there, and then we'd have to go on bent
+     */
+    @Test
+    public void putsNoSlabWhereItsHeadGoes() {
+        put(10, 65, 9, Blocks.STONE);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        builder.build("ceiling", new StaticSchematic(new BlockState[][][]{{{upperSlab()}}}), new Vec3i(10, 65, 10));
+        sneakAt(10.5, 64, 10.5);
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("over its head", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 10));
+        assertFalse("stays there", goesInto(command, 10, 64, 10));
+        sneakAt(11.2, 64, 10.5); // the edge of it is still above us
+        builder.onTick(false, true);
+        assertFalse("over the edge", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        sneakAt(11.5, 64, 10.5);
+        command = builder.onTick(false, true);
+        assertEquals("places it from here", null, command.goal);
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
+
+    /**
+     * How often a tick looks at one block of the wall, with a carpet to lay on that much of the floor of a closed room
+     */
+    private int looksAtTheWall(int length) {
+        BlockState[][][] room = new BlockState[7][7][5];
+        for (int x = 0; x < 7; x++) {
+            for (int y = 0; y < 5; y++) {
+                for (int z = 0; z < 7; z++) {
+                    boolean inside = x > 0 && x < 6 && y > 0 && y < 4 && z > 0 && z < 6;
+                    put(8 + x, 64 + y, 8 + z, inside ? Blocks.AIR : Blocks.STONE);
+                    room[x][z][y] = (!inside ? Blocks.STONE : y == 1 && z <= length ? Blocks.RED_CARPET : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        int[] looks = new int[1];
+        standAt(3, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.RED_CARPET, 64));
+        builder.build("room", new StaticSchematic(room) {
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                if (x == 0 && y == 1 && z == 3) {
+                    looks[0]++;
+                }
+                return super.desiredState(x, y, z, current, approxPlaceable);
+            }
+        }, new Vec3i(8, 64, 8));
+        builder.onTick(false, true);
+        assertTrue(builder.isPaused());
+        return looks[0];
+    }
+
+    /**
+     * It looked through all of the room again for every place in there, on every tick
+     */
+    @Test
+    public void looksThroughAClosedRoomOnlyOnce() {
+        int looks = looksAtTheWall(1);
+        assertTrue(looks + " looks", looks > 0);
+        assertTrue(looksAtTheWall(5) + " looks instead of " + looks, looksAtTheWall(5) <= 2 * looks);
     }
 
     /**

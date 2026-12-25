@@ -146,6 +146,15 @@ public class ReleasedKeysTest {
     }
 
     @Test
+    public void whenItHasAGoalAsWell() {
+        // as while it opens the chest that it was sent to
+        builder = new Process(new GoalBlock(FEET), PathingCommandType.SET_GOAL_AND_PATH, true);
+        build();
+        pathing.cancelEverything();
+        assertHeld(false);
+    }
+
+    @Test
     public void whenThePlayerLeavesTheServer() {
         build();
         pathing.onTick(new TickEvent(EventState.PRE, TickEvent.Type.OUT, 0));

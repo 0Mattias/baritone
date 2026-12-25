@@ -19,6 +19,7 @@ package baritone.pathing.movement;
 
 import baritone.TestSettings;
 import baritone.api.pathing.movement.ActionCosts;
+import baritone.api.utils.BetterBlockPos;
 import baritone.pathing.movement.movements.MovementAscend;
 import baritone.pathing.movement.movements.MovementDiagonal;
 import baritone.utils.pathing.MutableMoveResult;
@@ -26,6 +27,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.BeforeClass;
 import org.junit.Test;
+
+import java.util.Collections;
 
 import static baritone.pathing.movement.MadeUpWorld.FLOOR;
 import static org.junit.Assert.assertEquals;
@@ -55,10 +58,75 @@ public class LowBlocksTest {
             assertPassable(block + " in the open", true, with(block));
             assertPassable(block + " beside a wall", true, with(block).with(1, FLOOR + 1, 0, Blocks.STONE).with(1, FLOOR + 2, 0, Blocks.STONE).with(1, FLOOR + 3, 0, Blocks.STONE));
             assertPassable(block + " under a low ceiling", false, with(block).with(0, FLOOR + 3, 0, Blocks.STONE));
-            assertPassable(block + " behind a doorway", false, with(block).with(1, FLOOR + 3, 0, Blocks.STONE));
+            assertPassable(block + " beside a doorway", true, with(block).with(1, FLOOR + 3, 0, Blocks.STONE));
             assertPassable(block + " at the height of our head", false, with(block).with(0, FLOOR, 0, Blocks.AIR));
         }
         assertPassable("a carpet", true, with(Blocks.WHITE_CARPET).with(0, FLOOR + 3, 0, Blocks.STONE));
+    }
+
+    private static double diagonal(MadeUpWorld world, int destX, int destZ) {
+        MutableMoveResult result = new MutableMoveResult();
+        MovementDiagonal.cost(world.context(), 0, FLOOR + 1, 0, destX, destZ, result);
+        return result.cost;
+    }
+
+    /**
+     * There's a doorway to the east. Who comes from there or goes there has no room to stand on it
+     */
+    @Test
+    public void onlyThoseWhoUseTheDoorwayHaveToBreakIt() {
+        for (Block block : new Block[]{Blocks.CANDLE, Blocks.DAYLIGHT_DETECTOR}) {
+            MadeUpWorld world = with(block).with(1, FLOOR + 3, 0, Blocks.STONE);
+            CalculationContext context = world.context();
+            double walking = MovementTraverse.cost(new MadeUpWorld().context(), 0, FLOOR + 1, 0, 0, 1);
+            assertEquals(block + " past the door", walking, MovementTraverse.cost(context, 0, FLOOR + 1, -1, 0, 0), 0);
+            assertEquals(block + " past the door", walking, MovementTraverse.cost(context, 0, FLOOR + 1, 0, 0, 1), 0);
+            double in = MovementTraverse.cost(context, 1, FLOOR + 1, 0, 0, 0);
+            double out = MovementTraverse.cost(context, 0, FLOOR + 1, 0, 1, 0);
+            assertTrue(block + " from the door " + in, in > walking + 5 && in < ActionCosts.COST_INF);
+            assertTrue(block + " to the door " + out, out > walking + 5 && out < ActionCosts.COST_INF);
+            assertEquals(block + " around the corner of the door", ActionCosts.COST_INF, diagonal(world, 1, 1), 0);
+            assertTrue(block + " on the other side", diagonal(world, -1, 1) < ActionCosts.COST_INF);
+
+            BetterBlockPos candle = new BetterBlockPos(0, FLOOR + 1, 0);
+            assertEquals(Collections.emptyList(), MovementHelper.lowObstaclesInTheWay(world, candle.north(), candle));
+            assertEquals(Collections.emptyList(), MovementHelper.lowObstaclesInTheWay(world, candle, candle.south()));
+            assertEquals(Collections.singletonList(candle), MovementHelper.lowObstaclesInTheWay(world, candle.east(), candle));
+            assertEquals(Collections.singletonList(candle), MovementHelper.lowObstaclesInTheWay(world, candle, candle.east()));
+        }
+    }
+
+    /**
+     * A counter with a shelf over it, nobody comes from there
+     */
+    @Test
+    public void aShelfIsNoDoorway() {
+        MadeUpWorld world = with(Blocks.CANDLE).with(1, FLOOR + 1, 0, Blocks.STONE).with(1, FLOOR + 3, 0, Blocks.STONE);
+        assertPassable("a candle beside a counter", true, world);
+        assertEquals(Collections.emptyList(), MovementHelper.lowObstaclesInTheWay(world, new BetterBlockPos(0, FLOOR + 1, 1), new BetterBlockPos(0, FLOOR + 1, 0)));
+    }
+
+    @Test
+    public void whereNothingMayBeBrokenTheyDontCloseTheWay() {
+        boolean allowBreak = TestSettings.get().allowBreak.value;
+        TestSettings.get().allowBreak.value = false;
+        try {
+            double walking = MovementTraverse.cost(new MadeUpWorld().context(), 0, FLOOR + 1, 0, 0, 1);
+            for (Block block : new Block[]{Blocks.TURTLE_EGG, Blocks.SCULK_SHRIEKER}) {
+                MadeUpWorld world = with(block);
+                assertPassable(block + " with nothing to be broken", true, world);
+                double onto = MovementTraverse.cost(world.context(), -1, FLOOR + 1, 0, 0, 0);
+                assertTrue(block + " only if there's no other way, " + onto, onto > walking * 20 && onto < ActionCosts.COST_INF);
+                assertEquals(block + " is too high to jump on", ActionCosts.COST_INF, MovementAscend.cost(with(Blocks.STONE).with(0, FLOOR + 2, 0, block).context(), -1, FLOOR + 1, 0, 0, 0), 0);
+                assertEquals(block + " diagonally", ActionCosts.COST_INF, diagonal(new MadeUpWorld().with(1, FLOOR + 1, 1, block), 1, 1), 0);
+                assertPassable(block + " under a low ceiling", false, with(block).with(0, FLOOR + 3, 0, Blocks.STONE));
+            }
+            MadeUpWorld doorway = with(Blocks.CANDLE).with(1, FLOOR + 3, 0, Blocks.STONE);
+            assertEquals("past a doorway", walking, MovementTraverse.cost(doorway.context(), 0, FLOOR + 1, -1, 0, 0), 0);
+            assertTrue("through it", MovementTraverse.cost(doorway.context(), 1, FLOOR + 1, 0, 0, 0) >= ActionCosts.COST_INF);
+        } finally {
+            TestSettings.get().allowBreak.value = allowBreak;
+        }
     }
 
     @Test

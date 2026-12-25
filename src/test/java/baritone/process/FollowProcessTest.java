@@ -21,6 +21,8 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.TestWorld;
 import baritone.api.Settings;
+import baritone.api.pathing.goals.Goal;
+import baritone.api.process.PathingCommand;
 import baritone.api.utils.IPlayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -42,6 +44,7 @@ import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class FollowProcessTest {
@@ -131,6 +134,18 @@ public class FollowProcessTest {
             super(null, null);
         }
 
+        private static Drop at(int id, double x, double y) {
+            Drop drop = TestBaritone.allocate(Drop.class);
+            drop.setId(id);
+            drop.stack = new ItemStack(Items.DIAMOND);
+            drop.moveTo(x, y);
+            return drop;
+        }
+
+        private void moveTo(double x, double y) {
+            TestBaritone.set(Entity.class, this, "position", new Vec3(x, y, 8.5));
+        }
+
         @Override
         public ItemStack getItem() {
             return stack;
@@ -152,11 +167,7 @@ public class FollowProcessTest {
         if (full) {
             Collections.fill(world.player().getInventory().items, new ItemStack(Items.DIRT, 64));
         }
-        Drop drop = TestBaritone.allocate(Drop.class);
-        drop.setId(7);
-        drop.stack = new ItemStack(Items.DIAMOND);
-        TestBaritone.set(Entity.class, drop, "position", new Vec3(8.5, 64, 8.5));
-        world.add(drop);
+        world.add(Drop.at(7, 8.5, 64));
         FollowProcess picking = new FollowProcess(TestBaritone.with(world));
         picking.pickup(stack -> true);
         return picking;
@@ -195,5 +206,67 @@ public class FollowProcessTest {
         }
         assertTrue("somebody can still make room", picking.isActive());
         assertEquals(said.toString(), 1, said.size());
+    }
+
+    // told to pick up everything, on a floor of stone
+    private FollowProcess pickingUp(TestWorld world, List<Component> said) {
+        settings.logger.value = said::add;
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", Thread.currentThread());
+        for (int x = 0; x < 16; x++) {
+            world.set(x, 63, 8, Blocks.STONE.defaultBlockState());
+        }
+        world.standAt(8.5, 64, 8.5);
+        FollowProcess picking = new FollowProcess(TestBaritone.with(world));
+        picking.pickup(stack -> true);
+        return picking;
+    }
+
+    private static Goal tick(FollowProcess picking, boolean calcFailed) {
+        assertTrue(picking.isActive());
+        PathingCommand command = picking.onTick(calcFailed, true);
+        return command == null ? null : command.goal;
+    }
+
+    @Test
+    public void whatDropsAfterOneOutOfReachIsPickedUp() {
+        TestWorld world = new TestWorld();
+        FollowProcess picking = pickingUp(world, new ArrayList<>());
+        world.add(Drop.at(7, 14.5, 80));
+        tick(picking, false);
+        assertNull(tick(picking, true));
+        assertFalse(picking.isActive());
+        world.add(Drop.at(8, 10.5, 64));
+        assertTrue(tick(picking, false).isInGoal(10, 64, 8));
+    }
+
+    /**
+     * Thrown to us, it comes out of a hand 1.3 above the ground. That's where the first search has to get to
+     */
+    @Test
+    public void whatWasStillInTheAirIsLookedForAgain() {
+        List<Component> said = new ArrayList<>();
+        TestWorld world = new TestWorld();
+        FollowProcess picking = pickingUp(world, said);
+        Drop thrown = Drop.at(7, 11.5, 65.32);
+        world.add(thrown);
+        tick(picking, false);
+        thrown.moveTo(12.5, 64);
+        tick(picking, false);
+        assertTrue(tick(picking, true).isInGoal(12, 64, 8));
+        assertEquals(said.toString(), 0, said.size());
+        assertNull("it lies there now, and there's still no way", tick(picking, true));
+    }
+
+    @Test
+    public void whatFellDuringTheSearchIsNotToBlame() {
+        TestWorld world = new TestWorld();
+        FollowProcess picking = pickingUp(world, new ArrayList<>());
+        world.add(Drop.at(7, 14.5, 80));
+        tick(picking, false);
+        world.add(Drop.at(8, 10.5, 64));
+        tick(picking, false);
+        Goal goal = tick(picking, true);
+        assertTrue(goal.isInGoal(10, 64, 8));
+        assertFalse("that is the one that there's no way to", goal.isInGoal(14, 80, 8));
     }
 }
