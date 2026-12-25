@@ -482,6 +482,10 @@ public final class SwarmBot {
         this.refills = refills;
     }
 
+    private boolean fetches() {
+        return (this.moves || this.scouts) && this.refills && this.work != null;
+    }
+
     /**
      * Whether somebody answers when the planner asks for the land, see {@link SwarmLand}
      */
@@ -525,9 +529,9 @@ public final class SwarmBot {
             can.add("sweep");
             can.add("guard");
             can.add("hurt"); // not an order either. it says so when it hears of that
-            if (this.work != null && this.refills) {
-                can.add("refill");
-            }
+        }
+        if (this.fetches()) {
+            can.add("refill");
         }
         if (this.work != null) {
             this.work.connected();
@@ -624,7 +628,7 @@ public final class SwarmBot {
                 return true;
             }
             this.newest = read.n;
-            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.moves && this.refills && this.work != null) {
+            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.fetches()) {
                 if (this.supplies == null || !this.supplies.goesOnWith(read)) {
                     this.work.drop();
                     this.supplies = new SwarmSupplies(read);
