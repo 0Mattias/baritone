@@ -1,4 +1,3 @@
-# the night report's eight finds: the fixed build, then the second build
-night-a | night | 78fa31a58fa705fa120f4de6048350b0cc602619 vs second | roof,last,stair,pool,noway
-& night-b | night | 78fa31a58fa705fa120f4de6048350b0cc602619 vs second | creative,select,surface,farm
-night-c | night | 78fa31a58fa705fa120f4de6048350b0cc602619 vs second | refused
+# many huts, the fixed build and then the second build. and the rest of the night report once more
+huts-a | night | 8b6916e89f8f95f8531a38c55d330f053f8bc3b0 vs second | huts
+& night-d | night | 8b6916e89f8f95f8531a38c55d330f053f8bc3b0 vs second | lava,stair,pool,farm
