@@ -30,8 +30,8 @@ server.
 A bot that says nothing for 20 ticks is lost. When it speaks again it is taken back, without another `hello`: its game may only have stood
 still for a moment. One that said `bye` or lost its connection has to say `hello`.
 
-After a `cannot` a bot is still there. It gets no orders until its `state` shows that it can fly again, with 3 fireworks and 20 points of
-elytra, and then it does. One `why` is for good: `don't know how`, for an order that the bot's version doesn't have.
+After a `cannot` a bot is still there. It gets no orders until its `state` shows that it can fly again, with 3 fireworks and 60 points of
+elytra (more above y 264), and then it does. One `why` is for good: `don't know how`, for an order that the bot's version doesn't have.
 
 When everybody has left, or most of those connected name another tick, the planner starts over with that clock. A single player whose clock is
 more than 200 ticks off is refused.
@@ -56,7 +56,7 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 | `glide` | `way` | Hold this look and light no fireworks. Only a test's runner gets it, to slow down on purpose |
 | `sweep` | `at`, `vel`, `from` | Like `fly`, and on the way there up on fireworks and down without them, where that is quicker. Only for a bot with `sweep` in `can` |
 | `guard` | `other`, `off`, `at`, `vel`, `from`, `foes`, `out` | Stay `off` from that player, closely, and hit any of `foes` who is in reach. Go for the first of them, or else for the one nearest to the player, as long as they are within `out` blocks of the player. Never hit anybody else. Steer by its own sight, and by `at`, `vel` and `from` only while it doesn't see the player. Only for a bot with `guard` in `can` |
-| `refill` | `at`, `rockets`, `wing`, `dim` | Fly to the chest at `at`, land near it, and take fireworks and an elytra until it has that many fireworks and an elytra with that much durability left. Then stay there. With `dim`, only while it is in that dimension. Whatever is missing there it says with `cannot`, and it looks again after a minute. When it finds no way there it lands where it is, says so, and tries again after a minute. Only for a bot with `refill` in `can` |
+| `refill` | `at`, `rockets`, `wing`, `dim` | Fly to the chest at `at`, land near it, and take fireworks and an elytra until it has that many fireworks and an elytra with that much durability left. Then stay there. With `dim`, only while it is in that dimension. Whatever is missing there it says with `cannot`, and it looks again after a minute. When it finds no way there it lands where it is, says so, and tries again after a minute. When it only came down on the way, it goes on after two seconds, twice. Only for a bot with `refill` in `can` |
 | `travel` | `to`, `land`, `dim` | Go there however far it is, by Baritone's own elytra pathfinder: take off, climb clear of what is around, look for a way, fly it, and circle there. With `land` true, or under a roof, land there instead, within 150 blocks of `to`, and be done. With `dim`, only while it is in that dimension. Only for bots with `travel` in `can` |
 | `land` | | Come down on dry ground. Over lava, water, the void or land that isn't loaded it first looks where a glide without fireworks would end: on open land, on land too narrow to circle over, or on a hillside, and where nothing hurts, such as magma or powder snow, if it can. If no glide ends well it goes to the nearest dry spot that nothing stands in the way of, with fireworks also up on a cliff or over a ridge. With nothing dry in sight it flies on, for as long as it has fireworks, and over the void too. When they are gone it comes down wherever it is. In water it swims up and stays afloat until it gets another order. On ground that hurts it goes on sneaking, because magma does nothing to whoever sneaks. Under a roof Baritone's pathfinder does the landing |
 

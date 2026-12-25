@@ -1,4 +1,4 @@
-//! `swarm-moves search|lost|escort|pack|swap [tune|unseen]`: each new way beside the simple one, on the same flights.
+//! `swarm-moves search|lost|ahead|escort|pack|swap [tune|unseen]`: each new way beside the simple one, on the same flights.
 //! RUNS=n flights for each line of the table. `swarm-moves film lost|escort|pack|swap SEED` writes one flight down, tick by tick.
 mod film;
 mod sky;
@@ -24,7 +24,7 @@ fn fly<T: Sync>(tasks: &[T], one: impl Fn(&T) -> Outcome + Sync) -> Vec<Outcome>
     all.into_iter().map(|x| x.1).collect()
 }
 
-fn net(g: &mut Rng) -> Net { Net { range: [128., 160., 320.][g.below(3) as usize], ping: g.below(5) as i32, shake: [0., 0.1, 0.3][g.below(3) as usize] } }
+fn net(g: &mut Rng) -> Net { let range = [128., 160., 320.][g.below(3) as usize]; Net { range: env("RANGE", range), ping: g.below(5) as i32, shake: [0., 0.1, 0.3][g.below(3) as usize] } }
 
 struct Task { land: usize, case: Case, seed: u64 }
 
@@ -59,6 +59,10 @@ fn main() {
             let t = make(k, 11 + k as u64, &|_, _| {});
             for (plan, new) in [("today", false), ("seek", true)] { if !wanted(plan) { continue; } row(trials::LOST[k].0, plan, fly(&t, |t| trials::lost(&lands[t.land], &t.case, new, t.seed, None))); }
         },
+        "ahead" => for k in if unseen { 0..7 } else { 0..3 } {
+            let t = make(k, 51 + k as u64, &|g, c| c.n = 2 + g.below(2) as usize);
+            for (plan, about) in [("today", -1.), ("new", 0.25)] { if !wanted(plan) { continue; } row(trials::AHEAD[k], plan, fly(&t, |t| trials::ahead(&lands[t.land], &t.case, about, t.seed, None))); }
+        },
         "escort" => {
             let styles: Vec<_> = if unseen { trials::TUNE.into_iter().chain(trials::NEW).collect() } else { trials::TUNE.to_vec() };
             for (i, st) in styles.iter().enumerate().filter(|s| std::env::var("STYLE").map_or(true, |x| x.contains(&s.1.name()))) {
@@ -79,7 +83,7 @@ fn main() {
             let t = make(0, 41 + away as u64 / 100 + lasts as u64, &|_, c| c.n = 6);
             for (plan, how) in [("today", 0), ("home when low", 1), ("swap", 2)] { if !wanted(plan) { continue; } row(&format!("{away} away, wing {}", if lasts == 20 { "plain" } else { "unbreaking" }), plan, fly(&t, |t| trials::swap(&lands[t.land], &t.case, away, lasts, how, t.seed, None))); }
         },
-        _ => { eprintln!("search, lost, escort, pack or swap"); std::process::exit(2); }
+        _ => { eprintln!("search, lost, ahead, escort, pack or swap"); std::process::exit(2); }
     }
     println!();
     for (plan, o) in &sums { line(&format!("ALL, {plan}"), o); }

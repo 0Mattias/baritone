@@ -267,10 +267,18 @@ impl Go {
         self.out.push((order.bot.clone(), Down::Order(order).line()));
     }
 
+    /// Whoever has healed or has new gear gets work again. With a little to spare, so that nobody goes up and down.
+    fn well(&mut self) {
+        let rules = &self.planner.rules;
+        let fit = |s: &State| rules.tired(&State { hp: s.hp - 4., wing: s.wing.saturating_sub(10), ..s.clone() }).is_none();
+        for b in self.planner.bots.values_mut().filter(|b| b.spent && b.state.as_ref().is_some_and(fit)) { b.spent = false; }
+    }
+
     fn stage(&mut self, now: i64) {
         // It has to be the last one, so that it gets only those whom the job doesn't want. Who is down is free again.
         let strays = *self.strays.get_or_insert_with(|| self.planner.add(Strays::default()));
         for b in self.planner.bots.values_mut().filter(|b| b.job == Some(strays) && b.state.as_ref().is_some_and(|s| !s.gliding)) { b.job = None; }
+        if now % 100 == 0 { self.well(); }
         if self.over.is_some() { return; }
         self.planner.rest(); // who is well again gets something to do again
         let Some((job, since)) = self.job else {

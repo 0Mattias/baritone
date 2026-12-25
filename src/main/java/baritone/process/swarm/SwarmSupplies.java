@@ -42,6 +42,9 @@ final class SwarmSupplies {
     SwarmOrder order;
     // somebody may fill up the chest, so it looks again after a minute
     private static final int AGAIN_TICKS = 1200;
+    // the pathfinder came down halfway, and there is enough left to go on. so it does, but not over and over again
+    private static final int GO_ON_TICKS = 40;
+    private static final int GO_ON_TIMES = 2;
     // a glide wears an elytra by one a second
     private static final double SPARE_SECONDS = 30;
     private static final double BLOCKS_A_SECOND = 25;
@@ -59,6 +62,7 @@ final class SwarmSupplies {
     private String stage;
     private int elytra;
     private long failedAt = Long.MIN_VALUE;
+    private int cameDown;
     private long inAirSince;
     private long lastInAir = Long.MIN_VALUE / 2;
 
@@ -109,13 +113,16 @@ final class SwarmSupplies {
 
     /**
      * It couldn't fly there
+     *
+     * @param down whether it stands on the ground somewhere on the way
      */
-    void noWay(final long now) {
+    void noWay(final long now, final boolean down) {
         this.failedAt = now;
+        this.cameDown = down ? this.cameDown + 1 : 0;
     }
 
     boolean mayFly(final long now) {
-        return this.failedAt == Long.MIN_VALUE || now - this.failedAt >= AGAIN_TICKS;
+        return this.failedAt == Long.MIN_VALUE || now - this.failedAt >= (this.cameDown == 0 || this.cameDown > GO_ON_TIMES ? AGAIN_TICKS : GO_ON_TICKS);
     }
 
     void fail(final String problem, final long now) {
@@ -146,6 +153,7 @@ final class SwarmSupplies {
             this.begin(); // all there. what is used up later is fetched again
             this.said = null;
             this.elytra = 0;
+            this.cameDown = 0;
             return null;
         }
         if (this.problem != null) {

@@ -30,13 +30,13 @@ flyer they go on to where it should be for 17 seconds. Off unless it's set, and 
 
 ## Longer jobs
 
-Four more things that the planner can do. All are off unless somebody starts them, and the bots need `#set swarmMoves true`. **None of it has
-been in the real game yet.** `swarm-go` starts them with real bots, and [MOVES-TEST.md](MOVES-TEST.md) is the test.
+Four more things that the planner can do. All are off unless somebody starts them, and the bots need `#set swarmMoves true`. `swarm-go`
+starts them with real bots, and [MOVES-TEST.md](MOVES-TEST.md) is the test, with what came of it.
 
 | | What it does |
 | --- | --- |
 | `Search` | Looks for somebody whom nobody sees, in a square or from where somebody was last seen. It keeps 500 guesses of where that is, and each bot flies where it rules out the most of them |
-| `Escort` | Stays with a player and hits attackers. Only those count who were named, or who hurt the player or a bot, unless the player went for them first |
+| `Escort` | Stays with a player and hits attackers. When the player is out of sight, one bot goes after them the way they went, and the others look around there. A player who stays about is seen again within a minute in 75% of simulated flights, and was in 47% before. Only those count who were named, or who hurt the player or a bot, unless the player went for them first |
 | `Pack` | Several runners at once. Bots are shared out evenly, and move over when one is caught or lost |
 | `Rules::swap` | Any job for longer than one bot's fireworks last: a full bot sets out before the other one has to go home |
 
