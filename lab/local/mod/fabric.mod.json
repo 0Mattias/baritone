@@ -1,0 +1,1 @@
+{"schemaVersion": 1, "id": "labtool", "version": "1", "name": "Flight lab", "environment": "client", "mixins": ["labtool.mixins.json"]}

@@ -12,11 +12,11 @@ def run(lab, more):
     a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("checks", nargs="+"); a.add_argument("--rounds", type=int); a = a.parse_args(more)
     s = lab.server("flat", props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "generate-structures": "false", "difficulty": "peaceful", "view-distance": 12, "simulation-distance": 10}, heap="3G").start()
     s(*RULES, f"setworldspawn 0 {G} 0", "scoreboard objectives add caught minecraft.custom:minecraft.fish_caught", "scoreboard objectives add ripe dummy")
-    pack = s.world / "datapacks/plans"; shutil.copytree(lab.src / "swarm/plans/datapack", pack, dirs_exist_ok=True); s("reload")
+    pack = s.world / "datapacks/plans"; shutil.copytree(lab.plans() / "datapack", pack, dirs_exist_ok=True); s("reload")
     d = D(lab, s, pack, a.rounds)
     for i, n in enumerate(NAMES):
         g = lab.game(n, view=12, settings={"swarmPlanner": "127.0.0.1:4747", "chatDebug": "true"}, server=s, heap="2200M"); (g.dir / "schematics").mkdir(exist_ok=True)
-        for f in (lab.src / "swarm/plans").glob("*.schem"): shutil.copy(f, g.dir / "schematics")
+        for f in (lab.plans()).glob("*.schem"): shutil.copy(f, g.dir / "schematics")
         g.start().join(); d.gs.append(g)
     for c in a.checks: lab.say(f"--- {c}"); CHECKS[c](d)
     n = sum(g.log.since(0).count("The server puts back what I break or place") for g in d.gs)
@@ -54,7 +54,7 @@ class D:
 
     def boss(self, tag):
         """The controller, waiting for four bots"""
-        p = control(self.lab, self.s, None, "--plans", self.lab.src / "swarm/plans", "--record", f"{tag}.jsonl"); p.type("wait bots 4 60"); return p
+        p = control(self.lab, self.s, None, "--plans", self.lab.plans(), "--record", f"{tag}.jsonl"); p.type("wait bots 4 60"); return p
 
     def done(self, p, seconds):
         """Waits for the newest job, then reads who. Seconds it took"""

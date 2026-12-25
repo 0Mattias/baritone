@@ -32,7 +32,7 @@ class Batch:
         self.lab, self.name = lab, name
         self.s = lab.server(f"batch-{build}", props={"level-name": "fourth-batch", "level-type": "minecraft\\:flat", "level-seed": 7770001, "generate-structures": "false", "difficulty": "peaceful", "spawn-protection": 16, "view-distance": 12, **props})
         self.g = lab.game(name, build, view=view, server=self.s, heap="3G")
-        files = lab.src / "mac-test/make_files.py"
+        files = lab.tool("make_files.py")
         # its dimensions are written for 1.21.4, and a newer server may not start with them. Nothing in parts/versions.py goes there
         if files.exists() and not lab.since(1, 21, 5): subprocess.run([sys.executable, "-I", str(files), str(self.s.world), str(self.g.dir)], check=True)
         self.s.start(); self.s(SETUP); self.g.start().join()
@@ -104,7 +104,7 @@ class Batch:
 class Slow:
     """delay.py: the same server, but further away, on 127.0.0.1:25566"""
     def __init__(self, lab, ms=50):
-        self.p = subprocess.Popen([sys.executable, "-I", str(lab.src / "mac-test/delay.py"), str(ms)], stdout=subprocess.DEVNULL); time.sleep(1)
+        self.p = subprocess.Popen([sys.executable, "-I", str(lab.tool("delay.py")), str(ms)], stdout=subprocess.DEVNULL); time.sleep(1)
     address = "127.0.0.1:25566"
     def close(self): self.p.kill(); self.p.wait()
 
