@@ -1,2 +1,1 @@
-stops | choices | 97cd1f5c83b65f3ef60f422f232827f0905932cd vs second | K7,K8,K9
-picks | choices | 97cd1f5c83b65f3ef60f422f232827f0905932cd vs second | K12,K13,K14
+next | choices | e59dde4b3ad95e00c97bc39963557b18e2718bb0 | K1,K2,K3,K4,K7,K8,K9,K12,K13,K14,K5,K6
