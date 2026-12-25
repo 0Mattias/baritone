@@ -32,6 +32,7 @@ import baritone.pathing.movement.MovementState.MovementTarget;
 import baritone.utils.pathing.MutableMoveResult;
 import java.util.HashSet;
 import java.util.Set;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -56,6 +57,8 @@ public class MovementFall extends Movement {
     // what we poured out runs off to the sides, and no way goes through it until it has dried up. that takes a moment after
     // the bucket is full again, and is never long
     private static final int DRIES_UP_TICKS = 40;
+    // our click takes the water away here at once. only the server knows whether that worked, and what ran off before it did
+    private static final int HEAR_BACK_TICKS = 4;
     private int ticksDryingUp = 0;
 
     public MovementFall(IBaritone baritone, BetterBlockPos src, BetterBlockPos dest) {
@@ -180,12 +183,16 @@ public class MovementFall extends Movement {
     }
 
     /**
-     * Whether what's left of our own water still flows where the way goes on. The next step would be impossible, and there'd
-     * be no other way either
+     * Whether what's left of our own water still flows where the way goes on, or may yet turn up there. The next step would
+     * be impossible, and there'd be no other way either
      */
     private boolean isDryingUp() {
         if (!poured || ++ticksDryingUp > DRIES_UP_TICKS) {
             return false;
+        }
+        PlayerInfo info = ctx.player().connection.getPlayerInfo(ctx.player().getUUID());
+        if (ticksDryingUp <= HEAR_BACK_TICKS + (info == null ? 0 : info.getLatency() / 50)) {
+            return true;
         }
         for (BlockPos pos : BlockPos.betweenClosed(dest.offset(-2, 0, -2), dest.offset(2, 1, 2))) {
             if (ctx.world().getBlockState(pos).getFluidState().getType() == Fluids.FLOWING_WATER) {
