@@ -25,10 +25,12 @@ import baritone.api.utils.gui.BaritoneToast;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CopperChestBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 
@@ -48,6 +50,8 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Baritone's settings. Settings apply to all Baritone instances.
@@ -254,10 +258,14 @@ public final class Settings {
             // Leave Empty by Default
     ));
 
+    private static Stream<Block> copperChests() {
+        return BuiltInRegistries.BLOCK.stream().filter(CopperChestBlock.class::isInstance); // four ages, each of them waxed or not
+    }
+
     /**
      * blocks that baritone shouldn't break, but can if it needs to.
      */
-    public final Setting<List<Block>> blocksToAvoidBreaking = new Setting<>(new ArrayList<>(Arrays.asList( // TODO can this be a HashSet or ImmutableSet?
+    public final Setting<List<Block>> blocksToAvoidBreaking = new Setting<>(Stream.concat(Stream.of( // TODO can this be a HashSet or ImmutableSet?
             Blocks.CRAFTING_TABLE,
             Blocks.FURNACE,
             Blocks.CHEST,
@@ -282,7 +290,7 @@ public final class Settings {
             Blocks.GREEN_SHULKER_BOX,
             Blocks.RED_SHULKER_BOX,
             Blocks.BLACK_SHULKER_BOX
-    )));
+    ), copperChests()).collect(Collectors.toCollection(ArrayList::new)));
 
     /**
      * this multiplies the break speed, if set above 1 it's "encourage breaking" instead
