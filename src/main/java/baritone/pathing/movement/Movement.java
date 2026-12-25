@@ -440,9 +440,10 @@ public abstract class Movement implements IMovement, MovementHelper {
             return true;
         }
         boolean somethingInTheWay = false;
-        List<BetterBlockPos> lowObstacles = MovementHelper.lowObstaclesInTheWay(new BlockStateInterface(ctx), src, dest);
-        List<BetterBlockPos> lid = MovementHelper.lidAbove(new BlockStateInterface(ctx), src, dest);
-        List<BetterBlockPos> toBreak = new ArrayList<>(MovementHelper.whatHoldsUsDown(new BlockStateInterface(ctx), src, dest));
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        List<BetterBlockPos> lowObstacles = MovementHelper.lowObstaclesInTheWay(bsi, src, dest);
+        List<BetterBlockPos> lid = MovementHelper.lidAbove(bsi, src, dest);
+        List<BetterBlockPos> toBreak = new ArrayList<>(MovementHelper.whatHoldsUsDown(bsi, src, dest));
         toBreak.addAll(lid);
         toBreak.addAll(lowObstacles);
         toBreak.addAll(Arrays.asList(positionsToBreak));
