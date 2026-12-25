@@ -38,6 +38,9 @@ public class WorldData implements IWorldData {
     public final Path directory;
     public final DimensionType dimension;
 
+    private int players; // that are in there. there can be a few bots in one game
+    private int saving;
+
     WorldData(Path directory, DimensionType dimension) {
         this.directory = directory;
         this.cache = new CachedWorld(directory.resolve("cache"), dimension);
@@ -45,11 +48,32 @@ public class WorldData implements IWorldData {
         this.dimension = dimension;
     }
 
+    synchronized void onOpen() {
+        players++;
+    }
+
     public void onClose() {
+        synchronized (this) {
+            players = Math.max(0, players - 1);
+            saving++;
+        }
         Baritone.getExecutor().execute(() -> {
             System.out.println("Started saving the world in a new thread");
-            cache.saveAfterLeaving();
+            try {
+                cache.saveAfterLeaving();
+            } finally {
+                synchronized (this) {
+                    saving--;
+                }
+            }
         });
+    }
+
+    /**
+     * Whether nobody is in there, and all of it is saved
+     */
+    synchronized boolean isLeft() {
+        return players == 0 && saving == 0;
     }
 
     @Override
