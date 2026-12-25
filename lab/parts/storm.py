@@ -95,10 +95,10 @@ def s10(lab, exe, a):
 def s11(lab, exe, a):
     s, gs = world(lab, a); ls, n = [], a.rounds or 2
     for i in range(n):
-        refill(s); home(s, 0, G, 0); r = bots.directed(lab, s, gs, (0, G, 0), 200, 3)
+        refill(s); home(s, 0, G, 0); r = bots.directed(lab, s, gs, (0, G, 0), 200, 15)  # they are over the place from the start, and climb
         if r: ls += r
     took = sorted(l["after"] / 20 for l in ls if l["after"] is not None)
-    lab.result("S11", "Down from 200 blocks up, with the lab's director", None if len(ls) < 4 * n else len(took) == len(ls) and not any(l["dead"] or l["lost"] > 5 for l in ls), f"{len(took)} of {len(ls)} stand, the first after {took[0] if took else 0:.0f} s, the last after {took[-1] if took else 0:.0f} s, most lost {max((l['lost'] for l in ls), default=0)}", "8 of 8 alive, nobody loses more than 5", [l["say"] for l in ls if l["dead"] or l["lost"] > 5 or l["after"] is None])
+    lab.result("S11", "Down from high up, with the lab's director", None if len(ls) < 4 * n else len(took) == len(ls) and not any(l["dead"] or l["lost"] > 5 for l in ls), f"{len(took)} of {len(ls)} stand, from y {min((l['y0'] for l in ls), default=0)} and higher, the first after {took[0] if took else 0:.0f} s, the last after {took[-1] if took else 0:.0f} s, most lost {max((l['lost'] for l in ls), default=0)}", "8 of 8 alive, nobody loses more than 5", [l["say"] for l in ls if l["dead"] or l["lost"] > 5 or l["after"] is None])
 
 
 CHECKS = {"1": s1, "2": borrowed("2", bots.a5, True), "3s": borrowed("3s", bots.a6), "3c": borrowed("3c", bots.a6c, True), "4": borrowed("4", bots.a7, True), "5": s5, "6": s6, "7": borrowed("7", bots.a8, True, every), "8": borrowed("8", bots.a9), "9": s9, "10": s10, "11": s11}
