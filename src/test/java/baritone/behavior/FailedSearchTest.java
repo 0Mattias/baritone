@@ -29,12 +29,17 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.IElytraProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.PathingControlManager;
 import baritone.utils.pathing.BetterWorldBorder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -43,9 +48,11 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -63,6 +70,7 @@ public class FailedSearchTest {
     private static final Goal SECOND = new GoalBlock(5, 80, 5);
 
     private boolean allowBreak;
+    private TestWorld world;
     private Baritone baritone;
     private PathingBehavior pathing;
     private PathingControlManager manager;
@@ -75,7 +83,7 @@ public class FailedSearchTest {
         allowBreak = TestSettings.get().allowBreak.value;
         TestSettings.get().allowBreak.value = false; // there is no hotbar to look for a tool in
 
-        TestWorld world = new TestWorld();
+        world = new TestWorld();
         world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
         world.standAt(5.5, 61, 5.5);
         baritone = TestBaritone.with(world);
@@ -221,6 +229,10 @@ public class FailedSearchTest {
     private void fail() {
         assertTrue("nothing is searched for", pathing.getInProgress().isPresent());
         held.forEach(CountDownLatch::countDown);
+        awaitEnd();
+    }
+
+    private void awaitEnd() {
         long giveUp = System.nanoTime() + 30_000_000_000L;
         while (pathing.getInProgress().isPresent()) {
             assertTrue("the search doesn't end", System.nanoTime() < giveUp);
@@ -261,6 +273,26 @@ public class FailedSearchTest {
     @Test
     public void aSearchThatFailsInATickIsHeardOf() {
         isHeardOf(true);
+    }
+
+    /**
+     * As when the memory runs out, or another mod has changed a method that we call
+     */
+    @Test
+    public void aSearchThatEndsInAnErrorIsHeardOf() {
+        goals.setGoalAndPath(new GoalBlock(5, 90, 5) {
+            @Override
+            public double heuristic(int x, int y, int z) {
+                throw new OutOfMemoryError("thrown by the test");
+            }
+        });
+        tick();
+        awaitEnd();
+        tick();
+        assertFalse("runs out of memory again and again", goals.isActive());
+        assertFalse(pathing.getInProgress().isPresent());
+        // the next one is searched for as always
+        isHeardOf(false);
     }
 
     private void isNotTheFailureOfTheNextGoal(boolean inTheTick, int ticksBefore) {
@@ -380,5 +412,96 @@ public class FailedSearchTest {
         fail();
         tick();
         assertEquals(1, elytra.told);
+    }
+
+    /**
+     * The end of a path on which the server has put us back all the time, after a few others that ended like that
+     */
+    private void isPutBack(int waysBefore) {
+        goals.setGoalAndPath(FIRST);
+        tick();
+        fail();
+        TestBaritone.set(PathingBehavior.class, pathing, "failedGoal", null); // as if it had found the path
+        TestBaritone.set(PathingBehavior.class, pathing, "context", hole(baritone)); // and the next one waits
+        TestBaritone.set(PathingBehavior.class, pathing, "putBackAt", baritone.getPlayerContext().playerFeet());
+        TestBaritone.set(PathingBehavior.class, pathing, "putBackMS", System.currentTimeMillis());
+        TestBaritone.set(PathingBehavior.class, pathing, "waysPutBack", waysBefore);
+        TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, null) {
+            @Override
+            public boolean onTick() {
+                return true;
+            }
+
+            @Override
+            public boolean failed() {
+                return true;
+            }
+
+            @Override
+            public boolean wasPutBackForGood() {
+                return true;
+            }
+        });
+        tick();
+    }
+
+    @Test
+    public void beingPutBackAgainAndAgainIsNoWayEither() {
+        // chat goes through Minecraft.execute, which does it right away on the thread of the game
+        Consumer<Component> logger = TestSettings.get().logger.value;
+        List<Component> said = new ArrayList<>();
+        TestSettings.get().logger.value = said::add;
+        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", Thread.currentThread());
+        try {
+            isPutBack(2);
+            assertFalse("tries it once more", pathing.getInProgress().isPresent());
+            tick();
+            assertFalse("the process wasn't told", goals.isActive());
+            assertEquals(1, said.size());
+        } finally {
+            TestSettings.get().logger.value = logger;
+            TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", null);
+        }
+    }
+
+    @Test
+    public void theServerCanHaveABadMinute() {
+        isPutBack(1);
+        assertTrue("doesn't try it again", pathing.getInProgress().isPresent());
+        tick();
+        assertTrue(goals.isActive());
+    }
+
+    /**
+     * No path goes through lava, but that's no reason to sink in it
+     */
+    @Test
+    public void swimsOutOfTheLavaFirst() {
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
+        world.set(5, 61, 5, Blocks.LAVA.defaultBlockState());
+        world.set(4, 61, 5, Blocks.LAVA.defaultBlockState());
+        world.set(3, 61, 5, Blocks.STONE.defaultBlockState());
+        goals.setGoalAndPath(FIRST);
+        tick();
+        fail();
+        for (int i = 0; i < 3; i++) {
+            tick();
+            assertTrue("gave up", goals.isActive());
+            assertFalse("searches in there", pathing.getInProgress().isPresent());
+            assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+            assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        }
+        world.standAt(3.7, 62, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        tick();
+        assertFalse("runs on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        tick();
+        assertTrue("doesn't look for a path from the shore", pathing.getInProgress().isPresent());
+    }
+
+    @Test
+    public void inLavaWithoutAShoreItIsHeardOf() {
+        world.set(5, 61, 5, Blocks.LAVA.defaultBlockState());
+        isHeardOf(false);
     }
 }

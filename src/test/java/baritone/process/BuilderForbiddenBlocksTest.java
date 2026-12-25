@@ -20,19 +20,27 @@ package baritone.process;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
+import baritone.api.pathing.movement.ActionCosts;
+import baritone.api.pathing.goals.Goal;
+import baritone.api.schematic.AbstractSchematic;
 import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerController;
 import baritone.pathing.movement.CalculationContext;
 import baritone.process.BuilderProcess.BuilderCalculationContext;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.Refused;
 import baritone.utils.pathing.BetterWorldBorder;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
 import org.junit.After;
 import org.junit.Before;
@@ -287,6 +295,54 @@ public class BuilderForbiddenBlocksTest {
     }
 
     @Test
+    public void inAdventureModeEverythingIsLeftAlone() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(row(Blocks.DIRT)));
+        TestBaritone.set(CalculationContext.class, bcc, "breaksNothing", true);
+        assertLeavesAlone(bcc);
+    }
+
+    // as in somebody's claim, for the first three of the row
+    private static void putBack(BuilderCalculationContext bcc, BlockState state) {
+        Refused refused = new Refused();
+        for (int i = 0; i < 2 * 3; i++) {
+            refused.changed(new BlockPos(i % 3, 64, 0), state);
+            for (int j = 0; j < 10; j++) {
+                refused.tick(pos -> state, (pos, ticks) -> false);
+            }
+        }
+        TestBaritone.set(CalculationContext.class, bcc, "refused", refused.known());
+    }
+
+    @Test
+    public void whatTheServerPutsBackIsLeftAlone() throws Exception {
+        Block[] row = row(Blocks.DIRT);
+        BuilderCalculationContext bcc = clear(new World(row));
+        putBack(bcc, Blocks.DIRT.defaultBlockState());
+        assertBreaks(bcc);
+        for (BetterBlockPos pos : toDo()) {
+            assertTrue("at " + pos.x, pos.x >= 3);
+        }
+        Arrays.fill(row, 3, LENGTH, Blocks.AIR);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+        assertEquals(Collections.singletonMap(Blocks.DIRT.defaultBlockState(), 3), told("inTheWay"));
+    }
+
+    @Test
+    public void holesThatTheServerKeepsOpenStayOpen() throws Exception {
+        Block[] row = row(Blocks.STONE);
+        Arrays.fill(row, 0, 3, Blocks.AIR);
+        carry(Blocks.STONE);
+        BuilderCalculationContext bcc = start(new World(row), row(Blocks.STONE));
+        assertTrue(isLeft(bcc));
+        assertEquals(3, toDo().size());
+        putBack(bcc, Blocks.AIR.defaultBlockState());
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+        assertEquals(Collections.singletonMap(Blocks.STONE.defaultBlockState(), 3), told("inTheWay"));
+    }
+
+    @Test
     public void allowBreakIsHeeded() throws Exception {
         World world = new World(row(Blocks.DIRT, Blocks.OAK_PLANKS));
         assertBreaks(clear(world));
@@ -298,6 +354,36 @@ public class BuilderForbiddenBlocksTest {
         assertEquals(5, toDo().size());
         settings.allowBreak.value = true;
         assertBreaks(clear(world));
+    }
+
+    // what it costs to put something at x 0, the first of the row
+    private double costOfPlacing(BuilderCalculationContext bcc, boolean hasThrowaway) {
+        TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", hasThrowaway);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Arrays.asList(Blocks.OAK_PLANKS.defaultBlockState(), Blocks.WHITE_CARPET.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 40D);
+        return bcc.costOfPlacingAt(0, 64, 0, Blocks.AIR.defaultBlockState());
+    }
+
+    @Test
+    public void doesNotPlanToPillarWithNothingToPlace() {
+        World world = new World(row(Blocks.AIR));
+        assertEquals("up to the ceiling of what we clear", ActionCosts.COST_INF, costOfPlacing(clear(world), false), 0);
+        assertEquals(40, costOfPlacing(clear(world), true), 0);
+        assertEquals("a block of the build itself", 0, costOfPlacing(start(world, row(Blocks.OAK_PLANKS)), false), 0);
+        assertEquals("one that we lack", ActionCosts.COST_INF, costOfPlacing(start(world, row(Blocks.GLASS)), false), 0);
+    }
+
+    /**
+     * It would put one under its feet, break it as it can't stand on it, and put it there again
+     */
+    @Test
+    public void doesNotPlanToStandOnACarpet() {
+        World world = new World(row(Blocks.AIR));
+        for (Block block : new Block[]{Blocks.WHITE_CARPET, Blocks.OAK_FENCE}) {
+            assertEquals("a throwaway, then", 60, costOfPlacing(start(world, row(block)), true), 0);
+            assertEquals(ActionCosts.COST_INF, costOfPlacing(start(world, row(block)), false), 0);
+        }
     }
 
     @Test
@@ -416,6 +502,140 @@ public class BuilderForbiddenBlocksTest {
         assertEquals(LENGTH - dug, toDo().size());
     }
 
+    private boolean waits(World world, Block block, int y) throws Exception {
+        return (boolean) call("wouldFallWrong", world, TestBaritone.get(BuilderProcess.class, builder, "schematic"), new Vec3i(0, 64, 0), 0, y, 0, block.defaultBlockState());
+    }
+
+    @Test
+    public void sandWaitsForWhatGoesBelowIt() throws Exception {
+        World world = new World(row(Blocks.AIR), row(Blocks.AIR));
+        BuilderCalculationContext bcc = start(world, row(Blocks.SANDSTONE), row(Blocks.SAND));
+        carry(Blocks.SAND);
+        assertTrue(isLeft(bcc));
+        assertNull("it would only fall", goal(bcc));
+        for (Block block : new Block[]{Blocks.AIR, Blocks.WATER, Blocks.SHORT_GRASS}) {
+            world.rows[0][0] = block;
+            assertTrue("falls through " + block, waits(world, Blocks.SAND, 65));
+            assertFalse(waits(world, Blocks.STONE, 65));
+        }
+        for (Block block : new Block[]{Blocks.SANDSTONE, Blocks.DIRT}) {
+            world.rows[0][0] = block;
+            assertFalse("lies on " + block, waits(world, Blocks.SAND, 65));
+        }
+    }
+
+    @Test
+    public void sandMayFallWhereItIsNotInTheWay() throws Exception {
+        World world = new World(row(Blocks.STONE), row(Blocks.AIR), row(Blocks.AIR), row(Blocks.AIR));
+        start(world, row(Blocks.STONE), row(Blocks.AIR), row(Blocks.SAND), row(Blocks.SAND));
+        assertTrue("there should be air below", waits(world, Blocks.SAND, 66));
+        assertFalse("there's sand wanted below", waits(new World(row(Blocks.STONE), row(Blocks.STONE), row(Blocks.AIR), row(Blocks.AIR)), Blocks.SAND, 67));
+        lowest = 2; // it doesn't matter what is below then, and some more of it reaches up from the stone
+        assertFalse(waits(world, Blocks.SAND, 66));
+        world.rows[0][0] = Blocks.AIR;
+        assertTrue("it's lost", waits(world, Blocks.SAND, 66));
+    }
+
+    @Test
+    public void halfOfADoubleSlabGetsTheOther() throws Exception {
+        BlockState half = Blocks.OAK_SLAB.defaultBlockState();
+        BlockState both = half.setValue(SlabBlock.TYPE, SlabType.DOUBLE);
+        BuilderCalculationContext bcc = start(new World(row(Blocks.OAK_SLAB)), row(Blocks.OAK_SLAB));
+        ISchematic schematic = new AbstractSchematic(LENGTH, 1, 1) {
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                return both;
+            }
+        };
+        TestBaritone.set(BuilderProcess.class, builder, "schematic", schematic);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "schematic", schematic);
+        carry(Blocks.OAK_SLAB);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue("beside it", goal.isInGoal(0, 64, 1) && goal.isInGoal(0, 65, 1));
+        assertFalse("from below it could only be broken", goal.isInGoal(0, 63, 1));
+        carry();
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+        assertTrue("" + told("missing"), told("missing").containsKey(both));
+        assertEquals(Collections.emptyMap(), told("inTheWay"));
+    }
+
+    private boolean canBeMadeOf(BlockState wanted, BlockState placeable) throws Exception {
+        return (boolean) call("containsBlockState", Collections.singletonList(placeable), wanted);
+    }
+
+    @Test
+    public void slabsAndSnowAreStacked() throws Exception {
+        BlockState slab = Blocks.OAK_SLAB.defaultBlockState();
+        BlockState both = slab.setValue(SlabBlock.TYPE, SlabType.DOUBLE);
+        assertTrue(canBeMadeOf(both, slab));
+        assertTrue(canBeMadeOf(slab, slab));
+        assertFalse(canBeMadeOf(slab, both));
+        assertFalse(canBeMadeOf(both, slab.setValue(SlabBlock.TYPE, SlabType.TOP)));
+        assertFalse(canBeMadeOf(slab.setValue(SlabBlock.TYPE, SlabType.TOP), slab));
+        assertFalse(canBeMadeOf(both, Blocks.BIRCH_SLAB.defaultBlockState()));
+        BlockState snow = Blocks.SNOW.defaultBlockState();
+        assertTrue(canBeMadeOf(snow.setValue(SnowLayerBlock.LAYERS, 5), snow));
+        assertFalse(canBeMadeOf(snow, snow.setValue(SnowLayerBlock.LAYERS, 2)));
+    }
+
+    @Test
+    public void whatIsOutsideTheWorldIsLeftOut() throws Exception {
+        for (int y : new int[]{319, -65}) { // one row is in it, one isn't
+            feet = new BetterBlockPos(0, y, 1);
+            BuilderCalculationContext bcc = start(new World(), row(Blocks.STONE), row(Blocks.STONE));
+            TestBaritone.set(BuilderProcess.class, builder, "origin", new Vec3i(0, y, 0));
+            TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", y);
+            TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+            carry(Blocks.STONE);
+            assertTrue(isLeft(bcc));
+            assertFalse(toDo().isEmpty());
+            for (BetterBlockPos pos : toDo()) {
+                assertEquals(y == 319 ? 319 : -64, pos.y);
+            }
+            // now without the one that is in it
+            lowest = y == 319 ? 1 : 0;
+            highest = y == 319 ? 1 : 0;
+            toDo().clear();
+            assertLeavesAlone(bcc);
+            assertEquals(LENGTH, TestBaritone.get(BuilderProcess.class, builder, "outsideWorld"));
+            lowest = 0;
+            highest = Integer.MAX_VALUE;
+        }
+    }
+
+    @Test
+    public void thereIsNothingToClearOutsideTheWorld() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(row(Blocks.AIR), row(Blocks.AIR)));
+        TestBaritone.set(BuilderProcess.class, builder, "origin", new Vec3i(0, 319, 0));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", 319);
+        assertFalse(isLeft(bcc));
+    }
+
+    @Test
+    public void aHoleForAnotherBlockDoesNotKeepUsFromTheRest() throws Exception {
+        World world = new World(row(Blocks.STONE), row(Blocks.AIR));
+        Block[] torch = row(Blocks.AIR);
+        torch[LENGTH - 1] = Blocks.WALL_TORCH; // there is no item that is one
+        BuilderCalculationContext bcc = start(world, row(Blocks.COBBLESTONE), torch);
+        assertBreaks(bcc);
+        // dug out and filled up again with what we got from it, to the last one
+        int done = 20;
+        Arrays.fill(world.rows[0], 0, done, Blocks.COBBLESTONE);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertBreaks(bcc);
+        for (BetterBlockPos pos : toDo()) {
+            assertEquals("the torch isn't something to do", 64, pos.y);
+            assertTrue("at " + pos.x, pos.x >= done);
+        }
+        assertEquals("only the torch is missing", Collections.singletonMap(Blocks.WALL_TORCH.defaultBlockState(), 1), told("missing"));
+        // but with a hole that needs the same, we'd only be digging more of them
+        world.rows[0][LENGTH - 1] = Blocks.AIR;
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        assertLeavesAlone(bcc);
+    }
+
     @Test
     public void goesOnlyOverTheNewLayer() throws Exception {
         settings.buildInLayers.value = true;
@@ -446,5 +666,40 @@ public class BuilderForbiddenBlocksTest {
                 assertEquals(5 * Math.min(layer * 2, rows.length), inTheWay);
             }
         }
+    }
+
+    // what's to be dug out: water at x 3, with dirt beside it at 4 and 5
+    private static Block[] pond() {
+        Block[] row = row(Blocks.AIR);
+        row[3] = Blocks.WATER;
+        row[4] = Blocks.DIRT;
+        row[5] = Blocks.DIRT;
+        return row;
+    }
+
+    /**
+     * The dirt may be what we've just filled it with, and once that's gone the water beside it is back
+     */
+    @Test
+    public void digsNothingBesideWaterThatIsStillToBeFilledIn() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(pond()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue("to the water", goal.isInGoal(3, 65, 0));
+        assertFalse("not to the dirt beside it", goal.isInGoal(4, 64, 1));
+        assertTrue("the next one doesn't matter", goal.isInGoal(5, 64, 1));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", false);
+        assertTrue("with nothing to fill it, why wait", ((Goal) goal(bcc)).isInGoal(4, 64, 1));
+    }
+
+    @Test
+    public void fillsADeepPondFromTheTop() throws Exception {
+        BuilderCalculationContext bcc = clear(new World(pond(), pond()));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue(isLeft(bcc));
+        Goal goal = (Goal) goal(bcc);
+        assertTrue(goal.isInGoal(3, 66, 0));
+        assertFalse("we'd be swimming there", goal.isInGoal(3, 65, 0));
     }
 }

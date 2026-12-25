@@ -27,6 +27,7 @@ import baritone.api.command.datatypes.NearbyPlayer;
 import baritone.api.command.exception.CommandErrorMessageException;
 import baritone.api.command.exception.CommandException;
 import baritone.api.command.helpers.TabCompleteHelper;
+import baritone.process.FollowProcess;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -66,10 +67,11 @@ public class FollowCommand extends Command {
                     entities.add((Entity) gotten);
                 }
             }
+            if (classes.isEmpty() && entities.isEmpty()) throw new NoEntitiesException();
 
             baritone.getFollowProcess().follow(
                     classes.isEmpty()
-                            ? entities::contains
+                            ? entity -> isOneOf(entities, entity)
                             : e -> classes.stream().anyMatch(c -> e.getType().equals(c))
             );
         }
@@ -77,10 +79,9 @@ public class FollowCommand extends Command {
             logDirect(String.format("Following all %s", group.name().toLowerCase(Locale.US)));
         } else {
             if (classes.isEmpty()) {
-                if (entities.isEmpty()) throw new NoEntitiesException();
                 logDirect("Following these entities:");
                 entities.stream()
-                        .map(Entity::toString)
+                        .map(FollowProcess::describe)
                         .forEach(this::logDirect);
             } else {
                 logDirect("Following these types of entities:");
@@ -91,6 +92,13 @@ public class FollowCommand extends Command {
                         .forEach(this::logDirect);
             }
         }
+    }
+
+    /**
+     * The same player, also after they logged out and in again. The game's equals goes by an id that is a new one then
+     */
+    static boolean isOneOf(List<Entity> wanted, Entity entity) {
+        return wanted.stream().anyMatch(one -> one.getUUID().equals(entity.getUUID()));
     }
 
     @Override

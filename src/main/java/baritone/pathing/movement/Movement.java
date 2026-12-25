@@ -26,11 +26,13 @@ import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
 import baritone.behavior.PathingBehavior;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.Refused;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
 public abstract class Movement implements IMovement, MovementHelper {
@@ -149,10 +151,17 @@ public abstract class Movement implements IMovement, MovementHelper {
                     currentState.setInput(Input.SPRINT, false);
                     ctx.player().setSprinting(false);
                 }
-                if (ctx.player().position().y < dest.y + 0.6) {
+                if (shouldHopInWater(currentState.getStatus())) {
                     currentState.setInput(Input.JUMP, true);
                 }
+                if (tooHighToGoIn(currentState.getStatus())) {
+                    currentState.setInput(Input.MOVE_FORWARD, false);
+                }
             }
+        }
+        // only while mining, once we're moving the movement does it. sneaking up to the last bit of the magma would keep us from stepping down
+        if (currentState.getStatus() == MovementStatus.PREPPING && Baritone.settings().allowWalkOnMagmaBlocks.value && MovementHelper.steppingOnBlocks(ctx).stream().anyMatch(block -> ctx.world().getBlockState(block).is(Blocks.MAGMA_BLOCK)) && !MovementHelper.hasFrostWalker(ctx)) {
+            currentState.setInput(Input.SNEAK, true);
         }
         if (ctx.player().isInWall()) {
             ctx.getSelectedBlock().ifPresent(pos -> MovementHelper.switchToBestToolFor(ctx, BlockStateInterface.get(ctx, pos)));
@@ -221,6 +230,50 @@ public abstract class Movement implements IMovement, MovementHelper {
     // coast distance in blocks, per block per tick of speed, at water drag 0.8: 1 / (1 - 0.8).
     // the early turn starts when the corner is closer than this
     private static final double WATER_COAST_TICKS = 5;
+
+    /**
+     * Whether to hold jump in water that we aren't swimming in, which bobs us up to where we're going.
+     * <p>
+     * Not while mining with our feet on the bottom and our head in the air: vanilla mines 5 times slower off the ground,
+     * and each hop moves the block out from under the crosshair, which starts it over
+     */
+    boolean shouldHopInWater(MovementStatus status) {
+        if (status == MovementStatus.PREPPING && ctx.playerFeet().equals(src)
+                && !MovementHelper.isLiquid(ctx, src.above()) && !MovementHelper.isLiquid(ctx, src.below())) {
+            return false;
+        }
+        double above = ctx.player().position().y - dest.y;
+        if (goesUnderLowCeiling(status)) {
+            return above < (ctx.player().onGround() ? -0.5 : 0.1);
+        }
+        return above < 0.6;
+    }
+
+    /**
+     * Whether the server has taken back what we've placed here, more than once. A path can still lead over it: a search
+     * that starts right after our click takes the block for one that's there. For movements that can't be cancelled while
+     * they wait for it, or they'd go on for ever
+     */
+    protected boolean isRefused(BetterBlockPos pos) {
+        Refused.Known refused = ((Baritone) baritone).getInputOverrideHandler().getRefused().known();
+        return refused != null && refused.contains(pos.x, pos.y, pos.z);
+    }
+
+    /**
+     * From where there's room over our head to where there's none. At the height that we usually bob at we'd only push
+     * against the edge of that ceiling, and vanilla hops a player who pushes against something up out of the water.
+     * Not while there's still something to dig, that can take longer than we can hold our breath down there
+     */
+    private boolean goesUnderLowCeiling(MovementStatus status) {
+        return status == MovementStatus.RUNNING && src.y == dest.y && !MovementHelper.canWalkThrough(ctx, dest.above(2)) && MovementHelper.canWalkThrough(ctx, src.above(2));
+    }
+
+    /**
+     * Whether to sink a bit before going on. We're 1.8 tall, so 0.2 is the most that there's room for
+     */
+    boolean tooHighToGoIn(MovementStatus status) {
+        return !ctx.player().onGround() && ctx.player().position().y > dest.y + 0.19 && goesUnderLowCeiling(status);
+    }
 
     /**
      * Holding sprint is what keeps the vanilla swim state alive, so swimming is only on the table when

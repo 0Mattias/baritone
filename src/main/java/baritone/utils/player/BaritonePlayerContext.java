@@ -72,7 +72,8 @@ public final class BaritonePlayerContext implements IPlayerContext {
     @Override
     public BetterBlockPos viewerPos() {
         final Entity entity = this.mc.getCameraEntity();
-        return entity == null ? this.playerFeet() : BetterBlockPos.from(entity.blockPosition());
+        // on farmland, paths or soul sand the player's own block position is the one they stand on
+        return entity == null || entity == this.player() ? this.playerFeet() : BetterBlockPos.from(entity.blockPosition());
     }
 
     @Override

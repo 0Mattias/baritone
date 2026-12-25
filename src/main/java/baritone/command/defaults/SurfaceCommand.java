@@ -24,10 +24,15 @@ import baritone.api.command.exception.CommandException;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.utils.BetterBlockPos;
+import baritone.pathing.movement.MovementHelper;
+import baritone.utils.BlockStateInterface;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class SurfaceCommand extends Command {
 
@@ -40,6 +45,20 @@ public class SurfaceCommand extends Command {
         final BetterBlockPos playerPos = ctx.playerFeet();
         final int surfaceLevel = ctx.world().getSeaLevel();
         final int maxY = ctx.world().getMaxY();
+
+        if (!ctx.world().dimensionType().hasCeiling()) {
+            // near a window, a door or the mouth of a cave there is daylight, and nothing to get out of
+            final boolean daylight = playerPos.getY() >= surfaceLevel && ctx.world().getBrightness(LightLayer.SKY, playerPos.above()) >= 8;
+            final Goal goal = daylight ? null : surfaceAbove(new BlockStateInterface(ctx), playerPos, maxY);
+            if (goal != null) {
+                logDirect(String.format("Going to: %s", goal.toString()));
+                baritone.getCustomGoalProcess().setGoalAndPath(goal);
+            } else {
+                // swimming in the sea counts, the bottom of a ravine doesn't
+                logDirect(playerPos.getY() >= surfaceLevel - 1 ? "Already at surface" : "No higher location found");
+            }
+            return;
+        }
 
         // Ensure this command will not run if you are above the surface level and the block above you is air
         // As this would imply that your are already on the open surface
@@ -61,6 +80,26 @@ public class SurfaceCommand extends Command {
             }
         }
         logDirect("No higher location found");
+    }
+
+    /**
+     * Where the sky begins above the player, or null if it already does right over their head. There can be rock,
+     * caves and houses in between, so this looks from the top down.
+     */
+    static Goal surfaceAbove(BlockStateInterface bsi, BetterBlockPos feet, int maxY) {
+        for (int y = maxY; y > feet.y; y--) {
+            BlockState state = bsi.get0(feet.x, y, feet.z);
+            if (state.getBlock() instanceof LeavesBlock) {
+                continue; // under a tree is outside too
+            }
+            if (!MovementHelper.canWalkThrough(bsi, feet.x, y, feet.z, state)) {
+                return new GoalBlock(feet.x, y + 1, feet.z);
+            }
+            if (MovementHelper.isWater(state)) {
+                return new GoalBlock(feet.x, y, feet.z); // swimming in the top layer, there's no standing above it
+            }
+        }
+        return null;
     }
 
     @Override
