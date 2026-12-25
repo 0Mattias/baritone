@@ -1631,7 +1631,7 @@ public final class ElytraBehavior implements Helper {
         AABB hitbox = context.boundingBox;
         List<Vec3> displacement = new ArrayList<>(ticks + 1);
         displacement.add(Vec3.ZERO);
-        int remainingTicksBoosted = context.boost.isBoosted() ? context.boost.getGuaranteedBoostTicks() : 0;
+        int remainingTicksBoosted = ticksBoosted;
 
         for (int i = 0; i < ticks; i++) {
             final double cx = hitbox.minX + (hitbox.maxX - hitbox.minX) * 0.5D;
@@ -2012,7 +2012,7 @@ public final class ElytraBehavior implements Helper {
         Vec3 pos = context.start;
         Vec3 motion = context.motion;
         AABB hitbox = context.boundingBox;
-        int remainingTicksBoosted = context.boost.isBoosted() ? context.boost.getGuaranteedBoostTicks() : 0;
+        int remainingTicksBoosted = ticksBoosted;
         // first towards dest with the pitch that was solved for, as simulate did, then along the path
         boolean aiming = true;
         int next = index;
