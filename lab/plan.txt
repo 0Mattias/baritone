@@ -1,4 +1,9 @@
-# the review's join of the building fixes, and nobody makes room in the house next door
-N-pairs | together | 0d418385ba7d204fca69992ef64ba12f767872ef | 5.pairs
-N-chests | together | 0d418385ba7d204fca69992ef64ba12f767872ef | 5.9 --rounds 6
-N-house | together | 0d418385ba7d204fca69992ef64ba12f767872ef | 5.2 5.3 5.4 --rounds 3
+# is somebody shut in more often since the review's join? the same house by four bots, before it, with it, and with the newest
+before-1 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.3 --rounds 12
+before-2 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.3 --rounds 12
+before-3 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.3 --rounds 12
+join-1 | together | e9e3aaeca05756b09ab89afd8e5133fdf574f94e | 5.3 --rounds 12
+join-2 | together | e9e3aaeca05756b09ab89afd8e5133fdf574f94e | 5.3 --rounds 12
+join-3 | together | e9e3aaeca05756b09ab89afd8e5133fdf574f94e | 5.3 --rounds 12
+newest-1 | together | d3435c14cdbf09c6d65121154435704e81a8b871 | 5.3 --rounds 12
+newest-2 | together | d3435c14cdbf09c6d65121154435704e81a8b871 | 5.3 --rounds 12

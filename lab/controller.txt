@@ -1,1 +1,1 @@
-0505ee2268c756abb92158ac3dfda36b14461818 claude/building-lab-controller, version 4.3 (f1e3029 of baritone-control) without its window
+ae1d60ffa4ece90e597cf2702d96ccf709daed7b claude/building-lab-controller, version 4.3 (99f6208 of baritone-control) without its window
