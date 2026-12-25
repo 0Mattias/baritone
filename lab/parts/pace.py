@@ -71,7 +71,7 @@ def dig(b, i):
 
 def farm(b, i):
     "#farm 80 ripe wheat"
-    b.clean(); b.c("forceload add 0 29000 63 29031", "(2 s)", "fill 10 -61 29010 18 -61 29018 farmland[moisture=7]", "setblock 14 -61 29014 water", "fill 10 -60 29010 18 -60 29018 wheat[age=7]", "setblock 14 -60 29014 air", "tp @p 14.5 -60 29008.5", "give @p wheat_seeds 64", "(2 s)"); b.t("#farm 8")
+    b.clean(); b.c("forceload add 0 29000 63 29031", "(2 s)", "fill 10 -61 29010 18 -61 29018 farmland[moisture=7]", "setblock 14 -61 29014 water", "fill 10 -60 29010 18 -60 29018 wheat[age=7]", "setblock 14 -60 29014 air", "tp @p 14.5 -60 29008.5", "give @p wheat_seeds 64", "(2 s)"); b.t("#farm 16")
     left = lambda: sum("wheat[age=7]" in c for c in b.cells(10, -60, 29010, 18, -60, 29018).values()); t = seconds(b, lambda: not left(), 120); time.sleep(3); n = b.fill("fill 10 -60 29010 18 -60 29018 air replace wheat[age=7]"); young = b.fill("fill 10 -60 29010 18 -60 29018 air replace wheat"); b.t("#stop"); b.c("fill 10 -61 29010 18 -61 29018 grass_block", "kill @e[type=item]"); return t, (80 - n + young) / 160
 
 

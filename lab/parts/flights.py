@@ -3,6 +3,7 @@
 
     flights shaft --n 20 | flights routes --only H1,H7 --n 3 [--view 12] [--set "elytraFindWayOut false"] [--vs]"""
 import argparse, re, json, pathlib, time
+from lab import slowly  # new land takes the computer as long as ever, so it's made in real time
 
 ROUTES = json.loads((pathlib.Path(__file__).parent.parent / "data/routes.json").read_text())
 LIMIT = 6000  # ticks, as overnight
@@ -62,7 +63,7 @@ def run(lab, more):
         for build in (["new", "old"] if a.vs else ["new"]):
             g = lab.game(f"{build.capitalize()}{len(lab.games)}", build, view=a.view, heap="3G").start().join()
             for n in [n for n in names if ROUTES[n]["seed"] == seed]:
-                if a.warm and build == "new": f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set); lab.say(f"to make the land, {n}: {f['end']} after {f['ticks']} ticks, not counted")
+                if a.warm and build == "new": f = slowly(fly)(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set); lab.say(f"to make the land, {n}: {f['end']} after {f['ticks']} ticks, not counted")
                 for i in range(a.n):
                     if a.fresh and tally: g.stop(); g.start().join()
                     f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set)
