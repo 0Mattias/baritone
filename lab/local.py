@@ -77,7 +77,7 @@ def fly(a):
         m = home / "mod-src"; shutil.rmtree(m, ignore_errors=True); m.mkdir(parents=True); shutil.copy(src / "gradle.properties", m); sh(sys.executable, here / "mod.py", "put", m, check=True); gradle(m, mod, True)
     n = f"{part}-{time.strftime('%H%M%S')}-{os.getpid()}"; out = home / f"out/{n}"
     c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
-    if "lab.control" in (here / f"parts/{part}.py").read_text() or re.search("from swarm|import swarm", (here / f"parts/{part}.py").read_text()): c += ["--control", os.environ.get("LAB_CONTROL") or controller()]
+    if (re.search("control\\(", (here / f"parts/{part}.py").read_text()) or "lab.control" in (here / f"parts/{part}.py").read_text()) or os.environ.get("LAB_CONTROL"): c += ["--control", os.environ.get("LAB_CONTROL") or controller()]
     if os.geteuid() == 0 and shutil.which("unshare"): c = ["unshare", "-n", sys.executable, here / "lo.py", *c]  # so two flights at once don't take each other's ports, and nobody else reaches the server
     e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}"); sys.exit(e)
 
