@@ -108,6 +108,8 @@ pub struct Brain {
     hangs: u32,
     /// Since when it waits for an enderman that doesn't come
     lurks: f64,
+    /// Since when it stands at a spawner that nothing comes out of
+    waits: f64,
     /// When and where it threw something away
     tossed: (f64, f64, f64),
     /// When and where it was out of air
@@ -144,6 +146,7 @@ impl Brain {
             hung_at: (0.0, 0.0),
             hangs: 0,
             lurks: 0.0,
+            waits: 0.0,
             tossed: (0.0, 0.0, 0.0),
             soaked: vec![],
             last: None,

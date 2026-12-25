@@ -181,7 +181,7 @@ fn wanted(dim: Dim) -> &'static [&'static [(&'static str, Option<Spot>)]] {
             &[("#logs", Some(Spot::Logs)), ("water", Some(Spot::Water)), ("lava", Some(Spot::Lava)), ("gravel", Some(Spot::Gravel)), ("hay_block", Some(Spot::Hay)), ("#beds", Some(Spot::Beds)), ("obsidian", None), ("nether_portal", None)],
             &[("#coal_ores", Some(Spot::Coal)), ("#iron_ores", Some(Spot::Iron)), ("gold_ore", Some(Spot::Gold)), ("#diamond_ores", Some(Spot::Diamond)), ("end_portal", None), ("end_portal_frame[eye=false]", Some(Spot::Frames))],
         ],
-        Dim::Nether => &[&[("spawner", Some(Spot::Blazes)), ("warped_nylium", Some(Spot::Warped)), ("nether_portal", None)]],
+        Dim::Nether => &[&[("nether_bricks", Some(Spot::Bricks)), ("spawner", Some(Spot::Blazes)), ("warped_nylium", Some(Spot::Warped)), ("nether_portal", None)]],
         Dim::End => &[&[("purpur_block", Some(Spot::City)), ("dragon_wall_head", Some(Spot::Ship)), ("end_stone", Some(Spot::Island))]],
     }
 }
@@ -533,6 +533,10 @@ impl Talker {
                     if spot == Spot::Beds && at[1] < 50.0 {
                         continue;
                     }
+                    // in a bastion it's magma cubes that come out of it
+                    if spot == Spot::Blazes && !self.known.iter().any(|(k, v)| k.0 == self.dim && k.1 == Spot::Bricks && v.0 > 0 && (k.2 - chunk(at[0])).abs() <= 2 && (k.3 - chunk(at[2])).abs() <= 2) {
+                        continue;
+                    }
                     there.insert((spot, chunk(at[0]), chunk(at[2])), (n + (spot == Spot::Frames) as u32, at));
                 }
                 self.compare(spot, &there, if spot == Spot::Frames { -1 } else { SURE });
@@ -824,7 +828,13 @@ impl Talker {
                     return Act(go([me[0], top, me[2]], 3, 2));
                 }
                 if phase == 0 {
-                    return Act(go([x, 64.0, z], 2, ANY));
+                    // the chunk is where it is, and the height counts as well
+                    let there = |spot| self.known.get(&(self.dim, spot, chunk(x), chunk(z))).filter(|k| k.0 > 0 && self.dim == Dim::Nether && x == chunk(x) as f64 * 16.0 + 8.0 && z == chunk(z) as f64 * 16.0 + 8.0).map(|k| k.1);
+                    return match (there(Spot::Blazes), there(Spot::Bricks)) {
+                        (Some(at), _) => Act(go(at, 4, 3)),
+                        (_, Some(at)) => Act(go(at, 6, ANY)),
+                        _ => Act(go([x, 64.0, z], 2, ANY)),
+                    };
                 }
                 match last {
                     Some(Err(_)) if self.dim == Dim::End && self.count(Item::EndStone) + self.count(Item::Cobble) + self.count(Item::Netherrack) == 0 => stuck(Why::Lacks),

@@ -27,6 +27,8 @@ pub enum Spot {
     Beds,
     /// The spawner that blazes come out of
     Blazes,
+    /// Part of a fortress
+    Bricks,
     /// A forest full of endermen
     Warped,
     /// Frames of an End portal. `n` is how many still need an eye

@@ -797,6 +797,9 @@ impl Brain {
         if self.order != Order::Ambush {
             self.lurks = s.t;
         }
+        if self.order != Order::Wait || near(Kind::Blaze, 24.0).is_some() {
+            self.waits = s.t;
+        }
         // in good armour it goes to them if none comes by itself, whoever else is about, but not into a crowd
         let done = matches!(self.order, Order::Fight { .. }) && matches!(s.how, How::Stuck(_));
         if pearls > 0
@@ -817,6 +820,18 @@ impl Brain {
             self.mem.forget(s.dim, Spot::Warped, k.x, k.z);
         }
         let blazes = self.mem.near(s, Spot::Blazes, 1).filter(|_| rods > 0);
+        // no spawner in sight yet: along the fortress, there are two in most of them
+        let mut blazes = blazes;
+        while rods > 0
+            && blazes.is_none()
+            && let Some(k) = self.mem.near(s, Spot::Bricks, 1)
+        {
+            if s.far(k.x, k.z) > 20.0 {
+                blazes = Some(k);
+            } else {
+                self.mem.forget(s.dim, Spot::Bricks, k.x, k.z);
+            }
+        }
         let forest = self.mem.near(s, Spot::Warped, 1).filter(|_| pearls > 0);
         let far = |k: &super::memory::Known| s.far(k.x, k.z);
         let to = match (blazes, forest) {
@@ -824,6 +839,7 @@ impl Brain {
             (a, b) => a.map(|a| (a, "to the blazes")).or(b.map(|b| (b, "to the endermen"))),
         };
         match to {
+            Some((k, _)) if s.how == How::Going && self.order == (Order::Go { x: k.x, z: k.z }) => Order::Go { x: k.x, z: k.z },
             // putting up the roof takes it a few steps away, and that is no reason to begin again
             Some((k, why)) if s.far(k.x, k.z) < if self.order == Order::Ambush { 20.0 } else { 6.0 } => {
                 self.say("wait for the next one");
@@ -833,6 +849,11 @@ impl Brain {
                     }
                     if s.can.may(&Order::Ambush) { Order::Ambush } else { Order::Wait }
                 } else {
+                    // it may be walled in, or too light around it
+                    if s.t - self.waits > 75.0 && near(Kind::Blaze, 40.0).is_none() {
+                        self.waits = s.t;
+                        self.mem.forget(s.dim, Spot::Blazes, k.x, k.z);
+                    }
                     Order::Wait
                 }
             }
