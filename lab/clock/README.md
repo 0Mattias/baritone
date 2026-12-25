@@ -27,6 +27,8 @@ LAB_TIMER=Runner:3 python3 lab/local.py fly "bots | 1a2b3c... | A1"        # onl
 | `flights`: elytra in the Nether | `LAB_FASTER=4` | about 1.2 times | yes, 10 of 10 landed unhurt |
 | `bots`: four games at once | nothing | | the computer is busy with them already |
 
+**One command for it, for the parts on foot:** `python3 lab/local.py quick "core | 1a2b3c... | 1.3,1.12"`. What doesn't pass flies once more at normal speed by itself. All of core, batch34, batch56, batch789, batch10, gaps, build and skills on 4fcb1e154, Dec 25: 4 hours 10 minutes of test in 1 hour 54, with two or three of them side by side most of the time. One alone gets about 3 times as fast. Both speeds left the same checks open. Missed on the fast clock only: 1.2, 1.5, 3.23, 9.5 and one of three portals in the skills.
+
 **A pass counts, a miss gets flown again at normal speed.** A few things hang on a single tick of the server or on how long the computer takes to load land, and those can miss on a faster clock:
 
 - **1.2, the water bucket while the player looks around:** misses 7 of 39 falls at 5 times, 0 of 33 at normal speed. The water spreads one tick before he picks it up again, he finds no way through it and gives up. Fly it at normal speed.
