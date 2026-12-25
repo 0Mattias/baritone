@@ -3,8 +3,9 @@
     local.py setup [VERSION]             gets the game, the server and the builds' sources ready, and starts both once
     local.py fly "PART | BUILD | MORE"   flies a line of the plan here: BUILD is a name out of builds.txt or a commit, "A vs B" two of them
     local.py fly --dir CHECKOUT "PART | MORE"   the same with the build of a checkout on this computer, not pushed yet
+LAB_CONTROL=FILE in front takes a controller of your own for the parts with several bots.
 Everything lies in ~/flight-lab. The servers listen on 127.0.0.1 only."""
-import hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
+import fcntl, hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
 here = pathlib.Path(__file__).parent; sys.path.insert(0, str(here)); home = pathlib.Path(os.environ.get("LAB_HOME", pathlib.Path.home() / "flight-lab"))
 import mc
 FORK = "0mattias/baritone"
@@ -24,6 +25,7 @@ def game(version):
 
 def gradle(src, out, mod=False):
     """Builds the Fabric jar of a checkout with Fabric's own Loom, or the lab's mod. The same source as on GitHub, another build tool: Baritone's own asks for a site that our computers may not open"""
+    home.mkdir(parents=True, exist_ok=True); held = open(home / "build.lock", "w"); fcntl.flock(held, fcntl.LOCK_EX)  # one build at a time, they share a folder. Let go of when this returns
     d = home / ("build-mod" if mod else "build"); shutil.copytree(here / "local", d, dirs_exist_ok=True); shutil.rmtree(d / "build", ignore_errors=True); g = shutil.which("gradle") or sys.exit("gradle 8.12 or newer is missing")
     for i in range(6):  # Maven Central holds back who asks too often. What came so far is kept
         r = sh(g, "--no-daemon", "--max-workers=3", "build", "-x", "test", f"-Psrc={src}", *(["-Pkind=mod"] if mod else []), cwd=d, capture_output=True, text=True)
@@ -36,8 +38,17 @@ def gradle(src, out, mod=False):
 
 def source(commit):
     src = home / f"src/{commit}"
-    if not (src / "build.gradle").exists(): sh("git", "init", "-q", src); sh("git", "-C", src, "fetch", "-q", "--depth", 1, f"https://github.com/{FORK}", commit, check=True); sh("git", "-C", src, "checkout", "-q", "FETCH_HEAD", check=True)
+    if not (src / ".git/FETCH_HEAD").exists(): sh("git", "init", "-q", src); sh("git", "-C", src, "fetch", "-q", "--depth", 1, f"https://github.com/{FORK}", commit, check=True); sh("git", "-C", src, "checkout", "-q", "FETCH_HEAD", check=True)
     return src
+
+
+def controller():
+    """The bots' controller, out of its source on the fork. Five minutes or so, once for each commit"""
+    commit = (here / "controller.txt").read_text().split()[0]; f = home / f"control/{commit}/baritone-control"
+    if not f.exists():
+        shutil.which("cargo") or sys.exit("cargo is missing, and the bots' controller is written in Rust"); print("building the bots' controller", flush=True)
+        sh("cargo", "build", "--release", "-q", cwd=source(commit), check=True); f.parent.mkdir(parents=True); shutil.copy(source(commit) / "target/release/baritone-control", f)
+    return f
 
 
 def setup(version=mc.VERSION):
@@ -64,9 +75,10 @@ def fly(a):
     mod = home / f"labtool-{hashlib.sha256(b''.join(f.read_bytes() for f in sorted((here / 'mod').rglob('*.java')))).hexdigest()[:8]}.jar"
     if not mod.exists():
         m = home / "mod-src"; shutil.rmtree(m, ignore_errors=True); m.mkdir(parents=True); shutil.copy(src / "gradle.properties", m); sh(sys.executable, here / "mod.py", "put", m, check=True); gradle(m, mod, True)
-    n = f"{part}-{time.strftime('%H%M%S')}"; out = home / f"out/{n}"
+    n = f"{part}-{time.strftime('%H%M%S')}-{os.getpid()}"; out = home / f"out/{n}"
     c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
-    if (home / "baritone-control").exists(): c += ["--control", home / "baritone-control"]
+    if "lab.control" in (here / f"parts/{part}.py").read_text() or re.search("from swarm|import swarm", (here / f"parts/{part}.py").read_text()): c += ["--control", os.environ.get("LAB_CONTROL") or controller()]
+    if os.geteuid() == 0 and shutil.which("unshare"): c = ["unshare", "-n", sys.executable, here / "lo.py", *c]  # so two flights at once don't take each other's ports, and nobody else reaches the server
     e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}"); sys.exit(e)
 
 

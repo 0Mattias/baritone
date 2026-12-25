@@ -15,11 +15,12 @@ def fly(lab, s, g, goal, start, settings=(), limit=LIMIT, over=None):
     s(f"clear {g.name}", f"item replace entity {g.name} armor.chest with elytra", f"give {g.name} firework_rocket 640", f"effect give {g.name} instant_health 1 10", f"effect give {g.name} saturation 1 10")
     time.sleep(0.5)
     if "nether" not in g.state()["dim"]:  # the way between two worlds takes a while, and #elytra typed too early does nothing. So go there first
-        s(f"effect give {g.name} resistance 12 4 true", f"effect give {g.name} fire_resistance 12 0 true", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0"); g.until(lambda q: "nether" in q["dim"] and g.do("screen") not in ("loading", "connecting"), 40); time.sleep(3); s(f"effect clear {g.name}", f"effect give {g.name} instant_health 1 10")
+        s(f"effect give {g.name} resistance 12 4 true", f"effect give {g.name} fire_resistance 12 0 true", f"effect give {g.name} slow_falling 12 0 true", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0"); g.until(lambda q: "nether" in q["dim"] and g.do("screen") not in ("loading", "connecting"), 40); time.sleep(3); s(f"effect clear {g.name}", f"effect give {g.name} instant_health 1 10")
     before = len(g.ticks()); mark = g.mark()
     g.say(f"#goal {goal[0]:.0f} {goal[1]:.0f}")
-    s(f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0")
-    g.say("#elytra")
+    # he hangs there until #elytra is typed. A slow machine takes a second for that, and he'd be down on the ground, or in the lava below
+    s(f"attribute {g.name} minecraft:gravity base set 0", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0")
+    g.say("#elytra"); s(f"attribute {g.name} minecraft:gravity base set 0.08")
     t0, why = time.monotonic(), "TIMEOUT"
     t1 = g.state()["time"]
     while time.monotonic() - t0 < limit / 20 * 2:
