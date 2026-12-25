@@ -70,6 +70,7 @@ import net.minecraft.world.item.StandingAndWallBlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -2603,7 +2604,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     // there we'd swim, and we only place something with our feet on the ground
     private static boolean isDeep(BuilderCalculationContext bcc, BetterBlockPos feet) {
-        return bcc.bsi.get0(feet).getBlock() instanceof LiquidBlock && bcc.bsi.get0(feet.below()).getBlock() instanceof LiquidBlock;
+        return isOnlyWater(bcc.bsi.get0(feet)) && isOnlyWater(bcc.bsi.get0(feet.below()));
+    }
+
+    // kelp, seagrass or a coral in it don't hold us either
+    private static boolean isOnlyWater(BlockState state) {
+        return state.getBlock() instanceof LiquidBlock || !state.getFluidState().isEmpty() && state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
     }
 
     /**

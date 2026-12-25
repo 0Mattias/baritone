@@ -1194,6 +1194,15 @@ public class BuilderTickTest {
         PathingCommand command = want(upperSlab(), Items.OAK_SLAB);
         assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1)); // with something under our feet
         assertFalse("swims to " + command.goal, goesInto(command, SIZE + 1, 63, 1) || goesInto(command, SIZE, 63, 2));
+        for (Block grows : new Block[]{Blocks.KELP_PLANT, Blocks.SEAGRASS, Blocks.TUBE_CORAL_FAN}) {
+            for (int x = SIZE; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    put(x, 62, z, grows);
+                }
+            }
+            command = builder.onTick(false, true);
+            assertFalse("swims above " + grows + " to " + command.goal, goesInto(command, SIZE + 1, 63, 1) || goesInto(command, SIZE, 63, 2));
+        }
         for (int x = SIZE; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 put(x, 62, z, Blocks.STONE);
