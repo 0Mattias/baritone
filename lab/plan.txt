@@ -1,6 +1,5 @@
-# known faults, I: what he remembers of a place
-I-bag | known_I | I1 vs fork17 | --only bag
-I-logins | known_I | I1 vs fork17 | --only logins
-I-roofless | known_I | I1 vs fork17 | --only roofless --n 8
-I-routes | flights | I1 | routes --n 1
-I-core | core | I1 |
+# known faults, I: the fork as it is now in the same scenes, and what lies around a goal
+I-old | known_I | fork17 | --only bag,logins
+I-oldroof | known_I | fork17 | --only roofless --n 8
+I-oldlevel | known_I | fork17 | --only level --n 8
+I-ground | known_I | fork17 | --ground 7720001:-8491:-3046
