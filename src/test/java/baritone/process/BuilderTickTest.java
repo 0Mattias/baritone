@@ -829,6 +829,31 @@ public class BuilderTickTest {
         assertFalse("says " + chat, builder.isPaused());
     }
 
+    /**
+     * He has dug his way in through the wall and the lid, and is half through. If it went on it would be in the water, fill in
+     * what is above that, and have to break the next wall to get back down
+     */
+    @Test
+    public void stopsInTheWallBeforeTheWaterThatItFillsIn() {
+        for (int x = 10; x < 13; x++) {
+            for (int y = 64; y < 67; y++) {
+                for (int z = 10; z < 13; z++) {
+                    put(x, y, z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        put(11, 64, 11, Blocks.WATER);
+        put(11, 65, 11, Blocks.WATER);
+        put(11, 66, 11, Blocks.AIR);
+        put(11, 66, 10, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        builder.build("block", new FillSchematic(3, 3, 3, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(10, 64, 10));
+        sneakAt(11.5, 66, 10.9);
+        PathingCommand command = builder.onTick(false, false); // in the middle of a step
+        assertNotNull(command.goal);
+        assertTrue("stays down there, at " + command.goal, goesInto(command, 11, 67, 10)); // up again, and this one goes back in below us
+    }
+
     // sneaking, as we do to place something
     private void sneakAt(double x, double y, double z) {
         TestBaritone.set(Entity.class, player, "position", new Vec3(x, y, z));
