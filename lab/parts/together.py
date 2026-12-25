@@ -1,6 +1,6 @@
 """Part D: bots build, farm and fish together, with the controller 4.2. together 5.2 5.3 5.4 5.5 5.6 5.7 5.8 5.9 5.10 5.11 5.12 5.13 5.14 [--rounds N].
 FIFTH-TEST.md says how. The ground: polished andesite two deep under each plan and 8 blocks out, counted afterwards."""
-import argparse, math, re, shutil, statistics, time
+import argparse, math, re, shutil, statistics, threading, time
 from swarm import *
 
 HOUSE = {"cobblestone": 81, "oak_planks": 64, "oak_slab": 81}
@@ -58,7 +58,20 @@ class D:
 
     def done(self, p, seconds):
         """Waits for the newest job, then reads who. Seconds it took"""
-        n = len(p.lines); t = time.monotonic(); p.type(f"wait done {seconds}"); p.type("who"); p.wait(r"^Bot3\s", seconds + 90, n); return time.monotonic() - t, any("Not so in time" in l for l in p.lines[n:])
+        n = len(p.lines); t = time.monotonic(); over = threading.Event(); w = threading.Thread(target=self.watch, args=(over,), daemon=True); w.start(); p.type(f"wait done {seconds}"); p.type("who"); p.wait(r"^Bot3\s", seconds + 90, n); over.set(); w.join(10); return time.monotonic() - t, any("Not so in time" in l for l in p.lines[n:])
+
+    def watch(self, over, most=10):
+        """Tells of the first few times that a bot stands still for 12 seconds above the ground: where exactly, and what is around him"""
+        at = {}
+        while not over.wait(1) and most:
+            for g in self.lab.gs:
+                try: st = g.state()
+                except Exception: return
+                if st is None: continue
+                a = at.get(g.name)
+                if a is None or math.dist(a[0], st["pos"]) > .3: at[g.name] = (st["pos"], time.monotonic(), False)
+                elif not a[2] and time.monotonic() - a[1] > 12 and st["pos"][1] > G + .4 and most:
+                    at[g.name] = (a[0], a[1], True); most -= 1; self.lab.say(f"  {g.name} stands for 12 s at {[round(c, 2) for c in st['pos']]}, looks {st['yaw']:.0f} {st['pitch']:.0f}, {st['flags']}, screen {g.do('screen')}; {g.around(st['pos'])}")
 
     def end(self, p): p.type("stop now"); time.sleep(2); p.type("quit now"); p.end(20)
 

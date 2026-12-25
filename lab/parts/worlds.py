@@ -87,25 +87,9 @@ class World:
 
     def put(self, x, y, z, dim="overworld"): self.s(f"effect give {self.g.name} resistance 4 4 true", f"execute in minecraft:{dim} run tp {self.g.name} {x}.5 {y} {z}.5"); self.g.until(lambda q: dim in q["dim"] and self.g.do("screen") not in ("loading", "connecting"), 40); time.sleep(4.5)
 
-    def dump(self, x1, y1, z1, x2, y2, z2):
-        """{(x, y, z): block} as his own game sees it"""
-        f = self.g.dir / "box.txt"; self.g.do(f"dump {x1} {y1} {z1} {x2} {y2} {z2} {f}"); cells = []
-        for l in f.read_text().split("\n"):
-            if l: n, b = l.split(" ", 1); cells += [b] * int(n)
-        return dict(zip(((x, y, z) for y in range(y1, y2 + 1) for z in range(z1, z2 + 1) for x in range(x1, x2 + 1)), cells))
-
-    def around(self, at):
-        """What stands around him, layer by layer from two below his feet: rows from north to south, west to east"""
-        x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
-        for j in range(y - 2, y + 4):
-            for k in range(z - 2, z + 3):
-                for i in range(x - 2, x + 3): key.setdefault(b[i, j, k], chr(65 + len(key) - 2))
-            out.append(f"y{j - y:+d} " + "/".join("".join(key[b[i, j, k]] for i in range(x - 2, x + 3)) for k in range(z - 2, z + 3)))
-        return f"around {x} {y} {z}: " + "  ".join(out) + "; " + ", ".join(f"{v} {k}" for k, v in key.items() if v != ".")
-
     def house(self):
         """The blocks of the house that aren't right, and what stands there"""
-        x, y, z = self.site; b = self.dump(x, y, z, x + 8, y + 4, z + 8); bad = []
+        x, y, z = self.site; b = self.g.dump(x, y, z, x + 8, y + 4, z + 8); bad = []
         for l in (self.lab.src / "swarm/plans/datapack/data/swarm/function/house.mcfunction").read_text().split("\n"):
             m = re.match(r"execute if block ~(\d+) ~(\d+) ~(\d+) minecraft:(\w+)(?:\[(.*?)\])? run .*right", l)
             if m:
@@ -143,7 +127,7 @@ class World:
         seconds = time.monotonic() - t0; g.say("#stop"); time.sleep(.7); rows = [q for q in g.ticks() if q[0] >= k]; chat = [l for l in g.chat(mark) if "> proc" not in l and "No process in control" not in l]
         extra = []
         if t == "build": bad = self.house(); self.note["right"] = 226 - len(bad); extra = [f"not right {bad[:12]}"] if bad else []
-        if end != "fine" and rows: extra.append(self.around(rows[-1][3]))
+        if end != "fine" and rows: extra.append(self.g.around(rows[-1][3]))
         dug = self.broken(); kinds = {n[10:]: v - dug0[1].get(n, 0) for n, v in dug[1].items() if v > dug0[1].get(n, 0)}
         if end in ("OVER", "fine"):
             w = wrong(rows)

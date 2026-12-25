@@ -223,6 +223,22 @@ class Game:
         n = [float(x) for x in w[4:15]]
         return {"tick": int(w[1]), "time": int(w[2]), "pos": n[0:3], "vel": n[3:6], "yaw": n[6], "pitch": n[7], "hp": n[8], "food": n[9], "air": n[10], "flags": w[15], "rockets": int(w[16]), "wing": int(w[17]), "burning": int(w[18]), "dim": w[19]}
 
+    def dump(self, x1, y1, z1, x2, y2, z2):
+        """{(x, y, z): block} as his own game sees it"""
+        f = self.dir / "box.txt"; self.do(f"dump {x1} {y1} {z1} {x2} {y2} {z2} {f}"); cells = []
+        for l in f.read_text().split("\n"):
+            if l: n, b = l.split(" ", 1); cells += [b] * int(n)
+        return dict(zip(((x, y, z) for y in range(y1, y2 + 1) for z in range(z1, z2 + 1) for x in range(x1, x2 + 1)), cells))
+
+    def around(self, at):
+        """What stands around him, layer by layer from two below his feet: rows from north to south, west to east"""
+        x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+        for j in range(y - 2, y + 4):
+            for k in range(z - 2, z + 3):
+                for i in range(x - 2, x + 3): key.setdefault(b[i, j, k], chr(65 + len(key) - 2))
+            out.append(f"y{j - y:+d} " + "/".join("".join(key[b[i, j, k]] for i in range(x - 2, x + 3)) for k in range(z - 2, z + 3)))
+        return f"around {x} {y} {z}: " + "  ".join(out) + "; " + ", ".join(f"{v} {k}" for k, v in key.items() if v != ".")
+
     def until(self, what, seconds, every=0.1):
         """Waits until what(state) is true. The time it took, or None"""
         t = time.monotonic()
