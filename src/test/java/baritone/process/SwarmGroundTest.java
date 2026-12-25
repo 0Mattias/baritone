@@ -41,9 +41,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import org.junit.After;
 import org.junit.Test;
 
@@ -442,6 +446,117 @@ public class SwarmGroundTest {
             assertNotNull("there are others", command.goal);
             assertFalse("tick " + tick, command.goal.isInGoal(stand.x, stand.y, stand.z));
         }
+    }
+
+    private static BlockState slab(final SlabType type) {
+        return Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, type);
+    }
+
+    /**
+     * In the middle of a roof there is nothing beside a slab but other slabs. They can be clicked on as well as a full block
+     */
+    @Test
+    public void aSlabBetweenSlabsHasAPlaceToStand() {
+        this.yard.put(8, 63, 8, Blocks.AIR);
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            this.yard.put(8 + side.getStepX(), 64, 8 + side.getStepZ(), slab(SlabType.TOP));
+        }
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_SLAB, 1));
+        final Goal goal = this.buildOne(slab(SlabType.TOP)).goal;
+        assertNotNull(goal);
+        assertTrue("from on top of them", goal.isInGoal(8, 65, 9) || goal.isInGoal(9, 65, 8) || goal.isInGoal(7, 65, 8) || goal.isInGoal(8, 65, 7));
+    }
+
+    /**
+     * A path ends at the edge of its last block, where somebody may still have a leg in the place of what he came to put there
+     */
+    @Test
+    public void stepsToTheMiddleBeforeItLooksForAnotherPlace() {
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_STAIRS, 1));
+        this.buildOne(Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+        this.yard.someoneAt("Alpha", 8.5, 64, 8.5); // as good as a leg of its own
+        this.yard.standAt(8.2, 64, 10.5);
+        boolean walked = false;
+        for (int tick = 0; tick < 5 && !walked; tick++) {
+            this.yard.baritone.getInputOverrideHandler().clearAllKeys();
+            this.builderTick(false);
+            walked = this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD);
+        }
+        assertTrue(walked);
+        assertTrue("it doesn't fall off", this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        this.yard.standAt(8.5, 64, 10.5);
+        this.yard.baritone.getInputOverrideHandler().clearAllKeys();
+        assertNotNull(this.builderTick(false).goal);
+        assertFalse("there it is", this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+    }
+
+    /**
+     * An open door between somebody and the place of a block, and he stood there for ever
+     */
+    @Test
+    public void triesAPlainBlockFromSomewhereElseToo() {
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_PLANKS, 1));
+        assertTrue(this.buildOne(Blocks.OAK_PLANKS.defaultBlockState()).goal.isInGoal(8, 64, 9));
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        this.yard.put(8, 64, 9, door);
+        this.yard.put(8, 65, 9, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        this.yard.stand(8, 64, 9);
+        PathingCommand command = null;
+        for (int tick = 0; tick < 40; tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull(command.goal);
+        assertFalse("from there it didn't work", command.goal.isInGoal(8, 64, 9));
+        assertTrue(command.goal.isInGoal(9, 64, 8));
+    }
+
+    /**
+     * With the hotbar alone there was nothing to place, only its own footing to take away, and up again it went
+     */
+    @Test
+    public void looksIntoItsWholeBagBeforeItTakesAwayItsFooting() {
+        this.fill(LEFT);
+        this.yard.put(1, 64, 3, Blocks.AIR);
+        this.yard.put(4, 64, 1, Blocks.DIRT);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask task = build(LEFT);
+        this.start(task);
+        this.ground.isPlacing(new BlockPos(4, 64, 1), new ItemStack(Items.DIRT));
+        this.ground.look(task);
+        this.ground.look(task);
+        assertEquals(1, this.ground.look(task).extra);
+        final Goal goal = this.builderTick(false).goal;
+        assertNotNull(goal);
+        assertTrue("where the hole in the wall is", goal.isInGoal(2, 64, 3) || goal.isInGoal(1, 64, 4));
+    }
+
+    /**
+     * What could be clicked on is there now, and for two seconds it still thought that there was nowhere to stand
+     */
+    @Test
+    public void looksAgainAfterEachBlock() {
+        final BlockState[][][] two = new BlockState[1][1][2];
+        two[0][0][0] = Blocks.OAK_PLANKS.defaultBlockState();
+        two[0][0][1] = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+        this.yard.file("two.schem", two);
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_STAIRS, 1));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_PLANKS, 1));
+        this.yard.someoneAt("Alpha", 8.5, 65, 8.5); // so that it goes on looking for somewhere to stand
+        this.yard.stand(8, 64, 14);
+        this.start(SwarmTask.build("w", "two.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 8), null, List.of()));
+        for (int tick = 0; tick < 3; tick++) {
+            this.builderTick(false);
+        }
+        this.yard.put(8, 64, 8, Blocks.OAK_PLANKS);
+        Goal goal = null;
+        for (int tick = 0; tick < 3; tick++) {
+            goal = this.builderTick(false).goal;
+        }
+        assertNotNull(goal);
+        assertTrue(goal.isInGoal(8, 64, 10) || goal.isInGoal(8, 64, 9));
+        assertFalse("from behind they'd be the wrong way round", goal.isInGoal(8, 64, 6));
     }
 
     /**
