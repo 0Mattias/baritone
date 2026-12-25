@@ -254,14 +254,14 @@ def a7(lab, exe, a, _):
         for n in names: s(f"item replace entity {n} armor.chest with elytra[damage=332]")
         marks = [int(g.do("mark up").split()[1]) for g in gs]
         d.order(names, {"do": "travel", "to": [0, G + 180, 0], "land": False})
-        # the controller sends a bot down when its elytra is nearly gone: at 20 points it says so itself
+        # the controller sends a bot down with less than 60 points on its elytra, and from high up earlier (planner, Rules::wing_at)
         t, down = time.monotonic(), set()
         while time.monotonic() - t < 240 and len(down) < 4:
             for g in gs:
                 st = g.state()
                 if lab.real:  # it does that by itself
                     if st and "g" in st["flags"] and time.monotonic() - t > 40: down.add(g.name)
-                elif g.name not in down and st and st["wing"] <= 20 and "f" in st["flags"]: down.add(g.name); d.order([g.name], {"do": "land"}); lab.trace(f"{g.name} down at wing {st['wing']}, y {st['pos'][1]:.0f}")
+                elif g.name not in down and st and st["wing"] < max(60, 10 + (st["pos"][1] - 64) / 4) and "f" in st["flags"]: down.add(g.name); d.order([g.name], {"do": "land"}); lab.trace(f"{g.name} down at wing {st['wing']}, y {st['pos'][1]:.0f}")
             time.sleep(0.1)
         time.sleep(45); d.close()
         for g, m in zip(gs, marks):
@@ -379,7 +379,26 @@ def a8(lab, exe, a, _):
     for s in lab.servers: s.stop()
     lab.games.clear(); lab.__dict__.pop("flat", None)
     s = lab.server("sea", props={"level-seed": 5, "difficulty": "peaceful", "view-distance": a.view, "generate-structures": "false"}, heap="5G").start(); s(*RULES)
-    m = re.search(r"\[(-?\d+), (-?\d+|~), (-?\d+)\]", s("locate biome minecraft:deep_ocean")); x, z = int(m[1]), int(m[3]); lab.say(f"deep ocean at {x} {z}")
+    def open_sea(x, z):
+        """Water at sea level all the way there and 200 blocks round the place 300 blocks on"""
+        ps = [(x + a, z + b) for a in range(0, 501, 100) for b in (-200, -100, 0, 100, 200)]
+        for p in ps: s("forceload add %d %d" % p)
+        try:
+            for p in ps:
+                e = time.monotonic() + 40
+                while not s.passed("loaded %d 62 %d" % p) and time.monotonic() < e: time.sleep(.2)
+                if not s.passed("block %d 62 %d water" % p): return False
+            return True
+        finally: s("forceload remove all")
+    place = None
+    for i in range(24):
+        m = re.search(r"\[(-?\d+), (-?\d+|~), (-?\d+)\]", s(f"execute positioned {(i % 5) * 2500} 64 {(i // 5) * 2500} run locate biome minecraft:{'deep_ocean' if i % 2 else 'deep_lukewarm_ocean'}"))
+        if not m: continue
+        for d in (0, -500):
+            if open_sea(int(m[1]) + d, int(m[3])): place = (int(m[1]) + d, int(m[3])); break
+        if place: break
+    if not place: lab.result("A8", "Landing at sea without fireworks", None, "found no open sea of 500 blocks"); return
+    x, z = place; lab.say(f"open sea from {x} {z} on")
     s(f"forceload add {x - 16} {z - 16} {x + 16} {z + 16}"); time.sleep(10); s(f"fill {x - 4} 63 {z - 4} {x + 4} 63 {z + 4} oak_planks", f"fill {x - 4} 64 {z - 4} {x + 4} 68 {z + 4} air", f"setworldspawn {x} 64 {z}")
     gs = lab.gs = games(lab, s, view=a.view); names = [g.name for g in gs]; ls = []
     for _ in range(a.rounds or 2):

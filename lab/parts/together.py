@@ -66,12 +66,32 @@ class D:
 def times(lines, n=4): return [l for l in lines if not re.match(r"(Runner|Bot\d)\s", l)][-n:]
 
 
+def wrong(d, plan, x, z):
+    """Which blocks of a plan aren't right: the counting function's own tests, one by one"""
+    f = d.pack / f"data/swarm/function/{plan}.mcfunction"; out = []
+    for l in f.read_text().split("\n"):
+        m = re.match(r"execute (if|unless) block ~(-?\d+) ~(-?\d+) ~(-?\d+) (\S+) run scoreboard players add (\w+)", l)
+        if m and d.s.passed(f"block {x + int(m[2])} {G + int(m[3])} {z + int(m[4])} {m[5]}") == (m[6] != "right") and (m[6] == "right" or m[1] == "if"): out.append(f"{m[2]} {m[3]} {m[4]} should be {m[5]}")
+        elif m and m[6] != "right" and m[1] == "unless" and not d.s.passed(f"block {x + int(m[2])} {G + int(m[3])} {z + int(m[4])} {m[5]}"): out.append(f"{m[2]} {m[3]} {m[4]} should be empty")
+    d.lab.say(f"  not right: {out[:12]}")
+
+
+def way(d, crew, seconds):
+    """Where the builders were, every 5 seconds, and what they said"""
+    for g in d.gs:
+        if crew not in ("all", g.name): continue
+        r = g.ticks()[-int(seconds * 20) - 60:]; d.lab.say(f"  {g.name}, every 5 s: " + " ".join("%.0f,%.0f,%.0f" % (q[3][0] - d.x, q[3][1], q[3][2]) for q in r[::100])[:900])
+        from collections import Counter
+        c = Counter(re.sub(r"-?\d+", "#", l) for l in g.chat()[-400:]); d.lab.say("    said: " + " | ".join(f"{n} x {l[:140]}" for l, n in c.most_common(9)))
+
+
 def houses(d, check, what, crew, rounds, mark, limit, stuff=HOUSE, plan="house", all_=226, least=None):
     took, good, notes = [], 0, []
     for i in range(rounds):
         x, z = d.place(); [d.give(n, {k: math.ceil(v * 1.5) for k, v in stuff.items()}) for n in (NAMES if crew == "all" else [crew])]
-        p = d.boss(f"d{check}-{i}"); p.wait("4|bots", 30); time.sleep(3); p.type(f"build {plan}.schem {x} {G} {z} {crew}"); t, late = d.done(p, 600); right, over = d.count(plan, x, z); dug = d.ground(); ok = right >= (least or all_) and (over == 0 or least) and dug == 0 and t <= limit; good += ok; took.append(t); d.end(p)
-        notes.append(f"{t:.0f} s, {right} of {all_} right, {over} too many, {dug} blocks of ground dug" + ("" if ok else ": " + " / ".join(times(p.lines))))
+        p = d.boss(f"d{check}-{i}"); p.wait("4|bots", 30); time.sleep(3); p.type(f"build {plan}.schem {x} {G} {z} {crew}"); t, late = d.done(p, 600); right, over = d.count(plan, x, z); dug = d.ground(); ok = right >= (least or all_) and bool(over == 0 or least) and dug == 0 and t <= limit; good += ok; took.append(t); d.end(p)
+        notes.append(f"{t:.0f} s, {right} of {all_} right, {over} too many, {dug} blocks of ground dug" + ("" if ok else ": " + " / ".join(times(p.lines, 8))))
+        if not ok or t > 200: wrong(d, plan, x, z); way(d, crew, t)
     d.lab.result(check, what, good == rounds, f"{good} of {rounds}, middle time {statistics.median(took):.0f} s", mark, notes); return took
 
 
@@ -145,7 +165,7 @@ def d9(d):
         for m in NAMES: d.give(m, {}, dirt=0)
         p = d.boss(f"d5.9-{i}"); time.sleep(4); [p.type("chest %d %d %d" % q) for q in c]; p.type(f"build house.schem {x} {G} {z} all"); t, late = d.done(p, 600); time.sleep(15)
         r = d.count("house", x, z); dug = d.ground(); held = {k: sum(d.bag(m, k) for m in NAMES) for k in HOUSE}; left = [d.chest(*q) for q in c]; there = {k: sum(q.get(k, 0) for q in left) for k in HOUSE}; tools = all(d.bag(m, k) == 1 for m in NAMES for k in TOOLS); strange = {k for q in left for k in q} & set(TOOLS); d.end(p)
-        ok = r == (226, 0) and dug == 0 and tools and not strange and not any(held.values()) and all(there[k] == HOUSE[k] for k in HOUSE); good += ok; notes.append(f"{t:.0f} s, {r[0]} right, {r[1]} too many, {dug} dug, in bags {held}, in chests {there}, all tools {tools}")
+        ok = r == (226, 0) and dug == 0 and tools and not strange and not any(held.values()) and all(there[k] == HOUSE[k] for k in HOUSE); good += ok; r == (226, 0) or wrong(d, "house", x, z); notes.append(f"{t:.0f} s, {r[0]} right, {r[1]} too many, {dug} dug, in bags {held}, in chests {there}, all tools {tools}")
     d.lab.result("5.9", d9.__doc__, good == n, f"{good} of {n}", "all right, what is left over in the chests, everybody has their tools", notes)
 
 
@@ -208,7 +228,9 @@ def d14(d):
     "The floor with 20 slabs in all"
     good, notes, n = 0, [], d.rounds or 2
     for i in range(n):
-        x, z = d.place(); d.give("Bot1", {"oak_slab": 20, "white_carpet": 12}); p = d.boss(f"d5.14-{i}"); time.sleep(4); p.type(f"build floor.schem {x} {G} {z} Bot1"); why = p.wait(r"oak_slab", 180, len(p.lines)); time.sleep(3); first = d.count("floor", x, z); m = len(p.lines); d.s("give Bot1 oak_slab 12"); t = time.monotonic()
+        x, z = d.place(); d.give("Bot1", {"oak_slab": 20, "white_carpet": 12}); p = d.boss(f"d5.14-{i}"); time.sleep(4); p.type(f"build floor.schem {x} {G} {z} Bot1"); n0, t0, why = len(p.lines), time.monotonic(), None
+        while not why and time.monotonic() - t0 < 180: p.type("who"); why = p.wait(r"oak_slab|nobody can get to", 5, n0)  # what a job waits for stands in `who`
+        time.sleep(3); first = d.count("floor", x, z); m = len(p.lines); d.s("give Bot1 oak_slab 12"); t = time.monotonic()
         while time.monotonic() - t < 60 and d.count("floor", x, z)[0] < 28: time.sleep(2)
         by = "by itself"
         if d.count("floor", x, z)[0] < 28: by = "after the same order again"; p.type(f"build floor.schem {x} {G} {z} Bot1"); d.done(p, 200)

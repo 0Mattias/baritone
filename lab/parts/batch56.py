@@ -49,13 +49,13 @@ def c5_1(b):
     b.clean("#rightClickContainerOnArrival false"); r, notes = [], []
     for z in (5900, 6200, 6500):
         b.c(f"tp @p 0.5 -60 {z}.5", "(3 s)"); b.t(f"#goto 3000 {z}", "(3 s)"); a = b.fill("execute at @p run fill ~-12 ~-1 ~-1 ~-10 ~-1 ~1 farmland[moisture=7]"); w = b.fill("execute at @p run fill ~-12 ~ ~-1 ~-10 ~ ~1 wheat[age=7]")
-        send(b, "#farm"); t0 = time.monotonic(); x0 = top = b.g.state()["pos"][0]
+        x = math.floor(b.g.state()["pos"][0]); box = x - 22, -60, z - 1, x, -60, z + 1; seen = b.sees(box, r"wheat\[age=7\]", w or 6, 1) or b.sees(box, r"wheat\[age=7\]", 6, 0); send(b, "#farm"); t0 = time.monotonic(); x0 = top = b.g.state()["pos"][0]
         ripe = [(x, y) for x in range(math.floor(x0) - 16, math.floor(x0) - 6) for y in (z - 1, z, z + 1) if b.passed(f"block {x} -60 {y} wheat[age=7]")]; first = None
         while time.monotonic() - t0 < 20:
             top = max(top, b.g.state()["pos"][0])
             if first is None and not all(b.passed(f"block {x} -60 {y} wheat[age=7]") for x, y in ripe): first = time.monotonic() - t0
             time.sleep(.5)
-        b.t("#stop"); good = top - x0 <= 6 and first is not None and first <= 15; r.append(good if len(ripe) >= 6 else None); notes.append(f"Z {z}: {len(ripe)} ripe wheat (the fills: {a}, {w}), X grew {top - x0:.1f}, first wheat broken {s(first)}")
+        b.t("#stop"); good = top - x0 <= 6 and first is not None and first <= 15; r.append(good if len(ripe) >= 6 and seen and x0 > 2 else None); notes.append(f"Z {z}: {len(ripe)} ripe wheat (the fills: {a}, {w}), seen by the client before the #farm {seen}, X {x0:.1f} at the #farm, grew {top - x0:.1f}, first wheat broken {s(first)}")
     judge(b, "5.1", c5_1, rounds(r), f"{r.count(True)} of 3", "3 of 3: X at most 6 more, first wheat within 15 s. Set-up: 9 ripe, 6 if a row is missing", notes)
 
 
@@ -92,7 +92,7 @@ fill 10 -60 3432 18 -56 3432 stone"""); cocoa = [b.fill(f"fill {x} -60 3400 {x} 
 
 def c5_5(b):
     "Cocoa on stripped logs"
-    b.clean(); b.c("tp @p 50.5 -60 3505.5", "(3 s)", "fill 60 -60 3500 60 -60 3504 stripped_jungle_log", "item replace entity @p hotbar.0 with cocoa_beans 64"); b.t("#farm", "(60 s)"); n = b.fill("fill 58 -60 3498 62 -60 3506 stone replace cocoa")
+    b.clean(); b.c("tp @p 50.5 -60 3505.5", "(3 s)", "fill 60 -60 3500 60 -60 3504 stripped_jungle_log", "item replace entity @p hotbar.0 with cocoa_beans 64"); b.sees((60, -60, 3500, 60, -60, 3504), "stripped_jungle_log", 5); b.t("#farm", "(60 s)"); n = b.fill("fill 58 -60 3498 62 -60 3506 stone replace cocoa")
     judge(b, "5.5", c5_5, n == 12, f"{n} beans planted", "12"); b.t("#stop"); b.c("fill 58 -60 3498 62 -60 3506 air")
 
 
@@ -104,14 +104,16 @@ def c5_6(b):
 
 def c5_7(b):
     "One ore in the open behind 343 buried ones"
-    b.clean("#allowOnlyExposedOres true", "#exploreForBlocks false"); b.c("tp @p 0.5 -60 3205.5", "(3 s)", "item replace entity @p hotbar.0 with iron_pickaxe", "fill 5 -60 3200 15 -50 3210 stone"); put = b.fill("fill 7 -58 3202 13 -52 3208 coal_ore"); b.c("setblock 45 -60 3205 coal_ore"); tick = b.g.state()["tick"]
+    b.clean("#allowOnlyExposedOres true", "#exploreForBlocks false"); b.c("tp @p 0.5 -60 3205.5", "(3 s)", "item replace entity @p hotbar.0 with iron_pickaxe", "fill 5 -60 3200 15 -50 3210 stone"); put = b.fill("fill 7 -58 3202 13 -52 3208 coal_ore"); b.c("setblock 45 -60 3205 coal_ore")
+    # the first look for ore is within the #mine itself (MineProcess.mine), so the client has to know of all of them by then
+    seen = b.sees((7, -58, 3202, 13, -52, 3208), "coal_ore", 343) and b.sees((45, -60, 3205) * 2, "coal_ore"); tick = b.g.state()["tick"]
     b.t("#mine coal_ore", "(40 s)", "#stop"); time.sleep(1.1); n = b.count("coal"); left = b.fill("fill 7 -58 3202 13 -52 3208 stone replace coal_ore"); gap, at = max((row[2], row[0] - tick) for row in b.g.ticks() if row[0] > tick)
-    judge(b, "5.7", c5_7, n >= 1 and left == 343 and gap <= 500, f"{n} coal, {left} buried ores left, longest freeze {gap:.0f} ms, {at} ticks after the #mine", "1 or more, 343, none over 500 ms", [f"cancelled at once: {b.said('No locations for')}"], None if put == 343 else f"{put} buried ores instead of 343")
+    judge(b, "5.7", c5_7, n >= 1 and left == 343 and gap <= 500, f"{n} coal, {left} buried ores left, longest freeze {gap:.0f} ms, {at} ticks after the #mine", "1 or more, 343, none over 500 ms", [f"cancelled at once: {b.said('No locations for')}"], None if put == 343 and seen else f"{put} buried ores instead of 343, all seen by the client {seen}")
 
 
 def c5_8(b):
     "Berries count"
-    b.clean(); b.c("tp @p 0.5 -60 3300.5", "(3 s)", *(f"setblock {x} -60 3300 sweet_berry_bush[age=3]" for x in range(5, 39, 3))); b.t("#mine 5 sweet_berry_bush", "(60 s)", "#stop"); lines = b.said(r"Have \d+ valid items"); n = int(re.search(r"Have (\d+) valid", lines[-1])[1]) if lines else None
+    b.clean(); b.c("tp @p 0.5 -60 3300.5", "(3 s)", *(f"setblock {x} -60 3300 sweet_berry_bush[age=3]" for x in range(5, 39, 3))); b.sees((5, -60, 3300, 38, -60, 3300), "sweet_berry_bush", 12); b.t("#mine 5 sweet_berry_bush", "(60 s)", "#stop"); lines = b.said(r"Have \d+ valid items"); n = int(re.search(r"Have (\d+) valid", lines[-1])[1]) if lines else None
     berries = b.count("sweet_berries"); left = b.fill("fill 0 -60 3300 40 -60 3300 stone replace sweet_berry_bush"); trace = "BlockOptionalMeta" in b.g.log.since(b.marked).replace("BlockOptionalMeta{", "").replace("BlockOptionalMetaLookup{", "")
     judge(b, "5.8", c5_8, n is not None and 5 <= n <= 9 and left is not None and left >= 7, f"{lines[-1] if lines else 'no line'}, {berries} berries, {left} of 12 bushes left", "'Have N valid items' with N 5 to 9, 7 or more left", ["the log names BlockOptionalMeta: look for a stack trace, this commit may have to go out"] if trace else [])
 
@@ -137,16 +139,19 @@ def c5_10(b):
 
 def c5_11(b):
     "The one we follow goes elsewhere"
-    b.clean("#allowBreak false", "#primaryTimeoutMS 1"); r, notes, far = [], [], 100
+    # once Java has warmed up, the first search is through within the list's 1 ms and ends with "Finished finding a path". It looks at the clock every 64 steps (AStarPathFinder), so with 0 ms it stops there
+    b.clean("#allowBreak false"); r, notes, far, ms = [], [], 100, 1
     for i in range(3):
-        for far in dict.fromkeys((far, 80)):
-            b.t("#stop"); b.c("kill @e[tag=f]", "tp @p 0.5 -60 4000.5", "(3 s)", f'summon armor_stand {far}.5 -60 4000.5 {{Tags:["f"],NoGravity:1b}}', "(1 s)"); b.mark(); b.t("#follow entity armor_stand", "(0.3 s)")
-            if not b.said("No valid entities"): break
-        over = b.wait("Path almost over", 40); found = (b.said("Found path segment|Finished finding a path") or ["no search"])[0]
-        if not over: r.append(None); notes.append(f"round {i + 1}: no 'Path almost over', first search: {found[:120]}"); continue
+        while True:
+            b.t("#stop", f"#primaryTimeoutMS {ms}"); b.c("kill @e[tag=f]", "tp @p 0.5 -60 4000.5", "(3 s)", f'summon armor_stand {far}.5 -60 4000.5 {{Tags:["f"],NoGravity:1b}}', "(1 s)"); b.mark(); b.t("#follow entity armor_stand"); found = b.wait("No valid entities|Found path segment|Finished finding a path", 10) or "no search"
+            if "No valid" in found and far == 100: far = 80
+            elif "Finished" in found and ms: ms = 0
+            else: break
+        over = b.wait("Path almost over", 40)
+        if not over: r.append(None); notes.append(f"round {i + 1}: stand at {far}, primaryTimeoutMS {ms}, no 'Path almost over', first search: {found[:120]}"); continue
         time.sleep(1.5); b.c("tp @e[tag=f] 0.5 -60 4060.5"); x0 = top = b.g.state()["pos"][0]; t0 = time.monotonic()
         while time.monotonic() - t0 < 30: top = max(top, b.g.state()["pos"][0]); time.sleep(.1)
-        b.t("#stop"); r.append(top - x0 <= 10 if "Found path segment" in found else None); notes.append(f"round {i + 1}: stand at {far}, first search: {found[:120]}, x {x0:.1f} at the tp, then {top - x0:.1f} more")
+        b.t("#stop"); r.append(top - x0 <= 10 if "Found path segment" in found else None); notes.append(f"round {i + 1}: stand at {far}, primaryTimeoutMS {ms}, first search: {found[:120]}, x {x0:.1f} at the tp, then {top - x0:.1f} more")
     b.c("kill @e[tag=f]"); judge(b, "5.11", c5_11, rounds(r), f"{r.count(True)} of 3", "3 of 3: never more than 10 on. Set-up: the first search ends with 'Found path segment'", notes)
 
 
@@ -158,8 +163,9 @@ def c5_12(b):
 
 def c5_13(b):
     "Ore along a tunnel with legitMine"
-    b.clean("#legitMine true", "#legitMineYLevel -60"); b.c("fill -2 -61 900 24 -57 904 bedrock", "fill 0 -60 902 20 -59 902 air", "setblock 9 -59 901 diamond_ore", "item replace entity @p hotbar.0 with iron_pickaxe", "tp @p 1.5 -60 902.5", "(3 s)"); there = b.passed("block 9 -59 901 diamond_ore"); b.t("#mine diamond_ore")
-    t = until(lambda: b.passed("block 9 -59 901 air"), 30); judge(b, "5.13", c5_13, t is not None, f"ore gone {s(t)}", "within 30 s", wrong=None if there else "no ore")
+    # the list has bedrock above and below the ore, and such an ore no build ever goes for (the end of MineProcess.plausibleToBreak, as old as upstream). So the block below it is stone
+    b.clean("#legitMine true", "#legitMineYLevel -60"); b.c("fill -2 -61 900 24 -57 904 bedrock", "fill 0 -60 902 20 -59 902 air", "setblock 9 -59 901 diamond_ore", "setblock 9 -60 901 stone", "item replace entity @p hotbar.0 with iron_pickaxe", "tp @p 1.5 -60 902.5", "(3 s)"); there = b.passed("block 9 -59 901 diamond_ore"); b.t("#mine diamond_ore")
+    t = until(lambda: b.passed("block 9 -59 901 air"), 30); judge(b, "5.13", c5_13, t is not None, f"ore gone {s(t)}, with stone below it where the list has bedrock", "within 30 s", wrong=None if there else "no ore")
 
 
 def picture(b, name):
@@ -246,16 +252,18 @@ def c6_1(b):
 
 def c6_2(b):
     "Slabs in a pond"
-    b.clean(); b.c("scoreboard players set @p mslab 0", "fill 9 -61 2050 17 -61 2056 water", "fill 10 -60 2065 14 -60 2067 oak_slab", *bag((0, "oak_slab 64"), (8, "diamond_pickaxe")), "tp @p 7.5 -60 2053.5", "(3 s)"); copy(b, "10 -60 2065", "14 -60 2067", "11 -61 2052"); done = b.wait(DONE, 120); b.t("#stop"); m = b.score("mslab")
-    n = b.fill("fill 11 -61 2052 15 -61 2054 stone replace oak_slab[waterlogged=true]"); judge(b, "6.2", c6_2, bool(done) and m == 0 and n == 15, f"done {bool(done)}, mslab {m}, {n} slabs in water", "done, 0, 15")
+    b.clean(); b.c("scoreboard players set @p mslab 0", "fill 9 -61 2050 17 -61 2056 water", "fill 10 -60 2065 14 -60 2067 oak_slab", *bag((0, "oak_slab 64"), (8, "diamond_pickaxe")), "tp @p 7.5 -60 2053.5", "(3 s)"); copy(b, "10 -60 2065", "14 -60 2067", "11 -61 2052"); done = b.wait(DONE, 120); b.t("#stop"); m = b.score("mslab"); lacks = b.differ((11, -61, 2052, 15, -61, 2054), r"oak_slab.*waterlogged=true")
+    n = b.fill("fill 11 -61 2052 15 -61 2054 stone replace oak_slab[waterlogged=true]"); judge(b, "6.2", c6_2, bool(done) and m == 0 and n == 15, f"done {bool(done)}, mslab {m}, {n} slabs in water", "done, 0, 15", [f"other blocks: {lacks}"])
 
 
 def c6_3(b):
     "Stone for deepslate"
+    # the list pastes at y -58, level with the feet of someone on the dirt: nothing there touches it, so there's no side to click on and no way to start, in any build. One lower the top dirt is
+    # beside it, and a click on its side lays the first block sideways, which is what this is about
     notes = []  # if nothing gets laid sideways the check says nothing, then again from the east and from the south
     for side, *dirt, at in (("west", "setblock 9 -60 2131 dirt", "fill 8 -60 2132 9 -59 2132 dirt", "9.5 -58 2132.5"), ("east", "setblock 14 -60 2131 dirt", "fill 14 -60 2132 15 -59 2132 dirt", "14.5 -58 2132.5"), ("south", "setblock 10 -60 2134 dirt", "fill 11 -60 2134 11 -59 2135 dirt", "11.5 -58 2134.5")):
-        b.clean("#buildSubstitutes stone->deepslate"); b.c("scoreboard players set @p mdeep 0", *(["fill 8 -60 2129 15 -56 2136 air"] if notes else []), "fill 10 -58 2120 13 -58 2122 stone", *bag((0, "deepslate 64"), (8, "diamond_pickaxe")), *dirt, f"tp @p {at}", "(3 s)"); copy(b, "10 -58 2120", "13 -58 2122", "10 -58 2131"); done = b.wait(DONE, 120); b.t("#stop"); m = b.score("mdeep")
-        up, lies = b.fill("fill 10 -58 2131 13 -58 2133 stone replace deepslate[axis=y]"), b.fill("fill 10 -58 2131 13 -58 2133 stone replace deepslate"); notes.append(f"from the {side}: done {bool(done)}, {up} upright, {lies} sideways, mdeep {m}"); ok = bool(done) and (up or 0) + (lies or 0) == 12 and m == 0
+        b.clean("#buildSubstitutes stone->deepslate"); b.c("scoreboard players set @p mdeep 0", *(["fill 8 -60 2129 15 -56 2136 air"] if notes else []), "fill 10 -58 2120 13 -58 2122 stone", *bag((0, "deepslate 64"), (8, "diamond_pickaxe")), *dirt, f"tp @p {at}", "(3 s)"); copy(b, "10 -58 2120", "13 -58 2122", "10 -59 2131"); done = b.wait(DONE, 120); b.t("#stop"); m = b.score("mdeep"); lacks = b.differ((10, -59, 2131, 13, -59, 2133), r"deepslate\[")
+        up, lies = b.fill("fill 10 -59 2131 13 -59 2133 stone replace deepslate[axis=y]"), b.fill("fill 10 -59 2131 13 -59 2133 stone replace deepslate"); notes.append(f"from the {side}, pasted at y -59: done {bool(done)}, {up} upright, {lies} sideways, mdeep {m}, other blocks: {lacks}"); ok = bool(done) and (up or 0) + (lies or 0) == 12 and m == 0
         if not ok or up != 12: break
     judge(b, "6.3", c6_3, ok, notes[-1], "done, 12 together, 0", notes[:-1], "nothing was laid sideways from any side" if ok and up == 12 else None)
 
@@ -348,7 +356,8 @@ setblock 26 -53 2297 glass
 setblock 26 -53 2296 wall_torch[facing=north]
 tp @p 14.5 -60 2284.5
 (3 s)"""); torch = b.passed("block 26 -53 2296 wall_torch[facing=north]"); b.t("#sel 1 10 -60 2280", "#sel 2 26 -53 2296", "#sel copy 10 -60 2280"); b.c("setblock 26 -53 2296 air"); put = b.fill("fill 10 -60 2280 26 -60 2296 stone replace cobblestone"); b.c("clear @p", "give @p diamond_pickaxe")
-    b.mark(); b.t("#sel paste 10 -60 2280"); end, resumed = time.monotonic() + 240, 0
+    # pasted before the client has heard of the stone, everything is still right and it says "Done building" at once
+    new = b.sees((10, -60, 2280, 26, -60, 2296), "stone$", 36) and b.sees((26, -53, 2296) * 2, "air"); b.mark(); b.t("#sel paste 10 -60 2280"); end, resumed = time.monotonic() + 240, 0
     while time.monotonic() < end and not b.said(DONE):
         b.c("tp @e[type=item] @p")
         if len(b.said(PAUSED)) > resumed:
@@ -356,7 +365,7 @@ tp @p 14.5 -60 2284.5
             b.c("(2 s)"); b.t("#resume"); resumed += 1
         else: time.sleep(1)
     c = b.chat(); stops = [i for i, l in enumerate(c) if re.search(PAUSED, l)]; b.t("#stop", "#sel clear"); lacks = [l for l in c[stops[-2] + 1 if len(stops) > 1 else 0:stops[-1]] if re.search(r"\b\d+x ", l)] if stops else []
-    n = b.fill("fill 10 -60 2280 26 -60 2296 glass replace stone"); judge(b, "6.13", c6_13, n == 0 and bool(lacks) and all("wall_torch" in l for l in lacks), f"{n} stone left, resumed {resumed} times, the last message lacks {lacks}", "none left, only the wall_torch", wrong=None if torch and put == 36 else f"torch {torch}, {put} of 36 blocks")
+    left = " | ".join(f"{x} {y} {z}" for (x, y, z), c in b.cells(10, -60, 2280, 26, -60, 2296).items() if c == "stone"); n = b.fill("fill 10 -60 2280 26 -60 2296 glass replace stone"); judge(b, "6.13", c6_13, n == 0 and bool(lacks) and all("wall_torch" in l for l in lacks), f"{n} stone left, resumed {resumed} times, the last message lacks {lacks}", "none left, only the wall_torch", [f"stone left at {left}"] if left else [], None if torch and put == 36 and new else f"torch {torch}, {put} of 36 blocks, seen by the client {new}")
 
 
 BLOCKS = [(x, y, z) for y in range(-60, -55) for z in range(1000, 1007) for x in range(7)]  # in the order in which the lab's mod writes them
