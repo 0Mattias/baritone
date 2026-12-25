@@ -59,6 +59,10 @@ jobs:
       run: |
         rm -rf own; git init -q own && cd own && git fetch -q --depth 1 https://github.com/${{ github.repository }} ${{ needs.plan.outputs.test }} && git checkout -q FETCH_HEAD
         chmod +x gradlew; timeout 900 ./gradlew test 2>&1 | grep -vE "^\s*$" | tail -60; grep -h -A14 "<failure" build/test-results/test/*.xml | head -150; ls build/test-results/test/*.xml | wc -l
+    - name: The brain's own tests
+      if: needs.plan.outputs.test != ''
+      continue-on-error: true
+      run: cd tools/brain && timeout 1500 cargo test --release 2>&1 | grep -v "Compiling\|Download" | tail -60
 
   play:
     needs: [plan, build]

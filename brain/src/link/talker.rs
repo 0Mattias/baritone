@@ -996,6 +996,11 @@ impl Talker {
                             a = a.with("off", own);
                         }
                     }
+                    if what == Find::Logs && self.dim == Dim::Overworld {
+                        // a trunk far below is no tree but an old city, and nobody should wake up what lives there
+                        let top = 44f64.min(feet[1] - 8.0);
+                        a = a.with("off", vec![Json::from(vec![Json::from([feet[0] - 400.0, -64.0, feet[2] - 400.0]), Json::from([feet[0] + 400.0, top, feet[2] + 400.0])])]);
+                    }
                     return Act(a);
                 }
                 match last {

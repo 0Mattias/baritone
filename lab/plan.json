@@ -1,5 +1,15 @@
 {
- "at": 1798171929,
- "test": "089ab2d6b2ebd47d9761b98844dc53c16c47a5fb",
- "runs": []
+ "at": 1798177430,
+ "test": "",
+ "per": 1,
+ "runs": [
+  {
+   "slot": 1,
+   "seed": "29",
+   "bot": "0c8eefa528c068166334222d95a0f3979c355e87",
+   "minutes": 60,
+   "rate": 40,
+   "kit": "end"
+  }
+ ]
 }
