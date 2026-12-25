@@ -1,0 +1,64 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.pathing.movement.movements;
+
+import baritone.TestBaritone;
+import baritone.TestWorld;
+import baritone.api.pathing.movement.MovementStatus;
+import baritone.api.utils.BetterBlockPos;
+import baritone.pathing.movement.MovementState;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+
+/**
+ * One step to the east, with something to the south of where it ends. We're wider than half a block, so from the southern
+ * edge of our own block we'd touch that on the way in
+ */
+public class PastLavaTest {
+
+    // the way that he looks to walk, 0 is south, -90 east and 180 north
+    private static float yaw(Block beside, int up, double x, double z) {
+        TestWorld world = new TestWorld();
+        world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
+        world.set(6, 60, 5, Blocks.STONE.defaultBlockState());
+        world.set(6, 61 + up, 6, beside.defaultBlockState());
+        world.standAt(x, 61, z);
+        MovementState state = new MovementTraverse(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), new BetterBlockPos(6, 61, 5))
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        return state.getTarget().getRotation().get().getYaw();
+    }
+
+    @Test
+    public void walksToTheMiddleFirst() {
+        assertEquals("lava", 180, Math.abs(yaw(Blocks.LAVA, 0, 5.5, 5.94)), 1);
+        assertEquals("lava at the head", 180, Math.abs(yaw(Blocks.LAVA, 1, 5.5, 5.94)), 1);
+        assertEquals("a cactus", 180, Math.abs(yaw(Blocks.CACTUS, 0, 5.5, 5.94)), 1);
+    }
+
+    @Test
+    public void walksStraightOnOtherwise() {
+        assertEquals("nothing there", -114, yaw(Blocks.AIR, 0, 5.5, 5.94), 1);
+        assertEquals("water", -114, yaw(Blocks.WATER, 0, 5.5, 5.94), 1);
+        assertEquals("in the middle", -90, yaw(Blocks.LAVA, 0, 5.5, 5.5), 1);
+        assertEquals("on the far side", -66, yaw(Blocks.LAVA, 0, 5.5, 5.06), 1);
+    }
+}
