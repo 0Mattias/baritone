@@ -12,6 +12,8 @@ public final class Clock {
     private static long begun;
     private static long gameTime;
     private static double factor = 1;
+    private static Object level;
+    private static int arriving;
 
     static {
         if (ON) {
@@ -30,6 +32,15 @@ public final class Clock {
     /** gap: ms since the last tick, 50 when all is well and without a timer. A game looks 120 times a second whether one is due. All in the test's own time, as everything else here */
     static void tick(Minecraft mc, float gap, float timer) {
         if (!ON || mc.level == null) {
+            return;
+        }
+        if (mc.level != level) { // through a portal or into another server. that's one slow moment, and no reason to go slower from then on
+            level = mc.level;
+            arriving = 20;
+            gameTime = 0;
+        }
+        if (arriving > 0) {
+            arriving--;
             return;
         }
         double busy = (System.nanoTime() - begun) / 1e6 * timer;

@@ -141,7 +141,10 @@ class Server:
 
     def filled(self, command):
         """How many blocks a fill changed"""
-        said = self(command); m = re.search(r"filled (\d+) block", said)
+        said = self(command)
+        if "not loaded" in said and (m := re.search(r"(.*\b)fill (-?\d+) -?\d+ (-?\d+) (-?\d+) -?\d+ (-?\d+)", command)):  # he's gone too far away by now for the land to stay
+            self(f"{m[1]}forceload add {m[2]} {m[3]} {m[4]} {m[5]}"); time.sleep(2); said = self(command)
+        m = re.search(r"filled (\d+) block", said)
         return int(m[1]) if m else 0 if "No blocks were filled" in said else None
 
     def passed(self, test): return "passed" in self(f"execute if {test}")
