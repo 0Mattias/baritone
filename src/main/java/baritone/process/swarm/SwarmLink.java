@@ -37,6 +37,7 @@ public final class SwarmLink {
 
     // more than a second of lines. a planner that far behind has no use for the rest
     private static final int QUEUE_LINES = 1000;
+    private static final int ROOM_LINES = 20;
     private static final int MAX_LINE_LENGTH = 1 << 16;
     private static final int CONNECT_TIMEOUT_MS = 3000;
 
@@ -152,6 +153,13 @@ public final class SwarmLink {
             this.problem = "the planner stopped reading";
             this.close();
         }
+    }
+
+    /**
+     * Whether something that can wait may go out now. What the planner needs to steer goes first
+     */
+    public boolean hasRoom() {
+        return this.out.size() < ROOM_LINES;
     }
 
     /**

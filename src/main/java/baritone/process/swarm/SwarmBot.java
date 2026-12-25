@@ -333,6 +333,7 @@ public final class SwarmBot {
     private final boolean soar;
     private final boolean moves;
     private boolean refills = true;
+    private boolean scans;
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
@@ -433,6 +434,13 @@ public final class SwarmBot {
     }
 
     /**
+     * Whether somebody answers when the planner asks for the land, see {@link SwarmLand}
+     */
+    public void scans(final boolean scans) {
+        this.scans = scans;
+    }
+
+    /**
      * To be called when a connection opens. A planner that was restarted counts its orders from the start again.
      */
     public void connected() {
@@ -450,6 +458,9 @@ public final class SwarmBot {
         can.add("travel");
         if (this.soar) {
             can.add("soar"); // not an order. it tells the planner that this one can catch up
+        }
+        if (this.scans) {
+            can.add("scan"); // a question, like "look"
         }
         if (this.moves) {
             can.add("sweep");

@@ -1688,6 +1688,15 @@ public final class Settings {
     public final Setting<Boolean> swarmMoves = new Setting<>(false);
 
     /**
+     * Whether a swarm's planner may ask this game what the land around this player looks like, to draw it. Only chunks that
+     * are loaded anyway are read, away from the game's own thread. To change it later, reset {@link #swarmPlanner} and set it
+     * again.
+     * <p>
+     * It tells the planner's computer what is built around this player.
+     */
+    public final Setting<Boolean> swarmLand = new Setting<>(false);
+
+    /**
      * Sneak when magma blocks are under feet
      */
     public final Setting<Boolean> allowWalkOnMagmaBlocks = new Setting<>(false);
