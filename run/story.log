@@ -1,0 +1,96 @@
+[00:44:07] waiting for a bot on 127.0.0.1:4747
+[00:44:29] a bot has connected
+[00:44:29] 0:00:00 Overworld 0 0 -0 hp 20 food 20 | go to 250 0 (look for logs)
+[00:44:29] 0:00:00 MARK wood at -260 136, 0 deaths
+[00:44:29] 0:00:00 MARK cooked food at -260 136, 0 deaths
+[00:44:29] 0:00:00 MARK iron armour at -260 136, 0 deaths
+[00:44:29] 0:00:00 MARK obsidian at -260 136, 0 deaths
+[00:44:29] 0:00:00     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[00:44:29] 0:00:00 Overworld -260 136 -0 hp 20 food 20 | build portal (build the portal)
+[00:44:30] 0:00:00     {"do":"build","file":"portal.schem","corner":[-259,108,138],"area":[[-259,108,138],[-256,112,138]]}
+[00:44:42] 0:00:25 Overworld -256 137 -0 hp 20 food 20 | light portal (light the portal)
+[00:44:42] 0:00:25     {"do":"use","what":"flint_and_steel","on":[-258,108,138],"side":"up"}
+[00:44:42] 0:00:26 Overworld -257 138 -0 hp 20 food 20 | place a bed (the bed stays here)
+[00:44:43] 0:00:27     {"do":"use","what":"white_bed"}
+[00:44:43] 0:00:27 Overworld -257 138 -0 hp 20 food 20 | mine bed until 1 (a bed from the village)
+[00:44:43] 0:00:28     {"do":"mine","blocks":["#beds"],"n":1,"off":[[[-259,110,136],[-257,110,138]]]}
+[00:44:52] 0:00:45 Overworld -311 99 -6 hp 20 food 20 | go to -258 138 (to the portal)
+[00:44:52] 0:00:46     {"do":"go","to":[-312,118,98],"near":3,"high":2}
+[00:45:00] 0:01:02     {"do":"go","to":[-258,64,138],"near":2,"high":4096}
+[00:45:02] 0:01:06 Overworld -306 104 -0 hp 20 food 20 | enter the Nether portal (into the Nether)
+[00:45:02] 0:01:06     {"do":"step","to":[-258,111,138]}
+[00:45:15] 0:01:31 STUCK NoneSeen enter the Nether portal, step noway
+[00:45:15] 0:01:31 Overworld -258 139 -4 hp 20 food 20 | light portal (light the portal)
+[00:45:15] 0:01:31     {"do":"use","what":"flint_and_steel","on":[-258,108,138],"side":"up"}
+[00:45:16] 0:01:34 Overworld -257 139 -0 hp 20 food 20 | set spawn (come back here after dying)
+[00:45:16] 0:01:34 STUCK NoneSeen set spawn, sleep noway
+[00:45:16] 0:01:34 Overworld -257 139 -0 hp 20 food 20 | place a bed (the bed stays here)
+[00:45:17] 0:01:35 MARK Nether at -257 139, 0 deaths
+[00:45:17] 0:01:35 STUCK Refused place a bed, sleep noway
+[00:45:17] 0:01:35 Nether -24 24 -0 hp 20 food 20 | go to -56 56 (to the endermen)
+[00:45:17] 0:01:35     {"do":"go","to":[-56,64,56],"near":2,"high":4096}
+[00:45:21] 0:01:40 Nether -45 45 -0 hp 20 food 20 | fight (crossbow)
+[00:45:21] 0:01:40     {"do":"hit","id":541,"with":"diamond_sword"}
+[00:45:23] 0:01:43 Nether -49 41 -0 hp 20 food 20 | fight (an enderman, for its pearl)
+[00:45:23] 0:01:43     {"do":"hit","id":567,"with":"diamond_sword"}
+[00:45:32] 0:02:01 Nether -49 71 -0 hp 20 food 20 | fight (an enderman, for its pearl)
+[00:45:32] 0:02:01     {"do":"hit","id":570,"with":"diamond_sword"}
+[00:45:37] 0:02:11 Nether -33 79 -0 hp 20 food 19 | go to -40 72 (to the endermen)
+[00:45:37] 0:02:12     {"do":"go","to":[-40,64,72],"near":2,"high":4096}
+[00:45:38] 0:02:13 Nether -36 75 -0 hp 20 food 19 | ambush (wait for the next one)
+[00:45:38] 0:02:14     {"do":"build","file":"roof.schem","corner":[-38,90,73],"area":[[-38,90,73],[-36,92,75]]}
+[00:45:42] 0:02:22     {"do":"build","file":"roof.schem","corner":[-38,90,71],"area":[[-38,90,71],[-36,92,73]]}
+[00:46:00] 0:02:57     {"do":"build","file":"roof.schem","corner":[-36,91,71],"area":[[-36,91,71],[-34,93,73]]}
+[00:46:06] 0:03:11 STUCK Refused ambush, build noway
+[00:46:06] 0:03:11 Nether -31 72 -0 hp 20 food 19 | go to 89 72 (it doesn't work here, try somewhere else)
+[00:46:06] 0:03:11     {"do":"go","to":[89,64,72],"near":2,"high":4096}
+[00:46:07] 0:03:13 Nether -30 68 -0 hp 20 food 19 | go to -40 72 (to the endermen)
+[00:46:07] 0:03:13     {"do":"go","to":[-40,64,72],"near":2,"high":4096}
+[00:46:08] 0:03:15 Nether -37 72 -0 hp 20 food 18 | ambush (wait for the next one)
+[00:46:08] 0:03:15     {"do":"build","file":"roof.schem","corner":[-38,90,70],"area":[[-38,90,70],[-36,92,72]]}
+[00:46:16] 0:03:29     {"do":"build","file":"roof.schem","corner":[-38,90,72],"area":[[-38,90,72],[-36,92,74]]}
+[00:46:33] 0:04:05     {"do":"build","file":"roof.schem","corner":[-36,91,72],"area":[[-36,91,72],[-34,93,74]]}
+[00:46:39] 0:04:17     {"do":"build","file":"roof.schem","corner":[-33,91,73],"area":[[-33,91,73],[-31,93,75]]}
+[00:46:47] 0:04:33     {"do":"hit","id":567,"stay":true,"with":"diamond_sword"}
+[00:47:17] 0:05:33     {"do":"hit","id":944,"stay":true,"with":"diamond_sword"}
+[00:47:29] 0:05:58 Nether -32 76 -0 hp 20 food 17 | fight (an enderman, for its pearl)
+[00:47:29] 0:05:58     {"do":"hit","id":574,"with":"diamond_sword"}
+[00:47:37] 0:06:14 Nether -67 63 -0 hp 20 food 16 | go to -72 56 (to the endermen)
+[00:47:37] 0:06:14     {"do":"go","to":[-72,64,56],"near":2,"high":4096}
+[00:47:38] 0:06:15 MARK ender pearls at -70 63, 0 deaths
+[00:47:39] 0:06:18 Nether -72 62 -0 hp 20 food 16 | ambush (wait for the next one)
+[00:47:39] 0:06:18     {"do":"build","file":"roof.schem","corner":[-73,104,60],"area":[[-73,104,60],[-71,106,62]]}
+[00:47:47] 0:06:34     {"do":"build","file":"roof.schem","corner":[-73,104,62],"area":[[-73,104,62],[-71,106,64]]}
+[00:48:09] 0:07:17 STUCK Refused ambush, build noway
+[00:48:09] 0:07:17 Nether -72 65 -0 hp 20 food 16 | go to -72 185 (it doesn't work here, try somewhere else)
+[00:48:09] 0:07:18     {"do":"go","to":[-72,64,185],"near":2,"high":4096}
+[00:48:09] 0:07:19 Nether -72 66 -0 hp 20 food 16 | go to -72 72 (to the endermen)
+[00:48:10] 0:07:20     {"do":"go","to":[-72,64,72],"near":2,"high":4096}
+[00:48:10] 0:07:21 Nether -71 70 -0 hp 20 food 16 | ambush (wait for the next one)
+[00:48:11] 0:07:22     {"do":"build","file":"roof.schem","corner":[-73,99,68],"area":[[-73,99,68],[-71,101,70]]}
+[00:48:15] 0:07:31     {"do":"build","file":"roof.schem","corner":[-71,98,68],"area":[[-71,98,68],[-69,100,70]]}
+[00:48:24] 0:07:48     {"do":"hit","id":995,"stay":true,"with":"diamond_sword"}
+[00:48:49] 0:08:39     {"do":"hit","id":1153,"stay":true,"with":"diamond_sword"}
+[00:49:07] 0:09:15     {"do":"hit","id":1153,"stay":true,"with":"diamond_sword"}
+[00:49:11] 0:09:24     {"do":"hit","id":995,"stay":true,"with":"diamond_sword"}
+[00:49:17] 0:09:37 Nether -71 70 -0 hp 20 food 15 | fight (an enderman, for its pearl)
+[00:49:18] 0:09:37     {"do":"hit","id":1386,"with":"diamond_sword"}
+[00:49:25] 0:09:53 Nether -101 51 -0 hp 20 food 14 | eat cooked meat (hungry)
+[00:49:25] 0:09:53     {"do":"eat","what":"cooked_beef"}
+[00:49:26] 0:09:55 Nether -100 51 -0 hp 20 food 20 | go to -104 56 (to the endermen)
+[00:49:26] 0:09:55     {"do":"go","to":[-104,64,56],"near":2,"high":4096}
+[00:49:27] 0:09:57 Nether -101 57 -0 hp 20 food 20 | ambush (wait for the next one)
+[00:49:27] 0:09:57     {"do":"build","file":"roof.schem","corner":[-103,106,55],"area":[[-103,106,55],[-101,108,57]]}
+[00:49:38] 0:10:18     {"do":"build","file":"roof.schem","corner":[-103,107,53],"area":[[-103,107,53],[-101,109,55]]}
+[00:49:48] 0:10:38 Nether -103 55 -0 hp 20 food 20 | fight (an enderman, for its pearl)
+[00:49:48] 0:10:38     {"do":"hit","id":1385,"with":"diamond_sword"}
+[00:49:54] 0:10:51 Nether -102 41 -0 hp 20 food 20 | fight (an enderman, for its pearl)
+[00:49:54] 0:10:51     {"do":"hit","id":1386,"with":"diamond_sword"}
+[00:49:55] 0:10:53 Nether -99 40 -0 hp 20 food 20 | ambush (wait for the next one)
+[00:49:55] 0:10:53     {"do":"build","file":"roof.schem","corner":[-101,103,39],"area":[[-101,103,39],[-99,105,41]]}
+[00:50:16] 0:11:35     {"do":"build","file":"roof.schem","corner":[-100,103,39],"area":[[-100,103,39],[-98,105,41]]}
+[00:50:36] 0:12:14     {"do":"build","file":"roof.schem","corner":[-101,102,39],"area":[[-101,102,39],[-99,104,41]]}
+[00:50:43] 0:12:29     {"do":"build","file":"roof.schem","corner":[-101,103,41],"area":[[-101,103,41],[-99,105,43]]}
+[00:50:56] 0:12:56     {"do":"hit","id":995,"stay":true,"with":"diamond_sword"}
+[00:51:26] 0:13:57 STILL for 60 s: ambush {"do":"hit","id":995,"stay":true,"with":"diamond_sword"}
+[00:51:32] 0:14:08     {"do":"hit","id":571,"stay":true,"with":"diamond_sword"}
