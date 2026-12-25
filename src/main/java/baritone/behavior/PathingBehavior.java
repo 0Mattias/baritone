@@ -510,6 +510,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         BetterBlockPos feet = ctx.playerFeet();
+        BetterBlockPos shore = outOfLava.get(outOfLava.size() - 1);
+        if (feet.x == shore.x && feet.z == shore.z && ticksLeftInLava % 5 == 0 && isInAStream()) {
+            List<BetterBlockPos> way = LavaSwim.findShore(ctx); // it was dry when we set out, and the water has run on since
+            if (!way.isEmpty()) {
+                outOfLava = way;
+            }
+        }
         BetterBlockPos surface = outOfLava.get(0);
         Vec3 ahead = LavaSwim.next(outOfLava, ctx.player().position());
         if (feet.y < surface.y && (isSwimmingInLava() || feet.x == surface.x && feet.z == surface.z && !LavaSwim.canWade(ctx, feet, ahead))) {
