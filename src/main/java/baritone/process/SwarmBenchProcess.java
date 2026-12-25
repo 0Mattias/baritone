@@ -36,6 +36,8 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -67,6 +69,9 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private static final int RESULT_TICKS = 40;
     // after this many clicks that changed nothing for good, they never will
     private static final int MAX_TRIES = 8;
+    private static final float THROW_PITCH = -15;
+    private static final double THROW_FAR = 6;
+    private static final int AIM_TICKS = 2;
 
     private static final int RESULT = 0; // in the grid of a table and in that of the bag
     private static final int INPUT = 0; // in a furnace
@@ -88,6 +93,8 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private State outcome; // it has given up, and only puts things back
     private Map<String, Integer> toThrow;
     private int remaining;
+    private Rotation away; // where it throws things
+    private int aimed;
 
     public SwarmBenchProcess(final Baritone baritone) {
         super(baritone);
@@ -106,6 +113,8 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         this.stalled = 0;
         this.toThrow = new TreeMap<>(this.task.goods);
         this.remaining = -1;
+        this.away = null;
+        this.aimed = 0;
         this.untidy = true; // whoever was here before may have left something
     }
 
@@ -528,6 +537,24 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         return best;
     }
 
+    /**
+     * The way in which it is furthest to the next wall
+     */
+    private float widest() {
+        final Vec3 eyes = ctx.player().getEyePosition(1);
+        double best = -1;
+        float widest = 0;
+        for (int yaw = 0; yaw < 360; yaw += 15) {
+            final Vec3 to = eyes.add(RotationUtils.calcLookDirectionFromRotation(new Rotation(yaw, 0)).scale(THROW_FAR));
+            final double far = ctx.world().clip(new ClipContext(eyes, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx.player())).getLocation().distanceTo(eyes);
+            if (far > best + 0.1) {
+                best = far;
+                widest = yaw;
+            }
+        }
+        return widest;
+    }
+
     private State toss(final AbstractContainerMenu menu) {
         final SwarmClicks clicks = new SwarmClicks(menu);
         if (!menu.getCarried().isEmpty()) {
@@ -541,6 +568,15 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
                 continue;
             }
             this.remaining += goods.getValue();
+            // right in front of a wall it would lie at its feet and be back at once
+            if (this.away == null) {
+                this.away = new Rotation(this.widest(), THROW_PITCH);
+            }
+            baritone.getLookBehavior().updateTarget(this.away, true);
+            if (++this.aimed <= AIM_TICKS) {
+                this.settled = false;
+                return null;
+            }
             final boolean all = slot.getItem().getCount() <= goods.getValue();
             goods.setValue(goods.getValue() - (all ? slot.getItem().getCount() : 1));
             return this.click(menu, clicks, clicks.click(slot.index, all ? 1 : 0, ClickType.THROW));

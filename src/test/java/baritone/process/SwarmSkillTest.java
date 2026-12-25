@@ -17,6 +17,7 @@
 
 package baritone.process;
 
+import baritone.TestSettings;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BlockOptionalMetaLookup;
@@ -356,6 +357,7 @@ public class SwarmSkillTest {
         this.bag(10, Items.STONE_PICKAXE, 1);
         this.bag(11, Items.STONE_PICKAXE, 1);
         this.yard.inventory.items.get(11).setDamageValue(90);
+        this.yard.stand(8, 64, 8);
         assertTrue(this.run(SwarmTask.toss("t", Map.of("dirt", 66, "stone_pickaxe", 1, "gravel", 3))).done);
         assertEquals(8, this.carries(Items.DIRT));
         assertEquals("the worse one goes", 0, this.yard.inventory.items.get(10).getDamageValue());
@@ -934,13 +936,19 @@ public class SwarmSkillTest {
         final SwarmTask task = SwarmTask.use("b", "white_bed", null, null);
         final SwarmSkillProcess process = this.begin(task);
         int dug = 0;
-        for (int i = 0; i < 3000 && process.isActive(); i++) {
-            process.onTick(false, true);
-            final BlockPos at = (BlockPos) baritone.TestBaritone.get(SwarmUseProcess.class, process, "digs");
-            if (at != null && !this.yard.world().getBlockState(at).isAir()) {
-                this.yard.put(at.getX(), at.getY(), at.getZ(), Blocks.AIR);
-                dug++;
+        final boolean tools = TestSettings.get().autoTool.value;
+        TestSettings.get().autoTool.value = false; // which one is best is for the game's registries to say
+        try {
+            for (int i = 0; i < 3000 && process.isActive(); i++) {
+                process.onTick(false, true);
+                final BlockPos at = (BlockPos) baritone.TestBaritone.get(SwarmUseProcess.class, process, "digs");
+                if (at != null && !this.yard.world().getBlockState(at).isAir()) {
+                    this.yard.put(at.getX(), at.getY(), at.getZ(), Blocks.AIR);
+                    dug++;
+                }
             }
+        } finally {
+            TestSettings.get().autoTool.value = tools;
         }
         assertTrue(this.ground.look(task).done);
         assertEquals("two long and two high", 4, dug);

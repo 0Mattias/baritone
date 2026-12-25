@@ -365,7 +365,7 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
-        public EntityType<?> getType() {
+        public EntityType<? extends net.minecraft.world.entity.monster.Zombie> getType() {
             return EntityType.ZOMBIE;
         }
     }
