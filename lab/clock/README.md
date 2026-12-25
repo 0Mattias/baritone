@@ -29,7 +29,7 @@ LAB_TIMER=Runner:3 python3 lab/local.py fly "bots | 1a2b3c... | A1"        # onl
 
 **A pass counts, a miss gets flown again at normal speed.** A few things hang on a single tick of the server or on how long the computer takes to load land, and those can miss on a faster clock:
 
-- **1.2, the water bucket while the player looks around:** misses about 1 in 7 falls at 5 times, none at normal speed. The water spreads one tick before he picks it up again, he finds no way through it and gives up. Fly it at normal speed.
+- **1.2, the water bucket while the player looks around:** misses 7 of 39 falls at 5 times, 0 of 33 at normal speed. The water spreads one tick before he picks it up again, he finds no way through it and gives up. Fly it at normal speed.
 - **1.12, the worn elytra:** its first run began before the land was there. The others were right.
 
 The last run before a merge stays at normal speed on GitHub's machines, where this isn't wired up.
