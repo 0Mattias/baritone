@@ -1,0 +1,41 @@
+{
+ "a": {
+  "dir": "/home/claude/ftg/run",
+  "plan": "/home/claude/ft/b.json",
+  "offset": 0,
+  "tag": "world 21",
+  "start": {
+   "17": 1.2
+  }
+ },
+ "c": {
+  "dir": "/home/claude/ft/outg",
+  "plan": "/home/claude/ft/g.json",
+  "offset": 8691,
+  "tag": "world 30",
+  "start": {
+   "3": 2.6
+  }
+ },
+ "b": {
+  "dir": "/home/claude/ftg2/run",
+  "plan": "/home/claude/ft/e.json",
+  "offset": 0,
+  "tag": "world 30",
+  "start": {"2":0.3}
+ },
+ "d": {
+  "dir": "/home/claude/ft/outh",
+  "plan": "/home/claude/ft/h.json",
+  "offset": 0,
+  "tag": "test, begun in the End",
+  "start": {}
+ },
+ "e": {
+  "dir": "/home/claude/ft/outi",
+  "plan": "/home/claude/ft/i.json",
+  "offset": 0,
+  "tag": "test 2, begun in the End",
+  "start": {}
+ }
+}
