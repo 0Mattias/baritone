@@ -163,6 +163,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             );
 
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
+    private static final int DRY_LOOK_TICKS = 15;
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
     private static final int MAX_SPOTS = 8;
@@ -1243,6 +1244,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // from here though, there's only the time after a break to wait for, or to land
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
+            if (goal == null && isDrying && waitedToDry > 0 && waitedToDry < MAX_WAIT_TO_DRY && waitedToDry % DRY_LOOK_TICKS != 0) {
+                waitedToDry++; // looking at all of a big build every tick would freeze the game
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             if (goal == null) {
                 if (!onlyHopeless) {
                     fullRecalc(bcc); // before giving up, see if there's more to do than what's on the list
@@ -1266,6 +1271,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 say("Unable to do it. Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;
+                waitedToDry = 0;
                 paused = true;
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
