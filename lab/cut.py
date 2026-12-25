@@ -23,7 +23,7 @@ for n, (which, name, words, *only) in enumerate(p["cut"]):
     else:
         w = v[which]; k = nr(w, name)
         cmd = ["ffmpeg", "-v", "error", "-y", "-ss", str(begin(w, k) + skip), "-t", str(long or w["shots"][k][1]), "-i", str(films / w["name"] / "film.mp4"), "-vf", f"scale={W}:{H}:flags=lanczos,{text(words, 60, H-100, 40)},format=yuv420p"]
-    subprocess.run([*cmd, "-r", "30", "-c:v", "libx264", "-crf", "17", "-preset", "medium", f], check=True); parts.append(f)
+    subprocess.run([*cmd, "-r", "30", "-c:v", "libx264", "-crf", "14", "-preset", "veryfast", f], check=True); parts.append(f)
 open("/tmp/parts.txt", "w").write("".join(f"file '{f}'\n" for f in parts))
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "/tmp/parts.txt", "-c:v", "libx264", "-crf", str(p.get("crf", 21)), "-preset", "slow", "-movflags", "+faststart", out], check=True)
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "/tmp/parts.txt", "-c:v", "libx264", "-crf", str(p.get("crf", 21)), "-preset", "medium", "-movflags", "+faststart", out], check=True)
 print(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration,size", "-of", "csv", out], capture_output=True, text=True).stdout)
