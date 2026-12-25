@@ -318,6 +318,25 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Whoever had nothing left to build went to stand in the house next door, through its wall
+     */
+    @Test
+    public void makesRoomWithoutBreakingAnything() {
+        this.yard.stand(1, 64, 1);
+        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true);
+        assertNull(this.ground.begin(go));
+        assertEquals(COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(5, 63, 1, Blocks.DIRT.defaultBlockState()), 0);
+        this.wait(40);
+        this.walk.onTick(true, true);
+        assertTrue(this.ground.look(go).noWay);
+
+        final SwarmTask hard = SwarmTask.go("h", new int[]{9, 64, 1}, 1);
+        assertNull(this.ground.begin(hard));
+        this.walk.onTick(true, true);
+        assertFalse("there it may dig", this.ground.look(hard).noWay);
+    }
+
+    /**
      * With nothing to put under its feet it dug itself out of the roof it had just helped to finish, and nobody looked there again
      */
     @Test

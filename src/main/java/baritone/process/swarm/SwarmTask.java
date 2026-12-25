@@ -238,6 +238,10 @@ public final class SwarmTask {
      * For {@link Kind#WEAR}: not content with one that is more worn out than another that it carries
      */
     public final boolean fresh;
+    /**
+     * For {@link Kind#GO}: nothing gets broken or placed on the way, and with no way like that it says so
+     */
+    public final boolean gently;
 
     private SwarmTask(final Kind kind, final String job, final Fields fields) {
         this.kind = kind;
@@ -264,6 +268,7 @@ public final class SwarmTask {
         this.high = fields.high;
         this.stay = fields.stay;
         this.fresh = fields.fresh;
+        this.gently = fields.gently;
     }
 
     /**
@@ -292,6 +297,7 @@ public final class SwarmTask {
         private int high = HILL;
         private boolean stay;
         private boolean fresh;
+        private boolean gently;
     }
 
     public static SwarmTask halt(final String job) {
@@ -299,14 +305,15 @@ public final class SwarmTask {
     }
 
     public static SwarmTask go(final String job, final int[] to, final int near) {
-        return go(job, to, near, HILL);
+        return go(job, to, near, HILL, false);
     }
 
-    public static SwarmTask go(final String job, final int[] to, final int near, final int high) {
+    public static SwarmTask go(final String job, final int[] to, final int near, final int high, final boolean gently) {
         final Fields fields = new Fields();
         fields.to = to;
         fields.near = near;
         fields.high = high;
+        fields.gently = gently;
         return new SwarmTask(Kind.GO, job, fields);
     }
 
@@ -493,7 +500,8 @@ public final class SwarmTask {
             case "halt":
                 return halt(job);
             case "go":
-                return go(job, SwarmBox.readSpot(act.getAsJsonArray("to")), Math.max(0, Math.min(64, act.get("near").getAsInt())), act.has("high") ? Math.max(0, Math.min(ANY, act.get("high").getAsInt())) : HILL);
+                return go(job, SwarmBox.readSpot(act.getAsJsonArray("to")), Math.max(0, Math.min(64, act.get("near").getAsInt())), act.has("high") ? Math.max(0, Math.min(ANY, act.get("high").getAsInt())) : HILL,
+                        act.has("gently") && act.get("gently").getAsBoolean());
             case "build":
                 return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off(act));
             case "farm":

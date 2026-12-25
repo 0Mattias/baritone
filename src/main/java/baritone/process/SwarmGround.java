@@ -389,6 +389,9 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
             return ONLY_WALK; // nobody digs through somebody's barn for some wheat
         }
+        if (task.gently) {
+            return ONLY_WALK; // it only makes room, and that may be a house next door
+        }
         if (this.anyWay) {
             return new SwarmLimits(task.off, null, null);
         }
@@ -576,7 +579,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmWork.Progress lookAtWalk(final SwarmTask task) {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
         final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
-        if (state == SwarmWalkProcess.State.NO_WAY && (!this.anyWay || this.isTooEarly())) {
+        final boolean mayMore = !this.anyWay && (!task.gently || this.jumpHelps(task.to[1]));
+        if (state == SwarmWalkProcess.State.NO_WAY && (mayMore || this.isTooEarly())) {
             if (!this.isTooEarly()) {
                 this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
             }
