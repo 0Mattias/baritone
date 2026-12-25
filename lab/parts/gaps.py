@@ -38,6 +38,8 @@ def g5(b):
     b.t("#allowInventory true", "#sel 1 0 -60 5080", "#sel 2 15 -58 5081", "#sel copy 0 -60 5080", "#sel paste 0 -60 5095"); d = b.wait("Done building", 240); same = b.passed("blocks 0 -60 5080 15 -58 5081 0 -60 5095 all")
     off = [] if same else [(x, y, z) for x in range(16) for y in (-60, -59, -58) for z in (5080, 5081) if not b.passed(f"blocks {x} {y} {z} {x} {y} {z} {x} {y} {z + 15} all")]
     for x, y, z in off[:6]: b.lab.say(f"  differs at {x} {y} {z}: wanted {kind(b, x, y, z)}, is {kind(b, x, y, z + 15)}")
+    for x, y, z in off[:6]:
+        if x == 6: b.lab.say(f"  the door at {x} {y}: " + ", ".join(f"{w} " + " ".join(f"{k}={v}" for k, vs in (("facing", "north east south west"), ("hinge", "left right"), ("half", "lower upper"), ("open", "true false"), ("powered", "true false")) for v in vs.split() if b.passed(f"block {x} {y} {q} oak_door[{k}={v}]")) for w, q in (("wanted", z), ("is", z + 15))))
     return bool(d) and len(off) <= 1, f"done {bool(d)}, {len(off)} blocks differ", "done, 1 differs at most"
 def g6(b):
     "Clearing beside still water"
