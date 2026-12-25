@@ -64,7 +64,7 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 - After `until`, with nothing newer, the bot lands by itself. So nobody keeps flying when the planner dies.
 - The same `travel` sent again carries on with the journey. One to another place starts a new one.
 - When a journey can't go on, the bot says `cannot` with the reason, once, and comes down where it is.
-- A bot that is cut off from its server in the middle of an order lands by itself once it is back, planner or not. Any order ends that.
+- A bot that is cut off from its server in the middle of an order lands by itself once it is back, planner or not. Any order ends that. So does one whose game crashed: for as long as the swarm flies a player there is a file `swarm-flies-NAME.txt` in Baritone's folder, and the next game finds it.
 - A bot that changes server or dimension drops its order and says `where`. Nobody seen before the change is in what it sees after it.
 - `crates/pilot` is the exact rule for `fly` and `meet`. `pilot-cases.jsonl` holds examples: `me`, `act`, `eye` (what the bot
   sees itself, or null) and `now` go in, and `look`, a direction one block long, has to come out. Walls are the bot's own business.
