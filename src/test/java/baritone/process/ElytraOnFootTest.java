@@ -251,6 +251,21 @@ public class ElytraOnFootTest {
     }
 
     @Test
+    public void takesOffAgainAfterGivingUpOnlySoOften() {
+        yard.surround();
+        for (int i = 1; i < 3; i++) {
+            giveUp();
+            tick();
+            assertEquals(ElytraProcess.State.LOCATE_JUMP, process.state);
+            assertTrue(process.isActive());
+        }
+        giveUp();
+        tick();
+        assertFalse(process.isActive());
+        assertTrue(yard.chat.toString(), says("Stuck: found no way on"));
+    }
+
+    @Test
     public void aHomeOnTheWayDownIsNoticedAtOnce() {
         touchDown();
         giveUp();

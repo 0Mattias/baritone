@@ -162,6 +162,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int COMING_DOWN_TIMEOUT_TICKS = 400;
     private Vec3 onTheWayDownAt; // in the last tick
     private static final double PUT_ELSEWHERE_DISTANCE = 16; // nobody flies that far in a tick
+    // with elytraAutoJump it takes off again after giving up, which can be the way out, but not for ever
+    private Vec3 cameDownAt;
+    private int timesCameDown;
+    private static final int MAX_TIMES_DOWN = 3;
+    private static final double SAME_PLACE_DISTANCE = 128;
 
     // touched down on the way and stood there, see tickHop()
     private boolean hasFlown;
@@ -701,9 +706,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     /**
      * Whether the flight has come down with nowhere to go and stayed there. It would wait on the ground for the
      * player to take off again, into the same place with the same path. With elytraAutoJump it walks to another
-     * place to take off from instead, which can be a way out.
+     * place to take off from instead, which can be a way out. But only so often.
      */
     private boolean isStuckOnGround() {
+        if (this.comingDown && ctx.player().onGround() && Baritone.settings().elytraAutoJump.value && this.wayOut == null && !this.isStuckInSnow()) {
+            return true; // see cameDownTooOften
+        }
         if (ctx.player().onGround() && this.hasGivenUp() && !Baritone.settings().elytraAutoJump.value && !this.isStuckInSnow()
                 && ctx.playerMotion().multiply(1, 0, 1).length() < 0.05) { // or they walk on by themselves
             this.ticksOnGroundWithNowhereToGo++;
@@ -790,7 +798,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         this.onTheWayDownAt = pos;
         if (ctx.player().onGround()) {
-            if (Baritone.settings().elytraAutoJump.value) {
+            if (Baritone.settings().elytraAutoJump.value && !this.cameDownTooOften(pos)) {
                 // it walks to another place to take off from, and gets a new path from there
                 this.forgetDeadEnd();
                 this.behavior.pathManager.clear();
@@ -804,6 +812,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         final NetherPath path = this.behavior.pathManager.getPath();
         this.glidingDown |= DryGround.canGlide(ctx.playerFeet(), path.subList(this.behavior.pathManager.getNear(), path.size()));
+    }
+
+    private boolean cameDownTooOften(Vec3 pos) {
+        if (this.cameDownAt == null || this.cameDownAt.distanceToSqr(pos) > SAME_PLACE_DISTANCE * SAME_PLACE_DISTANCE) {
+            this.cameDownAt = pos;
+            this.timesCameDown = 0;
+        }
+        return ++this.timesCameDown >= MAX_TIMES_DOWN || this.isThere();
     }
 
     private void stopComingDown() {
@@ -1170,6 +1186,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.badLandingSpots.clear();
         this.noJumpFromWater = false; // that was said about the last flight
         this.hop = new Hop();
+        this.cameDownAt = null;
         this.pathTo0(destination, false);
     }
 
