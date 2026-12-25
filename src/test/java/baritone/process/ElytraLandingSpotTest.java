@@ -23,8 +23,11 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.process.elytra.RefusedLandingSpots;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.junit.Before;
@@ -202,5 +205,130 @@ public class ElytraLandingSpotTest {
     @Test
     public void triesTheNextSpotRightAwayBesideLava() throws Exception {
         assertArrayEquals(new int[]{6, 0}, triesOneAfterTheOther(true));
+    }
+
+    private void floor(int fromX, int toX, BlockState state) {
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = 0; z < 16; z++) {
+                world.set(x, GROUND.y, z, state);
+            }
+        }
+    }
+
+    /**
+     * The ground of the spot that a flight above x 2 decides on
+     */
+    private BetterBlockPos landsOn() throws Exception {
+        TestBaritone.set(ChunkAccess.class, world.world().getChunk(0, 0), "heightmaps", new EnumMap<>(Heightmap.Types.class));
+        Method search = ElytraProcess.class.getDeclaredMethod("findSafeLandingSpot", BetterBlockPos.class, BetterBlockPos.class, BetterBlockPos.class, boolean.class);
+        search.setAccessible(true);
+        BetterBlockPos start = new BetterBlockPos(2, 90, 8);
+        BetterBlockPos top = null;
+        for (int tick = 0; tick < 50 && top == null; tick++) {
+            top = (BetterBlockPos) search.invoke(process, start, start, start, true);
+        }
+        return top == null ? null : new BetterBlockPos(top.x, GROUND.y, top.z);
+    }
+
+    /**
+     * Without the rest that the search takes after it found nothing
+     */
+    private BetterBlockPos landsOnAfresh() throws Exception {
+        process = (ElytraProcess) ElytraProcess.create(TestBaritone.with(world));
+        return landsOn();
+    }
+
+    @Test
+    public void onSomebodysFloor() throws Exception {
+        for (Block block : new Block[]{Blocks.OAK_PLANKS, Blocks.BRICKS, Blocks.DIRT, Blocks.STONE_BRICKS, Blocks.COARSE_DIRT, Blocks.SNOW_BLOCK, Blocks.WHITE_CONCRETE, Blocks.GLASS,
+                Blocks.SOUL_SAND, Blocks.MUD, Blocks.DIRT_PATH, Blocks.ANDESITE, Blocks.POLISHED_BLACKSTONE_BRICKS}) {
+            floor(block);
+            assertEquals(block.toString(), GROUND, spotBelow());
+        }
+    }
+
+    @Test
+    public void notOnWhatGivesWayOrBounces() throws Exception {
+        for (Block block : new Block[]{Blocks.FARMLAND, Blocks.POWDER_SNOW, Blocks.SLIME_BLOCK, Blocks.HONEY_BLOCK, Blocks.WATER, Blocks.LAVA, Blocks.OAK_SLAB, Blocks.OAK_FENCE, Blocks.CHEST, Blocks.PURPUR_BLOCK, Blocks.NETHER_BRICKS}) {
+            floor(block);
+            assertNull(block.toString(), spotBelow());
+        }
+    }
+
+    @Test
+    public void onLeavesThatStay() throws Exception {
+        BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState();
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                world.set(GROUND.x + x, GROUND.y, GROUND.z + z, leaves.setValue(LeavesBlock.DISTANCE, 6));
+            }
+        }
+        assertEquals(GROUND, spotBelow());
+        world.set(GROUND.x + 1, GROUND.y, GROUND.z, leaves.setValue(LeavesBlock.DISTANCE, 7));
+        assertNull("one of them is about to go", spotBelow());
+        world.set(GROUND.x + 1, GROUND.y, GROUND.z, leaves.setValue(LeavesBlock.DISTANCE, 7).setValue(LeavesBlock.PERSISTENT, true));
+        assertEquals(GROUND, spotBelow());
+        world.set(GROUND.x + 1, GROUND.y, GROUND.z, Blocks.SNOW.defaultBlockState());
+        world.set(GROUND.x + 1, GROUND.y - 1, GROUND.z, leaves.setValue(LeavesBlock.DISTANCE, 7));
+        assertNull("nor on the snow on it", spotBelow());
+    }
+
+    @Test
+    public void ratherOnTheGroundThanOnATree() throws Exception {
+        BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+        floor(0, 9, leaves);
+        floor(10, 15, Blocks.GRASS_BLOCK.defaultBlockState());
+        assertEquals(new BetterBlockPos(11, GROUND.y, 8), landsOn());
+        floor(10, 15, leaves);
+        assertEquals("nothing else far and wide", new BetterBlockPos(2, GROUND.y, 8), landsOn());
+    }
+
+    @Test
+    public void notBesideAField() throws Exception {
+        floor(0, 15, Blocks.GRASS_BLOCK.defaultBlockState());
+        for (int z = 0; z < 16; z++) {
+            world.set(0, GROUND.y, z, Blocks.FARMLAND.defaultBlockState());
+        }
+        assertEquals(new BetterBlockPos(7, GROUND.y, 8), landsOn());
+    }
+
+    /**
+     * It can come down on a ledge up to six blocks off
+     */
+    @Test
+    public void ratherNotNearFire() throws Exception {
+        floor(0, 15, Blocks.NETHERRACK.defaultBlockState());
+        world.set(0, GROUND.y + 2, 8, Blocks.FIRE.defaultBlockState());
+        world.set(0, GROUND.y + 1, 8, Blocks.NETHERRACK.defaultBlockState());
+        BetterBlockPos spot = landsOn();
+        assertNotNull(spot);
+        assertTrue(spot + " is too near", Math.hypot(spot.x, spot.z - 8) > 6);
+        for (int x = 2; x < 16; x += 3) {
+            for (int z = 2; z < 16; z += 3) {
+                world.set(x, GROUND.y + 1, z, Blocks.FIRE.defaultBlockState());
+            }
+        }
+        for (int x = 7; x <= 9; x++) {
+            for (int z = 7; z <= 9; z++) {
+                world.set(x, GROUND.y + 1, z, Blocks.AIR.defaultBlockState());
+            }
+        }
+        assertEquals("the only place for it", new BetterBlockPos(8, GROUND.y, 8), landsOnAfresh());
+    }
+
+    @Test
+    public void notAmongPiglinBrutes() throws Exception {
+        floor(0, 15, Blocks.BLACKSTONE.defaultBlockState());
+        assertNotNull(landsOn());
+        for (int i = 0; i < 100; i++) {
+            world.set(i & 15, GROUND.y - 9 - (i >> 4), 0, (i % 3 == 0 ? Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS : Blocks.POLISHED_BLACKSTONE_BRICKS).defaultBlockState());
+        }
+        assertNotNull("in a world without bastions that's a house", landsOn());
+        TestBaritone.set(Level.class, world.world(), "dimension", Level.NETHER);
+        assertNull(landsOn());
+        for (int i = 0; i < 48; i++) {
+            world.set(i & 15, GROUND.y - 9 - (i >> 4), 0, Blocks.NETHERRACK.defaultBlockState());
+        }
+        assertNotNull("beside a ruined portal, which has a few of them", landsOnAfresh());
     }
 }
