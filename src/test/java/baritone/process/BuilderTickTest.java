@@ -335,6 +335,7 @@ public class BuilderTickTest {
     private void standAt(int x, int y, int z) {
         feet = new BetterBlockPos(x, y, z);
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.5));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(x + 0.2, y, z + 0.2, x + 0.8, y + 1.8, z + 0.8));
         player.xo = x + 0.5;
         player.yo = y;
         player.zo = z + 0.5;
@@ -785,6 +786,36 @@ public class BuilderTickTest {
         builder.resume();
         builder.onTick(false, true);
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    // sneaking, as we do to place something
+    private void sneakAt(double x, double y, double z) {
+        TestBaritone.set(Entity.class, player, "position", new Vec3(x, y, z));
+        feet = new BetterBlockPos((int) x, (int) y, (int) z);
+        world.body = new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1.5, z + 0.3);
+        TestBaritone.set(Entity.class, player, "bb", world.body);
+    }
+
+    /**
+     * It just fits there, and then we'd have to go on bent
+     */
+    @Test
+    public void putsNoSlabWhereItsHeadGoes() {
+        put(10, 65, 9, Blocks.STONE);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        builder.build("ceiling", new StaticSchematic(new BlockState[][][]{{{upperSlab()}}}), new Vec3i(10, 65, 10));
+        sneakAt(10.5, 64, 10.5);
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("over its head", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 10));
+        assertFalse("stays there", goesInto(command, 10, 64, 10));
+        sneakAt(11.2, 64, 10.5); // the edge of it is still above us
+        builder.onTick(false, true);
+        assertFalse("over the edge", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        sneakAt(11.5, 64, 10.5);
+        command = builder.onTick(false, true);
+        assertEquals("places it from here", null, command.goal);
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
     }
 
     /**
