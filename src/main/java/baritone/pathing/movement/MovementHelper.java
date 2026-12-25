@@ -811,7 +811,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (strVsBlock <= 0) {
             return COST_INF;
         }
-        double result = 1 / strVsBlock;
+        double result = context.ticksPerDig / strVsBlock;
         result += context.breakBlockAdditionalCost;
         result *= mult;
         if (includeFalling) {
