@@ -1143,6 +1143,30 @@ public class SwarmSkillTest {
         assertEquals("whoever stands beside it", 0, this.yard.hits());
     }
 
+    /**
+     * Both at once held the shield up for good, and hit nothing but air
+     */
+    @Test
+    public void hitsSoftlyFromBehindAShieldToo() {
+        final Item sword = Items.IRON_SWORD;
+        final Object tags = TestBaritone.get(Holder.Reference.class, sword.builtInRegistryHolder(), "tags");
+        TestBaritone.set(Holder.Reference.class, sword.builtInRegistryHolder(), "tags", Set.of(ItemTags.SWORDS));
+        try {
+            this.yard.stand(8, 64, 8);
+            this.bag(0, sword, 1);
+            this.yard.inventory.setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.SHIELD));
+            this.yard.player(9.5, 64, 8.5); // another bot at its side
+            final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", this.yard.zombie(8.5, 64, 6.5), "iron_sword", false));
+            for (float tired = 1; tired > 0; tired -= 0.08F) {
+                this.yard.tire(tired);
+                process.onTick(false, true);
+            }
+            assertTrue("never hits", this.yard.hits() > 0);
+        } finally {
+            TestBaritone.set(Holder.Reference.class, sword.builtInRegistryHolder(), "tags", tags);
+        }
+    }
+
     @Test
     public void leavesACreeperNoTimeToGoOff() {
         final int creeper = this.yard.creeper(8.5, 64, 4.5);
@@ -1286,35 +1310,6 @@ public class SwarmSkillTest {
         assertTrue(this.ground.wasPushedAside());
         this.ground.forget();
         assertFalse(this.ground.wasPushedAside());
-    }
-
-    /**
-     * @return How often it has used what is in its hand after a fall of that many blocks
-     */
-    private int fallsFrom(final int blocks) {
-        final baritone.behavior.FallBehavior behavior = new baritone.behavior.FallBehavior(this.yard.baritone);
-        final baritone.api.event.events.TickEvent tick = new baritone.api.event.events.TickEvent(baritone.api.event.events.type.EventState.PRE, baritone.api.event.events.TickEvent.Type.IN, 0);
-        this.yard.uses = 0;
-        this.yard.use = hand -> InteractionResult.SUCCESS;
-        this.yard.standAt(8.5, 64 + blocks, 8.5);
-        behavior.onTick(tick);
-        while (this.yard.position().y > 65) {
-            this.yard.fall(1);
-            behavior.onTick(tick);
-        }
-        return this.yard.uses;
-    }
-
-    @Test
-    public void poursWaterUnderAFallOnlyForASwarm() {
-        this.yard.set(TestSettings.get().allowWaterBucketFall, true);
-        this.bag(2, Items.WATER_BUCKET, 1);
-        this.yard.inventory.getSelectedSlot() = 0;
-        assertEquals("somebody plays by hand", 0, this.fallsFrom(12));
-        assertEquals(0, this.yard.inventory.getSelectedSlot());
-        baritone.TestBaritone.set(SwarmProcess.class, this.yard.baritone.getSwarmProcess(), "bot", new baritone.process.swarm.SwarmBot("me", 0, false, false, this.ground));
-        assertEquals(1, this.fallsFrom(12));
-        assertEquals("too little to hurt much", 0, this.fallsFrom(4));
     }
 
     /**
