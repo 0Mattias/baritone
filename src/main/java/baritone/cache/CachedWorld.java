@@ -41,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -55,6 +56,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
      * The maximum number of regions in any direction from (0,0)
      */
     private static final int REGION_MAX = 30_000_000 / 512 + 1;
+
+    /**
+     * How many regions far from the player are kept because they couldn't be saved. A full one takes about 25 MB
+     */
+    private static final int MAX_UNSAVED_REGIONS = 16;
 
     /**
      * A map of all of the cached regions.
@@ -272,6 +278,7 @@ public final class CachedWorld implements ICachedWorld, Helper {
             return;
         }
         BlockPos pruneCenter = guessPosition();
+        Map<CachedRegion, Double> unsaved = new HashMap<>();
         for (CachedRegion region : allRegions()) {
             if (region == null) {
                 continue;
@@ -280,12 +287,25 @@ public final class CachedWorld implements ICachedWorld, Helper {
             double distX = ((region.getX() << 9) + 256) - pruneCenter.getX();
             double distZ = ((region.getZ() << 9) + 256) - pruneCenter.getZ();
             double dist = Math.sqrt(distX * distX + distZ * distZ);
-            // a save that didn't work is tried again, unless saving is off
-            if (dist > 1024 && !(Baritone.settings().chunkCaching.value && region.hasUnsavedChanges())) {
-                logDebug("Deleting cached region from ram");
-                cachedRegions.remove(getRegionID(region.getX(), region.getZ()));
+            if (dist <= 1024) {
+                continue;
+            }
+            if (Baritone.settings().chunkCaching.value && region.hasUnsavedChanges()) {
+                unsaved.put(region, dist); // a save that didn't work is tried again, unless saving is off
+            } else {
+                forget(region);
             }
         }
+        // but on a full disk none of them ever works, and we'd run out of memory in the end
+        unsaved.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue())
+                .skip(MAX_UNSAVED_REGIONS)
+                .forEach(entry -> forget(entry.getKey()));
+    }
+
+    private void forget(CachedRegion region) {
+        logDebug("Deleting cached region from ram");
+        cachedRegions.remove(getRegionID(region.getX(), region.getZ()));
     }
 
     /**
