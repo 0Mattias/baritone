@@ -252,6 +252,17 @@ public final class CachedRegion implements ICachedRegion {
         }
     }
 
+    /**
+     * Whether the file isn't the one that was last loaded or saved here
+     */
+    final synchronized boolean isReplaced(String directory) {
+        try {
+            return fileVersion != null && !fileVersion.equals(CacheFiles.version(getRegionFile(Paths.get(directory), this.x, this.z)));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     final synchronized boolean hasUnsavedChanges() {
         return hasUnsavedChanges;
     }

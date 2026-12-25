@@ -181,6 +181,10 @@ public final class CachedWorld implements ICachedWorld, Helper {
         save();
     }
 
+    final boolean isReplaced() {
+        return allRegions().stream().anyMatch(region -> region.isReplaced(directory));
+    }
+
     final boolean isPacking() {
         return !closed && !toPackQueue.isEmpty();
     }

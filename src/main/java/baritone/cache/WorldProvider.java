@@ -119,6 +119,9 @@ public class WorldProvider implements IWorldProvider {
             } catch (IOException ignored) {}
 
             System.out.println("Baritone world data dir: " + worldDataDir);
+            if (ctx.minecraft().hasSingleplayerServer()) {
+                forgetIfReplaced(worldDataDir);
+            }
             WorldData left = this.currentWorld;
             this.currentWorld = open(worldDataDir, world.dimensionType());
             this.currentWorld.onOpen();
@@ -146,6 +149,20 @@ public class WorldProvider implements IWorldProvider {
             WorldData world = worldCache.computeIfAbsent(directory, d -> new WorldData(d, dimension));
             closeTheOldest();
             return world;
+        }
+    }
+
+    /**
+     * Only this game saves there while it plays the world. So if the files aren't the ones that we know, somebody has put a
+     * backup in the place of the world, and what's in memory is of a time that hasn't been yet
+     */
+    static void forgetIfReplaced(Path directory) {
+        synchronized (worldCache) {
+            WorldData known = worldCache.get(directory);
+            if (known != null && known.isLeft() && known.isReplaced()) {
+                known.cache.close();
+                worldCache.remove(directory);
+            }
         }
     }
 
