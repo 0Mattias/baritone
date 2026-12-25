@@ -17,10 +17,13 @@
 
 package baritone.process.elytra;
 
+import baritone.TestWorld;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.process.ElytraProcess;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -60,7 +63,18 @@ public class SecondNetherTest {
     // the name only has to be another one
     private void join(ResourceKey<Level> name, ResourceKey<DimensionType> type) {
         game = new ElytraTestGame(name, type);
+        roof(true);
         game.standAt(new Vec3(8.5, 70, 8.5));
+    }
+
+    private void roof(boolean there) {
+        TestWorld blocks = new TestWorld();
+        for (int i = 0; there && i < 256; i++) {
+            if (i % 3 != 0) { // people have dug through it here and there
+                blocks.set(i & 15, 127, i >> 4, Blocks.BEDROCK.defaultBlockState());
+            }
+        }
+        TestBaritone.set(ClientLevel.class, game.world(), "chunkSource", TestBaritone.get(ClientLevel.class, blocks.world(), "chunkSource"));
     }
 
     private int height() {
@@ -109,5 +123,20 @@ public class SecondNetherTest {
         join(Level.END, BuiltinDimensionTypes.END);
         assertEquals(256, height());
         assertTrue(fliesOverTheRoof());
+    }
+
+    /**
+     * Islands in the sky, in a world of the nether's type
+     */
+    @Test
+    public void aSecondNetherCanHaveNoRoof() {
+        for (boolean roof : new boolean[]{true, false}) {
+            join(Level.OVERWORLD, BuiltinDimensionTypes.NETHER);
+            roof(roof);
+            NetherPathfinderContext.lookForRoof(game);
+            assertEquals(roof, NetherPathfinderContext.isNether(game.world()));
+            assertEquals(roof ? 128 : 256, height());
+            game.close();
+        }
     }
 }

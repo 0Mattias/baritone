@@ -703,6 +703,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public void pathTo(BlockPos destination) {
+        NetherPathfinderContext.lookForRoof(ctx);
         if (!isSupportedPos(destination)) {
             throw new IllegalArgumentException("The goal must be within bounds to use elytra flight.");
         }
@@ -748,6 +749,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public void pathTo(Goal iGoal) {
+        NetherPathfinderContext.lookForRoof(ctx);
         final int x;
         final int y;
         final int z;
