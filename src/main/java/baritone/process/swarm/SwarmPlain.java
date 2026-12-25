@@ -47,7 +47,8 @@ final class SwarmPlain {
             + "netherrack soul_sand soul_soil basalt blackstone glowstone nether_quartz_ore nether_gold_ore "
             + "ancient_debris crimson_nylium warped_nylium crimson_stem warped_stem nether_wart_block warped_wart_block shroomlight crimson_fungus "
             + "warped_fungus crimson_roots warped_roots nether_sprouts weeping_vines weeping_vines_plant twisting_vines twisting_vines_plant fire "
-            + "soul_fire end_stone chorus_plant chorus_flower ";
+            + "soul_fire end_stone chorus_plant chorus_flower "
+            + "leaf_litter wildflowers bush firefly_bush short_dry_grass tall_dry_grass cactus_flower "; // since 1.21.5
 
     private SwarmPlain() {}
 }

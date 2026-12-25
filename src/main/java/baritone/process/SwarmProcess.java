@@ -355,7 +355,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         final SwarmBot.Move move = this.bot.tick(this, now);
         this.bot.lines().forEach(this.link::send);
         if (this.signs != null && Math.floorMod(now, MEET_TICKS) == 0 && this.link.hasRoom()) {
-            final String line = this.met.look(ctx, ctx.player().getGameProfile().getName());
+            final String line = this.met.look(ctx, ctx.player().getGameProfile().name());
             if (line != null) {
                 this.link.send(line);
             }
@@ -474,7 +474,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     private void spy(final int x, final int z) {
-        this.signs.loaded(x, z, ctx.world(), ctx.player().getGameProfile().getName(), this.link::send, this.link::hasRoom);
+        this.signs.loaded(x, z, ctx.world(), ctx.player().getGameProfile().name(), this.link::send, this.link::hasRoom);
     }
 
     /**
