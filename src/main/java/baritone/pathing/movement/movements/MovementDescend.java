@@ -303,7 +303,8 @@ public class MovementDescend extends Movement {
 
         BlockPos playerFeet = ctx.playerFeet();
         BlockPos fakeDest = new BlockPos(dest.getX() * 2 - src.getX(), dest.getY(), dest.getZ() * 2 - src.getZ());
-        if ((playerFeet.equals(dest) || playerFeet.equals(fakeDest)) && (MovementHelper.isLiquid(ctx, dest) || ctx.player().position().y - dest.getY() < 0.5)) { // lilypads
+        if ((playerFeet.equals(dest) || playerFeet.equals(fakeDest)) && (MovementHelper.isLiquid(ctx, dest) || ctx.player().position().y - dest.getY() < 0.5) // lilypads
+                && (ctx.player().onGround() || !somethingBadBehindDest())) { // until we stand there's still some braking to do
             // Wait until we're actually on the ground before saying we're done because sometimes we continue to fall if the next action starts immediately
             return state.setStatus(MovementStatus.SUCCESS);
             /* else {
@@ -328,7 +329,12 @@ public class MovementDescend extends Movement {
                             new Vec3(destX, dest.getY(), destZ),
                             ctx.playerRotations()).withPitch(ctx.playerRotations().getPitch()),
                     false
-            )).setInput(Input.MOVE_FORWARD, true);
+            ));
+            // off the edge at a walk we get a quarter of a block past the middle however hard we brake, and as we're wide
+            // that's enough to touch what is behind there. so only a tap at a time
+            Vec3 motion = ctx.player().getDeltaMovement();
+            double ahead = motion.x * (dest.getX() - src.getX()) + motion.z * (dest.getZ() - src.getZ());
+            state.setInput(Input.MOVE_FORWARD, !ctx.player().onGround() || ahead < 0.02 || !somethingBadBehindDest());
             return state;
         }
         double diffX = ctx.player().position().x - (dest.getX() + 0.5);
