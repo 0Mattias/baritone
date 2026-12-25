@@ -825,8 +825,9 @@ public final class ElytraBehavior implements Helper {
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         }
 
-        if ((solution == null || !solution.solvedPitch) && canSolve && !landingMode
-                && (inLava || !this.process.orbitTooTight() && this.isSinkingIntoLava())) { // gliding down it lights none
+        // in lava this looks at the world itself, which takes no lock
+        if ((solution == null || !solution.solvedPitch) && !landingMode
+                && (inLava || canSolve && !this.process.orbitTooTight() && this.isSinkingIntoLava())) { // gliding down it lights none
             // nothing leads to the path, so nothing below would light a firework. but in lava any way up is a way on
             final Rotation up = solverContext.boost.isBoosted() ? this.lastRotation : this.solveClimb(solverContext);
             if (up != null) {
