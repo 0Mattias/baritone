@@ -168,12 +168,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockStateProperties.CANDLES, BlockStateProperties.PICKLES, BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT
             );
 
-    /**
-     * With a faster game than the server's, the last blocks are only what we think we did when we're done, and the server
-     * may still take them back. So many of its ticks later it won't any more
-     */
-    private static final int TICKS_TO_TAKE_BACK = 20;
-
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
     private static final int DRY_LOOK_TICKS = 15;
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
@@ -213,7 +207,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean paused;
     private int layer;
     private int numRepeats;
-    private int ticksDone; // in a row, with nothing left to do
     private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
     private int noWayAround; // how often that was
     private int finished;
@@ -1326,10 +1319,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 say(String.format("Left %s blocks standing at the edge, or the water from outside would run back in", standing));
                 forgetWater();
             }
-            double pace = baritone.ticksPerServerTick();
-            if (pace > 1 && ticksDone++ < TICKS_TO_TAKE_BACK * pace) {
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
             Vec3i repeat = Baritone.settings().buildRepeat.value;
             int max = Baritone.settings().buildRepeatCount.value;
             numRepeats++;
@@ -1356,7 +1345,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             logDirect("Repeating build in vector " + repeat + ", new origin is " + new BetterBlockPos(origin.getX(), origin.getY(), origin.getZ()));
             return onTick(calcFailed, isSafeToCancel, recursions + 1);
         }
-        ticksDone = 0;
         if (bcc.mayBreakKept != mayBreakKept) {
             bcc = new BuilderCalculationContext(); // one more is done, so the next search is to leave the others alone again
         }
@@ -2970,7 +2958,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         realSchematic = null;
         layer = Baritone.settings().startAtLayer.value;
         numRepeats = 0;
-        ticksDone = 0;
         mayBreakKept = false;
         noWayAround = 0;
         finished = 0;
