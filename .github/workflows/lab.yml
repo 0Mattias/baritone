@@ -98,17 +98,13 @@ jobs:
       with: {path: mc, key: "lab-mc-${{ matrix.run.version }}-1"}
     - name: Fly
       env:
-        NEW: ${{ matrix.run.new }}
-        OLD: ${{ matrix.run.old }}
-        PART: ${{ matrix.run.part }}
-        MORE: ${{ matrix.run.more }}
+        RUNS: ${{ toJSON(matrix.run.runs) }}
       run: |
         (sudo apt-get update -q; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0) > /dev/null 2>&1
         mkdir -p mc; python3 lab/mc.py setup mc ${{ matrix.run.version }}
-        git init -q src; git -C src fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $NEW; git -C src checkout -q FETCH_HEAD
         lscpu | grep "Model name"; free -g | head -2
         ulimit -c 0; chmod +x tools/baritone-control
-        xvfb-run -a -s "-screen 0 1280x720x24" python3 -u lab/run.py $PART --new jars/$NEW.jar ${OLD:+--old jars/$OLD.jar} --src src --mc mc --mod tools/labtool.jar --control tools/baritone-control --out out $MORE
+        python3 -u lab/fly.py
     - name: Pack
       if: always()
       run: |

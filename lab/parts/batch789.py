@@ -43,7 +43,7 @@ def region(b, name): return next(b.g.dir.glob(f"baritone/*/minecraft/overworld_3
 
 def count(b, f, height=384):
     """How many chunks a file of the saved map holds, or None when it can't be read"""
-    m = f and re.match(r"\d+", subprocess.run([sys.executable, "-I", str(b.lab.src / "mac-test/count.py"), str(f), str(height)], capture_output=True, text=True).stdout.strip()); return int(m[0]) if m else None
+    m = f and re.match(r"\d+", subprocess.run([sys.executable, "-I", str(b.lab.tool("count.py")), str(f), str(height)], capture_output=True, text=True).stdout.strip()); return int(m[0]) if m else None
 
 
 def scene93(b):
