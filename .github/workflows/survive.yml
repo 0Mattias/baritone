@@ -23,7 +23,7 @@ jobs:
         python3 - >> "$GITHUB_OUTPUT" <<'P'
         import json
         p = json.load(open("lab/plan.json"))
-        per = p.get("per", 3); print("runs=" + json.dumps([p["runs"][i:i + per] for i in range(0, len(p["runs"]), per)])); print("bots=" + json.dumps(sorted({r["bot"] for r in p["runs"]}))); print("test=" + p.get("test", ""))
+        per = p.get("per", 3); print("runs=" + json.dumps([p["runs"][i:i + per] for i in range(0, len(p["runs"]), per)])); print("bots=" + json.dumps(sorted({r["bot"] for r in p["runs"]} | ({p["test"]} if p.get("test") else set())))); print("test=" + p.get("test", ""))
         P
 
   build:
@@ -62,6 +62,7 @@ jobs:
 
   play:
     needs: [plan, build]
+    if: needs.plan.outputs.runs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 358
     strategy:
