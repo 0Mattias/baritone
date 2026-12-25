@@ -20,8 +20,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -66,6 +66,8 @@ final class ServerWorlds {
      * Where the file system can't link, that many bytes of the map are copied while the game waits, and the rest after that
      */
     private static final long MOST_TO_COPY = 100_000_000;
+
+    private static final int A_MINUTE = 60_000; // that much the clock of a disk in the network can be off
 
     private static final Pattern REST = Pattern.compile("rest\\.(\\d{1,18})\\.(.+)");
 
@@ -138,11 +140,13 @@ final class ServerWorlds {
     private static Path directory(Path shared, long seed, boolean joined, boolean portal, boolean mayBeMadeUp) {
         Path file = shared.resolve(FILE);
         Map<Long, Seen> worlds = new LinkedHashMap<>(); // in the order that they were first seen in
+        List<String> lines = Collections.emptyList();
         Long last = null;
         boolean mixed = false;
         try {
             if (Files.exists(file)) {
-                for (String line : Files.readAllLines(file, StandardCharsets.US_ASCII)) {
+                lines = Files.readAllLines(file, StandardCharsets.US_ASCII);
+                for (String line : lines) {
                     if (line.equals(MIXED)) {
                         mixed = true;
                     } else if (line.startsWith(LAST)) {
@@ -163,11 +167,12 @@ final class ServerWorlds {
         boolean wasRandom = isRandom(worlds);
         if (!worlds.containsKey(seed) && (wasRandom || worlds.size() >= MOST_FOLDERS)) {
             if (wasRandom) {
+                putTogether(shared, file, lines, true);
                 return shared;
             }
             Path other = beside(shared, OTHER);
             if (mayBeMadeUp && Files.notExists(other)) {
-                neverBack(worlds).stream().limit(1).forEach(before -> copyInto(folder(shared, worlds, before), other));
+                neverBack(worlds).stream().limit(1).forEach(before -> copyInto(folder(shared, worlds, before), other, false, Long.MIN_VALUE));
             }
             return other;
         }
@@ -175,14 +180,14 @@ final class ServerWorlds {
         boolean knowsNone = !worlds.isEmpty() && !worlds.containsValue(Seen.AGAIN);
         if (joined || portal || last == null || last != seed) { // and not only back from another dimension
             worlds.merge(seed, joined ? Seen.JOINED : Seen.ONCE, (before, now) -> Seen.AGAIN);
-            if (isRandom(worlds) && !wasRandom) {
-                putTogether(shared, worlds.keySet());
-                mixed = true;
-            }
-            try {
-                save(shared, file, mixed, worlds, seed);
-            } catch (IOException e) {
-                e.printStackTrace();
+            boolean random = isRandom(worlds) && !wasRandom;
+            mixed |= random;
+            lines = lines(mixed, worlds, seed);
+            if (random) {
+                lines.add(TOGETHER);
+                putTogether(shared, file, lines, false);
+            } else {
+                replace(shared, file, lines, () -> {});
             }
         }
         if (isRandom(worlds) || worlds.keySet().iterator().next() == seed) {
@@ -192,15 +197,15 @@ final class ServerWorlds {
         if (Files.notExists(own)) {
             if ((joined || portal) && knowsNone && last != null) {
                 // for all we know it's the same world as last time
-                copyInto(folder(shared, worlds, last), own);
+                copyInto(folder(shared, worlds, last), own, false, Long.MIN_VALUE);
             } else if (mayBeMadeUp && neverBack.size() >= 2) {
                 // the same behind a lobby, or on a server that has only begun with it. the first time that could as well be one
                 // more server, so nothing was taken along then
-                copyInto(folder(shared, worlds, neverBack.get(0)), own);
-                copyInto(folder(shared, worlds, neverBack.get(1)), own);
+                copyInto(folder(shared, worlds, neverBack.get(0)), own, false, Long.MIN_VALUE);
+                copyInto(folder(shared, worlds, neverBack.get(1)), own, false, Long.MIN_VALUE);
             }
             if (mixed) {
-                copyInto(shared, own);
+                copyInto(shared, own, false, Long.MIN_VALUE);
             }
         }
         return own;
@@ -238,14 +243,13 @@ final class ServerWorlds {
     static Path together(Path shared) {
         Path file = shared.resolve(FILE);
         try {
-            if (Files.notExists(file)) {
-                return shared;
-            }
-            List<String> lines = Files.readAllLines(file, StandardCharsets.US_ASCII);
-            if (!lines.contains(TOGETHER)) {
-                putTogether(shared, lines.stream().filter(line -> line.matches("[0-9a-f]{16}( .*)?")).map(line -> Long.parseUnsignedLong(line.substring(0, 16), 16)).collect(Collectors.toList()));
-                lines.add(TOGETHER);
-                replace(shared, file, lines);
+            if (Files.exists(file)) {
+                List<String> lines = Files.readAllLines(file, StandardCharsets.US_ASCII);
+                boolean again = lines.contains(TOGETHER);
+                if (!again) {
+                    lines.add(TOGETHER);
+                }
+                putTogether(shared, file, lines, again);
             }
         } catch (IOException e) {
             e.printStackTrace();
@@ -253,12 +257,34 @@ final class ServerWorlds {
         return shared;
     }
 
-    private static void putTogether(Path shared, Collection<Long> seeds) {
-        List<Long> newestFirst = new ArrayList<>(seeds);
+    /**
+     * @param lines What the file will say when it's done
+     * @param again Whether that was done before, when the file was written. A second game that was in a folder of its own then
+     *              stays there until its next trip, and what it saves there in the meantime has to come along as well
+     */
+    private static void putTogether(Path shared, Path file, List<String> lines, boolean again) {
+        List<Path> newestFirst = lines.stream()
+                .filter(line -> line.matches("[0-9a-f]{16}( .*)?"))
+                .map(line -> beside(shared, line.substring(0, 16)))
+                .collect(Collectors.toList());
+        newestFirst.add(beside(shared, OTHER));
         Collections.reverse(newestFirst);
-        copyInto(beside(shared, OTHER), shared);
-        for (long seed : newestFirst) {
-            copyInto(own(shared, seed), shared);
+        FileTime last = again ? changed(file) : null;
+        if (again) {
+            newestFirst.removeIf(folder -> changed(folder.resolve("waypoints")).compareTo(last) < 0 && changed(folder.resolve("cache")).compareTo(last) < 0);
+            if (newestFirst.isEmpty()) {
+                return;
+            }
+        }
+        replace(shared, file, lines, () -> newestFirst.forEach(folder -> copyInto(folder, shared, true, again ? last.toMillis() - A_MINUTE : Long.MIN_VALUE)));
+    }
+
+    // each save puts a new file in place of the old one, and that changes the folder that it's in
+    private static FileTime changed(Path path) {
+        try {
+            return Files.getLastModifiedTime(path);
+        } catch (IOException e) {
+            return FileTime.fromMillis(0); // there is none
         }
     }
 
@@ -274,7 +300,7 @@ final class ServerWorlds {
         return shared.resolveSibling(shared.getFileName() + "_" + name);
     }
 
-    private static void save(Path shared, Path file, boolean mixed, Map<Long, Seen> worlds, long last) throws IOException {
+    private static List<String> lines(boolean mixed, Map<Long, Seen> worlds, long last) {
         List<String> lines = worlds.entrySet().stream()
                 .map(entry -> String.format("%016x", entry.getKey()) + entry.getValue().mark)
                 .collect(Collectors.toList());
@@ -282,21 +308,40 @@ final class ServerWorlds {
             lines.add(MIXED);
         }
         lines.add(LAST + String.format("%016x", last));
-        replace(shared, file, lines);
+        return lines;
     }
 
-    private static void replace(Path shared, Path file, List<String> lines) throws IOException {
-        Files.createDirectories(shared);
-        Path tmp = Files.createTempFile(shared, FILE, ".tmp"); // another game can use the same folder
-        Files.write(tmp, lines, StandardCharsets.US_ASCII);
-        CacheFiles.moveIntoPlace(tmp, file);
+    /**
+     * @param before Done before the file is there, but after the time that will be on it
+     */
+    private static void replace(Path shared, Path file, List<String> lines, Runnable before) {
+        Path tmp = null;
+        try {
+            Files.createDirectories(shared);
+            tmp = Files.createTempFile(shared, FILE, ".tmp"); // another game can use the same folder
+            Files.write(tmp, lines, StandardCharsets.US_ASCII);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        before.run();
+        try {
+            if (tmp != null) {
+                CacheFiles.moveIntoPlace(tmp, file);
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     /**
      * What's already there stays, but for parts of the map that are older. And where there are waypoints in both, they're
      * all there afterwards
+     *
+     * @param same  Whether it's the same world for sure. Then parts of the map that are in both are put together as well, and
+     *              not only the newer one is kept
+     * @param since Leaves out the waypoints that are older. They were there before, and somebody has deleted those that aren't
      */
-    private static void copyInto(Path from, Path to) {
+    private static void copyInto(Path from, Path to, boolean same, long since) {
         if (!Files.isDirectory(from)) {
             return;
         }
@@ -306,7 +351,7 @@ final class ServerWorlds {
         WaypointCollection open = WorldProvider.openWaypoints(to);
         boolean inBoth = open != null;
         for (Path file : CacheFiles.files(from.resolve("waypoints"))) {
-            if (open == null && Files.notExists(to.resolve("waypoints").resolve(file.getFileName()))) {
+            if (open == null && since == Long.MIN_VALUE && Files.notExists(to.resolve("waypoints").resolve(file.getFileName()))) {
                 copy(file, to.resolve("waypoints"), false, left);
             } else {
                 inBoth = true;
@@ -314,12 +359,16 @@ final class ServerWorlds {
         }
         if (inBoth && Files.isDirectory(from.resolve("waypoints"))) {
             WaypointCollection target = open != null ? open : new WaypointCollection(to.resolve("waypoints"));
-            new WaypointCollection(from.resolve("waypoints")).getAllWaypoints().forEach(target::addWaypoint);
+            new WaypointCollection(from.resolve("waypoints")).getAllWaypoints().stream().filter(waypoint -> waypoint.getCreationTimestamp() >= since).forEach(target::addWaypoint);
         }
         boolean all = true;
         for (Path file : newestFirst(CacheFiles.files(from.resolve("cache")))) { // where we were last is where we are now
             if (file.getFileName().toString().endsWith(".bcr")) {
-                all &= copy(file, to.resolve("cache"), true, left);
+                if (same && isAnotherFile(file, to.resolve("cache").resolve(file.getFileName()))) {
+                    all = false;
+                } else {
+                    all &= copy(file, to.resolve("cache"), true, left);
+                }
             }
         }
         for (Rest missing : rest(from)) { // it isn't in there yet
@@ -333,6 +382,14 @@ final class ServerWorlds {
             } catch (IOException e) {
                 e.printStackTrace();
             }
+        }
+    }
+
+    private static boolean isAnotherFile(Path file, Path target) {
+        try {
+            return Files.exists(target) && !Files.isSameFile(file, target);
+        } catch (IOException e) {
+            return true;
         }
     }
 

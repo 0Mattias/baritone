@@ -34,6 +34,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * The hub, the survival and the creative server behind one address.
@@ -148,12 +149,15 @@ public class ServerWorldsTest {
             Path world = join(login * 1000);
             if (login > 1) {
                 assertEquals("at login " + login, home(login - 1), waypoints(world).getMostRecentByTag(IWaypoint.Tag.HOME));
-                assertEquals("map " + (login - 1), read(world.resolve("cache").resolve("r.0.0.bcr")));
+                CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension());
+                cache.bringTheRest();
+                cache.close();
+                for (int before = 1; before < login; before++) {
+                    assertTrue("at login " + login + " what was seen in " + before, TestMaps.has(world, 0, before));
+                }
             }
             waypoints(world).addWaypoint(home(login));
-            write(world, "tmp", "map " + login);
-            Files.createDirectories(world.resolve("cache"));
-            CacheFiles.moveIntoPlace(world.resolve("tmp"), world.resolve("cache").resolve("r.0.0.bcr"));
+            TestMaps.see(world, 0, login, login);
         }
         assertEquals(6, waypoints(shared).getByTag(IWaypoint.Tag.HOME).size());
     }
