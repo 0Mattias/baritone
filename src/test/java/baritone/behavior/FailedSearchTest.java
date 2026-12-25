@@ -525,6 +525,27 @@ public class FailedSearchTest {
     }
 
     @Test
+    public void jumpsAwayFromLavaOntoALedge() {
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
+        world.set(6, 60, 5, Blocks.NETHERRACK.defaultBlockState());
+        world.set(5, 60, 5, Blocks.NETHERRACK.defaultBlockState());
+        world.set(4, 60, 5, Blocks.NETHERRACK.defaultBlockState());
+        world.set(3, 61, 5, Blocks.NETHERRACK.defaultBlockState());
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        goals.setGoalAndPath(FIRST);
+        tick();
+        world.set(6, 61, 5, Blocks.LAVA.defaultBlockState());
+        tick();
+        world.standAt(4.4, 61, 5.5);
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+        TestBaritone.set(Entity.class, world.player(), "onGround", false);
+        world.standAt(4.4, 62.1, 5.5);
+        tick();
+        assertTrue("jumps up and down in front of it", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+    }
+
+    @Test
     public void inLavaWithoutAShoreItIsHeardOf() {
         world.set(5, 61, 5, Blocks.LAVA.defaultBlockState());
         isHeardOf(false);

@@ -127,6 +127,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private int ticksLeftInLava;
 
     private List<BetterBlockPos> dodging = Collections.emptyList(); // lava or fire, see LavaDodge
+    private int dodgingTo;
     private int ticksDodging; // left. below 0 until we try again
     private int ticksBurning;
     private final Map<BetterBlockPos, Integer> alarms = new HashMap<>(); // where lava seemed to come in, and when we'll look whether it did
@@ -311,10 +312,16 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 safeToCancel = true;
             }
             dodging = way;
+            dodgingTo = 0;
             ticksDodging = 40 + 30 * way.size();
         }
         BetterBlockPos last = dodging.get(dodging.size() - 1);
-        BetterBlockPos next = dodging.get(Math.min(dodging.indexOf(feet) + 1, dodging.size() - 1));
+        for (int i = 0; i < dodging.size(); i++) {
+            if (dodging.get(i).x == feet.x && dodging.get(i).z == feet.z) { // in a jump we're above it
+                dodgingTo = Math.min(i + 1, dodging.size() - 1);
+            }
+        }
+        BetterBlockPos next = dodging.get(dodgingTo);
         Vec3 middle = VecUtils.getBlockPosCenter(next);
         double x = middle.x - player.getX();
         double z = middle.z - player.getZ();
