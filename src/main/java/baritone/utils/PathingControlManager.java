@@ -31,6 +31,7 @@ import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.path.PathExecutor;
+import baritone.pathing.path.SplicedPath;
 import net.minecraft.core.BlockPos;
 
 import java.util.*;
@@ -266,7 +267,7 @@ public class PathingControlManager implements IPathingControlManager {
             if (intended.isInGoal(end) && !newGoal.isInGoal(end)) {
                 // this path used to end in the goal
                 // but the goal has changed, so there's no reason to continue...
-                return true;
+                return !(current.getPath() instanceof SplicedPath && leadsTowards(newGoal, end));
             }
             if (intended instanceof GoalRunAway && !(newGoal instanceof GoalRunAway) && !newGoal.isInGoal(end)) {
                 // this path was only exploring, and that never ends in the goal
@@ -275,6 +276,15 @@ public class PathingControlManager implements IPathingControlManager {
             }
         }
         return false;
+    }
+
+    /**
+     * Two joined paths mean that the goal is far away. Following someone who walks on from there, the way to where they
+     * were is still the right one for the most part. Without it we'd stand still until the next search is done, over and
+     * over. Not when they turn round, then it takes us away from them
+     */
+    private boolean leadsTowards(Goal goal, BlockPos end) {
+        return goal.heuristic(end) < goal.heuristic(baritone.getPlayerContext().playerFeet()) / 2;
     }
 
     /**
