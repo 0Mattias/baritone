@@ -1,9 +1,9 @@
-# climb and dive, the last pass: the camp, the mountains, and that nothing else got worse
-end-camp | soar | lost | D
-end-hills-1 | soar | lost | F:1
-end-hills-2 | soar | lost | F:2
-end-hills-3 | soar | lost | F:3
-end-behind | soar | lost | C
-end-ring | soar | lost | E
-end-plain-1 | soar | lost | P:1
-end-plain-3 | soar | lost | P:3
+# climb and dive, the last pass
+last-hills-1 | soar | lost | F:1
+last-hills-3 | soar | lost | F:3
+last-hills-2 | soar | lost | F:2
+last-camp | soar | lost | D
+last-plain-1 | soar | lost | P:1
+last-plain-3 | soar | lost | P:3
+last-behind | soar | lost | C
+last-ring | soar | lost | E
