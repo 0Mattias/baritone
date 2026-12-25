@@ -238,6 +238,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BetterBlockPos, Optional<Goal>> turned = new HashMap<>(); // for a part: where to stand to place it the right way round
     private final Map<BetterBlockPos, Integer> turnedAt = new HashMap<>(); // when that was worked out
     private int turnedTicks;
+    private final Set<BetterBlockPos> besideInVain = new HashSet<>(); // where we've stood beside any other block and couldn't place it, until something gets built
     private final Set<BlockPos> standsInVain = new HashSet<>(); // of those, where we've stood and there was no way after all
     private int inVainFor;
     private int turnedThisTick;
@@ -410,6 +411,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         turned.clear();
         turnedAt.clear();
         standsInVain.clear();
+        besideInVain.clear();
     }
 
     private static int layerHeight() {
@@ -1701,6 +1703,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                                 if (!(desired.getBlock() instanceof AirBlock)) {
                                     built++;
                                     standsInVain.clear();
+                                    besideInVain.clear();
                                     lookForStandsAgain = true;
                                 }
                             }
@@ -1878,6 +1881,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             // from the middle of the block it looked as if it could be done, but only just
             standsInVain.add(new BlockPos(feet));
             inVainFor = 0;
+        }
+        if (ctx.entitiesStream().noneMatch(entity -> entity != ctx.player() && entity.blocksBuilding && entity.distanceToSqr(Vec3.atBottomCenterOf(feet)) < 9)) { // a cow moves on
+            besideInVain.add(feet); // on the edge of what's below it, for example, we're in the way ourselves
         }
         for (BetterBlockPos pos : dependingOnTheSpot(bcc)) {
             Goal goal = goalToPlace(bcc, pos);
@@ -2543,7 +2549,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction facing : Movement.HORIZONTALS_BUT_ALSO_DOWN_____SO_EVERY_DIRECTION_EXCEPT_UP) {
             //noinspection ConstantConditions
             if (isRightSide(facing, desired) && MovementHelper.canPlaceAgainst(ctx, pos.relative(facing)) && isFreeButForUs(pos, bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), current))) {
-                return new GoalAdjacent(pos, pos.relative(facing), allowSameLevel, whereWeWouldSwim(bcc, new BetterBlockPos(pos)));
+                return new GoalAdjacent(pos, pos.relative(facing), allowSameLevel, whereWeCanNotPlaceItFrom(bcc, new BetterBlockPos(pos)));
             }
         }
         return new GoalPlace(pos);
@@ -2552,17 +2558,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * Beside it, where a floor ends over water for example. We'd go up and down there and never place anything
      */
-    private static Set<BetterBlockPos> whereWeWouldSwim(BuilderCalculationContext bcc, BetterBlockPos pos) {
-        Set<BetterBlockPos> deep = new HashSet<>();
+    private Set<BetterBlockPos> whereWeCanNotPlaceItFrom(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        Set<BetterBlockPos> not = new HashSet<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             for (int y = pos.y - 1; y <= pos.y; y++) {
                 BetterBlockPos spot = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
-                if (isDeep(bcc, spot)) {
-                    deep.add(spot);
+                if (isDeep(bcc, spot) || besideInVain.contains(spot)) {
+                    not.add(spot);
                 }
             }
         }
-        return deep;
+        return not;
     }
 
     private Goal breakGoal(BlockPos pos, BuilderCalculationContext bcc) {

@@ -103,6 +103,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -330,6 +331,8 @@ public class BuilderTickTest {
                     return player.position().add(0, 1.62, 0);
                 case "isLookingAt":
                     return args[0].equals(lookingAt);
+                case "entitiesStream":
+                    return Stream.of(player);
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -491,6 +494,23 @@ public class BuilderTickTest {
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalAdjacent"));
         assertFalse("swims there " + command.goal, goesInto(command, 9, 65, 10));
         assertTrue("could stand there " + command.goal, goesInto(command, 11, 65, 10));
+    }
+
+    /**
+     * On the edge of the block below it we're in the way ourselves, and on a ladder there's no middle to walk to
+     */
+    @Test
+    public void doesNotStandForEverBesideWhatItCanNotPlaceFromThere() {
+        Goal goal = want(Blocks.STONE.defaultBlockState(), Items.STONE).goal;
+        BetterBlockPos spot = BlockPos.betweenClosedStream(5, 64, 0, 12, 65, 5).map(BetterBlockPos::new).filter(pos -> goal.isInGoal(pos.x, pos.y, pos.z)).findFirst().get();
+        standAt(spot.x, spot.y, spot.z);
+        reach = 0.1;
+        Goal then = goal;
+        for (int tick = 0; tick < 60; tick++) {
+            then = builder.onTick(false, true).goal;
+        }
+        assertNotNull(then);
+        assertFalse("still wants to stand at " + spot, then.isInGoal(spot.x, spot.y, spot.z));
     }
 
     /**
