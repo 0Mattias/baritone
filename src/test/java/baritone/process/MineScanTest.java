@@ -30,6 +30,7 @@ import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.accessor.ILoadedChunks;
 import baritone.utils.accessor.IPalettedContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -158,8 +159,8 @@ public class MineScanTest {
         }
 
         @Override
-        public ClientChunkCache createThreadSafeCopy() {
-            return this; // nothing changes in here
+        public ILoadedChunks createThreadSafeCopy() {
+            return (x, z) -> getChunk(x, z, ChunkStatus.FULL, false); // nothing changes in here
         }
 
         @Override

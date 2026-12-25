@@ -19,6 +19,8 @@ package baritone.cache;
 
 import baritone.api.utils.BlockUtils;
 import baritone.pathing.movement.MovementHelper;
+import baritone.utils.accessor.IPalettedContainer;
+import baritone.utils.accessor.IPalettedContainer.IData;
 import baritone.utils.pathing.PathingBlockType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -30,14 +32,17 @@ import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FlowerBlock;
 import net.minecraft.world.level.block.TallGrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.GlobalPalette;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
+import java.util.function.IntFunction;
 
 import static baritone.utils.BlockStateInterface.getFromChunk;
 
@@ -58,6 +63,10 @@ public final class ChunkPacker {
      * @param level The level that the chunk is in, which is only asked about water at the edge of the chunk
      */
     static CachedChunk pack(LevelChunkSection[] chunkInternalStorageArray, int height, int minY, ChunkPos pos, BlockGetter level) {
+        return pack(chunkInternalStorageArray, height, minY, pos, level, ChunkPacker::numbers);
+    }
+
+    static CachedChunk pack(LevelChunkSection[] chunkInternalStorageArray, int height, int minY, ChunkPos pos, BlockGetter level, Numbers numbers) {
         //long start = System.nanoTime() / 1000000L;
 
         Map<String, List<BlockPos>> specialBlocks = new HashMap<>();
@@ -69,8 +78,8 @@ public final class ChunkPacker {
         // blocks also come in runs of one state (stone, deepslate, the air of a cave), so most of them don't
         // even need looking up
         Packed[] seen = new Packed[256];
-        BlockState lastState = null;
         Packed last = null;
+        int[] ids = new int[4096];
         try {
             for (int y0 = 0; y0 < height / 16; y0++) {
                 LevelChunkSection extendedblockstorage = chunkInternalStorageArray[y0];
@@ -88,36 +97,35 @@ public final class ChunkPacker {
                     // ~14 empty sections in a normal overworld chunk, twice per chunk (load and unload)
                     continue;
                 }
-                PalettedContainer<BlockState> bsc = extendedblockstorage.getStates();
-                int yReal = y0 << 4;
-                // the mapping of BlockStateContainer.getIndex from xyz to index is y << 8 | z << 4 | x;
-                // for better cache locality, iterate in that order
-                for (int y1 = 0; y1 < 16; y1++) {
-                    int y = y1 | yReal;
-                    for (int z = 0; z < 16; z++) {
-                        for (int x = 0; x < 16; x++) {
-                            int index = CachedChunk.getPositionIndex(x, y, z);
-                            BlockState state = bsc.get(x, y1, z);
-                            if (state != lastState) {
-                                lastState = state;
-                                int slot = System.identityHashCode(state) & (seen.length - 1);
-                                last = seen[slot];
-                                if (last == null || last.state != state) {
-                                    last = seen[slot] = new Packed(state);
-                                }
-                            }
-                            long bits = last.bits;
+                // getting the blocks out one at a time was most of the work, though all that a section has is a number for
+                // each, and they lie in the order that we want them in: y << 8 | z << 4 | x, like in the words
+                IntFunction<BlockState> states = numbers.get(extendedblockstorage.getStates(), ids);
+                int lastId = -1; // the next section has its own numbers
+                for (int i = 0; i < 4096; i += 32) {
+                    long word = 0;
+                    for (int j = 0; j < 32; j++) {
+                        int id = ids[i | j];
+                        if (id != lastId) {
+                            last = packed(states.apply(id), seen);
+                            lastId = id;
+                        }
+                        long bits = last.bits;
+                        if (bits < 0 || last.name != null) {
+                            int x = j & 15;
+                            int y = y0 << 4 | i >> 8;
+                            int z = (i | j) >> 4 & 15;
                             if (bits == Packed.WATER) {
-                                bits = bits(getWaterType(state, chunkInternalStorageArray, x, y, z, level, pos, y + minY));
+                                bits = bits(getWaterType(last, extendedblockstorage, ids, i | j, states, seen, x, z, level, pos, y + minY));
                             } else if (bits == Packed.SETTING) {
-                                bits = bits(getPathingBlockType(state));
+                                bits = bits(getPathingBlockType(last.state));
                             }
-                            words[index >> 6] |= bits << (index & 63);
                             if (last.name != null) {
                                 specialBlocks.computeIfAbsent(last.name, b -> new ArrayList<>()).add(new BlockPos(x, y + minY, z));
                             }
                         }
+                        word |= bits << (j << 1);
                     }
+                    words[(y0 << 12 | i) >> 5] = word; // two bits for each, see CachedChunk.getPositionIndex
                 }
             }
         } catch (Exception e) {
@@ -149,6 +157,34 @@ public final class ChunkPacker {
     }
 
     /**
+     * What a section has in place of its blocks. Tests have their own, as what the game keeps them in is out of reach there
+     */
+    interface Numbers {
+
+        /**
+         * @param ids Where the number of each block goes
+         * @return What the numbers stand for
+         */
+        IntFunction<BlockState> get(PalettedContainer<BlockState> blocks, int[] ids);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static IntFunction<BlockState> numbers(PalettedContainer<BlockState> blocks, int[] ids) {
+        IData<BlockState> data = ((IPalettedContainer<BlockState>) blocks).getData();
+        data.getStorage().unpack(ids);
+        Palette<BlockState> palette = data.getPalette();
+        if (palette instanceof GlobalPalette) {
+            return palette::valueFor; // that's all the states there are, and they stay the same
+        }
+        // the game's thread can read the section again at any time, and then the same palette soon has other blocks in it
+        BlockState[] states = new BlockState[palette.getSize()];
+        for (int i = 0; i < states.length; i++) {
+            states[i] = palette.valueFor(i);
+        }
+        return id -> states[id];
+    }
+
+    /**
      * What packing needs to know about a block state
      */
     private static final class Packed {
@@ -176,12 +212,24 @@ public final class ChunkPacker {
          */
         final String name;
 
+        final boolean flows;
+
         Packed(BlockState state) {
             this.state = state;
+            this.flows = MovementHelper.possiblyFlowing(state);
             this.bits = MovementHelper.isWater(state) ? WATER : state.getBlock() == Blocks.MAGMA_BLOCK ? SETTING : bits(getPathingBlockType(state));
             Block block = state.getBlock();
             this.name = CachedChunk.BLOCKS_TO_KEEP_TRACK_OF.contains(block) ? BlockUtils.blockToString(block) : null;
         }
+    }
+
+    private static Packed packed(BlockState state, Packed[] seen) {
+        int slot = System.identityHashCode(state) & (seen.length - 1);
+        Packed packed = seen[slot];
+        if (packed == null || packed.state != state) {
+            packed = seen[slot] = new Packed(state);
+        }
+        return packed;
     }
 
     private static long bits(PathingBlockType type) {
@@ -192,31 +240,39 @@ public final class ChunkPacker {
     /**
      * The type of water, which depends on what is next to it
      *
-     * @param sections The sections of the chunk that the water is in
-     * @param x        The x position of the water in the chunk
-     * @param y        The y position of the water in the chunk, from the bottom of the world
-     * @param z        The z position of the water in the chunk
-     * @param levelY   The y position of the water in the level
+     * @param section The section that the water is in
+     * @param ids     The numbers of all of its blocks
+     * @param at      Where the water's is in there
+     * @param x       The x position of the water in the chunk
+     * @param z       The z position of the water in the chunk
+     * @param levelY  The y position of the water in the level
      */
-    private static PathingBlockType getWaterType(BlockState state, LevelChunkSection[] sections, int x, int y, int z, BlockGetter level, ChunkPos pos, int levelY) {
+    private static PathingBlockType getWaterType(Packed water, LevelChunkSection section, int[] ids, int at, IntFunction<BlockState> states, Packed[] seen, int x, int z, BlockGetter level, ChunkPos pos, int levelY) {
         // only water source blocks are plausibly usable, flowing water should be avoid
         // FLOWING_WATER is a waterfall, it doesn't really matter and caching it as AVOID just makes it look wrong
-        if (MovementHelper.possiblyFlowing(state)) {
+        if (water.flows) {
             return PathingBlockType.AVOID;
         }
-        // getFromChunk says air for a section whose count of blocks is zero, whatever its container still holds. the
-        // client thread can be half way through reading a section again while we pack it, so this has to stay the
-        // same reads as it always was, not a shortcut straight to the container
-        if (
-                (x != 15 && possiblyFlowing(state, getFromChunk(sections, x + 1, y, z)))
-                        || (x != 0 && possiblyFlowing(state, getFromChunk(sections, x - 1, y, z)))
-                        || (z != 15 && possiblyFlowing(state, getFromChunk(sections, x, y, z + 1)))
-                        || (z != 0 && possiblyFlowing(state, getFromChunk(sections, x, y, z - 1)))
-        ) {
+        // in a lake or an ocean it is mostly the same still water again
+        boolean inWater = (x == 15 || ids[at + 1] == ids[at]) && (x == 0 || ids[at - 1] == ids[at]) && (z == 15 || ids[at + 16] == ids[at]) && (z == 0 || ids[at - 16] == ids[at]);
+        // the client thread can be half way through reading a section again while we pack it. one whose count of blocks is
+        // zero has always been air here, whatever it still holds
+        if (!inWater && !section.hasOnlyAir()
+                && (x != 15 && packed(states.apply(ids[at + 1]), seen).flows
+                        || x != 0 && packed(states.apply(ids[at - 1]), seen).flows
+                        || z != 15 && packed(states.apply(ids[at + 16]), seen).flows
+                        || z != 0 && packed(states.apply(ids[at - 16]), seen).flows)) {
             return PathingBlockType.AVOID;
         }
         if (x == 0 || x == 15 || z == 0 || z == 15) {
-            Vec3 flow = state.getFluidState().getFlow(level, new BlockPos(x + (pos.x << 4), levelY, z + (pos.z << 4)));
+            int levelX = x + (pos.x << 4);
+            int levelZ = z + (pos.z << 4);
+            // among nothing but the same water it doesn't flow anywhere
+            if (inWater && (x != 0 || isSame(level, levelX - 1, levelY, levelZ, water)) && (x != 15 || isSame(level, levelX + 1, levelY, levelZ, water))
+                    && (z != 0 || isSame(level, levelX, levelY, levelZ - 1, water)) && (z != 15 || isSame(level, levelX, levelY, levelZ + 1, water))) {
+                return PathingBlockType.WATER;
+            }
+            Vec3 flow = water.state.getFluidState().getFlow(level, new BlockPos(levelX, levelY, levelZ));
             if (flow.x == 0.0 && flow.z == 0.0) {
                 return PathingBlockType.WATER;
             }
@@ -225,12 +281,8 @@ public final class ChunkPacker {
         return PathingBlockType.WATER;
     }
 
-    /**
-     * Whether the block next to some still water might be flowing. In a lake or an ocean it is mostly the same
-     * still water again.
-     */
-    private static boolean possiblyFlowing(BlockState still, BlockState next) {
-        return next != still && MovementHelper.possiblyFlowing(next);
+    private static boolean isSame(BlockGetter level, int x, int y, int z, Packed water) {
+        return level.getBlockState(new BlockPos(x, y, z)) == water.state;
     }
 
     /**

@@ -21,8 +21,11 @@ import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.api.utils.BlockUtils;
 import baritone.pathing.movement.MovementHelper;
+import baritone.utils.accessor.IPalettedContainer;
 import baritone.utils.pathing.PathingBlockType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.BitStorage;
+import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.AirBlock;
@@ -37,6 +40,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.Strategy;
 import net.minecraft.world.level.material.FluidState;
@@ -44,6 +48,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -53,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.IntFunction;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -202,6 +208,19 @@ public class ChunkPackerTest {
         }
     }
 
+    // what a section has in the game. here nothing gives out what it keeps its blocks in
+    private static IntFunction<BlockState> numbers(PalettedContainer<BlockState> blocks, int[] ids) {
+        List<BlockState> palette = new ArrayList<>();
+        for (int i = 0; i < 4096; i++) {
+            BlockState state = blocks.get(i & 15, i >> 8, i >> 4 & 15);
+            if (!palette.contains(state)) {
+                palette.add(state);
+            }
+            ids[i] = palette.indexOf(state);
+        }
+        return palette::get;
+    }
+
     // works out every block on its own, as the reference
     private static PathingBlockType slowType(World world, int x, int y, int z) {
         BlockState state = world.get(x, y, z);
@@ -279,7 +298,7 @@ public class ChunkPackerTest {
             }
         }
 
-        CachedChunk packed = ChunkPacker.pack(world.middleSections(), height, world.minY, world.middle, world);
+        CachedChunk packed = ChunkPacker.pack(world.middleSections(), height, world.minY, world.middle, world, ChunkPackerTest::numbers);
         assertEquals(world.middle.x, packed.x);
         assertEquals(world.middle.z, packed.z);
         assertEquals(height, packed.height);
@@ -339,7 +358,7 @@ public class ChunkPackerTest {
             }
         };
 
-        CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, level);
+        CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, level, ChunkPackerTest::numbers);
 
         assertTrue(section.hasOnlyAir());
         assertEquals(PathingBlockType.AVOID, typeAt(packed, 5, 0, 5));
@@ -405,18 +424,7 @@ public class ChunkPackerTest {
     public void magmaIsPackedByWhatTheSettingIsAtThatBlock() {
         Settings settings = TestSettings.get();
         BlockState magma = Blocks.MAGMA_BLOCK.defaultBlockState();
-        boolean[] packing = {false};
-        // a section of magma whose block in the middle changes the setting as the packer reads it, so the change comes
-        // in the middle of a run of one state, and the packer has to ask about magma again at the blocks after it
-        PalettedContainer<BlockState> states = new PalettedContainer<>(air, Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)) {
-            @Override
-            public BlockState get(int x, int y, int z) {
-                if (packing[0] && x == 8 && y == 8 && z == 8) {
-                    settings.allowWalkOnMagmaBlocks.value = true;
-                }
-                return super.get(x, y, z);
-            }
-        };
+        PalettedContainer<BlockState> states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
         for (int y = 0; y < 16; y++) {
             for (int z = 0; z < 16; z++) {
                 for (int x = 0; x < 16; x++) {
@@ -433,8 +441,18 @@ public class ChunkPackerTest {
         Boolean before = settings.allowWalkOnMagmaBlocks.value;
         settings.allowWalkOnMagmaBlocks.value = false;
         try {
-            packing[0] = true;
-            CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, new World(pos, 256, 0));
+            // the block in the middle has a number of its own, and the setting changes when the packer asks what that is. so
+            // the change comes in the middle of a lot of magma, and the packer has to ask about it again at the blocks after it
+            CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, new World(pos, 256, 0), (blocks, ids) -> {
+                Arrays.fill(ids, 0);
+                ids[8 << 8 | 8 << 4 | 8] = 1;
+                return id -> {
+                    if (id == 1) {
+                        settings.allowWalkOnMagmaBlocks.value = true;
+                    }
+                    return magma;
+                };
+            });
             assertTrue("the block in the middle was never read, so the setting didn't change", settings.allowWalkOnMagmaBlocks.value);
             BitSet data = BitSet.valueOf(packed.toByteArray());
             int change = CachedChunk.getPositionIndex(8, 8, 8) >> 1;
@@ -450,6 +468,73 @@ public class ChunkPackerTest {
         } finally {
             settings.allowWalkOnMagmaBlocks.value = before;
         }
+    }
+
+    /**
+     * What the packer reads in the game, where a mixin gives out the numbers and the palette
+     */
+    private static final class Kept extends PalettedContainer<BlockState> implements IPalettedContainer<BlockState> {
+
+        private final BitStorage storage = new SimpleBitStorage(4, 4096);
+        private BlockState[] palette = {water, Blocks.STONE.defaultBlockState()};
+
+        private Kept() {
+            super(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public Palette<BlockState> getPalette() {
+            return (Palette<BlockState>) Proxy.newProxyInstance(ChunkPackerTest.class.getClassLoader(), new Class[]{Palette.class}, (proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "getSize":
+                        return palette.length;
+                    case "valueFor":
+                        return palette[(Integer) args[0]];
+                    default:
+                        throw new UnsupportedOperationException(method.getName());
+                }
+            });
+        }
+
+        @Override
+        public BitStorage getStorage() {
+            return storage;
+        }
+    }
+
+    /**
+     * The game puts a chunk that is sent again into the same palettes. The packer can be in the middle of one of them then,
+     * and what it has is only right with the blocks from before
+     */
+    @Test
+    public void aPaletteThatGetsOtherBlocksWhileItPacksChangesNothing() {
+        Kept kept = new Kept();
+        for (int i = 0; i < 4096; i++) {
+            kept.storage.set(i, i < 256 ? 0 : 1);
+        }
+        LevelChunkSection[] sections = new LevelChunkSection[16];
+        for (int i = 0; i < sections.length; i++) {
+            sections[i] = new LevelChunkSection(i == 0 ? kept : new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), null) {
+                @Override
+                public boolean hasOnlyAir() {
+                    return getStates() != kept;
+                }
+            };
+        }
+        ChunkPos pos = new ChunkPos(3, -2);
+        World level = new World(pos, 256, 0) {
+            @Override
+            public BlockState getBlockState(BlockPos at) { // which the water at the edge asks for, long before the first stone
+                kept.palette = new BlockState[]{air};
+                return super.getBlockState(at);
+            }
+        };
+        CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, level);
+        assertEquals("the level was never asked", 1, kept.palette.length);
+        assertEquals(PathingBlockType.WATER, typeAt(packed, 5, 0, 5));
+        assertEquals(PathingBlockType.SOLID, typeAt(packed, 5, 1, 5));
+        assertEquals(PathingBlockType.SOLID, typeAt(packed, 15, 15, 15));
     }
 
     @Test

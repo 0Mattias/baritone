@@ -19,7 +19,9 @@ package baritone.process.elytra;
 
 import baritone.api.utils.BetterBlockPos;
 import baritone.process.ElytraProcess;
+import baritone.process.elytra.pathfinder.Chunk;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.phys.Vec3;
@@ -134,5 +136,73 @@ public class ElytraPathManagerTest {
             game.runQueue();
         }
         assertFalse("glides without a path", flight.pathManager.getPath().isEmpty());
+    }
+
+    // the goal is in the open, but the player is in a cave with solid rock all around it
+    private static boolean isRockAroundCave(int x, int y, int z) {
+        return x < 64 && (x < -16 || x >= 32 || z < -16 || z >= 32 || y < 64 || y >= 96);
+    }
+
+    private static boolean goesThroughRock(NetherPath path, int from) {
+        for (int i = from; i + 1 < path.size(); i++) {
+            final Vec3 start = path.getVec(i);
+            final Vec3 step = path.getVec(i + 1).subtract(start);
+            final int samples = (int) step.length() * 2 + 1;
+            for (int s = 0; s <= samples; s++) {
+                final Vec3 at = start.add(step.scale((double) s / samples));
+                if (isRockAroundCave(Mth.floor(at.x), Mth.floor(at.y), Mth.floor(at.z))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Test
+    public void aPathThatDoesNotGetThereIsNotJoinedThroughTheRock() throws Exception {
+        // the path is there before the terrain. then all of it is, and there is no way from here to where the old path
+        // goes on. circling below a path that goes on through the rock used up every firework
+        game.standAt(new Vec3(8.5, 80, 8.5));
+        game.player.gliding = true;
+        game.await(flight.pathManager.pathToDestination());
+        for (int x = -4; x < 12; x++) {
+            for (int z = -5; z < 6; z++) {
+                final Chunk chunk = new Chunk();
+                for (int y = 0; y < 128; y++) {
+                    for (int bx = 0; bx < 16; bx++) {
+                        for (int bz = 0; bz < 16; bz++) {
+                            chunk.setBlock(bx, y, bz, isRockAroundCave(x * 16 + bx, y, z * 16 + bz));
+                        }
+                    }
+                }
+                terrain.context.insertChunk(x, z, chunk);
+            }
+        }
+        flight.pathManager.updatePlayerNear();
+        assertTrue("it has to go through the rock for this", goesThroughRock(flight.pathManager.getPath(), flight.pathManager.getNear()));
+        for (long end = System.nanoTime() + 10_000_000_000L; goesThroughRock(flight.pathManager.getPath(), flight.pathManager.getNear()) && System.nanoTime() < end; Thread.sleep(5)) {
+            flight.pathManager.tick();
+            game.runQueue();
+        }
+        assertFalse("still goes through the rock: " + flight.pathManager.getPath(), goesThroughRock(flight.pathManager.getPath(), flight.pathManager.getNear()));
+    }
+
+    @Test
+    public void whoIsTeleportedAwayGetsAPathFromThere() throws Exception {
+        // #home, or a server that teleports a tick after #elytra was typed. the path stayed where it was, and the player
+        // glided into the ground and stood there
+        game.standAt(new Vec3(8.5, 80, 8.5));
+        game.player.gliding = true;
+        game.await(flight.pathManager.pathToDestination());
+        loadChunks();
+        final Vec3 home = new Vec3(8.5, 80, 1008.5);
+        game.standAt(home);
+        assertTrue(flight.pathManager.getPath().get(0).z < 100);
+        for (long end = System.nanoTime() + 10_000_000_000L; flight.pathManager.getPath().get(0).z < 900 && System.nanoTime() < end; Thread.sleep(5)) {
+            flight.pathManager.tick();
+            game.runQueue();
+        }
+        assertTrue("still starts where the player was: " + flight.pathManager.getPath().get(0), flight.pathManager.getPath().get(0).z > 900);
+        assertTrue("still leads to the goal", flight.pathManager.getPath().getLast().x > 90);
     }
 }
