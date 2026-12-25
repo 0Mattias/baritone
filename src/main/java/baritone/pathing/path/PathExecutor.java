@@ -504,8 +504,10 @@ public class PathExecutor implements IPathExecutor, Helper {
 
             if (pathPosition < path.length() - 2) {
                 IMovement next = path.movements().get(pathPosition + 1);
-                if (next instanceof MovementAscend && current.getDirection().above().equals(next.getDirection().below())) {
+                if (next instanceof MovementAscend && current.getDirection().above().equals(next.getDirection().below())
+                        && MovementHelper.canWalkThrough(ctx, current.getDest().above())) {
                     // a descend then an ascend in the same direction
+                    // a block in between has to be dug first. only the descend does that, the ascend would walk against it for ever
                     pathPosition++;
                     onChangeInPathPosition();
                     onTick();
