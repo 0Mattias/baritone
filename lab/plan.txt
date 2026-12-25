@@ -1,4 +1,4 @@
 # houses with controller 4.3, the last pass of claude/controller-building
-D-house | together | 3e98eca6551f6d2275401f95e5654225423684a9 | 5.2 5.3 5.4 --rounds 4
-D-chests | together | 3e98eca6551f6d2275401f95e5654225423684a9 | 5.9 5.5 5.12 5.13 5.14 --rounds 4
-D-sea | storm | 3e98eca6551f6d2275401f95e5654225423684a9 | 7c
+D-house | together | 54cd9ca7766bed023dc282de6fa92949a9540dee | 5.2 5.3 5.4 --rounds 4
+D-chests | together | 54cd9ca7766bed023dc282de6fa92949a9540dee | 5.9 5.5 5.12 5.13 5.14 --rounds 4
+D-sea | storm | 54cd9ca7766bed023dc282de6fa92949a9540dee | 7c
