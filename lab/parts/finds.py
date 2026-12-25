@@ -18,14 +18,14 @@ def lava(b):
 def vine(b):
     "Places a block while he stands in a vine, on a ladder or in neither"
     r = {}
-    for i, (what, there) in enumerate((("nothing", "air"), ("a vine", "vine[north=true]"), ("a ladder", "ladder[facing=south]"), ("a tall vine", "vine[north=true]"))):
-        z, top = 9200 + 20 * i, -57 if what == "a tall vine" else -60; b.c(f"tp @p 0.5 -60 {z + 3}.5", "(2 s)", f"fill -4 -61 {z - 4} 4 -61 {z + 6} stone", f"fill -4 -60 {z - 4} 4 -55 {z + 6} air", f"fill 0 -60 {z - 1} 0 {top} {z - 1} stone", f"fill 0 -60 {z} 0 {top} {z} {there}", "clear @p", "item replace entity @p hotbar.0 with cobblestone 64", f"tp @p 0.5 -60 {z}.4 0 0", "(1 s)")
+    for i, (what, there, at) in enumerate((("nothing", "air", 4), ("a vine", "vine[north=true]", 4), ("a ladder", "ladder[facing=south]", 7), ("a ladder, too near", "ladder[facing=south]", 4), ("a tall vine", "vine[north=true]", 4), ("a tall ladder", "ladder[facing=south]", 7))):
+        z, top = 9200 + 20 * i, -57 if "tall" in what else -60; b.c(f"tp @p 0.5 -60 {z + 3}.5", "(2 s)", f"fill -4 -61 {z - 4} 4 -61 {z + 6} stone", f"fill -4 -60 {z - 4} 4 -55 {z + 6} air", f"fill 0 -60 {z - 1} 0 {top} {z - 1} stone", f"fill 0 -60 {z} 0 {top} {z} {there}", "clear @p", "item replace entity @p hotbar.0 with cobblestone 64", f"tp @p 0.5 -60 {z}.{at} 0 0", "(1 s)")
         b.t("#sel clear", f"#sel 1 -1 -60 {z + 2}", f"#sel 2 1 -60 {z + 2}", "#sel fill cobblestone"); t0 = time.monotonic(); n = 0
         while time.monotonic() - t0 < 20 and n < 3: time.sleep(.25); n = sum(b.passed(f"block {x} -60 {z + 2} cobblestone") for x in (-1, 0, 1))
-        r[what] = (n, round(time.monotonic() - t0, 1)); b.t("#stop"); b.c("(1 s)")
+        r[what] = (n, round(time.monotonic() - t0, 1)); b.lab.say(f"{what}: {r[what]}, {b.c('data get entity @p Inventory[0]').strip()[-90:]}"); b.t("#stop"); b.c("(1 s)")
     b.check("vine", vine.__doc__, all(n == 3 for n, _ in r.values()), f"(blocks of 3, seconds) {r}", "3 of 3 within 20 s each time")
 
 def run(lab, more):
     only = more[0].split(",") if more and not more[0].startswith("-") else None
     for build in ("new", "old"):
-        if lab.jars.get(build): each(Batch(lab, build), [("lava", lava), ("vine", vine)], only)
+        if lab.jars.get(build): b = Batch(lab, build); each(b, [("lava", lava), ("vine", vine)], only); b.g.stop(); b.s.stop(); time.sleep(3)
