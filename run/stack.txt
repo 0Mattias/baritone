@@ -1,0 +1,168 @@
+02:05:02 
+
+
+02:05:03 
+
+
+02:05:03 
+
+
+02:05:04 
+
+
+02:05:04 
+
+
+02:05:05 
+
+
+02:05:05 
+
+
+02:05:06 
+
+
+02:05:06 
+
+
+02:05:06 
+
+
+02:05:12 
+
+
+02:05:13 
+
+
+02:05:14 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8097.69ms elapsed=29.58s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f2109716000]
+   java.lang.Thread.State: RUNNABLE
+	at org.objectweb.asm.Frame.pop(Frame.java:612)
+	at org.objectweb.asm.Frame.execute(Frame.java:1040)
+	at org.objectweb.asm.MethodWriter.visitFieldInsn(MethodWriter.java:1001)
+	at org.objectweb.asm.tree.FieldInsnNode.accept(FieldInsnNode.java:88)
+	at org.objectweb.asm.tree.InsnList.accept(InsnList.java:144)
+	at org.objectweb.asm.tree.MethodNode.accept(MethodNode.java:749)
+	at org.objectweb.asm.tree.MethodNode.accept(MethodNode.java:647)
+	at org.objectweb.asm.tree.ClassNode.accept(ClassNode.java:468)
+	at org.spongepowered.asm.transformers.TreeTransformer.writeClass(TreeTransformer.java:82)
+	at org.spongepowered.asm.mixin.transformer.MixinTransformer.transformClass(MixinTransformer.java:235)
+	at org.spongepowered.asm.mixin.transformer.MixinTransformer.transformClassBytes(MixinTransformer.java:202)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getPostMixinClassByteArray(KnotClassDelegate.java:422)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.tryLoadClass(KnotClassDelegate.java:323)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.loadClass(KnotClassDelegate.java:218)
+
+02:05:14 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8249.69ms elapsed=30.17s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f210971b000]
+   java.lang.Thread.State: RUNNABLE
+	at java.io.RandomAccessFile.seek0(java.base@21.0.13.1/Native Method)
+	at java.io.RandomAccessFile.seek(java.base@21.0.13.1/RandomAccessFile.java:636)
+	at java.util.zip.ZipFile$Source.readFullyAt(java.base@21.0.13.1/ZipFile.java:1524)
+	- locked <0x0000000094cf8c10> (a java.io.RandomAccessFile)
+	at java.util.zip.ZipFile$ZipFileInputStream.initDataOffset(java.base@21.0.13.1/ZipFile.java:930)
+	at java.util.zip.ZipFile$ZipFileInputStream.read(java.base@21.0.13.1/ZipFile.java:946)
+	- locked <0x0000000094cdea80> (a sun.net.www.protocol.jar.URLJarFile)
+	at java.util.zip.ZipFile$ZipFileInflaterInputStream.fill(java.base@21.0.13.1/ZipFile.java:463)
+	at java.util.zip.InflaterInputStream.read(java.base@21.0.13.1/InflaterInputStream.java:175)
+	at java.io.FilterInputStream.read(java.base@21.0.13.1/FilterInputStream.java:119)
+	at java.io.FilterInputStream.read(java.base@21.0.13.1/FilterInputStream.java:95)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getRawClassByteArray(KnotClassDelegate.java:501)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getPreMixinClassByteArray(KnotClassDelegate.java:455)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getPostMixinClassByteArray(KnotClassDelegate.java:415)
+
+02:05:15 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8342.85ms elapsed=30.64s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f210971c000]
+   java.lang.Thread.State: RUNNABLE
+	at org.lwjgl.system.JNI.invokeI(Native Method)
+	at org.lwjgl.glfw.GLFW.glfwInit(GLFW.java:1079)
+	at com.mojang.blaze3d.platform.GLX._initGlfw(GLX.java:71)
+	at com.mojang.blaze3d.systems.RenderSystem.initBackendSystem(RenderSystem.java:460)
+	at net.minecraft.class_310.<init>(class_310.java:501)
+	at net.minecraft.client.main.Main.main(Main.java:250)
+	at java.lang.invoke.LambdaForm$DMH/0x00007f209420c000.invokeStaticInit(java.base@21.0.13.1/LambdaForm$DMH)
+	at java.lang.invoke.LambdaForm$MH/0x00007f20941fcc00.invokeExact_MT(java.base@21.0.13.1/LambdaForm$MH)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+
+02:05:15 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8514.61ms elapsed=31.22s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f210971c000]
+   java.lang.Thread.State: RUNNABLE
+	at org.lwjgl.opengl.GLCapabilities.<init>(GLCapabilities.java:7428)
+	at org.lwjgl.opengl.GL.createCapabilities(GL.java:471)
+	at org.lwjgl.opengl.GL.createCapabilities(GL.java:311)
+	at org.lwjgl.opengl.GL.createCapabilities(GL.java:295)
+	at net.minecraft.class_1041.<init>(class_1041.java:119)
+	at net.minecraft.class_3682.method_16038(class_3682.java:21)
+	at net.minecraft.class_310.<init>(class_310.java:504)
+	at net.minecraft.client.main.Main.main(Main.java:250)
+	at java.lang.invoke.LambdaForm$DMH/0x00007f209420c000.invokeStaticInit(java.base@21.0.13.1/LambdaForm$DMH)
+	at java.lang.invoke.LambdaForm$MH/0x00007f20941fcc00.invokeExact_MT(java.base@21.0.13.1/LambdaForm$MH)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480)
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74)
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+
+02:05:16 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8567.32ms elapsed=31.74s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f210971b000]
+   java.lang.Thread.State: RUNNABLE
+	at java.io.FileInputStream.readBytes(java.base@21.0.13.1/Native Method)
+	at java.io.FileInputStream.read(java.base@21.0.13.1/FileInputStream.java:287)
+	at java.io.BufferedInputStream.read1(java.base@21.0.13.1/BufferedInputStream.java:345)
+	at java.io.BufferedInputStream.implRead(java.base@21.0.13.1/BufferedInputStream.java:420)
+	at java.io.BufferedInputStream.read(java.base@21.0.13.1/BufferedInputStream.java:405)
+	- locked <0x00000000c0d6a338> (a java.lang.ProcessImpl$ProcessPipeInputStream)
+	at sun.nio.cs.StreamDecoder.readBytes(java.base@21.0.13.1/StreamDecoder.java:350)
+	at sun.nio.cs.StreamDecoder.implRead(java.base@21.0.13.1/StreamDecoder.java:393)
+	at sun.nio.cs.StreamDecoder.lockedRead(java.base@21.0.13.1/StreamDecoder.java:217)
+	at sun.nio.cs.StreamDecoder.read(java.base@21.0.13.1/StreamDecoder.java:171)
+	at java.io.InputStreamReader.read(java.base@21.0.13.1/InputStreamReader.java:188)
+	at java.io.BufferedReader.fill(java.base@21.0.13.1/BufferedReader.java:160)
+	at java.io.BufferedReader.implReadLine(java.base@21.0.13.1/BufferedReader.java:370)
+	at java.io.BufferedReader.readLine(java.base@21.0.13.1/BufferedReader.java:347)
+
+02:05:16 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8612.50ms elapsed=32.19s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f210971a000]
+   java.lang.Thread.State: RUNNABLE
+	at sun.net.www.protocol.jar.JarFileFactory.getCachedJarFile(java.base@21.0.13.1/JarFileFactory.java:191)
+	at sun.net.www.protocol.jar.JarFileFactory.getOrCreate(java.base@21.0.13.1/JarFileFactory.java:103)
+	- locked <0x00000000899f36e8> (a sun.net.www.protocol.jar.JarFileFactory)
+	at sun.net.www.protocol.jar.JarURLConnection.connect(java.base@21.0.13.1/JarURLConnection.java:117)
+	at sun.net.www.protocol.jar.JarURLConnection.getInputStream(java.base@21.0.13.1/JarURLConnection.java:160)
+	at java.net.URL.openStream(java.base@21.0.13.1/URL.java:1325)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getRawClassByteArray(KnotClassDelegate.java:495)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getPreMixinClassByteArray(KnotClassDelegate.java:455)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.getPostMixinClassByteArray(KnotClassDelegate.java:415)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.tryLoadClass(KnotClassDelegate.java:323)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.loadClass(KnotClassDelegate.java:218)
+	- locked <0x00000000c00f3560> (a java.lang.Object)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassLoader.loadClass(KnotClassLoader.java:119)
+	at java.lang.ClassLoader.loadClass(java.base@21.0.13.1/ClassLoader.java:526)
+
+02:05:17 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8724.55ms elapsed=32.76s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f2109717000]
+   java.lang.Thread.State: RUNNABLE
+	at java.lang.ClassLoader.defineClass1(java.base@21.0.13.1/Native Method)
+	at java.lang.ClassLoader.defineClass(java.base@21.0.13.1/ClassLoader.java:1027)
+	at java.security.SecureClassLoader.defineClass(java.base@21.0.13.1/SecureClassLoader.java:150)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassLoader.defineClassFwd(KnotClassLoader.java:160)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.tryLoadClass(KnotClassDelegate.java:355)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassDelegate.loadClass(KnotClassDelegate.java:218)
+	- locked <0x00000000bf3689d0> (a java.lang.Object)
+	at net.fabricmc.loader.impl.launch.knot.KnotClassLoader.loadClass(KnotClassLoader.java:119)
+	at java.lang.ClassLoader.loadClass(java.base@21.0.13.1/ClassLoader.java:526)
+	at net.minecraft.class_310.<init>(class_310.java:629)
+	at net.minecraft.client.main.Main.main(Main.java:250)
+	at java.lang.invoke.LambdaForm$DMH/0x00007f209420c000.invokeStaticInit(java.base@21.0.13.1/LambdaForm$DMH)
+	at java.lang.invoke.LambdaForm$MH/0x00007f20941fcc00.invokeExact_MT(java.base@21.0.13.1/LambdaForm$MH)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480)
+
+02:05:17 "Render thread" #1 [3089] prio=5 os_prio=0 cpu=8830.95ms elapsed=33.30s tid=0x00007f210402d3b0 nid=3089 runnable  [0x00007f210971c000]
+   java.lang.Thread.State: RUNNABLE
+	at net.minecraft.class_3298.<init>(class_3298.java:31)
+	at net.minecraft.class_3268.method_45194(class_3268.java:168)
+	at net.minecraft.class_3268$$Lambda/0x00007f2094cf5398.apply(Unknown Source)
+	at java.util.Optional.map(java.base@21.0.13.1/Optional.java:260)
+	at net.minecraft.class_3268.method_45188(class_3268.java:168)
+	at net.minecraft.class_3268$$Lambda/0x00007f2094cf4878.method_14486(Unknown Source)
+	at net.minecraft.class_5912.getResourceOrThrow(class_5912.java:23)
+	at net.minecraft.class_10151.method_62944(class_10151.java:207)
+	at net.minecraft.class_757.method_34521(class_757.java:209)
+	at net.minecraft.class_310.<init>(class_310.java:682)
+	at net.minecraft.client.main.Main.main(Main.java:250)
+	at java.lang.invoke.LambdaForm$DMH/0x00007f209420c000.invokeStaticInit(java.base@21.0.13.1/LambdaForm$DMH)
+	at java.lang.invoke.LambdaForm$MH/0x00007f20941fcc00.invokeExact_MT(java.base@21.0.13.1/LambdaForm$MH)
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480)
+
