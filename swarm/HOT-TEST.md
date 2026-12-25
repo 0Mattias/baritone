@@ -13,11 +13,11 @@ About 10 minutes, with the controller, on the flat world of [THIRD-TEST.md](THIR
 | | What | How often | Pass |
 | --- | --- | --- | --- |
 | 1 | Landing on stripes of magma | 3 rounds, 12 landings | 12 of 12 stand still on ground that isn't magma 30 seconds after they touched down, and nobody loses more than 2 points of health |
-| 2 | Landing in the middle of nothing but magma | 1 round, 4 landings | A minute after they touched down nobody has lost more than 2 points. Then 4 of 4 take off at `hold all` |
+| 2 | Landing in the middle of nothing but magma | 1 round, 4 landings | A minute after they touched down nobody has lost more than 2 points. Then 4 of 4 take off at `goto all` |
 
 **1.** In the console, for every Z from -60 to 50 in steps of 10: `fill -60 G-1 Z 60 G-1 Z+5 minecraft:magma_block`. That leaves strips of grass 4 blocks wide.
 Then `CONTROL -c "goto all 0 0 G+60; wait there 60; stop; wait down 120; wait 30; who"`.
 
-**2.** `fill -60 G-1 -60 60 G-1 60 minecraft:magma_block`, and the same line with `wait 60`. Afterwards `hold all`, and then put the grass back with the same `fill` and `minecraft:grass_block`.
+**2.** `fill -60 G-1 -60 60 G-1 60 minecraft:magma_block`, and the same line with `wait 60`. Afterwards `release` and `goto all 0 0 G+60`, and then put the grass back with the same `fill` and `minecraft:grass_block`.
 
 Stop at the first death, and keep the log of every tick.

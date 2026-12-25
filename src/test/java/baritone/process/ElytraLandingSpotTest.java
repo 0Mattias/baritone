@@ -20,17 +20,26 @@ package baritone.process;
 import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
+import baritone.process.elytra.RefusedLandingSpots;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.lang.reflect.Method;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -150,5 +159,48 @@ public class ElytraLandingSpotTest {
         world.set(GROUND.x + 1, GROUND.y + 1, GROUND.z, Blocks.SHORT_GRASS.defaultBlockState());
         world.set(GROUND.x - 1, GROUND.y + 1, GROUND.z, Blocks.STONE.defaultBlockState());
         assertTrue(canComeDown());
+    }
+
+    /**
+     * Six landing spots in a row, and the flight can't get to any of them. How many of them it tries in as many goes, and
+     * how many ticks the search has to rest in between
+     */
+    private int[] triesOneAfterTheOther(boolean lava) throws Exception {
+        for (int x = 4; x <= 11; x++) {
+            for (int z = -1; z <= 1; z++) {
+                world.set(x, GROUND.y, GROUND.z + z, Blocks.NETHERRACK.defaultBlockState());
+            }
+            if (lava) {
+                world.set(x, GROUND.y + 10, GROUND.z + 5, Blocks.LAVA.defaultBlockState());
+            }
+        }
+        TestBaritone.set(ChunkAccess.class, world.world().getChunk(0, 0), "heightmaps", new EnumMap<>(Heightmap.Types.class));
+        Method search = ElytraProcess.class.getDeclaredMethod("findSafeLandingSpot", BetterBlockPos.class, BetterBlockPos.class, BetterBlockPos.class, boolean.class);
+        search.setAccessible(true);
+        RefusedLandingSpots refused = (RefusedLandingSpots) TestBaritone.get(ElytraProcess.class, process, "badLandingSpots");
+        BetterBlockPos start = new BetterBlockPos(8, 90, 8);
+        Set<BetterBlockPos> tried = new HashSet<>();
+        int rests = 0;
+        for (int i = 0; i < 6; i++) {
+            BetterBlockPos spot = (BetterBlockPos) search.invoke(process, start, start, start, true);
+            for (int ticks = 0; spot == null && ticks < 400; ticks++) {
+                spot = (BetterBlockPos) search.invoke(process, start, start, start, true);
+                rests++;
+            }
+            assertNotNull(spot);
+            tried.add(spot);
+            refused.refuse(spot, System.nanoTime() - TimeUnit.SECONDS.toNanos(11)); // so long it took to find out
+        }
+        return new int[]{tried.size(), rests};
+    }
+
+    @Test
+    public void triesTheNextSpotRightAway() throws Exception {
+        assertArrayEquals(new int[]{6, 0}, triesOneAfterTheOther(false));
+    }
+
+    @Test
+    public void triesTheNextSpotRightAwayBesideLava() throws Exception {
+        assertArrayEquals(new int[]{6, 0}, triesOneAfterTheOther(true));
     }
 }

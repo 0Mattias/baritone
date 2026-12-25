@@ -78,6 +78,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -99,6 +101,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -326,6 +329,8 @@ public class BuilderTickTest {
                     return player.position().add(0, 1.62, 0);
                 case "isLookingAt":
                     return args[0].equals(lookingAt);
+                case "entitiesStream":
+                    return Stream.of(player);
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -487,6 +492,23 @@ public class BuilderTickTest {
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalAdjacent"));
         assertFalse("swims there " + command.goal, goesInto(command, 9, 65, 10));
         assertTrue("could stand there " + command.goal, goesInto(command, 11, 65, 10));
+    }
+
+    /**
+     * On the edge of the block below it we're in the way ourselves, and on a ladder there's no middle to walk to
+     */
+    @Test
+    public void doesNotStandForEverBesideWhatItCanNotPlaceFromThere() {
+        Goal goal = want(Blocks.STONE.defaultBlockState(), Items.STONE).goal;
+        BetterBlockPos spot = BlockPos.betweenClosedStream(5, 64, 0, 12, 65, 5).map(BetterBlockPos::new).filter(pos -> goal.isInGoal(pos.x, pos.y, pos.z)).findFirst().get();
+        standAt(spot.x, spot.y, spot.z);
+        reach = 0.1;
+        Goal then = goal;
+        for (int tick = 0; tick < 60; tick++) {
+            then = builder.onTick(false, true).goal;
+        }
+        assertNotNull(then);
+        assertFalse("still wants to stand at " + spot, then.isInGoal(spot.x, spot.y, spot.z));
     }
 
     /**
@@ -1250,6 +1272,38 @@ public class BuilderTickTest {
         assertEquals("places the upper one then", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
     }
 
+    // from the ground, with one missing in the middle of the first layer
+    private PathingCommand fillsTheSecondLayer(Block block) {
+        for (int x = 0; x < SIZE; x++) {
+            for (int z = 0; z < SIZE; z++) {
+                put(x, 64, z, x == 1 && z == 1 ? Blocks.AIR : block);
+                put(x, 65, z, Blocks.AIR);
+                put(x, 66, z, Blocks.AIR);
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(block, 64));
+        builder.build("fill", new FillSchematic(SIZE, 2, SIZE, block.defaultBlockState()), new Vec3i(0, 64, 0));
+        builder.onTick(false, true);
+        standAt(SIZE, 64, 1); // from here we see on top of the first layer
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * #sel fill takes a furnace whichever way it faces. With those around it placed from the ground, the only way to the
+     * ones in the middle leads through the ground
+     */
+    @Test
+    public void doesNotCloseOffTheMiddleOfAFill() {
+        PathingCommand command = fillsTheSecondLayer(Blocks.FURNACE);
+        assertEquals("goes up first", PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, command.commandType);
+        assertTrue("goes to " + command.goal, goesInto(command, 1, 65, 1));
+    }
+
+    @Test
+    public void fillsFromTheGroundWhatItCanNotStandOn() {
+        assertEquals(PathingCommandType.CANCEL_AND_SET_GOAL, fillsTheSecondLayer(Blocks.ANVIL).commandType);
+    }
+
     // what it clicks on
 
     // in the cube, right in front of us and under the crosshair
@@ -1556,6 +1610,41 @@ public class BuilderTickTest {
         }
     }
 
+    /**
+     * With its pillar to dig out on the way down there's never the time to place anything, and then it climbs again
+     */
+    @Test
+    public void stopsDiggingToCloseWhatItHasBroken() {
+        put(0, 71, 1, Blocks.AIR); // or it would be done in between
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(SIZE, 64, 1);
+        start();
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        for (int i = 0; i < 3; i++) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true); // as the path does
+            assertEquals("goes on", null, builder.onTick(false, true).goal);
+            assertFalse("goes on digging", clicks());
+        }
+        put(SIZE - 1, 67, 1, Blocks.STONE);
+        assertNotNull("goes on when it's closed", builder.onTick(false, true).goal);
+    }
+
+    /**
+     * On the way through a gap it would want to get on top of it, and back out of it to the side again, for ever
+     */
+    @Test
+    public void wantsTheSameWhereverItStands() {
+        put(0, 71, 1, Blocks.AIR);
+        put(SIZE - 1, 66, 1, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        world.body = new AABB(SIZE - 0.8, 66, 1.2, SIZE - 0.2, 67.8, 1.8); // where it'll be in the gap
+        Goal goal = start().goal;
+        assertTrue("goes to " + goal, goal.isInGoal(SIZE, 66, 1));
+        standAt(SIZE - 1, 66, 1);
+        assertEquals(goal, builder.onTick(false, true).goal);
+        assertFalse("not in the way itself", goal.isInGoal(SIZE - 1, 66, 1) || goal.isInGoal(SIZE - 1, 65, 1));
+    }
+
     @Test
     public void replaceKeepsTheRest() {
         assertKeepsTheRest();
@@ -1587,5 +1676,75 @@ public class BuilderTickTest {
 
     private static boolean mayBreakTheFirst(PathingCommand command) {
         return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).breakCostMultiplierAt(4, 64, 12, Blocks.STONE.defaultBlockState()) < ActionCosts.COST_INF;
+    }
+
+    /**
+     * Which way they lie or look goes by where we look when we place them. Where we look before that doesn't matter
+     */
+    @Test
+    public void railsAndSignsTurnWithUs() {
+        for (int yaw = 0; yaw < 360; yaw += 90) {
+            player.setYRot(yaw);
+            for (RailShape shape : new RailShape[]{RailShape.NORTH_SOUTH, RailShape.EAST_WEST}) {
+                assertGoesBeside(want(Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, shape), Items.RAIL));
+                assertGoesBeside(want(Blocks.POWERED_RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE_STRAIGHT, shape), Items.POWERED_RAIL));
+            }
+            for (int rotation = 0; rotation < 16; rotation += 4) {
+                assertGoesBeside(want(Blocks.OAK_SIGN.defaultBlockState().setValue(BlockStateProperties.ROTATION_16, rotation), Items.OAK_SIGN));
+            }
+        }
+        want(Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, RailShape.SOUTH_EAST), Items.RAIL);
+        assertTrue("nobody can place that", builder.isPaused());
+    }
+
+    /**
+     * Beside the end of another track it turns to that as soon as it's there. That's no reason to place it for ever
+     */
+    @Test
+    public void aRailThatAlwaysTurnsAwayStaysAsItIs() {
+        BlockState rail = Blocks.RAIL.defaultBlockState();
+        standAt(13, 64, 11);
+        player.getInventory().setItem(0, new ItemStack(Items.RAIL, 64));
+        builder.build("track", new StaticSchematic(new BlockState[][][]{{{rail.setValue(BlockStateProperties.RAIL_SHAPE, RailShape.EAST_WEST)}}}), new Vec3i(11, 64, 11));
+        for (int z = 8; z < 15; z++) {
+            put(10, 64, z, Blocks.STONE);
+        }
+        player.setYRot(90);
+        player.setXRot(35); // at it
+        lookingAt = new BlockPos(11, 64, 11);
+        int rounds = 0;
+        for (; rounds < 12; rounds++) {
+            put(11, 64, 11, Blocks.AIR);
+            builder.onTick(false, true);
+            put(11, 64, 11, rail);
+            boolean takesItOut = false;
+            for (int tick = 0; tick < 20 && builder.isActive() && !takesItOut; tick++) {
+                builder.onTick(false, true);
+                takesItOut = clicks();
+            }
+            if (!takesItOut) {
+                break;
+            }
+        }
+        assertTrue("took it out " + rounds + " times, " + chat, rounds > 1 && rounds < 6);
+    }
+
+    /**
+     * From the ground we can see the top of a block that stands on it
+     */
+    @Test
+    public void putsASignOnAPostFromTheGround() {
+        put(SIZE, 64, 1, Blocks.STONE);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SIGN, 64));
+        builder.build("sign", new StaticSchematic(new BlockState[][][]{{{Blocks.OAK_SIGN.defaultBlockState().setValue(BlockStateProperties.ROTATION_16, 4)}}}), new Vec3i(SIZE, 65, 1));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertTrue("goes to " + command.goal, command.goal.isInGoal(SIZE + 1, 64, 1));
+    }
+
+    private void assertGoesBeside(PathingCommand command) {
+        assertFalse("says " + chat, builder.isPaused());
+        assertTrue("goes to " + command.goal, command.goal.isInGoal(SIZE + 1, 64, 1));
+        assertFalse("the top of the floor can't be seen from there", command.goal.isInGoal(SIZE + 1, 62, 1));
     }
 }
