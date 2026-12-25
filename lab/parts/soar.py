@@ -33,7 +33,11 @@ def run(lab, more):
         if k != seen: seen = k; refill(s)
         time.sleep(.5)
     p.ctrl_c(); (hit, of), sums, said = tally(lab, p); print("\n".join(p.lines[-140:])); dead = sums[2] if sums else said.count(" died")
+    who = {}
+    for l in p.lines:
+        for w in re.finditer(r"(\w+) hit (?:a wall|walls (\d+) times)", l): who[w[1]] = who.get(w[1], 0) + int(w[2] or 1)
+    lab.say(f"who hit walls: {who}")
     lab.say("fastest second of a bot in each minute, blocks a tick: " + ", ".join(f"{v:.2f}" for v in fastest(lab, None).values()))
     if name == "B": lab.result("H B", "150 blocks behind, without soaring", None, f"{hit} of {of} touched", "none; at most 1 shows what is wrong today")
-    elif name == "F": lab.result(f"H F:{place}", "Climb and dive over mountains", dead == 0 and of == n and (sums or [9])[0] <= 1, f"{hit} of {of} touched, walls {sums and sums[0]}, died {dead}", "in 3 x 20: nobody dies, at most 3 walls, 30 touched")
+    elif name == "F": lab.result(f"H F:{place}", "Climb and dive over mountains", dead == 0 and of == n and (sums or [9])[0] <= 1, f"{hit} of {of} touched, walls {sums and sums[0]} {who}, died {dead}", "in 3 x 20: nobody dies, at most 3 walls, 30 touched")
     else: lab.result("H " + name, {"C": "Climb and dive from 150 blocks behind", "D": "from a camp", "E": "in place"}[name], of == n and hit >= math.ceil(need * n / {"C": 15, "D": 15, "E": 10}[name]) and dead == 0, f"{hit} of {of} touched, died {dead}", f"{need}, nobody dies")
