@@ -20,6 +20,7 @@ package baritone.process.elytra;
 import baritone.Baritone;
 import baritone.api.event.events.BlockChangeEvent;
 import baritone.process.elytra.pathfinder.Chunk;
+import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.process.elytra.pathfinder.NetherPathfinder;
 import baritone.process.elytra.pathfinder.PathSegment;
 import baritone.process.elytra.pathfinder.Raytracer;
@@ -31,9 +32,11 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.ref.SoftReference;
@@ -71,13 +74,15 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
     // operations that don't make changes to the chunk cache. could use multiple threads but i'm not sure if it would cause problems.
     private final ExecutorService readExecutor = Executors.newSingleThreadExecutor();
     private final ResourceKey<Level> dimension;
+    private final WorldBorder worldBorder;
     final int minY;
 
     public NetherPathfinderContext(long seed, Path cache, Level world) {
         this.dimension = world.dimension();
+        this.worldBorder = world.getWorldBorder();
         this.minY = world.dimensionType().minY();
         final NetherPathfinder.Dimension dim;
-        if (this.dimension == Level.NETHER) dim = NetherPathfinder.Dimension.NETHER;
+        if (isNether(world)) dim = NetherPathfinder.Dimension.NETHER;
         else if (this.dimension == Level.END) dim = NetherPathfinder.Dimension.END;
         else dim = NetherPathfinder.Dimension.OVERWORLD;
         int height = Math.min(world.dimensionType().height(), 384);
@@ -85,6 +90,25 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         this.maxHeight = height;
         this.context = new NetherPathfinder(seed, cache != null ? cache.toString() : null, dim, height);
         this.seed = seed;
+    }
+
+    /**
+     * Whether a world is a nether, with its roof at 128. A server can have more than one, and each has a name of its own
+     */
+    public static boolean isNether(Level world) {
+        final DimensionType type = world.dimensionType();
+        return world.dimension() == Level.NETHER || type.hasCeiling() && type.logicalHeight() == 128 && type.minY() == 0;
+    }
+
+    /**
+     * The world border as it is now. It can move
+     */
+    public FlightBounds getBounds() {
+        return boundsOf(this.worldBorder);
+    }
+
+    public static FlightBounds boundsOf(WorldBorder border) {
+        return new FlightBounds(border.getMinX(), border.getMinZ(), border.getMaxX(), border.getMaxZ());
     }
 
     public boolean hasChunk(ChunkPos pos) {
@@ -155,6 +179,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         return CompletableFuture.supplyAsync(() -> {
             l.lock();
             try {
+                this.context.setBounds(this.getBounds());
                 final PathSegment segment = this.context.pathFind(
                         adjustedSrc.getX(), adjustedSrc.getY(), adjustedSrc.getZ(),
                         adjustedDst.getX(), adjustedDst.getY(), adjustedDst.getZ(),
@@ -345,6 +370,8 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                 int caveAirId = -1;
                 int redMushroomId = -1;
                 int brownMushroomId = -1;
+                // the game goes on placing blocks while this reads them, and one of a kind that is new to the section gets
+                // a number past the end of this. it comes as a block update right after
                 boolean[] fluid = null;
                 for (int i = 0; i < palette.getSize(); i++) {
                     BlockState bs = palette.valueFor(i);
@@ -364,7 +391,8 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                     if (fluid != null && y0 > 0 && array != null) {
                         // nothing in this section has air under it except its bottom layer
                         for (int idx = 0; idx < 256; idx++) {
-                            if (fluid[array.get(idx)]) {
+                            final int value = array.get(idx);
+                            if (value < fluid.length && fluid[value]) {
                                 fillBelowFluid(packed, idx & 15, y0 << 4, idx >> 4);
                             }
                         }
@@ -390,7 +418,7 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                         if (!(value == airId | value == caveAirId) & value != redMushroomId & value != brownMushroomId) {
                             packed.setBlock(x, y, z, true);
                             // the sections go bottom up, so everything under this block is already written
-                            if (fluid != null && fluid[value]) {
+                            if (fluid != null && value < fluid.length && fluid[value]) {
                                 fillBelowFluid(packed, x, y, z);
                             }
                         }

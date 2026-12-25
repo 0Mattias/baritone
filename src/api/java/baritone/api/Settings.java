@@ -607,7 +607,8 @@ public final class Settings {
     public final Setting<Boolean> simplifyUnloadedYCoord = new Setting<>(true);
 
     /**
-     * Whenever a block changes, repack the whole chunk that it's in
+     * Whenever a block changes that Baritone remembers the places of (chests, beds, portals and so on, see #find), or
+     * something else comes in its place, repack the whole chunk that it's in. The rest is updated when the chunk unloads
      */
     public final Setting<Boolean> repackOnAnyBlockChange = new Setting<>(true);
 
@@ -1273,12 +1274,13 @@ public final class Settings {
     /**
      * The actual GoalNear is set this distance away from the entity you're following
      * <p>
-     * For example, set followOffsetDistance to 5 and followRadius to 0 to always stay precisely 5 blocks north of your follow target.
+     * For example, set followOffsetDistance to 5 and followRadius to 0 to always stay precisely 5 blocks south of your follow target.
      */
     public final Setting<Double> followOffsetDistance = new Setting<>(0D);
 
     /**
-     * The actual GoalNear is set in this direction from the entity you're following. This value is in degrees.
+     * The actual GoalNear is set in this direction from the entity you're following. This value is in degrees, like the
+     * yaw in the game: 0 is south, 90 is west, 180 is north, 270 is east.
      */
     public final Setting<Float> followOffsetDirection = new Setting<>(0F);
 
@@ -1606,9 +1608,10 @@ public final class Settings {
      * can't see. That search only knows cubes of 4 blocks that start at a multiple of 4, so it takes a passage that is
      * wide enough but lies in between for a wall. This finds it, or one that is 3 blocks wide. Wherever the usual
      * search gets out by itself nothing changes, unlike with {@link #elytraAllowTightSpaces}, which allows gaps of
-     * 2 blocks for the whole flight and hits things on the way.
+     * 2 blocks for the whole flight and hits things on the way. It can also step in for a moment in the middle of a
+     * flight, where the usual search finds no path at all from where the player is.
      */
-    public final Setting<Boolean> elytraFindWayOut = new Setting<>(false);
+    public final Setting<Boolean> elytraFindWayOut = new Setting<>(true);
 
     /**
      * Allow the pathfinder to fly above y 128 in the nether.

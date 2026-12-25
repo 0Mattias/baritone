@@ -25,6 +25,7 @@ import baritone.api.event.listener.IGameEventListener;
 import baritone.api.utils.Helper;
 import baritone.api.utils.Pair;
 import baritone.cache.CachedChunk;
+import baritone.cache.CachedWorld;
 import baritone.cache.WorldProvider;
 import baritone.utils.BlockStateInterface;
 import net.minecraft.world.level.ChunkPos;
@@ -60,6 +61,9 @@ public final class GameEventHandler implements IEventBus, Helper {
             }
         } else {
             baritone.bsi = null;
+            // disconnecting doesn't go through Minecraft.setLevel, so there is no world event for it. asking for the
+            // world is what notices that it's gone, and saves it
+            baritone.getWorldProvider().getCurrentWorld();
         }
         listeners.forEach(l -> l.onTick(event));
     }
@@ -100,6 +104,11 @@ public final class GameEventHandler implements IEventBus, Helper {
 
         if (event.isPostPopulate() || isPreUnload) {
             baritone.getWorldProvider().ifWorldLoaded(worldData -> {
+                // an unload comes on the network thread first, and the game's thread can change the dimension at any time.
+                // then worldData may be the new one's, but the chunk is still from the old one
+                if (baritone.getPlayerContext().world() != world) {
+                    return;
+                }
                 LevelChunk chunk = world.getChunk(event.getX(), event.getZ());
                 worldData.getCachedWorld().queueForPacking(chunk);
             });
@@ -116,13 +125,14 @@ public final class GameEventHandler implements IEventBus, Helper {
                     .map(Pair::second).map(BlockState::getBlock)
                     .anyMatch(CachedChunk.BLOCKS_TO_KEEP_TRACK_OF::contains);
 
-            if (keepingTrackOf) {
-                baritone.getWorldProvider().ifWorldLoaded(worldData -> {
+            baritone.getWorldProvider().ifWorldLoaded(worldData -> {
+                // the event only knows what's there now, and one that's gone has to be forgotten too
+                if (keepingTrackOf || event.getBlocks().stream().map(Pair::first).anyMatch(((CachedWorld) worldData.getCachedWorld())::remembers)) {
                     final Level world = baritone.getPlayerContext().world();
                     ChunkPos pos = event.getChunkPos();
                     worldData.getCachedWorld().queueForPacking(world.getChunk(pos.x, pos.z));
-                });
-            }
+                }
+            });
         }
 
         listeners.forEach(l -> l.onBlockChange(event));

@@ -24,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.LinkedList;
@@ -49,9 +50,17 @@ public class BuildLimitPathFinder implements IElytraPathFinder {
         this.flightLevel = ctx.world().getMaxY() + 16;
         this.netherCtx = netherCtx;
 
-        if(netherCtx.getMaxHeight() + ctx.world().getMinY() < ctx.world().getMaxY()) {
+        if (!reachesBuildLimit(netherCtx, ctx.world())) {
             throw new IllegalStateException("Nether pathfinder max height is below world build limit, cannot proceed");
         }
+    }
+
+    /**
+     * Data packs and mods can have worlds that are higher than what the pathfinder knows. In those there's no getting from
+     * its paths to one above the build limit
+     */
+    static boolean reachesBuildLimit(NetherPathfinderContext netherCtx, Level world) {
+        return netherCtx.getMaxHeight() + world.getMinY() >= world.getMaxY();
     }
 
     /**
@@ -108,7 +117,7 @@ public class BuildLimitPathFinder implements IElytraPathFinder {
         final double deltaZ = destination.getZ() - start.getZ();
         final double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
 
-        final double scale = 8 / distance;
+        final double scale = distance == 0 ? 0 : 8 / distance; // straight above there is no direction to go in
         final double stepX = deltaX * scale;
         final double stepZ = deltaZ * scale;
 

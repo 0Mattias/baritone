@@ -115,7 +115,7 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                     }
                     continue;
                 }
-                if (!moves.dynamicXZ && !worldBorder.entirelyContains(newX, newZ)) {
+                if (!moves.dynamicXZ && !worldBorder.canMoveTo(currentNode.x, currentNode.z, newX, newZ)) {
                     continue;
                 }
                 // maxY is the highest block there can be, and we can stand on top of that
@@ -139,7 +139,7 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                             actionCost));
                 }
                 // check destination after verifying it's not COST_INF -- some movements return COST_INF without adjusting the destination
-                if (moves.dynamicXZ && !worldBorder.entirelyContains(res.x, res.z)) { // see issue #218
+                if (moves.dynamicXZ && !worldBorder.canMoveTo(currentNode.x, currentNode.z, res.x, res.z)) { // see issue #218
                     continue;
                 }
                 if (!moves.dynamicXZ && (res.x != newX || res.z != newZ)) {
