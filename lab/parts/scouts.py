@@ -82,14 +82,15 @@ def stranger(lab, a):
     names = ["Scout1", "Scout2"]; s, gs = ready(lab, a, names); gs.append(lab.game("Somebody", "new", view=a.view, settings={}, server=s, heap="1800M").start().join())
     s("gamemode creative Somebody", f"spreadplayers {a.x} {a.z} 0 30 false Scout1 Scout2", f"spreadplayers {a.x + 700} {a.z} 0 5 false Somebody", "(6 s)")
     for n in names: gear(s, n, 1, 1)
-    time.sleep(2); p = Program(lab, s, lab.control, "run", "--listen", 4747, "--scouted", lab.out / "scouted", "-c", f"wait bots 2 60; scout all {a.x} {a.z - 500} {a.x + 1400} {a.z + 500}; wait 5; wait done; finds 5; wait 12")
+    time.sleep(2); p = Program(lab, s, lab.control, "run", "--listen", 4747, "--scouted", lab.out / "scouted", "-c", f"wait bots 2 60; scout all {a.x} {a.z - 500} {a.x + 1400} {a.z + 500}; wait 5; wait done; finds 5; wait 12; forget players; wait 5")
     t = time.monotonic()
     while p.p.poll() is None and time.monotonic() - t < 400: time.sleep(1)
     for l in p.lines: lab.say("  | " + l[:200])
     w = {r[1]: r[3] for r in gs[2].ticks()}; steady = next(iter(w.values())) if w else None; q = list(w.values())[-1]
     d = [min((math.hypot(r[3][0] - q[0], r[3][2] - q[2]) for r in g.ticks()), default=1e9) for g in gs[:2]]
+    kept = [f.name for f in (lab.out / "scouted").iterdir() if b"Somebody" in f.read_bytes()]; told = any("player" in l and "Somebody" in l and "sure" in l for l in p.lines)
     # The server shows a player from 160 blocks on (10 chunks), so nobody can turn before that. The first to see them gets 20 blocks to turn, the other was told in time.
-    lab.result("stranger", stranger.__doc__, min(d) >= 140 and max(d) >= 200 and any("sees the player" in l for l in p.lines), f"never nearer than {min(d):.0f} blocks, the other one {max(d):.0f}", "")
+    lab.result("stranger", stranger.__doc__, min(d) >= 140 and max(d) >= 200 and any("sees the player" in l for l in p.lines) and told and not kept, f"never nearer than {min(d):.0f} blocks, the other one {max(d):.0f}. On the list {told}, after forget players in {kept or 'no file'}", "")
 
 
 def supplies(lab, a):
@@ -107,3 +108,25 @@ def supplies(lab, a):
     for l in p.lines: lab.say("  | " + l[:160])
     up = {n: any(b > c + 50 for c, b in zip(v, v[1:])) for n, v in seen.items()}; fine = all(g.state()["hp"] >= 19 for g in gs)
     lab.result("supplies", supplies.__doc__, all(up.values()) and fine and any("100%" in l or "99%" in l for l in p.lines), f"new elytra: {up}, unhurt {fine}, {next((l.strip() for l in p.lines if '% of' in l), 'not done')}", "")
+
+
+def visitor(lab, a):
+    """Somebody comes to the chest while two scouts are out: worn, they come down well away from them, and fetch new gear once they have left"""
+    names = ["Scout1", "Scout2"]; s, gs = ready(lab, a, names, allowBreak="false", allowPlace="false"); some = lab.game("Somebody", "new", view=a.view, settings={}, server=s, heap="1800M").start().join()
+    s("gamemode creative Somebody", f"spreadplayers {a.x + 4000} {a.z} 0 5 false Somebody", f"spreadplayers {a.x} {a.z} 0 12 false Scout1 Scout2", "(6 s)"); x, y, z = (int(math.floor(v)) for v in gs[1].state()["pos"])
+    s(f"fill {x - 2} {y - 1} {z - 2} {x + 6} {y - 1} {z + 2} stone", f"fill {x - 2} {y} {z - 2} {x + 6} {y + 5} {z + 2} air", f"setblock {x + 4} {y} {z} chest", *(f"item replace block {x + 4} {y} {z} container.{i} with elytra" for i in range(6)), *(f"item replace block {x + 4} {y} {z} container.{i} with firework_rocket 64" for i in range(9, 18)))
+    for n in names: gear(s, n, 1, 1); s(f"item replace entity {n} armor.chest with elytra[damage=200]")
+    time.sleep(2); p = Program(lab, s, lab.control, "run", "--listen", 4747, "--scouted", lab.out / "scouted", "-c", f"wait bots 2 60; chest {x + 4} {y} {z}; scout all {a.x} {a.z} 1100; wait 5; wait done; wait 15")
+    at = lambda g: g.state()["pos"]; off = lambda q: math.hypot(q[0] - x, q[2] - z); t = time.monotonic(); came = left = None; down = 0
+    while p.p.poll() is None and time.monotonic() - t < 900:
+        time.sleep(2); q = [g.state() for g in gs]; now = time.monotonic() - t
+        if came is None and min(off(r["pos"]) for r in q) > 450: s(f"spreadplayers {x + 20} {z + 30} 0 4 false Somebody"); came = now; lab.say(f"  {now:.0f} s: somebody stands beside the chest at {at(some)}")
+        flying = [r["wing"] and "g" in str(r["flags"]) for r in q]; still = all(math.hypot(r["vel"][0], r["vel"][2]) < .1 if "vel" in r else not f for r, f in zip(q, flying))
+        down = down + 1 if came and still and now - came > 60 else 0
+        if came and left is None and down >= 10: left = now; lab.say(f"  {now:.0f} s: both are down, " + ", ".join(f"{math.hypot(r['pos'][0] - at(some)[0], r['pos'][2] - at(some)[2]):.0f}" for r in q) + " blocks from them. Somebody leaves"); s(f"spreadplayers {a.x + 4000} {a.z} 0 5 false Somebody")
+        if int(now) % 10 < 2: lab.say(f"  {now:.0f} s: " + "; ".join(f"{n} {r['pos'][0]:.0f} {r['pos'][1]:.0f} {r['pos'][2]:.0f} r{r['rockets']} w{r['wing']} hp{r['hp']:.0f} {r['flags']}" for n, r in zip(names, q)))
+    for l in p.lines: lab.say("  | " + l[:200])
+    w = {r[1]: r[3] for r in some.ticks()}; near = {}
+    for n, g in zip(names, gs): near[n] = min((math.hypot(r[3][0] - w[r[1]][0], r[3][2] - w[r[1]][2]) for r in g.ticks() if r[1] in w and abs(w[r[1]][0] - a.x) < 2000 and r[1] > 0), default=1e9)
+    first = {n: next((r for r in g.ticks()[::-1]), None) for n, g in zip(names, gs)}; fine = all(r and r[7] >= 19 for r in first.values()); new = {n: r[12] for n, r in first.items() if r}
+    lab.result("visitor", visitor.__doc__, left is not None and min(near.values()) >= 135 and fine and any("100%" in l or "99%" in l for l in p.lines), f"nearest {', '.join(f'{v:.0f}' for v in near.values())} blocks, unhurt {fine}, elytra at the end {new}, {next((l.strip() for l in p.lines if '% of' in l), 'not done')}", "")
