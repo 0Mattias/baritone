@@ -27,6 +27,7 @@ import baritone.api.event.listener.AbstractGameEventListener;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.process.BuilderProcess;
 
 import java.util.Arrays;
 import java.util.List;
@@ -127,7 +128,7 @@ public class ExecutionControlCommands {
             @Override
             public void execute(String label, IArgConsumer args) throws CommandException {
                 args.requireMax(0);
-                if (!paused[0] && !baritone.getBuilderProcess().isPaused()) {
+                if (!paused[0] && !baritone.getBuilderProcess().isPaused() && !((BuilderProcess) baritone.getBuilderProcess()).isWaitingForTheHotbar()) {
                     throw new CommandInvalidStateException("Not paused");
                 }
                 baritone.getBuilderProcess().resume();
