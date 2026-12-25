@@ -1,22 +1,6 @@
-# thirty-second run: the survival bot's skills on all seven versions, and what they could touch
-V-alive*3 | alive | g19 |
-V-lava*2 | alive | g19 | --only out_lava,out_lava_bank,out_hole,out_stream --times 15
-V-falls | alive | g19 | --only fall_far,fall_near,fall_pond --times 15
-V-fork | alive | fork17 | --only fight_zombie,fight_zombies,fight_skeleton,fight_creeper,fight_spider,fight_beside
-V-skills | skills | g19 |
-V-bucket | spring | g19 | --fall 40
-V-core | core | g19 |
-V-routes | flights | g19 | routes --n 1
-V-hazards | second_look_hazards | g19 |
-V1.21.5 | versions | n1.21.5 | 1 2 5 9 10 11
-Valive1.21.5 | alive | n1.21.5 |
-V1.21.8 | versions | n1.21.8 | 1 2 5 9 10 11
-Valive1.21.8 | alive | n1.21.8 |
-V1.21.10 | versions | n1.21.10 | 1 2 5 9 10 11
-Valive1.21.10 | alive | n1.21.10 |
-V1.21.11 | versions | n1.21.11 | 1 2 5 9 10 11
-Valive1.21.11 | alive | n1.21.11 |
-V26.1 | versions | n26.1 | 1 2 5 9 10 11
-Valive26.1 | alive | n26.1 |
-V26.2 | versions | n26.2 | 1 2 5 9 10 11
-Valive26.2 | alive | n26.2 |
+# known-H: faults 16, 17, 19, 27 and 28, old against new, and what they could touch
+H-known | known_H | kh1 vs g19 | --times 4
+H-five | batch56 | kh1 | 5
+H-may | mine_may | kh1 |
+H-level | level | kh1 |
+H-worlds*1 | worlds | kh1 vs g19 | --part {i} --each 3 --base 8300001 --trips mine,farm
