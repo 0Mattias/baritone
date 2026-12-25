@@ -177,6 +177,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int UNDONE_TOO_OFTEN = 4;
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
     private boolean closesHoleAbove; // what we could place in this tick is one of those, and we're below it
+    private boolean breaksSneaking; // what we found to break is only in sight from lower down
     private int noWayRound; // those, in a row
     private static final int NO_WAY_TICKS = 200; // it may only be for a moment, like in water that still runs
     private int ticksWithoutPath; // and without anything done
@@ -725,6 +726,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Optional<Tuple<BetterBlockPos, Rotation>> toBreakNearPlayer(BuilderCalculationContext bcc) {
         BetterBlockPos center = ctx.playerFeet();
         BetterBlockPos pathStart = baritone.getPathingBehavior().pathStart();
+        Tuple<BetterBlockPos, Rotation> whileSneaking = null;
+        breaksSneaking = false;
         for (int dx = -5; dx <= 5; dx++) {
             for (int dy = Baritone.settings().breakFromAbove.value ? -1 : 0; dy <= 5; dy++) {
                 for (int dz = -5; dz <= 5; dz++) {
@@ -745,11 +748,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (rot.isPresent()) {
                             return Optional.of(new Tuple<>(pos, rot.get()));
                         }
+                        if (whileSneaking == null) {
+                            rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance(), true);
+                            whileSneaking = rot.isPresent() ? new Tuple<>(pos, rot.get()) : null;
+                        }
                     }
                 }
             }
         }
-        return Optional.empty();
+        // on a bridge we sneak and see it, stop for it, stand up and don't see it any more, and so on for ever
+        breaksSneaking = whileSneaking != null;
+        return Optional.ofNullable(whileSneaking);
     }
 
     public static class Placement {
@@ -1225,13 +1234,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             BetterBlockPos pos = toBreak.get().getA();
             baritone.getLookBehavior().updateTarget(rot, true);
             MovementHelper.switchToBestToolFor(ctx, bcc.get(pos));
-            if (ctx.player().isCrouching() || ctx.player().isShiftKeyDown()) {
+            if (breaksSneaking || ctx.player().isCrouching() || ctx.player().isShiftKeyDown()) {
                 // really horrible bug where a block is visible for breaking while sneaking but not otherwise
                 // so you can't see it, it goes to place something else, sneaks, then the next tick it tries to break
                 // and is unable since it's unsneaked in the intermediary tick
                 baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
             }
-            if (ctx.isLookingAt(pos) || ctx.playerRotations().isReallyCloseTo(rot)) {
+            if (ctx.isLookingAt(pos) || !breaksSneaking && ctx.playerRotations().isReallyCloseTo(rot)) {
                 baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);

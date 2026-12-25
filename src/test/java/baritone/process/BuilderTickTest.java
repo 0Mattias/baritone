@@ -950,6 +950,26 @@ public class BuilderTickTest {
         assertFalse(builder.isPaused());
     }
 
+    /**
+     * Below a slab in between, so only with the head down. It saw it from a bridge, where it sneaks, stopped for it, stood
+     * up, and went on to the bridge again
+     */
+    @Test
+    public void sneaksForWhatItOnlySeesFromLowerDown() {
+        standAt(12, 64, 12);
+        put(12, 65, 13, Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        put(12, 65, 15, Blocks.STONE);
+        builder.build("one block", new FillSchematic(1, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(12, 65, 15));
+        lookingAt = new BlockPos(12, 65, 13);
+        PathingCommand command = builder.onTick(false, true);
+        assertEquals("stays here", null, command.goal);
+        assertTrue("sneaks", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        assertFalse("would break the slab", clicks());
+        lookingAt = new BlockPos(12, 65, 15);
+        builder.onTick(false, true);
+        assertTrue(clicks());
+    }
+
     @Test
     public void replaceKeepsTheRest() {
         assertKeepsTheRest();
