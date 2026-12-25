@@ -1019,6 +1019,26 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     /**
+     * Whether lava or the like is beside dest, and we're so far over on that side that we'd touch it on the way in
+     *
+     * @param height how many blocks we pass through there, up from dest
+     */
+    static boolean wouldBrush(IPlayerContext ctx, BetterBlockPos src, BetterBlockPos dest, int height) {
+        Vec3 offset = ctx.player().position().subtract(VecUtils.getBlockPosCenter(src));
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (side.getStepX() != 0 != (dest.x == src.x) || offset.x * side.getStepX() + offset.z * side.getStepZ() <= 0.17) {
+                continue;
+            }
+            for (int up = 0; up < height; up++) {
+                if (hurtsToTouch(ctx, dest.relative(side).above(up))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns whether or not the specified pos has a liquid
      *
      * @param ctx The player context
