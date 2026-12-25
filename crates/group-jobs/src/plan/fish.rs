@@ -93,7 +93,7 @@ impl Job for Fish {
     }
     fn area(&self) -> Area { self.area }
     fn endless(&self) -> bool { self.most.is_none() }
-    fn seen(&mut self, id: u64, what: &Seen, _: i64) {
+    fn seen(&mut self, _: &str, id: u64, what: &Seen, _: i64) {
         if let Seen::Nothing { .. } = what && self.asked.is_some_and(|a| a.0 == id) { self.asked = None; }
         if let Seen::Water { water, stands } = what && self.asked.is_some_and(|a| a.0 == id) { self.spots = Some(spots(water, stands)); self.asked = None; }
     }

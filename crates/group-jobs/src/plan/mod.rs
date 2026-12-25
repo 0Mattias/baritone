@@ -152,10 +152,12 @@ pub trait Job: Send {
     fn room(&self, desk: &Desk) -> usize;
     /// Lower is better, None is unfit.
     fn fits(&self, bot: &Bot, desk: &Desk) -> Option<f64>;
+    /// Bots that nobody else can stand in for. They come from a job that goes on for ever, too.
+    fn calls(&self) -> Vec<String> { vec![] }
     /// It never ends by itself, so its bots may be taken away for a job that was given earlier.
     fn endless(&self) -> bool { false }
     /// The answer to a look, also when there will be none.
-    fn seen(&mut self, _id: u64, _what: &Seen, _now: i64) {}
+    fn seen(&mut self, _bot: &str, _id: u64, _what: &Seen, _now: i64) {}
     fn plan(&mut self, desk: &mut Desk, crew: &[String]) -> Plan;
     /// This bot isn't on it any more.
     fn left(&mut self, bot: &str);
@@ -256,7 +258,7 @@ impl Boss {
             Up::Seen { id: look, what, .. } => {
                 let of = self.looked.remove(&look);
                 if let (Seen::Nothing { why }, Some((job, _))) = (&what, of) { b.barred.insert(job, why.clone()); }
-                for r in self.jobs.iter_mut().filter(|r| !r.stage.over()) { r.job.seen(look, &what, now); }
+                for r in self.jobs.iter_mut().filter(|r| !r.stage.over()) { r.job.seen(&id, look, &what, now); }
             }
             Up::Bye { why, .. } => self.lose(&id, &why),
         }
@@ -344,6 +346,12 @@ impl Boss {
     /// Gives free bots to jobs. Every job gets one before any gets a second, and after that the first job takes what it can use.
     fn hand_out(&mut self, now: i64) {
         let ids: Vec<(usize, JobId)> = self.jobs.iter().enumerate().filter(|(_, r)| !r.stage.over()).map(|(i, r)| (i, r.id)).collect();
+        for &(i, id) in &ids {
+            for b in self.jobs[i].job.calls() {
+                let Some(from) = self.bots.get(&b).filter(|b| b.here() && !b.barred.contains_key(&id)).and_then(|b| b.job) else { continue };
+                if let Some(j) = self.jobs.iter().position(|r| r.id == from && from != id && r.job.endless()) { self.jobs[j].job.left(&b); self.bots.get_mut(&b).expect("found above").job = Some(id); }
+            }
+        }
         for round in 0..2 {
             for &(i, id) in &ids {
                 let desk = Desk { now, bots: &self.bots, stores: &mut self.stores, rules: &self.rules, leases: &self.leases, next: &mut self.next, looks: vec![], looked: &mut self.looked, job: id, far: vec![], who: self.jobs[i].who.as_ref() };

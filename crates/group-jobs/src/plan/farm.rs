@@ -116,7 +116,7 @@ impl Job for Farm {
     fn fits(&self, bot: &Bot, desk: &Desk) -> Option<f64> { (!desk.stuffed(bot) || have(bot.bag(), &self.field.seeds) > 0 && !self.full.contains(&bot.id)).then(|| self.field.area.away(bot.at())) }
     fn area(&self) -> Area { self.field.area }
     fn endless(&self) -> bool { self.field.forever }
-    fn seen(&mut self, id: u64, what: &Seen, now: i64) {
+    fn seen(&mut self, _: &str, id: u64, what: &Seen, now: i64) {
         if let Seen::Nothing { .. } = what { for p in self.plots.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) { p.asked = None; } }
         let Seen::Crops { ripe, growing, bare, most } = what else { return };
         for p in self.plots.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) {

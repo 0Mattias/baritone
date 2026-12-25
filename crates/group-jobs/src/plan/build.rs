@@ -42,6 +42,8 @@ struct Part {
     asked: Option<(u64, i64)>,
     /// Only this one can do it, or even see it: what it has put there itself to stand on.
     only: Option<String>,
+    /// Who has said what is there. Its own steps count as something that has to go, and nobody else can see them.
+    saw: Option<String>,
 }
 impl Part {
     fn done(&self) -> bool { self.extra == 0 && self.need.as_ref().is_some_and(|n| n.is_empty()) }
@@ -84,8 +86,12 @@ pub struct Build {
     out_since: Option<i64>,
     /// Who has built since the last time that everybody was asked what is left of its scaffolding.
     climbed: BTreeSet<String>,
+    /// Of those, who couldn't be asked any more.
+    gone: BTreeSet<String>,
     /// Who has worked on it, and may still carry some of its material when it's done.
     helped: BTreeSet<String>,
+    /// What they have taken to climb with, which may be nothing that the building is made of.
+    lent: BTreeSet<Item>,
     /// Since when they bring that back.
     tidy: Option<i64>,
 }
@@ -116,8 +122,8 @@ const NO_ANSWER: u32 = 6;
 
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
-        let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None }] } else { split(&site, &cut) };
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -139,8 +145,10 @@ impl Build {
     /// Whether this one is there and may still work here, also when it has nothing to do at the moment.
     fn near(&self, desk: &Desk, id: &str) -> bool { desk.bots.get(id).is_some_and(|b| b.here() && desk.may(b) && (b.job.is_none() || self.crew.contains(id))) }
     fn need_all(&self) -> Goods { let mut g = Goods::new(); for p in &self.parts { if let Some(n) = &p.need { plus(&mut g, n); } } g }
+    /// Whether some of this is the building's, or was only borrowed.
+    fn ours(&self, bag: &Goods) -> bool { self.site.want.values().chain(&self.lent).any(|w| have(bag, w) > 0) }
     /// Whoever has helped here and still carries something of it, if there is a chest for that.
-    fn laden<'a>(&'a self, desk: &'a Desk) -> impl Iterator<Item = &'a String> { self.helped.iter().filter(|b| self.near(desk, b) && self.site.want.values().any(|w| have(desk.bots[*b].bag(), w) > 0) && desk.stores.put(desk.bots[*b].at()).is_some()) }
+    fn laden<'a>(&'a self, desk: &'a Desk) -> impl Iterator<Item = &'a String> { self.helped.iter().filter(|b| self.near(desk, b) && self.ours(desk.bots[*b].bag()) && desk.stores.put(desk.bots[*b].at()).is_some()) }
     /// What nobody has. That goes for something to climb with too, once there is a part that nobody can get to.
     fn missing(&self, got: &Goods) -> Goods {
         let mut g = without(&self.need_all(), got);
@@ -234,8 +242,7 @@ impl Build {
         }));
         let Some(i) = pick else {
             // Nothing for it here. What it still has of the material goes back, in case somebody else can use it.
-            let ours = self.site.want.values().any(|w| have(&bag, w) > 0);
-            if ours && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
+            if self.ours(&bag) && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
             // Has somebody filled the chest? Only a look: what it took along would be counted twice for a moment.
             if self.waiting && let Some((c, t)) = desk.stores.stalest() && desk.now - t > LOOK_IN { let task = desk.task(); desk.stores.book(c, task, Goods::new()); return Some(Hand { task, act: Act::Take { chest: c, goods: Goods::new() }, part: None, chest: true }); }
             return None;
@@ -244,12 +251,13 @@ impl Build {
         let task = desk.task();
         let mut lacks = without(&need, &bag);
         // Without anything to climb with, some of it can't be reached.
-        if have(&bag, SCAFFOLD) < SCAFFOLD_LEAST && have(&free, SCAFFOLD) > 0 { lacks.insert(SCAFFOLD.into(), SCAFFOLD_MOST - have(&bag, SCAFFOLD)); }
+        if room == 0 {}
+        else if have(&bag, SCAFFOLD) < SCAFFOLD_LEAST && have(&free, SCAFFOLD) > 0 { lacks.insert(SCAFFOLD.into(), SCAFFOLD_MOST - have(&bag, SCAFFOLD)); }
         // There may be no dirt at all. Who can't climb goes up through the finished house. On the way to the chest anyway, or when it's
         // looked over and nothing may be broken any more.
         else if !self.cut.all && (self.round > 0 || !lacks.is_empty()) && INSTEAD.iter().fold(have(&bag, SCAFFOLD), |n, k| n + have(&bag, k).saturating_sub(have(&need, k))) < SCAFFOLD_LEAST {
             let all = self.need_all();
-            if let Some(k) = INSTEAD.iter().find(|k| have(&free, k) >= have(&all, k) + SCAFFOLD_LEAST) { *lacks.entry((*k).into()).or_default() += SCAFFOLD_LEAST; }
+            if let Some(k) = INSTEAD.iter().find(|k| have(&free, k) >= have(&all, k) + SCAFFOLD_LEAST) { *lacks.entry((*k).into()).or_default() += SCAFFOLD_LEAST; self.lent.insert((*k).into()); }
         }
         let shop = if self.cut.all { self.out.remove(id) || both(&need, &bag).is_empty() } else { true };
         // What it needs doesn't all fit in, so it builds with what it has and comes back for the rest.
@@ -292,8 +300,12 @@ impl Build {
     fn join(&mut self) {
         self.joined = true;
         let mut out: Vec<Part> = vec![];
+        let mut own: Vec<Part> = vec![];
         for mut p in std::mem::take(&mut self.parts) {
             if p.done() { continue; }
+            // Nothing is missing, and something has to go: that may be what the one who says so has climbed on, so it's for that one.
+            // To anybody else it would be ground, and nothing to do.
+            if p.saw.is_some() && p.need.as_ref().is_some_and(|n| n.is_empty()) { p.only = p.saw.clone(); own.push(p); continue; }
             while let Some(i) = out.iter().position(|q| q.area.grow(1, 0, 0).meets(&p.area)) {
                 let q = out.swap_remove(i);
                 p.area = Area::round([p.area.min, p.area.max, q.area.min, q.area.max]).expect("two boxes");
@@ -302,6 +314,11 @@ impl Build {
             }
             out.push(p);
         }
+        // One box round two of them can hold a tile of somebody's own. Two bots in one place is worse than a look more.
+        let n = own.len();
+        own.retain(|p| !out.iter().any(|q| q.area.meets(&p.area)));
+        self.worked |= own.len() < n;
+        out.extend(own);
         self.parts = out;
     }
     /// Asks for a look at every part that nobody has looked at. Says whether some are still open.
@@ -332,7 +349,7 @@ impl Job for Build {
         usize::from(look_in) + self.open(desk.now, &got).len() + self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| self.hands.contains_key(&b.0))).count()
     }
     fn fits(&self, bot: &Bot, desk: &Desk) -> Option<f64> { let some = self.site.want.values().any(|w| have(bot.bag(), w) > 0); (some || !desk.stuffed(bot)).then(|| self.site.area.away(bot.at()) - if some { 30. } else { 0. }) }
-    fn seen(&mut self, id: u64, what: &Seen, _: i64) {
+    fn seen(&mut self, bot: &str, id: u64, what: &Seen, _: i64) {
         if let Seen::Nothing { .. } = what { for p in self.parts.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) { p.asked = None; } }
         let Seen::Build { need, extra } = what else { return };
         for p in self.parts.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) {
@@ -342,9 +359,11 @@ impl Job for Build {
                 if p.only.is_some() && !need.is_empty() { self.worked = true; }
                 p.need = Some(if p.only.is_some() { Goods::new() } else { need.clone() });
                 p.extra = *extra;
+                p.saw = Some(bot.into());
             }
         }
     }
+    fn calls(&self) -> Vec<String> { self.parts.iter().filter(|p| p.need.is_some() && !p.done() && p.tries < TRIES && p.by.is_none()).filter_map(|p| p.only.clone()).collect() }
     fn left(&mut self, bot: &str) { self.hands.remove(bot); self.crew.remove(bot); }
     fn parts(&self) -> Vec<(String, Area)> { self.parts.iter().filter_map(|p| Some((p.by.as_ref()?.0.clone(), p.area))).filter(|(b, _)| self.hands.contains_key(b)).collect() }
     fn area(&self) -> Area { self.site.area }
@@ -354,8 +373,16 @@ impl Job for Build {
         self.crew = crew.iter().cloned().collect();
         // Parts of bots that aren't on it any more, as soon as it's certain that they have let go.
         for i in 0..self.parts.len() { if self.parts[i].by.as_ref().is_some_and(|(b, t)| !self.hands.contains_key(b) && desk.cold(*t)) { self.parts[i].by = None; } }
-        // Who is gone can't tell any more what it has left, and who doesn't answer won't either.
-        if self.parts.iter().any(|p| p.only.is_some()) && self.hands.is_empty() { let mut parts = std::mem::take(&mut self.parts); parts.retain(|p| p.only.as_ref().is_none_or(|b| self.near(desk, b) && self.fits(&desk.bots[b], desk).is_some() && p.asked.is_none_or(|a| p.need.is_some() || desk.asked(a.0) < NO_ANSWER))); self.parts = parts; }
+        // Who is gone can't tell any more what it has left, and who doesn't answer won't either. As long as it may still be at work, nobody else is.
+        if self.parts.iter().any(|p| p.only.is_some()) && self.hands.is_empty() {
+            let (stay, go): (Vec<Part>, Vec<Part>) = std::mem::take(&mut self.parts).into_iter().partition(|p| p.by.is_some() || p.only.as_ref().is_none_or(|b| match p.need {
+                // One that is at work somewhere else can say so all the same.
+                None => desk.bots.get(b).is_some_and(|b| b.here()) && p.asked.is_none_or(|a| desk.asked(a.0) < NO_ANSWER),
+                Some(_) => p.done() || self.near(desk, b) && self.fits(&desk.bots[b], desk).is_some(),
+            }));
+            self.parts = stay;
+            for p in go { self.worked |= p.extra > 0; self.gone.extend(p.only); }
+        }
         let looking = self.look(desk);
         if self.round > 0 && !looking && !self.joined { self.join(); }
         let got = self.got(desk);
@@ -371,7 +398,7 @@ impl Job for Build {
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
                 // What two of them have climbed on can be anywhere, so nobody is kept out of anything then.
-                if let Act::Build { off, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].only.is_some()) { *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
+                if let Act::Build { off, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].only.is_some() && self.parts[i].area == self.site.area) { *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
                 acts.insert(id.clone(), (h.task, act));
             }
         }
@@ -413,11 +440,13 @@ impl Job for Build {
             else if !left.is_empty() { self.waiting = true; Stage::Waiting(format!("everything else is built. It needs {}{}", say(&left), desk.stores.out_of_reach())) }
             else {
                 // Nobody sees which dirt beside it was put there to climb on, but whoever has done that.
-                let climbed: Vec<String> = std::mem::take(&mut self.climbed).into_iter().filter(|b| self.near(desk, b)).collect();
-                if self.cut.all || climbed.is_empty() { Stage::Done("built and looked over".into()) }
-                else if self.round >= ROUNDS { Stage::Done("built and looked over, but something that they climbed on may still be there".into()) }
+                let (climbed, away): (Vec<String>, Vec<String>) = std::mem::take(&mut self.climbed).into_iter().partition(|b| desk.bots.get(b).is_some_and(|b| b.here()));
+                for b in &climbed { self.gone.remove(b); }
+                self.gone.extend(away);
+                if self.cut.all || climbed.is_empty() && self.gone.is_empty() { Stage::Done("built and looked over".into()) }
+                else if climbed.is_empty() || self.round >= ROUNDS { Stage::Done("built and looked over, but something that they climbed on may still be there".into()) }
                 else {
-                    self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b) }).collect();
+                    self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None }).collect();
                     self.joined = true;
                     Stage::Going("looking for what they climbed on".into())
                 }
@@ -437,6 +466,8 @@ impl Job for Build {
             let who = self.blocked.as_ref().filter(|b| desk.now - b.2 < 300 && !desk.bots.get(&b.0).is_some_and(|b| b.here() && desk.may(b)));
             match who {
                 Some((who, at, _)) => Stage::Waiting(format!("{} blocks to go. {who} stands at {} {} {}, where one goes", total(&left), at.x, at.y, at.z)),
+                // Between two tries at the last of it. Somebody can fetch what is missing meanwhile.
+                None if crew.is_empty() && !self.missing(&got).is_empty() && self.open(desk.now, &got).is_empty() => Stage::Waiting(format!("{} blocks to go. It needs {}{}", total(&left), say(&self.missing(&got)), desk.stores.out_of_reach())),
                 None if crew.is_empty() => Stage::Waiting(desk.nobody("build")),
                 None if self.tidy.is_some() => Stage::Going("bringing back what is left".into()),
                 None => Stage::Going(format!("{} blocks to go", total(&left))),
@@ -481,7 +512,7 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
             }
             hold.push(if ground { vec![] } else { to.into_iter().collect() });
         }
-        Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None }
+        Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None }
     }).collect()
 }
 
@@ -489,7 +520,7 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
 fn tiles(site: &Site, one: bool) -> Vec<Part> {
     let a = site.area;
     let wide = if one { i32::MAX / 4 } else { 10 };
-    let part = |area| Part { area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None };
+    let part = |area| Part { area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None };
     let steps = |from: i32, to: i32| { let n = ((to - from + 1) as f64 / f64::from(wide)).ceil().max(1.) as i32; let w = to - from + 1; (0..n).map(move |i| (from + w * i / n, from + w * (i + 1) / n - 1)).collect::<Vec<_>>() };
     steps(a.min.z, a.max.z).into_iter().flat_map(|(z0, z1)| steps(a.min.x, a.max.x).into_iter().map(move |(x0, x1)| Area { min: Pos { x: x0, y: a.min.y, z: z0 }, max: Pos { x: x1, y: a.max.y, z: z1 } })).map(part).collect()
 }
