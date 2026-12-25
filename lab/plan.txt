@@ -1,5 +1,4 @@
-# twenty-seventh run: Nether flights on 26.1 with and without group 17, after one brush with a wall, and legitMine in natural worlds
-O-with*4 | versions | h26.1 | 3
-O-without*4 | versions | g26.1 | 3
-O-level | level | seventeen vs sixteen | --n 3 --fast
-O-level-slow | level | seventeen vs sixteen | --n 3
+# twenty-eighth run: how often the server is silent for a second or two on an ordinary Nether flight on 26.1, and more flights with and without group 17
+Q-look*3 | versions | look | 3
+Q-with*4 | versions | h26.1 | 3
+Q-without*4 | versions | g26.1 | 3

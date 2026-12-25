@@ -85,3 +85,4 @@ h1.21.10 f52fd53b4f2a83517a36bb6702c2d99adb8dc938 1.21.10 claude/fork-next-17-1.
 h1.21.11 1892baed685e57b67a4f78f75860ac15e6722dcc 1.21.11 claude/fork-next-17-1.21.11
 h26.1 f703f6e4616245c2fdf70527453c2657b0dd0c56 26.1.2 claude/fork-next-17-26.1
 h26.2 1f66d5f43b4c3e68425c37004e164d824563c510 26.2 claude/fork-next-17-26.2
+look 70b6679992b7eba30c96adaf6ead05e911b25474 26.1.2 claude/look-silence: h26.1 that says when the server is silent, never to be merged

@@ -74,6 +74,7 @@ def nether(lab, build_, routes, times, check, what, mark, camera=True):
                 f = flights.fly(lab, s, g, goal, start, over=turn if camera else None); wall = [(f["rows"][i][3], h) for i, h in f["hurt"] if "f" in f["rows"][i][10] and not (h <= 1 and "b" in f["rows"][i][10])]; other = len(f["hurt"]) - len(wall)
                 done.append(f["end"] == "LANDED" and not wall and (camera or not f["hurt"]))
                 notes.append(f"{n} {i + 1}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['off']} from the goal, hurt in the air at {wall}, {other} times otherwise, {f['late']} ticks over 250 ms. Mac on 1.21.4: {flights.ROUTES[n]['mac']['ticks_middle']} ticks"); lab.say("FLIGHT " + notes[-1])
+                if any("SILENT" in c for c in f["chat"]): lab.say("    silent: " + " | ".join(c for c in f["chat"] if "SILENT" in c)[:1500])
                 if not done[-1]: lab.say("    chat: " + " | ".join(f["chat"][-12:])[:1500])
         g.stop(); s.stop()
     lab.result(check, what, all(done), f"{sum(done)} of {len(done)}", mark, notes)
