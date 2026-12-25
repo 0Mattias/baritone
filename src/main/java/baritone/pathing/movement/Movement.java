@@ -408,11 +408,14 @@ public abstract class Movement implements IMovement, MovementHelper {
             return true;
         }
         boolean somethingInTheWay = false;
-        for (BetterBlockPos blockPos : positionsToBreak) {
+        List<BetterBlockPos> lowObstacles = MovementHelper.lowObstaclesInTheWay(new BlockStateInterface(ctx), src, dest);
+        List<BetterBlockPos> toBreak = new ArrayList<>(lowObstacles);
+        toBreak.addAll(Arrays.asList(positionsToBreak));
+        for (BetterBlockPos blockPos : toBreak) {
             if (!ctx.world().getEntitiesOfClass(FallingBlockEntity.class, new AABB(0, 0, 0, 1, 1.1, 1).move(blockPos)).isEmpty() && Baritone.settings().pauseMiningForFallingBlocks.value) {
                 return false;
             }
-            if (!MovementHelper.canWalkThrough(ctx, blockPos)) { // can't break air, so don't try
+            if (!MovementHelper.canWalkThrough(ctx, blockPos) || lowObstacles.contains(blockPos)) { // can't break air, so don't try
                 somethingInTheWay = true;
                 MovementHelper.switchToBestToolFor(ctx, BlockStateInterface.get(ctx, blockPos));
                 Optional<Rotation> reachable = RotationUtils.reachable(ctx, blockPos, ctx.playerController().getBlockReachDistance());
@@ -514,7 +517,7 @@ public abstract class Movement implements IMovement, MovementHelper {
         if (toBreakCached != null) {
             return toBreakCached;
         }
-        List<BlockPos> result = new ArrayList<>();
+        List<BlockPos> result = new ArrayList<>(MovementHelper.lowObstaclesInTheWay(bsi, src, dest));
         for (BetterBlockPos positionToBreak : positionsToBreak) {
             if (!MovementHelper.canWalkThrough(bsi, positionToBreak.x, positionToBreak.y, positionToBreak.z)) {
                 result.add(positionToBreak);

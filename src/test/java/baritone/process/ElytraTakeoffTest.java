@@ -22,8 +22,13 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.ElytraTestGame;
 import baritone.process.elytra.NetherPathfinderContext;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
@@ -39,6 +44,21 @@ import static org.junit.Assert.assertTrue;
  * elytraAutoJump looks for the path to fly before it walks off the edge, and waits for it.
  */
 public class ElytraTakeoffTest {
+
+    /**
+     * Never made with this constructor. None is loaded
+     */
+    private static final class NoChunks extends ClientChunkCache {
+
+        private NoChunks() {
+            super(null, 0);
+        }
+
+        @Override
+        public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
+            return null;
+        }
+    }
 
     private ElytraTestGame game;
     private ElytraProcess process;
@@ -146,5 +166,19 @@ public class ElytraTakeoffTest {
         game.runQueue();
         assertSame("the first one's failure ended the second", second, TestBaritone.get(ElytraProcess.class, process, "behavior"));
         assertEquals(ElytraProcess.State.LOCATE_JUMP, process.state);
+    }
+
+    /**
+     * It doesn't look for another way out of the water, and ends on dry ground. A new #elytra wants to fly from there
+     */
+    @Test
+    public void aNewFlightLooksForAJumpAgain() {
+        TestBaritone.set(Entity.class, game.player, "level", game.world());
+        TestBaritone.set(ClientLevel.class, game.world(), "chunkSource", TestBaritone.allocate(NoChunks.class));
+        flyTo(200, 80, 8);
+        TestBaritone.set(ElytraProcess.class, process, "noJumpFromWater", true);
+        process.pathTo(new BlockPos(-200, 80, 8));
+        assertTrue(process.isActive());
+        assertEquals("it would end as soon as it's out of the water", false, TestBaritone.get(ElytraProcess.class, process, "noJumpFromWater"));
     }
 }

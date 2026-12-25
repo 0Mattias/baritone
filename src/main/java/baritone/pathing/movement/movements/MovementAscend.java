@@ -173,8 +173,12 @@ public class MovementAscend extends Movement {
         if (context.getBlock(destX, y + 1, destZ) == Blocks.DAYLIGHT_DETECTOR && context.getBlock(x, y, z) != Blocks.DAYLIGHT_DETECTOR) {
             return COST_INF; // that's 1.375 up, too high to jump
         }
+        if (MovementHelper.isBetterNotSteppedOn(context.getBlock(destX, y + 1, destZ)) && MovementHelper.canWalkThrough(context, destX, y + 1, destZ)) {
+            return COST_INF; // as high as that, and it stays there
+        }
 
         double totalCost = walk + additionalPlacementCost;
+        totalCost += MovementHelper.costOfLowObstacles(context, x, y, z, destX, y + 1, destZ);
         // start with srcUp2 since we already have its state
         // includeFalling isn't needed because of the falling check above -- if srcUp3 is falling we will have already exited with COST_INF if we'd actually have to break it
         totalCost += MovementHelper.getMiningDurationTicks(context, x, y + 2, z, srcUp2, false);
