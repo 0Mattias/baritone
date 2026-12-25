@@ -38,21 +38,21 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Falls of a swarm's bot that nobody has planned, like the one after a shulker has let it float up to the sky: with water
- * in a bucket it pours that right before it lands, and takes it along again. Whoever plays by hand falls by hand
+ * Falls that nobody has planned, like the one after a shulker has let it float up to the sky: with water in a bucket
+ * it pours that right before it lands, and takes it along again. Only while it has something to do or belongs to a swarm:
+ * somebody who plays by hand wants their bucket left alone
  */
 public final class FallBehavior extends Behavior {
 
-    /** Falls that a path has in it come with their own water */
     private static final double DEEP = 4.5;
-    private static final double FASTEST = 5; // more than that in a tick is no fall, it was put there
     private static final double REACH = 4.4;
     private static final int GIVE_UP = 60;
-    private static final int LANDED = 20;
+    /** Nobody falls that far in a tick, so somebody has put it there, and the server counts from there on */
+    private static final double MOVED = 5;
 
     private BlockPos poured;
     private int since;
-    // the game's own fallDistance stays 0 on 1.21.4
+    // from where it falls. the game counts that for the player itself only from 1.21.5 on
     private double top = Double.NEGATIVE_INFINITY;
     private double last;
 
@@ -63,14 +63,18 @@ public final class FallBehavior extends Behavior {
     @Override
     public void onTick(final TickEvent event) {
         final LocalPlayer me = ctx.player();
-        if (event.getType() == TickEvent.Type.OUT || me == null || ctx.world() == null || !Baritone.settings().allowWaterBucketFall.value || !this.baritone.getSwarmProcess().isInASwarm()) {
+        if (event.getType() == TickEvent.Type.OUT || me == null || ctx.world() == null || !Baritone.settings().allowWaterBucketFall.value) {
             this.poured = null;
             this.top = Double.NEGATIVE_INFINITY;
             return;
         }
-        final double fallen = this.fallen(me);
+        final double y = me.getY();
+        if (y > this.top || Math.abs(y - this.last) > MOVED || me.onGround() || me.isInWater() || me.isFallFlying() || me.onClimbable() || me.isPassenger()) {
+            this.top = y;
+        }
+        this.last = y;
         if (this.poured != null) {
-            if (++this.since > GIVE_UP || !me.isAlive() || this.since > LANDED && fallen >= DEEP) { // the next fall matters more
+            if (++this.since > GIVE_UP || !me.isAlive()) {
                 this.poured = null;
             } else if (this.since > 6 && (me.onGround() || me.isInWater()) && me.getEyePosition().distanceTo(Vec3.atCenterOf(this.poured)) < REACH && this.take(Items.BUCKET)) {
                 final Vec3 way = Vec3.atCenterOf(this.poured).subtract(me.getEyePosition());
@@ -79,7 +83,9 @@ public final class FallBehavior extends Behavior {
             }
             return;
         }
-        if (fallen < DEEP || me.getDeltaMovement().y > -0.6 || ctx.world().dimensionType().ultraWarm() || this.isPlanned()) {
+        if (this.top - y < DEEP || me.getDeltaMovement().y > -0.6 || me.onGround() || me.isInWater() || me.isFallFlying() || ctx.world().dimensionType().ultraWarm()
+                || me.hasEffect(MobEffects.LEVITATION) || me.hasEffect(MobEffects.SLOW_FALLING) || me.getAbilities().flying || me.getAbilities().invulnerable
+                || !this.isAtWork() || this.isPlanned()) {
             return;
         }
         // in its hand some time before, because taking it out of the bag takes a moment
@@ -104,20 +110,15 @@ public final class FallBehavior extends Behavior {
         }
     }
 
-    private double fallen(final LocalPlayer me) {
-        final double y = me.getY();
-        final boolean falls = !me.onGround() && !me.isInWater() && !me.isFallFlying() && !me.onClimbable() && !me.isPassenger() && !me.getAbilities().flying && !me.getAbilities().invulnerable
-                && !me.hasEffect(MobEffects.LEVITATION) && !me.hasEffect(MobEffects.SLOW_FALLING);
-        this.top = falls && Math.abs(y - this.last) < FASTEST ? Math.max(this.top, y) : y;
-        this.last = y;
-        return this.top - y;
+    private boolean isAtWork() {
+        return baritone.getSwarmProcess().isInSwarm() || baritone.getPathingControlManager().mostRecentInControl().isPresent();
     }
 
     /**
-     * That one pours by itself, and knows what it has poured. Unless something has knocked it off to where that doesn't look
+     * Whether a path has this fall in it, and it is where that goes down. It pours its own water then, or needs none
      */
     private boolean isPlanned() {
-        final PathExecutor path = this.baritone.getPathingBehavior().getCurrent();
+        final PathExecutor path = baritone.getPathingBehavior().getCurrent();
         if (path == null || path.getPosition() >= path.getPath().movements().size()) {
             return false;
         }
@@ -150,7 +151,7 @@ public final class FallBehavior extends Behavior {
             return false;
         }
         if (!Inventory.isHotbarSlot(slot)) {
-            if (ctx.player().containerMenu != ctx.player().inventoryMenu) {
+            if (ctx.player().containerMenu != ctx.player().inventoryMenu || !Baritone.settings().allowInventory.value && !baritone.getSwarmProcess().isInSwarm()) {
                 return false;
             }
             ctx.playerController().windowClick(ctx.player().inventoryMenu.containerId, slot, bag.selected, ClickType.SWAP, ctx.player());
