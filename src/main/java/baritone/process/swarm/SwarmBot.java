@@ -812,8 +812,9 @@ public final class SwarmBot {
                 this.land(body, time, move);
                 if (move.look != null && body.gliding()) {
                     final boolean boosted = move.firework || body.boosted();
-                    // held by a wall, a firework only pushes it against that, and each push hurts. straight up it slides along
-                    move.look = boosted && flat(body.motion()) < STALLED && body.touches(body.position())
+                    // held by a wall, a firework only pushes it against that, and each push hurts. straight up it slides along,
+                    // but not through a roof
+                    move.look = boosted && flat(body.motion()) < STALLED && body.touches(body.position()) && !SwarmTouchdown.isUnderRoof(body)
                             ? SwarmPilot.unit(new Vec3(move.look.x * STEEP, 1, move.look.z * STEEP))
                             : this.dives ? move.look // that would take any dive for a fall
                             : SwarmTouchdown.soften(body, move.look, boosted, this.fallen);
