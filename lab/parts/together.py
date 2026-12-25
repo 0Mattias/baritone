@@ -79,6 +79,12 @@ class D:
 def times(lines, n=4): return [l for l in lines if not re.match(r"(Runner|Bot\d)\s", l)][-n:]
 
 
+def lying(d, x, z):
+    """What is left round the house when something is missing: items on the ground, and every cobblestone, also inside the house"""
+    d.lab.say("  items: " + d.s(f"execute as @e[type=item,x={x - 24},y=50,z={z - 24},dx=60,dy=60,dz=60] run data get entity @s")[:3000])
+    d.lab.say("  cobblestone: " + " ".join(f"{a - x},{b - G},{c - z}" for a in range(x - 9, x + 20) for c in range(z - 9, z + 20) for b in range(G, G + 9) if d.s.passed(f"block {a} {b} {c} cobblestone")))
+
+
 def wrong(d, plan, x, z):
     """Which blocks of a plan aren't right: the counting function's own tests, one by one"""
     f = d.pack / f"data/swarm/function/{plan}.mcfunction"; out = []
@@ -180,7 +186,7 @@ def d9(d):
         for m in NAMES: d.give(m, {}, dirt=0)
         p = d.boss(f"d5.9-{i}"); time.sleep(4); [p.type("chest %d %d %d" % q) for q in c]; p.type(f"build house.schem {x} {G} {z} all"); t, late = d.done(p, 600); time.sleep(15)
         r = d.count("house", x, z); dug = d.ground(); held = {k: sum(d.bag(m, k) for m in NAMES) for k in HOUSE}; left = [d.chest(*q) for q in c]; there = {k: sum(q.get(k, 0) for q in left) for k in HOUSE}; tools = all(d.bag(m, k) == 1 for m in NAMES for k in TOOLS); strange = {k for q in left for k in q} & set(TOOLS); d.end(p)
-        ok = r == (226, 0) and dug == 0 and tools and not strange and not any(held.values()) and all(there[k] == HOUSE[k] for k in HOUSE); good += ok; r == (226, 0) or wrong(d, "house", x, z); notes.append(f"{t:.0f} s, {r[0]} right, {r[1]} too many, {dug} dug, in bags {held}, in chests {there}, all tools {tools}")
+        ok = r == (226, 0) and dug == 0 and tools and not strange and not any(held.values()) and all(there[k] == HOUSE[k] for k in HOUSE); good += ok; ok or lying(d, x, z); r == (226, 0) or wrong(d, "house", x, z); notes.append(f"{t:.0f} s, {r[0]} right, {r[1]} too many, {dug} dug, in bags {held}, in chests {there}, all tools {tools}")
     d.lab.result("5.9", d9.__doc__, good == n, f"{good} of {n}", "all right, what is left over in the chests, everybody has their tools", notes)
 
 

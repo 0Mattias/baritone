@@ -1,5 +1,4 @@
-# the building fixes joined with claude/fork-next-6, and controller 4.3 (e652587)
-N-house | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.2 5.3 5.4 --rounds 4
-N-chests | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.9 5.5 --rounds 4
-N-farm | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.10 --rounds 2
-N-rest | together | eea708cc29fe6eb3ff23fbe5dc3af3476f2010dd | 5.13 5.14 5.11 --rounds 2
+# the building fixes on claude/fork-next-6, with what lies in a closed house picked up first
+N-chests-1 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.9 --rounds 8
+N-chests-2 | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.9 --rounds 8
+N-house | together | ac1d91fa5709301921c062bde6f60ce9c8cdb3e4 | 5.2 5.3 5.4 --rounds 3
