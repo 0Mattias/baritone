@@ -186,6 +186,13 @@ public class Baritone implements IBaritone {
         return this.serverPaceBehavior == null ? 1 : this.serverPaceBehavior.ticksPerServerTick();
     }
 
+    /**
+     * Our own ticks for one tick of digging, see {@link ServerPaceBehavior}
+     */
+    public double ticksPerDig() {
+        return this.serverPaceBehavior == null ? 1 : this.serverPaceBehavior.ticksPerDig();
+    }
+
     public SwarmWalkProcess getSwarmWalkProcess() {
         return this.swarmWalkProcess;
     }

@@ -24,11 +24,12 @@ import baritone.api.event.events.type.EventState;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 
 /**
- * How many ticks our own game does while the server does one. That's one, unless the server can't keep up or something
- * makes our game run faster. Whatever the server has to do its part of takes that many times as many of our ticks: it
+ * How many ticks our own game does while the server does one. That's one, unless something makes our game run faster than
+ * twenty a second. Whatever the server has to do its part of takes that many times as many of our ticks: it
  * breaks a block when its own ticks are enough for it, a firework burns for its ticks, and its answers take as long as ever.
  * <p>
- * The server says what time it is on every twentieth of its ticks, and we count ours in between
+ * The server says what time it is on every twentieth of its ticks, and we count ours in between. A server that can't keep up
+ * doesn't count: many of them go by the clock then, and everything here is about our own speed
  */
 public final class ServerPaceBehavior extends Behavior {
 
@@ -37,17 +38,22 @@ public final class ServerPaceBehavior extends Behavior {
      */
     static final double CLOSE_ENOUGH = 1.25;
     /**
-     * Further behind than that it isn't slow but gone for a moment
+     * Nobody's game is faster than that
      */
     static final double MOST = 20;
+    /**
+     * The server lets go of a block after 0.7 of the time it takes. A little more, since we don't know its pace exactly
+     */
+    private static final double DUG_ENOUGH = 0.8;
     private static final int LONGEST_GAP = 100; // server ticks. it says so every 20, more is another clock
+    private static final double NANOS_PER_TICK = 50_000_000;
 
     private boolean heard;
     private long serverTime;
+    private long saidAt; // nanoseconds
     private int ownTicks;
 
-    private long lastServerTicks;
-    private int lastOwnTicks;
+    private double last = 1; // of the time before, not made any smaller or larger
 
     private volatile double pace = 1;
 
@@ -56,10 +62,17 @@ public final class ServerPaceBehavior extends Behavior {
     }
 
     /**
-     * @return Our ticks for one of the server's, never less than 1, and exactly 1 when both are about as fast
+     * @return Our ticks for one of the server's, never less than 1, and exactly 1 when we do about twenty a second
      */
     public double ticksPerServerTick() {
         return pace;
+    }
+
+    /**
+     * @return How many of our ticks one tick of digging has to take, so that the server is done with a block when we are
+     */
+    public double ticksPerDig() {
+        return Math.max(1, DUG_ENOUGH * pace);
     }
 
     @Override
@@ -76,33 +89,33 @@ public final class ServerPaceBehavior extends Behavior {
         // after the game has queued it for its own thread, so in between the same ticks
         if (event.getState() == EventState.POST && event.getPacket() instanceof ClientboundSetTimePacket) {
             long time = ((ClientboundSetTimePacket) event.getPacket()).gameTime();
-            ctx.minecraft().execute(() -> serverSays(time));
+            ctx.minecraft().execute(() -> serverSays(time, System.nanoTime()));
         }
     }
 
-    void serverSays(long time) {
+    void serverSays(long time, long nanos) {
         long serverTicks = time - serverTime;
         if (!heard || serverTicks < 0 || serverTicks > LONGEST_GAP) {
             forget();
         } else if (serverTicks < 10) {
             return; // someone has set the time, and it says so out of turn. go on counting
         } else {
-            // the smaller of two of them, since one packet can come late, or the server hang for a moment
-            double now = Math.min((double) ownTicks / serverTicks, lastServerTicks == 0 ? 1 : (double) lastOwnTicks / lastServerTicks);
-            pace = now < CLOSE_ENOUGH ? 1 : Math.min(now, MOST);
-            lastServerTicks = serverTicks;
-            lastOwnTicks = ownTicks;
+            double now = ownTicks / Math.max(serverTicks, (nanos - saidAt) / NANOS_PER_TICK);
+            // the smaller of two of them, since our own game can hang for a moment and catch up
+            double slower = Math.min(now, last);
+            pace = slower < CLOSE_ENOUGH ? 1 : Math.min(slower, MOST);
+            last = now;
         }
         heard = true;
         serverTime = time;
+        saidAt = nanos;
         ownTicks = 0;
     }
 
     private void forget() {
         heard = false;
         ownTicks = 0;
-        lastServerTicks = 0;
-        lastOwnTicks = 0;
+        last = 1;
         pace = 1;
     }
 }

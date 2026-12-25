@@ -28,21 +28,26 @@ public class ServerPaceBehaviorTest {
 
     private ServerPaceBehavior pace;
     private long time;
+    private long nanos;
 
     @Before
     public void setUp() {
         pace = TestBaritone.allocate(ServerPaceBehavior.class);
-        pace.serverSays(time = 1000);
+        pace.serverSays(time = 1000, nanos = 77);
     }
 
     /**
      * So many of our ticks, and then the server says that it has done so many
      */
     private double after(int ours, int servers) {
+        return after(ours, servers, 1);
+    }
+
+    private double after(int ours, int servers, double seconds) {
         for (int i = 0; i < ours; i++) {
             pace.onTick(new TickEvent(baritone.api.event.events.type.EventState.PRE, TickEvent.Type.IN, i));
         }
-        pace.serverSays(time += servers);
+        pace.serverSays(time += servers, nanos += (long) (seconds * 1e9));
         return pace.ticksPerServerTick();
     }
 
@@ -63,9 +68,29 @@ public class ServerPaceBehaviorTest {
     }
 
     @Test
+    public void diggingWaitsNoLongerThanTheServerWants() {
+        after(25, 20);
+        assertEquals(1.25, after(25, 20), 1e-9);
+        assertEquals("quick enough as it is", 1, pace.ticksPerDig(), 0);
+        after(60, 20);
+        after(60, 20);
+        assertEquals(2.4, pace.ticksPerDig(), 1e-9);
+    }
+
+    @Test
     public void aServerThatCannotKeepUp() {
-        after(40, 20);
-        assertEquals(2, after(40, 20), 1e-9);
+        after(40, 20, 2);
+        assertEquals("it's not us", 1, after(40, 20, 2), 0);
+        after(80, 20, 2);
+        assertEquals("as fast as we are by the clock", 2, after(80, 20, 2), 1e-9);
+    }
+
+    @Test
+    public void weHungAndCatchUp() {
+        after(20, 20);
+        assertEquals(1, after(10, 20), 0);
+        assertEquals(1, after(30, 20), 0);
+        assertEquals(1, after(20, 20), 0);
     }
 
     @Test
@@ -86,16 +111,16 @@ public class ServerPaceBehaviorTest {
     public void whatIsSaidOutOfTurnChangesNothing() {
         after(60, 20);
         assertEquals(3, after(60, 20), 1e-9);
-        assertEquals("time set noon", 3, after(9, 3), 1e-9);
-        assertEquals("the rest of the twenty", 3, after(51, 17), 0.01);
+        assertEquals("time set noon", 3, after(9, 3, 0), 1e-9);
+        assertEquals("the rest of the twenty", 3, after(51, 17, 0), 0.01);
     }
 
     @Test
     public void oneLatePacketIsNoSlowServer() {
         after(20, 20);
-        assertEquals("half a second late", 1, after(30, 20), 0);
-        assertEquals("and the next in time", 1, after(10, 20), 0);
-        assertEquals("the server hung for two seconds", 1, after(60, 20), 0);
+        assertEquals("half a second late", 1, after(30, 20, 1.5), 0);
+        assertEquals("and the next in time", 1, after(10, 20, 0.5), 0);
+        assertEquals("the server hung for two seconds", 1, after(60, 20, 3), 0);
         assertEquals("and goes on", 1, after(20, 20), 0);
     }
 }

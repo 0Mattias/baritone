@@ -98,9 +98,9 @@ public class CalculationContext {
     public final int maxY;
     private final Refused.Known refused; // null when nothing was
     /**
-     * Our own ticks while the server does one. It breaks blocks in its time, and everything else we do is in ours
+     * Our own ticks for one tick of digging. The server breaks blocks in its time, and everything else we do is in ours
      */
-    public final double ticksPerServerTick;
+    public final double ticksPerDig;
 
     public final PrecomputedData precomputedData;
 
@@ -195,7 +195,7 @@ public class CalculationContext {
         // because if some movements are calculated one way and others are calculated another way,
         // then you get a wildly inconsistent path that isn't optimal for either scenario.
         this.worldBorder = bsi.worldBorder;
-        this.ticksPerServerTick = baritone instanceof Baritone ? ((Baritone) baritone).ticksPerServerTick() : 1;
+        this.ticksPerDig = baritone instanceof Baritone ? ((Baritone) baritone).ticksPerDig() : 1;
         this.refused = baritone instanceof Baritone ? ((Baritone) baritone).getInputOverrideHandler().getRefused().known() : null;
     }
 
