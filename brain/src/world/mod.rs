@@ -844,6 +844,7 @@ impl World {
         let portal = |lit: bool| self.portals.iter().find(|p| p.dim == dim && p.lit == lit && near(p.x, p.z, 128.0));
         Sight {
             t: self.t,
+            spilt: false,
             day: self.day,
             dim,
             x,

@@ -150,6 +150,8 @@ pub struct Sight {
     pub cold_portal: bool,
     /// Which way the last eye of ender went: from where, and the angle
     pub eye: Option<(f64, f64, f64)>,
+    /// Water of its own that it had to leave behind, a few steps from here
+    pub spilt: bool,
     /// Obsidian that was made and not dug yet
     pub poured: u32,
     /// The gateway to the outer islands is there

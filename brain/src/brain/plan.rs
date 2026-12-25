@@ -169,6 +169,10 @@ impl Brain {
             Item::RawMeat => self.gather(s, Spot::Animals, Order::Hunt { wool: false }),
             Item::Obsidian => self.obsidian(s, n),
             // the water down there comes from above, and it is out of air before it has any
+            Item::WaterBucket if s.spilt => {
+                self.say("take its water along again");
+                Some(Order::FillBucket)
+            }
             Item::WaterBucket if s.deep > 4.0 && s.bag.has(Item::Bucket) => {
                 self.say("up, for water");
                 Some(Order::Surface)

@@ -117,6 +117,8 @@ pub struct Talker {
     exact: HashMap<String, Vec<Place>>,
     /// Water and lava that it couldn't get to
     hopeless: Vec<(Dim, Place)>,
+    /// Water that it poured itself and still has to take along again, and since when
+    spilt: Option<(Dim, Place, i64)>,
     known: HashMap<(Dim, Spot, i32, i32), (u32, Place)>,
     fresh: Vec<Seen>,
     eye: Option<(f64, f64, f64)>,
@@ -231,6 +233,7 @@ impl Talker {
             frames: vec![],
             exact: HashMap::new(),
             hopeless: vec![],
+            spilt: None,
             known: HashMap::new(),
             fresh: vec![],
             eye: None,
@@ -417,6 +420,11 @@ impl Talker {
     /// How many small orders it has given
     pub fn jobs(&self) -> u64 {
         self.jobs
+    }
+
+    /// Whatever came in between, that water is still there
+    fn spilt(&self) -> Option<Place> {
+        self.spilt.filter(|w| w.0 == self.dim && self.now - w.2 < 2400 && self.far(w.1) < 32.0 && self.count(Item::WaterBucket) == 0 && self.count(Item::Bucket) > 0).map(|w| w.1)
     }
 
     fn look_again(&mut self) {
@@ -741,6 +749,7 @@ impl Talker {
             portal: burning.iter().find(|p| near(p, 128.0)).map(|p| (p[0], p[2])),
             cold_portal: self.cold().is_some(),
             eye: self.eye,
+            spilt: self.spilt().is_some(),
             poured: if dim == Dim::Overworld { self.obsidian } else { 0 },
             gateway: false,
             chest: self.chest.as_ref().filter(|c| near(&c.0, 6.0) && self.own.iter().any(|o| o.0 == dim && o.1 == Item::Chest && o.2 == c.0)).map(|c| {
@@ -819,6 +828,11 @@ impl Talker {
                 State::Ready => match self.script() {
                     Next::Act(a) => {
                         let what = a.get("do").text().unwrap_or("").to_string();
+                        match (a.get("what").text(), a.get("on").spot()) {
+                            (Some("water_bucket"), Some(on)) if what == "use" => self.spilt = Some((self.dim, [on[0], on[1] + 1.0, on[2]], self.now)),
+                            (Some("bucket"), Some(_)) if what == "use" => self.spilt = None,
+                            _ => {}
+                        }
                         *self.acts.entry(what).or_default() += 1;
                         self.act = Some(a);
                         self.jobs += 1;
@@ -1215,6 +1229,11 @@ impl Talker {
                     return stuck(Why::Lacks);
                 }
                 match phase {
+                    0 if let Some(at) = self.spilt() => {
+                        self.spot = at;
+                        self.phase = 2;
+                        Act(act("use").with("what", "bucket").with("on", at))
+                    }
                     0 => Ask(&["water[level=0]"]),
                     1 => match self.nearest("water[level=0]") {
                         Some(at) => {
@@ -1252,13 +1271,19 @@ impl Talker {
                     }
                     // the shore, where it stands. what is poured there runs down over the lava
                     let far = self.far(at).max(0.1);
-                    self.spot = spot([at[0] + 0.5 + (me[0] - at[0]) / far * 1.5, at[1], at[2] + 0.5 + (me[2] - at[2]) / far * 1.5]);
+                    // as high as the lava is the ground, or one lower where it stands down at the edge
+                    self.spot = spot([at[0] + 0.5 + (me[0] - at[0]) / far * 1.5, at[1].min(if far < 4.0 { feet[1] - 1.0 } else { at[1] }), at[2] + 0.5 + (me[2] - at[2]) / far * 1.5]);
                     Act(act("use").with("what", "water_bucket").with("on", self.spot).with("side", "up"))
                 }
                 2 => match last {
                     Some(Err(why)) => {
                         if let Some(at) = self.nearest("lava[level=0]") {
                             self.hopeless.push((self.dim, at));
+                        }
+                        // there is more of it around here
+                        if why == "noway" && self.tries < 8 {
+                            self.phase = 0;
+                            return Sleep(2);
                         }
                         stuck(failed(&why))
                     }
