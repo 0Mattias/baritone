@@ -177,6 +177,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int UNDONE_TOO_OFTEN = 4;
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
     private int noWayRound; // those, in a row
+    private static final int NO_WAY_TICKS = 200; // it may only be for a moment, like in water that still runs
+    private int ticksWithoutPath; // and without anything done
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
     private String name;
     private ISchematic realSchematic;
@@ -390,6 +392,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         undone.clear();
         undoneTooOften = new LongOpenHashSet();
         noWayRound = 0;
+        ticksWithoutPath = 0;
     }
 
     public void resume() {
@@ -1035,6 +1038,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
         noWayToAny = calcFailed && mayBreakKept;
         if (noWayToAny) {
             noWayForPart = true;
@@ -1188,8 +1192,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (noWayToAny && !part) { // with a part, whoever gave it lets us put our footing further away first
             giveUpWhatDependsOnTheSpot(bcc);
-            if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN) {
-                say("The only way to the rest goes through what's already right, and I'd break and place that again and again. Pausing. resume to try once more, cancel to cancel");
+            if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN || ticksWithoutPath >= NO_WAY_TICKS) {
+                say(!undoneTooOften.isEmpty() ? "The only way to the rest goes through what's already right, and I'd break and place that again and again. Pausing. resume to try once more, cancel to cancel"
+                        : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
                 noWayToAny = false;
                 noWayRound = 0;
                 paused = true;
@@ -1509,6 +1514,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void doneWithOne() {
         finished++;
         noWayRound = 0;
+        ticksWithoutPath = 0;
         mayPretend = true;
         if (noWayAround <= 3 + finished / 16) {
             mayBreakKept = false;

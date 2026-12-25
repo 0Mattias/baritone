@@ -520,6 +520,25 @@ public class BuilderTickTest {
         assertNotNull("tries again", builder.onTick(false, true).goal);
     }
 
+    /**
+     * Like the top of a hut that has to go, with nothing to climb on
+     */
+    @Test
+    public void saysSoWhenThereIsNoWay() {
+        put(0, 65, 1, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        start();
+        int ticks = 0;
+        while (!builder.isPaused()) {
+            assertTrue("searches for ever", ++ticks < 1000);
+            builder.onTick(true, true);
+        }
+        assertTrue("after only " + ticks + " ticks", ticks > 100);
+        assertSays("Found no way to what's left");
+        builder.resume();
+        assertNotNull("tries again", builder.onTick(false, true).goal);
+    }
+
     // up in the air there, to climb on. that takes a block that we don't have, as allowPlace is off
     private double climbs(PathingCommand command) {
         return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).costOfPlacingAt(SIZE, 65, 1, Blocks.AIR.defaultBlockState());
