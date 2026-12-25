@@ -37,7 +37,7 @@ jobs:
         ./gradlew :fabric:build -x test -Pavailable_loaders=fabric -Pmod_version=1.0.0 2>&1 | tail -80
         mkdir -p ../dist; cp dist/baritone-unoptimized-fabric-*.jar ../dist/bot.jar
     - if: steps.p.outputs.kept != ''
-      run: git clone -q --depth 1 -b "${{ steps.p.outputs.kept }}" https://github.com/${{ github.repository }} tape
+      run: git clone -q --depth 1 -b "${{ steps.p.outputs.kept }}" https://github.com/${{ github.repository }} tape && cd tape && if [ -f tap.zst.00 ]; then cat tap.zst.* > tap.zst; fi
     - if: steps.p.outputs.kept == ''
       uses: actions/download-artifact@v7
       with: {name: "tap-${{ steps.p.outputs.slot }}", path: tape, run-id: "${{ steps.p.outputs.run }}", github-token: "${{ github.token }}"}
