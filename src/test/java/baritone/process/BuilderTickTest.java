@@ -714,6 +714,20 @@ public class BuilderTickTest {
     }
 
     /**
+     * It works out where to stand for four of them a tick. It forgot them all again as long as it didn't know about the rest
+     */
+    @Test
+    public void getsToTheEndOfManyThatCanNotBePlaced() {
+        wantInAPond(3, upperSlab(), Items.OAK_STAIRS, Blocks.WATER.defaultBlockState());
+        builder.build("floor", new FillSchematic(3, 1, 3, Blocks.OAK_STAIRS.defaultBlockState()), new Vec3i(11, 61, 11));
+        PathingCommand command = null;
+        for (int i = 0; i < 50 && !builder.isPaused() && (command == null || command.goal == null); i++) {
+            command = builder.onTick(false, true);
+        }
+        assertTrue("does nothing, and says nothing", builder.isPaused() || command.goal != null);
+    }
+
+    /**
      * The side of the cube can also be seen from two further down, but not when that's in the ground
      */
     @Test
