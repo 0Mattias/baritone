@@ -107,13 +107,13 @@ jobs:
         sudo apt-get update -q >/dev/null; sudo apt-get install -yq xvfb libgl1 libgl1-mesa-dri libglx-mesa0 >/dev/null
         mkdir -p mc; python3 bench/launch.py setup mc
         lscpu | grep "Model name"
-        IFS=: read -r number builds jobs form profile view <<< "${{ matrix.order }}"; [ -n "$view" ] && export BENCH_VIEW=$view   # 1:upstream,fork:walk+mine:standalone:no
+        IFS=: read -r number builds jobs form profile view <<< "${{ matrix.order }}"; [ -n "$view" ] && export BENCH_VIEW=$view; rounds=0; case "$jobs" in rounds*) rounds=${jobs#rounds}; jobs=none;; esac   # 1:upstream,fork:walk+mine:standalone:no
         n=0
         for b in $(echo "$builds" | tr , " "); do
           n=$((n+1)); rm -rf game; mkdir -p game/saves; tar xzf world.tgz -C game/saves
           extra=""
           [ "$profile" = yes ] && extra="-XX:StartFlightRecording=settings=profile,filename=$PWD/$n-$b.jfr,maxsize=500m -Dbaritone.bench.jfr=$PWD/$n-$b.jfr -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
-          xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-$form.jar $extra -Dbaritone.bench=run -Dbaritone.bench.jobs=$(echo "$jobs" | tr + ,) -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
+          xvfb-run -a -s "-screen 0 854x480x24" python3 bench/launch.py run mc game jars/$b-$form.jar $extra -Dbaritone.bench=run -Dbaritone.bench.rounds=$rounds -Dbaritone.bench.jobs=$(echo "$jobs" | tr + ,) -Dbaritone.bench.out=$PWD/$n-$b.txt > $n-$b.log 2>&1 || true
           echo "=== RESULT $b ${{ matrix.order }} $n"; grep -v "^EACH\|^SLOWAT" $n-$b.txt || tail -40 $n-$b.log
           grep -m 40 -A 6 "Exception" $n-$b.log | head -80 || true
         done

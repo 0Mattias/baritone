@@ -16,6 +16,9 @@ def wrap(m):
     name, args = m.group(2), m.group(3)
     names = ", ".join(a.split()[-1] for a in args.split(",") if a.strip())
     pre = "baritone.bench.Bench.preTick(event);\n        " if name == "onTick" else ""
+    if name == "onRenderPass":
+        return (f"public final void onRenderPass({args}) {{\n        long frameStart = baritone.bench.Bench.beginFrame();\n        try {{\n            onRenderPass0({names});\n        }} finally {{\n"
+                f"            baritone.bench.Bench.endFrame(frameStart);\n        }}\n    }}\n\n    private void onRenderPass0({args}) {{")
     post = "\n        baritone.bench.Bench.postTick();" if name == "onPostTick" else ""
     return (f"public {m.group(1) or ''}void {name}({args}) {{\n        {pre}long benchStart = baritone.bench.Bench.begin();\n        try {{\n            {name}0({names});\n        }} finally {{\n"
             f"            baritone.bench.Bench.end(benchStart);\n        }}{post}\n    }}\n\n    private void {name}0({args}) {{")

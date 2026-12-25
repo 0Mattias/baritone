@@ -116,6 +116,24 @@ public final class Bench {
         }
     }
 
+    private static final List<Long> FRAMES = new ArrayList<>();
+    private static long frameBytes;
+
+    public static long beginFrame() {
+        if (job == null) {
+            return 0;
+        }
+        frameBytes -= THREADS.getThreadAllocatedBytes(gameThread.threadId());
+        return System.nanoTime();
+    }
+
+    public static void endFrame(long start) {
+        if (start != 0 && job != null) {
+            FRAMES.add(System.nanoTime() - start);
+            frameBytes += THREADS.getThreadAllocatedBytes(gameThread.threadId());
+        }
+    }
+
     public static void start(Baritone b) {
         if (MODE == null || gameThread != null) {
             return;
@@ -271,7 +289,9 @@ public final class Bench {
             j.gcTime -= gc.getCollectionTime();
             j.gcCount -= gc.getCollectionCount();
         }
-        skipRender = !Boolean.getBoolean("baritone.bench.render");
+        FRAMES.clear();
+        frameBytes = 0;
+        skipRender = !name.startsWith("draw");
         long bytes = THREADS.getThreadAllocatedBytes(gameThread.threadId());
         j.startedAt = System.nanoTime();
         start.run();
@@ -325,6 +345,10 @@ public final class Bench {
                 at(ours, 0.5) / 1e3, at(ours, 0.99) / 1e3, at(ours, 1) / 1e3, top(ours), j.bytes / 1e6, j.bytes / 1e3 / Math.max(1, ours.length),
                 baritoneCpu / 1e6, baritoneMem / 1e6, poolCpu / 1e6, poolMem / 1e6, serverCpu / 1e6, forkCpu / 1e6, j.gcTime, j.gcCount,
                 at(whole, 0.5) / 1e3, at(whole, 0.99) / 1e3, at(whole, 1) / 1e3, result));
+        if (!FRAMES.isEmpty()) {
+            long[] frames = FRAMES.stream().mapToLong(Long::longValue).toArray();
+            say(String.format(Locale.ROOT, "FIXED %s-frame n=%d frame_us=%.1f frame_p50=%.1f frame_p99=%.1f frame_max=%.1f frame_KB=%.1f", j.name, frames.length, sum(frames) / 1e3 / frames.length, at(frames, 0.5) / 1e3, at(frames, 0.99) / 1e3, at(frames, 1) / 1e3, frameBytes / 1e3 / frames.length));
+        }
         StringBuilder slow = new StringBuilder();
         for (int i = 0; i < ours.length; i++) {
             if (ours[i] > 5_000_000) {
@@ -623,6 +647,27 @@ public final class Bench {
             ready(s, "tp @a FX 160 SZ", "execute positioned FX " + PLATFORM + " SZ run tp @a ~5 ~1 ~-95");
             s.add(() -> startJob("farm", 1200, Bench::idle, () -> where() + ",ripe=" + ripe(), () -> baritone.getFarmProcess().farm(0)));
         }
+        if (wants("draw")) {
+            ready(s, "execute positioned SX 0 SZ positioned over motion_blocking_no_leaves run tp @a ~ ~ ~");
+            s.add(() -> {
+                BaritoneAPI.getSettings().renderPath.value = true;
+                Goal goal = new GoalXZ(spawn.getX() + 700, spawn.getZ() + 420);
+                startJob("draw-walk", 1200, () -> goal.isInGoal(baritone.getPlayerContext().playerFeet()), Bench::where, () -> baritone.getCustomGoalProcess().setGoalAndPath(goal));
+            });
+            ready(s, "execute positioned SX 0 SZ positioned over motion_blocking_no_leaves run tp @a ~ ~ ~");
+            s.add(() -> startJob("draw-mine", 900, Bench::idle, Bench::where, () -> baritone.getMineProcess().mineByName(0, ORES)));
+            String[] few = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
+            ready(s, "tp @a FX " + PLATFORM + " " + "SZ", "tp @a FX 156 SZ");
+            s.add(() -> command(Arrays.stream(few).map(c -> "give @a minecraft:" + c + "_wool 64").toArray(String[]::new)));
+            s.add(() -> waitTicks(20));
+            s.add(() -> startJob("draw-build", 900, Bench::idle, Bench::where, () -> baritone.getBuilderProcess().build("bench", new Wanted(), new BlockPos(fieldX(), PLATFORM, spawn.getZ()))));
+            ready(s, "tp @a FX 160 SZ", "execute positioned FX " + PLATFORM + " SZ run tp @a ~5 ~1 ~-95");
+            s.add(() -> startJob("draw-farm", 900, Bench::idle, Bench::where, () -> baritone.getFarmProcess().farm(0)));
+            s.add(() -> BaritoneAPI.getSettings().renderPath.value = false);
+        }
+        for (int r = 0; r < Integer.getInteger("baritone.bench.rounds", 0); r++) {
+            farmRound(s, r);
+        }
         if (wants("explore")) {
             ready(s, "execute positioned SX 0 SZ positioned over motion_blocking_no_leaves run tp @a ~ ~ ~");
             s.add(() -> startJob("explore", 1200, () -> false, Bench::where, () -> baritone.getExploreProcess().explore(spawn.getX(), spawn.getZ())));
@@ -645,6 +690,52 @@ public final class Bench {
             s.add(() -> startJob("elytra-back", 2000, Bench::idle, Bench::where, () -> baritone.getElytraProcess().pathTo(new GoalXZ(0, 0))));
         }
         return s;
+    }
+
+    // a field of nine by nine with water in the middle, all of it ripe. how many ticks until none of it is, from another place each time
+    private static void farmRound(List<Runnable> s, int round) {
+        int range = round % 3 == 2 ? 14 : 8;
+        Random random = new Random(1000 + round);
+        int side = round % 4;
+        double along = random.nextInt(9) + 0.5;
+        double out = -1.5 - random.nextInt(2);
+        double px = side == 0 ? along : side == 1 ? along : side == 2 ? out : 9 - out;
+        double pz = side == 0 ? out : side == 1 ? 9 - out : along;
+        int y = PLATFORM + 40;
+        s.add(() -> {
+            baritone.getPathingBehavior().cancelEverything();
+            String f = " " + y + " ";
+            int x0 = fieldX() + 20;
+            int z0 = spawn.getZ() + 20;
+            if (round == 0) {
+                command("tp @a " + x0 + " " + (y + 3) + " " + z0, "gamemode creative @a");
+            }
+            command("clear @a", "kill @e[type=item]", "gamemode survival @a",
+                    "fill " + (x0 - 12) + " " + (y - 2) + " " + (z0 - 12) + " " + (x0 + 20) + " " + (y - 1) + " " + (z0 + 20) + " stone",
+                    "fill " + (x0 - 12) + f + (z0 - 12) + " " + (x0 + 20) + " " + (y + 2) + " " + (z0 + 20) + " air",
+                    "fill " + x0 + " " + (y - 1) + " " + z0 + " " + (x0 + 8) + " " + (y - 1) + " " + (z0 + 8) + " farmland[moisture=7]",
+                    "setblock " + (x0 + 4) + " " + (y - 1) + " " + (z0 + 4) + " water",
+                    "fill " + x0 + f + z0 + " " + (x0 + 8) + f + (z0 + 8) + " wheat[age=7]",
+                    "setblock " + (x0 + 4) + f + (z0 + 4) + " air",
+                    "tp @a " + (x0 + px) + f + (z0 + pz) + " " + random.nextInt(360) + " 20", "give @a wheat_seeds 64");
+            waitTicks(round == 0 ? 200 : 50);
+        });
+        s.add(() -> {
+            BlockPos center = baritone.getPlayerContext().playerFeet();
+            BooleanSupplier none = () -> {
+                for (int x = 0; x < 9; x++) {
+                    for (int z = 0; z < 9; z++) {
+                        BlockPos p = new BlockPos(fieldX() + 20 + x, y, spawn.getZ() + 20 + z);
+                        BlockState state = mc().level.getBlockState(p);
+                        if (p.distSqr(center) <= range * range && state.getBlock() == Blocks.WHEAT && state.getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            };
+            startJob("round" + range + "-" + round, 1500, none, Bench::where, () -> baritone.getFarmProcess().farm(range));
+        });
     }
 
     private static final String[] ORES = {"coal_ore", "iron_ore", "gold_ore", "diamond_ore", "redstone_ore", "lapis_ore", "emerald_ore", "copper_ore",
