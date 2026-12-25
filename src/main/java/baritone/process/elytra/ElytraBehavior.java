@@ -2029,13 +2029,13 @@ public final class ElytraBehavior implements Helper {
     public boolean raytrace(Vec3 start, Vec3 end) {
         final int maxHeight = npfContext.getMaxHeight() + ctx.world().getMinY();
         final int minHeight = ctx.world().getMinY();
-        if ((start.y >= maxHeight || end.y >= maxHeight) && maxHeight > ctx.world().getMaxY()) {
-            // above the build limit is nothing but air, so only the part of the line below counts. asking the world instead
-            // costs many times as much, and a flight up there asks thousands of times a tick. over a roof there can be blocks
-            final double top = maxHeight - 1.0E-6;
+        // up there is nothing but air, unless we fly under the roof of the nether or the world is very high. so only the part of
+        // the line below counts. asking the world costs many times as much, and a flight near the top asks thousands of times a tick
+        if ((start.y >= maxHeight || end.y >= maxHeight) && maxHeight >= ctx.world().getMinY() + ctx.world().getHeight()) {
             if (start.y >= maxHeight && end.y >= maxHeight) {
                 return true;
             }
+            final double top = maxHeight - 1.0E-6;
             final double part = (top - start.y) / (end.y - start.y);
             final Vec3 cut = new Vec3(start.x + (end.x - start.x) * part, top, start.z + (end.z - start.z) * part);
             return start.y >= maxHeight ? this.raytrace(cut, end) : this.raytrace(start, cut);
