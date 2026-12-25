@@ -1,7 +1,9 @@
-# climb and dive with the walls' fix: the mountains first, then the camp
-walls-1 | soar | lost | F:1
-walls-3 | soar | lost | F:3
-walls-2 | soar | lost | F:2
-camp-2 | soar | lost | D
-behind | soar | lost | C
-ring | soar | lost | E
+# climb and dive, the last pass: the camp, the mountains, and that nothing else got worse
+end-camp | soar | lost | D
+end-hills-1 | soar | lost | F:1
+end-hills-2 | soar | lost | F:2
+end-hills-3 | soar | lost | F:3
+end-behind | soar | lost | C
+end-ring | soar | lost | E
+end-plain-1 | soar | lost | P:1
+end-plain-3 | soar | lost | P:3

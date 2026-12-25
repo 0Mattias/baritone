@@ -3,7 +3,7 @@ first    22830b26e7311824b00caeea95aa1da3eeea9a7b  claude/swarm-storm-joined, th
 second   11d196ba6f38b3b157aba79a5f9638586fe9b9c7  claude/joined-2
 circling   5e310498f2ea8e27bed5bb96042eb47b487d4f0b  claude/joined-2-circling
 skills   dbabeac46689fc91c9f967467fc5bf39495f3140  claude/skills-fix
-lost     26811d426a1544cf0ba7ea9e37e4f572c58626c0  claude/soar-lost-sight, bots that climb and dive go on out of sight, see powder snow, and keep the server's copy out of walls
+lost     1b1420ac7bd8fbf031796900d730ad535d94908d  claude/soar-lost-sight, bots that climb and dive go on out of sight, see powder snow, and keep the server's copy out of walls
 fork     87d00b39fe109a4473f6107074bc6d1dd42de3d1  1.21.4 of the fork on December 24
 v26.2    8c08a1d880cbc4f1e12f72b70d24a298ef060894  26.2     claude/joined-2-26.2
 v1.21.10 030ef327d69f07da0fed29535a19c232c0d232d7  1.21.10  claude/joined-2-1.21.10
