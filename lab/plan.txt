@@ -1,28 +1,8 @@
-# eighth run: everything on top of each other: the last mends, circling, the swarm, the speed round, climb and dive
-S-look | second_look | all | a,b,c,e
-& S-look2 | second_look_hazards | all | flow,past,wall,low
-S-core | core | all |
-S-34 | batch34 | all |
-S-56 | batch56 | all |
-S-789 | batch789 | all |
-S-10 | batch10 | all |
-S-gaps | gaps | all vs group1 |
-& S-second | second | all | candle,pickup,furnace,refill,rare
-S-skills | skills | all |
-S-circ-a | circling | all vs group1 | 1
-& S-circ-b | circling | all vs group1 | 2
-S-circ-c | circling | all | 3
-S-circ-d | circling | all | 4
-& S-circ-e | circling | all vs group1 | 5
-& S-circ-f | circling | all | 6
-& S-circ-g | circling | all | 7
-S-routes | flights | all | routes --n 1
-S-bots | bots | all | A1 A3 A4 A5 A6 A7 A8
-S-bots2 | bots | all | A9 A10 A12 A2a:1 A2b:2
-S-together | together | all | 5.2 5.3 5.4 5.5 5.6
-S-together2 | together | all | 5.7 5.8 5.9 5.10 5.11 5.12 5.13 5.14
-S-moves | moves | all | search
-S-speed | speed | all vs group1 | I2 I3
-S-build | build | all vs group1 | C3,C5
-S-soar*3 | soar | all | F:{i}
-S-worlds*2 | worlds | all vs group1 | --part {i} --each 2 --base 7000031
+# eighth run: groups 2 and 3 on the newer versions
+W26.2 | versions | m26.2 | 1 2 4 5 6 7 8 9
+& W26.2-look | second_look | m26.2 | a,b,c,e
+W1.21.10 | versions | m1.21.10 | 1 2 3 5 6 7 8 9
+W1.21.5 | versions | m1.21.5 | 1 2 3 5 6 7
+W1.21.8 | versions | m1.21.8 | 1 2 3 5 6 7
+W1.21.11 | versions | m1.21.11 | 1 2 3 5 6 7
+W26.1 | versions | m26.1 | 1 2 3 5 6 7
