@@ -133,7 +133,7 @@ fn within(s: &Sum) -> Vec<&'static str> {
     let only = |n: &str| nature().get(n).is_some_and(|v| s.of.keys().all(|k| v.contains(*k)));
     let wood = s.any(&["oak_planks", "oak_fence", "dark_oak_planks", "dark_oak_fence"]);
     add(wood && s.any(&["cobweb", "rail"]) || s.n("cobweb") >= 4 && s.has("spawner") || s.low[1] < 45 && s.high[1] < 50 && s.any(&["oak_fence", "dark_oak_fence"]) && s.any(&["oak_planks", "dark_oak_planks"]) && s.of.len() <= 5 || s.hidden && s.high[1] < 60 && !s.any(&["chest", "wall_torch", "cobblestone"]) && only("mineshaft"), "mineshaft");
-    add(s.any(&["trial_spawner", "vault"]) || s.like("waxed_") && s.high[1] < 20 || s.like("tuff_bricks") && s.high[1] < 20, "trial_chambers");
+    add(s.any(&["trial_spawner", "vault"]) || s.like("waxed_") && s.high[1] < 20 || s.like("tuff_bricks") && s.high[1] < 45, "trial_chambers");
     add(s.like("deepslate_tile") && s.high[1] < 10, "ancient_city");
     add(s.any(&["dark_prismarine", "prismarine_bricks"]) && s.has("prismarine") || s.has("wet_sponge"), "monument");
     let street = s.n("dirt_path") >= 8 && s.chunks.len() >= 6 || s.has("bell");
@@ -146,13 +146,13 @@ fn within(s: &Sum) -> Vec<&'static str> {
     let lumber = |w: &str| s.has(&format!("{w}_planks")) && [ "stairs", "fence", "slab", "trapdoor" ].iter().filter(|k| s.has(&format!("{w}_{k}"))).count() >= 2;
     add(s.wet > 0.05 && !s.any(&["torch", "wall_torch", "crafting_table", "furnace", "glass_pane", "glass"]) && ["oak", "spruce", "birch", "jungle", "dark_oak"].iter().any(|w| lumber(w)) && s.of.len() <= 16 || s.wet > 0.05 && s.high[1] < 72 && !s.has("chest") && only("shipwreck"), "shipwreck");
     add(s.any(&["end_portal_frame", "infested_stone_bricks", "infested_mossy_stone_bricks"]) && s.high[1] < 60, "stronghold");
-    add(s.has("chiseled_sandstone") && s.has("cut_sandstone") && (s.has("tnt") || s.has("suspicious_sand") || s.has("stone_pressure_plate") || s.has("blue_terracotta")), "desert_pyramid");
+    add(s.has("chiseled_sandstone") && s.has("cut_sandstone") && (s.has("tnt") || s.has("suspicious_sand") || s.has("stone_pressure_plate") || s.has("blue_terracotta")) || s.has("cut_sandstone") && s.any(&["sandstone_stairs", "chiseled_sandstone"]) && only("desert_pyramid"), "desert_pyramid");
     add(s.has("sandstone_slab") && s.of.len() <= 3, "desert_well");
-    add(s.has("mossy_cobblestone") && s.has("cobblestone") && (s.any(&["tripwire_hook", "tripwire"]) || s.has("cobblestone_stairs") && s.has("lever")), "jungle_pyramid");
+    add(s.has("mossy_cobblestone") && s.has("cobblestone") && (s.any(&["tripwire_hook", "tripwire"]) || s.has("cobblestone_stairs") && s.has("lever")) || s.n("mossy_cobblestone") >= 60 && s.has("cobblestone") && only("jungle_pyramid"), "jungle_pyramid");
     add(s.has("potted_red_mushroom") || s.has("spruce_planks") && s.any(&["cauldron", "water_cauldron"]) && s.has("crafting_table") && s.of.len() <= 9, "swamp_hut");
-    add(s.has("dark_oak_planks") && s.has("birch_planks") && s.any(&["cobblestone_wall", "white_banner", "white_wall_banner"]) && !s.has("red_carpet"), "pillager_outpost");
+    add(s.has("dark_oak_planks") && s.has("birch_planks") && s.any(&["cobblestone_wall", "white_banner", "white_wall_banner"]) && !s.has("red_carpet") || s.has("white_wool") && s.any(&["dark_oak_fence", "oak_fence"]) && only("pillager_outpost"), "pillager_outpost");
     add(s.n("dark_oak_planks") > 600 && s.n("cobblestone") > 200 && s.has("birch_planks"), "mansion");
-    add(s.like("infested") && s.any(&["brewing_stand", "iron_bars"]) || s.has("red_carpet") && s.has("white_carpet") && s.of.len() <= 9, "igloo");
+    add(s.like("infested") && s.any(&["brewing_stand", "iron_bars"]) || s.has("red_carpet") && s.has("white_carpet") && s.of.len() <= 9 || s.has("light_gray_carpet") && s.any(&["white_carpet", "furnace", "redstone_torch"]) && only("igloo"), "igloo");
     add(s.has("nether_bricks") && s.any(&["nether_brick_fence", "nether_brick_stairs"]), "fortress");
     add(s.any(&["gilded_blackstone", "polished_blackstone_bricks"]) && s.like("blackstone"), "bastion_remnant");
     add(s.has("purpur_block") && s.any(&["end_stone_bricks", "purpur_pillar"]), "end_city");
