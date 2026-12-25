@@ -28,6 +28,7 @@ import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -36,6 +37,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.PolarBear;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Blaze;
@@ -117,6 +119,12 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     // the drowned throw one every two seconds, and hold it up all the time
     private static final int TRIDENT_TICKS = 40;
     private static final int ARROW_TICKS = 8;
+
+    // a sword that is all ready also hits whoever stands beside its target, up to three blocks from the one who holds it.
+    // the server counts half a tick more than this, and one or two more or less on the way
+    private static final double SWEEP = 3.5;
+    private static final float SOFT_FROM = 0.68F;
+    private static final float SOFT_TO = 0.8F;
 
     private enum Ground {
         /**
@@ -205,7 +213,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
      * Not a player, and no animal of somebody's. A server throws out whoever hits a thing that lies on the ground
      */
     private static boolean mayHit(final Entity target) {
-        return target instanceof ItemFrame || target instanceof LivingEntity && !(target instanceof Player) && !isSomebodys(target);
+        return target instanceof ItemFrame || target instanceof LivingEntity && !(target instanceof Player) && !(target instanceof ArmorStand) && !isSomebodys(target);
     }
 
     static boolean isSomebodys(final Entity entity) {
@@ -250,8 +258,13 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
         final Vec3 eyes = ctx.player().getEyePosition(1);
         final double reach = ctx.player().entityInteractionRange() - MARGIN;
         final float strength = ctx.player().getAttackStrengthScale(0);
-        final boolean ready = strength >= READY && this.drawn <= 0;
         final List<LivingEntity> foes = this.foes(target);
+        final boolean soft = this.wouldSweepSomebody();
+        if (soft && strength > SOFT_TO && (this.last < LEAP || foes.stream().anyMatch(foe -> foe.distanceTo(ctx.player()) < LEAP))) {
+            ctx.player().swing(InteractionHand.MAIN_HAND); // through the air, and from the start again
+            ctx.player().resetAttackStrengthTicker();
+        }
+        final boolean ready = this.drawn <= 0 && (soft ? strength >= SOFT_FROM && strength <= SOFT_TO : strength >= READY);
         final PathingCommand careful = this.mind(foes, eyes, reach, ready, isSafeToCancel);
         if (careful != null) {
             return careful;
@@ -313,6 +326,14 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
             }
         }
         return isSafeToCancel || this.task.stay ? STAY : after;
+    }
+
+    /**
+     * Whether there is a player near, or an animal of somebody's, that its sword would hit along with a mob
+     */
+    private boolean wouldSweepSomebody() {
+        return ctx.player().getMainHandItem().is(ItemTags.SWORDS) && ctx.entitiesStream().anyMatch(other -> other != ctx.player()
+                && (other instanceof Player || other instanceof LivingEntity && isSomebodys(other)) && other.isAlive() && other.distanceTo(ctx.player()) < SWEEP);
     }
 
     private void strike(final Entity prey, final Vec3 eyes, final Vec3 aim) {

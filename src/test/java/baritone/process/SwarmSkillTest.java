@@ -1038,6 +1038,32 @@ public class SwarmSkillTest {
     }
 
     /**
+     * A sword that is all ready hits whoever stands beside the zombie too
+     */
+    @Test
+    public void hitsSoftlyWithSomebodysAnimalBesideIt() {
+        final Item sword = Items.IRON_SWORD;
+        final Object tags = TestBaritone.get(Holder.Reference.class, sword.builtInRegistryHolder(), "tags");
+        TestBaritone.set(Holder.Reference.class, sword.builtInRegistryHolder(), "tags", Set.of(ItemTags.SWORDS));
+        try {
+            this.yard.stand(8, 64, 8);
+            this.bag(0, sword, 1);
+            final int cow = this.yard.cow(9.5, 64, 6.5);
+            this.yard.name(cow);
+            final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", this.yard.zombie(8.5, 64, 6.5), "iron_sword", false));
+            for (int i = 0; i < 5; i++) {
+                process.onTick(false, true);
+            }
+            assertEquals("not with all its strength", 0, this.yard.hits());
+            this.yard.tire(0.28F);
+            process.onTick(false, true);
+            assertEquals(1, this.yard.hits());
+        } finally {
+            TestBaritone.set(Holder.Reference.class, sword.builtInRegistryHolder(), "tags", tags);
+        }
+    }
+
+    /**
      * Its arm is longer than theirs
      */
     @Test
