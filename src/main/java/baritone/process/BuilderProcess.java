@@ -168,6 +168,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int DRY_LOOK_TICKS = 15;
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
+    private static final int MAX_CUT_FREE = 20; // ticks to break the plant that we stand in, see isBlindedByAPlant
     private static final int MAX_WAY_TO_THE_MIDDLE = 20;
     private static final int MAX_SPOTS = 8;
     private static final int MAX_HOLE = 64;
@@ -1420,6 +1421,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         } else if (stoodInVain > 1 && ctx.player().onGround() && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(feet)) {
             ticksToTheMiddle++;
         } else if (++stoodInVain > MAX_STAND_IN_VAIN) {
+            if (stoodInVain <= MAX_STAND_IN_VAIN + MAX_CUT_FREE && isBlindedByAPlant(bcc)) {
+                baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true); // wherever we look, that's what we hit
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             stoodInVain = 0;
             notFrom(bcc, feet);
         }
@@ -1758,6 +1763,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
             return there.getBlock() instanceof AirBlock && desired != null && mayDependOnTheSpot(desired) && !gaveUpOn(pos);
         }).collect(Collectors.toList());
+    }
+
+    /**
+     * Whether our eyes are inside of something we can walk through but not click through, like tall grass or a rose bush.
+     * From in there everything else is out of reach
+     */
+    private boolean isBlindedByAPlant(BuilderCalculationContext bcc) {
+        for (Vec3 eyes : new Vec3[]{RayTraceUtils.inferSneakingEyePosition(ctx.player()), ctx.player().getEyePosition(1.0F)}) {
+            BlockPos pos = BlockPos.containing(eyes);
+            BlockState state = bcc.bsi.get0(pos);
+            VoxelShape shape = state.getShape(ctx.world(), pos);
+            if (!shape.isEmpty() && shape.bounds().move(pos).contains(eyes) && state.getCollisionShape(ctx.world(), pos).isEmpty()
+                    && MovementHelper.getMiningDurationTicks(bcc, pos.getX(), pos.getY(), pos.getZ(), state, false) < COST_INF) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -66,6 +66,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.NoteBlock;
@@ -73,6 +74,7 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -460,6 +462,30 @@ public class BuilderTickTest {
         player.getInventory().setItem(0, new ItemStack(item, 64));
         builder.build("beam", new StaticSchematic(new BlockState[][][]{{{state}}}), new Vec3i(SIZE, 64, 1));
         return builder.onTick(false, true);
+    }
+
+    /**
+     * With our eyes in tall grass we can't click on anything but the grass, so it has to go first
+     */
+    @Test
+    public void cutsItselfFreeOfTallGrass() {
+        Goal goal = want(Blocks.STONE.defaultBlockState(), Items.STONE).goal;
+        BetterBlockPos spot = BlockPos.betweenClosedStream(5, 64, 0, 12, 65, 5).map(BetterBlockPos::new).filter(pos -> goal.isInGoal(pos.x, pos.y, pos.z)).findFirst().get();
+        standAt(spot.x, spot.y, spot.z);
+        assertFalse("nothing in the way", clicksWithinASecond());
+        put(spot.x, spot.y, spot.z, Blocks.TALL_GRASS.defaultBlockState());
+        put(spot.x, spot.y + 1, spot.z, Blocks.TALL_GRASS.defaultBlockState().setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER));
+        assertTrue("cuts the grass at " + spot, clicksWithinASecond());
+    }
+
+    private boolean clicksWithinASecond() {
+        for (int tick = 0; tick < 20; tick++) {
+            builder.onTick(false, true);
+            if (clicks()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
