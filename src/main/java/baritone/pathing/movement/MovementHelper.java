@@ -37,6 +37,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.piston.MovingPistonBlock;
@@ -780,9 +781,13 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     static void moveTowardsWithoutRotation(IPlayerContext ctx, MovementState state, float idealYaw) {
+        moveTowardsWithoutRotation(state, ctx.playerRotations().getYaw(), idealYaw);
+    }
+
+    static void moveTowardsWithoutRotation(MovementState state, float yaw, float idealYaw) {
         MovementOption.getOptions(
-                Mth.sin(ctx.playerRotations().getYaw() * DEG_TO_RAD_F),
-                Mth.cos(ctx.playerRotations().getYaw() * DEG_TO_RAD_F),
+                Mth.sin(yaw * DEG_TO_RAD_F),
+                Mth.cos(yaw * DEG_TO_RAD_F),
                 Baritone.settings().allowSprint.value
         ).min(Comparator.comparing(option -> option.distanceToSq(
                 Mth.sin(idealYaw * DEG_TO_RAD_F),
@@ -1124,15 +1129,23 @@ public interface MovementHelper extends ActionCosts, Helper {
         // point on the side. but on the upper half a slab or stairs would turn out the wrong way
         BlockState held = Block.byItem(ctx.player().getInventory().getItem(ctx.player().getInventory().selected).getItem()).defaultBlockState();
         boolean low = against.getY() != placeAt.getY() || held.hasProperty(SlabBlock.TYPE) || held.hasProperty(StairBlock.HALF);
-        for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
-            double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
-            double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
-            double faceZ = (placeAt.getZ() + against.getZ() + 1.0D) * 0.5D;
-            Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
-            Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
-            HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
-            if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against) && against.relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
-                return Optional.of(place);
+        double reach = ctx.playerController().getBlockReachDistance();
+        Vec3 eye = wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead();
+        // we click in the next tick, from where we've got to by then
+        Vec3 motion = ctx.player().getDeltaMovement();
+        Vec3 next = eye.add(motion.x, ctx.player().onGround() ? 0 : motion.y, motion.z);
+        for (Vec3 from : new Vec3[]{next, eye}) {
+            for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
+                double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
+                double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
+                double faceZ = (placeAt.getZ() + against.getZ() + 1.0D) * 0.5D;
+                Rotation place = RotationUtils.calcRotationFromVec3d(from, new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
+                Vec3 look = RotationUtils.calcLookDirectionFromRotation(baritone.getLookBehavior().getAimProcessor().peekRotation(place));
+                Vec3 to = from.add(look.x * reach, look.y * reach, look.z * reach);
+                HitResult res = ctx.world().clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, ctx.player()));
+                if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against) && against.relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
+                    return Optional.of(place);
+                }
             }
         }
         return Optional.empty();
