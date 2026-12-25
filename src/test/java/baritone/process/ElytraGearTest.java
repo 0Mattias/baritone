@@ -284,6 +284,25 @@ public class ElytraGearTest {
     }
 
     @Test
+    public void doesNotDrownWhereThereIsNothingToJumpOff() throws Exception {
+        settings.elytraAutoJump.value = true;
+        player.getInventory().items.set(0, fireworks(64));
+        startFlight();
+        player.inWater = true;
+        player.onGround = true;
+        player.air = 300;
+        process.state = ElytraProcess.State.LOCATE_JUMP;
+        process.onTick(true, true); // no path
+        player.air = 100;
+        assertTrue("drowns at the bottom", swimsUp());
+        assertTrue("and goes on doing so", swimsUp());
+        assertEquals(ElytraProcess.State.START_FLYING, process.state);
+        player.inWater = false;
+        swimsUp();
+        assertEquals("doesn't look again on land", ElytraProcess.State.LOCATE_JUMP, process.state);
+    }
+
+    @Test
     public void aWornElytraIsSwappedWhileItStillFlies() throws Exception {
         startFlight();
         player.getInventory().items.set(20, new ItemStack(Items.ELYTRA));
