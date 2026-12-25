@@ -1,3 +1,4 @@
-# once more: told to land on a mountainside. Two of eight lost more than 5 health with everything on top of each other
-hillside-all | bots | ff8e6db4e5e48f8f97250171caa9c6114f7ce19f | A2a:1 --rounds 6
-hillside-second | bots | 11d196ba6f38b3b157aba79a5f9638586fe9b9c7 | A2a:1 --rounds 6
+# an ordinary flight in the Nether, over land that is made while he flies. 14 bumps in one of two with everything on top of each other
+s32-all*3 | flights | ff8e6db4e5e48f8f97250171caa9c6114f7ce19f | routes --only S3-2 --n 4
+s32-g4*2 | flights | 8092a441e7f1159f66340435128e9ac0cc922b8a | routes --only S3-2 --n 4
+s32-g3 | flights | a583c4c502d6240f2129efd8a1d491515d702b61 | routes --only S3-2 --n 4
