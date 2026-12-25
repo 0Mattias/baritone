@@ -1929,7 +1929,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction side : Direction.values()) {
             for (int y = lowest; y <= pos.y + 1; y++) {
                 BetterBlockPos spot = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
-                if (!isRoomForUs(bcc, spot) || !isOpen(bcc, spot)) {
+                if (!isRoomForUs(bcc, spot) || isDeep(bcc, spot) || !isOpen(bcc, spot)) {
                     not.add(spot);
                 }
             }
@@ -1946,6 +1946,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private static boolean isRoomForUs(BuilderCalculationContext bcc, BetterBlockPos feet) {
         return isRoom(bcc, feet) && isRoom(bcc, feet.above());
+    }
+
+    // there we'd swim, and we only place something with our feet on the ground
+    private static boolean isDeep(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        return bcc.bsi.get0(feet).getBlock() instanceof LiquidBlock && bcc.bsi.get0(feet.below()).getBlock() instanceof LiquidBlock;
     }
 
     /**

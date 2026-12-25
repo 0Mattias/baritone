@@ -664,6 +664,30 @@ public class BuilderTickTest {
     }
 
     /**
+     * We'd come up there, sink again and never have placed it
+     */
+    @Test
+    public void doesNotPlaceAnythingFromDeepWater() {
+        for (int x = SIZE; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                put(x, 61, z, Blocks.STONE);
+                put(x, 62, z, Blocks.WATER);
+                put(x, 63, z, Blocks.WATER);
+            }
+        }
+        PathingCommand command = want(UPPER_SLAB, Items.OAK_SLAB);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1)); // with something under our feet
+        assertFalse("swims to " + command.goal, goesInto(command, SIZE + 1, 63, 1) || goesInto(command, SIZE, 63, 2));
+        for (int x = SIZE; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                put(x, 62, z, Blocks.STONE);
+            }
+        }
+        command = builder.onTick(false, true);
+        assertTrue("one deep we stand in, goes to " + command.goal, goesInto(command, SIZE + 1, 63, 1));
+    }
+
+    /**
      * Something above and around a hole, and the way to it leads through the ground
      */
     @Test
