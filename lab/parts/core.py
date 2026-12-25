@@ -328,7 +328,7 @@ def c24(b):
 
 def c25(b):
     "A bridge that the server takes back"
-    d = Slow(b.lab); b.g.leave(); b.g.join(d.address); b.clean(); b.c("op Nobody1", "setworldspawn 7 -60 20002", "tp @p 1.5 101 20002.5", "(2 s)", "fill 0 100 20000 4 100 20004 stone", "fill 11 100 20000 15 100 20004 stone"); good, notes = 0, []
+    d = Slow(b.lab); b.g.leave(); b.g.join(d.address); b.clean(); b.c("op Nobody1", "setworldspawn 7 -60 20002", "forceload add 0 20000 15 20004", "(1 s)", "fill 0 100 20000 4 100 20004 stone", "fill 11 100 20000 15 100 20004 stone", "tp @p 1.5 101 20002.5", "(2 s)"); good, notes = 0, []
     try:
         for _ in range(5):
             b.g.leave(); b.g.join(d.address); b.c("clear @p", "item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64", "tp @p 1.5 101 20002.5", "(3 s)"); b.mark(); b.t("#chatDebug true", "#goto 13 101 20002"); low, end = 999, time.monotonic() + 60

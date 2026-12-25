@@ -108,12 +108,14 @@ def quick(a):
     again = [] if part == "pace" else list(dict.fromkeys(m[1] if (m := re.match(FOOT[part][1], r["check"])) else r["check"] for r in got if r["ok"] is not True)); good = sum(r["ok"] is True for r in got)
     print(f"=== QUICK: {good} of {len(got)} passed on the faster clock, {took:.0f} s with everything" + (f". Once more at normal speed: {', '.join(again)}" if again else "") + ("" if not e else ". It broke off, so what has no result above hasn't flown"), flush=True)
     if not again: return e, out
+    if part == "core": again = list(dict.fromkeys("1.25" if x == "1.26" else x for x in again))  # they fly together
     if part == "skills": rest = re.sub(r"--only \S+", "", " ".join(more)) + " --only " + ",".join(again)
     else: rest = " ".join([",".join(again), *(more[1:] if more and not more[0].startswith("-") else more)])
     e2, out2 = fly(a, None, rest); f = out2 / "results.jsonl"; now = [json.loads(l) for l in f.read_text().split("\n") if l] if f.exists() else []; last = {r["check"]: True for r in now}
     for r in now: last[r["check"]] = False if r["ok"] is False or last[r["check"]] is False else None if r["ok"] is None or last[r["check"]] is None else True
+    gone = [x for x in again if not any(x in (r["check"], (re.match(FOOT[part][1], r["check"]) or [0, 0])[1]) for r in now)]
     names = lambda ok: ", ".join(k for k, v in last.items() if v is ok) or "none"
-    print(f"=== QUICK, the end: missed at normal speed too: {names(False)}. Can not say: {names(None)}. Everything else passed. {time.time() - t:.0f} s with everything" + ("" if not (e or e2) else ". But a run broke off, see above")); return e or e2, out2
+    print(f"=== QUICK, the end: missed at normal speed too: {names(False)}. Can not say: {names(None)}. {"No answer the second time: " + ", ".join(gone) + ". " if gone else ""}Everything else passed. {time.time() - t:.0f} s with everything" + ("" if not (e or e2) else ". But a run broke off, see above")); return e or e2, out2
 
 
 if __name__ == "__main__":
