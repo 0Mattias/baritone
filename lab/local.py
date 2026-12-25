@@ -37,6 +37,10 @@ def gradle(src, out, mod=False):
 def source(commit):
     src = home / f"src/{commit}"
     if not (src / "build.gradle").exists(): sh("git", "init", "-q", src); sh("git", "-C", src, "fetch", "-q", "--depth", 1, f"https://github.com/{FORK}", commit, check=True); sh("git", "-C", src, "checkout", "-q", "FETCH_HEAD", check=True)
+    if not (src / "mac-test").exists():  # a build without the swarm's work on foot has no test files of its own: they come from the second build
+        helper = source("11d196ba6f38b3b157aba79a5f9638586fe9b9c7")
+        for x in ("mac-test", "swarm/plans", "swarm/storm-pack"):
+            if not (src / x).exists(): shutil.copytree(helper / x, src / x)
     return src
 
 
