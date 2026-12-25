@@ -39,6 +39,7 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
+import baritone.behavior.ServerPaceBehavior;
 import baritone.pathing.path.PathExecutor;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
@@ -449,6 +450,37 @@ public class BuilderTickTest {
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
         assertNotNull(start().goal);
         assertFalse(builder.isPaused());
+    }
+
+    /**
+     * With a faster game the server is still at the last blocks when we think that we're done, and may take one back
+     */
+    @Test
+    public void withAFasterGameItWaitsForTheServerBeforeItsDone() {
+        aFasterGame();
+        for (int i = 1; i < 60; i++) {
+            assertNull(builder.onTick(false, true).goal);
+        }
+        assertEquals("nothing said so far, but " + chat, 0, chat.stream().filter(said -> said.contains("Done building")).count());
+        assertNull(builder.onTick(false, true));
+        assertSays("Done building");
+    }
+
+    @Test
+    public void withAFasterGameItGoesOnWithABlockThatTheServerTookBack() {
+        aFasterGame();
+        for (int i = 0; i < 40; i++) {
+            assertNull(builder.onTick(false, true).goal);
+        }
+        put(0, 65, 1, Blocks.AIR);
+        assertNotNull(builder.onTick(false, true).goal);
+    }
+
+    private void aFasterGame() {
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        ServerPaceBehavior pace = (ServerPaceBehavior) TestBaritone.get(Baritone.class, baritone, "serverPaceBehavior");
+        TestBaritone.set(ServerPaceBehavior.class, pace, "pace", 3D);
+        assertNull(start().goal);
     }
 
     /**
