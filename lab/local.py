@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""local.py: the flight lab on a cloud computer of ours, without GitHub's machines.
+    local.py setup [VERSION]             gets the game, the server and the builds' sources ready, and starts both once
+    local.py fly "PART | BUILD | MORE"   flies a line of the plan here: BUILD is a name out of builds.txt or a commit, "A vs B" two of them
+    local.py fly --dir CHECKOUT "PART | MORE"   the same with the build of a checkout on this computer, not pushed yet
+Everything lies in ~/flight-lab. The servers listen on 127.0.0.1 only."""
+import hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
+here = pathlib.Path(__file__).parent; sys.path.insert(0, str(here)); home = pathlib.Path(os.environ.get("LAB_HOME", pathlib.Path.home() / "flight-lab"))
+import mc
+FORK = "0mattias/baritone"
+
+
+def sh(*c, **k): return subprocess.run([str(x) for x in c], **k)
+
+
+def tools():
+    for t, why in (("java", "Java 21 or newer"), ("xvfb-run", "apt-get install xvfb"), ("git", "git")):
+        if not shutil.which(t): sys.exit(f"{t} is missing: {why}")
+
+
+def game(version):
+    d = home / f"mc-{version}"; t = time.time(); mc.setup(d, version); print(f"the game {version} is there, {time.time() - t:.0f} s"); return d
+
+
+def gradle(src, out, mod=False):
+    """Builds the Fabric jar of a checkout with Fabric's own Loom, or the lab's mod. The same source as on GitHub, another build tool: Baritone's own asks for a site that our computers may not open"""
+    d = home / ("build-mod" if mod else "build"); shutil.copytree(here / "local", d, dirs_exist_ok=True); shutil.rmtree(d / "build", ignore_errors=True); g = shutil.which("gradle") or sys.exit("gradle 8.12 or newer is missing")
+    for i in range(6):  # Maven Central holds back who asks too often. What came so far is kept
+        r = sh(g, "--no-daemon", "--max-workers=3", "build", "-x", "test", f"-Psrc={src}", *(["-Pkind=mod"] if mod else []), cwd=d, capture_output=True, text=True)
+        if r.returncode == 0: break
+        said = "\n".join(l for l in (r.stdout + r.stderr).split("\n") if "error:" in l or "Could not" in l or "status code" in l)[:3000]
+        if not re.search("Could not (find|GET|HEAD|resolve)|status code", said) or "error:" in said or i == 5: sys.exit("the build failed:\n" + (said or (r.stdout + r.stderr)[-3000:]))
+        print("Maven Central holds us back, once more in 30 s", flush=True); time.sleep(30)
+    out.parent.mkdir(parents=True, exist_ok=True); shutil.copy(next(f for f in (d / "build/libs").glob("*.jar") if "sources" not in f.name), out); print(f"built {out.name}", flush=True); return out
+
+
+def source(commit):
+    src = home / f"src/{commit}"
+    if not (src / "build.gradle").exists(): sh("git", "init", "-q", src); sh("git", "-C", src, "fetch", "-q", "--depth", 1, f"https://github.com/{FORK}", commit, check=True); sh("git", "-C", src, "checkout", "-q", "FETCH_HEAD", check=True)
+    return src
+
+
+def setup(version=mc.VERSION):
+    tools(); d = game(version); sys.path.insert(0, str(here)); from lab import Lab, OPTIONS
+    w = home / "try"; shutil.rmtree(w, ignore_errors=True); lab = Lab(w / "out", d, "/dev/null", {}, w / "work"); t = time.monotonic(); s = lab.server("try", props={"level-type": "minecraft\\:flat"}).start(); print(f"the server started in {time.monotonic() - t:.0f} s")
+    g = lab.work / "game"; g.mkdir(); (g / "options.txt").write_text("".join(f"{k}:{v}\n" for k, v in OPTIONS.items())); i = json.loads((d / "launch.json").read_text()); t = time.monotonic()
+    p = sh_bg(["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", "java", "-Xmx2G", "-cp", ":".join(str(d / q) for q in i["cp"]), i["main"], "--username", "Tester", "--version", version, "--gameDir", str(g), "--assetsDir", str(d / "assets"), "--assetIndex", i["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--quickPlayMultiplayer", "127.0.0.1:25565"], g, w / "game.log")
+    try: ok = s.log.wait("Tester joined the game", 120); print(f"a game joined it after {time.monotonic() - t:.0f} s" if ok else "the game didn't get in, see " + str(w / "game.log"))
+    finally: os.killpg(p.pid, 15); s.stop()
+
+
+def sh_bg(c, cwd, out): return subprocess.Popen(c, cwd=cwd, stdout=open(out, "wb"), stderr=subprocess.STDOUT, start_new_session=True)
+
+
+def fly(a):
+    tools(); own = None
+    if a[0] == "--dir": own = pathlib.Path(a[1]).resolve(); a = a[2:]
+    q = [x.strip() for x in a[0].split("|")]; known = {l.split()[0]: l.split() for l in (here / "builds.txt").read_text().split("\n") if l.strip() and not l.startswith("#")}
+    part, b, more = (q[0], None, q[1] if len(q) > 1 else "") if own else (q[0], q[1], q[2] if len(q) > 2 else ""); names = (b or "").split(" vs ")
+    commit = lambda n: known[n][1] if n in known else n
+    version = next((known[n][2] for n in names if n in known and len(known[n]) > 2 and known[n][2] in mc.LOADERS), mc.VERSION); d = game(version)
+    if own: src, jars = own, [gradle(own, home / "jars/own.jar")]
+    else: src = source(commit(names[0])); jars = [j if (j := home / f"jars/{commit(n)}.jar").exists() else gradle(source(commit(n)), j) for n in names]
+    mod = home / f"labtool-{hashlib.sha256(b''.join(f.read_bytes() for f in sorted((here / 'mod').rglob('*.java')))).hexdigest()[:8]}.jar"
+    if not mod.exists():
+        m = home / "mod-src"; shutil.rmtree(m, ignore_errors=True); m.mkdir(parents=True); shutil.copy(src / "gradle.properties", m); sh(sys.executable, here / "mod.py", "put", m, check=True); gradle(m, mod, True)
+    n = f"{part}-{time.strftime('%H%M%S')}"; out = home / f"out/{n}"
+    c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
+    if (home / "baritone-control").exists(): c += ["--control", home / "baritone-control"]
+    e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}"); sys.exit(e)
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a[:1] == ["setup"]: setup(*a[1:])
+    elif a[:1] == ["fly"] and len(a) > 1: fly(a[1:])
+    else: print(__doc__)
