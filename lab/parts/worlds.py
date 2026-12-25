@@ -78,7 +78,8 @@ class World:
                 if not ground: return x, y, z
                 for k in range(y - 1, 31, -1):
                     if "passed" not in self.s(NETHER + f"execute if block {x} {k} {z} air"): break
-                if "passed" in self.s(NETHER + f"execute unless block {x} {k} {z} #minecraft:replaceable unless block {x} {k} {z} lava unless block {x} {k} {z} magma_block") and all("passed" not in self.s(NETHER + f"execute if block {x + i} {j} {z + l} {b}") for i in (-1, 0, 1) for l in (-1, 0, 1) for j in (k, k + 1) for b in ("lava", "fire")): return x, k + 1, z
+                if t == "nether" and y - k < 15: continue
+                if "passed" in self.s(NETHER + f"execute unless block {x} {k} {z} #minecraft:replaceable unless block {x} {k} {z} lava unless block {x} {k} {z} magma_block") and all("passed" not in self.s(NETHER + f"execute if block {x + i} {j} {z + l} {b}") for i in (-1, 0, 1) for l in (-1, 0, 1) for j in (k, k + 1) for b in ("lava", "fire")): self.air = y; return x, k + 1, z
 
     # ---- a trip
     def kit(self, *more):
@@ -228,21 +229,24 @@ def farm(w):
     return ["#farm 14"], there, wrong
 
 
-def wings(w, t, p, goal, dim):
+def wings(w, t, p, up, goal, dim):
+    """He stands at p, then hangs in the air above at up, and only once he's there the order is typed"""
     w.kit(); n = w.g.name; w.s(f"item replace entity {n} armor.chest with elytra", f"give {n} firework_rocket 320")
-    if dim not in w.g.state()["dim"]: w.s(f"effect give {n} fire_resistance 12 0 true"); w.put(*p, dim); w.s(f"effect clear {n}")
-    w.note["from"] = p
-    return [f"#goal {goal[0]} {goal[1]}", lambda: w.s(f"execute in minecraft:{dim} run tp {n} {p[0]}.5 {p[1]} {p[2]}.5"), "#elytra"], lambda st: False, lambda r: "" if flat_off(r, *goal) <= 150 else f"{flat_off(r, *goal):.0f} blocks from the goal"
+    w.s(f"effect give {n} fire_resistance 12 0 true"); w.put(*p, dim); w.s(f"effect clear {n}"); w.note["from"] = (p[0], up, p[2])
+    def rise():
+        w.s(f"execute in minecraft:{dim} run tp {n} {p[0]}.5 {up} {p[2]}.5")
+        w.g.until(lambda q: q["pos"][1] > (p[1] + up) / 2 and math.dist((q["pos"][0], q["pos"][2]), (p[0], p[2])) < 5, 5, .02)
+    return [f"#goal {goal[0]} {goal[1]}", rise, "#elytra"], lambda st: False, lambda r: "" if flat_off(r, *goal) <= 150 else f"{flat_off(r, *goal):.0f} blocks from the goal"
 
 
 def soar(w):
     p = w.land("fly")
-    return p and wings(w, "fly", (p[0], p[1] + 60, p[2]), way(w, "fly", p[0], p[2], 1200), "overworld")
+    return p and wings(w, "fly", p, p[1] + 60, way(w, "fly", p[0], p[2], 1200), "overworld")
 
 
 def nether(w):
     p = w.open_nether("nether", True)
-    return p and wings(w, "nether", p, way(w, "nether", p[0], p[2], 1000), "the_nether")
+    return p and wings(w, "nether", p, w.air, way(w, "nether", p[0], p[2], 1000), "the_nether")
 
 
 def hell(w):
