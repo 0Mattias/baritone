@@ -6,7 +6,7 @@
     g.join(); g.say("#goto 5 64 5"); g.wait("Test passed", 20)
     lab.result("C4", "Off the ice", ok, "20 of 20", ...)
 """
-import json, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
+import json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
 import mc as minecraft
 
 PASSWORD = "lab"  # of a console that only this machine can reach
@@ -142,7 +142,7 @@ class Game:
         self.rec = self.lab.out / f"{stem}.rec"
         out = open(self.lab.out / f"{stem}.log", "wb"); self.log = Log(out.name)
         info = json.loads((self.lab.mc / "launch.json").read_text())
-        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", *self.jvm,
+        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
                "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
                "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT)
