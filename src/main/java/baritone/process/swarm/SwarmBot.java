@@ -828,7 +828,7 @@ public final class SwarmBot {
                 this.tripFailed = now;
                 this.trip.stage = "failed";
                 if (this.supplies != null) {
-                    this.supplies.noWay(now);
+                    this.supplies.noWay(now, !body.gliding() && body.onGround());
                 }
                 this.cannot(order.n, this.trip.problem, this.clock);
                 this.giveUp(body, move);

@@ -323,6 +323,37 @@ public class SwarmSuppliesTest {
     }
 
     @Test
+    public void goesOnWhenThePathfinderCameDownHalfway() {
+        this.inTheAir();
+        this.sky.fireworks = 100;
+        this.sky.elytra = 300;
+        this.run(60);
+        this.sky.lowOnFireworks = true; // or whatever else makes it land
+        int ticks = 60;
+        while (this.sky.gliding && ticks++ < 1000) {
+            this.run(1);
+        }
+        assertFalse(this.sky.gliding);
+        this.sky.lowOnFireworks = false;
+        this.run(1000);
+        assertEquals("[had to land on the way]", this.refusals().toString());
+        assertEquals(320, this.sky.fireworks);
+        assertEquals(20, this.sky.health, 0.01);
+    }
+
+    @Test
+    public void doesNotGoOnForEver() {
+        this.inTheAir();
+        this.sky.fireworks = 100;
+        this.sky.elytra = 300;
+        this.sky.lowOnFireworks = true;
+        this.run(3000);
+        assertFalse(this.sky.gliding);
+        assertTrue("" + this.refusals(), this.refusals().size() <= 5);
+        assertTrue("" + this.sky.fireworks, this.sky.fireworks > 60);
+    }
+
+    @Test
     public void doesNotEmptyTheChestForAGoodElytra() {
         this.sky.pos = new Vec3(990, 32, 0);
         this.sky.fireworks = 320;
