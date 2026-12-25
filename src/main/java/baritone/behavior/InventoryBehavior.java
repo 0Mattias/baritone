@@ -119,6 +119,30 @@ public final class InventoryBehavior extends Behavior implements Helper {
         return OptionalInt.of(candidates.get(new Random().nextInt(candidates.size())));
     }
 
+    /**
+     * Something that nothing goes on without is in there. Ask again until it's on the hotbar
+     *
+     * @param wanted What would do
+     * @return Whether there is such a thing, and we may move it
+     */
+    public boolean fetch(Predicate<? super ItemStack> wanted) {
+        if (!mayMoveItems()) {
+            return false;
+        }
+        NonNullList<ItemStack> items = ctx.player().getInventory().items;
+        for (int i = 9; i < items.size(); i++) {
+            if (wanted.test(items.get(i))) {
+                if (items.get(i).getItem() instanceof PickaxeItem) {
+                    requestSwapWithHotBar(i, 0); // where the best one goes anyway
+                } else {
+                    attemptToPutOnHotbar(i, slot -> false);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean requestSwapWithHotBar(int inInventory, int inHotbar) {
         lastTickRequestedMove = new int[]{inInventory, inHotbar};
         if (ctx.player().containerMenu != ctx.player().inventoryMenu) {

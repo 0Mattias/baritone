@@ -119,6 +119,13 @@ public class ToolSet {
         return cost + (long) Integer.MAX_VALUE;
     }
 
+    /**
+     * Whether it is so worn out that itemSaver keeps it
+     */
+    public static boolean isSaved(ItemStack stack) {
+        return Baritone.settings().itemSaver.value && stack.getDamageValue() + Baritone.settings().itemSaverThreshold.value >= stack.getMaxDamage() && stack.getMaxDamage() > 1;
+    }
+
     private static boolean isWeapon(Item item) {
         return item instanceof SwordItem || item instanceof TridentItem || item instanceof MaceItem;
     }
@@ -184,7 +191,7 @@ public class ToolSet {
                 continue;
             }
 
-            if (Baritone.settings().itemSaver.value && (itemStack.getDamageValue() + Baritone.settings().itemSaverThreshold.value) >= itemStack.getMaxDamage() && itemStack.getMaxDamage() > 1) {
+            if (isSaved(itemStack)) {
                 continue;
             }
             if (isWeapon(itemStack.getItem()) && player.getAbilities().instabuild) {
