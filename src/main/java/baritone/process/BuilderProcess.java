@@ -1197,7 +1197,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             giveUpWhatDependsOnTheSpot(bcc);
             if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN || ticksWithoutPath >= NO_WAY_TICKS) {
                 say(!undoneTooOften.isEmpty() ? "The only way to the rest goes through what's already right, and I'd break and place that again and again. Pausing. resume to try once more, cancel to cancel"
-                        : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
+                        : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on or to fill in water with, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
                 noWayToAny = false;
                 noWayRound = 0;
                 paused = true;
