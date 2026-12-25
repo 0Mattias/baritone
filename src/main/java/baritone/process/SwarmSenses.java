@@ -30,6 +30,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -37,11 +38,13 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -59,6 +62,8 @@ final class SwarmSenses {
 
     private static final double MAX_FAR = 64;
     private static final int MAX_ENTITIES = 64;
+    // looking further than this for walls in between is of no use to anybody
+    private static final double SIGHT = 32;
     private static final int MAX_NAMES = 8;
     private static final int MAX_PLACES = 64;
     // with one place for each chunk. a line has room for about 2500 places
@@ -116,7 +121,7 @@ final class SwarmSenses {
         seen.addProperty("sleeps", me.isSleeping());
         seen.addProperty("day", Math.floorMod(ctx.world().getOverworldClockTime(), 24_000L));
         // how many blocks there are between here and the sky, and how many ways into where it stands
-        seen.addProperty("deep", Math.max(0, ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, feet.getX(), feet.getZ()) - feet.getY()));
+        seen.addProperty("deep", deep(ctx, feet));
         seen.addProperty("open", open(ctx, feet));
         final JsonObject worn = new JsonObject();
         for (final EquipmentSlot slot : WORN) {
@@ -140,6 +145,20 @@ final class SwarmSenses {
         seen.add("bag", SwarmWork.goods(bag));
         seen.add("tools", tools);
         return seen;
+    }
+
+    /**
+     * How far it is up to the ground. A tree isn't ground, and who stands under one isn't in a mine
+     */
+    private static int deep(final IPlayerContext ctx, final BlockPos feet) {
+        final BlockPos.MutableBlockPos pos = feet.mutable();
+        for (int y = ctx.world().getHeight(Heightmap.Types.MOTION_BLOCKING, feet.getX(), feet.getZ()) - 1; y >= feet.getY(); y--) {
+            final BlockState state = ctx.world().getBlockState(pos.setY(y));
+            if ((!state.getFluidState().isEmpty() || !state.getCollisionShape(ctx.world(), pos).isEmpty()) && !state.is(BlockTags.LEAVES) && !state.is(BlockTags.LOGS)) {
+                return y + 1 - feet.getY();
+            }
+        }
+        return 0;
     }
 
     private static int open(final IPlayerContext ctx, final BlockPos feet) {
@@ -192,7 +211,11 @@ final class SwarmSenses {
             } else if (entity instanceof LivingEntity && alive.size() < MAX_ENTITIES && !((LivingEntity) entity).isDeadOrDying()) {
                 one.addProperty("what", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath());
                 one.addProperty("hp", ((LivingEntity) entity).getHealth());
-                one.addProperty("angry", entity instanceof EnderMan ? ((EnderMan) entity).isCreepy() : entity instanceof Mob && ((Mob) entity).isAggressive());
+                // a creeper that is about to go off doesn't count as aggressive for the game
+                one.addProperty("angry", entity instanceof EnderMan ? ((EnderMan) entity).isCreepy() : entity instanceof Creeper && ((Creeper) entity).getSwellDir() > 0 || entity instanceof Mob && ((Mob) entity).isAggressive());
+                if (entity.distanceTo(ctx.player()) < SIGHT && ctx.player().hasLineOfSight(entity)) {
+                    one.addProperty("sees", true); // and so it sees the player too
+                }
                 if (SwarmHitProcess.isSomebodys(entity)) {
                     one.addProperty("owned", true);
                 }
