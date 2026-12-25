@@ -1,7 +1,6 @@
-# the last try-out of the random worlds, and of two runs on one machine
-try-worlds-3 | worlds | second vs fork | 9000001 --trips down,build,nether
-D-stands | together | second | 5.2 5.3 --rounds 2
-circle-H2 | circling | circling | 8 --only H2,H2,H2,H2,H2,H2,H2,H2,H2,H2
-& circle-H2-without | circling | second | 8 --only H2,H2,H2,H2,H2,H2,H2,H2,H2,H2
-circle-R3 | circling | circling | 8 --only R3,R3,R3,R3,R3,R3,R3,R3,R3,R3,H3,H3,H3,H3,H3
-& circle-R3-without | circling | second | 8 --only R3,R3,R3,R3,R3,R3,R3,R3,R3,R3,H3,H3,H3,H3,H3
+# for the join task: its random worlds, and what missed only because this build has no mac-test and no swarm/plans folder
+J-worlds*8 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | --part {i} --each 2 --base 7000001
+J-day | build | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | C1,C2,C3,C4,C5
+& J-789 | batch789 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 9.1,9.6,8.2,8.3,7.9
+J-magma | batch34 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 3.6
+& J-magma-second | batch34 | second | 3.6
