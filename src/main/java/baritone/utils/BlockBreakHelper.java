@@ -25,6 +25,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.util.function.DoubleSupplier;
+
 /**
  * @author Brady
  * @since 8/25/2018
@@ -43,8 +45,16 @@ public final class BlockBreakHelper {
     private double dug; // how much of it, 1 is all
     private int ticksSinceBroken = TICKS_TO_TURN;
 
+    private final DoubleSupplier ticksPerServerTick;
+    private double serverTicks; // of the server's, how many have gone by that we haven't dug for yet
+
     BlockBreakHelper(IPlayerContext ctx) {
+        this(ctx, () -> 1);
+    }
+
+    BlockBreakHelper(IPlayerContext ctx, DoubleSupplier ticksPerServerTick) {
         this.ctx = ctx;
+        this.ticksPerServerTick = ticksPerServerTick;
     }
 
     public void stopBreakingBlock() {
@@ -65,6 +75,24 @@ public final class BlockBreakHelper {
      */
     public boolean isGettingThrough() {
         return ticksSinceBroken < TICKS_TO_TURN || digging != null && ticksDigging >= 5 && dug < 1.5;
+    }
+
+    /**
+     * The server counts how long we've been at a block in its own ticks. Done before it is, we see the block come back,
+     * and when that has happened often enough we take the place for somebody's claim. So when it is behind, by whoever's
+     * doing, we only dig as often as it does a tick
+     */
+    private boolean isServerBehind(BlockPos pos) {
+        if (!wasHitting || !pos.equals(digging)) {
+            serverTicks = 0;
+            return false;
+        }
+        serverTicks += 1 / ticksPerServerTick.getAsDouble();
+        if (serverTicks < 1) {
+            return true;
+        }
+        serverTicks = Math.min(1, serverTicks - 1);
+        return false;
     }
 
     private void dig(BlockPos pos) {
@@ -88,6 +116,9 @@ public final class BlockBreakHelper {
         boolean isBlockTrace = trace != null && trace.getType() == HitResult.Type.BLOCK;
 
         if (isLeftClick && isBlockTrace) {
+            if (isServerBehind(((BlockHitResult) trace).getBlockPos())) {
+                return;
+            }
             ctx.playerController().setHittingBlock(wasHitting);
             if (ctx.playerController().hasBrokenBlock()) {
                 ctx.playerController().syncHeldItem();
