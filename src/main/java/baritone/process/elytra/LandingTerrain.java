@@ -24,6 +24,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.material.LavaFluid;
+
+import java.util.Arrays;
 
 /**
  * The blocks of the world as {@link Level#getBlockState} has them, for as long as we don't let go of the game's thread.
@@ -73,5 +76,51 @@ public final class LandingTerrain {
         }
         final LevelChunkSection blocks = column[section];
         return blocks.hasOnlyAir() ? AIR : blocks.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+    }
+
+    /**
+     * How high up lava can start to flow from in each column of a chunk, or already does. Lava that nothing holds back
+     * counts too: a spring in a chunk that has only just been made doesn't flow yet. Not the lava that lies in a lake.
+     *
+     * @return the highest such block by x * 16 + z, {@link Integer#MIN_VALUE} for none, or null if there is none at all
+     */
+    public int[] looseLava(int chunkX, int chunkZ) {
+        final LevelChunkSection[] column = this.sections[this.chunkAt(chunkX, chunkZ)];
+        if (column == null) {
+            return null;
+        }
+        int[] highest = null;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int section = 0; section < column.length; section++) {
+            final LevelChunkSection blocks = column[section];
+            if (blocks.hasOnlyAir() || !blocks.maybeHas(LandingTerrain::isLava)) {
+                continue;
+            }
+            for (int i = 0; i < 4096; i++) {
+                final int x = i >> 4 & 15, y = i >> 8, z = i & 15;
+                final BlockState state = blocks.getBlockState(x, y, z);
+                if (isLava(state) && this.isLoose(state, pos.set((chunkX << 4) + x, (section + this.minSection << 4) + y, (chunkZ << 4) + z))) {
+                    if (highest == null) {
+                        highest = new int[256];
+                        Arrays.fill(highest, Integer.MIN_VALUE);
+                    }
+                    highest[x * 16 + z] = pos.getY();
+                }
+            }
+        }
+        return highest;
+    }
+
+    private static boolean isLava(BlockState state) {
+        return state.getFluidState().getType() instanceof LavaFluid;
+    }
+
+    private boolean isLoose(BlockState lava, BlockPos pos) {
+        return !lava.getFluidState().isSource()
+                || this.getBlockState(pos.below()).isAir()
+                || this.getBlockState(pos.north()).isAir()
+                || this.getBlockState(pos.south()).isAir()
+                || this.getBlockState(pos.east()).isAir()
+                || this.getBlockState(pos.west()).isAir();
     }
 }
