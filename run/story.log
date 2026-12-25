@@ -1,0 +1,1287 @@
+[00:07:57] waiting for a bot on 127.0.0.1:4747
+[00:08:11] a bot has connected
+[00:08:11] 0:00:00 Overworld 0 0 -0 hp 20 food 20 | go to 250 0 (look for logs)
+[00:08:11] 0:00:00     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[00:08:12] 0:00:04 Overworld 6 10 -0 hp 20 food 20 | mine logs until 8 (mine logs until 8 for it)
+[00:08:13] 0:00:04     {"do":"mine","blocks":["#logs"],"n":8}
+[00:08:19] 0:00:15 MARK wood at -7 31, 0 deaths
+[00:08:36] 0:00:49 Overworld 22 21 -0 hp 20 food 20 | craft 3 planks (make planks)
+[00:08:36] 0:00:49     {"do":"craft","make":"spruce_planks","n":3,"grid":["spruce_log","","",""]}
+[00:08:37] 0:00:50 Overworld 22 21 -0 hp 20 food 20 | craft 2 sticks (make sticks)
+[00:08:37] 0:00:51     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[00:08:37] 0:00:52 Overworld 22 21 -0 hp 20 food 20 | craft 1 planks (make planks)
+[00:08:37] 0:00:52     {"do":"craft","make":"spruce_planks","n":3,"grid":["spruce_log","","",""]}
+[00:08:38] 0:00:53 Overworld 22 21 -0 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:08:38] 0:00:53     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:08:39] 0:00:55 Overworld 22 21 -0 hp 20 food 20 | craft 1 planks (make planks)
+[00:08:39] 0:00:55     {"do":"craft","make":"spruce_planks","n":3,"grid":["spruce_log","","",""]}
+[00:08:39] 0:00:56 Overworld 22 21 -0 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:08:40] 0:00:56     {"do":"use","what":"crafting_table"}
+[00:08:40] 0:00:57 Overworld 22 21 -0 hp 20 food 20 | craft 1 wooden pickaxe (make wooden pickaxe)
+[00:08:40] 0:00:57     {"do":"craft","make":"wooden_pickaxe","n":1,"grid":["#planks","#planks","#planks","","stick","","","stick",""],"at":[22,69,19]}
+[00:08:42] 0:01:01 Overworld 22 21 -0 hp 20 food 20 | mine stone until 16 (dig stone)
+[00:08:42] 0:01:01     {"do":"mine","blocks":["stone","cobblestone"],"n":16}
+[00:08:57] 0:01:31 Overworld 21 17 -7 hp 20 food 20 | craft 1 planks (make planks)
+[00:08:57] 0:01:31     {"do":"craft","make":"spruce_planks","n":4,"grid":["spruce_log","","",""]}
+[00:08:57] 0:01:32 Overworld 21 17 -7 hp 20 food 20 | craft 1 crafting table (make crafting table)
+[00:08:58] 0:01:32     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:08:58] 0:01:34 Overworld 21 17 -7 hp 20 food 20 | place a crafting table (put down a crafting table)
+[00:08:58] 0:01:34     {"do":"use","what":"crafting_table"}
+[00:08:59] 0:01:35 Overworld 21 17 -7 hp 20 food 20 | craft 1 stone pickaxe (make stone pickaxe)
+[00:08:59] 0:01:35     {"do":"craft","make":"stone_pickaxe","n":1,"grid":["cobblestone","cobblestone","cobblestone","","stick","","","stick",""],"at":[21,64,18]}
+[00:09:01] 0:01:38 MARK stone pickaxe at 21 17, 0 deaths
+[00:09:01] 0:01:38 Overworld 21 17 -7 hp 20 food 20 | craft 1 sticks (make sticks)
+[00:09:01] 0:01:39     {"do":"craft","make":"stick","n":1,"grid":["#planks","","#planks",""]}
+[00:09:01] 0:01:40 Overworld 21 17 -7 hp 20 food 20 | craft 1 stone sword (make stone sword)
+[00:09:01] 0:01:40     {"do":"craft","make":"stone_sword","n":1,"grid":["","cobblestone","","","cobblestone","","","stick",""],"at":[21,64,18]}
+[00:09:03] 0:01:43 Overworld 21 17 -7 hp 20 food 20 | craft 1 stone axe (make stone axe)
+[00:09:03] 0:01:44     {"do":"craft","make":"stone_axe","n":1,"grid":["cobblestone","cobblestone","","cobblestone","stick","","","stick",""],"at":[21,64,18]}
+[00:09:05] 0:01:47 Overworld 21 17 -7 hp 20 food 20 | surface (look for animals)
+[00:09:05] 0:01:48     {"do":"go","to":[21,71,17],"near":1,"high":1}
+[00:09:09] 0:01:55 Overworld 20 18 -0 hp 20 food 20 | go to 250 0 (look for animals)
+[00:09:09] 0:01:55     {"do":"go","to":[250,64,0],"near":2,"high":4096}
+[00:09:24] 0:02:25 Overworld 158 16 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:09:24] 0:02:25     {"do":"hit","id":484,"with":"stone_sword"}
+[00:09:31] 0:02:39     {"do":"go","to":[210,64,44],"near":1,"high":1}
+[00:09:32] 0:02:41     {"do":"hit","id":485,"with":"stone_sword"}
+[00:09:32] 0:02:42     {"do":"go","to":[213,64,40],"near":1,"high":1}
+[00:09:33] 0:02:43 Overworld 213 41 -0 hp 20 food 19 | craft 3 planks (make planks)
+[00:09:33] 0:02:43     {"do":"craft","make":"spruce_planks","n":4,"grid":["spruce_log","","",""]}
+[00:09:33] 0:02:44 Overworld 213 41 -0 hp 20 food 19 | craft 1 crafting table (make crafting table)
+[00:09:34] 0:02:44     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[00:09:34] 0:02:46 Overworld 213 41 -0 hp 20 food 19 | place a crafting table (put down a crafting table)
+[00:09:34] 0:02:46     {"do":"use","what":"crafting_table"}
+[00:09:35] 0:02:47 Overworld 213 41 -0 hp 20 food 19 | craft 1 furnace (make furnace)
+[00:09:35] 0:02:47     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[214,64,40]}
+[00:09:37] 0:02:51 Overworld 213 41 -0 hp 20 food 19 | place a furnace (put down a furnace)
+[00:09:37] 0:02:51     {"do":"use","what":"furnace"}
+[00:09:37] 0:02:52 Overworld 213 41 -0 hp 20 food 19 | smelt 4 cooked meat (smelt cooked meat)
+[00:09:37] 0:02:52     {"do":"smelt","make":"cooked_mutton","n":4,"from":"mutton","fuel":"spruce_planks","at":[214,64,39]}
+[00:09:44] 0:03:05 MARK cooked food at 213 41, 0 deaths
+[00:09:47] 0:03:10     {"do":"smelt","make":"cooked_mutton","n":4,"from":"mutton","fuel":"spruce_log","at":[214,64,39]}
+[00:10:05] 0:03:47 Overworld 213 41 -0 hp 20 food 19 | go to 56 120 (a bed from the village)
+[00:10:05] 0:03:47     {"do":"go","to":[56,64,120],"near":2,"high":4096}
+[00:10:14] 0:04:05 Overworld 129 54 -0 hp 20 food 17 | mine bed until 1 (a bed from the village)
+[00:10:14] 0:04:05     {"do":"mine","blocks":["#beds"],"n":1}
+[00:10:25] 0:04:26 Overworld 171 137 -0 hp 20 food 14 | eat cooked meat (hungry)
+[00:10:25] 0:04:27     {"do":"eat","what":"cooked_mutton"}
+[00:10:26] 0:04:28 Overworld 172 138 -0 hp 20 food 20 | go to 216 232 (a bed from the village)
+[00:10:26] 0:04:29     {"do":"go","to":[216,64,232],"near":2,"high":4096}
+[00:10:27] 0:04:30 Overworld 173 144 -0 hp 20 food 20 | mine bed until 1 (a bed from the village)
+[00:10:27] 0:04:31     {"do":"mine","blocks":["#beds"],"n":1}
+[00:10:37] 0:04:51 Overworld 170 243 -5 hp 20 food 20 | mine iron until 4 (mine iron until 4 for it)
+[00:10:37] 0:04:51     {"do":"mine","blocks":["#iron_ores"],"n":4}
+[00:11:03] 0:05:44 Overworld 176 251 -29 hp 20 food 20 | mine coal until 10 (mine coal until 10 for it)
+[00:11:04] 0:05:44     {"do":"mine","blocks":["#coal_ores"],"n":10}
+[00:11:12] 0:06:02 Overworld 170 253 -28 hp 20 food 20 | craft 4 planks (make planks)
+[00:11:12] 0:06:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:14] 0:06:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:15] 0:06:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:17] 0:06:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:18] 0:06:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:20] 0:06:17 STUCK Refused craft 4 planks, craft nothing
+[00:11:20] 0:06:17 Overworld 170 253 -28 hp 20 food 20 | surface (it doesn't work here, try somewhere else)
+[00:11:20] 0:06:17     {"do":"go","to":[170,69,253],"near":1,"high":1}
+[00:11:31] 0:06:39 Overworld 172 254 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:11:31] 0:06:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:32] 0:06:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:34] 0:06:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:35] 0:06:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:37] 0:06:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:38] 0:06:54 STUCK Refused craft 4 planks, craft nothing
+[00:11:38] 0:06:54 Overworld 172 254 -0 hp 20 food 20 | go to 141 370 (it doesn't work here, try somewhere else)
+[00:11:38] 0:06:54     {"do":"go","to":[141,64,370],"near":2,"high":4096}
+[00:11:39] 0:06:56 Overworld 171 262 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:11:39] 0:06:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:41] 0:06:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:42] 0:07:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:44] 0:07:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:45] 0:07:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:47] 0:07:11 STUCK Refused craft 4 planks, craft nothing
+[00:11:47] 0:07:11 Overworld 170 263 -0 hp 20 food 20 | go to 255 348 (it doesn't work here, try somewhere else)
+[00:11:47] 0:07:11     {"do":"go","to":[255,64,348],"near":2,"high":4096}
+[00:11:48] 0:07:13 Overworld 170 271 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:11:48] 0:07:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:49] 0:07:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:51] 0:07:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:52] 0:07:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:54] 0:07:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:55] 0:07:28 STUCK Refused craft 4 planks, craft nothing
+[00:11:55] 0:07:28 Overworld 171 271 -0 hp 20 food 20 | go to 256 355 (it doesn't work here, try somewhere else)
+[00:11:55] 0:07:28     {"do":"go","to":[256,64,355],"near":2,"high":4096}
+[00:11:56] 0:07:30 Overworld 178 277 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:11:56] 0:07:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:58] 0:07:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:11:59] 0:07:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:01] 0:07:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:02] 0:07:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:04] 0:07:45 STUCK Refused craft 4 planks, craft nothing
+[00:12:04] 0:07:45 Overworld 179 279 -0 hp 20 food 20 | go to 147 395 (it doesn't work here, try somewhere else)
+[00:12:04] 0:07:45     {"do":"go","to":[147,64,395],"near":2,"high":4096}
+[00:12:05] 0:07:47 Overworld 179 288 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:12:05] 0:07:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:06] 0:07:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:08] 0:07:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:09] 0:07:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:11] 0:07:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:12] 0:08:02 STUCK Refused craft 4 planks, craft nothing
+[00:12:12] 0:08:02 Overworld 178 290 -0 hp 20 food 20 | go to 282 350 (it doesn't work here, try somewhere else)
+[00:12:12] 0:08:02     {"do":"go","to":[282,64,350],"near":2,"high":4096}
+[00:12:13] 0:08:04 Overworld 185 297 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:12:13] 0:08:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:15] 0:08:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:16] 0:08:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:18] 0:08:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:19] 0:08:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:21] 0:08:18 STUCK Refused craft 4 planks, craft nothing
+[00:12:21] 0:08:18 Overworld 186 298 -0 hp 20 food 20 | go to 101 383 (it doesn't work here, try somewhere else)
+[00:12:21] 0:08:19     {"do":"go","to":[101,64,383],"near":2,"high":4096}
+[00:12:22] 0:08:20 Overworld 180 305 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:12:22] 0:08:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:23] 0:08:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:25] 0:08:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:26] 0:08:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:28] 0:08:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:29] 0:08:35 STUCK Refused craft 4 planks, craft nothing
+[00:12:29] 0:08:35 Overworld 179 306 -0 hp 20 food 20 | go to 264 391 (it doesn't work here, try somewhere else)
+[00:12:29] 0:08:35     {"do":"go","to":[264,64,391],"near":2,"high":4096}
+[00:12:30] 0:08:37 Overworld 186 311 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:12:30] 0:08:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:32] 0:08:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:33] 0:08:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:35] 0:08:46     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:36] 0:08:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:37] 0:08:52 STUCK Refused craft 4 planks, craft nothing
+[00:12:37] 0:08:52 Overworld 185 313 -0 hp 20 food 20 | go to 270 398 (it doesn't work here, try somewhere else)
+[00:12:38] 0:08:52     {"do":"go","to":[270,64,398],"near":2,"high":4096}
+[00:12:38] 0:08:54 Overworld 185 320 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:12:39] 0:08:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:40] 0:08:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:42] 0:09:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:43] 0:09:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:45] 0:09:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:46] 0:09:09 STUCK Refused craft 4 planks, craft nothing
+[00:12:46] 0:09:09 Overworld 186 321 -0 hp 20 food 20 | go to 302 353 (it doesn't work here, try somewhere else)
+[00:12:46] 0:09:09     {"do":"go","to":[302,64,353],"near":2,"high":4096}
+[00:12:47] 0:09:11 Overworld 193 321 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:12:47] 0:09:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:49] 0:09:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:50] 0:09:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:52] 0:09:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:53] 0:09:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:54] 0:09:26 STUCK Refused craft 4 planks, craft nothing
+[00:12:54] 0:09:26 Overworld 195 323 -0 hp 20 food 20 | go to 135 427 (it doesn't work here, try somewhere else)
+[00:12:55] 0:09:26     {"do":"go","to":[135,64,427],"near":2,"high":4096}
+[00:12:55] 0:09:28 Overworld 194 330 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:12:56] 0:09:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:57] 0:09:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:12:59] 0:09:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:00] 0:09:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:01] 0:09:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:03] 0:09:43 STUCK Refused craft 4 planks, craft nothing
+[00:13:03] 0:09:43 Overworld 193 331 -0 hp 20 food 20 | go to 297 391 (it doesn't work here, try somewhere else)
+[00:13:03] 0:09:43     {"do":"go","to":[297,64,391],"near":2,"high":4096}
+[00:13:04] 0:09:45 Overworld 201 332 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:13:04] 0:09:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:05] 0:09:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:07] 0:09:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:08] 0:09:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:10] 0:09:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:11] 0:10:00 STUCK Refused craft 4 planks, craft nothing
+[00:13:11] 0:10:00 Overworld 203 332 -0 hp 20 food 20 | go to 99 392 (it doesn't work here, try somewhere else)
+[00:13:11] 0:10:00     {"do":"go","to":[99,64,392],"near":2,"high":4096}
+[00:13:12] 0:10:02 Overworld 194 332 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:13:12] 0:10:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:14] 0:10:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:15] 0:10:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:17] 0:10:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:18] 0:10:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:20] 0:10:17 STUCK Refused craft 4 planks, craft nothing
+[00:13:20] 0:10:17 Overworld 192 332 -0 hp 20 food 20 | go to 76 363 (it doesn't work here, try somewhere else)
+[00:13:20] 0:10:17     {"do":"go","to":[76,64,363],"near":2,"high":4096}
+[00:13:21] 0:10:19 Overworld 184 331 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:13:21] 0:10:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:22] 0:10:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:24] 0:10:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:25] 0:10:28 STUCK Refused craft 4 planks, craft nothing
+[00:13:25] 0:10:28 Overworld 182 332 -0 hp 20 food 20 | hide (a hole to sleep in)
+[00:13:25] 0:10:28     {"do":"go","to":[182,66,331],"near":1,"high":0}
+[00:13:27] 0:10:31     {"do":"shut","what":"cobblestone"}
+[00:13:27] 0:10:32 Overworld 183 332 -3 hp 20 food 20 | place a bed (put the bed down)
+[00:13:27] 0:10:32     {"do":"use","what":"blue_bed"}
+[00:13:30] 0:10:37 Overworld 183 332 -3 hp 20 food 20 | sleep (sleep)
+[00:13:30] 0:10:37     {"do":"sleep","at":[182,66,330]}
+[00:13:33] 0:10:43 Overworld 182 332 -3 hp 20 food 20 | pick up the bed (take the bed along)
+[00:13:33] 0:10:43     {"do":"mine","blocks":["#beds"],"n":1}
+[00:13:34] 0:10:44 Overworld 182 330 -3 hp 20 food 20 | craft 4 planks (make planks)
+[00:13:34] 0:10:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:35] 0:10:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:37] 0:10:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:38] 0:10:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:40] 0:10:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:41] 0:10:59 STUCK Refused craft 4 planks, craft nothing
+[00:13:41] 0:10:59 Overworld 182 330 -3 hp 20 food 20 | go to 67 361 (it doesn't work here, try somewhere else)
+[00:13:41] 0:10:59     {"do":"go","to":[67,64,361],"near":2,"high":4096}
+[00:13:42] 0:11:01 Overworld 182 329 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:13:42] 0:11:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:44] 0:11:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:45] 0:11:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:46] 0:11:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:48] 0:11:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:49] 0:11:16 STUCK Refused craft 4 planks, craft nothing
+[00:13:49] 0:11:16 Overworld 182 329 -0 hp 20 food 20 | go to 67 361 (it doesn't work here, try somewhere else)
+[00:13:49] 0:11:16     {"do":"go","to":[67,64,361],"near":2,"high":4096}
+[00:13:50] 0:11:18 Overworld 181 329 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:13:50] 0:11:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:52] 0:11:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:53] 0:11:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:55] 0:11:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:56] 0:11:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:13:58] 0:11:33 STUCK Refused craft 4 planks, craft nothing
+[00:13:58] 0:11:33 Overworld 180 329 -0 hp 20 food 20 | go to 64 361 (it doesn't work here, try somewhere else)
+[00:13:58] 0:11:33     {"do":"go","to":[64,64,361],"near":2,"high":4096}
+[00:13:59] 0:11:35 Overworld 173 334 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:13:59] 0:11:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:00] 0:11:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:02] 0:11:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:03] 0:11:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:05] 0:11:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:06] 0:11:49 STUCK Refused craft 4 planks, craft nothing
+[00:14:06] 0:11:49 Overworld 172 335 -0 hp 20 food 20 | go to 56 366 (it doesn't work here, try somewhere else)
+[00:14:06] 0:11:49     {"do":"go","to":[56,64,366],"near":2,"high":4096}
+[00:14:07] 0:11:51 Overworld 164 338 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:14:07] 0:11:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:09] 0:11:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:10] 0:11:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:12] 0:12:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:13] 0:12:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:14] 0:12:06 STUCK Refused craft 4 planks, craft nothing
+[00:14:14] 0:12:06 Overworld 162 338 -0 hp 20 food 20 | go to 46 370 (it doesn't work here, try somewhere else)
+[00:14:15] 0:12:06     {"do":"go","to":[46,64,370],"near":2,"high":4096}
+[00:14:15] 0:12:08 Overworld 153 338 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:14:16] 0:12:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:17] 0:12:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:19] 0:12:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:20] 0:12:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:22] 0:12:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:23] 0:12:23 STUCK Refused craft 4 planks, craft nothing
+[00:14:23] 0:12:23 Overworld 151 338 -0 hp 20 food 20 | go to 35 370 (it doesn't work here, try somewhere else)
+[00:14:23] 0:12:23     {"do":"go","to":[35,64,370],"near":2,"high":4096}
+[00:14:24] 0:12:25 Overworld 142 339 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:14:24] 0:12:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:26] 0:12:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:27] 0:12:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:28] 0:12:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:30] 0:12:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:31] 0:12:40 STUCK Refused craft 4 planks, craft nothing
+[00:14:31] 0:12:40 Overworld 140 338 -0 hp 20 food 20 | go to 109 454 (it doesn't work here, try somewhere else)
+[00:14:31] 0:12:40     {"do":"go","to":[109,64,454],"near":2,"high":4096}
+[00:14:32] 0:12:42 Overworld 139 348 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:14:32] 0:12:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:34] 0:12:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:35] 0:12:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:37] 0:12:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:38] 0:12:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:40] 0:12:57 STUCK Refused craft 4 planks, craft nothing
+[00:14:40] 0:12:57 Overworld 140 349 -0 hp 20 food 20 | go to 36 289 (it doesn't work here, try somewhere else)
+[00:14:40] 0:12:57     {"do":"go","to":[36,64,289],"near":2,"high":4096}
+[00:14:41] 0:12:59 Overworld 131 348 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:14:41] 0:12:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:42] 0:13:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:44] 0:13:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:45] 0:13:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:47] 0:13:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:48] 0:13:14 STUCK Refused craft 4 planks, craft nothing
+[00:14:48] 0:13:14 Overworld 130 347 -0 hp 20 food 20 | go to 14 378 (it doesn't work here, try somewhere else)
+[00:14:48] 0:13:14     {"do":"go","to":[14,64,378],"near":2,"high":4096}
+[00:14:49] 0:13:16 Overworld 121 347 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:14:49] 0:13:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:51] 0:13:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:52] 0:13:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:54] 0:13:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:55] 0:13:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:57] 0:13:31 STUCK Refused craft 4 planks, craft nothing
+[00:14:57] 0:13:31 Overworld 120 347 -0 hp 20 food 20 | go to 120 467 (it doesn't work here, try somewhere else)
+[00:14:57] 0:13:31     {"do":"go","to":[120,64,467],"near":2,"high":4096}
+[00:14:58] 0:13:33 Overworld 117 355 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:14:58] 0:13:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:14:59] 0:13:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:01] 0:13:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:02] 0:13:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:04] 0:13:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:05] 0:13:48 STUCK Refused craft 4 planks, craft nothing
+[00:15:05] 0:13:48 Overworld 117 356 -0 hp 20 food 20 | go to 117 476 (it doesn't work here, try somewhere else)
+[00:15:05] 0:13:48     {"do":"go","to":[117,64,476],"near":2,"high":4096}
+[00:15:06] 0:13:50 Overworld 117 365 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:15:06] 0:13:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:08] 0:13:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:09] 0:13:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:11] 0:13:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:12] 0:14:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:14] 0:14:05 STUCK Refused craft 4 planks, craft nothing
+[00:15:14] 0:14:05 Overworld 118 366 -0 hp 20 food 20 | go to 58 470 (it doesn't work here, try somewhere else)
+[00:15:14] 0:14:05     {"do":"go","to":[58,64,470],"near":2,"high":4096}
+[00:15:15] 0:14:07 Overworld 118 373 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:15:15] 0:14:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:16] 0:14:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:18] 0:14:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:19] 0:14:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:21] 0:14:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:22] 0:14:22 STUCK Refused craft 4 planks, craft nothing
+[00:15:22] 0:14:22 Overworld 118 375 -0 hp 20 food 20 | go to 86 490 (it doesn't work here, try somewhere else)
+[00:15:22] 0:14:22     {"do":"go","to":[86,64,490],"near":2,"high":4096}
+[00:15:23] 0:14:24 Overworld 118 382 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:15:23] 0:14:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:25] 0:14:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:26] 0:14:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:28] 0:14:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:29] 0:14:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:31] 0:14:39 STUCK Refused craft 4 planks, craft nothing
+[00:15:31] 0:14:39 Overworld 118 384 -0 hp 20 food 20 | go to 58 488 (it doesn't work here, try somewhere else)
+[00:15:31] 0:14:39     {"do":"go","to":[58,64,488],"near":2,"high":4096}
+[00:15:32] 0:14:41 Overworld 118 393 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:15:32] 0:14:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:33] 0:14:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:35] 0:14:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:36] 0:14:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:38] 0:14:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:39] 0:14:56 STUCK Refused craft 4 planks, craft nothing
+[00:15:39] 0:14:56 Overworld 118 395 -0 hp 20 food 20 | go to 33 480 (it doesn't work here, try somewhere else)
+[00:15:39] 0:14:56     {"do":"go","to":[33,64,480],"near":2,"high":4096}
+[00:15:40] 0:14:58 Overworld 112 402 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:15:40] 0:14:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:42] 0:15:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:43] 0:15:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:45] 0:15:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:46] 0:15:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:48] 0:15:13 STUCK Refused craft 4 planks, craft nothing
+[00:15:48] 0:15:13 Overworld 111 403 -0 hp 20 food 20 | go to 51 507 (it doesn't work here, try somewhere else)
+[00:15:48] 0:15:13     {"do":"go","to":[51,64,507],"near":2,"high":4096}
+[00:15:49] 0:15:15 Overworld 110 411 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:15:49] 0:15:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:50] 0:15:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:52] 0:15:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:53] 0:15:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:55] 0:15:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:56] 0:15:29 STUCK Refused craft 4 planks, craft nothing
+[00:15:56] 0:15:29 Overworld 110 414 -0 hp 20 food 20 | go to 50 518 (it doesn't work here, try somewhere else)
+[00:15:56] 0:15:30     {"do":"go","to":[50,64,518],"near":2,"high":4096}
+[00:15:57] 0:15:32 Overworld 111 425 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:15:57] 0:15:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:15:59] 0:15:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:00] 0:15:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:02] 0:15:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:03] 0:15:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:05] 0:15:47 STUCK Refused craft 4 planks, craft nothing
+[00:16:05] 0:15:47 Overworld 111 426 -0 hp 20 food 20 | go to 26 511 (it doesn't work here, try somewhere else)
+[00:16:05] 0:15:47     {"do":"go","to":[26,64,511],"near":2,"high":4096}
+[00:16:06] 0:15:49 Overworld 107 434 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:16:06] 0:15:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:07] 0:15:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:09] 0:15:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:10] 0:15:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:12] 0:16:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:13] 0:16:04 STUCK Refused craft 4 planks, craft nothing
+[00:16:13] 0:16:04 Overworld 107 436 -0 hp 20 food 20 | go to 47 540 (it doesn't work here, try somewhere else)
+[00:16:13] 0:16:04     {"do":"go","to":[47,64,540],"near":2,"high":4096}
+[00:16:14] 0:16:06 Overworld 104 443 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:16:14] 0:16:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:16] 0:16:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:17] 0:16:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:19] 0:16:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:20] 0:16:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:22] 0:16:21 STUCK Refused craft 4 planks, craft nothing
+[00:16:22] 0:16:21 Overworld 102 445 -0 hp 20 food 20 | go to -2 505 (it doesn't work here, try somewhere else)
+[00:16:22] 0:16:21     {"do":"go","to":[-2,64,505],"near":2,"high":4096}
+[00:16:23] 0:16:23 Overworld 94 446 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:16:23] 0:16:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:24] 0:16:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:26] 0:16:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:27] 0:16:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:29] 0:16:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:30] 0:16:38 STUCK Refused craft 4 planks, craft nothing
+[00:16:30] 0:16:38 Overworld 92 446 -0 hp 20 food 20 | go to 32 549 (it doesn't work here, try somewhere else)
+[00:16:30] 0:16:38     {"do":"go","to":[32,64,549],"near":2,"high":4096}
+[00:16:31] 0:16:40 Overworld 88 453 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:16:31] 0:16:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:33] 0:16:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:34] 0:16:46     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:36] 0:16:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:37] 0:16:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:39] 0:16:55 STUCK Refused craft 4 planks, craft nothing
+[00:16:39] 0:16:55 Overworld 87 455 -0 hp 20 food 20 | go to -17 515 (it doesn't work here, try somewhere else)
+[00:16:39] 0:16:55     {"do":"go","to":[-17,64,515],"near":2,"high":4096}
+[00:16:40] 0:16:57 Overworld 78 455 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:16:40] 0:16:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:41] 0:17:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:43] 0:17:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:44] 0:17:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:46] 0:17:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:47] 0:17:12 STUCK Refused craft 4 planks, craft nothing
+[00:16:47] 0:17:12 Overworld 76 455 -0 hp 20 food 19 | go to -28 515 (it doesn't work here, try somewhere else)
+[00:16:47] 0:17:12     {"do":"go","to":[-28,64,515],"near":2,"high":4096}
+[00:16:48] 0:17:14 Overworld 67 455 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:16:48] 0:17:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:50] 0:17:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:51] 0:17:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:53] 0:17:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:54] 0:17:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:56] 0:17:29 STUCK Refused craft 4 planks, craft nothing
+[00:16:56] 0:17:29 Overworld 65 455 -0 hp 20 food 19 | go to 34 570 (it doesn't work here, try somewhere else)
+[00:16:56] 0:17:29     {"do":"go","to":[34,64,570],"near":2,"high":4096}
+[00:16:57] 0:17:31 Overworld 66 464 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:16:57] 0:17:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:16:58] 0:17:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:00] 0:17:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:01] 0:17:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:03] 0:17:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:04] 0:17:46 STUCK Refused craft 4 planks, craft nothing
+[00:17:04] 0:17:46 Overworld 66 466 -0 hp 20 food 19 | go to 34 582 (it doesn't work here, try somewhere else)
+[00:17:04] 0:17:46     {"do":"go","to":[34,64,582],"near":2,"high":4096}
+[00:17:05] 0:17:48 Overworld 65 474 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:17:05] 0:17:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:07] 0:17:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:08] 0:17:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:10] 0:17:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:11] 0:18:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:12] 0:18:03 STUCK Refused craft 4 planks, craft nothing
+[00:17:12] 0:18:03 Overworld 64 475 -0 hp 20 food 19 | go to 33 591 (it doesn't work here, try somewhere else)
+[00:17:13] 0:18:03     {"do":"go","to":[33,64,591],"near":2,"high":4096}
+[00:17:13] 0:18:05 Overworld 61 483 -0 hp 20 food 18 | craft 4 planks (make planks)
+[00:17:14] 0:18:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:15] 0:18:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:17] 0:18:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:18] 0:18:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:20] 0:18:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:21] 0:18:20 STUCK Refused craft 4 planks, craft nothing
+[00:17:21] 0:18:20 Overworld 60 483 -0 hp 20 food 18 | go to 29 599 (it doesn't work here, try somewhere else)
+[00:17:21] 0:18:20     {"do":"go","to":[29,64,599],"near":2,"high":4096}
+[00:17:22] 0:18:22 Overworld 60 491 -0 hp 20 food 18 | craft 4 planks (make planks)
+[00:17:22] 0:18:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:24] 0:18:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:25] 0:18:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:27] 0:18:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:28] 0:18:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:29] 0:18:37 STUCK Refused craft 4 planks, craft nothing
+[00:17:29] 0:18:37 Overworld 59 493 -0 hp 20 food 18 | go to 28 609 (it doesn't work here, try somewhere else)
+[00:17:30] 0:18:37     {"do":"go","to":[28,64,609],"near":2,"high":4096}
+[00:17:30] 0:18:39 Overworld 58 501 -0 hp 20 food 18 | craft 4 planks (make planks)
+[00:17:31] 0:18:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:32] 0:18:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:34] 0:18:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:35] 0:18:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:37] 0:18:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:38] 0:18:54 STUCK Refused craft 4 planks, craft nothing
+[00:17:38] 0:18:54 Overworld 58 504 -0 hp 20 food 18 | go to 26 620 (it doesn't work here, try somewhere else)
+[00:17:38] 0:18:54     {"do":"go","to":[26,64,620],"near":2,"high":4096}
+[00:17:39] 0:18:56 Overworld 55 512 -0 hp 20 food 18 | craft 4 planks (make planks)
+[00:17:39] 0:18:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:41] 0:18:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:42] 0:19:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:44] 0:19:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:45] 0:19:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:46] 0:19:11 STUCK Refused craft 4 planks, craft nothing
+[00:17:46] 0:19:11 Overworld 54 513 -0 hp 20 food 18 | go to -62 482 (it doesn't work here, try somewhere else)
+[00:17:47] 0:19:11     {"do":"go","to":[-62,64,482],"near":2,"high":4096}
+[00:17:47] 0:19:13 Overworld 48 508 -0 hp 20 food 17 | craft 4 planks (make planks)
+[00:17:48] 0:19:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:49] 0:19:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:51] 0:19:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:52] 0:19:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:54] 0:19:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:55] 0:19:28 STUCK Refused craft 4 planks, craft nothing
+[00:17:55] 0:19:28 Overworld 47 508 -0 hp 20 food 17 | go to -73 508 (it doesn't work here, try somewhere else)
+[00:17:55] 0:19:28     {"do":"go","to":[-73,64,508],"near":2,"high":4096}
+[00:17:56] 0:19:30 Overworld 42 502 -0 hp 20 food 17 | craft 4 planks (make planks)
+[00:17:56] 0:19:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:58] 0:19:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:17:59] 0:19:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:01] 0:19:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:02] 0:19:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:03] 0:19:45 STUCK Refused craft 4 planks, craft nothing
+[00:18:03] 0:19:45 Overworld 40 500 -0 hp 20 food 17 | go to -76 469 (it doesn't work here, try somewhere else)
+[00:18:04] 0:19:45     {"do":"go","to":[-76,64,469],"near":2,"high":4096}
+[00:18:04] 0:19:47 Overworld 33 496 -0 hp 20 food 17 | craft 4 planks (make planks)
+[00:18:05] 0:19:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:06] 0:19:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:08] 0:19:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:09] 0:19:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:11] 0:19:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:12] 0:20:02 STUCK Refused craft 4 planks, craft nothing
+[00:18:12] 0:20:02 Overworld 31 497 -0 hp 20 food 17 | go to 62 612 (it doesn't work here, try somewhere else)
+[00:18:12] 0:20:02     {"do":"go","to":[62,64,612],"near":2,"high":4096}
+[00:18:13] 0:20:04 Overworld 34 501 -0 hp 20 food 17 | craft 4 planks (make planks)
+[00:18:13] 0:20:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:15] 0:20:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:16] 0:20:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:18] 0:20:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:19] 0:20:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:21] 0:20:19 STUCK Refused craft 4 planks, craft nothing
+[00:18:21] 0:20:19 Overworld 35 503 -0 hp 20 food 17 | go to -81 534 (it doesn't work here, try somewhere else)
+[00:18:21] 0:20:19     {"do":"go","to":[-81,64,534],"near":2,"high":4096}
+[00:18:22] 0:20:21 Overworld 31 508 -0 hp 20 food 17 | craft 4 planks (make planks)
+[00:18:22] 0:20:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:23] 0:20:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:25] 0:20:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:26] 0:20:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:28] 0:20:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:29] 0:20:36 STUCK Refused craft 4 planks, craft nothing
+[00:18:29] 0:20:36 Overworld 30 507 -0 hp 20 food 17 | go to -86 476 (it doesn't work here, try somewhere else)
+[00:18:29] 0:20:36     {"do":"go","to":[-86,64,476],"near":2,"high":4096}
+[00:18:30] 0:20:38 Overworld 21 507 -0 hp 20 food 16 | craft 4 planks (make planks)
+[00:18:30] 0:20:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:32] 0:20:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:33] 0:20:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:35] 0:20:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:36] 0:20:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:37] 0:20:53 STUCK Refused craft 4 planks, craft nothing
+[00:18:37] 0:20:53 Overworld 20 506 -0 hp 20 food 16 | go to 136 475 (it doesn't work here, try somewhere else)
+[00:18:38] 0:20:53     {"do":"go","to":[136,64,475],"near":2,"high":4096}
+[00:18:38] 0:20:55 Overworld 28 508 -0 hp 20 food 16 | craft 4 planks (make planks)
+[00:18:39] 0:20:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:40] 0:20:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:41] 0:21:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:43] 0:21:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:44] 0:21:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:46] 0:21:09 STUCK Refused craft 4 planks, craft nothing
+[00:18:46] 0:21:09 Overworld 30 508 -0 hp 20 food 16 | go to -86 476 (it doesn't work here, try somewhere else)
+[00:18:46] 0:21:10     {"do":"go","to":[-86,64,476],"near":2,"high":4096}
+[00:18:47] 0:21:11 Overworld 21 507 -0 hp 20 food 16 | craft 4 planks (make planks)
+[00:18:47] 0:21:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:48] 0:21:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:50] 0:21:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:51] 0:21:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:53] 0:21:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:54] 0:21:26 STUCK Refused craft 4 planks, craft nothing
+[00:18:54] 0:21:26 Overworld 20 506 -0 hp 20 food 16 | go to 136 475 (it doesn't work here, try somewhere else)
+[00:18:54] 0:21:27     {"do":"go","to":[136,64,475],"near":2,"high":4096}
+[00:18:55] 0:21:28 Overworld 28 508 -0 hp 20 food 16 | craft 4 planks (make planks)
+[00:18:55] 0:21:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:57] 0:21:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:18:58] 0:21:34 STUCK Refused craft 4 planks, craft nothing
+[00:18:58] 0:21:34 Overworld 30 507 -0 hp 20 food 16 | hide (a hole to sleep in)
+[00:18:58] 0:21:35     {"do":"go","to":[29,64,507],"near":1,"high":0}
+[00:19:01] 0:21:39     {"do":"shut","what":"cobblestone"}
+[00:19:01] 0:21:39 Overworld 29 507 -3 hp 20 food 16 | place a bed (put the bed down)
+[00:19:01] 0:21:39     {"do":"use","what":"blue_bed"}
+[00:19:03] 0:21:44 Overworld 29 507 -3 hp 20 food 16 | sleep (sleep)
+[00:19:03] 0:21:44     {"do":"sleep","at":[29,64,506]}
+[00:19:06] 0:21:50 Overworld 30 508 -3 hp 20 food 16 | pick up the bed (take the bed along)
+[00:19:06] 0:21:51     {"do":"mine","blocks":["#beds"],"n":1}
+[00:19:07] 0:21:52 Overworld 29 507 -3 hp 20 food 16 | craft 4 planks (make planks)
+[00:19:07] 0:21:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:09] 0:21:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:10] 0:21:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:11] 0:22:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:13] 0:22:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:14] 0:22:06 STUCK Refused craft 4 planks, craft nothing
+[00:19:14] 0:22:06 Overworld 29 507 -3 hp 20 food 16 | go to -86 476 (it doesn't work here, try somewhere else)
+[00:19:14] 0:22:06     {"do":"go","to":[-86,64,476],"near":2,"high":4096}
+[00:19:15] 0:22:08 Overworld 29 508 -0 hp 20 food 16 | craft 4 planks (make planks)
+[00:19:15] 0:22:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:17] 0:22:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:18] 0:22:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:20] 0:22:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:21] 0:22:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:22] 0:22:23 STUCK Refused craft 4 planks, craft nothing
+[00:19:22] 0:22:23 Overworld 29 508 -0 hp 20 food 16 | go to -86 477 (it doesn't work here, try somewhere else)
+[00:19:23] 0:22:23     {"do":"go","to":[-86,64,477],"near":2,"high":4096}
+[00:19:23] 0:22:25 Overworld 28 507 -0 hp 20 food 16 | craft 4 planks (make planks)
+[00:19:24] 0:22:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:25] 0:22:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:27] 0:22:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:28] 0:22:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:30] 0:22:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:31] 0:22:39 STUCK Refused craft 4 planks, craft nothing
+[00:19:31] 0:22:39 Overworld 27 507 -0 hp 20 food 16 | go to -88 476 (it doesn't work here, try somewhere else)
+[00:19:31] 0:22:40     {"do":"go","to":[-88,64,476],"near":2,"high":4096}
+[00:19:32] 0:22:41 Overworld 20 506 -0 hp 20 food 16 | craft 4 planks (make planks)
+[00:19:32] 0:22:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:33] 0:22:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:35] 0:22:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:36] 0:22:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:38] 0:22:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:39] 0:22:56 STUCK Refused craft 4 planks, craft nothing
+[00:19:39] 0:22:56 Overworld 19 505 -0 hp 20 food 15 | go to -97 474 (it doesn't work here, try somewhere else)
+[00:19:39] 0:22:57     {"do":"go","to":[-97,64,474],"near":2,"high":4096}
+[00:19:40] 0:22:58 Overworld 12 498 -0 hp 20 food 15 | craft 4 planks (make planks)
+[00:19:40] 0:22:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:42] 0:23:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:43] 0:23:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:45] 0:23:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:46] 0:23:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:48] 0:23:13 STUCK Refused craft 4 planks, craft nothing
+[00:19:48] 0:23:13 Overworld 11 497 -0 hp 20 food 15 | go to 115 557 (it doesn't work here, try somewhere else)
+[00:19:48] 0:23:13     {"do":"go","to":[115,64,557],"near":2,"high":4096}
+[00:19:49] 0:23:15 Overworld 17 502 -0 hp 20 food 15 | craft 4 planks (make planks)
+[00:19:49] 0:23:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:50] 0:23:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:52] 0:23:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:53] 0:23:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:55] 0:23:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:56] 0:23:30 STUCK Refused craft 4 planks, craft nothing
+[00:19:56] 0:23:30 Overworld 19 504 -0 hp 20 food 15 | go to -97 473 (it doesn't work here, try somewhere else)
+[00:19:56] 0:23:30     {"do":"go","to":[-97,64,473],"near":2,"high":4096}
+[00:19:57] 0:23:32 Overworld 12 498 -0 hp 20 food 15 | craft 4 planks (make planks)
+[00:19:57] 0:23:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:19:59] 0:23:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:00] 0:23:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:02] 0:23:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:03] 0:23:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:05] 0:23:47 STUCK Refused craft 4 planks, craft nothing
+[00:20:05] 0:23:47 Overworld 11 496 -0 hp 20 food 15 | go to 115 556 (it doesn't work here, try somewhere else)
+[00:20:05] 0:23:47     {"do":"go","to":[115,64,556],"near":2,"high":4096}
+[00:20:06] 0:23:49 Overworld 18 503 -0 hp 20 food 14 | eat cooked meat (hungry)
+[00:20:06] 0:23:49     {"do":"eat","what":"cooked_mutton"}
+[00:20:07] 0:23:51 Overworld 19 504 -0 hp 20 food 20 | hunt animals (hunt animals for it)
+[00:20:07] 0:23:51     {"do":"hit","id":2522,"with":"stone_sword"}
+[00:20:11] 0:24:00     {"do":"go","to":[-12,68,517],"near":1,"high":1}
+[00:20:12] 0:24:01 Overworld -11 516 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:20:12] 0:24:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:13] 0:24:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:15] 0:24:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:16] 0:24:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:18] 0:24:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:19] 0:24:16 STUCK Refused craft 4 planks, craft nothing
+[00:20:19] 0:24:16 Overworld -11 516 -0 hp 20 food 20 | go to 105 485 (it doesn't work here, try somewhere else)
+[00:20:19] 0:24:16     {"do":"go","to":[105,64,485],"near":2,"high":4096}
+[00:20:20] 0:24:18 Overworld -9 522 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:20:20] 0:24:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:22] 0:24:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:23] 0:24:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:25] 0:24:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:26] 0:24:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:27] 0:24:33 STUCK Refused craft 4 planks, craft nothing
+[00:20:27] 0:24:33 Overworld -7 521 -0 hp 20 food 20 | go to 78 437 (it doesn't work here, try somewhere else)
+[00:20:28] 0:24:33     {"do":"go","to":[78,64,437],"near":2,"high":4096}
+[00:20:28] 0:24:35 Overworld 2 521 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:20:29] 0:24:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:30] 0:24:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:32] 0:24:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:33] 0:24:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:35] 0:24:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:36] 0:24:50 STUCK Refused craft 4 planks, craft nothing
+[00:20:36] 0:24:50 Overworld 4 521 -0 hp 20 food 20 | go to 108 461 (it doesn't work here, try somewhere else)
+[00:20:36] 0:24:50     {"do":"go","to":[108,64,461],"near":2,"high":4096}
+[00:20:37] 0:24:52 Overworld 13 521 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:20:37] 0:24:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:39] 0:24:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:40] 0:24:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:41] 0:25:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:43] 0:25:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:44] 0:25:06 STUCK Refused craft 4 planks, craft nothing
+[00:20:44] 0:25:06 Overworld 15 520 -0 hp 20 food 20 | go to 130 489 (it doesn't work here, try somewhere else)
+[00:20:44] 0:25:07     {"do":"go","to":[130,64,489],"near":2,"high":4096}
+[00:20:45] 0:25:08 Overworld 23 520 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:20:45] 0:25:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:47] 0:25:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:48] 0:25:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:50] 0:25:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:51] 0:25:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:53] 0:25:23 STUCK Refused craft 4 planks, craft nothing
+[00:20:53] 0:25:23 Overworld 24 520 -0 hp 20 food 20 | go to 84 624 (it doesn't work here, try somewhere else)
+[00:20:53] 0:25:23     {"do":"go","to":[84,64,624],"near":2,"high":4096}
+[00:20:54] 0:25:25 Overworld 29 523 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:20:54] 0:25:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:55] 0:25:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:57] 0:25:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:20:58] 0:25:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:00] 0:25:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:01] 0:25:40 STUCK Refused craft 4 planks, craft nothing
+[00:21:01] 0:25:40 Overworld 29 525 -0 hp 20 food 20 | go to 60 641 (it doesn't work here, try somewhere else)
+[00:21:01] 0:25:40     {"do":"go","to":[60,64,641],"near":2,"high":4096}
+[00:21:02] 0:25:42 Overworld 29 533 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:21:02] 0:25:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:04] 0:25:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:05] 0:25:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:07] 0:25:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:08] 0:25:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:10] 0:25:57 STUCK Refused craft 4 planks, craft nothing
+[00:21:10] 0:25:57 Overworld 29 535 -0 hp 20 food 20 | go to 60 651 (it doesn't work here, try somewhere else)
+[00:21:10] 0:25:57     {"do":"go","to":[60,64,651],"near":2,"high":4096}
+[00:21:11] 0:25:59 Overworld 29 542 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:21:11] 0:25:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:12] 0:26:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:14] 0:26:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:15] 0:26:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:17] 0:26:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:18] 0:26:14 STUCK Refused craft 4 planks, craft nothing
+[00:21:18] 0:26:14 Overworld 29 544 -0 hp 20 food 20 | go to 132 604 (it doesn't work here, try somewhere else)
+[00:21:18] 0:26:14     {"do":"go","to":[132,64,604],"near":2,"high":4096}
+[00:21:19] 0:26:16 Overworld 35 550 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:21:19] 0:26:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:21] 0:26:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:22] 0:26:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:24] 0:26:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:25] 0:26:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:26] 0:26:30 STUCK Refused craft 4 planks, craft nothing
+[00:21:26] 0:26:30 Overworld 36 550 -0 hp 20 food 20 | go to 67 435 (it doesn't work here, try somewhere else)
+[00:21:26] 0:26:31     {"do":"go","to":[67,64,435],"near":2,"high":4096}
+[00:21:27] 0:26:32 Overworld 36 542 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:21:27] 0:26:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:29] 0:26:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:30] 0:26:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:32] 0:26:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:33] 0:26:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:35] 0:26:47 STUCK Refused craft 4 planks, craft nothing
+[00:21:35] 0:26:47 Overworld 36 541 -0 hp 20 food 20 | go to -49 626 (it doesn't work here, try somewhere else)
+[00:21:35] 0:26:48     {"do":"go","to":[-49,64,626],"near":2,"high":4096}
+[00:21:36] 0:26:49 Overworld 27 540 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:21:36] 0:26:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:37] 0:26:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:39] 0:26:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:40] 0:26:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:42] 0:27:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:43] 0:27:04 STUCK Refused craft 4 planks, craft nothing
+[00:21:43] 0:27:04 Overworld 26 540 -0 hp 20 food 20 | go to -5 656 (it doesn't work here, try somewhere else)
+[00:21:43] 0:27:05     {"do":"go","to":[-5,64,656],"near":2,"high":4096}
+[00:21:44] 0:27:06 Overworld 25 548 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:21:44] 0:27:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:46] 0:27:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:47] 0:27:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:49] 0:27:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:50] 0:27:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:52] 0:27:21 STUCK Refused craft 4 planks, craft nothing
+[00:21:52] 0:27:21 Overworld 25 549 -0 hp 20 food 20 | go to -35 653 (it doesn't work here, try somewhere else)
+[00:21:52] 0:27:21     {"do":"go","to":[-35,64,653],"near":2,"high":4096}
+[00:21:53] 0:27:23 Overworld 24 557 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:21:53] 0:27:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:54] 0:27:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:56] 0:27:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:57] 0:27:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:21:59] 0:27:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:00] 0:27:38 STUCK Refused craft 4 planks, craft nothing
+[00:22:00] 0:27:38 Overworld 24 558 -0 hp 20 food 20 | go to -60 643 (it doesn't work here, try somewhere else)
+[00:22:00] 0:27:38     {"do":"go","to":[-60,64,643],"near":2,"high":4096}
+[00:22:01] 0:27:40 Overworld 20 565 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:22:01] 0:27:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:03] 0:27:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:04] 0:27:46     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:06] 0:27:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:07] 0:27:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:09] 0:27:55 STUCK Refused craft 4 planks, craft nothing
+[00:22:09] 0:27:55 Overworld 20 566 -0 hp 20 food 20 | go to -65 651 (it doesn't work here, try somewhere else)
+[00:22:09] 0:27:55     {"do":"go","to":[-65,64,651],"near":2,"high":4096}
+[00:22:10] 0:27:57 Overworld 15 572 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:22:10] 0:27:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:11] 0:28:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:13] 0:28:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:14] 0:28:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:16] 0:28:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:17] 0:28:12 STUCK Refused craft 4 planks, craft nothing
+[00:22:17] 0:28:12 Overworld 13 574 -0 hp 20 food 20 | go to -72 659 (it doesn't work here, try somewhere else)
+[00:22:17] 0:28:12     {"do":"go","to":[-72,64,659],"near":2,"high":4096}
+[00:22:18] 0:28:14 Overworld 8 579 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:22:18] 0:28:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:20] 0:28:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:21] 0:28:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:23] 0:28:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:24] 0:28:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:26] 0:28:29 STUCK Refused craft 4 planks, craft nothing
+[00:22:26] 0:28:29 Overworld 6 581 -0 hp 20 food 20 | go to -79 666 (it doesn't work here, try somewhere else)
+[00:22:26] 0:28:29     {"do":"go","to":[-79,64,666],"near":2,"high":4096}
+[00:22:27] 0:28:31 Overworld 1 586 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:22:27] 0:28:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:28] 0:28:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:30] 0:28:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:31] 0:28:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:33] 0:28:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:34] 0:28:46 STUCK Refused craft 4 planks, craft nothing
+[00:22:34] 0:28:46 Overworld -2 589 -0 hp 20 food 20 | go to -2 709 (it doesn't work here, try somewhere else)
+[00:22:34] 0:28:46     {"do":"go","to":[-2,64,709],"near":2,"high":4096}
+[00:22:35] 0:28:48 Overworld -1 593 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:22:35] 0:28:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:37] 0:28:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:38] 0:28:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:40] 0:28:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:41] 0:29:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:42] 0:29:03 STUCK Refused craft 4 planks, craft nothing
+[00:22:42] 0:29:03 Overworld -1 595 -0 hp 20 food 20 | go to -1 715 (it doesn't work here, try somewhere else)
+[00:22:43] 0:29:03     {"do":"go","to":[-1,64,715],"near":2,"high":4096}
+[00:22:43] 0:29:05 Overworld -2 603 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:22:44] 0:29:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:45] 0:29:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:47] 0:29:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:48] 0:29:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:50] 0:29:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:51] 0:29:20 STUCK Refused craft 4 planks, craft nothing
+[00:22:51] 0:29:20 Overworld -1 605 -0 hp 20 food 20 | go to -105 665 (it doesn't work here, try somewhere else)
+[00:22:51] 0:29:20     {"do":"go","to":[-105,64,665],"near":2,"high":4096}
+[00:22:52] 0:29:22 Overworld -8 607 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:22:52] 0:29:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:54] 0:29:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:55] 0:29:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:57] 0:29:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:58] 0:29:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:22:59] 0:29:36 STUCK Refused craft 4 planks, craft nothing
+[00:22:59] 0:29:36 Overworld -10 607 -0 hp 20 food 20 | go to -95 692 (it doesn't work here, try somewhere else)
+[00:22:59] 0:29:37     {"do":"go","to":[-95,64,692],"near":2,"high":4096}
+[00:23:00] 0:29:38 Overworld -12 610 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:23:00] 0:29:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:02] 0:29:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:03] 0:29:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:05] 0:29:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:06] 0:29:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:08] 0:29:53 STUCK Refused craft 4 planks, craft nothing
+[00:23:08] 0:29:53 Overworld -13 611 -0 hp 20 food 20 | go to -117 671 (it doesn't work here, try somewhere else)
+[00:23:08] 0:29:54     {"do":"go","to":[-117,64,671],"near":2,"high":4096}
+[00:23:09] 0:29:55 Overworld -22 612 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:23:09] 0:29:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:10] 0:29:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:12] 0:30:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:13] 0:30:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:15] 0:30:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:16] 0:30:10 STUCK Refused craft 4 planks, craft nothing
+[00:23:16] 0:30:10 Overworld -23 613 -0 hp 20 food 20 | go to -108 698 (it doesn't work here, try somewhere else)
+[00:23:16] 0:30:11     {"do":"go","to":[-108,64,698],"near":2,"high":4096}
+[00:23:17] 0:30:12 Overworld -29 620 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:23:17] 0:30:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:19] 0:30:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:20] 0:30:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:22] 0:30:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:23] 0:30:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:25] 0:30:27 STUCK Refused craft 4 planks, craft nothing
+[00:23:25] 0:30:27 Overworld -30 621 -0 hp 20 food 20 | go to -30 741 (it doesn't work here, try somewhere else)
+[00:23:25] 0:30:28     {"do":"go","to":[-30,64,741],"near":2,"high":4096}
+[00:23:26] 0:30:29 Overworld -31 631 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:23:26] 0:30:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:27] 0:30:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:29] 0:30:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:30] 0:30:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:32] 0:30:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:33] 0:30:44 STUCK Refused craft 4 planks, craft nothing
+[00:23:33] 0:30:44 Overworld -30 632 -0 hp 20 food 20 | go to -146 663 (it doesn't work here, try somewhere else)
+[00:23:33] 0:30:45     {"do":"go","to":[-146,64,663],"near":2,"high":4096}
+[00:23:34] 0:30:46 Overworld -39 634 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:23:34] 0:30:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:36] 0:30:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:37] 0:30:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:39] 0:30:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:40] 0:30:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:42] 0:31:01 STUCK Refused craft 4 planks, craft nothing
+[00:23:42] 0:31:01 Overworld -40 634 -0 hp 20 food 20 | go to -9 750 (it doesn't work here, try somewhere else)
+[00:23:42] 0:31:02     {"do":"go","to":[-9,64,750],"near":2,"high":4096}
+[00:23:43] 0:31:03 Overworld -40 644 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:23:43] 0:31:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:44] 0:31:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:46] 0:31:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:47] 0:31:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:49] 0:31:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:50] 0:31:18 STUCK Refused craft 4 planks, craft nothing
+[00:23:50] 0:31:18 Overworld -41 645 -0 hp 20 food 20 | go to -156 677 (it doesn't work here, try somewhere else)
+[00:23:50] 0:31:19     {"do":"go","to":[-156,64,677],"near":2,"high":4096}
+[00:23:51] 0:31:20 Overworld -50 646 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:23:51] 0:31:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:53] 0:31:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:54] 0:31:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:56] 0:31:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:57] 0:31:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:23:59] 0:31:35 STUCK Refused craft 4 planks, craft nothing
+[00:23:59] 0:31:35 Overworld -51 646 -0 hp 20 food 20 | go to -167 677 (it doesn't work here, try somewhere else)
+[00:23:59] 0:31:36     {"do":"go","to":[-167,64,677],"near":2,"high":4096}
+[00:24:00] 0:31:37 Overworld -61 647 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:24:00] 0:31:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:01] 0:31:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:03] 0:31:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:04] 0:31:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:06] 0:31:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:07] 0:31:52 STUCK Refused craft 4 planks, craft nothing
+[00:24:07] 0:31:52 Overworld -62 647 -0 hp 20 food 20 | go to -178 678 (it doesn't work here, try somewhere else)
+[00:24:07] 0:31:53     {"do":"go","to":[-178,64,678],"near":2,"high":4096}
+[00:24:08] 0:31:54 Overworld -72 647 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:24:08] 0:31:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:10] 0:31:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:11] 0:32:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:13] 0:32:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:14] 0:32:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:16] 0:32:09 STUCK Refused craft 4 planks, craft nothing
+[00:24:16] 0:32:09 Overworld -73 646 -0 hp 20 food 20 | go to -158 562 (it doesn't work here, try somewhere else)
+[00:24:16] 0:32:10     {"do":"go","to":[-158,64,562],"near":2,"high":4096}
+[00:24:17] 0:32:11 Overworld -80 640 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:24:17] 0:32:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:18] 0:32:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:20] 0:32:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:21] 0:32:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:23] 0:32:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:24] 0:32:26 STUCK Refused craft 4 planks, craft nothing
+[00:24:24] 0:32:26 Overworld -81 639 -0 hp 20 food 20 | go to -201 639 (it doesn't work here, try somewhere else)
+[00:24:24] 0:32:27     {"do":"go","to":[-201,64,639],"near":2,"high":4096}
+[00:24:25] 0:32:28 Overworld -91 638 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:24:25] 0:32:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:27] 0:32:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:28] 0:32:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:30] 0:32:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:31] 0:32:40 STUCK Refused craft 4 planks, craft nothing
+[00:24:31] 0:32:40 Overworld -92 638 -0 hp 20 food 20 | hide (a hole to sleep in)
+[00:24:31] 0:32:41     {"do":"go","to":[-92,61,638],"near":1,"high":0}
+[00:24:34] 0:32:45     {"do":"shut","what":"cobblestone"}
+[00:24:34] 0:32:45 Overworld -91 639 -3 hp 20 food 20 | place a bed (put the bed down)
+[00:24:34] 0:32:45     {"do":"use","what":"blue_bed"}
+[00:24:36] 0:32:50 Overworld -92 639 -3 hp 20 food 20 | sleep (sleep)
+[00:24:36] 0:32:50     {"do":"sleep","at":[-92,61,637]}
+[00:24:39] 0:32:56 Overworld -92 638 -3 hp 20 food 20 | pick up the bed (take the bed along)
+[00:24:39] 0:32:57     {"do":"mine","blocks":["#beds"],"n":1}
+[00:24:40] 0:32:58 Overworld -91 637 -4 hp 20 food 20 | craft 4 planks (make planks)
+[00:24:40] 0:32:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:42] 0:33:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:43] 0:33:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:45] 0:33:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:46] 0:33:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:48] 0:33:13 STUCK Refused craft 4 planks, craft nothing
+[00:24:48] 0:33:13 Overworld -91 637 -4 hp 20 food 20 | go to -207 606 (it doesn't work here, try somewhere else)
+[00:24:48] 0:33:13     {"do":"go","to":[-207,64,606],"near":2,"high":4096}
+[00:24:49] 0:33:15 Overworld -91 639 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:24:49] 0:33:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:50] 0:33:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:52] 0:33:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:53] 0:33:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:55] 0:33:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:56] 0:33:30 STUCK Refused craft 4 planks, craft nothing
+[00:24:56] 0:33:30 Overworld -91 639 -0 hp 20 food 20 | go to -207 608 (it doesn't work here, try somewhere else)
+[00:24:56] 0:33:30     {"do":"go","to":[-207,64,608],"near":2,"high":4096}
+[00:24:57] 0:33:32 Overworld -93 638 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:24:57] 0:33:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:24:59] 0:33:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:00] 0:33:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:02] 0:33:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:03] 0:33:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:05] 0:33:47 STUCK Refused craft 4 planks, craft nothing
+[00:25:05] 0:33:47 Overworld -94 638 -0 hp 20 food 20 | go to -210 607 (it doesn't work here, try somewhere else)
+[00:25:05] 0:33:47     {"do":"go","to":[-210,64,607],"near":2,"high":4096}
+[00:25:06] 0:33:49 Overworld -103 639 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:25:06] 0:33:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:07] 0:33:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:09] 0:33:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:10] 0:33:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:12] 0:34:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:13] 0:34:04 STUCK Refused craft 4 planks, craft nothing
+[00:25:13] 0:34:04 Overworld -104 639 -0 hp 20 food 20 | go to -224 639 (it doesn't work here, try somewhere else)
+[00:25:13] 0:34:04     {"do":"go","to":[-224,64,639],"near":2,"high":4096}
+[00:25:14] 0:34:06 Overworld -114 638 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:25:14] 0:34:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:16] 0:34:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:17] 0:34:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:19] 0:34:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:20] 0:34:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:22] 0:34:21 STUCK Refused craft 4 planks, craft nothing
+[00:25:22] 0:34:21 Overworld -115 638 -0 hp 20 food 20 | go to -175 535 (it doesn't work here, try somewhere else)
+[00:25:22] 0:34:21     {"do":"go","to":[-175,64,535],"near":2,"high":4096}
+[00:25:23] 0:34:23 Overworld -120 631 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:25:23] 0:34:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:24] 0:34:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:26] 0:34:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:27] 0:34:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:29] 0:34:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:30] 0:34:38 STUCK Refused craft 4 planks, craft nothing
+[00:25:30] 0:34:38 Overworld -121 630 -0 hp 20 food 20 | go to -241 630 (it doesn't work here, try somewhere else)
+[00:25:30] 0:34:38     {"do":"go","to":[-241,64,630],"near":2,"high":4096}
+[00:25:31] 0:34:40 Overworld -130 631 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:25:31] 0:34:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:33] 0:34:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:34] 0:34:46     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:36] 0:34:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:37] 0:34:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:39] 0:34:55 STUCK Refused craft 4 planks, craft nothing
+[00:25:39] 0:34:55 Overworld -132 631 -0 hp 20 food 20 | go to -163 515 (it doesn't work here, try somewhere else)
+[00:25:39] 0:34:55     {"do":"go","to":[-163,64,515],"near":2,"high":4096}
+[00:25:40] 0:34:57 Overworld -137 623 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:25:40] 0:34:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:41] 0:35:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:43] 0:35:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:44] 0:35:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:46] 0:35:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:47] 0:35:12 STUCK Refused craft 4 planks, craft nothing
+[00:25:47] 0:35:12 Overworld -136 622 -0 hp 20 food 20 | go to -137 502 (it doesn't work here, try somewhere else)
+[00:25:47] 0:35:12     {"do":"go","to":[-137,64,502],"near":2,"high":4096}
+[00:25:48] 0:35:14 Overworld -136 613 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:25:48] 0:35:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:50] 0:35:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:51] 0:35:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:53] 0:35:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:54] 0:35:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:56] 0:35:29 STUCK Refused craft 4 planks, craft nothing
+[00:25:56] 0:35:29 Overworld -137 612 -0 hp 20 food 20 | go to -168 496 (it doesn't work here, try somewhere else)
+[00:25:56] 0:35:29     {"do":"go","to":[-168,64,496],"near":2,"high":4096}
+[00:25:57] 0:35:31 Overworld -137 603 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:25:57] 0:35:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:25:58] 0:35:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:00] 0:35:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:01] 0:35:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:03] 0:35:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:04] 0:35:46 STUCK Refused craft 4 planks, craft nothing
+[00:26:04] 0:35:46 Overworld -138 602 -0 hp 20 food 20 | go to -198 498 (it doesn't work here, try somewhere else)
+[00:26:04] 0:35:46     {"do":"go","to":[-198,64,498],"near":2,"high":4096}
+[00:26:05] 0:35:47 Overworld -141 596 -0 hp 20 food 20 | run to -123 611 (hoglin, run)
+[00:26:05] 0:35:48     {"do":"go","to":[-123,64,611],"near":3,"high":4096}
+[00:26:06] 0:35:51 Overworld -133 607 -0 hp 20 food 20 | hide (far enough ahead, close the hole)
+[00:26:07] 0:35:51     {"do":"go","to":[-134,60,606],"near":1,"high":0}
+[00:26:08] 0:35:54 Overworld -133 607 -0 hp 20 food 20 | run to -123 628 (hoglin, run)
+[00:26:08] 0:35:54     {"do":"go","to":[-123,64,628],"near":3,"high":4096}
+[00:26:11] 0:36:00 Overworld -125 623 -0 hp 15 food 19 | craft 4 planks (make planks)
+[00:26:11] 0:36:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:12] 0:36:01 Overworld -124 624 -0 hp 15 food 19 | fight (hoglin)
+[00:26:12] 0:36:01     {"do":"hit","id":4060,"with":"stone_sword"}
+[00:26:15] 0:36:08 Overworld -125 627 -0 hp 16 food 17 | fight (hoglin)
+[00:26:15] 0:36:08     {"do":"hit","id":4061,"with":"stone_sword"}
+[00:26:25] 0:36:27 Overworld -129 613 -0 hp 16 food 16 | eat cooked meat (hungry)
+[00:26:25] 0:36:27     {"do":"eat","what":"cooked_mutton"}
+[00:26:26] 0:36:29 Overworld -129 613 -0 hp 16 food 20 | craft 4 planks (make planks)
+[00:26:26] 0:36:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:27] 0:36:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:29] 0:36:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:30] 0:36:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:32] 0:36:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:33] 0:36:44 STUCK Refused craft 4 planks, craft nothing
+[00:26:33] 0:36:44 Overworld -129 613 -0 hp 20 food 20 | go to -161 497 (it doesn't work here, try somewhere else)
+[00:26:33] 0:36:44     {"do":"go","to":[-161,64,497],"near":2,"high":4096}
+[00:26:34] 0:36:46 Overworld -135 606 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:26:34] 0:36:46     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:36] 0:36:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:37] 0:36:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:39] 0:36:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:40] 0:36:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:42] 0:37:01 STUCK Refused craft 4 planks, craft nothing
+[00:26:42] 0:37:01 Overworld -136 604 -0 hp 20 food 20 | go to -196 500 (it doesn't work here, try somewhere else)
+[00:26:42] 0:37:01     {"do":"go","to":[-196,64,500],"near":2,"high":4096}
+[00:26:43] 0:37:03 Overworld -140 597 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:26:43] 0:37:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:44] 0:37:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:46] 0:37:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:47] 0:37:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:49] 0:37:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:50] 0:37:18 STUCK Refused craft 4 planks, craft nothing
+[00:26:50] 0:37:18 Overworld -141 596 -0 hp 20 food 20 | go to -172 480 (it doesn't work here, try somewhere else)
+[00:26:50] 0:37:18     {"do":"go","to":[-172,64,480],"near":2,"high":4096}
+[00:26:51] 0:37:20 Overworld -144 590 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:26:51] 0:37:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:53] 0:37:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:54] 0:37:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:56] 0:37:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:57] 0:37:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:26:59] 0:37:35 STUCK Refused craft 4 planks, craft nothing
+[00:26:59] 0:37:35 Overworld -144 588 -0 hp 20 food 20 | go to -204 484 (it doesn't work here, try somewhere else)
+[00:26:59] 0:37:35     {"do":"go","to":[-204,64,484],"near":2,"high":4096}
+[00:27:00] 0:37:37 Overworld -149 580 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:00] 0:37:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:01] 0:37:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:03] 0:37:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:04] 0:37:46     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:06] 0:37:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:07] 0:37:52 STUCK Refused craft 4 planks, craft nothing
+[00:27:07] 0:37:52 Overworld -150 579 -0 hp 20 food 20 | go to -181 463 (it doesn't work here, try somewhere else)
+[00:27:07] 0:37:52     {"do":"go","to":[-181,64,463],"near":2,"high":4096}
+[00:27:08] 0:37:54 Overworld -153 571 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:08] 0:37:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:10] 0:37:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:11] 0:38:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:13] 0:38:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:14] 0:38:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:16] 0:38:09 STUCK Refused craft 4 planks, craft nothing
+[00:27:16] 0:38:09 Overworld -153 569 -0 hp 20 food 20 | go to -184 453 (it doesn't work here, try somewhere else)
+[00:27:16] 0:38:09     {"do":"go","to":[-184,64,453],"near":2,"high":4096}
+[00:27:17] 0:38:11 Overworld -153 560 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:17] 0:38:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:18] 0:38:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:20] 0:38:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:21] 0:38:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:23] 0:38:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:24] 0:38:26 STUCK Refused craft 4 planks, craft nothing
+[00:27:24] 0:38:26 Overworld -153 558 -0 hp 20 food 20 | go to -273 558 (it doesn't work here, try somewhere else)
+[00:27:24] 0:38:26     {"do":"go","to":[-273,64,558],"near":2,"high":4096}
+[00:27:25] 0:38:28 Overworld -160 557 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:25] 0:38:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:27] 0:38:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:28] 0:38:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:30] 0:38:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:31] 0:38:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:33] 0:38:43 STUCK Refused craft 4 planks, craft nothing
+[00:27:33] 0:38:43 Overworld -162 557 -0 hp 20 food 20 | go to -282 557 (it doesn't work here, try somewhere else)
+[00:27:33] 0:38:43     {"do":"go","to":[-282,64,557],"near":2,"high":4096}
+[00:27:34] 0:38:45 Overworld -170 557 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:34] 0:38:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:35] 0:38:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:37] 0:38:51     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:38] 0:38:54     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:40] 0:38:57     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:41] 0:39:00 STUCK Refused craft 4 planks, craft nothing
+[00:27:41] 0:39:00 Overworld -172 558 -0 hp 20 food 20 | go to -292 558 (it doesn't work here, try somewhere else)
+[00:27:41] 0:39:00     {"do":"go","to":[-292,64,558],"near":2,"high":4096}
+[00:27:42] 0:39:02 Overworld -180 558 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:42] 0:39:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:44] 0:39:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:45] 0:39:08     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:47] 0:39:11     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:48] 0:39:14     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:50] 0:39:17 STUCK Refused craft 4 planks, craft nothing
+[00:27:50] 0:39:17 Overworld -182 557 -0 hp 20 food 20 | go to -302 557 (it doesn't work here, try somewhere else)
+[00:27:50] 0:39:17     {"do":"go","to":[-302,64,557],"near":2,"high":4096}
+[00:27:51] 0:39:19 Overworld -190 558 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:51] 0:39:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:52] 0:39:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:54] 0:39:25     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:55] 0:39:28     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:57] 0:39:31     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:27:58] 0:39:34 STUCK Refused craft 4 planks, craft nothing
+[00:27:58] 0:39:34 Overworld -191 558 -0 hp 20 food 20 | go to -191 438 (it doesn't work here, try somewhere else)
+[00:27:58] 0:39:34     {"do":"go","to":[-191,64,438],"near":2,"high":4096}
+[00:27:59] 0:39:36 Overworld -192 552 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:27:59] 0:39:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:01] 0:39:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:02] 0:39:42     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:04] 0:39:45     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:05] 0:39:48     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:07] 0:39:51 STUCK Refused craft 4 planks, craft nothing
+[00:28:07] 0:39:51 Overworld -191 550 -0 hp 20 food 20 | go to -191 430 (it doesn't work here, try somewhere else)
+[00:28:07] 0:39:51     {"do":"go","to":[-191,64,430],"near":2,"high":4096}
+[00:28:08] 0:39:53 Overworld -191 543 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:28:08] 0:39:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:09] 0:39:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:11] 0:39:59     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:12] 0:40:02     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:14] 0:40:05     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:15] 0:40:08 STUCK Refused craft 4 planks, craft nothing
+[00:28:15] 0:40:08 Overworld -192 541 -0 hp 20 food 20 | go to -160 425 (it doesn't work here, try somewhere else)
+[00:28:15] 0:40:08     {"do":"go","to":[-160,64,425],"near":2,"high":4096}
+[00:28:16] 0:40:10 Overworld -190 533 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:28:16] 0:40:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:18] 0:40:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:19] 0:40:16     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:21] 0:40:19     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:22] 0:40:22     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:24] 0:40:25 STUCK Refused craft 4 planks, craft nothing
+[00:28:24] 0:40:25 Overworld -189 532 -0 hp 20 food 20 | go to -305 563 (it doesn't work here, try somewhere else)
+[00:28:24] 0:40:25     {"do":"go","to":[-305,64,563],"near":2,"high":4096}
+[00:28:25] 0:40:27 Overworld -196 536 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:28:25] 0:40:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:26] 0:40:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:28] 0:40:33     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:29] 0:40:36     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:31] 0:40:39     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:32] 0:40:42 STUCK Refused craft 4 planks, craft nothing
+[00:28:32] 0:40:42 Overworld -198 537 -0 hp 20 food 20 | go to -167 421 (it doesn't work here, try somewhere else)
+[00:28:32] 0:40:42     {"do":"go","to":[-167,64,421],"near":2,"high":4096}
+[00:28:33] 0:40:44 Overworld -191 533 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:28:33] 0:40:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:35] 0:40:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:36] 0:40:50     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:38] 0:40:53     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:39] 0:40:56     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:41] 0:40:59 STUCK Refused craft 4 planks, craft nothing
+[00:28:41] 0:40:59 Overworld -190 532 -0 hp 20 food 20 | go to -159 416 (it doesn't work here, try somewhere else)
+[00:28:41] 0:40:59     {"do":"go","to":[-159,64,416],"near":2,"high":4096}
+[00:28:42] 0:41:01 Overworld -184 526 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:28:42] 0:41:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:43] 0:41:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:45] 0:41:07     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:46] 0:41:10     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:48] 0:41:13     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:49] 0:41:16 STUCK Refused craft 4 planks, craft nothing
+[00:28:49] 0:41:16 Overworld -183 524 -0 hp 20 food 20 | go to -152 408 (it doesn't work here, try somewhere else)
+[00:28:49] 0:41:16     {"do":"go","to":[-152,64,408],"near":2,"high":4096}
+[00:28:50] 0:41:18 Overworld -183 515 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:28:50] 0:41:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:52] 0:41:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:53] 0:41:24     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:55] 0:41:27     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:56] 0:41:30     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:28:58] 0:41:33 STUCK Refused craft 4 planks, craft nothing
+[00:28:58] 0:41:33 Overworld -183 513 -0 hp 20 food 20 | go to -299 544 (it doesn't work here, try somewhere else)
+[00:28:58] 0:41:33     {"do":"go","to":[-299,64,544],"near":2,"high":4096}
+[00:28:59] 0:41:35 Overworld -189 510 -0 hp 20 food 20 | craft 4 planks (make planks)
+[00:28:59] 0:41:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:00] 0:41:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:02] 0:41:41     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:03] 0:41:44     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:05] 0:41:47     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:06] 0:41:50 STUCK Refused craft 4 planks, craft nothing
+[00:29:06] 0:41:50 Overworld -191 510 -0 hp 20 food 20 | go to -295 570 (it doesn't work here, try somewhere else)
+[00:29:06] 0:41:50     {"do":"go","to":[-295,64,570],"near":2,"high":4096}
+[00:29:07] 0:41:52 Overworld -198 511 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:29:07] 0:41:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:09] 0:41:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:10] 0:41:58     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:12] 0:42:01     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:13] 0:42:04     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:15] 0:42:07 STUCK Refused craft 4 planks, craft nothing
+[00:29:15] 0:42:07 Overworld -200 510 -0 hp 20 food 19 | go to -304 570 (it doesn't work here, try somewhere else)
+[00:29:15] 0:42:07     {"do":"go","to":[-304,64,570],"near":2,"high":4096}
+[00:29:16] 0:42:09 Overworld -208 510 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:29:16] 0:42:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:17] 0:42:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:19] 0:42:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:20] 0:42:18     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:22] 0:42:21     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:23] 0:42:24 STUCK Refused craft 4 planks, craft nothing
+[00:29:23] 0:42:24 Overworld -210 510 -0 hp 20 food 19 | go to -150 407 (it doesn't work here, try somewhere else)
+[00:29:23] 0:42:24     {"do":"go","to":[-150,64,407],"near":2,"high":4096}
+[00:29:24] 0:42:26 Overworld -205 504 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:29:24] 0:42:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:26] 0:42:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:27] 0:42:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:29] 0:42:35     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:30] 0:42:38     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:32] 0:42:41 STUCK Refused craft 4 planks, craft nothing
+[00:29:32] 0:42:41 Overworld -203 503 -0 hp 20 food 19 | go to -203 383 (it doesn't work here, try somewhere else)
+[00:29:32] 0:42:41     {"do":"go","to":[-203,64,383],"near":2,"high":4096}
+[00:29:33] 0:42:43 Overworld -203 497 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:29:33] 0:42:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:34] 0:42:46     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:36] 0:42:49     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:37] 0:42:52     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:39] 0:42:55     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:40] 0:42:58 STUCK Refused craft 4 planks, craft nothing
+[00:29:40] 0:42:58 Overworld -203 495 -0 hp 20 food 19 | go to -172 379 (it doesn't work here, try somewhere else)
+[00:29:40] 0:42:58     {"do":"go","to":[-172,64,379],"near":2,"high":4096}
+[00:29:41] 0:43:00 Overworld -199 490 -0 hp 20 food 19 | craft 4 planks (make planks)
+[00:29:41] 0:43:00     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:43] 0:43:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:44] 0:43:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:46] 0:43:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:47] 0:43:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:49] 0:43:15 STUCK Refused craft 4 planks, craft nothing
+[00:29:49] 0:43:15 Overworld -197 488 -0 hp 20 food 19 | go to -137 384 (it doesn't work here, try somewhere else)
+[00:29:49] 0:43:15     {"do":"go","to":[-137,64,384],"near":2,"high":4096}
+[00:29:50] 0:43:17 Overworld -190 487 -0 hp 20 food 18 | craft 4 planks (make planks)
+[00:29:50] 0:43:17     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:51] 0:43:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:53] 0:43:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:54] 0:43:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:56] 0:43:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:29:57] 0:43:32 STUCK Refused craft 4 planks, craft nothing
+[00:29:57] 0:43:32 Overworld -188 487 -0 hp 20 food 18 | go to -157 372 (it doesn't work here, try somewhere else)
+[00:29:57] 0:43:32     {"do":"go","to":[-157,64,372],"near":2,"high":4096}
+[00:29:58] 0:43:34 Overworld -184 482 -0 hp 20 food 18 | craft 4 planks (make planks)
+[00:29:58] 0:43:34     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:00] 0:43:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:01] 0:43:40     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:03] 0:43:43     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:04] 0:43:46 STUCK Refused craft 4 planks, craft nothing
+[00:30:04] 0:43:46 Overworld -183 480 -0 hp 20 food 18 | hide (a hole to sleep in)
+[00:30:04] 0:43:46     {"do":"go","to":[-184,69,479],"near":1,"high":0}
+[00:30:06] 0:43:50     {"do":"shut","what":"dirt"}
+[00:30:06] 0:43:50 Overworld -184 480 -3 hp 20 food 18 | place a bed (put the bed down)
+[00:30:06] 0:43:50     {"do":"use","what":"blue_bed"}
+[00:30:09] 0:43:55 Overworld -184 480 -3 hp 20 food 18 | sleep (sleep)
+[00:30:09] 0:43:55     {"do":"sleep","at":[-184,69,479]}
+[00:30:12] 0:44:01 Overworld -184 480 -3 hp 20 food 18 | pick up the bed (take the bed along)
+[00:30:12] 0:44:02     {"do":"mine","blocks":["#beds"],"n":1}
+[00:30:13] 0:44:03 Overworld -184 479 -3 hp 20 food 18 | craft 4 planks (make planks)
+[00:30:13] 0:44:03     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:14] 0:44:06     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:16] 0:44:09     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:17] 0:44:12     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:19] 0:44:15     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:20] 0:44:18 STUCK Refused craft 4 planks, craft nothing
+[00:30:20] 0:44:18 Overworld -184 479 -3 hp 20 food 18 | go to -152 363 (it doesn't work here, try somewhere else)
+[00:30:20] 0:44:18     {"do":"go","to":[-152,64,363],"near":2,"high":4096}
+[00:30:21] 0:44:20 Overworld -184 480 -3 hp 20 food 18 | craft 4 planks (make planks)
+[00:30:21] 0:44:20     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:23] 0:44:23     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:24] 0:44:26     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:26] 0:44:29     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:27] 0:44:32     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
+[00:30:28] 0:44:35 STUCK Refused craft 4 planks, craft nothing
+[00:30:28] 0:44:35 Overworld -184 480 -3 hp 20 food 18 | go to -152 364 (it doesn't work here, try somewhere else)
+[00:30:29] 0:44:35     {"do":"go","to":[-152,64,364],"near":2,"high":4096}
+[00:30:29] 0:44:37 Overworld -182 481 -0 hp 20 food 18 | craft 4 planks (make planks)
+[00:30:30] 0:44:37     {"do":"craft","make":"stripped_spruce_planks","n":4,"grid":["stripped_spruce_log","","",""]}
