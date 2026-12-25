@@ -618,6 +618,15 @@ public class SwarmGroundTest {
         assertTrue(this.walk.isActive());
         assertTrue(this.walk.onTick(false, true).goal.isInGoal(11, 64, 11));
         assertEquals("not through the house", COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(7, 65, 7, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        this.ground.update(all); // somebody else is done
+        assertEquals("not even then", COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(7, 65, 7, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        this.yard.put(9, 66, 9, Blocks.AIR);
+        this.ground.look(all);
+        progress = this.ground.look(all);
+        assertFalse("a hole in the house comes first", this.walk.isActive());
+        assertFalse(this.ground.wasPushedAside());
+        assertFalse(progress.done);
+        this.yard.put(9, 66, 9, Blocks.OAK_PLANKS);
         for (int tick = 0; tick < 250; tick++) {
             progress = this.ground.look(all);
         }

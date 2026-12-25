@@ -364,6 +364,9 @@ final class SwarmGround implements SwarmWork.Ground {
         if (this.plan != null) {
             this.plan.leaveAlone(task.off);
         }
+        if (this.picksUp != 0) {
+            return ONLY_WALK; // all of it is built, and has to stay that way
+        }
         if (task.kind == SwarmTask.Kind.MINE && !task.off.isEmpty()) {
             return new SwarmLimits(task.off, null, null);
         }
@@ -638,7 +641,7 @@ final class SwarmGround implements SwarmWork.Ground {
             }
             this.count = null;
         }
-        if (this.counted != null && this.counted.left == 0 && this.isPickingUp(task)) {
+        if (this.counted != null && this.isPickingUp(task)) {
             progress.counted = true;
             progress.extra = 1;
             progress.left = 1;
@@ -668,7 +671,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * some of it nobody gets to
      */
     private boolean isPickingUp(final SwarmTask task) {
-        final ItemEntity drop = this.plan.isAllOfIt() && this.room() > 0 ? this.nearestDrop() : null;
+        final ItemEntity drop = this.counted.left == 0 && this.plan.isAllOfIt() && this.room() > 0 ? this.nearestDrop() : null;
         final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
         if (drop == null) {
             if (this.picksUp != 0) {
@@ -682,7 +685,12 @@ final class SwarmGround implements SwarmWork.Ground {
             this.picksUp = drop.getId();
             this.ticksToPickUp = 0;
             this.builder().dropPart();
-            this.limits = new SwarmLimits(task.off, this.plan.site, this.plan::isRightThere);
+            this.update(task);
+        }
+        if (walk.state() == SwarmWalkProcess.State.NO_WAY && this.jumpHelps(drop.blockPosition().getY())) {
+            this.jumpsDown = true;
+            this.update(task);
+            walk.drop();
         }
         if (++this.ticksToPickUp > MAX_TICKS_TO_PICK_UP || walk.state() == SwarmWalkProcess.State.NO_WAY) {
             this.leaveLying.add(this.picksUp);
