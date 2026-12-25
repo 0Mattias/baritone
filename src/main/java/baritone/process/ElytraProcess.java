@@ -152,6 +152,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean hasFlown;
     private Hop hop = new Hop();
     private boolean jumpedInLava;
+    private boolean takingOff; // in this tick
 
     // see watchForWayOn()
     private int ticksWithWayOn;
@@ -238,6 +239,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         final boolean waitedOnGround = this.waitingOnGround;
         this.waitingOnGround = false;
+        this.takingOff = false;
         try {
             final long seedSetting = Baritone.settings().elytraNetherSeed.value;
             if (seedSetting != this.behavior.npfContext.getSeed()) {
@@ -470,7 +472,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             baritone.getInputOverrideHandler().clearAllKeys();
             this.stayAfloat();
-            if (this.tickHop()) {
+            this.takingOff = this.tickHop();
+            if (this.takingOff) {
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
             // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
@@ -574,6 +577,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         }
         return this.hop.isInHop();
+    }
+
+    /**
+     * Out of the lava or away from it, that's faster than any few steps. Only one of the two may press the keys
+     */
+    public boolean isTakingOff() {
+        return this.takingOff && this.isActive();
     }
 
     // lava in the nether flows 7 blocks to the side of where it comes from, and more on the way down
