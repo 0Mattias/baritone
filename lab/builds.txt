@@ -104,3 +104,10 @@ m1.21.10 59b8d9ac3948a430d73f40415aef63713fec1a32 1.21.10 claude/fork-next-18-1.
 m1.21.11 e0cf3af722e04115fa8ceca7ec33d8100e2c46d9 1.21.11 claude/fork-next-18-1.21.11
 m26.1 cc49e8ff80073ea45f29b194f2b2f004cb4e9632 26.1.2 claude/fork-next-18-26.1
 m26.2 73903244dd83e381dd8f826579f82bc6baa2bea2 26.2 claude/fork-next-18-26.2
+g19 de82160b7f172df54050999f42e466a56f3277ca claude/fork-next-19: group 18 and the survival bot's skills in the review's form
+n1.21.5 b2b0deb69ddfeaa5fa5fb7e2173f97c9fe9b2f71 1.21.5 claude/fork-next-19-1.21.5
+n1.21.8 12c28f428a7111cb7339edf1281502666a15b8ee 1.21.8 claude/fork-next-19-1.21.8
+n1.21.10 032f59bb56688e32777c511830e1543d0eb955c9 1.21.10 claude/fork-next-19-1.21.10
+n1.21.11 7851a88b588bce868569ba2b2ab49a7d8ff0b9df 1.21.11 claude/fork-next-19-1.21.11
+n26.1 c32c0f010d4e287a16aa82af04ca3944e4877286 26.1.2 claude/fork-next-19-26.1
+n26.2 c3333ed71df36d86fb6f3a9af4fed01ea62e8e20 26.2 claude/fork-next-19-26.2

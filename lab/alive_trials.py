@@ -1,10 +1,14 @@
-"""More trials for swarm/skills.py: fights, falls, lava, water, and things put down wherever there is room. python3 alive_trials.py PATH_OF_SKILLS PASSWORD [..]"""
+"""More trials for swarm/skills.py: fights, falls, lava, water, and things put down wherever there is room. python3 alive_trials.py PATH_OF_SKILLS VERSION PASSWORD [..]"""
 import importlib.util, json, math, re, sys, threading, time
 
 spec = importlib.util.spec_from_file_location("skills", sys.argv.pop(1))
 S = importlib.util.module_from_spec(spec); spec.loader.exec_module(S)
 S.TRIALS.clear()
 trial = S.trial
+import mc
+VERSION = sys.argv.pop(1)
+say = S.Rcon.__call__
+S.Rcon.__call__ = lambda self, command: say(self, mc.fit(VERSION, command))
 
 
 def hp(p): return p.number("Health")
@@ -152,7 +156,7 @@ def fight_zombies(p): return fight(p, "zombie", 3, seconds=90, lose=14)
 
 
 @trial(5, 5, "A skeleton with its bow")
-def fight_skeleton(p): return fight(p, "skeleton", far=10, data='{HandItems:[{id:"minecraft:bow",count:1},{}]}', lose=12)
+def fight_skeleton(p): return fight(p, "skeleton", far=10, data='{HandItems:[{id:"minecraft:bow",count:1},{}],equipment:{mainhand:{id:"minecraft:bow",count:1}}}', lose=12)
 
 
 @trial(5, 4, "A creeper")
@@ -161,6 +165,17 @@ def fight_creeper(p): return fight(p, "creeper", lose=12)
 
 @trial(3, 3, "A spider")
 def fight_spider(p): return fight(p, "spider", lose=12)
+
+
+@trial(3, 3, "Kills a zombie with somebody's cow right beside it, and the cow isn't hurt")
+def fight_beside(p):
+    p.give(iron_sword=1)
+    p.summon(3, 0, "zombie", "{NoAI:1b,Health:20f}")
+    p.summon(3, 1, "cow", "{CustomName:'\"Berta\"',NoAI:1b}")
+    how = p.do(30, do="hit", id=p.id_of("zombie"), **{"with": "iron_sword"})
+    m = re.search(r"data: ([\d.]+)", p.rcon(f"data get entity @e[type=cow,x={p.x},y=64,z=0,distance=..20,limit=1] Health"))
+    p.notes.append(f"cow {m and m[1]}")
+    return how == "done" and not p.alive("zombie") and m and float(m[1]) == 10
 
 
 @trial(3, 3, "Walks through the End with its eyes on the ground")
@@ -187,4 +202,7 @@ def end_gaze(p):
 
 
 if __name__ == "__main__":
+    if "--times" in sys.argv:
+        i = sys.argv.index("--times"); n = int(sys.argv[i + 1]); del sys.argv[i:i + 2]
+        S.TRIALS[:] = [(name, n, round(n * need / times), what, f) for name, times, need, what, f in S.TRIALS]
     S.main()
