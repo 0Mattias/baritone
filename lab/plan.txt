@@ -1,1 +1,4 @@
-# nothing to fly
+# the night report's eight finds: the fixed build, then the second build
+night-a | night | 78fa31a58fa705fa120f4de6048350b0cc602619 vs second | roof,last,stair,pool,noway
+& night-b | night | 78fa31a58fa705fa120f4de6048350b0cc602619 vs second | creative,select,surface,farm
+night-c | night | 78fa31a58fa705fa120f4de6048350b0cc602619 vs second | refused
