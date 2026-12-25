@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """run.py PART --new NAME.jar [--old NAME.jar] --src CHECKOUT --mc DIR --mod labtool.jar --out DIR [more, for the part itself]"""
-import argparse, importlib, pathlib, sys, traceback
+import argparse, importlib, pathlib, signal, sys, traceback
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from lab import Lab
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1)) # so that a run which is stopped takes its server and its games with it
 a = argparse.ArgumentParser(allow_abbrev=False)
 a.add_argument("part")
 for o in ("new", "old", "src", "mc", "mod", "out", "control", "work"): a.add_argument("--" + o)

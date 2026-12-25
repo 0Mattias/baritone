@@ -72,6 +72,9 @@ class Server:
     def world(self): return self.dir / self.props["level-name"]
 
     def start(self, seconds=240):
+        for port in (self.props["server-port"], self.props["rcon.port"]):
+            with socket.socket() as q:
+                if not q.connect_ex(("127.0.0.1", int(port))): raise RuntimeError(f"something already answers at port {port}, most likely a server of a run that was stopped. End it first: pgrep -af server.jar")
         (self.dir / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in self.props.items()))
         self.starts += 1
         out = open(self.lab.out / f"server-{self.dir.name}-{self.starts}.log", "wb")
@@ -142,6 +145,7 @@ class Game:
         self.rec = self.lab.out / f"{stem}.rec"
         out = open(self.lab.out / f"{stem}.log", "wb"); self.log = Log(out.name)
         info = json.loads((self.lab.mc / "launch.json").read_text())
+        (self.dir / "natives").mkdir(parents=True, exist_ok=True)
         cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
                "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
                "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
