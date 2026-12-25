@@ -1,4 +1,2 @@
-# claude/known-A with all spots nearby, against the fork: over real hills with answers a second late and with quick ones
-A2-late*2 | known_A | A2 vs g19 | late --n 6
-A2-hills*2 | known_A | A2 vs g19 | late --n 10 --ms 50
-A2-scenes | known_A | A2 | ground,leaves,clearing,field,fire,low --n 3
+# on trees that stay, claude/known-A against the fork
+A2-trees | known_A | A2 vs g19 | leaves,clearing,low --n 4

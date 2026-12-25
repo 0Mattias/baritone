@@ -28,7 +28,7 @@ def go(lab, s, g, goal, start, rockets=64, limit=100, sets=()):
 def ground(s, x, z):
     for i, b in enumerate(("oak_planks", "bricks", "dirt", "stone_bricks") * 4): s(f"fill {x - 80 + 10 * i} {FLOOR} {z - 80} {x - 71 + 10 * i} {FLOOR} {z + 79} {b}")
 def leaves(s, x, z):
-    s(f"fill {x - 80} {FLOOR + 6} {z - 80} {x + 79} {FLOOR + 6} {z + 79} oak_leaves[distance=3]", f"fill {x - 80} {FLOOR + 5} {z - 80} {x + 79} {FLOOR + 5} {z + 79} oak_leaves[distance=2]")
+    s(f"fill {x - 80} {FLOOR + 6} {z - 80} {x + 79} {FLOOR + 6} {z + 79} oak_leaves[persistent=true]", f"fill {x - 80} {FLOOR + 5} {z - 80} {x + 79} {FLOOR + 5} {z + 79} oak_leaves[persistent=true]")
 def clearing(s, x, z): leaves(s, x, z); s(f"fill {x + 9} {FLOOR + 5} {z - 7} {x + 23} {FLOOR + 6} {z + 7} air")
 def field(s, x, z): s(f"fill {x - 9} {FLOOR} {z - 9} {x + 9} {FLOOR} {z + 9} farmland[moisture=7]", f"fill {x - 9} {FLOOR + 1} {z - 9} {x + 9} {FLOOR + 1} {z + 9} wheat[age=7]", f"fill {x - 2} {FLOOR + 1} {z - 2} {x + 2} {FLOOR + 1} {z + 2} air", f"fill {x - 2} {FLOOR} {z - 2} {x + 2} {FLOOR} {z + 2} grass_block")
 def fire(s, x, z):
