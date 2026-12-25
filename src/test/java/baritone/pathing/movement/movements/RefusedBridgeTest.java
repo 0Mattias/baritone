@@ -151,6 +151,14 @@ public class RefusedBridgeTest {
     }
 
     @Test
+    public void sneaksWhereItStillLeansOutBesideTheBridge() {
+        world.standAt(5.7, FLOOR + 0.9375, 6.28);
+        update(new MovementTraverse(baritone, SRC, SRC.east()), true);
+        world.standAt(5.7, FLOOR + 0.9375, 5.7);
+        update(new MovementTraverse(baritone, SRC, SRC.east()), false);
+    }
+
+    @Test
     public void aStepUp() {
         world.standAt(5.5, FLOOR + 0.9375, 5.5);
         Movement climb = new MovementAscend(baritone, SRC, SRC.east().above());

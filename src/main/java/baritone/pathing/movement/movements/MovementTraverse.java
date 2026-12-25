@@ -240,7 +240,7 @@ public class MovementTraverse extends Movement {
         BlockPos feet = ctx.playerFeet();
         if (feet.getY() != dest.getY() && !ladder) {
             logDebug("Wrong Y coordinate");
-            if (feet.getY() < src.getY() && ctx.player().onGround() && MovementHelper.isReplaceable(src.x, src.y - 1, src.z, BlockStateInterface.get(ctx, src.below()), new BlockStateInterface(ctx))) {
+            if (feet.getY() < src.getY() && ctx.player().onGround() && BlockStateInterface.getBlock(ctx, src.below()) instanceof AirBlock) {
                 return state.setStatus(MovementStatus.UNREACHABLE); // the server has taken back what we stood on. hopping down here leads over the edge
             }
             if (feet.getY() < dest.getY()) {
@@ -296,6 +296,10 @@ public class MovementTraverse extends Movement {
                 return state.setInput(Input.SNEAK, true);
             }
             placedBlocks.aboutToPlace(positionToPlace);
+            double side = Math.abs(dest.x == src.x ? ctx.player().position().x - (src.x + 0.5D) : ctx.player().position().z - (src.z + 0.5D));
+            if (side > 0.5) { // out over the edge beside this one, where the last movement gave up
+                state.setInput(Input.SNEAK, true);
+            }
             Block standingOn = BlockStateInterface.get(ctx, feet.below()).getBlock();
             if (standingOn.equals(Blocks.SOUL_SAND) || standingOn.equals(Blocks.MUD) || standingOn instanceof SlabBlock) { // see issue #118
                 double dist = Math.max(Math.abs(dest.getX() + 0.5 - ctx.player().position().x), Math.abs(dest.getZ() + 0.5 - ctx.player().position().z));
