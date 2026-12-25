@@ -6,9 +6,15 @@ TIMES = 5
 
 
 def there(b, x, y, z, seconds):
-    b.mark(); t0 = time.monotonic(); hp = [20.0]
+    b.c("effect give @p instant_health 1 4 true"); b.g.until(lambda s: s["hp"] >= 20, 3); b.mark(); t0 = time.monotonic(); hp = [20.0]
     def ok(s): hp[0] = min(hp[0], s["hp"]); return math.floor(s["pos"][0]) == x and math.floor(s["pos"][2]) == z and abs(s["pos"][1] - y) < .6 and "o" not in s["flags"] or s["hp"] <= 0
     t = b.g.until(ok, seconds); return (t if hp[0] > 0 else None), hp[0], len(b.said("taken too long"))
+
+
+def burns(b, t0):
+    "Every loss of health: where he was then, and how"
+    rows = [p for p in b.g.ticks() if p[0] >= t0]
+    return [f"{q[0] - t0} at {q[3][0]:.2f} {q[3][1]:.2f} {q[3][2]:.2f} {p[10]}>{q[10]}" for p, q in zip(rows, rows[1:]) if q[7] < p[7]]
 
 
 def tell(b, name, doc, runs, mark="all, unhurt"):
@@ -16,9 +22,15 @@ def tell(b, name, doc, runs, mark="all, unhurt"):
     b.check(name, doc, good == len(runs) and all(r[1] >= 20 for r in runs), f"{good} of {len(runs)}, {sum(secs) / max(1, len(secs)):.1f} s each, {sum(20 - r[1] for r in runs):.0f} health lost, {sum(r[2] for r in runs)} times 'taken too long'", mark, [" ".join(f"{r[0]:.1f}" if r[0] else "-" for r in runs)])
 
 
-def wire(b):
-    "Past the wire of a trap, from both sides"
-    b.clean("#allowPlace false"); shot, runs, deep = 0, [], []
+def nodrops(b):
+    "Past the wire of a trap, and what he digs drops nothing"
+    b.c("gamerule doTileDrops false")
+    try: wire(b, "nodrops", nodrops.__doc__)
+    finally: b.c("gamerule doTileDrops true")
+
+
+def wire(b, name="wire", doc="Past the wire of a trap, from both sides"):
+    b.clean("#allowPlace false"); shot, runs, deep = 0, [], []; b.c("tp @p 4201.5 -60 -8.5", "(4 s)")
     arrows = lambda: int((re.search(r"count: (\d+)", b.c("data get block 4206 -60 -2 Items")) or [0, 0])[1])
     for i in range(TIMES):
         b.c("""fill 4200 -60 -3 4212 -57 5 stone
@@ -29,7 +41,7 @@ setblock 4206 -60 1 tripwire[north=true,south=true,attached=true]
 setblock 4206 -60 -2 dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:arrow",count:64}]}""", "item replace entity @p hotbar.0 with iron_pickaxe", "effect give @p instant_health 1 4 true")
         a, z = ((4201, 4211), (4211, 4201))[i % 2]; b.c(f"tp @p {a}.5 -60 1.5 {-90 if a < z else 90} 0", "(2.5 s)"); full = arrows(); t0 = b.g.state()["tick"]; b.t(f"#goto {z} -60 1"); r = there(b, z, -60, 1, 60); b.t("#stop"); n = full - arrows(); shot += n > 0; runs.append(r)
         in_it = [min(p[3][2] + .3, 2) - 1 if p[3][2] < 1 else 2 - (p[3][2] - .3) for p in b.g.ticks() if p[0] >= t0 and 4205.7 < p[3][0] < 4207.3 and (.7 < p[3][2] < 2.3)]; deep.append(max(in_it, default=0)); b.c("kill @e[type=arrow]", "kill @e[type=item]")
-    good = sum(r[0] is not None for r in runs); b.check("wire", wire.__doc__, good == TIMES and not shot, f"{good} of {TIMES} arrive, shot at {shot} times", "all, never", ["how far in: " + " ".join(f"{d:.2f}" for d in deep), "seconds: " + " ".join(f"{r[0]:.1f}" if r[0] else "-" for r in runs)])
+    good = sum(r[0] is not None for r in runs); b.check(name, doc, good == TIMES and not shot, f"{good} of {TIMES} arrive, shot at {shot} times", "all, never", ["how far in: " + " ".join(f"{d:.2f}" for d in deep), "seconds: " + " ".join(f"{r[0]:.1f}" if r[0] else "-" for r in runs)])
 
 
 def lid(b):
@@ -78,9 +90,18 @@ def magma(b):
         for floor in ("magma then stone", "all magma"):
             runs = []
             for i in range(TIMES):
-                X, Z = 6600 + 24 * i, 100 + 24 * k; low = y0 if dy >= 0 else y0 + 8; b.c(f"fill {X - 2} -60 {Z - 2} {X + 12} -45 {Z + 12} air", *(f"setblock {X + n * dx} {low + n * dy} {Z + n * dz} {'magma_block' if n % 2 or floor == 'all magma' and 0 < n < 8 else 'stone'}" for n in range(9)), f"tp @p {X + .3 + .1 * (i % 5)} {low + 1} {Z + .7 - .1 * (i % 5)} -90 0", "(1 s)")
-                b.t(f"#goto {X + 8 * dx} {low + 1 + 8 * dy} {Z + 8 * dz}"); runs.append(there(b, X + 8 * dx, low + 1 + 8 * dy, Z + 8 * dz, 40)); b.t("#stop")
+                X, Z = 6600 + 24 * i, 100 + 24 * k; low = y0 if dy >= 0 else y0 + 8; b.c(f"fill {X - 2} -60 {Z - 2} {X + 12} -45 {Z + 12} air", *(f"setblock {X + n * dx} {low + n * dy} {Z + n * dz} {'magma_block' if n % 2 or floor == 'all magma' and 0 < n < 8 else 'stone'}" for n in range(9)), f"tp @p {X + .3 + .1 * (i % 5)} {low + 1} {Z + .7 - .1 * (i % 5)} -90 0", "(1 s)"); t0 = b.g.state()["tick"]
+                b.t(f"#goto {X + 8 * dx} {low + 1 + 8 * dy} {Z + 8 * dz}"); runs.append(there(b, X + 8 * dx, low + 1 + 8 * dy, Z + 8 * dz, 40)); b.t("#stop"); i < 2 and b.lab.say(f"  {name}, {floor}, from {X} {Z}: " + " | ".join(burns(b, t0))[:1500])
             tell(b, f"magma {name}, {floor}", f"{magma.__doc__}: {name}, {floor}", runs)
+
+
+def walks(b):
+    "Ordinary ways, for the time that they and their searches take"
+    b.clean(); runs = []; took = []
+    b.c("forceload add 7000 90 7060 200", "(2 s)", "fill 7000 -60 100 7050 -50 140 stone", "fill 7001 -60 101 7049 -51 139 air", *(f"fill {x} -60 101 {x} -57 {139 if n % 2 else 101} stone" for n, x in enumerate(range(7005, 7046, 5))), *(f"fill {x} -60 {101 if n % 2 else 105} {x} -58 {135 if n % 2 else 139} oak_planks" for n, x in enumerate(range(7007, 7046, 5))), "fill 7020 -60 110 7024 -60 130 water", "fill 7030 -59 110 7033 -59 130 oak_slab", "item replace entity @p hotbar.0 with iron_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64")
+    for i in range(TIMES):
+        a, z = (7002, 7048) if i % 2 == 0 else (7048, 7002); b.c(f"tp @p {a}.5 -60 {104 + 3 * (i % 10)}.5 0 0", "(2 s)"); b.t(f"#goto {z} -60 {134 - 3 * (i % 10)}"); runs.append(there(b, z, -60, 134 - 3 * (i % 10), 60)); took += [int(m[1]) * 1. / max(1, int(m[2])) * 1000 for l in b.chat() for m in [re.search(r"Took (\d+)ms, (\d+) movements", l)] if m]; b.t("#stop")
+    tell(b, "walks", walks.__doc__ + f", {1000 * sum(took) / max(1, len(took)):.0f} ns a movement in {len(took)} searches", runs)
 
 
 def worn(b):

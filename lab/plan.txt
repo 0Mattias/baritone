@@ -1,5 +1,8 @@
-# walking past, off and out of things, as it is now
-O-magma | known_G | baseG | magma --times 6
-O-worn | known_G | baseG | worn --times 10
-O-wire*2 | known_G | baseG | wire --times 40
-O-rest | known_G | baseG | lid,ladder,web --times 3
+# walking past, off and out of things, mended
+N-wire | known_G | walkG | wire --times 40
+& N-drops | known_G | baseG | nodrops --times 40
+N-wire2 | known_G | walkG | wire --times 40
+& N-magma | known_G | walkG | magma --times 2
+N-rest | known_G | walkG | lid,ladder,web --times 4
+N-walks | known_G | walkG vs baseG | walks --times 30
+N-core | core | walkG |
