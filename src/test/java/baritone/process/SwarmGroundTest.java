@@ -393,12 +393,15 @@ public class SwarmGroundTest {
         assertArrayEquals(new int[]{1, 64, 2}, progress.inTheWayAt);
     }
 
+    private int builds;
+
     private PathingCommand buildOne(final BlockState state) {
         final BlockState[][][] one = new BlockState[1][1][1];
         one[0][0][0] = state;
-        this.yard.file("one.schem", one);
+        final String file = "one-" + this.builds++ + ".schem"; // written over within a millisecond, it would look like the same file
+        this.yard.file(file, one);
         this.yard.stand(1, 64, 1);
-        this.start(SwarmTask.build("w", "one.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 64, 8), null, List.of()));
+        this.start(SwarmTask.build("w", file, new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 64, 8), null, List.of()));
         return this.builderTick(false);
     }
 
