@@ -1,2 +1,2 @@
-# trying out what the random worlds tell of a trip with trouble: seeds that never count
-try-worlds-3 | worlds | second vs fork | 9000001 --trips down,build
+# the last try-out of the random worlds: seeds that never count
+try-worlds-3 | worlds | second vs fork | 9000001 --trips down,build,nether
