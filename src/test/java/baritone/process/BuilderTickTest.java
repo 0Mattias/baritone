@@ -68,7 +68,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
@@ -594,6 +596,86 @@ public class BuilderTickTest {
 
     private boolean goesInto(PathingCommand command, int x, int y, int z) {
         return command.goal != null && command.goal.isInGoal(x, y, z);
+    }
+
+    /**
+     * It goes up away from the cube, so clicking on that never does. Once there is something else to click on, what we've
+     * put there only to climb on for example, the places we've tried are worth another look
+     */
+    @Test
+    public void triesAgainWhenThereIsSomethingNewToClickOn() {
+        PathingCommand command = want(Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP), Items.OAK_STAIRS);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
+        standAt(SIZE + 1, 64, 1);
+        for (int i = 0; i < 15; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertFalse("stays there", goesInto(command, SIZE + 1, 64, 1));
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE, 64, 2));
+        put(SIZE, 64, 0, Blocks.STONE);
+        assertTrue("never goes back", goesInto(builder.onTick(false, true), SIZE + 1, 64, 1));
+        for (int i = 0; i < 15; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertFalse("stays there", goesInto(command, SIZE + 1, 64, 1));
+        put(SIZE, 64, 0, Blocks.AIR);
+        builder.onTick(false, true);
+        put(SIZE, 64, 0, Blocks.STONE);
+        assertFalse("that's nothing new", goesInto(builder.onTick(false, true), SIZE + 1, 64, 1));
+    }
+
+    // in the middle of still water, that many blocks deep
+    private PathingCommand wantInAPond(int deep, BlockState state, Item item, BlockState beside) {
+        for (int x = 9; x < 16; x++) {
+            for (int z = 9; z < 16; z++) {
+                for (int y = 63; y > 63 - deep; y--) {
+                    put(x, y, z, Blocks.WATER);
+                }
+                put(x, 63 - deep, z, Blocks.STONE);
+            }
+        }
+        put(11, 63, 12, beside);
+        standAt(3, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(item, 64));
+        builder.build("raft", new StaticSchematic(new BlockState[][][]{{{state}}}), new Vec3i(12, 63, 12));
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * On the way to the place right above it we'd put it below our feet, and that made it a lower slab, or an upright log.
+     * It was broken and placed like that again for ever
+     */
+    @Test
+    public void placesWhatHasToBeTurnedFromBesideItInAPond() {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (BlockState state : new BlockState[]{UPPER_SLAB, UPPER_SLAB.setValue(SlabBlock.WATERLOGGED, true), log(Direction.Axis.X)}) {
+            for (BlockState beside : new BlockState[]{stone, UPPER_SLAB.setValue(SlabBlock.WATERLOGGED, true)}) {
+                PathingCommand command = wantInAPond(1, state, state.getBlock().asItem(), beside);
+                assertTrue(state + " goes to " + command.goal, goesInto(command, 13, 63, 12));
+                assertFalse(state + " goes right above it", goesInto(command, 12, 64, 12));
+            }
+        }
+        // we don't place anything while we swim
+        PathingCommand command = wantInAPond(2, UPPER_SLAB, Items.OAK_SLAB, stone);
+        assertFalse("swims there", goesInto(command, 13, 63, 12));
+        assertTrue("goes to " + command.goal, goesInto(command, 13, 64, 12));
+    }
+
+    @Test
+    public void putsSomethingDownFirstWhereThereIsOnlyWater() {
+        BlockState water = Blocks.WATER.defaultBlockState();
+        wantInAPond(1, UPPER_SLAB, Items.OAK_SLAB, water);
+        assertTrue("with nothing to put there", builder.isPaused());
+        assertSays("found no way to place them");
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        PathingCommand command = wantInAPond(1, UPPER_SLAB, Items.OAK_SLAB, water);
+        assertFalse("says " + chat, builder.isPaused());
+        for (int[] beside : new int[][]{{11, 12}, {13, 12}, {12, 11}, {12, 13}}) {
+            assertTrue("goes to " + command.goal, goesInto(command, beside[0], 64, beside[1]));
+        }
+        assertFalse("goes right above it", goesInto(command, 12, 64, 12));
     }
 
     /**

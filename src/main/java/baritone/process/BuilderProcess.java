@@ -1422,6 +1422,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 free.add(stand.immutable());
             }
         }
+        free.sort(Comparator.comparingDouble(stand -> stand.distSqr(pos))); // there may be more than we take
         for (Direction against : Direction.values()) {
             BlockPos on = pos.relative(against);
             BlockState there = ctx.world().getBlockState(on);
@@ -1850,7 +1851,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
             boolean loaded = bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z);
-            boolean turns = loaded && desired != null && isUpToTheClick(dry(desired));
+            boolean turns = loaded && desired != null && isTurned(desired) && isUpToTheClick(dry(desired));
             if (turns || loaded && desired != null && desired.hasProperty(BlockStateProperties.WATERLOGGED) && carries(desired.getBlock())) {
                 // like slabs: others of them around it are under water too, and we don't walk over those to get right above it
                 boolean nothingBeside = turns && sidesToClickOn(bcc, pos, desired).isEmpty();
