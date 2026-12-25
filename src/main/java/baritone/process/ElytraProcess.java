@@ -588,13 +588,6 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return this.hop.isInHop();
     }
 
-    /**
-     * A swarm has something else to do for a bot that has landed on the way
-     */
-    private boolean isForSwarm() {
-        return !Baritone.settings().swarmPlanner.value.isEmpty();
-    }
-
     /** Whether we're in the middle of a jump to take off again. Nobody else should press a key then */
     public boolean isTakingOff() {
         return this.isActive() && this.hop.isInHop();
