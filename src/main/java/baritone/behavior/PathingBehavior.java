@@ -406,7 +406,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      */
     private boolean floatBack() {
         LocalPlayer player = ctx.player();
-        if (goal == null || player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
+        // #goal only marks a place. whoever walks there by hand needs the keys, all the more with a shulker around
+        boolean onlyMarked = baritone.getPathingControlManager().mostRecentCommand().filter(command -> command.commandType == PathingCommandType.CANCEL_AND_SET_GOAL).isPresent();
+        if (goal == null || onlyMarked || player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
                 || player.isFallFlying() || baritone.getElytraProcess().isActive()) {
             if (floating) {
                 floating = false;
