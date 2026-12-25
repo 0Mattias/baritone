@@ -98,6 +98,11 @@ pub struct Talker {
     chest: Option<(Place, Json)>,
     /// What it has put down itself
     pub own: Vec<(Dim, Item, Place)>,
+    /// Furnaces that still have something of its in them: what went in, how much, and what comes out
+    filled: Vec<(Dim, Place, String, u32)>,
+    /// Those that it is about to fill, and the one that it is at
+    loads: Vec<(Place, u32)>,
+    busy: Option<(Place, Option<(String, u32)>)>,
     /// The lowest block of the hole in a portal, by where it was seen or built
     portals: Vec<(Dim, Place)>,
     burning_portals: Vec<(Dim, Place)>,
@@ -207,6 +212,9 @@ impl Talker {
             tries: 0,
             shaft: None,
             goal: 0,
+            filled: vec![],
+            loads: vec![],
+            busy: None,
             last: None,
             spot: [0.0; 3],
             put: None,
@@ -603,6 +611,10 @@ impl Talker {
                 bag.add(item, n.f() as u32);
             }
         }
+        // what is in the furnaces next to it is as good as in the bag
+        for f in self.filled.iter().filter(|f| f.0 == self.dim && self.far(f.1) < 24.0) {
+            bag.add(names::item(&f.2), f.3);
+        }
         bag.tools = self.me.get("tools").list().iter().filter_map(tool).filter(|t| t.item != Item::Junk).collect();
         // one kind of junk is like another here, but not in the bag
         let kinds = |of: &dyn Fn(Item) -> bool| -> u32 { self.me.get("bag").entries().iter().map(|(name, n)| (names::item(name), n.f() as u32)).filter(|i| i.0.lasts().is_none() && of(i.0)).map(|(i, n)| n.div_ceil(i.stack())).sum() };
@@ -679,6 +691,8 @@ impl Talker {
         self.goal = 0;
         self.spot = [f64::NAN; 3];
         self.last = None;
+        self.loads.clear();
+        self.busy = None;
     }
 
     /// Once a tick, after what there was to hear
@@ -938,10 +952,59 @@ impl Talker {
             Order::Smelt { item, n } => {
                 let Some(r) = recipe(item) else { return stuck(Why::Refused) };
                 let Some(at) = self.mine(Item::Furnace, 48.0) else { return stuck(Why::NoneSeen) };
+                let from = self.holds(r.from[0].0);
+                let raw: u32 = from.iter().map(|f| f.1).sum();
                 if phase == 0 {
                     self.goal = self.count(item) + n;
+                    // one furnace takes ten seconds for each. so the others next to it get their share first
+                    let near = |p: Place| (p[0] - at[0]).hypot(p[2] - at[2]).hypot(p[1] - at[1]);
+                    let more: Vec<Place> = self.own.iter().filter(|o| o.0 == self.dim && o.1 == Item::Furnace && o.2 != at && near(o.2) < 6.0 && !self.filled.iter().any(|f| f.1 == o.2)).map(|o| o.2).take(2).collect();
+                    let all = raw.min(n);
+                    let each = all / (more.len() as u32 + 1);
+                    if all >= 12 && from.len() == 1 && !more.is_empty() && self.count(Item::Coal) >= each.div_ceil(8) * (more.len() as u32 + 1) {
+                        self.loads = more.into_iter().map(|p| (p, each)).collect();
+                    }
                 }
-                if last == Some(Ok(())) || self.count(item) >= self.goal {
+                let mut last = last;
+                match self.busy.take() {
+                    Some((p, Some((what, k)))) => {
+                        match last.take() {
+                            Some(Ok(())) => self.filled.push((self.dim, p, what, k)),
+                            _ => self.loads.clear(),
+                        }
+                    }
+                    Some((p, None)) => {
+                        self.filled.retain(|f| f.1 != p);
+                        if last.take() == Some(Err("noway".into())) {
+                            self.own.retain(|o| o.2 != p);
+                        }
+                    }
+                    None => {}
+                }
+                if self.count(item) >= self.goal {
+                    return End(How::Done);
+                }
+                // each kind of meat becomes its own kind of food, and the bot counts by name
+                let made = |raw: &str| match raw {
+                    "beef" | "porkchop" | "mutton" => format!("cooked_{raw}"),
+                    _ => names::name(item).into(),
+                };
+                let has = |me: &Self, make: &str| me.me.get("bag").get(make).f() as u32;
+                let fuel: Vec<String> = [Item::Coal, Item::Planks, Item::Log].into_iter().flat_map(|i| self.holds(i)).map(|h| h.0).collect();
+                if let Some((p, k)) = self.loads.pop() {
+                    let (what, burns) = (from[0].0.clone(), &fuel[0]);
+                    self.busy = Some((p, Some((what.clone(), k))));
+                    return Act(act("smelt").with("make", &*made(&what)).with("n", k).with("from", &*what).with("fuel", &**burns).with("leave", k.div_ceil(8)).with("at", p));
+                }
+                let full: Vec<(Place, String, u32)> = self.filled.iter().filter(|f| f.0 == self.dim && names::item(&f.2) == r.from[0].0 && self.far(f.1) < 48.0).map(|f| (f.1, f.2.clone(), f.3)).collect();
+                if let Some((p, what, k)) = full.first()
+                    && (raw == 0 || last == Some(Ok(())))
+                {
+                    let make = made(what);
+                    self.busy = Some((*p, None));
+                    return Act(act("smelt").with("make", &*make).with("n", has(self, &make) + k).with("from", &**what).with("fuel", fuel.first().map_or("coal", |f| f)).with("at", *p));
+                }
+                if last == Some(Ok(())) {
                     return End(How::Done);
                 }
                 if let Some(Err(why)) = &last
@@ -952,19 +1015,13 @@ impl Talker {
                     }
                     return stuck(failed(why));
                 }
-                let from = self.holds(r.from[0].0);
-                let fuel: Vec<String> = [Item::Coal, Item::Planks, Item::Log].into_iter().flat_map(|i| self.holds(i)).map(|h| h.0).collect();
                 let (Some(from), Some(fuel)) = (from.first(), fuel.get(self.tries as usize)) else {
                     return if phase > 1 && from.is_empty() { End(How::Done) } else { stuck(Why::Lacks) };
                 };
-                // each kind of meat becomes its own kind of food, and the bot counts by name
-                let make = match &*from.0 {
-                    raw @ ("beef" | "porkchop" | "mutton") => format!("cooked_{raw}"),
-                    _ => names::name(item).into(),
-                };
-                let has = self.me.get("bag").get(&make).f() as u32;
-                let some = (self.goal - self.count(item)).min(from.1);
-                let a = act("smelt").with("make", &*make).with("n", has + some).with("from", &*from.0).with("fuel", &**fuel).with("at", at);
+                let make = made(&from.0);
+                let waits: u32 = full.iter().map(|f| f.2).sum();
+                let some = (self.goal - self.count(item)).saturating_sub(waits).clamp(1, from.1);
+                let a = act("smelt").with("make", &*make).with("n", has(self, &make) + some).with("from", &*from.0).with("fuel", &**fuel).with("at", at);
                 if last.is_some() {
                     self.tries += (self.tries < 6) as u32;
                 }

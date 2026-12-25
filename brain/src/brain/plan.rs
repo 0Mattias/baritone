@@ -123,7 +123,7 @@ impl Brain {
                 }
                 At::Furnace => {
                     // coal for all of it, or planks if there is no coal
-                    let fuel = n.div_ceil(8);
+                    let fuel = if missing < 12 { n.div_ceil(8) } else { n.div_ceil(8) + 2 };
                     if s.bag.count(Item::Coal) < fuel && s.bag.count(Item::Planks) + s.bag.count(Item::Log) < missing.min(12)
                         && let Some(order) = self.want(s, Item::Coal, fuel)
                     {
@@ -484,11 +484,21 @@ impl Brain {
         if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 1) && s.bag.free() > 4 {
             if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 2 && t.left > 60) && s.bag.count(Item::RawIron) + s.bag.count(Item::Iron) < 36 {
                 self.say("dark up here, so get iron");
-                return Some(Order::Mine { what: Find::Iron, n: 36 }).filter(|_| s.how != How::Stuck(Why::NoneSeen));
+                return Some(Order::Mine { what: Find::Iron, n: 36 - s.bag.count(Item::Iron) }).filter(|_| s.how != How::Stuck(Why::NoneSeen));
             }
         }
         self.say("dark, and no bed");
-        Some(if useable(&Order::Hide) && s.how != How::Stuck(Why::Refused) { Order::Hide } else { self.explore(s, 60.0) })
+        if useable(&Order::Hide) && s.how != How::Stuck(Why::Refused) {
+            if s.shut_in || s.bag.blocks() > 1 {
+                return Some(Order::Hide);
+            }
+            // nothing to close a hole with. the wood for the next tools it needs anyway
+            if s.bag.best_pick().is_none() && s.bag.count(Item::Log) < 6 {
+                self.say("wood, while it is dark");
+                return Some(Order::Mine { what: Find::Logs, n: 6 });
+            }
+        }
+        Some(self.explore(s, 60.0))
     }
 
     /// Tools, food, a bed, iron, and what is made from it
@@ -512,6 +522,12 @@ impl Brain {
         }
         if s.bag.food() < 16.0 && raw >= 16.0 {
             return self.want(s, Item::Meat, s.bag.count(Item::Meat) + s.bag.count(Item::RawMeat));
+        }
+        // with the iron for it in the bag nothing helps more than wearing it
+        if s.bag.count(Item::Iron) >= 20 && s.armour() < 13.0
+            && let Some(order) = self.iron(s)
+        {
+            return Some(order);
         }
         // a bed, as soon as there are sheep or a village. it doesn't go out of its way for long
         if !s.bag.has(Item::Bed) && (self.mem.bed.is_none() || self.home_bed_stays.is_some()) {
