@@ -27,7 +27,7 @@ public final class Clock {
         begun = System.nanoTime();
     }
 
-    /** gap: ms since the last tick times the timer, 50 when all is well. All in the test's own time, as everything else here */
+    /** gap: ms since the last tick, 50 when all is well and without a timer. A game looks 120 times a second whether one is due. All in the test's own time, as everything else here */
     static void tick(Minecraft mc, float gap, float timer) {
         if (!ON || mc.level == null) {
             return;
@@ -37,7 +37,8 @@ public final class Clock {
         // the server says every second what time it is. a game that is ahead of it by some ticks has a server that's behind
         boolean serverIsBehind = timer == 1 && time < gameTime - 1 && time > gameTime - 200;
         gameTime = time;
-        double now = gap > 90 || serverIsBehind ? .6 : gap > 70 || busy > 25 ? .85 : busy > 15 ? 1 : 1.004;
+        float late = gap - 50 / timer;
+        double now = late > 40 || serverIsBehind ? .6 : late > 20 || busy > 25 ? .85 : busy > 15 ? 1 : 1.004;
         // the clock is everybody's, so not on every tick for next to nothing
         factor *= now;
         if (now < 1 || factor > 1.02) {

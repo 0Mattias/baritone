@@ -87,7 +87,7 @@ public final class Lab {
         long now = System.nanoTime();
         long gap = (now - lastNanos) / 1000;
         lastNanos = now;
-        Clock.tick(mc, gap / 1000F * timer(), timer());
+        Clock.tick(mc, gap / 1000F, timer());
         if (p == null || mc.level == null) {
             return;
         }
