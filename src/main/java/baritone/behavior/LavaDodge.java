@@ -54,6 +54,24 @@ final class LavaDodge {
     private LavaDodge() {}
 
     /**
+     * Whether there is any right beside us. Without that there's nothing to look into
+     */
+    static boolean isClose(IPlayerContext ctx) {
+        BetterBlockPos feet = ctx.playerFeet();
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                for (int y = -1; y <= 2; y++) {
+                    BlockPos pos = new BlockPos(feet.x + x, feet.y + y, feet.z + z);
+                    if (isLava(ctx.world(), pos) || isFire(ctx.world(), pos)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether lava or fire touches us. That we burn from before is nothing that a step would change
      */
     static boolean burns(IPlayerContext ctx) {
