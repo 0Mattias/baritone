@@ -9,7 +9,7 @@ use swarm_planner::intercept::How;
 use swarm_pilot::runner::{Eyes, Style};
 use swarm_run::{Setup, Show, Start};
 
-const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp|posts] [--flights 20] [--how net|rush|alone|net,alone]
+const USAGE: &str = "swarm-run RUNNER [--bots 3] [--start ring|camp|posts|behind] [--flights 20] [--how net|rush|alone|net,alone]
           [--origin X,Y,Z] [--heading DEGREES] [--floor Y] [--roof Y] [--react 5] [--sight 128] [--wide 180] [--seconds 60]
           [--style rule,dodge,dive,stop,back,ram,weave,low,mixed,sly|all] [--eyes all|screen] [--seed 1]
           [--home X,Y,Z] [--listen 127.0.0.1:4747] [--out flights]
@@ -87,8 +87,13 @@ fn serve(mut show: Show, hear: &Receiver<News>, out: &str) {
     let mut t: Vec<_> = touched.into_iter().collect();
     t.sort();
     for (how, (hit, all)) in t { println!("{how}: touched in {hit} of {all} flights"); }
-    let sum = |f: fn(&swarm_run::measure::Trouble) -> u32| show.flown.iter().flat_map(|(f, _)| f.trouble.values()).map(f).sum::<u32>();
-    println!("walls hit: {}, came down: {}, died: {}", sum(|t| t.walls), sum(|t| (t.down && !t.died) as u32), sum(|t| t.died as u32));
+    // The runner by itself, so that the first numbers say how well the bots fly.
+    let runner = show.runner().to_string();
+    let sum = |its: bool, f: fn(&swarm_run::measure::Trouble) -> u32| show.flown.iter().flat_map(|(f, _)| &f.trouble).filter(|(b, _)| (**b == runner) == its).map(|(_, t)| f(t)).sum::<u32>();
+    let all = |its: bool| (sum(its, |t| t.walls), sum(its, |t| (t.down && !t.died) as u32), sum(its, |t| t.died as u32));
+    let ((w, c, d), (rw, rc, rd)) = (all(false), all(true));
+    println!("walls hit: {w}, came down: {c}, died: {d}");
+    println!("and the runner: {rw} walls, came down {rc} times, died {rd} times");
 }
 
 fn stamp() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
@@ -110,7 +115,7 @@ fn read(args: Vec<String>) -> Result<(Setup, String, String), String> {
         match a.as_str() {
             "--bots" => set.bots = v.parse().map_err(|_| bad(()))?,
             "--flights" => flights = v.parse().map_err(|_| bad(()))?,
-            "--start" => set.start = match v.as_str() { "ring" => Start::Ring, "camp" => Start::Camp, "posts" => Start::Posts, _ => return Err(bad(())) },
+            "--start" => set.start = match v.as_str() { "ring" => Start::Ring, "camp" => Start::Camp, "posts" => Start::Posts, "behind" => Start::Behind, _ => return Err(bad(())) },
             "--how" => how = v.split(',').map(|h| match h { "net" => Ok(How::Net), "rush" => Ok(How::Rush), "alone" => Ok(How::Alone), _ => Err(bad(())) }).collect::<Result<_, _>>()?,
             "--style" if v == "all" => styles = Style::ALL.to_vec(),
             "--style" => styles = v.split(',').map(|k| Style::read(k).ok_or(bad(()))).collect::<Result<_, _>>()?,

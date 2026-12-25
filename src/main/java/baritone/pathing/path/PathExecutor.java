@@ -34,6 +34,7 @@ import baritone.pathing.movement.movements.*;
 import baritone.utils.BlockStateInterface;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
@@ -61,6 +62,8 @@ public class PathExecutor implements IPathExecutor, Helper {
     private static final int MAX_TIMES_PUT_BACK = 10;
 
     private final IPath path;
+    private BlockPos[] validPositions; // of all of its movements, from the first time they're needed on
+    private int[] validCoordinates;
     private int pathPosition;
     private int ticksAway;
     private int ticksOnCurrent;
@@ -152,7 +155,7 @@ public class PathExecutor implements IPathExecutor, Helper {
                 }
             }
         }
-        Pair<Double, BlockPos> status = closestPathPos(path);
+        Pair<Double, BlockPos> status = closestPathPos();
         if (possiblyOffPath(status, MAX_DIST_FROM_PATH)) {
             ticksAway++;
             System.out.println("FAR AWAY FROM PATH FOR " + ticksAway + " TICKS. Current distance: " + status.first() + ". Threshold: " + MAX_DIST_FROM_PATH);
@@ -312,15 +315,39 @@ public class PathExecutor implements IPathExecutor, Helper {
         return putBackForGood;
     }
 
-    private Pair<Double, BlockPos> closestPathPos(IPath path) {
+    Pair<Double, BlockPos> closestPathPos() {
+        BlockPos[] validPositions = this.validPositions;
+        int[] validCoordinates = this.validCoordinates;
+        // the sets that they come in take their time, and this looks at all of them in every tick. only in a stair they aren't
+        // always the same, see MovementAscend
+        boolean inStair = BlockStateInterface.getBlock(ctx, ctx.playerFeet()) instanceof StairBlock;
+        if (validPositions == null || inStair) {
+            validPositions = path.movements().stream().flatMap(movement -> ((Movement) movement).getValidPositions().stream()).toArray(BlockPos[]::new);
+            validCoordinates = new int[validPositions.length * 3];
+            for (int i = 0; i < validPositions.length; i++) {
+                validCoordinates[i * 3] = validPositions[i].getX();
+                validCoordinates[i * 3 + 1] = validPositions[i].getY();
+                validCoordinates[i * 3 + 2] = validPositions[i].getZ();
+            }
+            this.validPositions = inStair ? null : validPositions;
+            this.validCoordinates = validCoordinates;
+        }
+        Vec3 player = ctx.player().position();
+        double bestSq = Double.POSITIVE_INFINITY;
         double best = -1;
         BlockPos bestPos = null;
-        for (IMovement movement : path.movements()) {
-            for (BlockPos pos : ((Movement) movement).getValidPositions()) {
-                double dist = VecUtils.entityDistanceToCenter(ctx.player(), pos);
+        for (int i = 0; i < validPositions.length; i++) {
+            // the distance to its center, as in VecUtils.distanceToCenter
+            double x = validCoordinates[i * 3] + 0.5 - player.x;
+            double y = validCoordinates[i * 3 + 1] + 0.5 - player.y;
+            double z = validCoordinates[i * 3 + 2] + 0.5 - player.z;
+            double distSq = x * x + y * y + z * z;
+            if (distSq < bestSq) {
+                double dist = Math.sqrt(distSq);
                 if (dist < best || best == -1) {
+                    bestSq = distSq;
                     best = dist;
-                    bestPos = pos;
+                    bestPos = validPositions[i];
                 }
             }
         }

@@ -38,23 +38,43 @@ pub struct Settings {
     pub patience: i64,
     /// Ticks for the whole job.
     pub limit: i64,
+    /// For how many ticks bots that soar go on after a flyer that nobody sees any more.
+    pub trust: i64,
     pub how: How,
 }
 impl Settings {
-    pub fn new(target: &str) -> Self { Settings { target: target.into(), min: 3, max: 8, floor: 64., roof: 320., wide: 180., touches: 1, patience: 200, limit: 2400, how: How::Net } }
+    pub fn new(target: &str) -> Self { Settings { target: target.into(), min: 3, max: 8, floor: 64., roof: 320., wide: 180., touches: 1, patience: 200, limit: 2400, trust: 800, how: How::Net } }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Phase { Placing, Closing }
 
-pub struct Intercept { pub set: Settings, phase: Phase, begun: Option<i64>, whole: i64, touches: u32, slots: BTreeMap<String, Vec3>, waits: BTreeMap<String, Vec3> }
+pub struct Intercept { pub set: Settings, phase: Phase, begun: Option<i64>, whole: i64, touches: u32, slots: BTreeMap<String, Vec3>, waits: BTreeMap<String, Vec3>, /** Whether the whole crew climbs and dives. */ soar: bool,
+    /// When the flyer was last seen, and the place of the bot nearest to it.
+    by: (i64, Vec3),
+    /// Where it is taken to be, since a tick, after nobody found it where it should have been.
+    fled: Option<Fix>,
+}
 
 impl Intercept {
-    pub fn new(set: Settings) -> Self { Intercept { set, phase: Phase::Placing, begun: None, whole: 0, touches: 0, slots: BTreeMap::new(), waits: BTreeMap::new() } }
+    pub fn new(set: Settings) -> Self { Intercept { set, phase: Phase::Placing, begun: None, whole: 0, touches: 0, slots: BTreeMap::new(), waits: BTreeMap::new(), soar: false, by: (i64::MIN, [0.; 3]), fled: None } }
     fn flat(&self, n: usize) -> bool { n < 4 || self.set.roof - self.set.floor < 1.5 * self.set.wide }
 
     fn end(&self, stage: Stage) -> Plan { Plan { stage, acts: BTreeMap::new(), net: vec![] } }
 }
+
+/// Somebody who wasn't seen for so many ticks is out of sight. Until then a place may only be late, and one who stands still is
+/// told of every 10 ticks.
+const UNSEEN: i64 = 25;
+/// So many blocks inside the range of sight it would certainly be seen.
+const INSIDE: f64 = 15.;
+/// Further off than this share of the range of sight, somebody can have flown out of it.
+const EDGE: f64 = 0.6;
+/// For how many ticks somebody who vanished from close by is still looked for.
+const NEARBY: i64 = 350;
+/// No server shows players further off, and nobody flies faster for long.
+const MOST_VIEW: f64 = 512.;
+const FASTEST: f64 = 3.;
 
 /// How closed the net is: over every way out, how well the best placed bot covers it, and then the worst of those. 1 would be
 /// a bot in every direction. Below 0 there is a way out that leads away from everyone.
@@ -112,7 +132,8 @@ impl Job for Intercept {
     fn fits(&self, bot: &Bot, others: &BTreeMap<String, Track>, now: i64) -> Option<f64> {
         if !bot.knows("meet") || !bot.knows("fly") { return None; }
         // Nobody joins a net that is already closing: it would only show the flyer the way out.
-        if self.phase == Phase::Closing && self.begun.is_some() { return None; }
+        // With bots that soar there's no net.
+        if self.phase == Phase::Closing && self.begun.is_some() && !(self.soar && bot.soars()) { return None; }
         let me = bot.fix()?.on(now);
         Some(others.get(&self.set.target).and_then(|t| t.fix()).map_or(0., |f| len(sub(f.on(now), me))))
     }
@@ -120,18 +141,28 @@ impl Job for Intercept {
     fn touched(&mut self, _bot: &str, other: &str, _now: i64) { if other == self.set.target { self.touches += 1; } }
 
     fn plan(&mut self, v: &View) -> Plan {
-        let s = self.set.clone();
+        let mut s = self.set.clone();
+        // Bots that climb and dive are faster than a flyer on fireworks. They catch up from anywhere, and a net first only costs time.
+        let soar = !v.crew.is_empty() && v.crew.iter().all(|b| b.soars());
+        self.soar = soar;
+        if soar && s.how == How::Net { s.how = How::Rush; }
         if self.touches >= s.touches { return self.end(Stage::Done(format!("{} touched", s.target))); }
-        let fix = v.others.get(&s.target).filter(|t| t.known() && t.age(v.now) <= 40).and_then(|t| t.fix());
+        let fix = v.others.get(&s.target).filter(|t| if soar { t.age(v.now) <= if self.begun.is_some() { s.trust } else { 40 } } else { t.known() && t.age(v.now) <= 40 }).and_then(|t| t.fix());
         if v.crew.len() < s.min {
             let why = format!("{} bots, needs {}", v.crew.len(), s.min);
             return if self.begun.is_some() { self.end(Stage::Off(format!("too few left: {why}"))) } else { self.wait(v, why) };
         }
+        let fix = fix.map(|f| swarm_pilot::soar::lost(f, v.now));
+        let sure = v.others.get(&s.target).is_some_and(|t| t.known());
+        let fix = if soar { fix.and_then(|f| self.after(v, f, sure)) } else { fix };
         let Some(f) = fix else {
+            // Those can still catch up when somebody sees it again.
+            if soar && self.begun.is_none_or(|b| v.now - b <= s.limit) { return self.wait(v, format!("nobody sees {}", s.target)); }
             return if self.begun.is_some() { self.end(Stage::Off(format!("lost sight of {}", s.target))) } else { self.wait(v, format!("nobody sees {}", s.target)) };
         };
         if self.begun.is_none() { self.whole = v.now; }
         let begun = *self.begun.get_or_insert(v.now);
+        self.waits.clear();
         if v.now - begun > s.limit { return self.end(Stage::Off("took too long".into())); }
 
         let here = f.on(v.now);
@@ -148,12 +179,41 @@ impl Job for Intercept {
             if !noticed || cover > 0. { self.whole = v.now; }
             if around && cover > if noticed { 0.1 } else { 0.8 * best_cover(bots.len(), flat) } { self.phase = Phase::Closing; self.whole = v.now; }
         }
-        if self.phase == Phase::Closing { return self.close(v, f, cover); }
+        if self.phase == Phase::Closing { return self.close(v, f, cover, s.how); }
         self.place(v, f, &bots, flat)
     }
 }
 
 impl Intercept {
+    /// Where to go after somebody who may be out of sight, or None when nobody can tell. Players are shown to each other up to a
+    /// distance, so who gets out of sight at the edge of it is further away than that. If it should be nearer by the way it went, it has
+    /// turned round, and it flees from the bot that was nearest. Who vanishes from close by has died or left, and isn't looked for long.
+    fn after(&mut self, v: &View, f: Fix, sure: bool) -> Option<Fix> {
+        let bots: Vec<Vec3> = v.crew.iter().filter_map(|b| b.fix()).map(|b| b.on(v.now)).collect();
+        let off = |b: &Vec3, p: Vec3| (b[0] - p[0]).hypot(b[2] - p[2]);
+        let nearest = |p: Vec3| bots.iter().copied().min_by(|a, b| off(a, p).total_cmp(&off(b, p)));
+        // Two bots with a tick between them, or a teleport, and it seems to fly at any speed.
+        let still = Fix { vel: if sure { mul(f.vel, (FASTEST / len(f.vel).max(1e-9)).min(1.)) } else { [0.; 3] }, ..f };
+        if f.t != self.by.0 { (self.by, self.fled) = ((f.t, nearest(f.at)?), None); }
+        if v.now - f.t <= UNSEEN { return Some(still); }
+        // It can have been a bot outside the crew that saw it.
+        let seen = v.others.get(&self.set.target).and_then(|t| t.off).unwrap_or(MOST_VIEW);
+        let gone = seen.min(off(&self.by.1, f.at)).min(MOST_VIEW);
+        let far = v.far.max(gone);
+        if gone < far * EDGE { return (v.now - f.t <= self.set.trust.min(NEARBY)).then_some(still); }
+        let went = self.fled.unwrap_or(still);
+        let here = went.on(v.now);
+        if (sure || self.fled.is_some()) && off(&nearest(here)?, here) > far - INSIDE { return Some(Fix { at: here, vel: went.vel, t: v.now }); }
+        let (from, by) = if self.fled.is_none() { (f.at, self.by.1) } else { (here, nearest(here)?) };
+        let mut way = [from[0] - by[0], 0., from[2] - by[2]];
+        if len(way) < 1. { way = [went.vel[0], 0., went.vel[2]]; }
+        let vel = mul(unit(way), CRUISE);
+        let mut at = if self.fled.is_none() { add(from, mul(vel, (v.now - f.t) as f64)) } else { from };
+        // Not there either. Then it is still further out.
+        for _ in 0..60 { if nearest(at).is_none_or(|b| off(&b, at) > far) { break; } at = add(at, mul(unit(way), 10.)); }
+        self.fled = Some(Fix { at, vel, t: v.now });
+        self.fled
+    }
     fn wait(&mut self, v: &View, why: String) -> Plan {
         // Stay up around where they were when the wait began, so that nobody lands with the job about to start.
         let mut acts = BTreeMap::new();
@@ -164,10 +224,10 @@ impl Intercept {
         Plan { stage: Stage::Waiting(why), acts, net: vec![] }
     }
 
-    fn close(&mut self, v: &View, f: Fix, cover: f64) -> Plan {
+    fn close(&mut self, v: &View, f: Fix, cover: f64, how: How) -> Plan {
         if cover > 0. { self.whole = v.now; }
-        if self.set.how == How::Net && v.now - self.whole > self.set.patience { return self.end(Stage::Off(format!("{} got out of the net", self.set.target))); }
-        let act = Act::Meet { other: self.set.target.clone(), at: f.at, vel: f.vel, from: f.t, alone: self.set.how == How::Alone };
+        if how == How::Net && v.now - self.whole > self.set.patience { return self.end(Stage::Off(format!("{} got out of the net", self.set.target))); }
+        let act = Act::Meet { other: self.set.target.clone(), at: f.at, vel: f.vel, from: f.t, alone: how == How::Alone };
         Plan { stage: Stage::Going("closing in".into()), acts: v.crew.iter().map(|b| (b.id.clone(), act.clone())).collect(), net: vec![] }
     }
 

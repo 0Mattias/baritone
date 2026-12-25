@@ -43,6 +43,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.awt.*;
 import java.util.function.BiFunction;
@@ -113,6 +114,10 @@ public interface IRenderer {
 
     StagedVertexBuffer.Draw[] draw = {null};
     float[] color = new float[]{1.0F, 1.0F, 1.0F, 255.0F};
+
+    // one thread draws, so that one of each is enough. there can be thousands of lines in a frame
+    Vector3f position = new Vector3f();
+    Vector3f normal = new Vector3f();
 
     static void glColor(Color color, float alpha) {
         float[] colorComponents = color.getColorComponents(null);
@@ -185,8 +190,12 @@ public interface IRenderer {
     ) {
         PoseStack.Pose pose = stack.last();
 
-        bufferBuilder.addVertex(pose, x1, y1, z1).setColor(color[0], color[1], color[2], color[3]).setNormal(pose, nx, ny, nz).setLineWidth(lineWidth);
-        bufferBuilder.addVertex(pose, x2, y2, z2).setColor(color[0], color[1], color[2], color[3]).setNormal(pose, nx, ny, nz).setLineWidth(lineWidth);
+        // what addVertex(pose, ...) and setNormal(pose, ...) do, without a new vector for each of them
+        pose.transformNormal(nx, ny, nz, normal);
+        pose.pose().transformPosition(x1, y1, z1, position);
+        bufferBuilder.addVertex(position.x, position.y, position.z).setColor(color[0], color[1], color[2], color[3]).setNormal(normal.x, normal.y, normal.z).setLineWidth(lineWidth);
+        pose.pose().transformPosition(x2, y2, z2, position);
+        bufferBuilder.addVertex(position.x, position.y, position.z).setColor(color[0], color[1], color[2], color[3]).setNormal(normal.x, normal.y, normal.z).setLineWidth(lineWidth);
     }
 
     static void emitAABB(BufferBuilder bufferBuilder, PoseStack stack, AABB aabb, float lineWidth) {
