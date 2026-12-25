@@ -105,6 +105,25 @@ public final class SwarmBot {
         boolean loaded(Vec3 at);
 
         /**
+         * Durability left on all other elytra that it could put on in the air
+         */
+        default int spareElytra() {
+            return 0;
+        }
+
+        /**
+         * Puts on the best of those in place of the one that is worn
+         */
+        default void changeElytra() {}
+
+        /**
+         * How high the land reaches in that column, water and leaves included, or {@code NaN} where nothing is loaded
+         */
+        default double top(final Vec3 at) {
+            return Double.NaN;
+        }
+
+        /**
          * Whether that ground hurts whoever stands on it, like magma, or what grows, burns or lies there
          *
          * @param feet as high as {@link #dryGround} says
@@ -339,6 +358,19 @@ public final class SwarmBot {
     private static final double UNKNOWN_HEIGHT = 200;
     private static final double UNKNOWN_CLIMB = 0.75;
     private static final double UNKNOWN_SKY = 128;
+    // a scout looks this far ahead and to the sides for land that it has to get over, and by this much
+    private static final double SCOUT_AHEAD = 144;
+    private static final double SCOUT_STEP = 12;
+    private static final double SCOUT_SIDE = 12;
+    private static final double SCOUT_ROOM = 25;
+    // this near the land should be there. where it isn't, it may be as high as this
+    private static final double SCOUT_NEAR_BY = 80;
+    private static final double SCOUT_UNKNOWN = 120;
+    // how far to the side it looks while it waits for land
+    private static final double SCOUT_CIRCLE = 0.6;
+    private static final double SCOUT_NEAR = 40;
+    // a scout puts on a fresh elytra when there is this little left of the old one
+    private static final int CHANGE_ELYTRA = 8;
     // it takes up to 80 points of an elytra to come down from where it climbs to
     private static final int SOAR_ELYTRA = 100;
 
@@ -348,6 +380,8 @@ public final class SwarmBot {
     private final boolean moves;
     private boolean refills = true;
     private boolean scans;
+    private boolean scouts;
+    private SwarmWave wave = new SwarmWave();
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
@@ -458,11 +492,22 @@ public final class SwarmBot {
         this.refills = refills;
     }
 
+    private boolean fetches() {
+        return (this.moves || this.scouts) && this.refills && this.work != null;
+    }
+
     /**
      * Whether somebody answers when the planner asks for the land, see {@link SwarmLand}
      */
     public void scans(final boolean scans) {
         this.scans = scans;
+    }
+
+    /**
+     * Whether it goes out to look at the land, see {@link SwarmSigns}
+     */
+    public void scouts(final boolean scouts) {
+        this.scouts = scouts;
     }
 
     /**
@@ -487,13 +532,16 @@ public final class SwarmBot {
         if (this.scans) {
             can.add("scan"); // a question, like "look"
         }
+        if (this.scouts) {
+            can.add("scout");
+        }
         if (this.moves) {
             can.add("sweep");
             can.add("guard");
             can.add("hurt"); // not an order either. it says so when it hears of that
-            if (this.work != null && this.refills) {
-                can.add("refill");
-            }
+        }
+        if (this.fetches()) {
+            can.add("refill");
         }
         if (this.work != null) {
             this.work.connected();
@@ -555,6 +603,8 @@ public final class SwarmBot {
                 return "staying with " + this.order.other;
             case GLIDE:
                 return "gliding";
+            case SCOUT:
+                return "scouting";
             case TRAVEL:
                 return "travelling";
             default:
@@ -588,7 +638,7 @@ public final class SwarmBot {
                 return true;
             }
             this.newest = read.n;
-            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.moves && this.refills && this.work != null) {
+            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.fetches()) {
                 if (this.supplies == null || !this.supplies.goesOnWith(read)) {
                     this.work.drop();
                     this.supplies = new SwarmSupplies(read);
@@ -608,12 +658,15 @@ public final class SwarmBot {
             if (this.work != null) {
                 this.work.drop(); // whatever this order is, it ends the one before
             }
-            if (read.kind == SwarmOrder.Kind.UNKNOWN || read.kind == SwarmOrder.Kind.REFILL || !this.moves && (read.kind == SwarmOrder.Kind.SWEEP || read.kind == SwarmOrder.Kind.GUARD)) {
+            if (read.kind == SwarmOrder.Kind.UNKNOWN || read.kind == SwarmOrder.Kind.REFILL || read.kind == SwarmOrder.Kind.SCOUT && !this.scouts || !this.moves && (read.kind == SwarmOrder.Kind.SWEEP || read.kind == SwarmOrder.Kind.GUARD)) {
                 this.cannot(read.n, "don't know how", now);
                 return true;
             }
             if (read.kind == SwarmOrder.Kind.LAND && this.order == null) {
                 return true; // nothing to come down from
+            }
+            if (read.kind == SwarmOrder.Kind.SCOUT && (this.order == null || this.order.kind != SwarmOrder.Kind.SCOUT)) {
+                this.wave = new SwarmWave();
             }
             this.order = read.later(this.setBack);
             return true;
@@ -722,6 +775,9 @@ public final class SwarmBot {
         final Move move = new Move();
         final boolean stopped = this.glided && !body.gliding();
         this.glided = body.gliding();
+        if (this.scouts && body.gliding() && body.elytra() <= CHANGE_ELYTRA && body.spareElytra() > 0) {
+            body.changeElytra();
+        }
         if (this.supplies != null) {
             this.fetch(body, now, time);
         }
@@ -762,6 +818,15 @@ public final class SwarmBot {
                             : this.dives ? move.look // that would take any dive for a fall
                             : SwarmTouchdown.soften(body, move.look, boosted, this.fallen);
                 }
+            }
+        } else if (this.order.kind == SwarmOrder.Kind.SCOUT && (body.place().roof || flat(this.order.told.at.subtract(body.position())) < SCOUT_NEAR)) {
+            this.landingHeading = null;
+            if (body.place().roof) {
+                this.cannot(this.order.n, "can't scout under a roof", this.clock);
+                this.giveUp(body, move);
+            } else {
+                // there, and nobody has said where to next
+                this.fly(body, time, move, this.order.waitingAt(new Vec3(this.order.told.at.x, body.position().y, this.order.told.at.z), time));
             }
         } else {
             this.landingHeading = null;
@@ -994,13 +1059,13 @@ public final class SwarmBot {
         // from there, so aim at where they must be by now
         final boolean stale = this.pace > 1 && last != null && now - last.time <= STALE_TICKS * this.pace;
         final SwarmFix eye = stale ? new SwarmFix(last.on(now), last.vel, now) : last;
-        final SwarmSoar.Step soaring = order.kind == SwarmOrder.Kind.GUARD ? SwarmGuard.steer(this.me(body, now), order, this.seen(order.other), order.foes.stream().map(this::seen).collect(Collectors.toList()), now)
+        final SwarmSoar.Step soaring = order.kind == SwarmOrder.Kind.SCOUT ? this.scout(body, order) : order.kind == SwarmOrder.Kind.GUARD ? SwarmGuard.steer(this.me(body, now), order, this.seen(order.other), order.foes.stream().map(this::seen).collect(Collectors.toList()), now)
                 : !this.soars(body, order) ? null
                 : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
                 : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
         final Vec3 towards = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
         // without a firework it would only stall up there
-        final Vec3 climb = body.fireworks() == 0 || order.kind == SwarmOrder.Kind.GLIDE || this.isWithThem(body, now, order) ? null : this.overUnknown(body, towards);
+        final Vec3 climb = body.fireworks() == 0 || order.kind == SwarmOrder.Kind.GLIDE || order.kind == SwarmOrder.Kind.SCOUT || this.isWithThem(body, now, order) ? null : this.overUnknown(body, towards);
         final Vec3 steered = climb == null ? towards : climb;
         final int late = this.late(body, now);
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
@@ -1036,6 +1101,28 @@ public final class SwarmBot {
                 }
             }
         }
+    }
+
+    /**
+     * High over whatever is ahead, as far as it's loaded, and otherwise over most mountains
+     */
+    private SwarmSoar.Step scout(final Body body, final SwarmOrder order) {
+        final Vec3 pos = body.position();
+        Vec3 way = SwarmPilot.unit(new Vec3(order.told.at.x - pos.x, 0, order.told.at.z - pos.z));
+        if (!body.loaded(pos.add(way.scale(SCOUT_NEAR_BY)))) {
+            // the server is behind with the land. there is nothing to see on there yet, so round in a circle until there is
+            final Vec3 going = flat(body.motion()) < STALLED ? way : SwarmPilot.unit(new Vec3(body.motion().x, 0, body.motion().z));
+            way = SwarmPilot.unit(going.add(new Vec3(-going.z, 0, going.x).scale(SCOUT_CIRCLE)));
+        }
+        final Vec3 side = new Vec3(-way.z, 0, way.x).scale(SCOUT_SIDE);
+        double highest = Double.NEGATIVE_INFINITY;
+        for (double far = 0; far <= SCOUT_AHEAD; far += SCOUT_STEP) {
+            for (int i = -1; i <= 1; i++) {
+                final double top = body.top(pos.add(way.scale(far)).add(side.scale(i)));
+                highest = Math.max(highest, !Double.isNaN(top) ? top : far < SCOUT_NEAR_BY ? SCOUT_UNKNOWN : highest);
+            }
+        }
+        return this.wave.steer(pos, body.motion(), way, highest + SCOUT_ROOM, order.out);
     }
 
     private SwarmSoar.Me me(final Body body, final long now) {
@@ -1478,7 +1565,8 @@ public final class SwarmBot {
         state.addProperty("hp", body.health());
         state.addProperty("gliding", body.gliding());
         state.addProperty("rockets", body.fireworks());
-        state.addProperty("wing", body.elytra());
+        // for a scout the others count as well, because it puts them on in the air
+        state.addProperty("wing", body.elytra() + (this.scouts && body.elytra() > 0 ? body.spareElytra() : 0));
         state.addProperty("order", this.newest);
         if (this.trip != null) {
             state.addProperty("trip", this.trip.stage);

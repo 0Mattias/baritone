@@ -20,6 +20,9 @@ package baritone.pathing.movement;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -32,6 +35,8 @@ import java.util.Map;
 /**
  * No path ever goes through lava, so from the middle of a lava lake there is none, and a player who stops there sinks.
  * One who doesn't burn right away can swim: this is the way over the surface to the nearest place to stand on.
+ * <p>
+ * Nor does one go through water that flows, so whoever stands in a spring that runs off to all sides has none either
  */
 public final class LavaSwim {
 
@@ -45,15 +50,23 @@ public final class LavaSwim {
      */
     public static List<BetterBlockPos> findShore(IPlayerContext ctx) {
         BetterBlockPos surface = ctx.playerFeet();
-        if (!MovementHelper.isLava(ctx.world().getBlockState(surface))) {
+        boolean water = isStream(ctx, surface);
+        if (!water && !MovementHelper.isLava(ctx.world().getBlockState(surface))) {
             surface = surface.below(); // bobbing up and down
         }
-        while (MovementHelper.isLava(ctx.world().getBlockState(surface.above()))) {
+        if (water) {
+            List<BetterBlockPos> way = search(ctx, surface, true); // at the foot of a waterfall there's no need to climb it
+            if (!way.isEmpty()) {
+                return way;
+            }
+        }
+        while (isLiquid(ctx, surface.above(), water)) {
             surface = surface.above();
         }
-        if (!isOpen(ctx, surface)) {
-            return Collections.emptyList();
-        }
+        return isOpen(ctx, surface, water) ? search(ctx, surface, water) : Collections.emptyList();
+    }
+
+    private static List<BetterBlockPos> search(IPlayerContext ctx, BetterBlockPos surface, boolean water) {
         Map<BetterBlockPos, BetterBlockPos> cameFrom = new HashMap<>();
         ArrayDeque<BetterBlockPos> queue = new ArrayDeque<>();
         cameFrom.put(surface, surface);
@@ -63,6 +76,14 @@ public final class LavaSwim {
             for (Direction direction : Direction.Plane.HORIZONTAL) {
                 BetterBlockPos next = cell.relative(direction);
                 BetterBlockPos shore = canStandAt(ctx, next) ? next : canStandAt(ctx, next.above()) ? next.above() : null;
+                if (water && shore == null && MovementHelper.canWalkThrough(ctx, next) && MovementHelper.canWalkThrough(ctx, next.above())) {
+                    if (isLiquid(ctx, next, true)) {
+                        shore = next; // nothing flows any more, and from there a path goes on
+                    } else {
+                        next = next.below(); // it runs down the hill
+                        shore = canStandAt(ctx, next) ? next : null;
+                    }
+                }
                 if (shore != null) {
                     LinkedList<BetterBlockPos> way = new LinkedList<>();
                     way.add(shore);
@@ -72,7 +93,7 @@ public final class LavaSwim {
                     way.addFirst(surface);
                     return way;
                 }
-                if (isOpen(ctx, next) && cameFrom.putIfAbsent(next, cell) == null) {
+                if (isOpen(ctx, next, water) && cameFrom.putIfAbsent(next, cell) == null) {
                     queue.add(next);
                 }
             }
@@ -94,13 +115,55 @@ public final class LavaSwim {
         return middleOf(way.get(there ? Math.min(nearest + 1, way.size() - 1) : nearest));
     }
 
+    /**
+     * Water falls straight through whoever stands below it, and holds nobody up who has to jump against it. So go on
+     * down here if there's room, and don't wait to be at the top
+     *
+     * @return Whether there's nothing in the way at this height, on the way to there
+     */
+    public static boolean canWade(IPlayerContext ctx, BetterBlockPos feet, Vec3 ahead) {
+        BetterBlockPos next = new BetterBlockPos((int) Math.floor(ahead.x), feet.y, (int) Math.floor(ahead.z));
+        return isFree(ctx, next) && isFree(ctx, next.above())
+                && (MovementHelper.isWater(ctx.world().getBlockState(next)) || MovementHelper.canWalkOn(ctx, next.below()));
+    }
+
+    private static boolean isFree(IPlayerContext ctx, BetterBlockPos cell) {
+        BlockState state = ctx.world().getBlockState(cell);
+        return (MovementHelper.isWater(state) || !MovementHelper.avoidWalkingInto(state)) && state.getCollisionShape(ctx.world(), cell).isEmpty();
+    }
+
     private static Vec3 middleOf(BetterBlockPos pos) {
         return new Vec3(pos.x + 0.5, 0, pos.z + 0.5);
     }
 
-    private static boolean isOpen(IPlayerContext ctx, BetterBlockPos cell) {
-        return MovementHelper.isLava(ctx.world().getBlockState(cell))
-                && MovementHelper.canWalkThrough(ctx, cell.above()) && MovementHelper.canWalkThrough(ctx, cell.above(2));
+    /**
+     * @return Whether there's water that flows here, which no path goes through
+     */
+    public static boolean isStream(IPlayerContext ctx, BetterBlockPos cell) {
+        BlockState state = ctx.world().getBlockState(cell);
+        return isLiquid(ctx, cell, true) && (state.getFluidState().getAmount() != 8 || isFalling(state.getFluidState())
+                || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> MovementHelper.possiblyFlowing(ctx.world().getBlockState(cell.relative(side)))));
+    }
+
+    private static boolean isLiquid(IPlayerContext ctx, BetterBlockPos cell, boolean water) {
+        BlockState state = ctx.world().getBlockState(cell);
+        return water ? MovementHelper.isWater(state) && !MovementHelper.isWaterloggedObstacle(state) : MovementHelper.isLava(state);
+    }
+
+    private static boolean isOpen(IPlayerContext ctx, BetterBlockPos cell, boolean water) {
+        return isLiquid(ctx, cell, water)
+                && isRoom(ctx, cell.above(), water) && isRoom(ctx, cell.above(2), water);
+    }
+
+    /**
+     * Behind a waterfall there may be more of it. One can wade through that, if not for long
+     */
+    private static boolean isRoom(IPlayerContext ctx, BetterBlockPos cell, boolean water) {
+        return MovementHelper.canWalkThrough(ctx, cell) || water && isLiquid(ctx, cell, true) && isFalling(ctx.world().getBlockState(cell).getFluidState());
+    }
+
+    private static boolean isFalling(FluidState fluid) {
+        return fluid.hasProperty(FlowingFluid.FALLING) && fluid.getValue(FlowingFluid.FALLING);
     }
 
     private static boolean canStandAt(IPlayerContext ctx, BetterBlockPos feet) {
