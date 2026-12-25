@@ -11,7 +11,7 @@ def lake(kind, seed):
     r = random.Random(f"{kind}-{seed}")
     if kind == "shaft":
         w, l, deep = r.randint(2, 4), r.randint(1, 3), r.randint(2, 3); wet = {(0, z) for z in range(l) if z == 0 or r.random() < .5}
-        return w, l, deep, {**{c: deep for c in wet}, **{(x, z): r.choice((1, 1, 2)) for x in (-1, -2) for z in range(l)}}
+        return w, l, deep, {**{c: deep for c in wet}, **{(x, z): r.choice((1, 1, 2)) for x in (-1, -2) for z in range(l) if (0, z) in wet}}
     w, l = (r.randint(3, 5), r.randint(3, 5)) if kind != "hole" else r.choice([(1, 1), (1, 1), (2, 1), (1, 2), (2, 2)])
     margin = [r.choice((0, 3)) for _ in range(4)]
     if not any(margin): margin[r.randrange(4)] = 3
@@ -31,6 +31,10 @@ def one(b, kind, seed, X, Z):
     while not end:
         time.sleep(.3); now = tuple(b.cells(*box).values()); said = b.said("Done building|Unable|Missing|ound no way|Pausing|only way to the rest"); still = time.monotonic() if now != was else still; was = now
         end = ("done" if any("Done" in x for x in said) else "paused") if said else "still" if time.monotonic() - still > 30 else "looping" if time.monotonic() - t > 150 else None
+    if end != "done":
+        big = b.cells(X - 3, TOP - deep, Z - 3, X + w + 2, TOP + 1, Z + l + 2); sign = lambda c: "~" if "water[level=0" in c or c == "water" else "-" if "water" in c else "." if "air" in c else "d" if "dirt" in c else "c" if "cobble" in c else "#"
+        for y in range(TOP + 1, TOP - deep, -1): b.lab.say(f"  y {y - TOP:+d}: " + " ".join("".join(sign(big[x, y, z]) for x in range(X - 3, X + w + 3)) + "|" for z in range(Z - 3, Z + l + 3)))
+        b.lab.say(f"  he's at {tuple(round(v - o, 1) for v, o in zip(b.pos(), (X, TOP, Z)))}, area x 0 to {w - 1}, z 0 to {l - 1}. " + " | ".join(b.chat()[-3:])[:300])
     left = [c for c in b.cells(*box).values() if "air" not in c]; water = sum("water" in c for c in left); b.t("#stop"); b.c(f"kill @e[type=item]")
     b.lab.say(f"LAKE {kind} {seed}: {end} after {time.monotonic() - t:.0f} s, {len(left)} left of {w * l * deep}, {water} of them water. " + " | ".join(x[11:] for x in b.said("Done building|Unable|ound no way|standing at|only way")[-2:])[:200])
     return end, len(left)

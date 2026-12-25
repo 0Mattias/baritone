@@ -1,21 +1,20 @@
-# thirtieth run: clearing in the middle of still water, random lakes, today's fork and three other forms
-F-uneven-1 | lakes | fork17 | uneven --n 15 --first 1
-F-uneven-2 | lakes | fork17 | uneven --n 15 --first 16
-F-uneven-3 | lakes | fork17 | uneven --n 15 --first 31
-F-even | lakes | fork17 | even --n 15
-F-shaft | lakes | fork17 | shaft,hole --n 12
-A-uneven-1 | lakes | lakea | uneven --n 15 --first 1
-A-uneven-2 | lakes | lakea | uneven --n 15 --first 16
-A-uneven-3 | lakes | lakea | uneven --n 15 --first 31
-A-even | lakes | lakea | even --n 15
-A-shaft | lakes | lakea | shaft,hole --n 12
-B-uneven-1 | lakes | lakeb | uneven --n 15 --first 1
-B-uneven-2 | lakes | lakeb | uneven --n 15 --first 16
-B-uneven-3 | lakes | lakeb | uneven --n 15 --first 31
-B-even | lakes | lakeb | even --n 15
-B-shaft | lakes | lakeb | shaft,hole --n 12
-C-uneven-1 | lakes | lakec | uneven --n 15 --first 1
-C-uneven-2 | lakes | lakec | uneven --n 15 --first 16
-C-uneven-3 | lakes | lakec | uneven --n 15 --first 31
-C-even | lakes | lakec | even --n 15
-C-shaft | lakes | lakec | shaft,hole --n 12
+# thirty-first run: group 18, a tool that's missing and shafts below a lake, on all seven versions
+U-may*2 | mine_may | g18 vs fork17 |
+U-shaft | lakes | g18 | shaft,hole --n 12
+U-shaft2 | lakes | g18 | shaft,hole --n 12 --first 13
+U-fork | lakes | fork17 | shaft,hole --n 12
+U-fork2 | lakes | fork17 | shaft,hole --n 12 --first 13
+U-mine | batch56 | g18 | 5
+U-pond | batch56 | g18 | 6
+U-build | build | g18 | C1,C2,C3,C4
+U-core | core | g18 |
+U1.21.5 | versions | m1.21.5 | 1 2 5
+U1.21.8 | versions | m1.21.8 | 1 2 5
+U1.21.10 | versions | m1.21.10 | 1 2 5
+U1.21.11 | versions | m1.21.11 | 1 2 5
+U26.1 | versions | m26.1 | 1 2 5
+U26.2 | versions | m26.2 | 1 2 5
+Umay1.21.8 | mine_may | m1.21.8 |
+Ushaft1.21.8 | lakes | m1.21.8 | shaft --n 8
+Umay26.2 | mine_may | m26.2 |
+Ushaft26.2 | lakes | m26.2 | shaft --n 8

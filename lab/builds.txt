@@ -97,3 +97,10 @@ fork17 746863876767c63feedf60f0326c8f4b0082c361 1.21.4 since group 17
 lakea 870ddb4f6fbe9f567ca397e3ace02a8d7b425238 claude/lakes-a: water below a dam stays as long as the dam
 lakeb 31348fa978172d939df8674027ec754874558b58 claude/lakes-b: the other account's C23-new, a look
 lakec 14f3d71533cd6af153ad454a13de0ae23e4dc2ed claude/lakes-c: C23-new, and what's beside water that stays counts too
+g18 d5303413a954cd7546247dcc3aa11cf7687ac3ce claude/fork-next-18: #mine says that a tool is missing, and shafts below a lake come to an end
+m1.21.5 f21e164be38c33afaae223f0e3bdfad67d779cc2 1.21.5 claude/fork-next-18-1.21.5
+m1.21.8 b74a15082d2492914f8ceaa0adfb90f7f0a80e24 1.21.8 claude/fork-next-18-1.21.8
+m1.21.10 59b8d9ac3948a430d73f40415aef63713fec1a32 1.21.10 claude/fork-next-18-1.21.10
+m1.21.11 e0cf3af722e04115fa8ceca7ec33d8100e2c46d9 1.21.11 claude/fork-next-18-1.21.11
+m26.1 cc49e8ff80073ea45f29b194f2b2f004cb4e9632 26.1.2 claude/fork-next-18-26.1
+m26.2 73903244dd83e381dd8f826579f82bc6baa2bea2 26.2 claude/fork-next-18-26.2
