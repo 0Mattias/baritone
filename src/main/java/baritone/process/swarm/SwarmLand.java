@@ -193,7 +193,7 @@ public final class SwarmLand {
         }
     }
 
-    private static LevelChunk chunk(final Level world, final int x, final int z) {
+    static LevelChunk chunk(final Level world, final int x, final int z) {
         final Object chunk = world.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
         return chunk instanceof LevelChunk && !(chunk instanceof EmptyLevelChunk) ? (LevelChunk) chunk : null;
     }

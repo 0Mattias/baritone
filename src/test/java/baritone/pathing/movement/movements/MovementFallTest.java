@@ -29,6 +29,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
@@ -83,6 +84,48 @@ public class MovementFallTest {
         world.standAt(x, y, 5.5);
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(motionX, motionY, 0));
         return fall.updateState(new MovementState().setStatus(MovementStatus.WAITING));
+    }
+
+    @Test
+    public void waitsUntilItsOwnWaterHasDriedUp() {
+        TestBaritone.set(MovementFall.class, fall, "poured", true);
+        // what the server has to say about it isn't here yet
+        for (int i = 0; i < 4; i++) {
+            assertEquals(MovementStatus.RUNNING, tick(5.5, 61, 0, 0).getStatus());
+        }
+        assertEquals("nothing there", MovementStatus.SUCCESS, tick(5.5, 61, 0, 0).getStatus());
+        world.set(6, 61, 5, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 2));
+        for (int i = 0; i < 20; i++) {
+            assertEquals(MovementStatus.RUNNING, tick(5.5, 61, 0, 0).getStatus());
+        }
+        world.set(6, 61, 5, Blocks.AIR.defaultBlockState());
+        assertEquals(MovementStatus.SUCCESS, tick(5.5, 61, 0, 0).getStatus());
+        // that was somebody else's
+        world.set(6, 61, 5, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 2));
+        int ticks = 0;
+        while (tick(5.5, 61, 0, 0).getStatus() == MovementStatus.RUNNING) {
+            assertTrue("not for ever", ++ticks < 100);
+        }
+        TestBaritone.set(MovementFall.class, fall, "poured", false);
+        assertEquals("without a bucket it never waits", MovementStatus.SUCCESS, tick(5.5, 61, 0, 0).getStatus());
+    }
+
+    @Test
+    public void takesItsWaterOffAPlantToo() {
+        TestBaritone.set(MovementFall.class, fall, "poured", true);
+        world.player().getInventory().getNonEquipmentItems().set(0, new ItemStack(Items.BUCKET));
+        world.set(5, 61, 5, Blocks.PINK_PETALS.defaultBlockState());
+        world.set(5, 62, 5, Blocks.WATER.defaultBlockState());
+        for (int i = 0; i < 20; i++) {
+            MovementState state = tick(5.5, 61, 0, 0.02);
+            assertEquals(MovementStatus.RUNNING, state.getStatus());
+            assertTrue(presses(state, Input.CLICK_RIGHT));
+        }
+        // and nobody else's
+        TestBaritone.set(MovementFall.class, fall, "poured", false);
+        MovementState state = tick(5.5, 61, 0, 0.02);
+        assertEquals(MovementStatus.SUCCESS, state.getStatus());
+        assertFalse(presses(state, Input.CLICK_RIGHT));
     }
 
     private static boolean presses(MovementState state, Input input) {
