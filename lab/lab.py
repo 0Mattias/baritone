@@ -251,6 +251,9 @@ class Game:
             except subprocess.TimeoutExpired: self.p.kill(); self.p.wait()
 
 
+ports = threading.Lock()
+
+
 class Lab:
     def __init__(self, out, mc, mod, jars, work="work"):
         self.out, self.mc, self.mod, self.jars, self.work = pathlib.Path(out).resolve(), pathlib.Path(mc).resolve(), pathlib.Path(mod).resolve(), jars, pathlib.Path(work).resolve()
@@ -270,8 +273,10 @@ class Lab:
         s = Server(self, self.work / name, props, heap); self.servers.append(s); return s
 
     def game(self, name, jar=None, view=8, settings=None, server=None, heap="2500M", jvm=(), render=False):
-        g = Game(self, name, self.jars[jar or "new"], view, settings, 4800 + len(self.games), heap, list(jvm), server or (self.servers[-1] if self.servers else None), render)
-        self.games.append(g); return g
+        with ports:  # two threads may ask at once
+            g = Game(self, name, self.jars[jar or "new"], view, settings, 4800 + len(self.games), heap, list(jvm), server or (self.servers[-1] if self.servers else None), render)
+            self.games.append(g)
+        return g
 
     def result(self, check, what, ok, counted, mark="", notes=()):
         """ok: True, False, or None when the lab couldn't judge it"""
