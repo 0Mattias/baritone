@@ -769,7 +769,7 @@ public final class Bench {
     // a field of nine by nine with water in the middle, all of it ripe. how many ticks until none of it is, from another place each time
     private static void farmRound(List<Runnable> s, int round) {
         boolean look = Integer.getInteger("baritone.bench.rounds", 0) > 60; // for the ones that never end
-        int range = round % 3 == 2 && !look ? 14 : 8;
+        int range = round % 3 == 2 ? 14 : 8;
         Random random = new Random(1000 + round);
         int side = round % 4;
         double along = random.nextInt(9) + 0.5;
@@ -783,8 +783,11 @@ public final class Bench {
         });
         if (round == 0 && look) {
             s.add(() -> {
-                BaritoneAPI.getSettings().chatDebug.value = true;
-                BaritoneAPI.getSettings().logger.value = c -> SAID.add((job == null ? -1 : job.ticks) + " " + where() + " " + c.getString());
+                java.util.function.Consumer<net.minecraft.network.chat.Component> before = BaritoneAPI.getSettings().logger.value;
+                BaritoneAPI.getSettings().logger.value = c -> {
+                    before.accept(c);
+                    SAID.add((job == null ? -1 : job.ticks) + " " + where() + " " + c.getString());
+                };
             });
         }
         if (round == 0) {
@@ -823,14 +826,20 @@ public final class Bench {
             };
             SAID.clear();
             boolean[] was = {false};
+            BlockPos[] last = {null};
             BooleanSupplier watched = () -> {
                 boolean active = baritone.getFarmProcess().isActive();
                 if (look && active != was[0]) {
                     SAID.add((job == null ? -1 : job.ticks) + " farm active " + active + " at " + where() + " goal " + baritone.getPathingBehavior().getGoal());
                 }
                 was[0] = active;
+                BlockPos feet = baritone.getPlayerContext().playerFeet();
+                if (look && !feet.equals(last[0])) {
+                    last[0] = feet;
+                    SAID.add((job == null ? -1 : job.ticks) + " at " + feet.toShortString());
+                }
                 boolean over = none.getAsBoolean();
-                if (look && !over && job != null && job.ticks == 690) {
+                if (look && !over && job != null && job.ticks == 890) {
                     say("STALL round" + range + "-" + round + " at " + mc().player.position() + " ground " + mc().player.onGround() + " active " + active + " in control " + baritone.getPathingControlManager().mostRecentInControl().map(q -> q.displayName()).orElse("nobody")
                             + " path " + baritone.getPathingBehavior().getCurrent() + " searching " + baritone.getPathingBehavior().getInProgress() + " goal " + baritone.getPathingBehavior().getGoal());
                     SAID.forEach(l -> say("STALL   " + l.replace("\n", " ")));
@@ -839,7 +848,7 @@ public final class Bench {
                 }
                 return over;
             };
-            startJob("round" + range + "-" + round, look ? 700 : 1500, watched, () -> where() + ",ripe=" + java.util.stream.IntStream.range(0, 81).mapToObj(i -> new BlockPos(fieldX() + 20 + i % 9, y, spawn.getZ() + 20 + i / 9))
+            startJob("round" + range + "-" + round, look ? 900 : 1500, watched, () -> where() + ",ripe=" + java.util.stream.IntStream.range(0, 81).mapToObj(i -> new BlockPos(fieldX() + 20 + i % 9, y, spawn.getZ() + 20 + i / 9))
                     .filter(p -> p.distSqr(center) <= range * range && mc().level.getBlockState(p).getBlock() == Blocks.WHEAT && mc().level.getBlockState(p).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7).map(p -> p.toShortString().replace(" ", "")).collect(java.util.stream.Collectors.joining(";")), () -> baritone.getFarmProcess().farm(range));
         });
     }
