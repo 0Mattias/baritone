@@ -190,7 +190,7 @@ impl Brain {
         }
         // somebody it can't get to, again and again: they don't get to it either
         self.flips.retain(|f| s.t - f.0 < 20.0 && s.far(f.1, f.2) < 3.0);
-        let calm = self.flips.len() > 5 && !s.mobs.iter().any(|m| m.angry && s.far(m.x, m.z).hypot(m.up) < 3.5);
+        let calm = self.flips.len() > 5 && (s.shut_in || !s.mobs.iter().any(|m| m.angry && s.far(m.x, m.z).hypot(m.up) < 3.5));
         if self.policy.guard
             && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, s.t - self.lurks, &mut self.why)
             && s.can.may(&order)
