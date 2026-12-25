@@ -65,6 +65,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -84,6 +85,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
     private final Map<BlockPos, Integer> plantingTicks = new ConcurrentHashMap<>();
 
     private final DroppedItems drops = new DroppedItems();
+    // where they lay when the first search since the last failed one can have started, by entity id. null before that
+    private Map<Integer, BlockPos> lookedFor;
 
     private int range;
     private BlockPos center;
@@ -147,6 +150,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         scan = null; // that one was for the previous range
         plantingTicks.clear();
         drops.clear();
+        lookedFor = null;
     }
 
     private enum Harvest {
@@ -340,18 +344,24 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
      * For when there is no way to anything that we want. What fell over the edge of the field is no reason to leave the
      * field. One after the other, as the search may only not have got to the others
      *
-     * @return Whether there was one
+     * @return Whether there's still something to try
      */
     private boolean giveUpClosestDrop() {
         ItemEntity closest = null;
+        boolean justFell = false; // a search takes up to two seconds to fail, so it wasn't about these. the next one is
         for (Entity entity : ctx.entities()) {
-            if (entity instanceof ItemEntity && entity.onGround() && isWanted((ItemEntity) entity) && !drops.givenUp(entity.getId())
-                    && (closest == null || ctx.playerFeet().distSqr(entity.blockPosition()) < ctx.playerFeet().distSqr(closest.blockPosition()))) {
+            if (!(entity instanceof ItemEntity) || !entity.onGround() || !isWanted((ItemEntity) entity) || drops.givenUp(entity.getId())) {
+                continue;
+            }
+            if (lookedFor == null || !DroppedItems.whereItLies(ctx.world(), entity.position()).equals(lookedFor.get(entity.getId()))) {
+                justFell = true;
+            } else if (closest == null || ctx.playerFeet().distSqr(entity.blockPosition()) < ctx.playerFeet().distSqr(closest.blockPosition())) {
                 closest = (ItemEntity) entity;
             }
         }
+        lookedFor = null;
         if (closest == null) {
-            return false;
+            return justFell;
         }
         logDirect("No way to " + closest.getItem().getHoverName().getString() + ", leaving it there");
         drops.giveUp(closest.getId());
@@ -567,6 +577,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 goalz.add(new GoalBlock(pos));
             }
         }
+        Map<Integer, BlockPos> lying = new HashMap<>();
         for (Entity entity : ctx.entities()) {
             if (entity instanceof ItemEntity && entity.onGround()) {
                 ItemEntity ei = (ItemEntity) entity;
@@ -577,9 +588,13 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                     }
                     if (!drops.givenUp(entity.getId())) {
                         goalz.add(new GoalBlock(lies));
+                        lying.put(entity.getId(), lies);
                     }
                 }
             }
+        }
+        if (lookedFor == null) {
+            lookedFor = lying;
         }
         if (goalz.isEmpty()) {
             if (hasImmatureCrop && Baritone.settings().farmWaitForGrowth.value) {

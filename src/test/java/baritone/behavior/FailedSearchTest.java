@@ -517,16 +517,123 @@ public class FailedSearchTest {
         assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
         world.standAt(4.5, 61, 5.5);
         tick();
-        assertTrue("one block is not enough, it flows on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
-        world.standAt(3.5, 61, 5.5);
+        assertTrue("it gets to the next two as well", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        world.standAt(2.5, 61, 5.5);
         tick();
         assertFalse("runs on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
         assertTrue(goals.isActive());
     }
 
     @Test
+    public void jumpsAwayFromLavaOntoALedge() {
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
+        world.set(6, 60, 5, Blocks.NETHERRACK.defaultBlockState());
+        world.set(5, 60, 5, Blocks.NETHERRACK.defaultBlockState());
+        world.set(4, 60, 5, Blocks.NETHERRACK.defaultBlockState());
+        world.set(3, 61, 5, Blocks.NETHERRACK.defaultBlockState());
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        goals.setGoalAndPath(FIRST);
+        tick();
+        world.set(6, 61, 5, Blocks.LAVA.defaultBlockState());
+        tick();
+        world.standAt(4.4, 61, 5.5);
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+        TestBaritone.set(Entity.class, world.player(), "onGround", false);
+        world.standAt(4.4, 62.1, 5.5);
+        tick();
+        assertTrue("jumps up and down in front of it", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+    }
+
+    @Test
     public void inLavaWithoutAShoreItIsHeardOf() {
         world.set(5, 61, 5, Blocks.LAVA.defaultBlockState());
         isHeardOf(false);
+    }
+
+    private void lavaWithAShore(int y) {
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
+        world.set(5, y, 5, Blocks.LAVA.defaultBlockState());
+        world.set(4, y, 5, Blocks.LAVA.defaultBlockState());
+        world.set(3, y, 5, Blocks.STONE.defaultBlockState());
+    }
+
+    /**
+     * In creative, right above the lava. Space is no swimming there, it takes us up as long as it's held
+     */
+    @Test
+    public void whoFliesOverLavaDoesNotSwim() {
+        lavaWithAShore(60);
+        world.standAt(5.5, 61.4, 5.5);
+        world.player().getAbilities().flying = true;
+        isHeardOf(false);
+        assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+    }
+
+    @Test
+    public void whoStartsToFlyStopsSwimming() {
+        lavaWithAShore(61);
+        goals.setGoalAndPath(FIRST);
+        tick();
+        fail();
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+        world.player().getAbilities().flying = true;
+        tick();
+        assertFalse("goes up and up", baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+    }
+
+    /**
+     * As #elytra on the bottom of lava, looking for a place to jump off: it pauses in every tick, until it hears that
+     * there's none
+     */
+    @Test
+    public void aProcessThatWaitsInAPauseSwimsToo() {
+        lavaWithAShore(61);
+        TestBaritone.set(PathingBehavior.class, pathing, "safeToCancel", true); // as after any path that has ended
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        int[] told = {0};
+        manager.registerProcess(new TestProcess(false) {
+            @Override
+            public double priority() {
+                return 1;
+            }
+
+            @Override
+            public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+                if (calcFailed) {
+                    told[0]++;
+                }
+                return new PathingCommandContext(FIRST, PathingCommandType.SET_GOAL_AND_PAUSE, hole(baritone));
+            }
+        });
+        tick();
+        fail();
+        tick();
+        assertTrue("waits on the bottom", baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+        for (int i = 0; i < 1000 && told[0] == 0; i++) { // it never gets out
+            tick();
+        }
+        assertEquals(1, told[0]);
+        assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+    }
+
+    @Test
+    public void aPauseStopsItInLavaToo() {
+        lavaWithAShore(61);
+        TestBaritone.set(PathingBehavior.class, pathing, "safeToCancel", true);
+        goals.setGoalAndPath(FIRST);
+        tick();
+        fail();
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+        manager.registerProcess(new TestProcess(true) { // #pause
+            @Override
+            public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+        });
+        tick();
+        assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
     }
 }
