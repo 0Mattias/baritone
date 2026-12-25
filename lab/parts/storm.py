@@ -79,7 +79,7 @@ class Controller:
     def order(self, names, act):
         act = act(0) if callable(act) else act
         if act["do"] == "land": self.p.type("stop now"); self.stopped = True; return
-        if self.stopped: self.p.type("release"); self.stopped = False
+        if self.stopped: self.p.type("release"); self.stopped = False; time.sleep(3)  # they were given fireworks just now, and say so once a second
         x, y, z = act["to"]; self.p.type(f"goto all {x} {z} {y}")
     def close(self): time.sleep(20); self.p.type("quit now"); self.p.end(10); self.lab.say("  it said: " + " / ".join(self.p.lines[-14:]))
 
