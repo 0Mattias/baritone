@@ -51,7 +51,7 @@ class Client:
         for f in (here.parent / "brain/plans").glob("*.schem"): shutil.copy(f, s.dir / "schematics")
         (s.dir / "baritone/settings.txt").write_text(f"swarmPlanner 127.0.0.1:{BRAIN}\n")
         # the tap writes down what goes through, to look at it again later
-        s.tap = start(f"exec {brain} tap {TAP + i} 127.0.0.1:{GAME} | zstd -q -3 -T1 -f -o {out}/{s.name}/tap.zst", out / s.name / "tap.log", shell=True)
+        s.tap = start(f"exec {brain} tap {TAP + i} 127.0.0.1:{GAME} | (trap '' TERM INT; exec zstd -q -3 -T1 -f -o {out}/{s.name}/tap.zst)", out / s.name / "tap.log", shell=True)
         time.sleep(0.5); s.play()
     def play(s):
         s.starts += 1
@@ -101,4 +101,4 @@ except Exception as e: print(e)
 for p in all_:
     try: os.killpg(p.pid, signal.SIGTERM)
     except OSError: pass
-time.sleep(3); push()
+time.sleep(8); push()  # the tapes still have to be written to their end

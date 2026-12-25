@@ -298,6 +298,9 @@ public final class LabFilm {
 
     /** How far the camera can go that way before there is something in between */
     private double free(final Vec3 mid, final Vec3 way, final double far) {
+        if (this.mc.level == null || this.mc.player == null) {
+            return far; // on its way to another dimension
+        }
         double free = far;
         for (int i = 0; i < 9; i++) {
             // the whole little window of the camera has to fit through, not only its middle
