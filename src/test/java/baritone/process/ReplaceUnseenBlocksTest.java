@@ -109,6 +109,9 @@ public class ReplaceUnseenBlocksTest {
     public void setUp() {
         TestSettings.get();
         Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
+            if (method.getName().equals("playerFeet")) {
+                return new BetterBlockPos(0, 65, 0);
+            }
             throw new UnsupportedOperationException(method.getName());
         }));
         builder = new BuilderProcess(baritone);
