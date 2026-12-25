@@ -349,6 +349,13 @@ public class ElytraGearTest {
         ClientLevel before = world;
         world = null;
         try {
+            player.onGround = false;
+            process.onTick(false, true);
+            assertEquals("the last bit down is still to come", settings.disconnectOnArrival.value, process.isActive());
+            if (!process.isActive()) {
+                return false;
+            }
+            player.onGround = true;
             process.onTick(false, true);
             return false;
         } catch (Disconnected e) {
@@ -364,8 +371,41 @@ public class ElytraGearTest {
         assertFalse(disconnectsOnceDown(true));
         settings.disconnectOnArrival.value = true;
         assertTrue(disconnectsOnceDown(true));
-        // arriving has disconnected already, in the air above the landing spot. so the player turned it on just now
+    }
+
+    /**
+     * Whoever logged off in the air above the landing spot was still up there when they came back, and nobody was flying
+     */
+    @Test
+    public void arrivingDisconnectsOnTheGroundToo() throws Exception {
         assertFalse(disconnectsOnceDown(false));
+        settings.disconnectOnArrival.value = true;
+        assertTrue(disconnectsOnceDown(false));
+    }
+
+    /**
+     * Above the spot it has arrived. If it then misses that, it's still there
+     */
+    @Test
+    public void besideTheLandingSpotIsArrivedAsWell() throws Exception {
+        settings.disconnectOnArrival.value = true;
+        for (boolean reachedGoal : new boolean[]{false, true}) {
+            startFlight();
+            process.state = ElytraProcess.State.FLYING;
+            TestBaritone.set(ElytraProcess.class, process, "reachedGoal", reachedGoal);
+            player.onGround = true;
+            ClientLevel before = world;
+            world = null;
+            try {
+                process.onTick(false, true);
+                assertFalse("still online", reachedGoal);
+            } catch (Disconnected e) {
+                assertTrue("logs off wherever it touches the ground", reachedGoal);
+            } finally {
+                world = before;
+            }
+            process.onLostControl();
+        }
     }
 
     /**

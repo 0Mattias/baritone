@@ -99,6 +99,13 @@ public final class NetherPathfinder implements AutoCloseable {
         this.generator = ChunkGeneratorHell.fromSeed(seed);
     }
 
+    /**
+     * How high the chunks in Baritone's region files of such a dimension have to be for a search to read them
+     */
+    public static int savedHeight(Dimension dimension) {
+        return BaritoneRegion.heightOf(dimension);
+    }
+
     public long getSeed() {
         return this.seed;
     }
@@ -338,7 +345,7 @@ public final class NetherPathfinder implements AutoCloseable {
             return 0;
         }
         final long t1 = System.currentTimeMillis();
-        final boolean read = BaritoneRegion.load(this.baritoneCache, regionX, regionZ,
+        final boolean read = BaritoneRegion.load(this.baritoneCache, this.dimension, regionX, regionZ,
                 (x, z, chunk) -> this.chunks.putIfAbsent(key(x, z), new Entry(true, chunk, x, z)));
         return read ? System.currentTimeMillis() - t1 : 0;
     }

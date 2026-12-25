@@ -261,7 +261,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
                     logNotification(this.landingShort ? "Emergency landing" : "Pathing complete", false);
                 }
-                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal && !this.landingShort) {
+                if (Baritone.settings().disconnectOnArrival.value && !reachedGoal && !this.landingShort && !(this.goingToLandingSpot && this.landingSpot != null)) {
+                    // there's nowhere to land. everybody else logs off once down, or they'd fall when they come back
                     // don't be active when the user logs back in
                     this.onLostControl();
                     ctx.world().disconnect();
@@ -317,17 +318,21 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
+            if (Baritone.settings().disconnectOnArrival.value && !ctx.player().onGround() && !ctx.player().isInWater()) {
+                baritone.getInputOverrideHandler().clearAllKeys();
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the glide can end a block above the ground
+            }
             logDirect("Done :)");
             baritone.getInputOverrideHandler().clearAllKeys();
-            final boolean disconnect = this.landingShort && Baritone.settings().disconnectOnArrival.value;
-            this.onLostControl();
-            if (disconnect) {
-                ctx.world().disconnect(); // nobody may be there to look after the player, wherever this is
-            }
+            this.logOffOnceDown();
             return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
 
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
+            if (this.reachedGoal && ctx.player().onGround() && Baritone.settings().disconnectOnArrival.value) {
+                this.logOffOnceDown(); // came down beside the landing spot
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             if (this.noJumpFromWater && ctx.player().onGround() && !ctx.player().isInWater()) {
                 baritone.getInputOverrideHandler().clearAllKeys();
                 onLostControl(); // we've said that there's no way on. the player has got us out
@@ -407,6 +412,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
         }
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+    }
+
+    private void logOffOnceDown() {
+        final boolean disconnect = Baritone.settings().disconnectOnArrival.value;
+        this.onLostControl(); // don't be active when the user logs back in
+        if (disconnect) {
+            ctx.world().disconnect(); // nobody may be there to look after the player, wherever this is
+        }
     }
 
     private PathingCommand noSpotToJumpOff() {
@@ -681,6 +694,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public void pathTo(BlockPos destination) {
+        NetherPathfinderContext.lookForRoof(ctx);
         if (!isSupportedPos(destination)) {
             throw new IllegalArgumentException("The goal must be within bounds to use elytra flight.");
         }
@@ -726,6 +740,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
 
     @Override
     public void pathTo(Goal iGoal) {
+        NetherPathfinderContext.lookForRoof(ctx);
         final int x;
         final int y;
         final int z;

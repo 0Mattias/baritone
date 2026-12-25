@@ -25,6 +25,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -33,6 +34,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -91,6 +93,25 @@ public class ToolSetTest {
         assertTrue(hand < cost(Items.GOLDEN_SHOVEL));
         assertTrue(hand < cost(Items.DIAMOND_SWORD));
         assertTrue(cost(Items.COBBLESTONE) < cost(Items.WOODEN_PICKAXE));
+    }
+
+    @Test
+    public void whatNobodyWantsBrokenIsAvoided() {
+        List<Block> avoided = TestSettings.get().blocksToAvoidBreaking.defaultValue;
+        for (Block block : new Block[]{Blocks.CHEST, Blocks.SPAWNER, Blocks.TURTLE_EGG, Blocks.DAYLIGHT_DETECTOR}) {
+            assertTrue(block.toString(), avoided.contains(block));
+        }
+        for (Block block : BuiltInRegistries.BLOCK) {
+            assertEquals(block.toString(), block instanceof ShulkerBoxBlock, avoided.contains(block) && block.toString().contains("shulker_box"));
+        }
+    }
+
+    // below y 0 deepslate and tuff are all that it digs up, and with nothing to place it can't bridge or climb
+    @Test
+    public void whatIsDugUpFarDownCanBeUsedUp() {
+        List<Item> throwaway = TestSettings.get().acceptableThrowawayItems.defaultValue;
+        assertTrue(throwaway.contains(Items.COBBLED_DEEPSLATE) && throwaway.contains(Items.TUFF));
+        assertTrue("what's used first stays first", throwaway.indexOf(Items.COBBLESTONE) < throwaway.indexOf(Items.COBBLED_DEEPSLATE));
     }
 
     // the slot that the block is broken with, the first one is 0

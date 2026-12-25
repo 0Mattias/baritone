@@ -1,0 +1,149 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.behavior;
+
+import baritone.TestWorld;
+import baritone.api.utils.BetterBlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Where to go when lava flows onto the block that we stand and think on.
+ */
+public class LavaDodgeTest {
+
+    private static final int FEET = 64;
+    private static final BetterBlockPos HERE = new BetterBlockPos(8, FEET, 8);
+
+    private TestWorld world;
+
+    @Before
+    public void setUp() {
+        world = new TestWorld();
+        world.standAt(8.5, FEET, 8.5);
+    }
+
+    private void floor(int fromX, int toX, int fromZ, int toZ) {
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = fromZ; z <= toZ; z++) {
+                world.set(x, FEET - 1, z, Blocks.NETHERRACK.defaultBlockState());
+            }
+        }
+    }
+
+    // 0 is a source, 7 the thinnest. 8 falls
+    private static BlockState lava(int level) {
+        return Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, level);
+    }
+
+    private boolean comes() {
+        return LavaDodge.lavaIsComing(world.world(), HERE);
+    }
+
+    private BetterBlockPos goesTo() {
+        List<BetterBlockPos> way = LavaDodge.findWay(world, HERE);
+        BetterBlockPos before = HERE;
+        for (BetterBlockPos pos : way) {
+            assertTrue("over the edge " + way, Math.abs(pos.y - before.y) <= 1 && Math.abs(pos.x - before.x) + Math.abs(pos.z - before.z) <= 1);
+            before = pos;
+        }
+        return way.isEmpty() ? null : before;
+    }
+
+    @Test
+    public void knowsWhenLavaComes() {
+        floor(0, 15, 0, 15);
+        assertFalse(comes());
+        world.set(10, FEET, 8, lava(0));
+        assertFalse("two away", comes());
+        world.set(9, FEET, 8, lava(2));
+        assertTrue(comes());
+        world.set(9, FEET, 8, lava(6));
+        assertFalse("too thin to go on", comes());
+        world.set(9, FEET, 8, lava(8));
+        assertTrue("falls down there", comes());
+        world.set(9, FEET - 1, 8, Blocks.AIR.defaultBlockState());
+        assertFalse("falls on, past us", comes());
+        world.set(9, FEET, 8, Blocks.AIR.defaultBlockState());
+        assertFalse(comes());
+        world.set(8, FEET + 2, 8, lava(8));
+        assertTrue("from above", comes());
+        world.set(8, FEET + 1, 8, Blocks.GLASS.defaultBlockState());
+        assertFalse("through the glass", comes());
+    }
+
+    @Test
+    public void goesAwayFromIt() {
+        floor(0, 15, 0, 15);
+        world.set(10, FEET, 8, lava(0));
+        world.set(9, FEET, 8, lava(2));
+        BetterBlockPos to = goesTo();
+        assertTrue("goes to " + to, to.x < 8 && to.y == FEET);
+        assertTrue(LavaDodge.isSafe(world, to));
+    }
+
+    @Test
+    public void getsOutOfIt() {
+        floor(0, 15, 0, 15);
+        for (int x = 7; x <= 12; x++) {
+            for (int z = 7; z <= 9; z++) {
+                world.set(x, FEET, z, lava(2));
+            }
+        }
+        BetterBlockPos to = goesTo();
+        assertTrue("goes to " + to, LavaDodge.isSafe(world, to));
+        assertTrue("goes to " + to, to.x < 7 || to.z < 7 || to.z > 9);
+    }
+
+    @Test
+    public void neverGoesOverTheEdge() {
+        floor(8, 10, 8, 8); // three blocks over a deep hole, and the lava comes along them
+        world.set(10, FEET, 8, lava(0));
+        world.set(9, FEET, 8, lava(2));
+        assertEquals(null, goesTo());
+        world.set(8, FEET - 3, 7, Blocks.STONE.defaultBlockState()); // that's two down
+        assertEquals(null, goesTo());
+        world.set(8, FEET - 2, 9, Blocks.STONE.defaultBlockState());
+        assertEquals(new BetterBlockPos(8, FEET - 1, 9), goesTo());
+    }
+
+    @Test
+    public void stepsUpWhereThatIsSafe() {
+        floor(8, 10, 8, 8);
+        world.set(9, FEET, 8, lava(2));
+        world.set(7, FEET, 8, Blocks.STONE.defaultBlockState());
+        assertEquals(new BetterBlockPos(7, FEET + 1, 8), goesTo());
+        world.set(8, FEET + 2, 8, Blocks.STONE.defaultBlockState());
+        assertEquals("no room to jump", null, goesTo());
+    }
+
+    @Test
+    public void staysWhereItIsWhenOnlyItsEdgeBurns() {
+        floor(0, 15, 0, 15);
+        assertEquals(HERE, goesTo());
+    }
+}

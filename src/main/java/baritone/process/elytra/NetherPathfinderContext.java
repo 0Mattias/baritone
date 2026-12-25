@@ -19,6 +19,7 @@ package baritone.process.elytra;
 
 import baritone.Baritone;
 import baritone.api.event.events.BlockChangeEvent;
+import baritone.api.utils.IPlayerContext;
 import baritone.process.elytra.pathfinder.Chunk;
 import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.process.elytra.pathfinder.NetherPathfinder;
@@ -33,14 +34,20 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 
 import java.lang.ref.SoftReference;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -52,6 +59,9 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  * @author Brady
  */
 public final class NetherPathfinderContext implements IElytraPathFinder {
+
+    // of worlds of the nether's type with another name
+    private static final Map<Level, Boolean> ROOFS = Collections.synchronizedMap(new WeakHashMap<>());
 
     // Chunk is not synchronized, and this lock is what keeps its writers and readers apart. Packing
     // fills a chunk after the table already holds it and a block update changes one that a search
@@ -88,16 +98,44 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
         int height = Math.min(world.dimensionType().height(), 384);
         if (!Baritone.settings().elytraAllowAboveRoof.value && dim == NetherPathfinder.Dimension.NETHER) height = Math.min(height, 128);
         this.maxHeight = height;
-        this.context = new NetherPathfinder(seed, cache != null ? cache.toString() : null, dim, height);
+        // the chunks in the files are as high as the dimension is, and nothing in there says how high that was
+        final boolean canRead = cache != null && world.dimensionType().height() == NetherPathfinder.savedHeight(dim);
+        this.context = new NetherPathfinder(seed, canRead ? cache.toString() : null, dim, height);
         this.seed = seed;
     }
 
     /**
-     * Whether a world is a nether, with its roof at 128. A server can have more than one, and each has a name of its own
+     * Whether a world is a nether, with its roof at 128. A server can have more than one, and each has a name of its own.
+     * But one that was made for islands in the sky has no roof, and then there's nothing to stay under
      */
     public static boolean isNether(Level world) {
+        if (world.dimension() == Level.NETHER) {
+            return true;
+        }
         final DimensionType type = world.dimensionType();
-        return world.dimension() == Level.NETHER || type.hasCeiling() && type.logicalHeight() == 128 && type.minY() == 0;
+        return type.hasCeiling() && type.logicalHeight() == 128 && type.minY() == 0 && ROOFS.getOrDefault(world, true);
+    }
+
+    /**
+     * Has a look at the roof over the player, for {@link #isNether}. Only once for a world, and not from somewhere on the
+     * way: it must not change its mind during a flight, where there's a hole in the roof
+     */
+    public static void lookForRoof(IPlayerContext ctx) {
+        final Level world = ctx.world();
+        if (world == null || world.dimension() == Level.NETHER || !world.dimensionType().hasCeiling() || ROOFS.containsKey(world)) {
+            return;
+        }
+        final ChunkAccess chunk = world.getChunk(ctx.playerFeet().x >> 4, ctx.playerFeet().z >> 4, ChunkStatus.FULL, false);
+        if (chunk == null || chunk instanceof EmptyLevelChunk) {
+            return;
+        }
+        int bedrock = 0;
+        for (int i = 0; i < 256; i++) {
+            if (chunk.getBlockState(new BlockPos(i & 15, 127, i >> 4)).is(Blocks.BEDROCK)) {
+                bedrock++;
+            }
+        }
+        ROOFS.put(world, bedrock >= 64); // the outermost layer is all bedrock, but it can be full of holes on an old server
     }
 
     /**
