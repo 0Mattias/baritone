@@ -90,6 +90,8 @@ pub struct Build {
     entered: i64,
     /// How often it has been looked over only for that.
     again: u32,
+    /// Nobody builds after this look, it only says how it ends: the bots have broken something to get out time and again.
+    last_look: bool,
     /// Who has built since the last time that everybody was asked what is left of its scaffolding.
     climbed: BTreeSet<String>,
     /// Of those, who couldn't be asked any more.
@@ -131,7 +133,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, looked: 0, entered: 0, again: 0, climbed: BTreeSet::new(), gone: BTreeSet::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, looked: 0, entered: 0, again: 0, last_look: false, climbed: BTreeSet::new(), gone: BTreeSet::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -141,7 +143,7 @@ impl Build {
         let holds = |h: &Vec<usize>| h.is_empty() || h.iter().any(|u| self.settled(*u, got));
         p.under.iter().all(|u| self.settled(*u, got)) && (p.hold.iter().all(holds) || self.loose)
     }
-    fn open(&self, now: i64, got: &Goods) -> Vec<usize> { if self.round > 0 && !self.joined { return vec![]; } (0..self.parts.len()).filter(|i| { let p = &self.parts[*i]; p.need.is_some() && (self.cut.all || p.by.is_none()) && p.not_before <= now && !self.settled(*i, got) && self.ready(*i, got) }).collect() }
+    fn open(&self, now: i64, got: &Goods) -> Vec<usize> { if self.last_look || self.round > 0 && !self.joined { return vec![]; } (0..self.parts.len()).filter(|i| { let p = &self.parts[*i]; p.need.is_some() && (self.cut.all || p.by.is_none()) && p.not_before <= now && !self.settled(*i, got) && self.ready(*i, got) }).collect() }
     /// Everything that there is for this building: in chests, and in the bags of those who are on it or free.
     fn got(&self, desk: &Desk) -> Goods {
         let mut g = desk.stores.all_free();
@@ -416,7 +418,7 @@ impl Job for Build {
         let busy = self.parts.iter().any(|p| p.by.is_some());
         // Somebody who only looks whether the chest has been filled doesn't change what is missing.
         let peeks = self.hands.values().all(|h| h.part.is_none() && matches!(h.act, Act::Take { .. }));
-        let over = !looking && !busy && peeks && (0..self.parts.len()).all(|i| self.settled(i, &got));
+        let over = !looking && !busy && peeks && (self.last_look || (0..self.parts.len()).all(|i| self.settled(i, &got)));
         let waited = std::mem::replace(&mut self.waiting, false);
         // The building itself, without the two blocks around it, and all of the bots, whatever they are on: a hole is a hole.
         let still = desk.bots.values().find(|b| b.here() && self.site.area.grow(-2, 2, 0).has(b.at())).map(|b| b.id.clone());
@@ -434,7 +436,11 @@ impl Job for Build {
             let short = self.missing(&got);
             if self.better.is_none() { self.short = short.clone(); }
             let more = (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2);
-            let stage = if more || stale && lost == 0 && short.is_empty() {
+            let stage = if self.last_look && self.parts.iter().any(|p| p.only.is_none() && !p.done()) {
+                let extra = self.parts.iter().map(|p| p.extra).sum::<u32>();
+                Stage::Off(format!("built, but at the last look {}. They have broken it to get out, {} times", if left.is_empty() { format!("{extra} blocks too many were there") } else { format!("{} were missing", say(&left)) }, self.round + self.again))
+            }
+            else if more || stale && lost == 0 && short.is_empty() {
                 // Look at all of it once more, in tiles that reach from the ground to the top.
                 if more { self.round += 1; } else { self.again += 1; }
                 self.looked = desk.now;
@@ -452,6 +458,12 @@ impl Job for Build {
             else if steps > 0 { Stage::Done(format!("built and looked over, but {steps} blocks that they climbed on are still there")) }
             else if self.parts.iter().any(|p| p.extra > 0) { Stage::Off("built, but something keeps going wrong".into()) }
             else if !left.is_empty() { self.waiting = true; Stage::Waiting(format!("everything else is built. It needs {}{}", say(&left), desk.stores.out_of_reach())) }
+            else if !self.last_look && self.round > 0 && (self.worked || self.entered >= self.looked) {
+                // Enough of that. What they have done since the last look still has to be seen by somebody.
+                (self.last_look, self.looked, self.worked, self.joined) = (true, desk.now, false, false);
+                self.parts = tiles(&self.site, self.cut.all);
+                Stage::Going("looking it all over for the last time".into())
+            }
             else {
                 // Nobody sees which dirt beside it was put there to climb on, but whoever has done that.
                 let (climbed, away): (Vec<String>, Vec<String>) = std::mem::take(&mut self.climbed).into_iter().partition(|b| desk.bots.get(b).is_some_and(|b| b.here()));
@@ -472,7 +484,7 @@ impl Job for Build {
                 other => { if !matches!(other, Stage::Done(_)) { self.tidy = None; } other }
             };
             // What comes after a wait is looked over again, however often that happens.
-            if self.waiting { self.round = 1; self.worked = false; if !waited { self.since = desk.now; } }
+            if self.waiting { (self.round, self.again, self.worked) = (1, 0, false); if !waited { self.since = desk.now; } }
             stage
         } else if looking && self.parts.iter().any(|p| p.need.is_none() && p.asked.is_some_and(|a| desk.asked(a.0) >= NO_ANSWER)) { Stage::Waiting(format!("nobody says what is there. Does every bot have {}?", self.site.name)) }
         else if looking { Stage::Going(if self.round == 0 { "looking at what is there" } else { "looking it all over" }.into()) }
