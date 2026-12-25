@@ -89,4 +89,13 @@ public class ServerPaceBehaviorTest {
         assertEquals("time set noon", 3, after(9, 3), 1e-9);
         assertEquals("the rest of the twenty", 3, after(51, 17), 0.01);
     }
+
+    @Test
+    public void oneLatePacketIsNoSlowServer() {
+        after(20, 20);
+        assertEquals("half a second late", 1, after(30, 20), 0);
+        assertEquals("and the next in time", 1, after(10, 20), 0);
+        assertEquals("the server hung for two seconds", 1, after(60, 20), 0);
+        assertEquals("and goes on", 1, after(20, 20), 0);
+    }
 }

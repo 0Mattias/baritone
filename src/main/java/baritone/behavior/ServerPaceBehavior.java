@@ -87,8 +87,8 @@ public final class ServerPaceBehavior extends Behavior {
         } else if (serverTicks < 10) {
             return; // someone has set the time, and it says so out of turn. go on counting
         } else {
-            // over two of them, since a packet can come a little early or late
-            double now = (double) (ownTicks + lastOwnTicks) / (serverTicks + lastServerTicks);
+            // the smaller of two of them, since one packet can come late, or the server hang for a moment
+            double now = Math.min((double) ownTicks / serverTicks, lastServerTicks == 0 ? 1 : (double) lastOwnTicks / lastServerTicks);
             pace = now < CLOSE_ENOUGH ? 1 : Math.min(now, MOST);
             lastServerTicks = serverTicks;
             lastOwnTicks = ownTicks;
