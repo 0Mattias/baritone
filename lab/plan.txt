@@ -1,17 +1,5 @@
-# what was mended since the fifth wave
-B-far-1 | ways | second | 4.3 --rounds 3 --place 1
-B-far-2 | ways | second | 4.3 --rounds 2 --place 2
-B-nether | ways | second | 4.5 4.6
-F-again | gaps | second | 5,6,13
-D-small-2 | together | second | 5.14 5.4
-start-1.21.5 | versions | v1.21.5 | start
-D-chests-3 | together | second | 5.9 --rounds 2
-circle-6 | circling | circling | 6
-H-hills-1 | soar | second | F:1
-H-hills-3 | soar | second | F:3
-circle-H2 | circling | circling | 8 --only H2,H2,H2,H2,H2,H2,H2,H2,H2,H2
-circle-H2-without | circling | second | 8 --only H2,H2,H2,H2,H2,H2,H2,H2,H2,H2
-circle-R3 | circling | circling | 8 --only R3,R3,R3,R3,R3,R3,R3,R3,R3,R3,H3,H3,H3,H3,H3
-circle-R3-without | circling | second | 8 --only R3,R3,R3,R3,R3,R3,R3,R3,R3,R3,H3,H3,H3,H3,H3
-D-stands | together | second | 5.2 5.3 --rounds 2
-G-34-again | batch34 | second | 3.7,4.4,4.11
+# the longer jobs, MOVES-TEST.md, on the second build
+E-search | moves | second | search --runs 4
+E-escort | moves | second | escort --runs 3
+E-swap | moves | second | swap
+E-pack | moves | second | pack --runs 5
