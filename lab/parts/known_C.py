@@ -1,4 +1,4 @@
-"""How a swarm's bot lands and travels by itself, with the lab's director: known_C roof cover worn [--rounds N]"""
+"""How a swarm's bot lands and travels by itself, with the lab's director: known_C roof cover worn ridge [--rounds N]"""
 import argparse, math, random, re, time
 from swarm import *
 from parts.bots import directed, pack
@@ -49,13 +49,14 @@ def roof(lab, a):
 def cover(lab, a):
     """Out from under a roof 25 up and 450 long"""
     s, gs = world(lab, a); names = [g.name for g in gs]; Z, out, n = -300, [], a.rounds or 3
-    home(s, 0, G, Z); s(f"forceload add -40 {Z - 60} 420 {Z + 60}"); time.sleep(6)
+    home(s, 0, G, Z); s(f"forceload add -40 {Z - 60} 189 {Z + 60}", f"forceload add 190 {Z - 60} 420 {Z + 60}"); time.sleep(8)
     for z in (Z - 60, Z - 30, Z, Z + 30): s(f"fill -40 {G + 25} {z} 419 {G + 25} {z + 30} stone")
+    lab.say("  the roof is " + ("up" if all("passed" in s(f"execute if block {x} {G + 25} {Z + z} stone") for x in (-40, 0, 200, 419) for z in (-60, 0, 60)) else "NOT up"))
     for i in range(n):
         refill(s); home(s, 0, G, Z); d = leader(lab)
         if not d.wait(names, lambda st: True, 60): lab.say("not all bots came to the director"); d.close(); continue
         marks = [int(g.do("mark go").split()[1]) for g in gs]; d.order(names, {"do": "travel", "to": [3000, G + 40, Z], "land": False})
-        d.wait(names, lambda st: st["p"][0] > 420, 150)
+        d.wait(names, lambda st: st["p"][0] > 420, 150); time.sleep(3)
         for g, m in zip(gs, marks):
             rows = [r for r in g.ticks() if r[0] >= m]; at = next((k for k, r in enumerate(rows) if r[3][0] > 420), None); upto = rows[:at] if at else rows
             out.append((at, upto[0][11] - upto[-1][11], round(sum(max(0, x[7] - y[7]) for x, y in zip(upto, upto[1:])), 1), any("d" in r[10] for r in upto))); lab.say(f"  {g.name}: past the roof after {at} ticks, {out[-1][1]} rockets, lost {out[-1][2]}")
@@ -85,4 +86,24 @@ def worn(lab, a):
     s(f"execute positioned 0 {G} 0 run function storm:clear", "forceload remove all")
 
 
-CHECKS = {"roof": roof, "cover": cover, "worn": worn}
+def ridge(lab, a):
+    """To a place behind a ridge that gets steeper and closes in on both sides, 120 high and as rough as a stony peak"""
+    s, gs = world(lab, a); names = [g.name for g in gs]; Z, out, n, r = 900, [], a.rounds or 4, random.Random(3)
+    home(s, -40, G, Z); s(f"forceload add 16 {Z - 64} 127 {Z + 63}"); time.sleep(5)
+    for z in range(-60, 60, 4):
+        for y in range(0, 120, 4): x = max(20, round(30 - .02 * (z + 2) ** 2 + y / 3.2 + r.randrange(4))); s(f"fill {x} {G + y} {Z + z} 100 {G + y + 3} {Z + z + 3} stone")
+    for i in range(n):
+        refill(s); home(s, -40, G, Z); d = leader(lab)
+        if not d.wait(names, lambda st: True, 60): lab.say("not all bots came to the director"); d.close(); continue
+        marks = [int(g.do("mark go").split()[1]) for g in gs]; d.order(names, lambda k: {"do": "fly", "at": [250, G + 56 + 10 * k, Z], "vel": [0, 0, 0], "from": 0})
+        d.wait(names, lambda st: math.hypot(st["p"][0] - 250, st["p"][2] - Z) < 40, 90); time.sleep(3)
+        for g, m in zip(gs, marks):
+            rows = [q for q in g.ticks() if q[0] >= m]; at = next((k for k, q in enumerate(rows) if math.hypot(q[3][0] - 250, q[3][2] - Z) < 40), None); upto = rows[:at] if at else rows
+            out.append((at, upto[0][11] - upto[-1][11], round(sum(max(0, x[7] - y[7]) for x, y in zip(upto, upto[1:])), 1), any("d" in q[10] for q in upto))); lab.say(f"  {g.name}: there after {at} ticks, {out[-1][1]} rockets, lost {out[-1][2]}, was at {tuple(round(c) for c in upto[-1][3])}")
+        d.order(names, {"do": "land"}); time.sleep(20); d.close(); time.sleep(3)
+    took = sorted(o[0] for o in out if o[0])
+    lab.result(f"C9 {lab.build}", "To a place behind a steep ridge", None if len(out) < 4 * n else len(took) == len(out) and not any(o[3] for o in out), f"{len(took)} of {len(out)} get there within 90 s, in the middle after {took[len(took) // 2] if took else 0} ticks, {sum(o[1] for o in out) / max(1, len(out)):.0f} fireworks each, lost {sum(o[2] for o in out):.0f} health, {sum(o[3] for o in out)} died", "all", [str(o) for o in out])
+    home(s, 0, G, 0); s("forceload remove all")
+
+
+CHECKS = {"ridge": ridge, "roof": roof, "cover": cover, "worn": worn}
