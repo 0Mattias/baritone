@@ -27,6 +27,7 @@ import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
 import baritone.api.utils.Pair;
@@ -341,6 +342,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     }
 
     private boolean isSwimmingInLava() {
+        if (ctx.player().getAbilities().flying) {
+            return false; // in creative the same key only takes us up into the sky
+        }
         BetterBlockPos feet = ctx.playerFeet();
         return MovementHelper.isLava(ctx.world().getBlockState(feet))
                 || !ctx.player().onGround() && MovementHelper.isLava(ctx.world().getBlockState(feet.below())); // bobbing up and down
@@ -362,7 +366,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (ticksLeftInLava == 0) {
             return;
         }
-        boolean out = ctx.player().onGround() && !isSwimmingInLava();
+        boolean out = !isSwimmingInLava() && (ctx.player().onGround() || ctx.player().getAbilities().flying);
         if (ticksLeftInLava < 0) {
             ticksLeftInLava = out ? 0 : -1;
             return;
@@ -442,7 +446,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 ticksWithoutChunks++;
             }
         }
-        if (pauseRequestedLastTick && safeToCancel) {
+        // elytra flight pauses in every tick until it has a path, and only hears that there's none once we're out of the lava
+        boolean swimsInThePause = current == null && ticksLeftInLava > 0
+                && baritone.getPathingControlManager().mostRecentCommand().filter(command -> command.commandType == PathingCommandType.SET_GOAL_AND_PAUSE).isPresent();
+        if (pauseRequestedLastTick && safeToCancel && !swimsInThePause) {
             pauseRequestedLastTick = false;
             if (unpausedLastTick) {
                 baritone.getInputOverrideHandler().clearAllKeys();
