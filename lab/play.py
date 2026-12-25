@@ -47,7 +47,7 @@ rcon = Rcon()
 if rate != 20: print(rcon(f"tick rate {rate}"), flush=True)
 think = start([str(brain), "live", str(PLAN), "1000", str(out)], out / "brain.out")
 # a small machine for each: the tap writes down what goes through, to look at it again later
-tap = start(f"exec {brain} tap {TAP} 127.0.0.1:{SERVER} | zstd -q -3 -T1 -f -o {out}/tap.zst", out / "tap.log", shell=True)
+tap = start(f"exec {brain} tap {TAP} 127.0.0.1:{SERVER} | (trap '' TERM; exec zstd -q -3 --single-thread -f -o {out}/tap.zst)", out / "tap.log", shell=True)
 time.sleep(1)
 def play():
     env = dict(os.environ, LAB_ARGS=f"--quickPlayMultiplayer 127.0.0.1:{TAP}", LAB_WIDTH="320", LAB_HEIGHT="180")

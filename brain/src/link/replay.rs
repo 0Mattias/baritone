@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -60,6 +60,48 @@ fn one(path: &str, which: usize) -> std::io::Result<impl Iterator<Item = Piece>>
         .filter(|p| p.way < 2))
 }
 
+/// To the game, and where one packet ends and the next begins
+struct Line {
+    to: std::net::TcpStream,
+    /// Bytes until the packet is over, once its length is known
+    left: Option<u64>,
+    len: (u64, u32),
+    last: Instant,
+}
+
+impl Line {
+    fn send(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        let mut at = 0;
+        while at < bytes.len() {
+            if let Some(left) = self.left {
+                let n = left.min((bytes.len() - at) as u64);
+                at += n as usize;
+                self.left = Some(left - n).filter(|&l| l > 0);
+            } else {
+                let b = bytes[at];
+                at += 1;
+                self.len.0 |= ((b & 0x7F) as u64) << (7 * self.len.1);
+                self.len.1 += 1;
+                if b & 0x80 == 0 {
+                    self.left = Some(self.len.0).filter(|&l| l > 0);
+                    self.len = (0, 0);
+                }
+            }
+        }
+        self.last = Instant::now();
+        self.to.write_all(bytes)
+    }
+
+    /// The game leaves when it hears nothing for half a minute, and big pictures take longer than that
+    fn still_here(&mut self) -> std::io::Result<()> {
+        if self.left.is_none() && self.len.1 == 0 && self.last.elapsed() > Duration::from_secs(5) {
+            self.last = Instant::now();
+            self.to.write_all(&[10, 0, 0x27, 0, 0, 0, 0, 0, 0, 0, 7])?;
+        }
+        Ok(())
+    }
+}
+
 /// The game connects to `port`. The one who makes the film connects to 25567, says `to MILLISECONDS`, and hears `at MILLISECONDS BYTES`
 /// when the game has been sent all up to then
 pub fn run(path: &str, port: u16) -> std::io::Result<()> {
@@ -67,7 +109,7 @@ pub fn run(path: &str, port: u16) -> std::io::Result<()> {
     let door = TcpListener::bind(("127.0.0.1", port))?;
     let say = TcpListener::bind(("127.0.0.1", 25567))?;
     println!("ready, connection {which}");
-    let (mut game, _) = door.accept()?;
+    let (game, _) = door.accept()?;
     game.set_nodelay(true)?;
     let said = Arc::new(AtomicU64::new(0));
     let (mut from, count) = (game.try_clone()?, said.clone());
@@ -77,6 +119,7 @@ pub fn run(path: &str, port: u16) -> std::io::Result<()> {
             count.fetch_add(n as u64, Ordering::SeqCst);
         }
     });
+    let mut game = Line { to: game, left: None, len: (0, 0), last: Instant::now() };
     let mut tape = one(path, which)?.peekable();
     let began = tape.peek().map_or(0, |p| p.t);
     // while the two greet each other, each has to wait for the other
@@ -101,9 +144,16 @@ pub fn run(path: &str, port: u16) -> std::io::Result<()> {
             std::thread::sleep(Duration::from_millis(60));
             heard = said.load(Ordering::SeqCst);
         }
-        game.write_all(&p.bytes)?;
+        game.send(&p.bytes)?;
     }
     println!("greeted");
+    let game = Arc::new(Mutex::new(game));
+    let quiet = game.clone();
+    std::thread::spawn(move || {
+        while quiet.lock().unwrap().still_here().is_ok() {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    });
     let (boss, _) = say.accept()?;
     boss.set_nodelay(true)?;
     let mut back = boss.try_clone()?;
@@ -114,7 +164,7 @@ pub fn run(path: &str, port: u16) -> std::io::Result<()> {
         while tape.peek().is_some_and(|p| p.t <= to) {
             let p = tape.next().unwrap();
             if p.way == 0 {
-                game.write_all(&p.bytes)?;
+                game.lock().unwrap().send(&p.bytes)?;
                 n += p.bytes.len();
             }
         }
