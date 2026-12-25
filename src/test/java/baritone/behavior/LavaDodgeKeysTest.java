@@ -204,6 +204,6 @@ public class LavaDodgeKeysTest {
     }
 
     private void change(BlockPos pos) {
-        pathing.onBlockChange(new BlockChangeEvent(new ChunkPos(pos), List.of(new Pair<>(pos, Blocks.AIR.defaultBlockState()))));
+        pathing.onBlockChange(new BlockChangeEvent(ChunkPos.containing(pos), List.of(new Pair<>(pos, Blocks.AIR.defaultBlockState()))));
     }
 }
