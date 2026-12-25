@@ -34,7 +34,7 @@ Then in each of the four games, the runner's too:
 
 It waits until all four are there, sends them up, and flies one flight after the other. After each it prints what happened, and
 writes it to `flights`, with a file for the viewer. `#stop` in a game takes that player out, also while
-it waits for an order. To bring it back, `#reset swarmPlanner` and set it again. Joining a server anew brings it
+it waits for an order. To bring it back, `#reset swarmPlanner`, wait a second, and set it again. Joining a server anew brings it
 back too, if the setting is still there. `#reset swarmPlanner` alone turns it off.
 
 **If a player doesn't come to the start of the next flight,** never teleport it into the air. [SECOND-TEST.md](SECOND-TEST.md) says how

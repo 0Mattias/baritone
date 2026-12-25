@@ -21,6 +21,7 @@ import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.schematic.FillSchematic;
 import baritone.api.schematic.ISchematic;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Rotation;
@@ -83,6 +84,8 @@ public class BuilderPlacementTest {
                     return world.player();
                 case "world":
                     return world.world();
+                case "playerFeet":
+                    return new BetterBlockPos(world.player().blockPosition());
                 case "playerRotations":
                     return turnedTo;
                 case "objectMouseOver":

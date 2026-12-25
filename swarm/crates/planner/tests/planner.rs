@@ -2,6 +2,7 @@
 use std::collections::BTreeMap;
 use swarm_link::{Act, Down, Order, Saw, State, Up, VERSION, Vec3};
 use swarm_pilot::{CRUISE, geo::*, steer};
+use swarm_planner::clock::Clocks;
 use swarm_planner::intercept::{Intercept, Settings};
 use swarm_planner::{Bot, Job, Note, Plan, Planner, Rules, Stage, Track, View};
 
@@ -206,6 +207,28 @@ fn everybody_goes_for_the_same_player_and_a_touch_ends_it() {
 }
 
 #[test]
+fn bots_that_soar_go_at_once_and_go_on_when_nobody_sees_it() {
+    for soar in [false, true] {
+        let mut p = Planner::new(Rules::default());
+        let job = p.add(Intercept::new(layer()));
+        let can: Vec<String> = ["fly", "meet", "glide", "land", "soar"][..if soar { 5 } else { 4 }].iter().map(|s| s.to_string()).collect();
+        let bots = ["a", "b", "c"];
+        for b in bots { p.hear(Up::Hello { v: VERSION, bot: b.into(), name: String::new(), can: can.clone() }, 0).unwrap(); }
+        let (mut met, mut down) = (vec![], 0f64);
+        for t in 0..1300 {
+            for (i, b) in bots.iter().enumerate() { here(&mut p, b, t, [CRUISE * t as f64, 80., 20. * i as f64]); }
+            // Seen for ten seconds, then not for a long while, and then again.
+            if t < 200 || t > 1200 { p.hear(Up::Saw(Saw { bot: "a".into(), t, other: "runner".into(), p: [200. + 1.5 * t as f64, 400. - 0.7 * t as f64, 0.], gliding: true }), t).unwrap(); }
+            for o in orders(&p.tick(t).0).values() { if let Act::Meet { at, vel, from, .. } = o.act { met.push(t); down = down.max(400. - 0.7 * 200. - (at[1] + vel[1] * (t - from) as f64) - if t > 1200 { 1e3 } else { 0. }); } }
+        }
+        let within = |a: i64, b: i64| met.iter().any(|t| (a..b).contains(t));
+        assert_eq!([within(0, 20), within(300, 990), within(1010, 1200), within(1200, 1300)], if soar { [true, true, false, true] } else { [false; 4] }, "{soar}");
+        assert!(down < 40., "nobody knows whether it still goes down, and it was followed down by {down}");
+        assert_eq!(p.stage(job).unwrap().over(), !soar);
+    }
+}
+
+#[test]
 fn too_few_bots_wait_and_never_start() {
     let mut a = Air::new(layer(), &[[300., 76., 0.], [320., 76., 0.]], [0., 76., 0.]);
     a.vel = [0.; 3];
@@ -249,4 +272,67 @@ fn a_player_that_joins_the_swarm_stops_being_a_target() {
     assert!(p.others.contains_key("b"));
     hello(&mut p, "b", 1);
     assert!(!p.others.contains_key("b"));
+}
+
+/// A server that can't keep up sets everybody back again and again, for as long as that lasts. Whoever joined or hung after a
+/// few minutes of it was refused from then on, because the planner's time was so far from its own.
+#[test]
+fn whoever_comes_late_to_a_slow_server_gets_its_time() {
+    for speed in [0.3, 0.6] {
+        let mut clocks = Clocks::default();
+        clocks.join("a");
+        clocks.join("b");
+        clocks.join("hangs");
+        let (mut now, mut count, mut own) = (1000, 1000., [1000; 4]);
+        for i in 0..6000 {
+            // By then it nearly keeps up. What it sets a clock back by is too little to be noticed.
+            let speed = if i < 4900 { speed } else { 0.8 };
+            count += speed;
+            for t in &mut own { *t += 1; }
+            if (count as i64) / 20 > ((count - speed) as i64) / 20 { own = [count as i64; 4]; }
+            if i == 5000 { clocks.join("late"); }
+            for (n, bot) in ["a", "b", "hangs", "late"].iter().enumerate() {
+                if (i + n) % 2 > 0 || *bot == "late" && i < 5000 || *bot == "hangs" && (1000..5000).contains(&i) { continue; }
+                clocks.state(bot, own[n], now);
+                let t = own[n] + clocks.back(bot);
+                if i % 1000 > 100 || n < 2 { assert!((t - now).abs() <= 45, "{speed}: {bot} is at {t} and the planner at {now}, after {i} ticks"); }
+                now = now.max(t);
+            }
+        }
+        assert!(clocks.back("a") > 200, "{speed}: never far apart");
+    }
+}
+
+/// From 220 blocks up coming down takes 40 seconds and more. With 20 left a bot fell the rest of the way.
+#[test]
+fn a_bot_comes_down_while_its_elytra_still_lasts() {
+    let r = Rules::default();
+    for y in [-60., 64., 120., 220., 319., 500.] {
+        // A glide's way down as measured in the simulation: a second for 4.3 blocks, and up to 7 more to find a place.
+        let takes = 7. + (y - 64.) / 4.3;
+        let last = (0..432).rev().find(|w| r.tired(&State { wing: *w, ..state("a", 0, [0., y, 0.]) }).is_some()).unwrap();
+        assert!(last as f64 > takes, "at {y} it is told with {last} left, and needs {takes:.0}");
+    }
+    // Down there it isn't sent up again with what only just got it down.
+    assert!(r.tired(&State { wing: 40, ..state("a", 0, [0., 64., 0.]) }).is_some());
+}
+
+/// One of them hangs when the server stands still for five seconds, and its clock was a little off before. The others took
+/// that little for all of it, and the planner did nothing until they had caught up.
+#[test]
+fn a_stall_costs_nobody_time_while_one_hangs() {
+    let mut clocks = Clocks::default();
+    for b in ["a", "b", "hangs"] { clocks.join(b); }
+    let mut now = 1000;
+    for t in 1000..1060 { for b in ["a", "b", "hangs"] { clocks.state(b, t, now); now = now.max(t); } }
+    // Its game was set back by a packet that came late.
+    clocks.state("hangs", 1045, now);
+    assert_eq!(clocks.back("hangs"), 16);
+    for t in 1060..1100 { for b in ["a", "b"] { clocks.state(b, t, now); now = now.max(t + clocks.back(b)); } }
+    for t in 1000..1010 { for b in ["a", "b"] {
+        clocks.state(b, t, now);
+        let at = t + clocks.back(b);
+        assert!((at - now).abs() < 4, "{b} is at {at} and the planner at {now}");
+        now = now.max(at);
+    } }
 }

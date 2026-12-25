@@ -132,22 +132,29 @@ final class LavaDodge {
      * @return Whether lava is there first, or soon after us. We may be slower than we think, or have to wait at the end
      */
     static boolean cutsOff(Long2IntOpenHashMap arrival, List<BetterBlockPos> way, double[] times) {
+        int here = comesNear(arrival, way.get(0), false);
         for (int i = 0; i < times.length; i++) {
-            BetterBlockPos pos = way.get(i);
-            if (comesTo(arrival, pos) <= times[i] + MARGIN) {
+            int comes = comesNear(arrival, way.get(i), i == way.size() - 1);
+            // on a way that leads off from it we're better off than here
+            boolean leaves = i < times.length - 1 && comes - times[i] >= here && comes > times[i + 1] + MARGIN / 3;
+            if (comes <= times[i] + MARGIN && !leaves) {
                 return true;
-            }
-            for (Direction side : Direction.Plane.HORIZONTAL) { // it can fall down right beside us, and we stick out
-                for (BetterBlockPos beside : new BetterBlockPos[]{pos.relative(side), pos.relative(side).above()}) {
-                    int comes = arrival.get(beside.asLong());
-                    // past what is there already we do walk, but we don't stop there
-                    if ((comes > 0 || i == way.size() - 1) && comes <= times[i] + MARGIN) {
-                        return true;
-                    }
-                }
             }
         }
         return false;
+    }
+
+    private static int comesNear(Long2IntOpenHashMap arrival, BetterBlockPos pos, boolean stops) {
+        int first = comesTo(arrival, pos);
+        for (Direction side : Direction.Plane.HORIZONTAL) { // it can fall down right beside us, and we stick out
+            for (BetterBlockPos beside : new BetterBlockPos[]{pos.relative(side), pos.relative(side).above()}) {
+                int comes = arrival.get(beside.asLong());
+                if (comes > 0 || stops) { // past what is there already we do walk, but we don't stop there
+                    first = Math.min(first, comes);
+                }
+            }
+        }
+        return first;
     }
 
     /**
