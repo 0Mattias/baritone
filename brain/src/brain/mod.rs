@@ -45,6 +45,8 @@ pub struct Policy {
     pub weak: f64,
     /// Below this it runs
     pub flee: f64,
+    /// How much worse a fight goes than it reckons
+    pub fear: f64,
     /// Whether the safety rules are on. Only off to see what they are worth
     pub guard: bool,
 }
@@ -64,6 +66,7 @@ impl Default for Policy {
             bridge: 1050,
             weak: 14.0,
             flee: 8.0,
+            fear: 1.0,
             guard: true,
         }
     }
@@ -115,6 +118,8 @@ pub struct Brain {
     dry: (f64, u32),
     /// When and where it threw something away
     tossed: (f64, f64, f64),
+    /// When and where it was out of air
+    soaked: Vec<(f64, f64, f64)>,
     last: Option<Sight>,
 }
 
@@ -152,6 +157,7 @@ impl Brain {
             away_until: 0.0,
             dry: (0.0, 0),
             tossed: (0.0, 0.0, 0.0),
+            soaked: vec![],
             last: None,
         }
     }
@@ -185,7 +191,7 @@ impl Brain {
             s
         };
         if self.policy.guard
-            && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, &mut self.why)
+            && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, s.t - self.lurks, &mut self.why)
             && s.can.may(&order)
             && !(matches!(order, Order::Drop { .. }) && s.how != How::Stuck(Why::Full) && self.order != order && s.t - self.tossed.0 < 20.0 && s.far(self.tossed.1, self.tossed.2) < 8.0)
         {
@@ -194,6 +200,15 @@ impl Brain {
                 // it picks up again what lies right there
                 if self.order != order || self.tossed.0 == 0.0 {
                     self.tossed = (s.t, s.x, s.z);
+                }
+            }
+            if order == Order::GetOut && s.wet && !s.in_lava && self.order != order && s.dim == Dim::Overworld {
+                self.soaked.retain(|w| s.t - w.0 < 120.0 && s.far(w.1, w.2) < 32.0);
+                self.soaked.push((s.t, s.x, s.z));
+                if self.soaked.len() > 1 {
+                    // whatever it digs here runs full of water
+                    self.soaked.clear();
+                    self.ashore = Some(self.dry_land(s));
                 }
             }
             if matches!(order, Order::Flee { .. }) && order != self.order {
@@ -324,6 +339,10 @@ impl Brain {
                 }
             }
         }
+        // one that is here has come, and the roof does its work
+        if s.mobs.iter().any(|m| m.kind == Kind::Enderman && m.angry && s.far(m.x, m.z) < 6.0) {
+            self.lurks = s.t;
+        }
         if let Some(p) = s.portal {
             match s.dim {
                 Dim::Overworld => self.mem.overworld_portal = Some(p),
@@ -384,7 +403,7 @@ impl Brain {
             self.mem.graves.push((l.dim, l.x, l.z, s.t));
             // whatever killed it there twice will do so a third time
             let gone = l.in_lava || l.dim == Dim::End || self.mem.is_bad(l.dim, l.x, l.z, s.t);
-            self.mem.lost = (!gone && !bag.is_empty()).then_some(Lost { dim: l.dim, x: l.x, z: l.z, at: s.t, bag, tries: 0 });
+            self.mem.lost = (!gone && !bag.is_empty()).then_some(Lost { dim: l.dim, x: l.x, z: l.z, deep: l.deep, at: s.t, bag, tries: 0 });
         }
     }
 }

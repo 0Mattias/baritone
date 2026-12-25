@@ -20,6 +20,7 @@ pub struct Lost {
     pub dim: Dim,
     pub x: f64,
     pub z: f64,
+    pub deep: f64,
     pub at: f64,
     pub bag: Bag,
     pub tries: u32,

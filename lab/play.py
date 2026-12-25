@@ -8,15 +8,17 @@ mc, jar, brain = (pathlib.Path(p).resolve() for p in sys.argv[1:4])
 seed, minutes, out = sys.argv[4], float(sys.argv[5]), pathlib.Path(sys.argv[6]).resolve()
 rate = float(sys.argv[7]) if len(sys.argv) > 7 else 20
 end = time.time() + minutes * 60
+n = int(os.environ.get("LAB_N", "0")) * 100  # each world on this machine has its own doors
+PLAN, SERVER, TAP, RCON = 4747 + n, 25565 + n, 25566 + n, 25575 + n
 out.mkdir(parents=True, exist_ok=True)
 server, game = pathlib.Path("server").resolve(), pathlib.Path("game").resolve()
 (game / "baritone").mkdir(parents=True, exist_ok=True); (game / "schematics").mkdir(exist_ok=True); server.mkdir(exist_ok=True)
 for f in (here.parent / "brain/plans").glob("*.schem"): shutil.copy(f, game / "schematics")
-(game / "baritone/settings.txt").write_text("swarmPlanner 127.0.0.1:4747\navoidance true\n")
+(game / "baritone/settings.txt").write_text(f"swarmPlanner 127.0.0.1:{PLAN}\navoidance true\nacceptableThrowawayItems dirt,cobblestone,netherrack,stone,cobbled_deepslate,end_stone\n")
 (server / "eula.txt").write_text("eula=true\n")
 word = os.urandom(12).hex()
-(server / "server.properties").write_text("\n".join([f"level-seed={seed}", "server-ip=127.0.0.1", "server-port=25565", "online-mode=false", "difficulty=normal", "gamemode=survival",
-    f"view-distance={os.environ.get('LAB_VIEW', '10')}", "simulation-distance=10", "spawn-protection=0", "max-tick-time=-1", "enable-rcon=true", f"rcon.password={word}", "rcon.port=25575",
+(server / "server.properties").write_text("\n".join([f"level-seed={seed}", "server-ip=127.0.0.1", f"server-port={SERVER}", "online-mode=false", "difficulty=normal", "gamemode=survival",
+    f"view-distance={os.environ.get('LAB_VIEW', '10')}", "simulation-distance=10", "spawn-protection=0", "max-tick-time=-1", "enable-rcon=true", f"rcon.password={word}", f"rcon.port={RCON}",
     "enable-query=false", "sync-chunk-writes=false", "motd=private test", "max-players=1", "allow-nether=true", "pause-when-empty-seconds=-1"]) + "\n")
 all_ = []
 def start(cmd, log, **kw):
@@ -27,7 +29,7 @@ def port(n, seconds):
         except OSError: time.sleep(0.5)
     return False
 class Rcon:
-    def __init__(s): s.s = socket.create_connection(("127.0.0.1", 25575), 10); s(word, 3)
+    def __init__(s): s.s = socket.create_connection(("127.0.0.1", RCON), 10); s(word, 3)
     def __call__(s, text, kind=2):
         b = struct.pack("<ii", 1, kind) + text.encode() + b"\0\0"; s.s.sendall(struct.pack("<i", len(b)) + b)
         n = struct.unpack("<i", s.read(4))[0]; return s.read(n)[8:-2].decode(errors="replace")
@@ -39,17 +41,17 @@ class Rcon:
             b += more
         return b
 def sh(c): subprocess.run(c, shell=True)
-srv = start(["java", "-Xms2G", "-Xmx3G", "-XX:+UseG1GC", "-jar", str(mc / "server.jar"), "nogui"], out / "server.log", cwd=server)
-print("server is up:", port(25575, 180), flush=True)
+srv = start(["java", "-Xms1G", "-Xmx1700M", "-XX:+UseG1GC", "-jar", str(mc / "server.jar"), "nogui"], out / "server.log", cwd=server)
+print("server is up:", port(RCON, 240), flush=True)
 rcon = Rcon()
 if rate != 20: print(rcon(f"tick rate {rate}"), flush=True)
-think = start([str(brain), "live", "4747", "1000", str(out)], out / "brain.out")
+think = start([str(brain), "live", str(PLAN), "1000", str(out)], out / "brain.out")
 # a small machine for each: the tap writes down what goes through, to look at it again later
-tap = start(f"exec {brain} tap 25566 127.0.0.1:25565 | zstd -q -3 -T1 -f -o {out}/tap.zst", out / "tap.log", shell=True)
+tap = start(f"exec {brain} tap {TAP} 127.0.0.1:{SERVER} | zstd -q -3 -T1 -f -o {out}/tap.zst", out / "tap.log", shell=True)
 time.sleep(1)
 def play():
-    env = dict(os.environ, LAB_ARGS="--quickPlayMultiplayer 127.0.0.1:25566")
-    return start(["xvfb-run", "-a", "-s", "-screen 0 854x480x24", "python3", str(here / "launch.py"), "run", str(mc), str(game), str(jar)], out / "game.log", env=env)
+    env = dict(os.environ, LAB_ARGS=f"--quickPlayMultiplayer 127.0.0.1:{TAP}", LAB_WIDTH="320", LAB_HEIGHT="180")
+    return start(["xvfb-run", "-a", "-s", "-screen 0 320x240x24", "python3", str(here / "launch.py"), "run", str(mc), str(game), str(jar)], out / "game.log", env=env)
 client = play(); starts, away, next_look, next_push = 1, 0, time.time() + 60, time.time() + 150
 def push():
     if not os.environ.get("LAB_PUSH"): return

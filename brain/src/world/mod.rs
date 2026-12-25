@@ -870,6 +870,7 @@ impl World {
             eye: self.eye,
             poured: if self.dim == Dim::Overworld && near(self.poured_at.0, self.poured_at.1, 128.0) { self.poured } else { 0 },
             gateway: self.gateway.is_some() && dim == Dim::End,
+            cooking: vec![],
             chest: self.stashes.iter().find(|s| s.dim == dim && near(s.x, s.z, 6.0)).map(|s| s.bag.clone()),
             can: self.rules.can,
         }

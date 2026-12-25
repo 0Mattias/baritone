@@ -33,4 +33,8 @@ while g.poll() is None:
 print(n, "pictures in", round(time.time() - began), "seconds"); g.kill(); replay.kill()
 if (d / "frames.tsv").exists(): shutil.copy(d / "frames.tsv", out)
 if n:
-    subprocess.run(f"ffmpeg -v error -y -framerate {p.get('fps', 30)} -i {d}/f%06d.png -c:v libx264 -crf {p.get('crf', 20)} -preset slow -pix_fmt yuv420p {out}/film.mp4", shell=True); subprocess.run(f"ls -la {out}", shell=True)
+    subprocess.run(f"ffmpeg -v error -y -framerate {p.get('fps', 30)} -i {d}/f%06d.png -c:v libx264 -crf {p.get('crf', 20)} -preset slow -pix_fmt yuv420p {out}/film.mp4", shell=True); 
+    # what doesn't fit through goes smaller
+    for more in (3, 6, 9):
+        if (out / "film.mp4").stat().st_size > 90e6: subprocess.run(f"ffmpeg -v error -y -framerate {p.get('fps', 30)} -i {d}/f%06d.png -c:v libx264 -crf {p.get('crf', 20) + more} -preset slow -pix_fmt yuv420p {out}/film.mp4", shell=True)
+    (out / "first").write_text(str(first)); subprocess.run(f"ls -la {out}", shell=True)

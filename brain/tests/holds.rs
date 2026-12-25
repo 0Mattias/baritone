@@ -3,10 +3,12 @@
 use baritone_brain::brain::{Brain, Policy};
 use baritone_brain::order::{Can, Order, Skill, Status};
 use baritone_brain::play::{Mark, Watch, many, play};
-use baritone_brain::sight::Dim;
+use baritone_brain::sight::{Dim, How, Kind, Mob, Seen, Sight, Spot};
 use baritone_brain::steps::{ALWAYS, STEPS};
-use baritone_brain::things::{At, Bag, Item, RECIPES, recipe};
+use baritone_brain::things::{At, Bag, Item, RECIPES, Tool, recipe};
 use baritone_brain::world::{Rules, World};
+use baritone_brain::link::json::Json;
+use baritone_brain::link::talker::Talker;
 use std::collections::{HashMap, HashSet};
 
 /// Worse than the made-up world is: every rule and every way of losing things comes up often
@@ -149,4 +151,167 @@ fn a_bag_has_36_slots() {
     assert_eq!(bag.take(Item::Cobble, 65), 65);
     assert_eq!(bag.fits(Item::Pearl), 16);
     assert_eq!(bag.take(Item::Pearl, 3), 0);
+}
+
+/// What a bot with these things sees that stands on the grass at noon, with nothing about
+fn plain(things: &[Item]) -> Sight {
+    let mut s = World::new(1, Rules::default()).sight();
+    (s.dim, s.day, s.hp, s.food, s.deep, s.wet) = (Dim::Overworld, 300.0, 20.0, 20.0, 0.0, false);
+    s.mobs.clear();
+    for &i in things {
+        match i.lasts() {
+            Some(left) if i.armour().is_some() => s.worn[i.armour().unwrap().1] = Some(Tool { item: i, left }),
+            Some(left) => s.bag.tools.push(Tool { item: i, left }),
+            None => {
+                s.bag.add(i, 64);
+            }
+        }
+    }
+    s
+}
+
+/// It dug down beside the sea, came up for air and dug down again, a dozen times over
+#[test]
+fn it_leaves_where_holes_run_full() {
+    let mut b = Brain::new(Policy::default());
+    let mut s = plain(&[Item::StonePick, Item::StoneSword, Item::Cobble]);
+    s.day = 800.0;
+    let water: Vec<Seen> = (-3..=0).flat_map(|i| (-6..6).map(move |j| (i, j))).map(|(i, j)| Seen { spot: Spot::Water, x: s.x + 16.0 * i as f64, z: s.z + 16.0 * j as f64, n: 64 }).collect();
+    s.fresh = water;
+    let mut wet = 0;
+    for _ in 0..4 {
+        let order = b.think(&s);
+        s.fresh.clear();
+        s.how = How::Going;
+        if let Order::Go { x, z } = order {
+            assert_eq!(wet, 2, "after two times");
+            assert!(s.far(x, z) > 40.0 && x > s.x + 20.0, "to dry land, not {:.0} {:.0} from here", x - s.x, z - s.z);
+            return;
+        }
+        assert!(matches!(order, Order::Mine { .. }), "{order:?}");
+        s.t += 15.0;
+        (s.deep, s.wet, s.air, s.how) = (6.0, true, 3.0, How::Going);
+        assert_eq!(b.think(&s), Order::GetOut);
+        wet += 1;
+        s.t += 5.0;
+        s.x += 1.0;
+        (s.deep, s.wet, s.air, s.how) = (0.0, false, 15.0, How::Done);
+    }
+    panic!("it goes on and on");
+}
+
+/// Some of them are angry and stay where they are
+#[test]
+fn it_goes_to_the_enderman_that_never_comes() {
+    let mut s = plain(&[Item::DiamondSword, Item::DiamondHelmet, Item::DiamondChest, Item::DiamondLegs, Item::DiamondBoots, Item::Meat, Item::Cobble]);
+    s.dim = Dim::Nether;
+    s.fresh = vec![Seen { spot: Spot::Warped, x: s.x, z: s.z, n: 64 }];
+    for far in [12.0, 30.0] {
+        let mut b = Brain::new(Policy::default());
+        s.mobs.clear();
+        s.how = How::Done;
+        assert_eq!(b.think(&s), Order::Ambush);
+        s.how = How::Going;
+        s.mobs = vec![Mob { id: 7, kind: Kind::Enderman, x: s.x + far, z: s.z, hp: 40.0, angry: true }];
+        let began = s.t;
+        while b.think(&s) != (Order::Fight { id: 7 }) {
+            s.t += 0.25;
+            assert!(s.t - began < 60.0, "{far} blocks away, and it waits");
+        }
+        assert!(s.t - began > 30.0, "{far} blocks away, and it goes at once");
+        s.t += 100.0;
+    }
+}
+
+/// A bot that says how it is, and does nothing
+fn told(t: &mut Talker, now: i64, at: [f64; 3], bag: &str, near: &str) -> Vec<Json> {
+    t.hear(&format!(r#"{{"k":"state","bot":"a","t":{now},"p":[{},{},{}],"hp":20}}"#, at[0], at[1], at[2]));
+    t.tick(now);
+    let lines: Vec<Json> = t.lines().iter().map(|l| Json::read(l).unwrap()).collect();
+    for l in lines.iter().filter(|l| l.get("k").text() == Some("look")) {
+        let what = match l.get("what").get("at").text() {
+            Some("me") => format!(r#"{{"of":"me","hp":20,"food":20,"air":300,"day":6000,"deep":0,"open":9,"worn":{{}},"bag":{bag},"tools":[]}}"#),
+            _ if l.get("what").has("blocks") => r#"{"of":"near","blocks":{}}"#.into(),
+            _ => format!(r#"{{"of":"near",{near}}}"#),
+        };
+        t.hear(&format!(r#"{{"k":"seen","bot":"a","t":{now},"id":{},"what":{what}}}"#, l.get("id").f()));
+    }
+    lines.into_iter().filter(|l| l.get("k").text() == Some("order")).map(|l| l.get("act").clone()).collect()
+}
+
+fn talker() -> Talker {
+    let mut t = Talker::new("a");
+    t.hear(r#"{"k":"hello","v":1,"bot":"a","can":[]}"#);
+    t
+}
+
+/// It died in a shaft, and stood on the grass above what it had lost until it gave up
+#[test]
+fn it_goes_down_to_what_it_lost() {
+    let mut t = talker();
+    let near = r#""alive":[],"lies":[{"id":1,"what":"stone_sword","n":1,"p":[0.5,36,0.5]}],"frames":[]"#;
+    let mut acts = vec![];
+    for now in 0..100 {
+        acts.extend(told(&mut t, now, [0.5, 65.0, 0.5], "{}", near));
+        t.set(&Order::Fetch { x: 0.0, z: 0.0 });
+    }
+    assert_eq!(acts[0].get("to").spot(), Some([0.0, 36.0, 0.0]), "{:?}", acts[0].to_string());
+}
+
+/// One furnace takes five minutes for thirty
+#[test]
+fn it_fills_all_furnaces() {
+    let mut t = talker();
+    let (mut raw, mut coal, mut iron) = (30, 10, 0);
+    let mut inside = [(0, 0i64); 3];
+    let mut at = None;
+    for now in 0..4000 {
+        for place in 1..=3 {
+            if now == 20 * place {
+                t.set(&Order::Place(Item::Furnace));
+            }
+        }
+        if now == 100 {
+            t.set(&Order::Smelt { item: Item::Iron, n: 30 });
+        }
+        if t.order == (Order::Smelt { item: Item::Iron, n: 30 }) && t.how == How::Done {
+            assert_eq!((raw, iron), (0, 30));
+            assert!(now < 2700, "it took {} seconds", now / 20);
+            return;
+        }
+        let bag = format!(r#"{{"furnace":3,"raw_iron":{raw},"coal":{coal},"iron_ingot":{iron}}}"#);
+        for a in told(&mut t, now, [0.5, 65.0, 0.5], &bag, r#""alive":[],"lies":[],"frames":[]"#) {
+            at = Some(a);
+        }
+        let Some(a) = at.clone().filter(|_| now % 10 == 0) else { continue };
+        let done = format!(r#"{{"k":"work","bot":"a","t":{now},"job":"b{}","how":{{"is":"done"}}}}"#, t.jobs());
+        match a.get("do").text().unwrap() {
+            "use" => {
+                t.hear(&format!(r#"{{"k":"put","bot":"a","t":{now},"what":"furnace","at":[{},65,0]}}"#, now / 20));
+                t.hear(&done);
+                at = None;
+            }
+            "smelt" => {
+                let oven = &mut inside[a.get("at").spot().unwrap()[0] as usize - 1];
+                // what is done by now comes out, what is missing goes in, and one piece of coal
+                let made = if oven.1 > 0 { (((now - oven.1) / 200) as i32).min(oven.0).min(8) } else { 0 };
+                if made > 0 {
+                    (oven.0, iron, oven.1) = (oven.0 - made, iron + made, now);
+                }
+                let left = (a.get("n").f() as i32 - iron).max(0);
+                let goes = (left - oven.0).clamp(-oven.0, raw);
+                if goes > 0 && oven.0 == 0 {
+                    oven.1 = now;
+                    coal -= 1;
+                }
+                (oven.0, raw) = (oven.0 + goes, raw - goes);
+                if left == 0 {
+                    t.hear(&done);
+                    at = None;
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("never done: {raw} left, {iron} made");
 }

@@ -44,6 +44,12 @@ impl Brain {
         *self.troubles.entry((order.kind(), why)).or_default() += 1;
         match (&order, why) {
             (Order::Fetch { .. }, _) => self.mem.lost = None,
+            // not straight up: then from somewhere a few steps on, each time in another direction
+            (Order::Surface, Why::NoWay) => {
+                let a = self.stuck as f64 * 2.4;
+                self.ashore = Some(((s.x + 32.0 * a.cos()).round(), (s.z + 32.0 * a.sin()).round()));
+            }
+            (Order::Go { .. }, Why::NoWay) => self.ashore = None,
             (Order::Mine { what, .. }, Why::NoneSeen) => {
                 if let Some(spot) = spot_of(*what)
                     && let Some(k) = self.mem.near(s, spot, 1)
@@ -104,6 +110,10 @@ impl Brain {
             self.say(format!("{item} from the chest"));
             return Some(if s.far(x, z) > 60.0 { Order::Go { x, z } } else { Order::Take { goods: vec![(item, kept)] } });
         }
+        if s.cooks(item) > 0 {
+            self.say(format!("{item} from the furnace"));
+            return Some(Order::Smelt { item, n: missing.min(s.cooks(item)) });
+        }
         if let Some(r) = recipe(item) {
             let times = missing.div_ceil(r.gives);
             // what is asked for first must not be eaten up by what comes after it
@@ -130,7 +140,9 @@ impl Brain {
                         return Some(order);
                     }
                     let ovens = s.things.iter().filter(|t| t.item == Item::Furnace && s.far(t.x, t.z) < 8.0 && at(t)).count() as u32;
-                    if !near(Item::Furnace) || ovens < missing.div_ceil(12).min(3) && s.bag.count(Item::Cobble) >= 8 {
+                    // one takes ten seconds for each, and only coal burns long enough to leave it alone
+                    let more = ovens < missing.div_ceil(6).min(3) && s.bag.count(Item::Cobble) >= 8 && s.bag.count(Item::Coal) > ovens;
+                    if !near(Item::Furnace) || more {
                         return self.set_up(s, Item::Furnace);
                     }
                     // down there with the hole closed it is the safest place of all
@@ -146,7 +158,7 @@ impl Brain {
             return Some(Order::Craft { item, n: missing });
         }
         match item {
-            Item::Log => self.gather(s, Spot::Logs, Order::Mine { what: Find::Logs, n: n.max(8) }),
+            Item::Log => self.gather(s, Spot::Logs, Order::Mine { what: Find::Logs, n: n.max(if s.bag.has(Item::StonePick) { 16 } else { 8 }) }),
             Item::Cobble => self.dig(s, Item::WoodPick, Find::Stone, n.max(16)),
             Item::Coal => self.dig(s, Item::WoodPick, Find::Coal, n.max(10)),
             Item::RawIron => self.dig(s, Item::StonePick, Find::Iron, n),
@@ -156,6 +168,11 @@ impl Brain {
             Item::Wool => self.gather(s, Spot::Sheep, Order::Hunt { wool: true }),
             Item::RawMeat => self.gather(s, Spot::Animals, Order::Hunt { wool: false }),
             Item::Obsidian => self.obsidian(s, n),
+            // the water down there comes from above, and it is out of air before it has any
+            Item::WaterBucket if s.deep > 4.0 && s.bag.has(Item::Bucket) => {
+                self.say("up, for water");
+                Some(Order::Surface)
+            }
             Item::WaterBucket => self.want(s, Item::Bucket, 1).or_else(|| self.gather(s, Spot::Water, Order::FillBucket)),
             _ => {
                 self.say(format!("no idea where to get {item}"));
@@ -274,6 +291,24 @@ impl Brain {
 
     // ---- getting around
 
+    /// Somewhere well away from here with as little water about as it knows of
+    pub(super) fn dry_land(&self, s: &Sight) -> (f64, f64) {
+        let wet = |x: f64, z: f64| self.mem.water.contains(&((x / 16.0).floor() as i32, (z / 16.0).floor() as i32));
+        let mut best = (f64::MAX, s.x + 60.0, s.z);
+        for i in 0..72 {
+            let (a, far) = ((i % 24) as f64 / 24.0 * std::f64::consts::TAU, 56.0 + 24.0 * (i / 24) as f64);
+            let at = |r: f64| (s.x + r * a.cos(), s.z + r * a.sin());
+            let (x, z) = at(far);
+            let about = (0..9).filter(|k| wet(x + 16.0 * (k % 3 - 1) as f64, z + 16.0 * (k / 3 - 1) as f64)).count();
+            let on_the_way = (1..=6).filter(|&k| { let p = at(far * k as f64 / 6.0); wet(p.0, p.1) }).count();
+            let cost = 3.0 * wet(x, z) as u32 as f64 + about as f64 + 0.5 * on_the_way as f64 + far / 50.0 + if self.mem.is_bad(s.dim, x, z, s.t) { 20.0 } else { 0.0 };
+            if cost < best.0 {
+                best = (cost, x.round(), z.round());
+            }
+        }
+        (best.1, best.2)
+    }
+
     /// To where it hasn't been, about `leg` blocks on
     fn explore(&mut self, s: &Sight, leg: f64) -> Order {
         if s.deep > 4.0 {
@@ -377,7 +412,7 @@ impl Brain {
             return Order::Fight { id: m.id };
         }
         if let Some(order) = self.basics(s) {
-            return order;
+            return self.stay_down(s).filter(|_| goes_up(&order)).unwrap_or(order);
         }
         if let Some(order) = self.hand_in(s) {
             return order;
@@ -433,6 +468,10 @@ impl Brain {
         }
         // not at night without anything
         if s.dark() && s.armour() < 10.0 {
+            return None;
+        }
+        // it lies deep down, and by hand that takes minutes
+        if lost.deep > 6.0 && s.deep < 4.0 && s.bag.best_pick().is_none() {
             return None;
         }
         let (x, z) = (lost.x, lost.z);
@@ -491,10 +530,19 @@ impl Brain {
         if strong {
             return None;
         }
-        if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 1) && s.bag.free() > 4 {
+        if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 1) && s.bag.free() > 4 && s.hp >= 8.0 {
             if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 2 && t.left > 60) && s.bag.count(Item::RawIron) + s.bag.count(Item::Iron) < 36 {
                 self.say("dark up here, so get iron");
                 return Some(Order::Mine { what: Find::Iron, n: 36 - s.bag.count(Item::Iron) }).filter(|_| s.how != How::Stuck(Why::NoneSeen));
+            }
+        }
+        // with a pickaxe it can go down there, and one is made in a moment. who has nothing has nothing to lose either
+        if s.bag.best_pick().is_none_or(|t| t.item.pick() < 2 || t.left <= 60) && s.bag.free() > 4 && !s.shut_in {
+            let poor = s.armour() < 1.0 && s.bag.best_pick().is_none() && !s.mobs.iter().any(|m| m.kind != Kind::Enderman && s.far(m.x, m.z) < 24.0);
+            if let Some(order) = self.want(s, Item::StonePick, s.bag.count(Item::StonePick) + 1)
+                && (poor || !goes_up(&order))
+            {
+                return Some(order);
             }
         }
         self.say("dark, and no bed");
@@ -511,6 +559,24 @@ impl Brain {
         Some(self.explore(s, 60.0))
     }
 
+    /// Something to do down there until it's light, because in the dark it is the only place where it is left alone
+    fn stay_down(&mut self, s: &Sight) -> Option<Order> {
+        let strong = s.armour() >= 13.0 && s.hp >= 14.0 && s.bag.best_sword().is_some();
+        if !s.dark() || s.day > 1100.0 || s.deep <= 4.0 || strong || s.food <= 6.0 {
+            return None;
+        }
+        // nothing to eat, so it doesn't get well. the next one that comes along would be the last
+        if s.hp < 8.0 && s.can.may(&Order::Hide) && s.how != How::Stuck(Why::Refused) {
+            self.say("too weak for the dark");
+            return Some(Order::Hide);
+        }
+        if s.bag.best_pick().is_some_and(|t| t.item.pick() >= 2 && t.left > 60) && s.bag.free() > 4 && s.bag.count(Item::RawIron) + s.bag.count(Item::Iron) < 36 && s.how != How::Stuck(Why::NoneSeen) {
+            self.say("dark up there, so get iron");
+            return Some(Order::Mine { what: Find::Iron, n: 36 });
+        }
+        None
+    }
+
     /// Tools, food, a bed, iron, and what is made from it
     fn basics(&mut self, s: &Sight) -> Option<Order> {
         let picks: u32 = s.bag.tools.iter().filter(|t| t.item.pick() >= 2).map(|t| t.left).sum();
@@ -525,7 +591,9 @@ impl Brain {
         }
         // enough to eat, before it is urgent
         let raw = s.bag.count(Item::RawMeat) as f64 * 8.0;
-        if s.bag.food() + raw + s.food < 36.0 {
+        // nobody walks about for it with a full stomach when there is none in sight. by the way there will be some
+        let some = raw > 0.0 || s.bag.has(Item::Hay) || [Spot::Hay, Spot::Animals].iter().any(|&k| self.mem.near(s, k, 1).is_some_and(|k| s.far(k.x, k.z) < 600.0));
+        if s.bag.food() + raw + s.food < if some || s.hp < 14.0 { 36.0 } else { 16.0 } {
             if let Some(order) = self.food(s, 48.0) {
                 return Some(order);
             }
@@ -543,6 +611,9 @@ impl Brain {
         if !s.bag.has(Item::Bed) && (self.mem.bed.is_none() || self.home_bed_stays.is_some()) {
             if let Some(k) = self.mem.near(s, Spot::Beds, 1).filter(|k| s.far(k.x, k.z) < 500.0) {
                 self.say("a bed from the village");
+                if s.deep > 4.0 {
+                    return Some(Order::Surface);
+                }
                 return Some(if s.far(k.x, k.z) > 100.0 { Order::Go { x: k.x, z: k.z } } else { Order::Mine { what: Find::Bed, n: 1 } });
             }
             if s.bag.count(Item::Wool) >= 3 || self.mem.near(s, Spot::Sheep, 1).is_some_and(|k| s.far(k.x, k.z) < 500.0) {
@@ -556,6 +627,9 @@ impl Brain {
     fn food(&mut self, s: &Sight, points: f64) -> Option<Order> {
         if s.bag.food() >= points {
             return None;
+        }
+        if s.cooks(Item::Meat) > 0 {
+            return self.want(s, Item::Meat, s.bag.count(Item::Meat) + s.cooks(Item::Meat));
         }
         if s.bag.has(Item::Hay) {
             return self.want(s, Item::Bread, s.bag.count(Item::Bread) + 3 * s.bag.count(Item::Hay));
@@ -606,6 +680,10 @@ impl Brain {
         let early = wanted.iter().any(|w| w.0 == Item::Shield);
         let need: u32 = wanted.iter().take(if early { wanted.iter().position(|w| w.0 == Item::Shield).unwrap() + 1 } else { wanted.len() }).map(|w| w.1).sum();
         let have = s.bag.count(Item::Iron) + self.mem.stashed(Item::Iron);
+        // it was called away from the furnaces
+        if s.cooks(Item::Iron) > 0 {
+            return self.want(s, Item::Iron, s.bag.count(Item::Iron) + s.cooks(Item::Iron));
+        }
         // the first pickaxe helps with all the rest, so that one is made at once
         let first = wanted[0].0 == Item::IronPick && have >= 3;
         if !first && have < need {
@@ -630,7 +708,9 @@ impl Brain {
         }
         if self.mem.overworld_portal.is_none() && !s.cold_portal {
             // water puts out what the lava down there does to it
+            let first_the_diamonds = s.deep > 4.0 && s.bag.has(Item::IronPick) && !s.bag.has(Item::DiamondPick) && s.bag.count(Item::Diamond) < 5;
             if s.can.may(&Order::FillBucket)
+                && !first_the_diamonds
                 && let Some(order) = self.want(s, Item::WaterBucket, 1)
             {
                 return order;
@@ -842,22 +922,22 @@ impl Brain {
             self.say("a blaze, for its rod");
             return Order::Fight { id: m.id };
         }
-        // in good armour it goes to them if none comes by itself
+        if self.order != Order::Ambush {
+            self.lurks = s.t;
+        }
+        // in good armour it goes to them if none comes by itself, whoever else is about, but not into a crowd
         let done = matches!(self.order, Order::Fight { .. }) && matches!(s.how, How::Stuck(_));
         if pearls > 0
-            && s.armour() >= 15.0
-            && s.hp >= 17.0
+            && guard::after_endermen(s)
             && !done
-            && (self.order == Order::Ambush && s.t - self.lurks > 40.0 || matches!(self.order, Order::Fight { .. }))
-            && let Some(m) = near(Kind::Enderman, 40.0)
-            && !s.mobs.iter().any(|o| o.angry && o.id != m.id && s.far(o.x, o.z) < 20.0)
+            && (s.t - self.lurks > guard::PATIENCE || matches!(self.order, Order::Fight { .. }))
+            && let Some(m) = near(Kind::Enderman, 64.0)
+            && s.mobs.iter().filter(|o| o.angry && o.id != m.id && s.far(o.x, o.z) < 16.0).count() < 2
         {
             self.say("an enderman, for its pearl");
             return Order::Fight { id: m.id };
         }
-        if self.order != Order::Ambush || s.mobs.iter().any(|m| m.kind == Kind::Enderman && m.angry) {
-            self.lurks = s.t;
-        } else if s.t - self.lurks > 90.0
+        if s.t - self.lurks > 90.0
             && let Some(k) = self.mem.near(s, Spot::Warped, 1)
         {
             // none has come for so long that another place can only be better
@@ -1091,6 +1171,11 @@ impl Brain {
             _ => Order::Bridge { x: (s.x * k).round(), z: (s.z * k).round() },
         }
     }
+}
+
+/// Whether that is something for the surface
+fn goes_up(order: &Order) -> bool {
+    matches!(order, Order::Surface | Order::Go { .. } | Order::Hunt { .. } | Order::Mine { what: Find::Logs | Find::Hay | Find::Bed, .. })
 }
 
 /// How often it can still hit with swords that are at least this good

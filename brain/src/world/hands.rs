@@ -89,8 +89,45 @@ pub struct Hands {
     next_id: u32,
     pick_up: f64,
     dug: Option<[f64; 3]>,
+    ovens: Vec<Oven>,
     /// What went wrong that never should: a line that made no sense for this world
     pub faults: Vec<String>,
+}
+
+/// A furnace goes on without the bot, for as long as what is in there burns
+#[derive(Clone, Debug)]
+struct Oven {
+    dim: Dim,
+    at: [f64; 3],
+    from: Item,
+    raw: u32,
+    out: u32,
+    burns: f64,
+    /// How far the next one is
+    at_it: f64,
+    looked: f64,
+}
+
+impl Oven {
+    fn until(&mut self, t: f64) {
+        let mut left = t - self.looked;
+        self.looked = t;
+        while left > 0.0 && self.raw > 0 && self.burns > 0.0 {
+            let step = left.min(self.burns).min(10.0 - self.at_it);
+            left -= step;
+            self.burns -= step;
+            self.at_it += step;
+            if self.at_it > 9.99 {
+                self.at_it = 0.0;
+                self.raw -= 1;
+                self.out += 1;
+            }
+        }
+        self.burns = (self.burns - left).max(0.0);
+        if self.burns == 0.0 || self.raw == 0 {
+            self.at_it = 0.0;
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -404,9 +441,6 @@ impl World {
             "SMELT" => {
                 let make = item(&what);
                 h.left = Some(task.count.saturating_sub(self.bag.count(make)));
-                if self.bag.count(make) >= task.count {
-                    return End::Done;
-                }
                 if !self.own(Item::Furnace, to) {
                     return End::NoWay;
                 }
@@ -419,25 +453,47 @@ impl World {
                     return h.fault(format!("no furnace makes {what} from {}", task.from));
                 }
                 let does = match item(&task.fuel) {
-                    Item::Coal => 8.0,
-                    Item::Planks | Item::Log => 1.5,
+                    Item::Coal => 80.0,
+                    Item::Planks | Item::Log => 15.0,
                     _ => return h.fault(format!("{} doesn't burn", task.fuel)),
                 };
-                if h.count(&self.bag, &task.from) == 0 || w.timer == 0.0 && h.count(&self.bag, &task.fuel) == 0 {
-                    return End::Out;
-                }
-                if !after(w, 10.0) {
+                if !after(w, 0.5) {
                     return End::Going;
                 }
-                w.timer = 0.0;
-                if self.bag.fits(make) == 0 {
-                    return End::Full;
+                let (dim, t) = (self.dim, self.t);
+                let i = h.ovens.iter().position(|o| o.dim == dim && flat(o.at, to) < 1.0 && (o.at[1] - to[1]).abs() < 1.0).unwrap_or_else(|| {
+                    h.ovens.push(Oven { dim, at: to, from, raw: 0, out: 0, burns: 0.0, at_it: 0.0, looked: t });
+                    h.ovens.len() - 1
+                });
+                let fuel = h.count(&self.bag, &task.fuel);
+                let o = &mut h.ovens[i];
+                o.until(t);
+                if o.out > 0 {
+                    let makes = if o.from == Item::RawMeat { Item::Meat } else if o.from == Item::RawGold { Item::Gold } else { Item::Iron };
+                    o.out -= self.gain(makes, o.out);
+                    if o.out > 0 {
+                        return End::Full;
+                    }
                 }
-                if self.dice.chance(1.0 / does) {
+                let left = task.count.saturating_sub(self.bag.count(make));
+                let has = self.bag.count(from);
+                if o.from != from || left == 0 || fuel == 0 && o.burns == 0.0 {
+                    self.gain(o.from, std::mem::take(&mut o.raw));
+                    o.from = from;
+                    return if left == 0 { End::Done } else if fuel == 0 { End::Out } else { End::Going };
+                }
+                let raw = left.min(64).min(o.raw + has);
+                if raw == 0 {
+                    return End::Out;
+                }
+                if raw > o.raw {
+                    self.spend(from, raw - o.raw);
+                    o.raw = raw;
+                }
+                if o.burns == 0.0 {
                     self.spend(item(&task.fuel), 1);
+                    o.burns = does;
                 }
-                self.spend(from, 1);
-                self.gain(make, 1);
                 End::Going
             }
             "WEAR" => {
