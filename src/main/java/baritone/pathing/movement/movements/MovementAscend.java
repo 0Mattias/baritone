@@ -19,8 +19,11 @@ package baritone.pathing.movement.movements;
 
 import baritone.Baritone;
 import baritone.api.IBaritone;
+import baritone.api.Settings;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
@@ -30,9 +33,11 @@ import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PlacedBlocks;
 import com.google.common.collect.ImmutableSet;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -231,6 +236,13 @@ public class MovementAscend extends Movement {
             }
             if (ticksWithoutPlacement > 10) {
                 // After 10 ticks without placement, we might be standing in the way, move back
+                Optional<Rotation> plant = plantInTheWay();
+                if (plant.isPresent()) {
+                    state.setTarget(new MovementState.MovementTarget(plant.get(), true));
+                    state.setInput(Input.CLICK_RIGHT, false);
+                    state.setInput(Input.CLICK_LEFT, ctx.isLookingAt(src));
+                    return state;
+                }
                 state.setInput(Input.MOVE_BACK, true);
             }
 
@@ -287,6 +299,22 @@ public class MovementAscend extends Movement {
             }
         }
         return true;
+    }
+
+    /**
+     * We don't notice the grass that we stand in, but all we look at down there is behind it
+     */
+    private Optional<Rotation> plantInTheWay() {
+        if (!isPlantInTheWay(BlockStateInterface.get(ctx, src))) {
+            return Optional.empty();
+        }
+        return RotationUtils.reachable(ctx, src, ctx.playerController().getBlockReachDistance());
+    }
+
+    static boolean isPlantInTheWay(BlockState atOurFeet) {
+        Settings settings = Baritone.settings();
+        return settings.allowBreak.value && atOurFeet.getBlock() instanceof BushBlock && atOurFeet.getBlock().defaultDestroyTime() == 0
+                && !settings.blocksToAvoidBreaking.value.contains(atOurFeet.getBlock()) && !settings.blocksToDisallowBreaking.value.contains(atOurFeet.getBlock());
     }
 
     @Override

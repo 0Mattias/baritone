@@ -300,24 +300,25 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         ticksBurning = burns ? ticksBurning + 1 : 0;
         if (dodging.isEmpty()) {
             boolean stands = current == null || pausedThisTick;
-            BetterBlockPos where = !burns && stands && player.onGround() ? LavaDodge.whereItComes(ctx) : null;
+            // while we wait for it to settle there can be a path already, which we don't walk yet
+            BetterBlockPos where = !burns && (stands || holdingSince != 0) && player.onGround() ? LavaDodge.whereItComes(ctx) : null;
             if (where == null && flows && !burns && player.onGround() && ticks % 4 == 0) {
                 Long2IntOpenHashMap arrival = LavaDodge.spread(ctx.world(), feet);
-                if (!stands && ticks > noHoldingUntil && isCutOff(arrival)) {
+                if (!stands && safeToCancel && ticks > noHoldingUntil && isCutOff(arrival)) {
                     // the search didn't know of it, and wouldn't for as long as it flows
                     logDebug("Lava gets to the path before us, waiting for where it flows to");
                     secretInternalSegmentCancel();
                     safeToCancel = true;
-                    holdingSince = ticks;
+                    holdingSince = holdingSince == 0 ? ticks : holdingSince; // a new path that is cut off too is no new wait
                     stands = true;
                 }
-                if (stands && arrival.get(feet.asLong()) <= (ctx.world().dimensionType().ultraWarm() ? 25 : 45)) {
-                    where = feet;
+                if (stands || holdingSince != 0) {
+                    where = LavaDodge.whereItGetsTo(ctx, arrival, ctx.world().dimensionType().ultraWarm() ? 25 : 45);
                 }
             }
             boolean comes = where != null && !falseAlarms.containsKey(where);
             // on a path that leads out of it we're better off
-            if (ticksDodging < 0 || !comes && !(burns && (stands || ticksBurning > 10))) {
+            if (ticksDodging < 0 || !comes && !(burns && (stands || holdingSince != 0 || ticksBurning > 10))) {
                 return holdsOn(flows);
             }
             List<BetterBlockPos> way = LavaDodge.findWay(ctx, feet);
