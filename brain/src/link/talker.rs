@@ -117,6 +117,10 @@ pub struct Talker {
     exact: HashMap<String, Vec<Place>>,
     /// Water and lava that it couldn't get to
     hopeless: Vec<(Dim, Place)>,
+    /// Where it poured water and no obsidian came of it, or where it couldn't pour
+    dry: Vec<(Dim, Place)>,
+    /// How much obsidian there was when it poured the last time
+    poured: Option<u32>,
     /// Where it saw something of a bastion
     ruins: Vec<Place>,
     /// Water that it poured itself and still has to take along again, and since when
@@ -235,6 +239,8 @@ impl Talker {
             frames: vec![],
             exact: HashMap::new(),
             hopeless: vec![],
+            dry: vec![],
+            poured: None,
             ruins: vec![],
             spilt: None,
             known: HashMap::new(),
@@ -802,6 +808,7 @@ impl Talker {
         self.phase = 0;
         self.tries = 0;
         self.goal = 0;
+        self.poured = None;
         self.spot = [f64::NAN; 3];
         self.last = None;
     }
@@ -1264,7 +1271,6 @@ impl Talker {
                 }
             }
             Order::Pour { n } => match phase % 5 {
-                0 if self.tries > 15 => stuck(Why::NoWay),
                 0 => Ask(&["lava[level=0]", "obsidian"]),
                 1 => {
                     self.tries += 1;
@@ -1277,30 +1283,35 @@ impl Talker {
                     if made > 0 {
                         self.barren.clear();
                     }
-                    let Some(at) = self.nearest("lava[level=0]").filter(|_| made < n) else { return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
+                    // nothing came of the last water: there is a wall between, or it ran off somewhere else
+                    if self.poured.take().is_some_and(|before| made <= before) {
+                        self.dry.push((self.dim, self.spot));
+                    }
+                    let enough = if made > 0 { End(How::Done) } else { stuck(Why::NoWay) };
+                    if made >= n || self.tries > 20 {
+                        return enough;
+                    }
+                    if self.nearest("lava[level=0]").is_none() {
+                        return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) };
+                    }
                     if self.count(Item::WaterBucket) == 0 {
                         return stuck(Why::Lacks);
                     }
-                    // the shore, where it stands. what is poured there runs down over the lava
-                    let far = self.far(at).max(0.1);
-                    self.spot = spot([at[0] + 0.5 + (me[0] - at[0]) / far * 1.5, at[1], at[2] + 0.5 + (me[2] - at[2]) / far * 1.5]);
-                    // where that is no ground, or not to be seen, it stands close by now, and what runs off its own feet gets there as well
-                    let beside = |p: &Place| (p[0] + 0.5 - me[0]).hypot(p[2] + 0.5 - me[2]) < 3.0 && (-1.5..0.5).contains(&(p[1] - feet[1]));
-                    if self.goal % 2 == 1 && self.exact.get("lava[level=0]").is_some_and(|l| l.iter().any(beside)) {
-                        self.spot = [feet[0], feet[1] - 1.0, feet[2]];
-                    }
+                    let Some(shore) = self.shore(feet) else {
+                        let all = self.exact.get("lava[level=0]").cloned().unwrap_or_default();
+                        self.hopeless.extend(all.into_iter().map(|l| (self.dim, l)));
+                        return enough;
+                    };
+                    self.spot = shore;
+                    self.poured = Some(made);
                     Act(act("use").with("what", "water_bucket").with("on", self.spot).with("side", "up"))
                 }
                 2 => match last {
                     Some(Err(why)) => {
-                        self.goal += 1;
-                        if self.goal % 2 == 0
-                            && let Some(at) = self.nearest("lava[level=0]")
-                        {
-                            self.hopeless.push((self.dim, at));
-                        }
-                        // there is more of it around here
-                        if why == "noway" && self.tries < 10 {
+                        self.poured = None;
+                        // the shore is long, and somewhere it is open
+                        if why == "noway" {
+                            self.dry.push((self.dim, self.spot));
                             self.phase = 0;
                             return Sleep(2);
                         }
@@ -1448,6 +1459,23 @@ impl Talker {
         // up and down it has to dig
         let cost = |p: &Place| self.far(*p) + 3.0 * (p[1] - self.at[1]).abs() + if self.hopeless.contains(&(self.dim, *p)) { 1e4 } else { 0.0 };
         self.exact.get(name)?.iter().copied().filter(|p| cost(p) < 1e4).min_by(|a, b| cost(a).total_cmp(&cost(b)))
+    }
+
+    /// Where to pour water so that it runs over the lava: on the ground beside it, the nearest that hasn't been tried in vain. Every third time
+    /// it is the ground it stands on, when the lava is right there
+    fn shore(&self, feet: Place) -> Option<Place> {
+        let lava = self.exact.get("lava[level=0]")?;
+        let tried = |p: &Place| self.dry.contains(&(self.dim, *p));
+        let own = [feet[0], feet[1] - 1.0, feet[2]];
+        let beside = |p: &Place| (p[0] + 0.5 - self.at[0]).hypot(p[2] + 0.5 - self.at[2]) < 3.0 && (-1.5..0.5).contains(&(p[1] - feet[1]));
+        if self.tries % 3 == 0 && !tried(&own) && lava.iter().any(beside) {
+            return Some(own);
+        }
+        let cost = |p: &Place| self.far([p[0] + 0.5, p[1], p[2] + 0.5]) + 3.0 * (p[1] + 1.0 - self.at[1]).abs();
+        // only the lava on top has a shore
+        let top = lava.iter().filter(|l| !self.hopeless.contains(&(self.dim, **l)) && !lava.contains(&[l[0], l[1] + 1.0, l[2]]));
+        let around = top.flat_map(|l| [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]].map(|d| [l[0] + d[0], l[1], l[2] + d[1]]));
+        around.filter(|p| !lava.contains(p) && !tried(p)).min_by(|a, b| cost(a).total_cmp(&cost(b)))
     }
 
     fn named(&self, name: &str) -> u32 {
