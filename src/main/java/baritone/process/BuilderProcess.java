@@ -190,6 +190,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Long2IntOpenHashMap unturned = new Long2IntOpenHashMap(); // since when a rail lies wrong though both ends have another one, see waitsForItsTurn
     private static final int TICKS_TO_TURN = 20; // only the server turns it
     private final Map<BetterBlockPos, Integer> opened = new HashMap<>(); // doors that are right but for being open or shut, and how often we've clicked on them for that
+    private final Set<BlockPos> smallChests = new HashSet<>(); // two of them where a big one goes
     private boolean setsWhatOpens; // everything else is done
     private int ticksToClick; // until the last click on one of them has shown
     private int ticksSetting; // since the last one
@@ -1499,6 +1500,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return toOneThatIsOpen;
                 }
             }
+            if (!smallChests.isEmpty()) {
+                say("Left small chests side by side where big ones go. Break one of each two and place it against the other to join them, I don't, as what's in it would fall out: "
+                        + smallChests.stream().map(pos -> String.format("%s %s %s", SettingsUtil.maybeCensor(pos.getX()), SettingsUtil.maybeCensor(pos.getY()), SettingsUtil.maybeCensor(pos.getZ()))).collect(Collectors.joining(", ")));
+                smallChests.clear();
+            }
             Vec3i repeat = Baritone.settings().buildRepeat.value;
             int max = Baritone.settings().buildRepeatCount.value;
             numRepeats++;
@@ -1901,6 +1907,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
     }
 
+    // two that were there before the build. only breaking one of them would join them, and all that's in it would lie around
+    private void noteSmallChests(BlockPos pos, BlockState current, BlockState desired, boolean isRight) {
+        if (!(desired.getBlock() instanceof ChestBlock) || Baritone.settings().buildIgnoreExisting.value) {
+            return;
+        }
+        if (isRight && staysAnotherChest(current, desired, pos)) {
+            smallChests.add(pos);
+        } else {
+            smallChests.remove(pos);
+        }
+    }
+
     /**
      * Doors are placed shut, and we open them to get through and leave them open. Once everything else is done, open or shut
      * them the way they should be, without breaking or placing anything for it. Going to the next one we may have to go
@@ -2025,6 +2043,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }
                         boolean isRight = isRight(bcc, x, y, z, current, desired);
                         noteWhetherOpen(pos, current, desired, isRight);
+                        noteSmallChests(new BlockPos(x, y, z), current, desired, isRight);
                         if (isRight || !isBent(current, desired)) {
                             bentNow.remove(BetterBlockPos.longHash(pos));
                         } else if (bentNow.add(BetterBlockPos.longHash(pos))) {
@@ -2326,6 +2345,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         desired = schematic.desiredState(x, y, z, current, this.approxPlaceable);
                         boolean isRight = isRight(bcc, blockX, blockY, blockZ, current, desired);
                         noteWhetherOpen(new BetterBlockPos(blockX, blockY, blockZ), current, desired, isRight);
+                        noteSmallChests(new BlockPos(blockX, blockY, blockZ), current, desired, isRight);
                         if (isRight) {
                             observedCompleted.add(BetterBlockPos.longHash(blockX, blockY, blockZ));
                             continue;
@@ -3286,6 +3306,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         paused = false;
         observedCompleted = null;
         opened.clear();
+        smallChests.clear();
         setsWhatOpens = false;
     }
 

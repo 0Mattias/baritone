@@ -1809,6 +1809,22 @@ public class BuilderTickTest {
         assertEquals(0, clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true).setValue(BlockStateProperties.POWERED, true), shut, true));
     }
 
+    @Test
+    public void saysThatTwoSmallChestsAreNoBigOne() {
+        BlockState small = Blocks.CHEST.defaultBlockState(); // it looks north, so the left one goes on to the east
+        BlockState left = small.setValue(BlockStateProperties.CHEST_TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT);
+        BlockState right = small.setValue(BlockStateProperties.CHEST_TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT);
+        for (boolean isBig : new boolean[]{true, false}) {
+            chat.clear();
+            put(11, 64, 11, isBig ? left : small);
+            put(12, 64, 11, isBig ? right : small);
+            builder.build("chest", new StaticSchematic(new BlockState[][][]{{{left}}, {{right}}}), new Vec3i(11, 64, 11));
+            builder.onTick(false, true);
+            assertFalse(builder.isActive());
+            assertEquals(!isBig, chat.stream().anyMatch(line -> line.contains("11 64 11, 12 64 11") || line.contains("12 64 11, 11 64 11")));
+        }
+    }
+
     /**
      * Beside the end of another track it turns to that as soon as it's there. That's no reason to place it for ever
      */
