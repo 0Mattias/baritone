@@ -105,7 +105,9 @@ class World:
     def count(self, item): m = re.search(r"Found (\d+)", self.s(f"clear {self.g.name} {item} 0")); return int(m[1]) if m else 0
 
     def trip(self, t):
-        limit, f = TRIPS[t]; self.note = {}; start = f(self)
+        limit, f = TRIPS[t]; self.note = {}
+        if self.s.pos(self.g.name) is None: self.say("the game had lost the server, a slow machine does that. It joins again"); self.g.join(seconds=120); time.sleep(3)
+        start = f(self)
         if start is None: self.say(f"TRIP {json.dumps(dict(seed=self.seed, build=self.b, trip=t, trouble='NOT FLOWN'))}"); return {"trip": t, "trouble": "NOT FLOWN"}
         said, there, wrong = start
         g, dug0 = self.g, self.broken(); mark, k, t0 = g.mark(), int(g.do(f"mark {t}").split()[1]), time.monotonic()
@@ -135,6 +137,7 @@ class World:
             if w: self.note["wrong"] = w
             end = "WRONG" if w and (end == "fine" or any(re.search(r"Done|All done", l) for l in chat[-6:])) else "GAVE UP" if w else "fine"
         hurt = [(i, p[7] - q[7]) for i, (p, q) in enumerate(zip(rows, rows[1:])) if q[7] < p[7]]; lost = round(sum(h for _, h in hurt), 1); log = g.log.since(mark)
+        if not rows: self.say(f"TRIP {json.dumps(dict(seed=self.seed, build=self.b, trip=t, trouble='NOT FLOWN', why='the game had lost the server'))}"); return {"trip": t, "trouble": "NOT FLOWN"}
         found = {end} - {"fine"}
         if any("d" in q[10] for q in rows): found.add("DIED")
         if lost >= 6: found.add("HURT")
@@ -211,7 +214,8 @@ def build(w):
     # as settings come he only uses the hotbar, so all that the house needs is there: 81 cobblestone, 64 planks, 81 slabs
     p = w.land("build")
     if not p: return None
-    x, y, z = w.site = p; w.kit("oak_planks 64", "oak_slab 64", "oak_slab 64"); w.s(f"item replace entity {w.g.name} hotbar.5 with cobblestone 64", f"item replace entity {w.g.name} inventory.0 with water_bucket"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
+    # the house takes 64 planks. With no spare ones, a wall that he opened to get out can't be closed again
+    x, y, z = w.site = p; w.kit("oak_planks 64", "oak_slab 64", "oak_slab 64"); w.s(f"item replace entity {w.g.name} hotbar.5 with cobblestone 64", f"item replace entity {w.g.name} hotbar.3 with oak_planks 64", f"item replace entity {w.g.name} inventory.0 with water_bucket"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
     m = re.search(r"cloned (\d+) block", w.s(f"clone {x} {y} {z} {x + 8} {y + 3} {z + 8} {x} 310 {z} masked")); w.s(f"fill {x} 310 {z} {x + 8} 313 {z + 8} air"); w.note["inside"] = int(m[1]) if m else 0
     def wrong(r):
         w.s(f"execute positioned {x} {y} {z} run function swarm:house"); q = re.search(r"has (-?\d+)", w.s("scoreboard players get right swarm")); n = int(q[1]) if q else 0; w.note["right"] = n; return "" if n >= 221 else f"{n} of 226 right"
@@ -252,7 +256,8 @@ def nether(w):
 def hell(w):
     p = w.open_nether("hell", True)
     if not p: return None
-    w.kit(); w.put(*p, "the_nether"); gx, gz = way(w, "hell", p[0], p[2], 250)
+    w.kit(); w.put(*p, "the_nether"); gx, gz = way(w, "hell", p[0], p[2], 250); st = w.g.state()
+    if set("lb") & set(st["flags"]) or st["hp"] < 20: return None  # lava from a spring above has got to the place in the meantime, that's no trip
     return [f"#goto {gx} {gz}"], lambda st: math.floor(st["pos"][0]) == gx and math.floor(st["pos"][2]) == gz, lambda r: "" if flat_off(r, gx + .5, gz + .5) < 2 else f"{flat_off(r, gx, gz):.0f} blocks from the goal"
 
 

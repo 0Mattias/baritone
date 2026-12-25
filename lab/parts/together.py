@@ -79,6 +79,12 @@ class D:
 def times(lines, n=4): return [l for l in lines if not re.match(r"(Runner|Bot\d)\s", l)][-n:]
 
 
+def lying(d, x, z):
+    """What is left round the house when something is missing: items on the ground, and every cobblestone, also inside the house"""
+    d.lab.say("  items: " + d.s(f"execute as @e[type=item,x={x - 24},y=50,z={z - 24},dx=60,dy=60,dz=60] run data get entity @s")[:3000])
+    d.lab.say("  cobblestone: " + " ".join(f"{a - x},{b - G},{c - z}" for a in range(x - 9, x + 20) for c in range(z - 9, z + 20) for b in range(G, G + 9) if d.s.passed(f"block {a} {b} {c} cobblestone")))
+
+
 def wrong(d, plan, x, z):
     """Which blocks of a plan aren't right: the counting function's own tests, one by one"""
     f = d.pack / f"data/swarm/function/{plan}.mcfunction"; out = []
@@ -180,7 +186,7 @@ def d9(d):
         for m in NAMES: d.give(m, {}, dirt=0)
         p = d.boss(f"d5.9-{i}"); time.sleep(4); [p.type("chest %d %d %d" % q) for q in c]; p.type(f"build house.schem {x} {G} {z} all"); t, late = d.done(p, 600); time.sleep(15)
         r = d.count("house", x, z); dug = d.ground(); held = {k: sum(d.bag(m, k) for m in NAMES) for k in HOUSE}; left = [d.chest(*q) for q in c]; there = {k: sum(q.get(k, 0) for q in left) for k in HOUSE}; tools = all(d.bag(m, k) == 1 for m in NAMES for k in TOOLS); strange = {k for q in left for k in q} & set(TOOLS); d.end(p)
-        ok = r == (226, 0) and dug == 0 and tools and not strange and not any(held.values()) and all(there[k] == HOUSE[k] for k in HOUSE); good += ok; r == (226, 0) or wrong(d, "house", x, z); notes.append(f"{t:.0f} s, {r[0]} right, {r[1]} too many, {dug} dug, in bags {held}, in chests {there}, all tools {tools}")
+        ok = r == (226, 0) and dug == 0 and tools and not strange and not any(held.values()) and all(there[k] == HOUSE[k] for k in HOUSE); good += ok; ok or lying(d, x, z); r == (226, 0) or wrong(d, "house", x, z); notes.append(f"{t:.0f} s, {r[0]} right, {r[1]} too many, {dug} dug, in bags {held}, in chests {there}, all tools {tools}")
     d.lab.result("5.9", d9.__doc__, good == n, f"{good} of {n}", "all right, what is left over in the chests, everybody has their tools", notes)
 
 
@@ -244,7 +250,7 @@ def d14(d):
     good, notes, n = 0, [], d.rounds or 2
     for i in range(n):
         x, z = d.place(); d.give("Bot1", {"oak_slab": 20, "white_carpet": 12}); p = d.boss(f"d5.14-{i}"); time.sleep(4); p.type(f"build floor.schem {x} {G} {z} Bot1"); n0, t0, why = len(p.lines), time.monotonic(), None
-        while not why and time.monotonic() - t0 < 180: p.type("who"); why = p.wait(r"oak_slab|nobody can get to", 5, n0)  # what a job waits for stands in `who`
+        while not why and time.monotonic() - t0 < 180: p.type("who"); why = p.wait(r"needs \d+ oak.slab|nobody can get to", 5, n0)  # what a job waits for stands in `who`
         time.sleep(3); first = d.count("floor", x, z); m = len(p.lines); d.s("give Bot1 oak_slab 12"); t = time.monotonic()
         while time.monotonic() - t < 60 and d.count("floor", x, z)[0] < 28: time.sleep(2)
         by = "by itself"
@@ -253,4 +259,19 @@ def d14(d):
     d.lab.result("5.14", d14.__doc__, good == n, f"{good} of {n}", "says that it's out of oak_slab, and after 12 more the floor is finished", notes)
 
 
-CHECKS = {f"5.{k}": globals()[f"d{k}"] for k in range(2, 15)}
+def pairs(d):
+    """Two houses beside each other, one and two blocks apart, by one bot and by four. The first has to stand as it did"""
+    good, notes, n = 0, [], 0
+    f = (d.pack / "data/swarm/function/house.mcfunction").read_text(); wide = max(int(m[1]) for m in re.finditer(r"block ~(-?\d+) ~-?\d+ ~-?\d+ (?!air)\S+ run scoreboard players add right", f)) + 1
+    for crew in ("all", "Bot1", "all"):
+        for gap in (1, 2):
+            n += 1; x, z = d.place(9 + wide + gap); [d.give(m, {k: math.ceil(v * 2.5) for k, v in HOUSE.items()}) for m in (NAMES if crew == "all" else [crew])]
+            p = d.boss(f"d5.pairs-{n}"); p.wait("4|bots", 30); time.sleep(3); r = []
+            for at in (x, x + wide + gap): p.type(f"build house.schem {at} {G} {z} {crew}"); t, late = d.done(p, 600); r.append(f"{t:.0f} s"); r.append(d.count("house", x, z))
+            r.append(d.count("house", x + wide + gap, z)); dug = d.ground(); d.end(p); ok = r[1] == r[3] == r[4] == (226, 0) and dug == 0; good += ok
+            notes.append(f"{crew}, {gap} apart: first {r[1]} in {r[0]}, after the second {r[3]} in {r[2]}, the second {r[4]}, {dug} dug")
+            if not ok: wrong(d, "house", x, z); wrong(d, "house", x + wide + gap, z)
+    d.lab.result("5.pairs", pairs.__doc__, good == n, f"{good} of {n}", "all six pairs right, nothing too many, no ground dug", notes)
+
+
+CHECKS = {"5.pairs": pairs, **{f"5.{k}": globals()[f"d{k}"] for k in range(2, 15)}}

@@ -41,3 +41,10 @@ k1.21.11 24a86e1722dc97bae0cf052035cd10364a5b9a58 1.21.11 claude/fork-next-8-1.2
 k26.1 19c150cbc21183133f60be57b6f1c90dd08fb8d9 26.1.2 claude/fork-next-8-26.1
 k26.2 a360f683ac145899706a1b101e9c68778d05175d 26.2 claude/fork-next-8-26.2
 nine b384dcfdb441eed7569a3d8f48cbbf1df1901c97  claude/fork-next-9, the real bots' building fixes on top
+ten d981bf2d25fd3f6f107ab03a137e1d6f3ca36f70  claude/fork-next-10, the lab's two cures beside lava on top
+j1.21.5 9bcb764588dd0fc51454d4bf9e18f533f5b5aecb 1.21.5 claude/fork-next-10-1.21.5
+j1.21.8 5d1c35e511efeaf50b6601e320884a24b45b78ad 1.21.8 claude/fork-next-10-1.21.8
+j1.21.10 8590b1c579d525612fecc210809f14edd1e99ed6 1.21.10 claude/fork-next-10-1.21.10
+j1.21.11 08793d08895d6fb8289c59fc25cbac7edfeb9607 1.21.11 claude/fork-next-10-1.21.11
+j26.1 65eab1ed5d1cdfc52c10571825e5355c0c074071 26.1.2 claude/fork-next-10-26.1
+j26.2 3df3899e6dec1e394c7982368b4c80a481c27ff6 26.2 claude/fork-next-10-26.2

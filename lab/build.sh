@@ -13,7 +13,10 @@ names() {
   done
 }
 chmod +x gradlew
-./gradlew :fabric:build -x test -Pavailable_loaders=fabric -Pmod_version=1.0.0 > gradle.log 2>&1 || { grep -A3 "error:" gradle.log | head -80; tail -60 gradle.log; [ "$3" = mod ] && names; exit 1; }
+make() { ./gradlew :fabric:build -x test -Pavailable_loaders=fabric -Pmod_version=1.0.0 > gradle.log 2>&1; }
+# the sites with the parts turn a machine away now and then when many builds start at once. That's no fault of the build
+again() { grep -qE "status code (429|5[0-9][0-9])|timed out" gradle.log && { echo "turned away by a site, once more in $1 s"; sleep "$1"; ./gradlew --stop > /dev/null 2>&1; make; }; }
+make || again 60 || again 180 || { grep -A3 "error:" gradle.log | head -80; tail -60 gradle.log; [ "$3" = mod ] && names; exit 1; }
 jar=$(ls dist/baritone-unoptimized-fabric-*.jar)
 if [ "$3" = mod ]; then python3 "$here/mod.py" take "$jar" "$out"; else cp "$jar" "$out"; fi
 sha256sum "$out"

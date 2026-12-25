@@ -1,11 +1,12 @@
-# fifteenth run: group 9, the real bots' building fixes on top of groups 7 and 8
-N-together*3 | together | nine | 5.2 5.3 5.5
-N-together2 | together | nine | 5.4 5.6 5.7 5.8 5.9 5.10 5.11 5.12 5.13 5.14
-N-build | build | nine | C1,C2,C3,C4
-& N-core | core | nine |
-N-look | second_look | nine | a,b,c,e
-& N-look2 | second_look_hazards | nine | flow,past,wall,low
-N-56 | batch56 | nine |
-& N-gaps | gaps | nine |
-& N-skills | skills | nine |
-N-worlds*2 | worlds | nine vs eight | --each 2 --part {i} --base 7000070
+# sixteenth run: the lab's two cures beside lava on top of group 9, and both on the newer versions. The bots with controller 4.3
+T-together*2 | together | ten | 5.2 5.3 5.5 5.9 5.pairs
+T-corner | finds | ten vs nine | corner
+& T-hazards | second_look_hazards | ten | flow,past,wall,low
+T-hell | worlds | ten vs nine | 7000030,7000038 --trips nether,hell --each 3
+T-routes | flights | ten | routes --n 1
+Y26.2 | versions | j26.2 | 1 2 5 6 7 8 9
+Y1.21.10 | versions | j1.21.10 | 1 2 3 5 6 7
+Y1.21.5 | versions | j1.21.5 | 1 2 3 5 6 7
+Y1.21.8 | versions | j1.21.8 | 1 2 3 5 6 7
+Y1.21.11 | versions | j1.21.11 | 1 2 3 5 6 7
+Y26.1 | versions | j26.1 | 1 2 3 5 6 7
