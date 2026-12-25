@@ -200,26 +200,30 @@ fn it_leaves_where_holes_run_full() {
     panic!("it goes on and on");
 }
 
-/// Some of them are angry and stay where they are
+/// Some of them are angry and stay where they are. In diamond armour it doesn't wait long for them
 #[test]
 fn it_goes_to_the_enderman_that_never_comes() {
-    let mut s = plain(&[Item::DiamondSword, Item::DiamondHelmet, Item::DiamondChest, Item::DiamondLegs, Item::DiamondBoots, Item::Meat, Item::Cobble]);
-    s.dim = Dim::Nether;
-    s.fresh = vec![Seen { spot: Spot::Warped, x: s.x, z: s.z, n: 64 }];
-    for far in [12.0, 30.0] {
-        let mut b = Brain::new(Policy::default());
-        s.mobs.clear();
-        s.how = How::Done;
-        assert_eq!(b.think(&s), Order::Ambush);
-        s.how = How::Going;
-        s.mobs = vec![Mob { id: 7, kind: Kind::Enderman, x: s.x + far, z: s.z, hp: 40.0, angry: true }];
-        let began = s.t;
-        while b.think(&s) != (Order::Fight { id: 7 }) {
-            s.t += 0.25;
-            assert!(s.t - began < 60.0, "{far} blocks away, and it waits");
+    let diamond = [Item::DiamondHelmet, Item::DiamondChest, Item::DiamondLegs, Item::DiamondBoots];
+    let iron = [Item::IronHelmet, Item::IronChest, Item::IronLegs, Item::IronBoots];
+    for (worn, least) in [(diamond, 5.0), (iron, 30.0)] {
+        let mut s = plain(&[worn[0], worn[1], worn[2], worn[3], Item::DiamondSword, Item::Meat, Item::Cobble]);
+        s.dim = Dim::Nether;
+        s.fresh = vec![Seen { spot: Spot::Warped, x: s.x, z: s.z, n: 64 }];
+        for far in [12.0, 30.0] {
+            let mut b = Brain::new(Policy::default());
+            s.mobs.clear();
+            s.how = How::Done;
+            assert_eq!(b.think(&s), Order::Ambush);
+            s.how = How::Going;
+            s.mobs = vec![Mob { id: 7, kind: Kind::Enderman, x: s.x + far, z: s.z, up: 0.0, hp: 40.0, angry: true }];
+            let began = s.t;
+            while b.think(&s) != (Order::Fight { id: 7 }) {
+                s.t += 0.25;
+                assert!(s.t - began < 60.0, "{far} blocks away, and it waits");
+            }
+            assert!(s.t - began > least, "{far} blocks away, and it goes at once");
+            s.t += 100.0;
         }
-        assert!(s.t - began > 30.0, "{far} blocks away, and it goes at once");
-        s.t += 100.0;
     }
 }
 

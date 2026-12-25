@@ -812,12 +812,12 @@ impl Brain {
             self.say("an enderman, for its pearl");
             return Order::Fight { id: m.id };
         }
-        if s.t - self.lurks > 90.0
-            && let Some(k) = self.mem.near(s, Spot::Warped, 1)
-        {
-            // none has come for so long that another place can only be better
+        if s.t - self.lurks > if guard::after_endermen(s) { guard::patience(s) + 20.0 } else { 90.0 } {
+            // none has come for so long that another place can only be better, and the next chunk isn't another place
             self.lurks = s.t;
-            self.mem.forget(s.dim, Spot::Warped, k.x, k.z);
+            while let Some(k) = self.mem.near(s, Spot::Warped, 1).filter(|k| s.far(k.x, k.z) < 40.0) {
+                self.mem.forget(s.dim, Spot::Warped, k.x, k.z);
+            }
         }
         let blazes = self.mem.near(s, Spot::Blazes, 1).filter(|_| rods > 0);
         // no spawner in sight yet: along the fortress, there are two in most of them

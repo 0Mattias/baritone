@@ -31,7 +31,7 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f6
         Some(order)
     };
     // its feet come up for a moment while it swims, and that isn't out yet
-    if s.in_lava || *now == Order::GetOut && s.burning && s.how == How::Going {
+    if s.in_lava || *now == Order::GetOut && s.burning && s.how == How::Going && s.dim != Dim::Nether {
         return say(Order::GetOut, "in lava");
     }
     if s.burning && s.bag.has(Item::WaterBucket) && s.dim != Dim::Nether {
@@ -55,13 +55,18 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f6
     if !s.shut_in || s.hp >= 17.0 {
         let close: Vec<Mob> = after_us(16.0).filter(|m| !matches!(m.kind, Kind::Ghast | Kind::Shulker)).copied().collect();
         let nearest = after_us(40.0).map(|m| s.far(m.x, m.z)).fold(f64::MAX, f64::min);
+        let blazes = close.iter().filter(|m| m.kind == Kind::Blaze).count();
+        // their fire goes through armour, and there is always one more of them
+        if blazes > 0 && blazes == close.len() && s.hp <= 10.0 && can_hide && close.iter().all(|m| s.far(m.x, m.z) > 2.0 || m.up.abs() > 2.0) {
+            return say(Order::Hide, "too many blazes, get well first");
+        }
         // what was begun gets finished, unless somebody has arrived meanwhile
         match now {
             Order::Hide if !s.shut_in && nearest > 2.2 && nearest < 40.0 => return Some(Order::Hide),
             Order::Flee { .. } if nearest > 13.0 && nearest < 40.0 && can_hide => return say(Order::Hide, "far enough ahead, close the hole"),
             Order::Flee { x, z } if s.far(*x, *z) > 6.0 && nearest < 20.0 => return Some(now.clone()),
             // half a fight is the worst of all: it takes the blows and deals none
-            Order::Fight { id } if s.hp > 4.0 && (close.len() < 3 || s.deep > 4.0) && close.iter().any(|m| m.id == *id && s.far(m.x, m.z) < 5.0) => return Some(now.clone()),
+            Order::Fight { id } if s.hp > if blazes > 0 { 10.0 } else { 4.0 } && (close.len() < 3 || s.deep > 4.0) && close.iter().any(|m| m.id == *id && s.far(m.x, m.z) < 5.0) => return Some(now.clone()),
             // under its roof it hits by itself. but some are angry and never come, and then it goes to them
             Order::Ambush if close.iter().all(|m| m.kind == Kind::Enderman) && s.hp > 9.0 && !close.is_empty() => {
                 if lurks > patience(s) && after_endermen(s) && close.len() < 3 {
@@ -102,7 +107,7 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f6
     }
 
 
-    if s.shut_in && after_us(16.0).next().is_some() {
+    if s.shut_in && after_us(16.0).any(|m| m.kind != Kind::Blaze || s.hp < 19.0) {
         return say(Order::Hide, "wait until they are gone");
     }
 

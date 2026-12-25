@@ -24,7 +24,7 @@ pub fn body(kind: Kind) -> Body {
         Kind::Skeleton => (20.0, 3.5, 2.6, 15.0, 2.0, false),
         Kind::Creeper => (20.0, 24.0, 2.6, 2.8, 1.5, false),
         Kind::Spider => (16.0, 2.0, 3.9, 1.8, 1.0, false),
-        Kind::Enderman => (40.0, 7.0, 8.0, 2.2, 1.0, false),
+        Kind::Enderman => (40.0, 7.0, 8.0, 2.2, 3.5, false), // in 95 real fights in armour it cost 0.6 of 20 each, it can jump away and not only hit
         Kind::Silverfish => (8.0, 1.0, 3.2, 1.2, 1.0, false),
         Kind::Blaze => (20.0, 5.0, 3.0, 18.0, 2.4, true),
         Kind::WitherSkeleton => (20.0, 11.0, 3.3, 2.0, 1.0, false), // 8, and what withering adds

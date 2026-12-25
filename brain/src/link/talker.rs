@@ -869,7 +869,8 @@ impl Talker {
                     return Act(act("out"));
                 }
                 match phase {
-                    0 if self.me.get("burns").is() && self.count(Item::WaterBucket) > 0 => {
+                    // water is gone at once down there
+                    0 if self.me.get("burns").is() && self.dim != Dim::Nether && self.count(Item::WaterBucket) > 0 => {
                         self.spot = feet;
                         Act(act("use").with("what", "water_bucket").with("on", [feet[0], feet[1] - 1.0, feet[2]]).with("side", "up"))
                     }
@@ -946,7 +947,9 @@ impl Talker {
                     Some(at) => {
                         self.goal = 1;
                         self.tries += 1;
-                        if self.is_at(at) { Sleep(20) } else { Act(go(at, 1, 1)) }
+                        // beside it isn't enough when it lies in a hole
+                        let near = if self.tries % 3 == 1 { 1 } else { 0 };
+                        if self.far(at) < 1.2 && at[1] > me[1] - 0.7 && at[1] < me[1] + 2.0 { Sleep(20) } else { Act(go(at, near, near)) }
                     }
                 }
             }

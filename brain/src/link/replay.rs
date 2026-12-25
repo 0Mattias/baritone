@@ -60,12 +60,12 @@ fn one(path: &str, which: usize) -> std::io::Result<impl Iterator<Item = Piece>>
         .filter(|p| p.way < 2))
 }
 
-/// The game connects to `port`. The one who makes the film connects to `port` + 1, says `to MILLISECONDS`, and hears `at MILLISECONDS BYTES`
+/// The game connects to `port`. The one who makes the film connects to 25567, says `to MILLISECONDS`, and hears `at MILLISECONDS BYTES`
 /// when the game has been sent all up to then
 pub fn run(path: &str, port: u16) -> std::io::Result<()> {
     let which = longest(path)?;
     let door = TcpListener::bind(("127.0.0.1", port))?;
-    let say = TcpListener::bind(("127.0.0.1", port + 1))?;
+    let say = TcpListener::bind(("127.0.0.1", 25567))?;
     println!("ready, connection {which}");
     let (mut game, _) = door.accept()?;
     game.set_nodelay(true)?;
@@ -82,6 +82,7 @@ pub fn run(path: &str, port: u16) -> std::io::Result<()> {
     // while the two greet each other, each has to wait for the other
     let mut heard = 0;
     let mut spoke = false;
+    let mut patience = Duration::from_secs(5);
     while tape.peek().is_some_and(|p| p.t < began + 6000) {
         let p = tape.next().unwrap();
         if p.way == 1 {
@@ -90,8 +91,12 @@ pub fn run(path: &str, port: u16) -> std::io::Result<()> {
         }
         if std::mem::take(&mut spoke) {
             let since = Instant::now();
-            while said.load(Ordering::SeqCst) == heard && since.elapsed() < Duration::from_secs(5) {
+            while said.load(Ordering::SeqCst) == heard && since.elapsed() < patience {
                 std::thread::sleep(Duration::from_millis(2));
+            }
+            // from then on they no longer take turns
+            if said.load(Ordering::SeqCst) == heard {
+                patience = Duration::from_millis(20);
             }
             std::thread::sleep(Duration::from_millis(60));
             heard = said.load(Ordering::SeqCst);

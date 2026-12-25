@@ -123,12 +123,20 @@ pub fn run(live: &Live) -> std::io::Result<bool> {
     let door = TcpListener::bind(("127.0.0.1", live.port))?;
     let mut notes = Notes::new(live.out.as_ref())?;
     let mut brain = Brain::new(Policy::default());
+    // where its portal is in the Nether, when another brain went in
+    if let Some(at) = std::fs::read_to_string("home").ok() {
+        let at: Vec<f64> = at.split_whitespace().filter_map(|v| v.parse().ok()).collect();
+        if let [x, z] = at[..] {
+            brain.mem.nether_portal = Some((x, z));
+        }
+    }
     let mut talker = Talker::new("");
     let mut now: Option<i64> = None;
     let (mut ticks, mut deaths, mut dead) = (0i64, 0, false);
     let mut last = Order::Wait;
     let mut did = String::new();
     let mut got: BTreeSet<Mark> = BTreeSet::new();
+    let mut held = [0; 3];
     let (mut hp_before, mut v_before, mut last_dim) = (0.0, 0.0f64, Dim::Overworld);
     // how long it has been in the same place with the same things
     let mut still = (0i64, String::new());
@@ -162,6 +170,11 @@ pub fn run(live: &Live) -> std::io::Result<bool> {
                                     if got.insert(m) {
                                         notes.say(&format!("{} MARK {} at {:.0} {:.0}, {deaths} deaths", clock(ticks), m.words(), sight.x, sight.z));
                                     }
+                                }
+                                let holds = [Item::BlazeRod, Item::Pearl, Item::Eye].map(|i| sight.bag.count(i));
+                                if holds != held {
+                                    notes.say(&format!("{} HAS {} blaze rods, {} pearls, {} eyes", clock(ticks), holds[0], holds[1], holds[2]));
+                                    held = holds;
                                 }
                                 if sight.bag.has(Item::Elytra) {
                                     notes.say(&format!("{} it has the elytra, after {deaths} deaths", clock(ticks)));
