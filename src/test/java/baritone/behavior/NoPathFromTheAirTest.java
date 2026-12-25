@@ -59,6 +59,7 @@ public class NoPathFromTheAirTest {
     private TestWorld world;
     private Baritone baritone;
     private PathingBehavior pathing;
+    private PathingCommandType command = PathingCommandType.SET_GOAL_AND_PATH; // what it says in every tick
 
     @Before
     public void setUp() {
@@ -105,7 +106,7 @@ public class NoPathFromTheAirTest {
 
             @Override
             public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-                return new PathingCommandContext(new GoalBlock(10, 61, 5), PathingCommandType.SET_GOAL_AND_PATH, context);
+                return new PathingCommandContext(new GoalBlock(10, 61, 5), command, context);
             }
 
             @Override
@@ -171,6 +172,29 @@ public class NoPathFromTheAirTest {
         TestBaritone.set(Entity.class, world.player(), "onGround", true);
         tick();
         assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+    }
+
+    /**
+     * With #goal and no #path after it, the player walks by hand
+     */
+    @Test
+    public void aGoalAloneLeavesTheKeysToThePlayer() {
+        command = PathingCommandType.CANCEL_AND_SET_GOAL;
+        looksForAPath(false, 61, true);
+        world.levitate(true);
+        world.standAt(7.5, 63, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", false);
+        tick();
+        for (Input input : Input.values()) {
+            assertFalse(input.toString(), baritone.getInputOverrideHandler().isInputForcedDown(input));
+        }
+        // and with it they are ours
+        command = PathingCommandType.SET_GOAL_AND_PATH;
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        command = PathingCommandType.CANCEL_AND_SET_GOAL;
+        tick();
+        assertFalse("doesn't let go", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
     }
 
     @Test

@@ -27,6 +27,7 @@ import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
 import baritone.api.utils.Pair;
@@ -50,20 +51,18 @@ import baritone.utils.PathingCommandContext;
 import baritone.utils.PlacedBlocks;
 import baritone.utils.PlayerMovementInput;
 import baritone.utils.pathing.Favoring;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.stream.Stream;
 import net.minecraft.client.KeyMapping;
@@ -76,6 +75,8 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.LavaFluid;
 import net.minecraft.world.phys.Vec3;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
@@ -89,6 +90,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     /*eta*/
     private int ticksElapsedSoFar;
+    private int ticks; // that one starts over with every path
     private BetterBlockPos startPosition;
 
     private boolean safeToCancel;
@@ -130,9 +132,14 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private int ticksLeftInLava;
 
     private List<BetterBlockPos> dodging = Collections.emptyList(); // lava or fire, see LavaDodge
+    private int dodgingTo;
+    private int lavaFlowedAt = -1000;
+    private int holdingSince; // 0 when we aren't
+    private int noHoldingUntil;
     private int ticksDodging; // left. below 0 until we try again
     private int ticksBurning;
-    private final Set<BetterBlockPos> dodged = new HashSet<>(); // where lava seemed to come in
+    private final Map<BetterBlockPos, Integer> alarms = new HashMap<>(); // where lava seemed to come in, and when we'll look whether it did
+    private final Map<BetterBlockPos, Integer> falseAlarms = new HashMap<>(); // until when
 
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
@@ -197,7 +204,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (event.getType() == TickEvent.Type.OUT) {
             ticksLeftInLava = 0;
             dodging = Collections.emptyList();
-            dodged.clear();
+            alarms.clear();
+            falseAlarms.clear();
             secretInternalSegmentCancel();
             baritone.getPathingControlManager().cancelEverything();
             return;
@@ -263,17 +271,29 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      * @return true if this tick is handled
      */
     private boolean dodgeLava() {
+        ticks++;
         LocalPlayer player = ctx.player();
         if (ticksDodging < 0) {
             ticksDodging++;
         }
-        if (dodging.isEmpty() && !LavaDodge.isClose(ctx)) {
+        // it can also stay where it is, and flow off to another side. then we may come back
+        alarms.entrySet().removeIf(alarm -> {
+            if (alarm.getValue() <= ticks && !LavaDodge.isLava(ctx.world(), alarm.getKey())) {
+                falseAlarms.put(alarm.getKey(), ticks + 1200);
+            }
+            return alarm.getValue() <= ticks;
+        });
+        falseAlarms.values().removeIf(until -> until <= ticks);
+        boolean flows = ticks - lavaFlowedAt < 45; // the slowest takes 30 for a block
+        if (dodging.isEmpty() && !flows && !LavaDodge.isClose(ctx)) {
             ticksBurning = 0;
+            holdingSince = 0;
             return false;
         }
         if (!baritone.getPathingControlManager().mostRecentInControl().isPresent() || ticksLeftInLava > 0 || player.isDeadOrDying()
                 || player.getAbilities().invulnerable || player.getAbilities().flying || player.isPassenger() || player.isFallFlying()
                 || player.hasEffect(MobEffects.FIRE_RESISTANCE) || pausedThisTick && ctx.minecraft().options != null && isWalkingByHand()) {
+            holdingSince = 0;
             return stopDodging();
         }
         BetterBlockPos feet = ctx.playerFeet();
@@ -281,10 +301,25 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         ticksBurning = burns ? ticksBurning + 1 : 0;
         if (dodging.isEmpty()) {
             boolean stands = current == null || pausedThisTick;
-            boolean comes = !burns && stands && player.onGround() && !dodged.contains(feet) && LavaDodge.lavaIsComing(ctx.world(), feet);
+            BetterBlockPos where = !burns && stands && player.onGround() ? LavaDodge.whereItComes(ctx) : null;
+            if (where == null && flows && !burns && player.onGround() && ticks % 4 == 0) {
+                Long2IntOpenHashMap arrival = LavaDodge.spread(ctx.world(), feet);
+                if (!stands && ticks > noHoldingUntil && isCutOff(arrival)) {
+                    // the search didn't know of it, and wouldn't for as long as it flows
+                    logDebug("Lava gets to the path before us, waiting for where it flows to");
+                    secretInternalSegmentCancel();
+                    safeToCancel = true;
+                    holdingSince = ticks;
+                    stands = true;
+                }
+                if (stands && arrival.get(feet.asLong()) <= (ctx.world().dimensionType().ultraWarm() ? 25 : 45)) {
+                    where = feet;
+                }
+            }
+            boolean comes = where != null && !falseAlarms.containsKey(where);
             // on a path that leads out of it we're better off
             if (ticksDodging < 0 || !comes && !(burns && (stands || ticksBurning > 10))) {
-                return false;
+                return holdsOn(flows);
             }
             List<BetterBlockPos> way = LavaDodge.findWay(ctx, feet);
             if (way.isEmpty()) {
@@ -292,10 +327,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 if (burns && goal != null && isSwimmingInLava()) {
                     startToSwimOutOfLava();
                 }
-                return false;
+                return holdsOn(flows && !burns);
             }
             if (comes) {
-                dodged.add(feet); // it can also stay where it is, and flow off to another side. then we may come back
+                alarms.putIfAbsent(where, ticks + 70);
             }
             logDebug((burns ? "Out of the fire first, to " : "Lava is coming, off to ") + way.get(way.size() - 1));
             if (current != null || inProgress != null) {
@@ -303,15 +338,21 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 safeToCancel = true;
             }
             dodging = way;
+            dodgingTo = 0;
             ticksDodging = 40 + 30 * way.size();
         }
         BetterBlockPos last = dodging.get(dodging.size() - 1);
-        BetterBlockPos next = dodging.get(Math.min(dodging.indexOf(feet) + 1, dodging.size() - 1));
+        for (int i = 0; i < dodging.size(); i++) {
+            if (dodging.get(i).x == feet.x && dodging.get(i).z == feet.z) { // in a jump we're above it
+                dodgingTo = Math.min(i + 1, dodging.size() - 1);
+            }
+        }
+        BetterBlockPos next = dodging.get(dodgingTo);
         Vec3 middle = VecUtils.getBlockPosCenter(next);
         double x = middle.x - player.getX();
         double z = middle.z - player.getZ();
         double distance = Math.sqrt(x * x + z * z);
-        if (--ticksDodging <= 0 || !LavaDodge.isSafe(ctx, last) || feet.equals(last) && player.onGround() && !burns && distance < 0.25) {
+        if (--ticksDodging <= 0 || !LavaDodge.isDry(ctx, last) || feet.equals(last) && player.onGround() && !burns && distance < 0.18) {
             boolean late = ticksDodging <= 0;
             stopDodging();
             ticksDodging = late ? -20 : 0;
@@ -326,6 +367,48 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, next.y > feet.y || player.isInLava());
         baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, next.equals(last) && feet.equals(last) && !burns); // not over the edge behind it
         return true;
+    }
+
+    private boolean isCutOff(Long2IntOpenHashMap arrival) {
+        IPath path = current.getPath();
+        int from = Math.max(0, Math.min(current.getPosition(), path.length() - 1));
+        double[] times = new double[Math.min(path.length() - from, 16)];
+        for (int i = 1; i < times.length; i++) {
+            times[i] = times[i - 1] + path.movements().get(from + i - 1).getCost();
+        }
+        return LavaDodge.cutsOff(arrival, path.positions().subList(from, path.length()), times);
+    }
+
+    /**
+     * After lava has cut us off, we stay where we are until it's settled, or we'd set out for the same place again
+     */
+    private boolean holdsOn(boolean flows) {
+        if (holdingSince == 0) {
+            return false;
+        }
+        if (!flows || ticks - holdingSince > 200) {
+            if (flows) {
+                noHoldingUntil = ticks + 600;
+            }
+            holdingSince = 0;
+            return false;
+        }
+        baritone.getInputOverrideHandler().clearAllKeys();
+        return true;
+    }
+
+    @Override
+    public void onBlockChange(BlockChangeEvent event) {
+        if (ctx.player() == null) {
+            return;
+        }
+        BetterBlockPos feet = ctx.playerFeet();
+        for (Pair<BlockPos, BlockState> change : event.getBlocks()) {
+            BlockPos pos = change.first();
+            if (change.second().getFluidState().getType() instanceof LavaFluid && Math.abs(pos.getX() - feet.x) <= 10 && Math.abs(pos.getZ() - feet.z) <= 10 && Math.abs(pos.getY() - feet.y) <= 10) {
+                lavaFlowedAt = ticks;
+            }
+        }
     }
 
     private boolean stopDodging() {
@@ -343,6 +426,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     }
 
     private boolean isSwimmingInLava() {
+        if (ctx.player().getAbilities().flying) {
+            return false; // in creative the same key only takes us up into the sky
+        }
         BetterBlockPos feet = ctx.playerFeet();
         return MovementHelper.isLava(ctx.world().getBlockState(feet))
                 || !ctx.player().onGround() && MovementHelper.isLava(ctx.world().getBlockState(feet.below())); // bobbing up and down
@@ -364,7 +450,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (ticksLeftInLava == 0) {
             return;
         }
-        boolean out = ctx.player().onGround() && !isSwimmingInLava();
+        boolean out = !isSwimmingInLava() && (ctx.player().onGround() || ctx.player().getAbilities().flying);
         if (ticksLeftInLava < 0) {
             ticksLeftInLava = out ? 0 : -1;
             return;
@@ -404,7 +490,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      */
     private boolean floatBack() {
         LocalPlayer player = ctx.player();
-        if (goal == null || player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
+        // #goal only marks a place. whoever walks there by hand needs the keys, all the more with a shulker around
+        boolean onlyMarked = baritone.getPathingControlManager().mostRecentCommand().filter(command -> command.commandType == PathingCommandType.CANCEL_AND_SET_GOAL).isPresent();
+        if (goal == null || onlyMarked || player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
                 || player.isFallFlying() || baritone.getElytraProcess().isActive()) {
             if (floating) {
                 floating = false;
@@ -444,7 +532,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 ticksWithoutChunks++;
             }
         }
-        if (pauseRequestedLastTick && safeToCancel) {
+        // elytra flight pauses in every tick until it has a path, and only hears that there's none once we're out of the lava
+        boolean swimsInThePause = current == null && ticksLeftInLava > 0
+                && baritone.getPathingControlManager().mostRecentCommand().filter(command -> command.commandType == PathingCommandType.SET_GOAL_AND_PAUSE).isPresent();
+        if (pauseRequestedLastTick && safeToCancel && !swimsInThePause) {
             pauseRequestedLastTick = false;
             if (unpausedLastTick) {
                 baritone.getInputOverrideHandler().clearAllKeys();
