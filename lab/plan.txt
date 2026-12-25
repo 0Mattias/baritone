@@ -1,6 +1,7 @@
-# second run: farming many times against today's fork, and the bridge that starts at a chest
-N-farms*4 | build | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 vs fork | farms8,{i}
-N-farms-first*2 | build | 22830b26e7311824b00caeea95aa1da3eeea9a7b vs fork | farms8,{i}
-N-farms-second*2 | build | second vs fork | farms8,{i}
-N-bridge | batch10 | f0ebe3b58fc4ad4b8364cd99ee61e3f91fc680a6 | 10.1,10.2,10.9
-N-core-1.25 | core | f0ebe3b58fc4ad4b8364cd99ee61e3f91fc680a6 | 1.25,1.26,1.12 --times 3
+# third run: with the building fixes joined too (claude/fork-next-build), what covers them, and random real worlds against today's fork
+B-building | batch56 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 6
+B-gaps | gaps | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork |
+B-day | build | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | C1,C2,C3,C4,C5
+B-border | batch789 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 8.1,7.1,7.10
+B-bridge | batch10 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 10.1,10.2,10.9,10.30
+B-worlds*5 | worlds | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | --part {i} --each 3 --base 7000001
