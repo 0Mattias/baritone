@@ -24,8 +24,11 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * Items on the ground, for what goes and picks them up. Standing on one ends in nothing at all when it can't be picked up,
@@ -37,6 +40,8 @@ final class DroppedItems {
     private static final int GIVE_UP_AFTER = 200;
     // the inventory and the item don't have to change in the same tick
     private static final int FULL_AFTER = 20;
+    // an item is a quarter of a block wide. a little less than half of that, or it would lie on a wall that it leans against
+    private static final List<Vec3> EDGES = Stream.of(-1, 0, 1).flatMap(x -> Stream.of(-1, 0, 1).map(z -> new Vec3(x * 0.12, 0, z * 0.12))).sorted(Comparator.comparingDouble(Vec3::lengthSqr)).toList();
 
     // how long we've been standing on it, by entity id. scans on other threads read it too
     private final Map<Integer, Integer> stoodOn = new ConcurrentHashMap<>();
@@ -91,13 +96,20 @@ final class DroppedItems {
 
     /**
      * Where the feet of a player are who stands where the item lies. The item's own block position isn't that: on a chest,
-     * soul sand, farmland, a path or a slab it is the block that the item lies on, and the way into that is to break it
+     * soul sand, farmland, a path or a slab it is the block that the item lies on, and the way into that is to break it.
+     * And one that hangs over the edge of what it lies on is in the air beside that, where nobody can stand
      *
      * @param position The item's position
      * @return What {@link baritone.api.utils.IPlayerContext#playerFeet} says for a player at the same position
      */
     static BlockPos whereItLies(BlockGetter world, Vec3 position) {
-        BlockPos pos = BlockPos.containing(position.x, position.y + 0.1251, position.z);
+        Vec3 middle = liesOn(world, position) ? position : EDGES.stream().map(position::add).filter(edge -> liesOn(world, edge)).findFirst().orElse(position);
+        BlockPos pos = BlockPos.containing(middle.x, middle.y + 0.1251, middle.z);
         return world.getBlockState(pos).getBlock() instanceof SlabBlock ? pos.above() : pos;
+    }
+
+    private static boolean liesOn(BlockGetter world, Vec3 position) {
+        BlockPos below = BlockPos.containing(position.x, position.y - 0.01, position.z);
+        return !world.getBlockState(below).getCollisionShape(world, below).isEmpty();
     }
 }
