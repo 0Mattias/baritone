@@ -91,6 +91,11 @@ public class LayeredBuildTest {
         }
 
         @Override
+        public boolean onGround() {
+            return true;
+        }
+
+        @Override
         public boolean onClimbable() {
             return false;
         }
