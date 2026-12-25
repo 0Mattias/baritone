@@ -105,7 +105,9 @@ class World:
     def count(self, item): m = re.search(r"Found (\d+)", self.s(f"clear {self.g.name} {item} 0")); return int(m[1]) if m else 0
 
     def trip(self, t):
-        limit, f = TRIPS[t]; self.note = {}; start = f(self)
+        limit, f = TRIPS[t]; self.note = {}
+        if self.s.pos(self.g.name) is None: self.say("the game had lost the server, a slow machine does that. It joins again"); self.g.join(seconds=120); time.sleep(3)
+        start = f(self)
         if start is None: self.say(f"TRIP {json.dumps(dict(seed=self.seed, build=self.b, trip=t, trouble='NOT FLOWN'))}"); return {"trip": t, "trouble": "NOT FLOWN"}
         said, there, wrong = start
         g, dug0 = self.g, self.broken(); mark, k, t0 = g.mark(), int(g.do(f"mark {t}").split()[1]), time.monotonic()
@@ -135,6 +137,7 @@ class World:
             if w: self.note["wrong"] = w
             end = "WRONG" if w and (end == "fine" or any(re.search(r"Done|All done", l) for l in chat[-6:])) else "GAVE UP" if w else "fine"
         hurt = [(i, p[7] - q[7]) for i, (p, q) in enumerate(zip(rows, rows[1:])) if q[7] < p[7]]; lost = round(sum(h for _, h in hurt), 1); log = g.log.since(mark)
+        if not rows: self.say(f"TRIP {json.dumps(dict(seed=self.seed, build=self.b, trip=t, trouble='NOT FLOWN', why='the game had lost the server'))}"); return {"trip": t, "trouble": "NOT FLOWN"}
         found = {end} - {"fine"}
         if any("d" in q[10] for q in rows): found.add("DIED")
         if lost >= 6: found.add("HURT")
