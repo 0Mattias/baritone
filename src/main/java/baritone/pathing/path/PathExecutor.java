@@ -35,6 +35,7 @@ import baritone.utils.BlockStateInterface;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.util.Tuple;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
@@ -315,8 +316,13 @@ public class PathExecutor implements IPathExecutor, Helper {
         return putBackForGood;
     }
 
-    private Tuple<Double, BlockPos> closestPathPos() {
-        if (validPositions == null) { // the sets that they come in take their time, and this looks at all of them in every tick
+    Tuple<Double, BlockPos> closestPathPos() {
+        BlockPos[] validPositions = this.validPositions;
+        int[] validCoordinates = this.validCoordinates;
+        // the sets that they come in take their time, and this looks at all of them in every tick. only in a stair they aren't
+        // always the same, see MovementAscend
+        boolean inStair = BlockStateInterface.getBlock(ctx, ctx.playerFeet()) instanceof StairBlock;
+        if (validPositions == null || inStair) {
             validPositions = path.movements().stream().flatMap(movement -> ((Movement) movement).getValidPositions().stream()).toArray(BlockPos[]::new);
             validCoordinates = new int[validPositions.length * 3];
             for (int i = 0; i < validPositions.length; i++) {
@@ -324,6 +330,8 @@ public class PathExecutor implements IPathExecutor, Helper {
                 validCoordinates[i * 3 + 1] = validPositions[i].getY();
                 validCoordinates[i * 3 + 2] = validPositions[i].getZ();
             }
+            this.validPositions = inStair ? null : validPositions;
+            this.validCoordinates = validCoordinates;
         }
         Vec3 player = ctx.player().position();
         double bestSq = Double.POSITIVE_INFINITY;
