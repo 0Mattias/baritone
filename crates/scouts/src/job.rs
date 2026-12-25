@@ -56,6 +56,8 @@ struct Me {
     /// Blocks a tick, and how many chunks came so far to its side while it flew straight on: ahead and behind they may be late.
     going: [f64; 2],
     beside: [u16; 34],
+    /// It can take new gear out of a chest by itself.
+    fetches: bool,
     why: &'static str,
 }
 
@@ -173,7 +175,7 @@ impl Scouting {
         if home * DETOUR + HOME > Self::range(m, s.wing) || s.rockets < ROCKETS {
             m.scout.leg = None;
             m.why = "worn";
-            m.phase = if self.order.chest.is_some() { Phase::Chest } else { Phase::Home };
+            m.phase = if self.order.chest.is_some() && m.fetches { Phase::Chest } else { Phase::Home };
             return Some(Act::Scout { to: m.home });
         }
         let Some(leg) = m.scout.leg else {
@@ -217,9 +219,10 @@ impl Job for Scouting {
         for (n, m) in &mut self.me { if !states.iter().any(|s| s.0 == *n) { (m.scout.leg, m.scout.on) = (None, false); } }
         for (n, s) in &states {
             let at = [s.p[0] / 16., s.p[2] / 16.];
-            let m = self.me.entry(n.clone()).or_insert_with(|| Me { scout: Scout { name: n.clone(), at, leg: None, on: false }, home: s.p, phase: Phase::Out, lasts: 20., count: None, side: 0., going: [0.; 2], beside: [0; 34], why: "" });
+            let m = self.me.entry(n.clone()).or_insert_with(|| Me { scout: Scout { name: n.clone(), at, leg: None, on: false }, home: s.p, phase: Phase::Out, lasts: 20., count: None, side: 0., going: [0.; 2], beside: [0; 34], fetches: false, why: "" });
             m.scout.at = at;
             m.going = [s.v[0], s.v[2]];
+            m.fetches = v.crew.iter().any(|b| b.id == *n && b.knows("refill"));
             // How long a point really lasts. With Unbreaking that is up to four times as long.
             match m.count {
                 Some((t, w)) if s.gliding && s.wing <= w && v.now > t => { let lost = w - s.wing; if lost >= 15 { m.lasts = ((v.now - t) as f64 / lost as f64).clamp(15., 90.); } }
