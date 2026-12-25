@@ -109,6 +109,8 @@ pub struct Brain {
     hangs: u32,
     /// Since when it waits for an enderman that doesn't come
     lurks: f64,
+    /// When and where it began to fight, lately
+    flips: Vec<(f64, f64, f64)>,
     /// Since when it stands at a spawner that nothing comes out of
     waits: f64,
     /// When and where it threw something away
@@ -148,6 +150,7 @@ impl Brain {
             hangs: 0,
             lurks: 0.0,
             waits: 0.0,
+            flips: Vec::new(),
             tossed: (0.0, 0.0, 0.0),
             soaked: vec![],
             last: None,
@@ -185,12 +188,28 @@ impl Brain {
         if s.bag.count(Item::Eye) >= 6 {
             self.keep.blocks = self.keep.blocks.max(self.policy.bridge + 64);
         }
+        // somebody it can't get to, again and again: they don't get to it either
+        self.flips.retain(|f| s.t - f.0 < 20.0 && s.far(f.1, f.2) < 3.0);
+        let calm = self.flips.len() > 5 && !s.mobs.iter().any(|m| m.angry && s.far(m.x, m.z).hypot(m.up) < 3.5);
         if self.policy.guard
             && let Some(order) = guard::rule(seen, &self.policy, &self.order, self.keep, self.legs, s.t - self.lurks, &mut self.why)
             && s.can.may(&order)
+            && !(calm && matches!(order, Order::Fight { .. }))
             && !(matches!(order, Order::Drop { .. }) && s.how != How::Stuck(Why::Full) && self.order != order && s.t - self.tossed.0 < 20.0 && s.far(self.tossed.1, self.tossed.2) < 8.0)
         {
+            // what it can do in its closed hole it does meanwhile
+            if order == Order::Hide && s.shut_in && s.hp >= 14.0 && !s.wet && !s.burning && s.how != How::Stuck(Why::Refused) {
+                let why = self.why.clone();
+                let quiet = self.plan(s);
+                if matches!(quiet, Order::Craft { .. } | Order::Place(Item::Table | Item::Furnace) | Order::Smelt { .. }) && s.can.may(&quiet) {
+                    return quiet;
+                }
+                self.why = why;
+            }
             self.by_guard = true;
+            if matches!(order, Order::Fight { .. }) && !matches!(self.order, Order::Fight { .. }) {
+                self.flips.push((s.t, s.x, s.z));
+            }
             if let Order::Drop { .. } = order {
                 // it picks up again what lies right there
                 if self.order != order || self.tossed.0 == 0.0 {
