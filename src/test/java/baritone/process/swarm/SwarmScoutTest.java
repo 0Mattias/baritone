@@ -77,6 +77,36 @@ public class SwarmScoutTest {
     }
 
     @Test
+    public void putsOnTheSpareInTheAir() {
+        final SwarmBot bot = new SwarmBot("b", 0);
+        final int[] changed = new int[1];
+        final SwarmSky sky = new SwarmSky(70, 100000, new Vec3(0.5, 250, 0.5)) {
+            @Override
+            public double top(final Vec3 at) {
+                return this.floor;
+            }
+
+            @Override
+            public int spareElytra() {
+                return changed[0] == 0 ? 400 : 0;
+            }
+
+            @Override
+            public void changeElytra() {
+                changed[0]++;
+                this.elytra = 400;
+            }
+        };
+        sky.gliding = true;
+        sky.motion = new Vec3(1.2, 0, 0);
+        sky.elytra = 30;
+        sky.wear = 20;
+        fly(bot, sky, 2000);
+        assertEquals(1, changed[0]);
+        assertTrue(sky.gliding && sky.elytra > 200);
+    }
+
+    @Test
     public void onlyWhoIsToldToKnowsHow() {
         final SwarmBot bot = new SwarmBot("b", 0);
         final SwarmSky sky = sky(70);
