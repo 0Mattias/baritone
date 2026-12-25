@@ -245,6 +245,23 @@ public class ReplaceUnseenBlocksTest {
         assertTrue(((GoalComposite) goal).isInGoal(0, 64, 1) && ((GoalComposite) goal).isInGoal(1, 64, 1));
     }
 
+    /**
+     * Asking whether a furnace could also face the other way says nothing about what's there
+     */
+    @Test
+    public void askingAboutOneThatTurnsIsNotLooking() throws Exception {
+        World world = new World(Blocks.DIRT, Blocks.DIRT);
+        world.loadedTo = 1;
+        BuilderCalculationContext bcc = start(dirtWith(Blocks.FURNACE, 2), world);
+        TestBaritone.set(BuilderProcess.class, builder, "carried", Collections.singleton(Blocks.FURNACE));
+        assertEquals(set(0, 1), left(bcc));
+        Method assemble = BuilderProcess.class.getDeclaredMethod("assemble", BuilderCalculationContext.class, List.class);
+        assemble.setAccessible(true);
+        assemble.invoke(builder, bcc, Collections.singletonList(Blocks.FURNACE.defaultBlockState()));
+        world.loadedTo = 2;
+        assertEquals("the dirt that we can see now", set(0, 1), left(bcc));
+    }
+
     @Test
     public void whatIsNotReplacedIsNotTunneledThrough() {
         World world = new World(Blocks.DIRT, Blocks.PODZOL, Blocks.PODZOL);
