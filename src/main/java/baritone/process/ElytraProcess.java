@@ -155,6 +155,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     // touched down on the way and stood there, see tickHop()
     private boolean hasFlown;
     private Hop hop = new Hop();
+    private boolean jumpedInLava;
 
     // see watchForWayOn()
     private int ticksWithWayOn;
@@ -547,7 +548,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final boolean wanted = !busy && !this.landHere && !isForSwarm() && !this.hasNowhereToGo()
                 && !this.waitingForChunks // in the air there would be nothing to steer by
                 && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
-        final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position());
+        if (player.isInLava() && !busy && !this.landHere && !isForSwarm() && !this.hasNowhereToGo() && !this.behavior.pathManager.getPath().isEmpty()) {
+            // nothing here is worth waiting for. on and off, since pressing the key off the ground opens the elytra, and
+            // the flight takes it from there
+            this.jumpedInLava = !this.jumpedInLava;
+            baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, this.jumpedInLava);
+            return true;
+        }
+        final Hop.Action action = this.hop.tick(wanted, standing, player.onGround() || wet, player.getDeltaMovement().y < 0, player.position(), this::isLavaClose);
         if (action == Hop.Action.JUMP && this.hop.isFirst()) {
             logDirect("Touched down on the way, taking off again");
         } else if (action == Hop.Action.GIVE_UP) {
@@ -560,6 +568,17 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
         }
         return this.hop.isInHop();
+    }
+
+    // lava in the nether flows 7 blocks to the side of where it comes from, and more on the way down
+    private boolean isLavaClose() {
+        final BlockPos feet = ctx.playerFeet();
+        for (final BlockPos pos : BlockPos.betweenClosed(feet.offset(-8, -1, -8), feet.offset(8, 6, 8))) {
+            if (ctx.world().getFluidState(pos).is(FluidTags.LAVA)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasNowhereToGo() {

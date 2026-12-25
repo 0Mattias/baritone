@@ -19,6 +19,8 @@ package baritone.process.elytra;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Gets a player who touched down on the way into the air again from where they stand: a jump, and the elytra opens as
  * soon as it goes down again.
@@ -26,6 +28,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Hop {
 
     static final int STANDING_TICKS = 40;
+    // lava flows a block in half a second there. it's no place to stand around
+    static final int NEAR_LAVA_STANDING_TICKS = 5;
     static final int MAX_HOPS = 3;
     // it can touch down again right after, and that's still the same place
     static final double AWAY_DISTANCE = 48;
@@ -51,8 +55,9 @@ public final class Hop {
      * @param standing Whether the player stands still on dry ground
      * @param down     Whether the player is on the ground or in a liquid
      * @param falling  Whether the player is on the way down
+     * @param nearLava Whether there's lava that could reach the player, only asked for once each time they stand
      */
-    public Action tick(boolean wanted, boolean standing, boolean down, boolean falling, Vec3 pos) {
+    public Action tick(boolean wanted, boolean standing, boolean down, boolean falling, Vec3 pos, BooleanSupplier nearLava) {
         if (this.inHop) {
             if (!down) {
                 return falling ? Action.OPEN_ELYTRA : Action.WAIT;
@@ -65,13 +70,15 @@ public final class Hop {
             this.ticksStanding = 0;
             return Action.NOTHING;
         }
-        if (++this.ticksStanding < STANDING_TICKS) {
-            return Action.NOTHING;
-        }
         if (this.place == null || this.place.distanceToSqr(pos) > AWAY_DISTANCE * AWAY_DISTANCE) {
             this.place = pos;
             this.hops = 0;
             this.gaveUp = false;
+        }
+        // the last try gets its time either way, the way on may only come up then
+        final boolean inHurry = ++this.ticksStanding == NEAR_LAVA_STANDING_TICKS && this.hops < MAX_HOPS - 1 && nearLava.getAsBoolean();
+        if (this.ticksStanding < STANDING_TICKS && !inHurry) {
+            return Action.NOTHING;
         }
         if (this.hops >= MAX_HOPS) {
             final boolean said = this.gaveUp;
