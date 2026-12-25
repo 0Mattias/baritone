@@ -745,6 +745,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     }
 
     /**
+     * Whatever was in the way is gone, so what we tried until then no longer counts
+     */
+    public void gotThrough(IMovement step) {
+        triesAtStep.remove(new Pair<>(step.getSrc(), step.getDest()));
+    }
+
+    /**
      * On ice we slide on for two or three blocks after we've arrived. Sneaking doesn't stop that, but it keeps us from
      * going over an edge
      *
