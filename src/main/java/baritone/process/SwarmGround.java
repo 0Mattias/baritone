@@ -106,6 +106,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean aside;
     private CompletableFuture<Read> file;
     private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
+    private static final double NEAR_DROP = 6;
     private static final int MAX_TICKS_TO_PICK_UP = 200;
     private static final int TICKS_FOR_A_SEARCH = 40;
     private long ticks;
@@ -691,7 +692,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * some of it nobody gets to
      */
     private boolean isPickingUp(final SwarmTask task) {
-        final ItemEntity drop = this.counted.left == 0 && this.plan.isAllOfIt() && this.room() > 0 ? this.nearestDrop() : null;
+        final ItemEntity drop = this.counted.left == 0 && this.room() > 0 ? this.plan.isAllOfIt() ? this.nearestDrop() : this.nearestInside() : null;
         final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
         if (drop == null) {
             if (this.picksUp != 0) {
@@ -735,6 +736,16 @@ final class SwarmGround implements SwarmWork.Ground {
 
     private ItemEntity nearestDrop() {
         return this.drops(this.plan).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : drop.distanceToSqr(ctx.player()))).orElse(null);
+    }
+
+    /**
+     * In a room without a door it has to happen before that is closed, so whoever is done with a part there looks around
+     */
+    private ItemEntity nearestInside() {
+        final ItemEntity drop = ctx.entitiesStream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast)
+                .filter(item -> !this.leaveLying.contains(item.getId()) && item.distanceToSqr(ctx.player()) < NEAR_DROP * NEAR_DROP && this.plan.isLeftInside(item))
+                .min(Comparator.comparingDouble(item -> item.getId() == this.picksUp ? 0 : item.distanceToSqr(ctx.player()))).orElse(null);
+        return drop == null || this.plan.isClosing(this::seen) ? null : drop;
     }
 
     private Stream<ItemEntity> drops(final SwarmPlan plan) {

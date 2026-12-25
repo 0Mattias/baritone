@@ -688,6 +688,51 @@ public class SwarmGroundTest {
     }
 
     /**
+     * One stone in forty houses stayed behind in there, for good
+     */
+    @Test
+    public void picksUpWhatLiesInARoomBeforeThatIsClosed() {
+        final BlockState[][][] house = new BlockState[5][5][4];
+        for (int x = 0; x < 5; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 5; z++) {
+                    final boolean inside = x > 0 && x < 4 && z > 0 && z < 4 && y < 3;
+                    house[x][z][y] = inside ? Blocks.AIR.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState();
+                    if (!inside && y < 3 && !(x == 0 && z < 3)) {
+                        this.yard.put(6 + x, 64 + y, 6 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("closed.schem", house);
+        this.yard.stand(9, 64, 9);
+        final SwarmTask part = SwarmTask.build("w", "closed.schem", new int[]{6, 64, 6}, new SwarmBox(8, 64, 6, 10, 66, 10), null, List.of());
+        this.start(part);
+        this.ground.look(part);
+        assertTrue(this.ground.look(part).done);
+        this.yard.drop(new ItemStack(Items.DIRT), 7.5, 64, 8.5);
+        SwarmWork.Progress progress = this.ground.look(part);
+        assertFalse("not yet", progress.done);
+        assertTrue(this.walk.isActive());
+        assertTrue(this.walk.onTick(false, true).goal.isInGoal(7, 64, 8));
+        for (int z = 6; z < 9; z++) {
+            for (int y = 64; y < 67; y++) {
+                this.yard.put(6, y, z, Blocks.OAK_PLANKS);
+            }
+        }
+        for (int x = 6; x < 11; x++) {
+            for (int z = 6; z < 11; z++) {
+                if (x < 10 || z < 10) {
+                    this.yard.put(x, 67, z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.ground.look(part);
+        assertTrue("somebody closes it, so out of there", this.ground.look(part).done);
+        assertFalse(this.walk.isActive());
+    }
+
+    /**
      * It put dirt where the slab goes, and took it away again, for as long as it was let
      */
     @Test
