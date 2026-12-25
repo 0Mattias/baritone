@@ -821,7 +821,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         if (this.comingDown) {
             return this.glidingDown;
         }
-        return (this.hitWallWithNowhereToGo || this.deadEndVerdict == DeadEnd.Verdict.GLIDE_DOWN) && !this.nothingDryBelow;
+        if (this.hitWallWithNowhereToGo) {
+            return !this.nothingDryBelow || !this.isLavaBelow(); // a swim is better than flying into walls until we're dead
+        }
+        return this.deadEndVerdict == DeadEnd.Verdict.GLIDE_DOWN && !this.nothingDryBelow;
     }
 
     private void tickLandingSearch(BetterBlockPos pathEnd, boolean safetyLanding) {
