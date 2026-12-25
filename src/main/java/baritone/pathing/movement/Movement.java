@@ -157,6 +157,7 @@ public abstract class Movement implements IMovement, MovementHelper {
                 if (tooHighToGoIn(currentState.getStatus())) {
                     currentState.setInput(Input.MOVE_FORWARD, false);
                 }
+                climbOutSoftly();
             }
         }
         // only while mining, once we're moving the movement does it. sneaking up to the last bit of the magma would keep us from stepping down
@@ -185,6 +186,37 @@ public abstract class Movement implements IMovement, MovementHelper {
         }
 
         return currentState.getStatus();
+    }
+
+    /**
+     * Whoever pushes against the edge gets a lift of 0.3 a tick from the water, as soon as there's room above it. With jump
+     * held, or pushed a second time, that's a hop of 0.85 blocks out of a ditch. Coming down from more than half a block
+     * turns the farmland beside it to dirt every few times. So let go of jump just below the edge, and only push there once
+     */
+    private void climbOutSoftly() {
+        BetterBlockPos feet = ctx.playerFeet();
+        if (currentState.getStatus() != MovementStatus.RUNNING || feet.y != dest.y - 1 || !MovementHelper.isLiquid(ctx, feet)
+                || MovementHelper.isLiquid(ctx, feet.above()) || !ctx.world().getBlockState(dest.below()).is(Blocks.FARMLAND)) {
+            return;
+        }
+        double below = dest.y - ctx.player().position().y;
+        double up = ctx.player().getDeltaMovement().y;
+        if (!needsJumpToClimbOut(below)) {
+            currentState.setInput(Input.JUMP, false);
+        }
+        if (!mayPushToClimbOut(below, up)) {
+            for (Input input : new Input[]{Input.MOVE_FORWARD, Input.MOVE_BACK, Input.MOVE_LEFT, Input.MOVE_RIGHT}) {
+                currentState.setInput(input, false);
+            }
+        }
+    }
+
+    static boolean needsJumpToClimbOut(double below) {
+        return below > 0.6;
+    }
+
+    static boolean mayPushToClimbOut(double below, double up) {
+        return below - up > 0.45 && (up < 0.15 || needsJumpToClimbOut(below)); // where he'd be when the lift comes
     }
 
     /**
