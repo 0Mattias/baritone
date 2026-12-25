@@ -1098,9 +1098,10 @@ public final class ElytraBehavior implements Helper {
             }
             logVerbose("attempting to use firework" + (forceUseFirework ? " (forced)" : ""));
             this.useFirework(rotation, hand);
-            this.minimumBoostTicks = 10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0));
+            // it burns for the server's ticks, not for ours
+            this.minimumBoostTicks = (int) (10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0)) * this.baritone.ticksPerServerTick());
             this.remainingFireworkTicks = 10;
-            this.unansweredFireworkTicks = FIREWORK_ANSWER_TICKS;
+            this.unansweredFireworkTicks = (int) (FIREWORK_ANSWER_TICKS * this.baritone.ticksPerServerTick());
             this.deployedFireworkLastTick = true;
         }
     }
@@ -1191,7 +1192,8 @@ public final class ElytraBehavior implements Helper {
             } else {
                 fireworkTicksExisted = ElytraBehavior.this.getAttachedFirework().map(e -> e.tickCount).orElse(null);
             }
-            this.boost = new FireworkBoost(fireworkTicksExisted, ElytraBehavior.this.minimumBoostTicks);
+            this.boost = new FireworkBoost(fireworkTicksExisted, ElytraBehavior.this.minimumBoostTicks,
+                    (int) Math.ceil(11 * ElytraBehavior.this.baritone.ticksPerServerTick()));
 
             ITickableAimProcessor aim = ElytraBehavior.this.baritone.getLookBehavior().getAimProcessor().fork();
             if (async) {
@@ -1237,12 +1239,12 @@ public final class ElytraBehavior implements Helper {
          * @param minimumBoostTicks    The minimum number of boost ticks that the attached firework entity, if any, will
          *                             provide.
          */
-        public FireworkBoost(final Integer fireworkTicksExisted, final int minimumBoostTicks) {
+        public FireworkBoost(final Integer fireworkTicksExisted, final int minimumBoostTicks, final int latestEnd) {
             this.fireworkTicksExisted = fireworkTicksExisted;
 
             // this.lifetime = 10 * i + this.rand.nextInt(6) + this.rand.nextInt(7);
             this.minimumBoostTicks = minimumBoostTicks;
-            this.maximumBoostTicks = minimumBoostTicks + 11;
+            this.maximumBoostTicks = minimumBoostTicks + latestEnd;
         }
 
         public boolean isBoosted() {
