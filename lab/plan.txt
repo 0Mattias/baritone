@@ -1,2 +1,2 @@
-# emergency landings in the Nether after six rockets or so, claude/known-A against the fork
-A3-emergency | flights | A3 vs g19 | routes --vs --n 1 --set elytraMinFireworksBeforeLanding=570
+# the fork first, on land that isn't made yet, and claude/known-A after it: who lands 46 blocks short?
+A3-swap*2 | known_A | g19 vs A3 | late --n 6
