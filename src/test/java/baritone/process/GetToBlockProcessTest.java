@@ -23,6 +23,7 @@ import baritone.TestWorld;
 import baritone.api.Settings;
 import baritone.api.pathing.goals.GoalRunAway;
 import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
 import baritone.pathing.movement.CalculationContext;
@@ -39,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -160,6 +162,26 @@ public class GetToBlockProcessTest {
             assertFalse(process.onTick(false, false).goal instanceof GoalRunAway);
             TestBaritone.set(GetToBlockProcess.class, process, "dimension", Level.NETHER);
             assertTrue("still goes there", process.onTick(false, false).goal instanceof GoalRunAway);
+        } finally {
+            TestSettings.get().mineGoalUpdateInterval.reset();
+        }
+    }
+
+    /**
+     * There can be one further away that may be gone to, with allowOnlyExposedOres
+     */
+    @Test
+    public void doesNotExploreAfterALookAtWhatIsNearest() {
+        TestSettings.get().mineGoalUpdateInterval.value = 0;
+        try {
+            GetToBlockProcess process = knowsOf(new ArrayList<>());
+            LongScan longScan = new LongScan();
+            longScan.mayStart(true);
+            TestBaritone.set(GetToBlockProcess.class, process, "longScan", longScan);
+            TestBaritone.set(GetToBlockProcess.class, process, "rescanning", true);
+            assertEquals(PathingCommandType.REQUEST_PAUSE, process.onTick(false, true).commandType);
+            longScan.lookedAround();
+            assertTrue(process.onTick(false, true).goal instanceof GoalRunAway);
         } finally {
             TestSettings.get().mineGoalUpdateInterval.reset();
         }

@@ -19,12 +19,14 @@ package baritone.behavior;
 
 import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -103,7 +105,80 @@ public class LavaDodgeTest {
         world.set(9, FEET, 8, lava(2));
         BetterBlockPos to = goesTo();
         assertTrue("goes to " + to, to.x < 8 && to.y == FEET);
-        assertTrue(LavaDodge.isSafe(world, to));
+        assertTrue(LavaDodge.isDry(world, to) && !LavaDodge.lavaIsComing(world.world(), to));
+    }
+
+    @Test
+    public void goesWhereItDoesNotGetTo() {
+        floor(0, 15, 0, 15);
+        world.set(9, FEET, 8, lava(0));
+        BetterBlockPos to = goesTo(); // four blocks far, that's 8 6 4 2
+        assertTrue("goes to " + to, Math.abs(to.x - 9) + Math.abs(to.z - 8) == 4);
+        // a wall right behind us with a way around it, past the lava. it's shorter to the end of the pocket
+        for (int z = 5; z <= 11; z++) {
+            world.set(6, FEET, z, Blocks.STONE.defaultBlockState());
+            world.set(6, FEET + 1, z, Blocks.STONE.defaultBlockState());
+        }
+        to = goesTo();
+        assertTrue("goes to " + to, to.x >= 7 && Math.abs(to.x - 9) + Math.abs(to.z - 8) == 4);
+    }
+
+    @Test
+    public void toTheEndOfADeadEnd() {
+        floor(0, 9, 8, 8);
+        for (int x = 0; x <= 9; x++) {
+            for (int side : new int[]{7, 9}) {
+                world.set(x, FEET, side, Blocks.STONE.defaultBlockState());
+                world.set(x, FEET + 1, side, Blocks.STONE.defaultBlockState());
+            }
+        }
+        world.set(6, FEET, 8, Blocks.STONE.defaultBlockState());
+        world.set(6, FEET + 1, 8, Blocks.STONE.defaultBlockState());
+        world.set(6, FEET + 2, 8, Blocks.STONE.defaultBlockState());
+        world.set(9, FEET, 8, lava(0));
+        assertEquals("the last to get wet", new BetterBlockPos(7, FEET, 8), goesTo());
+        world.set(7, FEET, 8, Blocks.STONE.defaultBlockState());
+        world.set(7, FEET + 1, 8, Blocks.STONE.defaultBlockState());
+        world.set(7, FEET + 2, 8, Blocks.STONE.defaultBlockState());
+        assertEquals("nowhere to go", null, goesTo());
+    }
+
+    /**
+     * Touching it burns us for fifteen seconds, so at the edge of our block the next one counts too
+     */
+    @Test
+    public void looksAtTheBlockThatWeStickOutInto() {
+        floor(0, 15, 0, 15);
+        world.set(10, FEET, 8, lava(2));
+        world.standAt(8.6, FEET, 8.5);
+        assertEquals(null, LavaDodge.whereItComes(world));
+        world.standAt(8.86, FEET, 8.5);
+        assertEquals(new BetterBlockPos(9, FEET, 8), LavaDodge.whereItComes(world));
+    }
+
+    @Test
+    public void knowsWhetherItGetsToTheWayFirst() {
+        floor(0, 15, 0, 15);
+        world.set(12, FEET, 8, lava(0));
+        List<BetterBlockPos> past = Arrays.asList(HERE, HERE.north(), HERE.north().east(), HERE.north().east(2)); // the last is three from it
+        List<BetterBlockPos> away = Arrays.asList(HERE, HERE.west(), HERE.west(2));
+        Long2IntOpenHashMap arrival = LavaDodge.spread(world.world(), HERE); // 30 for a block, and it gets three far
+        assertFalse("we're there long before", LavaDodge.cutsOff(arrival, past, new double[]{0, 5, 10}));
+        assertTrue(LavaDodge.cutsOff(arrival, past, new double[]{0, 5, 10, 15}));
+        assertFalse(LavaDodge.cutsOff(arrival, away, new double[]{0, 60, 120}));
+        assertFalse("settled", LavaDodge.cutsOff(arrival, Arrays.asList(HERE.north(4).east(4)), new double[]{0}));
+        world.set(9, FEET - 1, 8, Blocks.AIR.defaultBlockState());
+        world.set(9, FEET + 1, 8, lava(8));
+        assertTrue("falls right past us", LavaDodge.cutsOff(LavaDodge.spread(world.world(), HERE), away, new double[]{0, 60, 120}));
+    }
+
+    @Test
+    public void ratherWaitsThanGoThroughIt() {
+        floor(0, 15, 8, 8);
+        world.set(6, FEET, 8, lava(0));
+        world.set(9, FEET, 8, Blocks.STONE.defaultBlockState());
+        world.set(9, FEET + 1, 8, Blocks.STONE.defaultBlockState());
+        assertEquals(null, goesTo());
     }
 
     @Test
@@ -115,7 +190,7 @@ public class LavaDodgeTest {
             }
         }
         BetterBlockPos to = goesTo();
-        assertTrue("goes to " + to, LavaDodge.isSafe(world, to));
+        assertTrue("goes to " + to, LavaDodge.isDry(world, to) && !LavaDodge.lavaIsComing(world.world(), to));
         assertTrue("goes to " + to, to.x < 7 || to.z < 7 || to.z > 9);
     }
 

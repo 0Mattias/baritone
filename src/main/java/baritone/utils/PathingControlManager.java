@@ -27,9 +27,11 @@ import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.path.PathExecutor;
+import baritone.pathing.path.SplicedPath;
 import net.minecraft.core.BlockPos;
 
 import java.util.*;
@@ -40,6 +42,8 @@ public class PathingControlManager implements IPathingControlManager {
     private final HashSet<IBaritoneProcess> processes; // unGh
     private final List<IBaritoneProcess> active;
     private final Set<IBaritoneProcess> ordered = new LinkedHashSet<>(); // told to do something since the last tick, the last one at the end
+    private final Set<IBaritoneProcess> repeated = new HashSet<>(); // told the same thing since the last tick that they hear all the time
+    private final Set<IBaritoneProcess> deferring = new HashSet<>(); // active, but in their last tick they had nothing to do
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
     private IBaritoneProcess inCharge; // the last one in control that wasn't temporary. the path there is, is for that one
@@ -76,6 +80,7 @@ public class PathingControlManager implements IPathingControlManager {
         active.clear();
         synchronized (ordered) {
             ordered.clear();
+            repeated.clear();
         }
         releaseKeys();
         for (IBaritoneProcess proc : processes) {
@@ -98,11 +103,11 @@ public class PathingControlManager implements IPathingControlManager {
 
     /**
      * Whether something that only ever pauses, like #pause, would get its turn if this process let it. For what works
-     * during a pause of its own
+     * during a pause of its own. Not those that are always active and only pause now and then, as long as they don't
      */
     public boolean isPausedBehind(IBaritoneProcess process) {
         for (IBaritoneProcess other : active) {
-            if (other != process && other.isTemporary() && other.isActive() && other.priority() < process.priority()) {
+            if (other != process && other.isTemporary() && other.isActive() && !deferring.contains(other) && other.priority() < process.priority()) {
                 return true;
             }
         }
@@ -127,10 +132,21 @@ public class PathingControlManager implements IPathingControlManager {
         }
     }
 
+    /**
+     * Called instead of {@link #orderGiven} for one that comes again and again. Other mods do that on every tick, and what
+     * the player asks for in between would be over right away. So that waits until everything else is done
+     */
+    public void orderRepeated(IBaritoneProcess process) {
+        synchronized (ordered) {
+            repeated.add(process);
+        }
+    }
+
     public void preTick() {
         inControlLastTick = inControlThisTick;
         inControlThisTick = null;
         PathingBehavior p = baritone.getPathingBehavior();
+        Set<Input> heldBefore = heldKeys();
         command = executeProcesses();
         if (command == null) {
             oldPathRemains = !p.cancelSegmentIfSafe();
@@ -162,7 +178,9 @@ public class PathingControlManager implements IPathingControlManager {
             if (keysFrom != inControlThisTick && command.goal != null) {
                 releaseKeys(); // it only wants to walk, and it can be there already or not find a path
             }
-            keysFrom = inControlThisTick;
+            if (keysFrom != null || command.goal == null || !heldBefore.containsAll(heldKeys())) { // one that only walks presses none without a path
+                keysFrom = inControlThisTick;
+            }
         }
         switch (command.commandType) {
             case SET_GOAL_AND_PAUSE:
@@ -201,6 +219,9 @@ public class PathingControlManager implements IPathingControlManager {
         // "it would suck" means it would actually execute a path every other tick
         if (command == null) {
             return;
+        }
+        if (keysFrom != null && keysFrom == inControlThisTick && !keysFrom.isTemporary() && !keysFrom.isActive()) {
+            releaseKeys(); // its last click is done. whoever waited for the end can press something before the next tick
         }
         PathingBehavior p = baritone.getPathingBehavior();
         if (oldPathRemains && command.goal != null && command.commandType != PathingCommandType.SET_GOAL_AND_PAUSE) {
@@ -246,7 +267,7 @@ public class PathingControlManager implements IPathingControlManager {
             if (intended.isInGoal(end) && !newGoal.isInGoal(end)) {
                 // this path used to end in the goal
                 // but the goal has changed, so there's no reason to continue...
-                return true;
+                return !(current.getPath() instanceof SplicedPath && leadsTowards(newGoal, end));
             }
             if (intended instanceof GoalRunAway && !(newGoal instanceof GoalRunAway) && !newGoal.isInGoal(end)) {
                 // this path was only exploring, and that never ends in the goal
@@ -255,6 +276,15 @@ public class PathingControlManager implements IPathingControlManager {
             }
         }
         return false;
+    }
+
+    /**
+     * Two joined paths mean that the goal is far away. Following someone who walks on from there, the way to where they
+     * were is still the right one for the most part. Without it we'd stand still until the next search is done, over and
+     * over. Not when they turn round, then it takes us away from them
+     */
+    private boolean leadsTowards(Goal goal, BlockPos end) {
+        return goal.heuristic(end) < goal.heuristic(baritone.getPlayerContext().playerFeet()) / 2;
     }
 
     /**
@@ -287,15 +317,33 @@ public class PathingControlManager implements IPathingControlManager {
         baritone.getInputOverrideHandler().getBlockBreakHelper().stopBreakingBlock();
     }
 
+    private Set<Input> heldKeys() {
+        Set<Input> held = EnumSet.noneOf(Input.class);
+        for (Input input : Input.values()) {
+            if (baritone.getInputOverrideHandler().isInputForcedDown(input)) {
+                held.add(input);
+            }
+        }
+        return held;
+    }
+
     public PathingCommand executeProcesses() {
+        Set<IBaritoneProcess> waiting;
+        synchronized (ordered) {
+            waiting = repeated.isEmpty() ? Collections.emptySet() : new HashSet<>(repeated);
+            repeated.clear();
+        }
         for (IBaritoneProcess process : processes) {
             if (process.isActive()) {
-                if (!active.contains(process)) {
+                if (!active.contains(process) && waiting.contains(process)) {
+                    active.add(process);
+                } else if (!active.contains(process)) {
                     // put a newly active process at the very front of the queue
                     active.add(0, process);
                 }
             } else {
                 active.remove(process);
+                deferring.remove(process);
             }
         }
         synchronized (ordered) {
@@ -309,9 +357,13 @@ public class PathingControlManager implements IPathingControlManager {
         // ties are broken by which was added to the beginning of the list first
         active.sort(Comparator.comparingDouble(IBaritoneProcess::priority).reversed());
 
-        Iterator<IBaritoneProcess> iterator = active.iterator();
-        while (iterator.hasNext()) {
-            IBaritoneProcess proc = iterator.next();
+        // each of them can cancel everything in its tick, and that empties the list
+        List<IBaritoneProcess> queue = new ArrayList<>(active);
+        for (int i = 0; i < queue.size(); i++) {
+            IBaritoneProcess proc = queue.get(i);
+            if (!active.contains(proc)) {
+                continue;
+            }
 
             // if it started over, that search was for what it wanted before
             boolean ownSearch = Objects.equals(proc, inControlLastTick) && !(startedOver && proc == inCharge);
@@ -321,14 +373,16 @@ public class PathingControlManager implements IPathingControlManager {
                     throw new IllegalStateException(proc.displayName() + " actively returned null PathingCommand");
                 }
                 // no need to call onLostControl; they are reporting inactive.
-            } else if (exec.commandType != PathingCommandType.DEFER) {
+            } else if (exec.commandType == PathingCommandType.DEFER) {
+                deferring.add(proc);
+            } else {
+                deferring.remove(proc);
                 inControlThisTick = proc;
                 if (!proc.isTemporary()) {
-                    while (iterator.hasNext()) {
-                        IBaritoneProcess lost = iterator.next();
+                    for (IBaritoneProcess lost : queue.subList(i + 1, queue.size())) {
                         lost.onLostControl();
                         if (!lost.isTemporary() && !lost.isActive()) {
-                            iterator.remove(); // so that it's newly active if it's given something to do before the next tick
+                            active.remove(lost); // so that it's newly active if it's given something to do before the next tick
                         }
                     }
                 }

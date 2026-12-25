@@ -215,7 +215,7 @@ public class BuildLimitPathFinder implements IElytraPathFinder {
                 var success = transition.second();
 
                 if(success) {
-                    var directPath = generateDirectPath(path.get(path.size()-1), new BetterBlockPos(dst), (int)maxDistance, maxDirectPathSize);
+                    var directPath = generateDirectPath(path.get(path.size()-1), new BetterBlockPos(dst), dstAboveSupportedHeight ? 0 : (int)maxDistance, maxDirectPathSize); // up here all the way is direct
                     path.addAll(directPath.first());
 
                     return CompletableFuture.completedFuture(
