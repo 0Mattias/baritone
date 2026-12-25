@@ -421,8 +421,10 @@ impl Job for Build {
         let over = !looking && !busy && peeks && (self.last_look || (0..self.parts.len()).all(|i| self.settled(i, &got)));
         let waited = std::mem::replace(&mut self.waiting, false);
         // The building itself, without the two blocks around it, and all of the bots, whatever they are on: a hole is a hole.
-        let still = desk.bots.values().find(|b| b.here() && self.site.area.grow(-2, 2, 0).has(b.at())).map(|b| b.id.clone());
-        if still.is_some() { self.entered = desk.now; }
+        let there = || desk.bots.values().filter(|b| b.here() && self.site.area.grow(-2, 2, 0).has(b.at()));
+        if there().next().is_some() { self.entered = desk.now; }
+        // Whoever stands on the roof can go. In there is who has some of the building over the head.
+        let still = there().find(|b| self.site.want.keys().any(|p| (p.x, p.z) == (b.at().x, b.at().z) && p.y > b.at().y)).map(|b| b.id.clone());
         let stale = self.round > 0 && self.entered >= self.looked && self.again < LOOK_AGAIN;
         let inside = || desk.bots.values().any(|b| self.near(desk, &b.id) && self.site.area.grow(0, 2, 0).has(b.at()));
         let coming = over && !waited && (self.round == 0 || self.worked || stale) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
