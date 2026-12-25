@@ -333,9 +333,9 @@ public class SwarmGroundTest {
         context = new CalculationContext(this.yard.baritone);
         assertEquals(7, context.maxFallHeightNoWater);
         assertEquals(COST_INF, context.breakCostMultiplierAt(1, 66, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
-        this.yard.hurt(13);
+        this.yard.health(13);
         assertEquals("one more like that and one more", 3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
-        this.yard.hurt(20);
+        this.yard.health(20);
         this.walk.onTick(true, true);
         assertFalse(this.ground.look(go).noWay);
         context = new CalculationContext(this.yard.baritone);
