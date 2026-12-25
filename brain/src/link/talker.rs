@@ -1263,7 +1263,8 @@ impl Talker {
                         Act(act("use").with("what", "bucket").with("on", at))
                     }
                     0 => Ask(&["water[level=0]"]),
-                    1 => match self.nearest("water[level=0]") {
+                    // a lake deep down in the mountain is not worth the way: with every full bag it would come up again
+                    1 => match self.nearest("water[level=0]").filter(|p| (p[1] - me[1]).abs() < 24.0) {
                         Some(at) => {
                             self.spot = at;
                             Act(act("use").with("what", "bucket").with("on", at))
