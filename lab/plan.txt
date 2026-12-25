@@ -1,2 +1,2 @@
-# 700 blocks with answers a second late, claude/known-A against the fork
-A-late*3 | known_A | A1 vs g19 | late --n 6
+# where the land is around the goal of world 7000063
+A-sea | known_A | A1 | sea

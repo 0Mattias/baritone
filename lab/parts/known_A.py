@@ -107,9 +107,28 @@ def late(lab, n, ms):
     d.close(); s.stop()
 
 
+def sea(lab):
+    """World 7000063: where there's land around 101 38, so far that a landing at -56 -34 would be the nearest"""
+    s = lab.server("sea", props={"level-seed": 7000063, "view-distance": 6}, heap="4G").start(); gx, gz = 101, 38; s(*(f"forceload add {x} {z} {min(x + 127, gx + 208)} {min(z + 127, gz + 208)}" for x in range(gx - 208, gx + 208, 128) for z in range(gz - 208, gz + 208, 128)))
+    end = time.monotonic() + 240
+    while time.monotonic() < end and not all(s.passed(f"loaded {gx + a} 64 {gz + b}") for a in (-200, 0, 200) for b in (-200, 0, 200)): time.sleep(1)
+    land = []; rows = []
+    for z in range(gz - 192, gz + 193, 12):
+        row = ""
+        for x in range(gx - 192, gx + 193, 12):
+            s("kill @e[type=marker]", f"execute positioned {x} 0 {z} positioned over motion_blocking run summon marker ~ ~ ~"); m = re.search(r"d, (-?[\d.]+)d,", s("data get entity @e[type=marker,limit=1] Pos")); y = round(float(m[1])) if m else 0
+            wet = s.passed(f"block {x} {y - 1} {z} water"); row += "~" if wet else "#"
+            if not wet: land.append((round(math.dist((x, z), (gx, gz))), x, y, z))
+        rows.append(row)
+    lab.say("MAP, 12 blocks each, the goal in the middle: " + " / ".join(rows)); land.sort()
+    for d, x, y, z in land[:8]: lab.say(f"LAND {d} blocks off at {x} {y} {z}: " + next((b for b in ("grass_block", "dirt", "sand", "gravel", "stone", "clay", "#minecraft:leaves", "snow", "podzol") if s.passed(f"block {x} {y - 1} {z} {b}")), "something else"))
+    lab.result("sea", sea.__doc__, None, f"nearest land in a grid of 12: {land[:4]}"); s.stop()
+
+
 def run(lab, more):
     a = argparse.ArgumentParser(allow_abbrev=False); a.add_argument("only", nargs="?", default=""); a.add_argument("--n", type=int, default=4); a.add_argument("--ms", type=int, default=1000); a = a.parse_args(more)
     names = a.only.split(",") if a.only else [*SCENES, "bastion"]
     if [q for q in names if q in SCENES]: flat(lab, [q for q in names if q in SCENES], a.n)
     if "bastion" in names: bastion(lab, 8 if a.n == 4 else a.n)
     if "late" in names: late(lab, a.n, a.ms)
+    if "sea" in names: sea(lab)
