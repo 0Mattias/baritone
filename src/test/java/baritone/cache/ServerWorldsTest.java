@@ -17,6 +17,9 @@
 
 package baritone.cache;
 
+import baritone.api.cache.IWaypoint;
+import baritone.api.cache.Waypoint;
+import baritone.api.utils.BetterBlockPos;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -129,6 +132,52 @@ public class ServerWorldsTest {
         for (int visit = 1; visit <= 3; visit++) {
             assertEquals("set in " + visit, read(shared.resolve("waypoints").resolve("user" + visit + ".mp4")));
         }
+    }
+
+    private static WaypointCollection waypoints(Path directory) {
+        return new WaypointCollection(directory.resolve("waypoints"));
+    }
+
+    private static Waypoint home(int number) {
+        return new Waypoint("", IWaypoint.Tag.HOME, new BetterBlockPos(number * 100, 64, 0), number);
+    }
+
+    @Test
+    public void theHomeIsThereAtEveryLogin() throws IOException {
+        for (int login = 1; login <= 6; login++) {
+            Path world = join(login * 1000);
+            if (login > 1) {
+                assertEquals("at login " + login, home(login - 1), waypoints(world).getMostRecentByTag(IWaypoint.Tag.HOME));
+                assertEquals("map " + (login - 1), read(world.resolve("cache").resolve("r.0.0.bcr")));
+            }
+            waypoints(world).addWaypoint(home(login));
+            write(world, "tmp", "map " + login);
+            Files.createDirectories(world.resolve("cache"));
+            CacheFiles.moveIntoPlace(world.resolve("tmp"), world.resolve("cache").resolve("r.0.0.bcr"));
+        }
+        assertEquals(6, waypoints(shared).getByTag(IWaypoint.Tag.HOME).size());
+    }
+
+    @Test
+    public void whatWasSavedBesideItComesBackTogether() {
+        Path first = join(1);
+        waypoints(first).addWaypoint(home(1));
+        Path second = join(2);
+        assertNotEquals(first, second);
+        waypoints(second).addWaypoint(home(2));
+        assertEquals(shared, ServerWorlds.together(shared));
+        assertEquals(home(2), waypoints(shared).getMostRecentByTag(IWaypoint.Tag.HOME));
+        assertEquals(2, waypoints(shared).getByTag(IWaypoint.Tag.HOME).size());
+        waypoints(shared).removeWaypoint(home(1));
+        assertEquals("only once", 1, waypoints(ServerWorlds.together(shared)).getByTag(IWaypoint.Tag.HOME).size());
+    }
+
+    @Test
+    public void whereWorldsComeBackANewOneIsEmpty() throws IOException {
+        join(SURVIVAL);
+        write(shared.resolve("cache"), "r.0.0.bcr", "my map");
+        assertEquals(shared, join(SURVIVAL));
+        assertFalse(Files.exists(join(HUB).resolve("cache")));
     }
 
     @Test

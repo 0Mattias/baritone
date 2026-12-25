@@ -39,6 +39,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
@@ -82,6 +83,13 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     /**
+     * Whether lava flows as far and as fast in this dimension as it does in the Nether
+     */
+    static boolean lavaIsFast(Level world) {
+        return world.dimensionType().attributes().applyModifier(EnvironmentAttributes.FAST_LAVA, false);
+    }
+
+    /**
      * Whether a bed blows up in this dimension, as in the Nether and the End
      */
     static boolean bedsExplode(Level world) {
@@ -92,6 +100,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         // same as the one below except the "is this block ever ok to break" bit is precomputed instead of a list scan every time
         return !context.bsi.worldBorder.canPlaceAt(x, z)
                 || context.precomputedData.neverBreak(context.bsi, state)
+                || isTrap(context.bsi, x, y, z, state)
                 || avoidAdjacentBreaking(context.bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(context.bsi, x + 1, y, z, false)
                 || avoidAdjacentBreaking(context.bsi, x - 1, y, z, false)
@@ -108,6 +117,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
                 || isArmedTripwire(state)
+                || isTrap(bsi, x, y, z, state)
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason
                 || avoidAdjacentBreaking(bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(bsi, x + 1, y, z, false)
@@ -220,7 +230,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block == Blocks.SCULK_SHRIEKER || block == Blocks.TURTLE_EGG) {
             return NO; // low enough to step on, but that calls the warden, or breaks the eggs
         }
-        if (isLowObstacle(block)) {
+        if (isLowObstacle(block) || block instanceof BasePressurePlateBlock) {
             return MAYBE;
         }
         if (state.isPathfindable(PathComputationType.LAND)) {
@@ -252,6 +262,23 @@ public interface MovementHelper extends ActionCosts, Helper {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether this is a pressure plate with TNT at it, as in the chest room of a desert pyramid. It gives power to whatever
+     * is beside it and to whatever touches the block that it stands on. Breaking it wouldn't set it off, but whoever comes running to do that ends up on it
+     */
+    static boolean isTrap(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
+        if (!(state.getBlock() instanceof BasePressurePlateBlock)) {
+            return false;
+        }
+        for (Direction side : Direction.values()) {
+            if (bsi.get0(x + side.getStepX(), y + side.getStepY(), z + side.getStepZ()).getBlock() == Blocks.TNT
+                    || bsi.get0(x + side.getStepX(), y - 1 + side.getStepY(), z + side.getStepZ()).getBlock() == Blocks.TNT) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean canWalkThroughPosition(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
@@ -297,6 +324,10 @@ public interface MovementHelper extends ActionCosts, Helper {
             return canWalkOn(bsi, x, y - 1, z) && canStepOver(bsi, x, y, z);
         }
 
+        if (isTrap(bsi, x, y, z, state)) {
+            return false;
+        }
+
         return state.isPathfindable(PathComputationType.LAND);
     }
 
@@ -337,6 +368,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         // at least in 1.12.2 vanilla, that is.....
         // and what we don't walk through, or only in some places, we don't jump through either. except carpets, those are no obstacle
         Ternary canWalkThrough = canWalkThroughBlockState(state);
+        if (canWalkThrough == MAYBE && block instanceof BasePressurePlateBlock) {
+            return MAYBE; // not when it's a trap
+        }
         return canWalkThrough == YES || canWalkThrough == MAYBE && block instanceof CarpetBlock ? YES : NO;
     }
 
@@ -368,7 +402,7 @@ public interface MovementHelper extends ActionCosts, Helper {
      * params retained for backwards compatibility
      */
     static boolean fullyPassablePosition(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
-        return state.isPathfindable(PathComputationType.LAND);
+        return state.isPathfindable(PathComputationType.LAND) && !isTrap(bsi, x, y, z, state);
     }
 
     static boolean isReplaceable(int x, int y, int z, BlockState state, BlockStateInterface bsi) {
@@ -724,9 +758,6 @@ public interface MovementHelper extends ActionCosts, Helper {
             if (strVsBlock <= 0) {
                 return COST_INF;
             }
-            if (block == Blocks.TURTLE_EGG) {
-                strVsBlock *= Baritone.settings().avoidBreakingMultiplier.value; // only if there's no other way
-            }
             double result = 1 / strVsBlock;
             result += context.breakBlockAdditionalCost;
             result *= mult;
@@ -796,9 +827,13 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     static void moveTowardsWithoutRotation(IPlayerContext ctx, MovementState state, float idealYaw) {
+        moveTowardsWithoutRotation(state, ctx.playerRotations().getYaw(), idealYaw);
+    }
+
+    static void moveTowardsWithoutRotation(MovementState state, float yaw, float idealYaw) {
         MovementOption.getOptions(
-                Mth.sin(ctx.playerRotations().getYaw() * DEG_TO_RAD_F),
-                Mth.cos(ctx.playerRotations().getYaw() * DEG_TO_RAD_F),
+                Mth.sin(yaw * DEG_TO_RAD_F),
+                Mth.cos(yaw * DEG_TO_RAD_F),
                 Baritone.settings().allowSprint.value
         ).min(Comparator.comparing(option -> option.distanceToSq(
                 Mth.sin(idealYaw * DEG_TO_RAD_F),
@@ -1140,15 +1175,23 @@ public interface MovementHelper extends ActionCosts, Helper {
         // point on the side. but on the upper half a slab or stairs would turn out the wrong way
         BlockState held = Block.byItem(ctx.player().getInventory().getItem(ctx.player().getInventory().getSelectedSlot()).getItem()).defaultBlockState();
         boolean low = against.getY() != placeAt.getY() || held.hasProperty(SlabBlock.TYPE) || held.hasProperty(StairBlock.HALF);
-        for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
-            double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
-            double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
-            double faceZ = (placeAt.getZ() + against.getZ() + 1.0D) * 0.5D;
-            Rotation place = RotationUtils.calcRotationFromVec3d(wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead(), new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
-            Rotation actual = baritone.getLookBehavior().getAimProcessor().peekRotation(place);
-            HitResult res = RayTraceUtils.rayTraceTowards(ctx.player(), actual, ctx.playerController().getBlockReachDistance(), wouldSneak);
-            if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against) && against.relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
-                return Optional.of(place);
+        double reach = ctx.playerController().getBlockReachDistance();
+        Vec3 eye = wouldSneak ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.playerHead();
+        // we click in the next tick, from where we've got to by then
+        Vec3 motion = ctx.player().getDeltaMovement();
+        Vec3 next = eye.add(motion.x, ctx.player().onGround() ? 0 : motion.y, motion.z);
+        for (Vec3 from : new Vec3[]{next, eye}) {
+            for (double height : low ? new double[]{0.25D} : new double[]{0.75D, 0.25D}) { // what we place against can be a slab too
+                double faceX = (placeAt.getX() + against.getX() + 1.0D) * 0.5D;
+                double faceY = (placeAt.getY() + against.getY()) * 0.5D + height;
+                double faceZ = (placeAt.getZ() + against.getZ() + 1.0D) * 0.5D;
+                Rotation place = RotationUtils.calcRotationFromVec3d(from, new Vec3(faceX, faceY, faceZ), ctx.playerRotations());
+                Vec3 look = RotationUtils.calcLookDirectionFromRotation(baritone.getLookBehavior().getAimProcessor().peekRotation(place));
+                Vec3 to = from.add(look.x * reach, look.y * reach, look.z * reach);
+                HitResult res = ctx.world().clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, ctx.player()));
+                if (res != null && res.getType() == HitResult.Type.BLOCK && ((BlockHitResult) res).getBlockPos().equals(against) && against.relative(((BlockHitResult) res).getDirection()).equals(placeAt)) {
+                    return Optional.of(place);
+                }
             }
         }
         return Optional.empty();

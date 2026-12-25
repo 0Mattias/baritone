@@ -27,8 +27,12 @@ import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.behavior.Behavior;
+import baritone.utils.Refused;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -36,6 +40,8 @@ import org.junit.Test;
 import java.util.function.Consumer;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -98,6 +104,25 @@ public class PauseEndsTest {
         say("forcecancel");
         assertFalse(baritone.getCustomGoalProcess().isActive());
         assertFalse("cancel does", paused());
+    }
+
+    /**
+     * Somebody has let us into the claim just now, so we stop and try again
+     */
+    @Test
+    public void cancelForgetsWhatTheServerRefused() {
+        Refused refused = baritone.getInputOverrideHandler().getRefused();
+        BlockPos pos = new BlockPos(5, 64, 5);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (int i = 0; i < 10; i++) {
+            refused.changed(pos, stone);
+            for (int tick = 0; tick < 10; tick++) {
+                refused.tick(at -> stone, (at, since) -> false);
+            }
+        }
+        assertNotNull(refused.known());
+        say("cancel");
+        assertNull(refused.known());
     }
 
     @Test

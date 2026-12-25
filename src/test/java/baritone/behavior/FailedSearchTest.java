@@ -499,6 +499,31 @@ public class FailedSearchTest {
         assertTrue("doesn't look for a path from the shore", pathing.getInProgress().isPresent());
     }
 
+    /**
+     * While it still looks for the way, lava flows up to the block it stands on
+     */
+    @Test
+    public void stepsAsideFromLavaBeforeItLooksOn() {
+        TestBaritone.set(Behavior.class, baritone.getLookBehavior(), "ctx", world);
+        for (int x = 2; x <= 8; x++) {
+            world.set(x, 60, 5, Blocks.NETHERRACK.defaultBlockState());
+        }
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        goals.setGoalAndPath(FIRST);
+        tick();
+        assertTrue(pathing.getInProgress().isPresent());
+        world.set(6, 61, 5, Blocks.LAVA.defaultBlockState());
+        tick();
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        world.standAt(4.5, 61, 5.5);
+        tick();
+        assertTrue("one block is not enough, it flows on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        world.standAt(3.5, 61, 5.5);
+        tick();
+        assertFalse("runs on", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        assertTrue(goals.isActive());
+    }
+
     @Test
     public void inLavaWithoutAShoreItIsHeardOf() {
         world.set(5, 61, 5, Blocks.LAVA.defaultBlockState());

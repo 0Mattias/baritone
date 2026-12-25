@@ -116,6 +116,13 @@ public class ToolSet {
     }
 
     /**
+     * Whether it is so worn out that itemSaver keeps it
+     */
+    public static boolean isSaved(ItemStack stack) {
+        return Baritone.settings().itemSaver.value && stack.getDamageValue() + Baritone.settings().itemSaverThreshold.value >= stack.getMaxDamage() && stack.getMaxDamage() > 1;
+    }
+
+    /**
      * In creative, a sword, a trident and a mace don't break anything, however long we click
      */
     private static boolean isForFighting(ItemStack stack) {
@@ -188,7 +195,7 @@ public class ToolSet {
                 continue; // a spear breaks nothing
             }
 
-            if (Baritone.settings().itemSaver.value && (itemStack.getDamageValue() + Baritone.settings().itemSaverThreshold.value) >= itemStack.getMaxDamage() && itemStack.getMaxDamage() > 1) {
+            if (isSaved(itemStack)) {
                 continue;
             }
             if (isForFighting(itemStack) && player.getAbilities().instabuild) {
