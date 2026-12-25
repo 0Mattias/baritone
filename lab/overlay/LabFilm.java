@@ -138,6 +138,7 @@ public final class LabFilm {
             this.frame = 0;
             this.warm = 0;
             this.center = null;
+            this.aside = this.above = this.asideTo = this.aboveTo = 0;
             this.heading = Double.NaN;
             if (this.shot >= this.shots.size()) {
                 this.log.close();
@@ -277,22 +278,34 @@ public final class LabFilm {
             this.heading = Double.isNaN(this.heading) ? to : this.heading + Mth.wrapDegrees(to - this.heading) * 0.05;
         }
         final double base = s.rig.equals("fixed") ? 0 : this.heading;
-        final double at = Math.toRadians(base + s.yaw + s.turn * done);
         final double ease = done * done * (3 - 2 * done);
         final double far = s.far + (s.farTo - s.far) * ease;
-        final double up = Math.toRadians(s.high);
-        final Vec3 way = new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up));
         final Vec3 focus = mid.add(ahead.x * 0.12, 0, ahead.z * 0.12);
-        double free = far;
-        for (int i = 0; i < 9 && !s.through; i++) {
-            // the whole little window of the camera has to fit through, not only its middle
-            final Vec3 off = new Vec3((i % 3 - 1) * 0.15, (i / 3 - 1) * 0.15, 0);
-            final BlockHitResult hit = this.mc.level.clip(new ClipContext(mid.add(off), mid.add(off).add(way.scale(far)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this.mc.player));
-            if (hit.getType() != HitResult.Type.MISS) {
-                free = Math.min(free, hit.getLocation().distanceTo(mid.add(off)) - 0.25);
+        final double at = base + s.yaw + s.turn * done;
+        if (!s.through && (this.center == null || this.free(mid, at + this.aside, s.high + this.above, far) < Math.min(far, 3.5) * 0.9)) {
+            // something is in the way: around it, by the shortest way that shows enough
+            double most = -1;
+            for (int up = 0; up <= 60; up += 20) {
+                for (int i = 0; i < 24; i++) {
+                    final double off = (i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * 15.0;
+                    final double free = Math.min(this.free(mid, at + off, Math.min(80, s.high + up), far), Math.min(far, 5));
+                    final double worth = free - Math.abs(Mth.wrapDegrees(off - this.aside)) * 0.006 - Math.abs(up - this.above) * 0.01;
+                    if (worth > most) {
+                        most = worth;
+                        this.asideTo = off;
+                        this.aboveTo = Math.min(80, s.high + up) - s.high;
+                    }
+                }
             }
         }
-        free = Math.max(0.6, free);
+        if (this.center == null) {
+            this.aside = this.asideTo;
+            this.above = this.aboveTo;
+        }
+        this.aside += Mth.wrapDegrees(this.asideTo - this.aside) * 0.09;
+        this.above += (this.aboveTo - this.above) * 0.09;
+        final Vec3 way = way(at + this.aside, s.high + this.above);
+        final double free = Math.max(0.9, s.through ? far : this.free(mid, at + this.aside, s.high + this.above, far));
         this.reach = this.center == null ? free : Math.min(free, this.reach + (free - this.reach) * 0.06);
         this.center = mid;
         this.eye = mid.add(way.scale(this.reach));
@@ -300,6 +313,31 @@ public final class LabFilm {
         this.yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
         this.pitch = (float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance()));
         this.pose = keep;
+    }
+
+    private double aside;
+    private double above;
+    private double asideTo;
+    private double aboveTo;
+
+    private static Vec3 way(final double yaw, final double high) {
+        final double at = Math.toRadians(yaw);
+        final double up = Math.toRadians(high);
+        return new Vec3(Math.sin(at) * Math.cos(up), Math.sin(up), -Math.cos(at) * Math.cos(up));
+    }
+
+    /** How far back the camera can go that way. The whole little window of it has to fit through, not only its middle */
+    private double free(final Vec3 mid, final double yaw, final double high, final double far) {
+        final Vec3 way = way(yaw, high);
+        double free = far;
+        for (int i = 0; i < 9; i++) {
+            final Vec3 off = new Vec3((i % 3 - 1) * 0.15, (i / 3 - 1) * 0.15, 0);
+            final BlockHitResult hit = this.mc.level.clip(new ClipContext(mid.add(off), mid.add(off).add(way.scale(far)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this.mc.player));
+            if (hit.getType() != HitResult.Type.MISS) {
+                free = Math.min(free, hit.getLocation().distanceTo(mid.add(off)) - 0.25);
+            }
+        }
+        return free;
     }
 
     /** After a picture has been drawn */

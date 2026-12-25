@@ -2,7 +2,7 @@
 
 use super::Policy;
 use crate::order::Order;
-use crate::sight::{Dim, Kind, Mob, Sight};
+use crate::sight::{Dim, How, Kind, Mob, Sight};
 use crate::things::Item;
 
 /// What the plan has a use for, so that a rule doesn't throw it away
@@ -28,14 +28,15 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f6
         w.clone_into(why);
         Some(order)
     };
-    if s.in_lava {
+    // its feet come up for a moment while it swims, and that isn't out yet
+    if s.in_lava || *now == Order::GetOut && s.burning && s.how == How::Going {
         return say(Order::GetOut, "in lava");
     }
     if s.burning && s.bag.has(Item::WaterBucket) && s.dim != Dim::Nether {
         return say(Order::GetOut, "on fire");
     }
     // digging and fetching water leads into it, and nothing else is as sure to kill
-    if s.wet && (s.air < 5.0 || s.air < 10.0 && *now == Order::GetOut) {
+    if s.wet && (s.air < 5.0 || s.air < 13.0 && matches!(now, Order::Hide | Order::Sleep | Order::Smelt { .. }) || s.air < 10.0 && *now == Order::GetOut) {
         return say(Order::GetOut, "out of air");
     }
     let after_us = |r: f64| s.mobs.iter().filter(move |m| m.angry && s.far(m.x, m.z) < r);
@@ -77,8 +78,10 @@ pub fn rule(s: &Sight, p: &Policy, now: &Order, keep: Keep, legs: u32, lurks: f6
             ways.fight *= p.fear;
             // running on and on only wakes up more of them
             ways.run += 3.0 * legs as f64;
-            let first = close.iter().filter(|m| m.kind != Kind::Creeper || close.len() == 1 || s.far(m.x, m.z) < 4.0);
-            let first = first.min_by(|a, b| s.far(a.x, a.z).total_cmp(&s.far(b.x, b.z))).unwrap_or(&close[0]);
+            // digging down to somebody with a creeper behind it is how it got blown up
+            let far = |m: &Mob| s.far(m.x, m.z).hypot(m.up) + if m.up.abs() > 3.5 { 8.0 } else { 0.0 };
+            let first = close.iter().filter(|m| m.kind != Kind::Creeper || close.len() == 1 || far(m) < 7.0);
+            let first = first.min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(&close[0]);
             let name = format!("{:?}", first.kind).to_lowercase();
             let fight = s.can.may(&Order::Fight { id: 0 }) && (armed || s.hp > 13.0);
             let hide = if can_hide { ways.hide } else { f64::MAX };

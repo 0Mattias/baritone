@@ -76,6 +76,8 @@ pub struct Mob {
     pub kind: Kind,
     pub x: f64,
     pub z: f64,
+    /// How much higher it stands
+    pub up: f64,
     /// The server sends it along
     pub hp: f64,
     /// It is after us

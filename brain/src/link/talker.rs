@@ -129,6 +129,8 @@ pub struct Talker {
     end_portal: Option<Place>,
     roof: Option<Place>,
     obsidian: u32,
+    /// Chunks whose obsidian it couldn't get to
+    out_of_reach: Vec<(i32, i32)>,
     // the order that it is on
     pub order: Order,
     pub how: How,
@@ -217,6 +219,7 @@ impl Talker {
             end_portal: None,
             roof: None,
             obsidian: 0,
+            out_of_reach: Vec::new(),
             order: Order::Wait,
             how: How::Done,
             state: State::Over,
@@ -496,7 +499,7 @@ impl Talker {
         match name {
             "obsidian" => {
                 let ours: Vec<_> = self.portals.iter().map(|p| (chunk(p.1[0]), chunk(p.1[2]))).collect();
-                self.obsidian = all.iter().filter(|p| !ours.contains(&(chunk(p.0[0]), chunk(p.0[2])))).map(|p| p.1).sum();
+                self.obsidian = all.iter().filter(|p| !ours.contains(&(chunk(p.0[0]), chunk(p.0[2]))) && !self.out_of_reach.contains(&(chunk(p.0[0]), chunk(p.0[2])))).map(|p| p.1).sum();
             }
             "nether_portal" => {
                 self.burning_portals.clear();
@@ -649,7 +652,7 @@ impl Talker {
                 .filter_map(|a| Some((a, names::kind(&a.what, a.holds.as_deref())?)))
                 // one far below or above, in a cave or on a hill, takes a long way round
                 .filter(|(a, kind)| (a.at[1] - at[1]).abs() < 12.0 || matches!(kind, Kind::Ghast | Kind::Blaze))
-                .map(|(a, kind)| Mob { id: a.id, kind, x: a.at[0], z: a.at[2], hp: a.hp, angry: self.after_us.get(&a.id).is_some_and(|t| self.now - t < 60) })
+                .map(|(a, kind)| Mob { id: a.id, kind, x: a.at[0], z: a.at[2], hp: a.hp, up: a.at[1] - at[1], angry: self.after_us.get(&a.id).is_some_and(|t| self.now - t < 60) })
                 .collect(),
             things: self.own.iter().filter(|o| o.0 == dim && near(&o.2, 128.0)).map(|o| Thing { item: o.1, x: o.2[0] + 0.5, z: o.2[2] + 0.5, deep: (top - o.2[1]).max(0.0) }).collect(),
             portal: burning.iter().find(|p| near(p, 128.0)).map(|p| (p[0], p[2])),
@@ -740,6 +743,12 @@ impl Talker {
                     }
                     Next::Sleep(t) => self.state = State::Sleeping { until: self.now + t },
                     Next::End(how) => {
+                        if matches!((&self.order, how), (Order::Mine { what: Find::Obsidian, .. }, How::Stuck(Why::NoneSeen | Why::NoWay))) {
+                            // it's there and there is no way to it: some other lava is quicker than trying again
+                            let (x, z) = (chunk(self.at[0]), chunk(self.at[2]));
+                            self.out_of_reach.extend((-3..=3).flat_map(|i| (-3..=3).map(move |j| (x + i, z + j))));
+                            self.obsidian = 0;
+                        }
                         self.how = how;
                         self.state = State::Over;
                     }

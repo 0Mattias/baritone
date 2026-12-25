@@ -791,7 +791,7 @@ impl World {
             shield: self.shield,
             how: self.how,
             fresh: std::mem::take(&mut self.fresh),
-            mobs: self.beasts.iter().map(|b| Mob { id: b.id, kind: b.kind, x: b.x, z: b.z, hp: b.hp, angry: b.angry }).collect(),
+            mobs: self.beasts.iter().map(|b| Mob { id: b.id, kind: b.kind, x: b.x, z: b.z, up: 0.0, hp: b.hp, angry: b.angry }).collect(),
             things: self.things.iter().filter(|t| t.0 == dim && near(t.1.x, t.1.z, 128.0)).map(|t| t.1).collect(),
             portal: portal(true).map(|p| (p.x, p.z)),
             cold_portal: portal(false).is_some(),
