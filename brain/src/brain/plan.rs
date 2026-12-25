@@ -468,7 +468,7 @@ impl Brain {
         }
         // with a pickaxe it can go down there, and one is made in a moment. who has nothing has nothing to lose either
         if s.bag.best_pick().is_none_or(|t| t.item.pick() < 2 || t.left <= 60) && s.bag.free() > 4 && !s.shut_in {
-            let poor = s.armour() < 1.0 && s.bag.best_pick().is_none();
+            let poor = s.armour() < 1.0 && s.bag.best_pick().is_none() && !s.mobs.iter().any(|m| m.kind != Kind::Enderman && s.far(m.x, m.z) < 24.0);
             if let Some(order) = self.want(s, Item::StonePick, s.bag.count(Item::StonePick) + 1)
                 && (poor || !goes_up(&order))
             {
@@ -508,7 +508,7 @@ impl Brain {
         let raw = s.bag.count(Item::RawMeat) as f64 * 8.0;
         // nobody walks about for it with a full stomach when there is none in sight. by the way there will be some
         let some = raw > 0.0 || s.bag.has(Item::Hay) || [Spot::Hay, Spot::Animals].iter().any(|&k| self.mem.near(s, k, 1).is_some_and(|k| s.far(k.x, k.z) < 600.0));
-        if s.bag.food() + raw + s.food < if some { 36.0 } else { 15.0 } {
+        if s.bag.food() + raw + s.food < if some { 36.0 } else { 16.0 } {
             if let Some(order) = self.food(s, 48.0) {
                 return Some(order);
             }
@@ -520,6 +520,9 @@ impl Brain {
         if !s.bag.has(Item::Bed) && (self.mem.bed.is_none() || self.home_bed_stays.is_some()) {
             if let Some(k) = self.mem.near(s, Spot::Beds, 1).filter(|k| s.far(k.x, k.z) < 500.0) {
                 self.say("a bed from the village");
+                if s.deep > 4.0 {
+                    return Some(Order::Surface);
+                }
                 return Some(if s.far(k.x, k.z) > 100.0 { Order::Go { x: k.x, z: k.z } } else { Order::Mine { what: Find::Bed, n: 1 } });
             }
             if s.bag.count(Item::Wool) >= 3 || self.mem.near(s, Spot::Sheep, 1).is_some_and(|k| s.far(k.x, k.z) < 500.0) {

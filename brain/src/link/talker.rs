@@ -376,6 +376,11 @@ impl Talker {
         format!("b{}", self.jobs)
     }
 
+    /// How many small orders it has given
+    pub fn jobs(&self) -> u64 {
+        self.jobs
+    }
+
     fn look_again(&mut self) {
         self.state = State::Looking { since: self.now };
         self.act = None;
@@ -854,6 +859,12 @@ impl Talker {
             }
             Order::Fetch { x, z } => {
                 let there = |l: &&Lies| (l.at[0] - x).hypot(l.at[2] - z) < 10.0;
+                // as long as it gets less it goes well
+                let n = self.lies.iter().filter(there).count() as f64;
+                if n > 0.0 && self.goal == 1 && n < self.spot[0] && phase < 150 {
+                    self.tries = 0;
+                }
+                self.spot[0] = n;
                 let lies = self.lies.iter().filter(there).min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at))).map(|l| l.at);
                 if matches!(last, Some(Err(_))) {
                     return stuck(Why::NoWay);
@@ -887,11 +898,14 @@ impl Talker {
                         a = a.with("of", of);
                     }
                     if what == Find::Bed {
-                        // those of others, not the one it has put down
-                        let own: Vec<Json> = self.own.iter().filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(64).map(|o| {
+                        // those of others, not the one it has put down, and none out of a trial chamber
+                        let mut own: Vec<Json> = self.own.iter().filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(63).map(|o| {
                             let b = o.2;
                             Json::from(vec![Json::from([b[0] - 1.0, b[1], b[2] - 1.0]), Json::from([b[0] + 1.0, b[1], b[2] + 1.0])])
                         }).collect();
+                        if me[1] > 52.0 {
+                            own.push(Json::from(vec![Json::from([feet[0] - 400.0, -64.0, feet[2] - 400.0]), Json::from([feet[0] + 400.0, 49.0, feet[2] + 400.0])]));
+                        }
                         if !own.is_empty() {
                             a = a.with("off", own);
                         }
