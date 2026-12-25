@@ -854,6 +854,24 @@ public class BuilderTickTest {
         assertFalse(builder.isPaused());
     }
 
+    /**
+     * It can't place for a few ticks after it has broken something, like what it stood on. If it set off again in the
+     * meantime, it would close the hole from above, and break the next one to get back down for what it climbed on
+     */
+    @Test
+    public void waitsBelowTheHoleUntilItCanCloseIt() {
+        put(0, 71, 1, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(SIZE, 64, 1);
+        start();
+        put(SIZE - 1, 67, 1, Blocks.AIR);
+        baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
+        PathingCommand command = builder.onTick(false, true);
+        assertEquals("stays here", null, command.goal);
+        assertFalse("not yet", baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+        assertFalse(builder.isPaused());
+    }
+
     @Test
     public void replaceKeepsTheRest() {
         assertKeepsTheRest();

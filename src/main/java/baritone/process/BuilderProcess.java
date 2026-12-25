@@ -176,6 +176,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private volatile LongOpenHashSet undoneTooOften = new LongOpenHashSet(); // replaced and never changed, searches read it
     private static final int UNDONE_TOO_OFTEN = 4;
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
+    private boolean closesHoleAbove; // what we could place in this tick is one of those, and we're below it
     private int noWayRound; // those, in a row
     private static final int NO_WAY_TICKS = 200; // it may only be for a moment, like in water that still runs
     private int ticksWithoutPath; // and without anything done
@@ -774,6 +775,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Optional<Placement> searchForPlacables(BuilderCalculationContext bcc, List<BlockState> desirableOnHotbar) {
         BetterBlockPos center = ctx.playerFeet();
         boolean climbing = isClimbing();
+        closesHoleAbove = false;
         for (int dx = -5; dx <= 5; dx++) {
             for (int dy = -5; dy <= 5; dy++) {
                 for (int dz = -5; dz <= 5; dz++) {
@@ -801,6 +803,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         desirableOnHotbar.add(desired);
                         Optional<Placement> opt = possibleToPlace(desired, x, y, z, bcc.bsi);
                         if (opt.isPresent()) {
+                            closesHoleAbove = wasRight;
                             return opt;
                         }
                     }
@@ -1239,6 +1242,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             waitedToPlace = 0;
             place(toPlace.get(), desirableOnHotbar.get(desirableOnHotbar.size() - 1)); // the search ended with that one
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
+        if (toPlace.isPresent() && closesHoleAbove && isSafeToCancel && ctx.player().onGround()) {
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL); // if we set off to close it from above, we'd have to get back down for what we climb on
         }
 
         if (Baritone.settings().allowInventory.value || part) {
