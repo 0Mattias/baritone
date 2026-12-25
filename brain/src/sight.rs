@@ -158,6 +158,8 @@ pub struct Sight {
     pub chest: Option<Bag>,
     /// What is still in the furnaces close by, by what comes of it. It was called away from there
     pub cooking: Vec<(Item, u32)>,
+    /// The nearest thing worth picking up that lies about, like the pearl of an enderman
+    pub loot: Option<(f64, f64)>,
     pub can: Can,
 }
 

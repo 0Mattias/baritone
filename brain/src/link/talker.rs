@@ -113,6 +113,8 @@ pub struct Talker {
     /// When each of them was last seen to be after the bot
     after_us: HashMap<u32, i64>,
     lies: Vec<Lies>,
+    /// Where something lies that it couldn't get
+    left: Vec<Place>,
     frames: Vec<(u32, Place)>,
     exact: HashMap<String, Vec<Place>>,
     /// Water and lava that it couldn't get to
@@ -131,6 +133,8 @@ pub struct Talker {
     obsidian: u32,
     /// Chunks whose obsidian it couldn't get to
     out_of_reach: Vec<(i32, i32)>,
+    /// What it has poured itself and not dug yet
+    made: u32,
     // the order that it is on
     pub order: Order,
     pub how: How,
@@ -206,6 +210,7 @@ impl Talker {
             alive: vec![],
             after_us: HashMap::new(),
             lies: vec![],
+            left: vec![],
             frames: vec![],
             exact: HashMap::new(),
             hopeless: vec![],
@@ -220,6 +225,7 @@ impl Talker {
             roof: None,
             obsidian: 0,
             out_of_reach: Vec::new(),
+            made: 0,
             order: Order::Wait,
             how: How::Done,
             state: State::Over,
@@ -296,6 +302,7 @@ impl Talker {
                     self.burning_portals.clear();
                     self.end_portal = None;
                     self.obsidian = 0;
+                    self.made = 0;
                     self.roof = None;
                     if self.state == State::Acting {
                         // a step into a portal is over when it's somewhere else
@@ -499,7 +506,7 @@ impl Talker {
         match name {
             "obsidian" => {
                 let ours: Vec<_> = self.portals.iter().map(|p| (chunk(p.1[0]), chunk(p.1[2]))).collect();
-                self.obsidian = all.iter().filter(|p| !ours.contains(&(chunk(p.0[0]), chunk(p.0[2]))) && !self.out_of_reach.contains(&(chunk(p.0[0]), chunk(p.0[2])))).map(|p| p.1).sum();
+                self.obsidian = all.iter().filter(|p| !ours.contains(&(chunk(p.0[0]), chunk(p.0[2]))) && !self.out_of_reach.contains(&(chunk(p.0[0]), chunk(p.0[2])))).map(|p| p.1).sum::<u32>().max(self.made);
             }
             "nether_portal" => {
                 self.burning_portals.clear();
@@ -667,6 +674,13 @@ impl Talker {
                 }
                 b
             }),
+            loot: self
+                .lies
+                .iter()
+                .filter(|l| matches!(names::item(&l.what), Item::Pearl | Item::BlazeRod | Item::Diamond | Item::Obsidian) && self.far(l.at) < 28.0 && (l.at[1] - at[1]).abs() < 10.0)
+                .filter(|l| !self.left.iter().any(|a| (a[0] - l.at[0]).hypot(a[2] - l.at[2]) < 3.0))
+                .min_by(|a, b| self.far(a.at).total_cmp(&self.far(b.at)))
+                .map(|l| (l.at[0], l.at[2])),
             cooking: self.ovens.iter().filter(|o| o.dim == dim && near(&o.at, 40.0)).map(|o| (names::item(&o.make), o.n)).collect(),
             can: Can::ALL,
             bag,
@@ -744,10 +758,19 @@ impl Talker {
                     Next::Sleep(t) => self.state = State::Sleeping { until: self.now + t },
                     Next::End(how) => {
                         if matches!((&self.order, how), (Order::Mine { what: Find::Obsidian, .. }, How::Stuck(Why::NoneSeen | Why::NoWay))) {
-                            // it's there and there is no way to it: some other lava is quicker than trying again
+                            // it's there and there is no way to it, mostly because lava lies beside it: some other lava is quicker than trying again
+                            let there: Vec<_> = self.exact.get("obsidian").into_iter().flatten().map(|p| (chunk(p[0]), chunk(p[2]))).collect();
+                            self.out_of_reach.extend(there);
                             let (x, z) = (chunk(self.at[0]), chunk(self.at[2]));
-                            self.out_of_reach.extend((-3..=3).flat_map(|i| (-3..=3).map(move |j| (x + i, z + j))));
+                            self.out_of_reach.extend((-1..=1).flat_map(|i| (-1..=1).map(move |j| (x + i, z + j))));
+                            self.made = 0;
                             self.obsidian = 0;
+                        }
+                        if let (Order::Fetch { x, z }, How::Stuck(_)) = (&self.order, how) {
+                            self.left.push([*x, 0.0, *z]);
+                        }
+                        if matches!((&self.order, how), (Order::Mine { what: Find::Obsidian, .. }, How::Done)) {
+                            self.made = 0;
                         }
                         self.how = how;
                         self.state = State::Over;
@@ -811,7 +834,25 @@ impl Talker {
             }
             Order::Flee { x, z } => once(go([x, 64.0, z], 3, ANY)),
             Order::Down { deep } => once(go([me[0], top - deep, me[2]], 1, 1)),
-            Order::Surface => once(go([me[0], top, me[2]], 1, 1)),
+            // all the way at once is a search that takes too long, and the very top is often a tree
+            Order::Surface => {
+                if let Some(Err(why)) = &last {
+                    self.tries += 1;
+                    if self.tries > 4 {
+                        return stuck(failed(why));
+                    }
+                }
+                let up = top - me[1];
+                let a = self.tries as f64 * 2.4;
+                let aside = 14.0 * self.tries as f64;
+                let (x, z) = ((me[0] + aside * a.cos()).round(), (me[2] + aside * a.sin()).round());
+                match up {
+                    u if u < 2.0 || phase > 14 => End(How::Done),
+                    u if u > 30.0 => Act(go([x, me[1] + 22.0, z], 8, 4)),
+                    u if u < 6.0 && phase > 0 && last == Some(Ok(())) => End(How::Done),
+                    _ => Act(go([x, top, z], 2 + 2 * self.tries as i64, 2 + 2 * self.tries as i64)),
+                }
+            }
             Order::GetOut => {
                 if self.me.get("lava").is() || self.me.get("air").num().unwrap_or(300.0) < 200.0 && self.me.get("wet").is() {
                     self.phase = 0;
@@ -1125,9 +1166,13 @@ impl Talker {
                 0 => Ask(&["lava[level=0]", "obsidian"]),
                 1 => {
                     self.tries += 1;
-                    let made = self.exact.get("obsidian").map_or(0, |o| o.len() as u32);
+                    // only what lies where it pours. deep down there is more, in the middle of lava
+                    let lava = self.nearest("lava[level=0]");
+                    let by = if self.tries > 1 { self.spot } else { lava.unwrap_or(me) };
+                    let made = self.exact.get("obsidian").map_or(0, |o| o.iter().filter(|p| (p[0] - by[0]).hypot(p[1] - by[1]).hypot(p[2] - by[2]) < 9.0).count() as u32);
+                    self.made = made;
                     self.obsidian = self.obsidian.max(made);
-                    let Some(at) = self.nearest("lava[level=0]").filter(|_| made < n) else { return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
+                    let Some(at) = lava.filter(|_| made < n) else { return if made > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
                     if self.count(Item::WaterBucket) == 0 {
                         return stuck(Why::Lacks);
                     }
@@ -1137,6 +1182,11 @@ impl Talker {
                     Act(act("use").with("what", "water_bucket").with("on", self.spot).with("side", "up"))
                 }
                 2 => match last {
+                    // it has just caught a fall with it, and scoops the water up again in a moment
+                    Some(Err(why)) if why == "out" && self.count(Item::WaterBucket) > 0 => {
+                        self.phase = 4;
+                        Sleep(30)
+                    }
                     Some(Err(why)) => {
                         if let Some(at) = self.nearest("lava[level=0]") {
                             self.hopeless.push((self.dim, at));
@@ -1169,8 +1219,14 @@ impl Talker {
                 let Some(at) = self.cold() else { return if phase > 0 { End(How::Done) } else { stuck(Why::NoneSeen) } };
                 match phase {
                     0 => Act(act("use").with("what", "flint_and_steel").with("on", [at[0], at[1] - 1.0, at[2]]).with("side", "up")),
+                    // some way or other it has dug through the frame. what's missing it has in its bag
+                    1 if matches!(&last, Some(Err(why)) if why == "noway") && self.count(Item::Obsidian) > 0 => {
+                        let c = [at[0] - 1.0, at[1] - 1.0, at[2]];
+                        Act(act("build").with("file", "portal.schem").with("corner", c).with("area", [c, [c[0] + 3.0, c[1] + 4.0, c[2]]]))
+                    }
+                    2 if self.phase == 2 => Act(act("use").with("what", "flint_and_steel").with("on", [at[0], at[1] - 1.0, at[2]]).with("side", "up")),
                     _ => match last {
-                        Some(Err(why)) if why == "nothing" => {
+                        Some(Err(why)) if why == "nothing" || why == "noway" && phase > 1 => {
                             self.portals.retain(|p| p.1 != at);
                             stuck(Why::NoneSeen)
                         }

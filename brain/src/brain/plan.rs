@@ -24,6 +24,13 @@ impl Brain {
             return Order::Go { x, z };
         }
         self.ashore = None;
+        if let Some((x, z)) = s.loot
+            && s.bag.free() > 0
+            && !(matches!(self.order, Order::Fetch { .. }) && matches!(s.how, How::Stuck(_)))
+        {
+            self.say("pick up what lies there");
+            return Order::Fetch { x, z };
+        }
         match s.dim {
             _ if s.bag.has(Item::Elytra) || s.wears(Item::Elytra) => {
                 self.say("it has the elytra");
@@ -795,7 +802,7 @@ impl Brain {
         if pearls > 0
             && guard::after_endermen(s)
             && !done
-            && (s.t - self.lurks > guard::PATIENCE || matches!(self.order, Order::Fight { .. }))
+            && (s.t - self.lurks > guard::patience(s) || matches!(self.order, Order::Fight { .. }))
             && let Some(m) = near(Kind::Enderman, 64.0)
             && s.mobs.iter().filter(|o| o.angry && o.id != m.id && s.far(o.x, o.z) < 16.0).count() < 2
         {
