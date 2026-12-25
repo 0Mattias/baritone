@@ -965,7 +965,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         final BlockPos feet = new BlockPos(ctx.playerFeet());
         final boolean lava = ctx.player().isInLava();
         // with its head out of the water it can wait for whatever comes next
-        if (!lava && (ctx.player().onGround() || ctx.player().isInWater()) && !ctx.player().isUnderWater() && !isWet(ctx.world(), feet.above())) {
+        // but no path begins where water runs downhill, and nothing else gets it away from there
+        final boolean runs = ctx.player().isInWater() && isWet(ctx.world(), feet) && !ctx.world().getFluidState(feet).isSource() && !wayOut(ctx.world(), feet, false).isEmpty();
+        if (!lava && !runs && (ctx.player().onGround() || ctx.player().isInWater()) && !ctx.player().isUnderWater() && !isWet(ctx.world(), feet.above())) {
             return this.end(State.DONE);
         }
         if (++this.since > OUT_TICKS) {

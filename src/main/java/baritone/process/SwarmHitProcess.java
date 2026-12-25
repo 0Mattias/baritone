@@ -114,6 +114,8 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     private static final int HUNGRY = 6;
     // a skeleton draws its bow for 20, and then its arrow flies
     private static final int DRAWN = 10;
+    // the drowned throw one every two seconds, and hold it up all the time
+    private static final int TRIDENT_TICKS = 40;
     private static final int ARROW_TICKS = 8;
 
     private enum Ground {
@@ -497,7 +499,8 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
      */
     private LivingEntity archer(final List<LivingEntity> foes, final Vec3 eyes) {
         final LivingEntity draws = foes.stream()
-                .filter(foe -> (foe instanceof AbstractSkeleton && foe.isUsingItem() && foe.getTicksUsingItem() >= DRAWN || foe instanceof Blaze && foe.isOnFire()) && this.sees(foe.getEyePosition(), eyes))
+                .filter(foe -> (foe instanceof AbstractSkeleton && foe.isUsingItem() && foe.getTicksUsingItem() >= DRAWN || foe instanceof Blaze && foe.isOnFire()
+                        || foe instanceof Drowned && foe.isUsingItem() && foe.getTicksUsingItem() % TRIDENT_TICKS >= TRIDENT_TICKS - DRAWN) && this.sees(foe.getEyePosition(), eyes))
                 .min(Comparator.comparingDouble(foe -> foe.distanceToSqr(ctx.player()))).orElse(null);
         if (draws != null) {
             this.archer = draws;
