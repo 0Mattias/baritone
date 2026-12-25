@@ -350,7 +350,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         double x = middle.x - player.getX();
         double z = middle.z - player.getZ();
         double distance = Math.sqrt(x * x + z * z);
-        if (--ticksDodging <= 0 || !LavaDodge.isDry(ctx, last) || feet.equals(last) && player.onGround() && !burns && distance < 0.25) {
+        if (--ticksDodging <= 0 || !LavaDodge.isDry(ctx, last) || feet.equals(last) && player.onGround() && !burns && distance < 0.18) {
             boolean late = ticksDodging <= 0;
             stopDodging();
             ticksDodging = late ? -20 : 0;
@@ -370,7 +370,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean isCutOff(Long2IntOpenHashMap arrival) {
         IPath path = current.getPath();
         int from = Math.max(0, Math.min(current.getPosition(), path.length() - 1));
-        double[] times = new double[Math.min(path.length() - from, 8)];
+        double[] times = new double[Math.min(path.length() - from, 16)];
         for (int i = 1; i < times.length; i++) {
             times[i] = times[i - 1] + path.movements().get(from + i - 1).getCost();
         }

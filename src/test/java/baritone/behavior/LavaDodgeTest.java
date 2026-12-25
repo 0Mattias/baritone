@@ -160,15 +160,25 @@ public class LavaDodgeTest {
     public void knowsWhetherItGetsToTheWayFirst() {
         floor(0, 15, 0, 15);
         world.set(12, FEET, 8, lava(0));
-        List<BetterBlockPos> past = Arrays.asList(HERE, HERE.east(), HERE.east(2), HERE.east(2).south());
+        List<BetterBlockPos> past = Arrays.asList(HERE, HERE.north(), HERE.north().east(), HERE.north().east(2)); // the last is three from it
         List<BetterBlockPos> away = Arrays.asList(HERE, HERE.west(), HERE.west(2));
-        double[] walks = {0, 5, 10, 40};
-        double[] digs = {0, 60, 120, 125};
         Long2IntOpenHashMap arrival = LavaDodge.spread(world.world(), HERE); // 30 for a block, and it gets three far
-        assertFalse("we're past it by then", LavaDodge.cutsOff(arrival, past, new double[]{0, 5, 10}));
-        assertTrue("nowhere to wait at its end", LavaDodge.cutsOff(arrival, past, walks));
-        assertTrue(LavaDodge.cutsOff(arrival, past, digs));
+        assertFalse("we're there long before", LavaDodge.cutsOff(arrival, past, new double[]{0, 5, 10}));
+        assertTrue(LavaDodge.cutsOff(arrival, past, new double[]{0, 5, 10, 15}));
         assertFalse(LavaDodge.cutsOff(arrival, away, new double[]{0, 60, 120}));
+        assertFalse("settled", LavaDodge.cutsOff(arrival, Arrays.asList(HERE.north(4).east(4)), new double[]{0}));
+        world.set(9, FEET - 1, 8, Blocks.AIR.defaultBlockState());
+        world.set(9, FEET + 1, 8, lava(8));
+        assertTrue("falls right past us", LavaDodge.cutsOff(LavaDodge.spread(world.world(), HERE), away, new double[]{0, 60, 120}));
+    }
+
+    @Test
+    public void ratherWaitsThanGoThroughIt() {
+        floor(0, 15, 8, 8);
+        world.set(6, FEET, 8, lava(0));
+        world.set(9, FEET, 8, Blocks.STONE.defaultBlockState());
+        world.set(9, FEET + 1, 8, Blocks.STONE.defaultBlockState());
+        assertEquals(null, goesTo());
     }
 
     @Test
