@@ -62,7 +62,7 @@ pub const WORDS: &str = "\
 goto WHO X Z [HEIGHT]        fly there and circle
 follow WHO NAME [SHAPE]      stay with a player or a bot: wedge, line, trail, ring
 intercept WHO NAME           surround another player and close in
-hold WHO                     circle here
+hold WHO                     circle here; who stands on the ground stays there
 land WHO                     come down here
 stop                         everybody comes down, and nothing starts until you say release
 release                      allow jobs again

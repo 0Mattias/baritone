@@ -21,7 +21,7 @@ mod record;
 pub mod walk;
 
 pub use goal::{Goal, Shape, WORDS, Who};
-use jobs::{Catch, Follow, Goto, Ground, Hold, Land, Lead, Roofs, Shared};
+use jobs::{Catch, Follow, Goto, Ground, Hold, Land, Lead, Shared};
 use place::{Place, same_server, word};
 use record::Record;
 use serde::Serialize;
@@ -137,8 +137,8 @@ struct Known { hello: Up, state: Option<State>, gone: Option<String>, /** Its co
     base: u64, top: u64,
     /// When it last refused an order out loud.
     moaned: i64,
-    /// How often it got something to do only so that it could drop it.
-    primed: u8,
+    /// It got something to do only so that it could drop it, since it said hello.
+    primed: bool,
     /// In the air for this controller, from when it got a job until it is seen on the ground without one.
     led: bool,
     /// It came back in the air and without an order, see [`Fleet::catch`].
@@ -156,7 +156,6 @@ pub struct Fleet {
     works: Vec<Work>,
     stopped: Option<JobId>,
     lead: Lead,
-    roofs: Roofs,
     /// The server that this is about: the one of the first bot that said so.
     home: Option<String>,
     /// States in a row from another server, with nobody left on this one.
@@ -183,7 +182,7 @@ impl Fleet {
     pub fn new(ground: Option<Ground>) -> Fleet {
         // A bot with 20 seconds of elytra left can't get down from 200 blocks in time. This many can.
         let rules = Rules { wing: 60, silent: SILENT, ..Rules::default() };
-        Fleet { planner: Planner::new(rules), feet: None, ground, known: BTreeMap::new(), groups: BTreeMap::new(), works: vec![], stopped: None, lead: Lead::default(), roofs: Roofs::default(), home: None, alone: 0, elsewhere: 0, seen_in: BTreeMap::new(), now: None, clocks: Clocks::default(), out: vec![], news: VecDeque::new(), told: 0, record: Record::new(), odd: 0, hand: 0, stops: 0 }
+        Fleet { planner: Planner::new(rules), feet: None, ground, known: BTreeMap::new(), groups: BTreeMap::new(), works: vec![], stopped: None, lead: Lead::default(), home: None, alone: 0, elsewhere: 0, seen_in: BTreeMap::new(), now: None, clocks: Clocks::default(), out: vec![], news: VecDeque::new(), told: 0, record: Record::new(), odd: 0, hand: 0, stops: 0 }
     }
 
     fn say(&mut self, weight: Weight, text: impl Into<String>) {
@@ -260,7 +259,7 @@ impl Fleet {
                 let led = self.known.get(&bot).is_some_and(|k| k.led && k.gone.as_deref() != Some(STOPPED));
                 // Until it says so again, which it does right after this.
                 let place = self.known.get_mut(&bot).and_then(|k| k.place.take());
-                self.known.insert(bot.clone(), Known { hello: msg.clone(), state: None, gone: None, said: false, base, top, moaned: i64::MIN, primed: 0, led, stray: false, place, ahead: vec![], walks });
+                self.known.insert(bot.clone(), Known { hello: msg.clone(), state: None, gone: None, said: false, base, top, moaned: i64::MIN, primed: false, led, stray: false, place, ahead: vec![], walks });
                 if self.now.is_none() { return Ok(()); }
             }
             Up::State(s) => {
@@ -321,7 +320,6 @@ impl Fleet {
         let Some(k) = self.known.get_mut(bot) else { return Err(format!("{bot} has not said hello")) };
         let old = k.place.replace(place.clone());
         k.ahead.clear();
-        { let mut r = self.roofs.lock().unwrap_or_else(std::sync::PoisonError::into_inner); if place.roof { r.insert(bot.into()); } else { r.remove(bot); } }
         if !here {
             let why = format!("on another server, {}", place.server);
             k.gone = Some(why.clone());
@@ -434,7 +432,7 @@ impl Fleet {
         *self.lead.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = self.planner.bots.iter().filter_map(|(id, b)| Some((id.clone(), b.fix()?))).collect();
         let (orders, notes) = self.planner.tick(t);
         for mut d in orders {
-            if let Down::Order(o) = &mut d && let Some(k) = self.known.get_mut(&o.bot) { if k.walks.is_some() { continue; } o.n += k.base; k.top = o.n; }
+            if let Down::Order(o) = &mut d && let Some(k) = self.known.get_mut(&o.bot) { if k.walks.is_some() { continue; } o.n += k.base; k.top = o.n; self.drop_first(o); }
             let whom = match &d { Down::Order(o) => o.bot.clone(), Down::Welcome { bot, .. } => bot.clone(), _ => continue };
             self.send(whom, d);
         }
@@ -458,15 +456,26 @@ impl Fleet {
             if !s.gliding || s.hp <= 0. || b.job.is_some() { k.stray = false; continue; }
             if s.order == 0 && k.led && !std::mem::replace(&mut k.stray, true) { back.push(id.clone()); }
             if !k.stray && b.tired(rules).is_none() { continue; }
-            // Baritone ignores `land` while it has no order at all, so the first is another one.
-            let act = if s.order == 0 && k.primed < 3 { k.primed += 1; jobs::to_drop(s.p, t, jobs::travels(b) && k.place.as_ref().is_some_and(|p| p.roof)) } else { Act::Land };
             k.base += 1;
             k.top += 1;
-            let o = Order { bot: id.clone(), n: k.top, t, until: t + rules.good_for, job: "safety".into(), act };
+            let o = Order { bot: id.clone(), n: k.top, t, until: t + rules.good_for, job: "safety".into(), act: Act::Land };
             safe.push(o);
         }
-        for o in safe { self.send(o.bot.clone(), Down::Order(o)); }
+        for mut o in safe { self.drop_first(&mut o); self.send(o.bot.clone(), Down::Order(o)); }
         for id in back { self.say(Weight::Bad, format!("{id} is back in the air without a job, so it lands")); }
+    }
+
+    /// Baritone ignores `land` while it has no order at all. So a bot that came in the air without one gets something to drop
+    /// right before that. It never flies there, because both lines come together. Once is enough: nothing gets lost on the way.
+    fn drop_first(&mut self, land: &mut Order) {
+        let Some(k) = self.known.get_mut(&land.bot).filter(|_| land.act == Act::Land) else { return };
+        let Some(s) = k.state.as_ref().filter(|s| s.order == 0 && s.gliding && s.hp > 0.) else { return };
+        if std::mem::replace(&mut k.primed, true) { return; }
+        let o = Order { act: jobs::wait_at(s.p, land.t), ..land.clone() };
+        k.base += 1;
+        k.top += 1;
+        land.n = k.top;
+        self.send(o.bot.clone(), Down::Order(o));
     }
 
     /// The one way out. An order goes by the bot's own clock, and all here by one that no server sets back.
@@ -583,7 +592,7 @@ impl Fleet {
                 self.planner.stop(*job, "ended");
                 if self.open_sky(&crew, "").is_err() {
                     let s = Shared::new(self.free(crew.clone()));
-                    self.start(Goal::Land { who: Who(crew) }, from, s.clone(), Land::new(s, false, self.roofs.clone()));
+                    self.start(Goal::Land { who: Who(crew) }, from, s.clone(), Land::new(s, false));
                     return Ok(format!("Job {job} ended. Its bots land."));
                 }
                 if !crew.is_empty() {
@@ -598,7 +607,7 @@ impl Fleet {
                 let crew = self.resolve(who, true)?;
                 let n = crew.len();
                 let s = Shared::new(self.free(crew));
-                self.start(goal, from, s.clone(), Land::new(s, false, self.roofs.clone()));
+                self.start(goal, from, s.clone(), Land::new(s, false));
                 Ok(format!("{} down.", count(n, "comes", "come")))
             }
             Goal::Hold { who } => {
@@ -606,11 +615,13 @@ impl Fleet {
                 // Nobody can circle on foot, so they go on with their work.
                 crew.retain(|b| !self.walks(b));
                 let n = crew.iter().filter(|b| self.planner.bots.get(*b).and_then(|b| b.state.as_ref()).is_some_and(|s| s.gliding)).count();
-                if n == 0 { return Err("none of them is in the air".into()); }
+                // Hold is there to calm things down, so it never sends anybody up. In a cave or a house that would be a crash.
+                if n == 0 { return Err("none of them is in the air, and hold sends nobody up. For that say goto".into()); }
                 self.open_sky(&crew, "circle")?;
+                let down = crew.len() - n;
                 let s = Shared::new(self.free(crew));
                 self.start(goal, from, s.clone(), Hold::new(s, self.ground.clone()));
-                Ok(format!("{} where they are.", count(n, "circles", "circle")))
+                Ok(format!("{} where {}.{}", count(n, "circles", "circle"), if n == 1 { "it is" } else { "they are" }, if down > 0 { format!(" {} on the ground.", count(down, "stays", "stay")) } else { String::new() }))
             }
             Goal::Goto { who, x, z, y } => {
                 if x.abs() > 3e7 || z.abs() > 3e7 { return Err("that is outside the world".into()); }
@@ -670,7 +681,7 @@ impl Fleet {
         for b in self.planner.bots.values_mut() { b.job = None; }
         self.stop_on_foot();
         let s = Shared::new(self.planner.bots.keys().cloned());
-        self.stopped = Some(self.start(Goal::Stop, "you", s.clone(), Land::new(s, true, self.roofs.clone())));
+        self.stopped = Some(self.start(Goal::Stop, "you", s.clone(), Land::new(s, true)));
     }
     fn close(&mut self, id: JobId, how: Going, why: &str) {
         let now = self.now.unwrap_or(0);

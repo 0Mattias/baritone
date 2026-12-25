@@ -23,7 +23,8 @@ use swarm_planner::{Bot, Job, JobId, Plan, Stage, Track, View};
 pub trait Walkers: Send {
     /// Takes a goal: build, farm or fish, with sorted corners. Nobody works on it yet. The number is its own. An error is for the
     /// person who asked, and then nothing has changed. `instead` are jobs that end with this one, because it takes all their bots.
-    fn start(&mut self, goal: &Goal, instead: &[u32]) -> Result<u32, String>;
+    /// `bots` is how many will be on it.
+    fn start(&mut self, goal: &Goal, bots: usize, instead: &[u32]) -> Result<u32, String>;
     /// This bot now works on that job and on no other.
     fn take(&mut self, bot: &str, job: u32);
     /// This bot isn't its any more. It may still be busy with its last order until that runs out or it says something newer.
@@ -206,7 +207,7 @@ impl Fleet {
         let Some(f) = &mut self.feet else { return Err(NOBODY.into()) };
         // From here on nothing can go wrong, so nobody is taken off anything for nothing.
         let instead: Vec<u32> = self.works.iter().filter(|w| w.over.is_none() && w.shared.lock().crew.iter().all(|b| crew.contains(b))).filter_map(|w| f.jobs.get(&w.id).copied()).collect();
-        let job = f.crew.start(&goal, &instead)?;
+        let job = f.crew.start(&goal, crew.len(), &instead)?;
         // Whoever walks already is halted by `free`.
         for b in &crew { if !self.walks(b) { self.halt(b); } }
         let crew = self.free(crew);
@@ -254,7 +255,7 @@ mod tests {
     struct Fake { rude: bool, stopped: bool, jobs: u32, n: u64, on: BTreeMap<String, Option<u32>>, stages: BTreeMap<u32, Stage>, log: Arc<Mutex<Vec<String>>> }
     impl Fake { fn note(&self, s: String) { self.log.lock().unwrap().push(s); } }
     impl Walkers for Fake {
-        fn start(&mut self, goal: &Goal, instead: &[u32]) -> Result<u32, String> {
+        fn start(&mut self, goal: &Goal, _: usize, instead: &[u32]) -> Result<u32, String> {
             if let Goal::Build { file, .. } = goal { return Err(format!("there is no {file}")); }
             if self.stopped { return Err("stopped".into()); }
             self.jobs += 1;

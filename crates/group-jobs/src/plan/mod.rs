@@ -121,6 +121,13 @@ impl Desk<'_> {
         self.looks.push((who, id, what));
         Some(id)
     }
+    /// The same, but asks this one, about what nobody else knows.
+    pub fn look_by(&mut self, who: &str, what: Glance, again: Option<(u64, i64)>) -> u64 {
+        let id = again.map_or_else(|| self.task(), |a| a.0);
+        self.looked.insert(id, (self.job, self.asked(id) + 1));
+        self.looks.push((who.into(), id, what));
+        id
+    }
 }
 /// As far as a bot is sure to have the land loaded.
 const SIGHT: f64 = 96.;

@@ -269,27 +269,15 @@ impl Job for Hold {
 }
 
 /// Come down. The planner tells every bot without an act to land, again with each plan, so nothing gets lost.
-pub struct Land { pub shared: Shared, /** Also for everybody who comes later. */ pub all: bool, primed: BTreeMap<String, u8>, roofs: Roofs }
-/// Who is under a roof.
-pub type Roofs = Arc<Mutex<BTreeSet<String>>>;
-impl Land { pub fn new(shared: Shared, all: bool, roofs: Roofs) -> Land { Land { shared, all, primed: BTreeMap::new(), roofs } } }
-/// Something for a bot in the air to drop, when it has no order that it could stop following.
-pub(crate) fn to_drop(at: Vec3, now: i64, roof: bool) -> Act { if roof { Act::Travel { to: at, land: true, dim: None } } else { wait_at(at, now) } }
+pub struct Land { pub shared: Shared, /** Also for everybody who comes later. */ pub all: bool }
+impl Land { pub fn new(shared: Shared, all: bool) -> Land { Land { shared, all } } }
 impl Job for Land {
     fn size(&self) -> (usize, usize) { (1, 1000) }
     fn fits(&self, bot: &Bot, _: &BTreeMap<String, Track>, _: i64) -> Option<f64> { (self.all || self.shared.lock().crew.contains(&bot.id)).then_some(0.) }
     fn plan(&mut self, v: &View) -> Plan {
-        let up: Vec<&&Bot> = v.crew.iter().filter(|b| b.state.as_ref().is_some_and(|s| s.gliding)).collect();
-        // Baritone ignores `land` while it has no order at all. One that is already gliding when it joins gets one to drop.
-        // If it doesn't say that it took that, it is told to land all the same.
-        let acts = up.iter().filter_map(|b| {
-            let s = b.state.as_ref().filter(|s| s.order == 0)?;
-            let n = self.primed.entry(b.id.clone()).or_default();
-            *n += 1;
-            (*n <= 3).then(|| (b.id.clone(), to_drop(s.p, v.now, travels(b) && self.roofs.lock().unwrap_or_else(PoisonError::into_inner).contains(&b.id))))
-        }).collect();
-        let stage = if !up.is_empty() { Stage::Going(format!("{} still coming down", up.len())) } else { Stage::Going(if self.all { "everybody is down" } else { "waiting to hear that they are down" }.into()) };
-        Plan { stage, acts, net: vec![] }
+        let up = v.crew.iter().filter(|b| b.state.as_ref().is_some_and(|s| s.gliding)).count();
+        let stage = if up > 0 { Stage::Going(format!("{up} still coming down")) } else { Stage::Going(if self.all { "everybody is down" } else { "waiting to hear that they are down" }.into()) };
+        Plan { stage, acts: BTreeMap::new(), net: vec![] }
     }
 }
 

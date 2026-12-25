@@ -21,6 +21,10 @@ fn own(g: &Goods) -> plan::Goods { g.iter().map(|(k, n)| (k.as_str().into(), *n)
 /// The fleet's own `halt` has a `job` without a number, which is no task.
 fn task(job: &str) -> u64 { job.strip_prefix('w').and_then(|n| n.parse().ok()).unwrap_or(0) }
 
+/// As much as one bot builds without looking up. About what fits into its bag, with room for its tools.
+const ALONE: usize = 1000;
+/// How high the parts of several bots are.
+const STOREY: i32 = 3;
 /// Older reports than this say nothing about now. Bots send one every 10 ticks.
 const FRESH: i64 = 40;
 
@@ -40,16 +44,18 @@ impl Crew {
     }
 }
 impl Walkers for Crew {
-    fn start(&mut self, goal: &Goal, instead: &[u32]) -> Result<u32, String> {
+    fn start(&mut self, goal: &Goal, bots: usize, instead: &[u32]) -> Result<u32, String> {
         match goal {
-            Goal::Build { file, x, y, z, who } => {
+            Goal::Build { file, x, y, z, .. } => {
                 let (blocks, sum) = plan_file::read(&self.folder, file)?;
                 let want: BTreeMap<Pos, plan::Item> = blocks.into_iter().map(|(p, b)| (pos(p).add(*x, *y, *z), b.as_str().into())).collect();
                 // A rim of air, so that scaffolding beside it is taken away.
                 let area = Box3::round(want.keys().copied()).ok_or_else(|| format!("{file} is empty"))?.grow(2, 0, 2);
-                // Small parts keep everybody busy to the end, large ones save walks. Three for each bot, as far as that is known here.
-                let bots = if who.is_all() { self.reports.len() } else { who.0.len() }.max(1);
-                let cut = Cut { blocks: want.len().div_ceil(3 * bots).clamp(16, Cut::default().blocks), ..Cut::default() };
+                // One bot alone has nobody to share with, and is fastest when it sees all of it. Several get low parts, so that nobody
+                // puts a roof over the place where somebody else still has to go, and three for each two of them. In simulation that
+                // took 31 seconds for a house of 226 blocks and 46 for a cottage. With twice as many it was 48 for the house, for all
+                // the walks in between, and with fewer 57 and more for the cottage, since some ran out of work.
+                let cut = if bots <= 1 { Cut { blocks: ALONE, high: 48, ..Cut::default() } } else { Cut { blocks: (2 * want.len()).div_ceil(3 * bots).clamp(16, Cut::default().blocks), high: STOREY, ..Cut::default() } };
                 let site = Arc::new(Site { name: file.clone(), area, want });
                 let id = self.add(file, Build::new(site.clone(), cut), instead)?;
                 self.sites.push((site, [*x, *y, *z], sum));
