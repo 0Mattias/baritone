@@ -23,9 +23,11 @@ import com.google.gson.JsonParser;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * One bot of a swarm: takes the planner's lines, says what to do on this tick, and has lines to send back. It sees the game
@@ -59,6 +61,21 @@ public final class SwarmBot {
         boolean onGround();
 
         /**
+         * Whether any of it is in water that is too deep to stand in
+         */
+        boolean inDeepWater();
+
+        /**
+         * Whether any of it is in water, however shallow. Nobody jumps out of that by pressing jump once
+         */
+        boolean inWater();
+
+        /**
+         * Whether it stands on magma, which does nothing to whoever sneaks
+         */
+        boolean onMagma();
+
+        /**
          * Whether a firework is pushing right now
          */
         boolean boosted();
@@ -77,9 +94,75 @@ public final class SwarmBot {
 
         /**
          * How high the ground is that somebody falling from here would land on, or {@code NaN} if that would be lava, water,
-         * the void or land that isn't loaded
+         * the void or land that isn't loaded. From inside of a block that's more than the height asked from: nobody falls
+         * from there
          */
         double dryGround(Vec3 from);
+
+        /**
+         * Whether the land there is loaded. What isn't looks like air
+         */
+        boolean loaded(Vec3 at);
+
+        /**
+         * Whether that ground hurts whoever stands on it, like magma, or what grows, burns or lies there
+         *
+         * @param feet as high as {@link #dryGround} says
+         */
+        boolean hurts(Vec3 feet);
+
+        SwarmPlace place();
+
+        /**
+         * How far Baritone's own elytra pathfinder is with what {@link #findRoute} asked for
+         */
+        Route route();
+
+        /**
+         * Asks the pathfinder for a route to a place however far off. It has one once {@link #route} says so, and loses it on
+         * the first tick on which the bot has {@link Hands#OWN}
+         *
+         * @return why it can't be asked, or {@code null}
+         */
+        String findRoute(Vec3 to);
+
+        /**
+         * Tells the pathfinder, which has a route, to land at the nearest place that it finds safe
+         */
+        void landByRoute();
+
+        /**
+         * The points of the route that are still ahead, from the nearest on
+         */
+        List<Vec3> routeAhead();
+    }
+
+    public enum Route {
+        NONE,
+        SEARCHING,
+        READY,
+        /**
+         * The pathfinder is coming down, or on the ground and not done yet
+         */
+        LANDING
+    }
+
+    /**
+     * Who flies on a tick
+     */
+    public enum Hands {
+        /**
+         * This bot, and a route that there was is of no use any more
+         */
+        OWN,
+        /**
+         * This bot, while the pathfinder looks for a route
+         */
+        MEANWHILE,
+        /**
+         * The pathfinder. The rest of the {@link Move} means nothing
+         */
+        ROUTE
     }
 
     /**
@@ -107,12 +190,25 @@ public final class SwarmBot {
      * What to do on this tick
      */
     public static final class Move {
+        public Hands hands = Hands.OWN;
         /**
          * Where to look, one block long, or {@code null} to leave that alone
          */
         public Vec3 look;
         public boolean jump;
         public boolean firework;
+        /**
+         * Whoever sneaks doesn't slide over the edge of what is under its feet
+         */
+        public boolean sneak;
+        /**
+         * Goes on foot to where it looks
+         */
+        public boolean walk;
+        /**
+         * Ends a glide that goes on in the water, where it does nothing but wear out the elytra
+         */
+        public boolean fold;
         /**
          * The name of a player to hit
          */
@@ -133,22 +229,65 @@ public final class SwarmBot {
     // waiting for the next thing to do needs no speed, only enough to stay up
     private static final double WAITING_SPEED = 0.9;
     private static final double CLIMB_BLOCKS = 8;
-    // the game corrects its clock by a tick or two now and then. further back than this it's another clock
-    private static final long CLOCK_BACK_TICKS = 20;
+    // the game corrects its clock by a tick or two now and then, which is nothing to act on
+    private static final long CLOCK_CORRECTED_TICKS = 2;
+    // a server that can't keep up sets it back by a second or more, again and again. further back than this it's another
+    // clock. the planner draws the line at the same place
+    private static final long CLOCK_BACK_TICKS = 200;
+    // when it was only a packet that came late, the next one puts the clock right again by then
+    private static final int CLOCK_RIGHT_TICKS = 60;
     // landing: down in a circle around a dry spot to here, and then nearly level until it touches, still in that circle.
     // straight on from here it would take up to 180 blocks
     private static final double FLARE_HEIGHT = 10;
     private static final double GROUND_SEARCH = 48;
-    private static final double LANDING_RADIUS = 14;
+    // looking this far down it sinks this fast, on and on. each block a tick faster takes about this much more. out of that it
+    // levels off within about this many ticks
+    private static final double EASY_CLIMB = 0.35;
+    private static final double EASY_SINK = 0.2;
+    private static final double CLIMB_PER_SINK = 1.35;
+    private static final double FLARE_TICKS = 16;
+    // an elytra that lasts longer than this gets down from anywhere. and what it takes to touch down, at the end
+    private static final int WORN_ELYTRA = 120;
+    private static final int WORN_SPARE_TICKS = 90;
+    // how far down it looks in that circle when there is no ground that near below. a game that gets through half its ticks was
+    // still up there after two minutes. even so it sinks slower than SINK, so there is no fall to stop
+    private static final double HIGH_CLIMB = 0.6;
     // a glide takes about this many ticks to turn to where it looks
     private static final double TURN_TICKS = 8;
-    // all the ground this far around the spot has to be dry, looked at every few blocks. not wider, or an island won't do
-    private static final int SPOT_RADIUS = 24;
-    private static final int SPOT_STEP = 4;
-    // spots are looked for in rings, one ring a tick, out to about as far as a client has land
-    private static final int SEARCH_STEP = 12;
-    private static final int SEARCH_RINGS = 14;
-    private static final int SEARCH_WAYS = 16;
+    // it goes round the spot once it's this near to the circle. before that it's on its way, and must be getting nearer
+    private static final double CIRCLE_NEAR = 10;
+    private static final double MISSED_BY = 32;
+    // a glide that ends on a hillside slows down from here on
+    private static final double TOUCH_NEAR = 16;
+    // with nothing to land on in sight it stays this near to the height it had, or it would sink into the void
+    private static final double VOID_BLOCKS = 24;
+    // once it's down it holds on until it slides no faster than this, or for this long at most. the game stops whatever is slower
+    private static final double STANDING = 0.003;
+    private static final int STAND_TICKS = 60;
+    // whoever swims up comes out of the water for a few ticks, again and again
+    private static final int BOB_TICKS = 10;
+    // a player that has just joined hangs in the air until the land around it is there
+    private static final int LOADING_TICKS = 600;
+    // whoever is in the air and sinks no faster than this hangs on something, a ladder for instance
+    private static final double HANGING_SINK = 0.5;
+    // from a fall this deep it takes off again
+    private static final double FALL_AGAIN = 5;
+    // off ground that hurts it goes on foot to the nearest that doesn't, straight ahead over what is about level. that's no
+    // further than this, because it sneaks, and for this long at most, all in all
+    private static final int WALK_BLOCKS = 10;
+    private static final int WALK_WAYS = 16;
+    private static final double WALK_STEP = 0.5;
+    private static final int WALK_TICKS = 400;
+    private static final int WALK_SEARCH_TICKS = 20;
+    private static final double WALK_NEAR = 0.15;
+    private static final double SIDE = 0.3;
+    private static final double TALL = 1.7;
+    // land that's too small to circle down on may still do for a glide from the right place. it's flown over this often, from
+    // this far away
+    private static final int PATCH_PASSES = 6;
+    private static final double PATCH_FAR = 90;
+    // up a cliff or over a ridge. the steeper, the higher a firework gets
+    private static final double STEEP_CLIMB = 2.5;
     // on the way to a spot, not lower than this over what isn't dry
     private static final double CROSSING_HEIGHT = 16;
 
@@ -161,29 +300,159 @@ public final class SwarmBot {
     // then a fall costs five points of health, of twenty
     private static final double FALL_BLOCKS = 8;
     private static final double FALL_SEARCH = 16;
+    // over lava, water or nothing it doesn't wait for as long
+    private static final double FALL_WET = 2;
+    // slower than this it doesn't get anywhere any more, only down
+    private static final double STALLED = 0.2;
+    private static final double SLOW = 0.5;
+    private static final double STEEP = 0.05;
+    // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
+    private static final double CATCH_TICKS = 14;
+    // the game pulls on somebody who stands, too, and always this much
+    private static final double STANDING_MOTION = -0.0784;
+
+    // under a roof the pathfinder has this long to land, and then the bot does it without
+    private static final int ROUTE_LANDING_TICKS = 1200;
+    private static final double ROUTE_LANDING_AHEAD = 40;
+    // orders for a journey that failed are on their way for a moment after the planner was told
+    private static final int FAILED_TICKS = 40;
+    private static final int ROUTE_REPORT_TICKS = 20;
+    private static final int ROUTE_POINTS = 48;
+
+    // what one needs to get anywhere from an empty bag. "me" and "near" are things to look at
+    private static final String[] SKILLS = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"};
+
+    // how far down and up it looks for ground and a roof before it climbs or dives, in steps of this many blocks
+    private static final double SOAR_SEARCH = 256;
+    private static final double SOAR_STEP = 4;
+    private static final double SOAR_AHEAD_TICKS = 12;
+
+    // how far ahead the land has to be loaded, or else it climbs, this steep, to a height that few mountains have
+    private static final double UNKNOWN_NEAR = 24;
+    // unless it's this close to whoever it is with, seen in the last few ticks, and the land is there for this long
+    private static final double WITH_THEM = 40;
+    private static final long WITH_THEM_TICKS = 10;
+    private static final double UNKNOWN_SOON_TICKS = 12;
+    private static final double UNKNOWN_FAR = 64;
+    private static final double UNKNOWN_HEIGHT = 200;
+    private static final double UNKNOWN_CLIMB = 0.75;
+    private static final double UNKNOWN_SKY = 128;
+    // it takes up to 80 points of an elytra to come down from where it climbs to
+    private static final int SOAR_ELYTRA = 100;
 
     private final String name;
-    private final int sightDelay;
+    private int sightDelay;
+    private final boolean soar;
+    private final boolean moves;
+    private boolean refills = true;
+    private boolean scans;
+    private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
+    /**
+     * Fetching supplies, which is a flight and then work on foot. {@link #order} is only ever the flight
+     */
+    private SwarmSupplies supplies;
     private long newest;
     private long clock = Long.MIN_VALUE;
+    /**
+     * How far the server has set its clock back so far. What this keeps from one tick to the next is counted with that added,
+     * so that time goes on when the clock doesn't. All that goes to the planner and comes from it is by the server's clock
+     */
+    private long setBack;
+    private int sinceSetBack;
     private Vec3 landingHeading;
-    private Vec3 landingSpot;
-    private int landingRing;
+    private double landingFrom;
+    private SwarmLanding landingSearch;
+    private SwarmLanding.Place landingPlace;
+    private double landingNearest;
+    private boolean circling;
+    private Vec3 patch;
+    private int patchPasses;
+    private int down;
+    private Vec3 coolGround;
+    private int walked;
+    private int dry = BOB_TICKS;
+    private int hanging;
+    private boolean wasOnFoot;
     private double fallen;
     private int level;
     private boolean jumped;
+    // on this tick, on purpose, see hurry()
+    private boolean dives;
+    private boolean glided;
     private long nextFirework = Long.MIN_VALUE;
+    // how many ticks after it was lit the last firework began to push. that's the way to the server and back
+    private int pushLate = SwarmAir.LATE_TICKS;
+    private boolean pushed;
     private long nextHit = Long.MIN_VALUE;
+    private SwarmPlace place;
+    private boolean placeSaid;
+    private SwarmTrip trip;
+    private long tripFailed = Long.MIN_VALUE;
+    private SwarmTrip routeLanding;
+    private long routeLandingSince = Long.MIN_VALUE;
+    private boolean routeShown;
 
     /**
      * @param sightDelay how many ticks old another player's place is when it shows up on this client
      */
     public SwarmBot(final String name, final int sightDelay) {
+        this(name, sightDelay, false);
+    }
+
+    /**
+     * @param soar whether to climb and dive on the way, see {@link SwarmSoar}
+     */
+    public SwarmBot(final String name, final int sightDelay, final boolean soar) {
+        this(name, sightDelay, soar, null);
+    }
+
+    /**
+     * @param ground for work on foot, or {@code null} for a bot that only flies
+     */
+    public SwarmBot(final String name, final int sightDelay, final boolean soar, final SwarmWork.Ground ground) {
+        this(name, sightDelay, soar, false, ground);
+    }
+
+    /**
+     * @param moves whether it takes the orders to sweep, to guard and to fetch supplies, and says who hurts whom
+     */
+    public SwarmBot(final String name, final int sightDelay, final boolean soar, final boolean moves, final SwarmWork.Ground ground) {
         this.name = name;
         this.sightDelay = sightDelay;
+        this.soar = soar;
+        this.moves = moves;
+        this.work = ground == null ? null : new SwarmWork(ground, line -> {
+            line.addProperty("bot", this.name);
+            line.addProperty("t", this.clock);
+            this.out.add(line.toString());
+        });
+    }
+
+    /**
+     * For when the setting changes. What was seen until then has the wrong times
+     */
+    public void sightDelay(final int ticks) {
+        if (ticks != this.sightDelay) {
+            this.sightDelay = ticks;
+            this.sights.clear();
+        }
+    }
+
+    /**
+     * Whether it could use what it takes out of a chest. For a bot that only reaches its hotbar most of that would be lost
+     */
+    public void refills(final boolean refills) {
+        this.refills = refills;
+    }
+
+    /**
+     * Whether somebody answers when the planner asks for the land, see {@link SwarmLand}
+     */
+    public void scans(final boolean scans) {
+        this.scans = scans;
     }
 
     /**
@@ -192,6 +461,7 @@ public final class SwarmBot {
     public void connected() {
         this.newest = 0;
         this.out.clear();
+        this.placeSaid = false;
         final JsonObject hello = this.line("hello");
         hello.addProperty("v", VERSION);
         hello.addProperty("name", this.name);
@@ -200,31 +470,83 @@ public final class SwarmBot {
         can.add("meet");
         can.add("glide");
         can.add("land");
+        can.add("travel");
+        if (this.soar) {
+            can.add("soar"); // not an order. it tells the planner that this one can catch up
+        }
+        if (this.scans) {
+            can.add("scan"); // a question, like "look"
+        }
+        if (this.moves) {
+            can.add("sweep");
+            can.add("guard");
+            can.add("hurt"); // not an order either. it says so when it hears of that
+            if (this.work != null && this.refills) {
+                can.add("refill");
+            }
+        }
+        if (this.work != null) {
+            this.work.connected();
+            can.add("halt");
+            can.add("go");
+            can.add("build");
+            can.add("farm");
+            can.add("fish");
+            can.add("take");
+            can.add("put");
+            can.add("look");
+            for (final String skill : SKILLS) {
+                can.add(skill);
+            }
+        }
         hello.add("can", can);
         this.out.add(hello.toString());
     }
 
     /**
-     * Whether there is an order, or a landing to finish
+     * Whether there is an order to fly, or a landing to finish
      */
     public boolean busy() {
         return this.order != null;
     }
 
     /**
+     * Whether it works on something on foot, or isn't rid of that yet
+     */
+    public boolean working() {
+        return this.work != null && this.work.busy();
+    }
+
+    /**
+     * The address of the server that it was on last, or {@code null}
+     */
+    public String server() {
+        return this.place == null ? null : this.place.server;
+    }
+
+    /**
      * What it is doing, in a few words
      */
     public String doing() {
+        if (this.supplies != null) {
+            return this.order == null ? "taking supplies" : "on its way to the supplies";
+        }
         if (this.order == null) {
-            return "waiting for the planner";
+            final String working = this.work == null ? null : this.work.doing();
+            return working == null ? "waiting for the planner" : working;
         }
         switch (this.order.kind) {
             case FLY:
+            case SWEEP:
                 return "getting into place";
             case MEET:
                 return "going for " + this.order.other;
+            case GUARD:
+                return "staying with " + this.order.other;
             case GLIDE:
                 return "gliding";
+            case TRAVEL:
+                return "travelling";
             default:
                 return "landing";
         }
@@ -238,22 +560,52 @@ public final class SwarmBot {
     public boolean hear(final String text, final long now) {
         try {
             final JsonObject line = JsonParser.parseString(text).getAsJsonObject();
-            if (!"order".equals(line.get("k").getAsString()) || !this.name.equals(line.get("bot").getAsString())) {
+            final String kind = line.get("k").getAsString();
+            if (!"order".equals(kind) && !"look".equals(kind) || !this.name.equals(line.get("bot").getAsString())) {
                 return true;
             }
+            if ("look".equals(kind)) {
+                if (this.work != null) {
+                    line.get("id").getAsLong();
+                    line.getAsJsonObject("what").get("at").getAsString();
+                    this.work.ask(line);
+                }
+                return true;
+            }
+            final SwarmTask task = this.work == null ? null : SwarmTask.read(line);
             final SwarmOrder read = SwarmOrder.read(line);
             if (read.n <= this.newest) {
                 return true;
             }
             this.newest = read.n;
-            if (read.kind == SwarmOrder.Kind.UNKNOWN) {
+            if (task == null && read.kind == SwarmOrder.Kind.REFILL && this.moves && this.refills && this.work != null) {
+                if (this.supplies == null || !this.supplies.goesOnWith(read)) {
+                    this.work.drop();
+                    this.supplies = new SwarmSupplies(read);
+                } else {
+                    this.supplies.order = read;
+                }
+                return true;
+            }
+            this.supplies = null;
+            if (task != null) {
+                if (this.order != null && this.order.kind != SwarmOrder.Kind.LAND) {
+                    this.order = SwarmOrder.land(read.n); // the work waits until it's down
+                }
+                this.work.hear(task, read.until);
+                return true;
+            }
+            if (this.work != null) {
+                this.work.drop(); // whatever this order is, it ends the one before
+            }
+            if (read.kind == SwarmOrder.Kind.UNKNOWN || read.kind == SwarmOrder.Kind.REFILL || !this.moves && (read.kind == SwarmOrder.Kind.SWEEP || read.kind == SwarmOrder.Kind.GUARD)) {
                 this.cannot(read.n, "don't know how", now);
                 return true;
             }
             if (read.kind == SwarmOrder.Kind.LAND && this.order == null) {
                 return true; // nothing to come down from
             }
-            this.order = read;
+            this.order = read.later(this.setBack);
             return true;
         } catch (RuntimeException e) { // gson throws a different one for everything that can be wrong
             return false;
@@ -264,7 +616,7 @@ public final class SwarmBot {
      * Our hit reached another player
      */
     public void touched(final String other, final long now) {
-        this.nextHit = now + HIT_COOLDOWN_TICKS;
+        this.nextHit = now + this.setBack + HIT_COOLDOWN_TICKS;
         final JsonObject touch = this.line("touch");
         touch.addProperty("t", now);
         touch.addProperty("other", other);
@@ -272,11 +624,39 @@ public final class SwarmBot {
     }
 
     /**
+     * This client heard that one player hurt another, itself included. Only the server's word tells who attacks whom
+     */
+    public void hurt(final String other, final String by, final long now) {
+        if (!this.moves) {
+            return;
+        }
+        final JsonObject hurt = this.line("hurt");
+        hurt.addProperty("t", now);
+        hurt.addProperty("other", other);
+        hurt.addProperty("by", by);
+        this.out.add(hurt.toString());
+    }
+
+    /**
+     * Its player was cut off from the server in the middle of an order, and is back. It may still be in the air, and the planner
+     * can have gone down with the server. So it lands, unless it hears of something better
+     */
+    public void cutOff() {
+        this.order = SwarmOrder.land(this.newest);
+    }
+
+    /**
      * Drops the order without landing, because the player or another process wants the controls
      */
     public void stop(final String why, final long now) {
+        this.wasOnFoot = false;
         this.order = null;
+        this.supplies = null;
+        this.trip = null;
         this.landingHeading = null;
+        if (this.work != null) {
+            this.work.drop();
+        }
         final JsonObject bye = this.line("bye");
         bye.addProperty("t", now);
         bye.addProperty("why", why);
@@ -287,22 +667,59 @@ public final class SwarmBot {
      * To be called once a tick, with or without an order: the planner needs to know about a bot before it can give it one
      */
     public Move tick(final Body body, final long now) {
+        final Move move = this.flyTick(body, now);
+        if (this.work != null) {
+            final String problem = this.work.tick(this.order == null, this.newest, now, now + this.setBack);
+            if (problem != null) {
+                this.cannot(this.newest, problem, now);
+            }
+        }
+        return move;
+    }
+
+    private Move flyTick(final Body body, final long now) {
         if (now + CLOCK_BACK_TICKS < this.clock) {
             // a proxy can move a player to another server without a disconnect. what was to happen at some tick never would
             this.nextFirework = Long.MIN_VALUE;
             this.nextHit = Long.MIN_VALUE;
             this.sights.clear();
+            this.trip = null;
+            this.tripFailed = Long.MIN_VALUE;
+            this.routeLandingSince = Long.MIN_VALUE;
+            this.supplies = null;
             if (this.order != null) {
                 this.order = SwarmOrder.land(this.order.n); // until the planner has a new one
             }
+            if (this.work != null) {
+                this.work.drop();
+            }
+        } else if (now + CLOCK_CORRECTED_TICKS < this.clock) {
+            this.setBack += this.clock + 1 - now;
+            this.sinceSetBack = 0;
+        } else if (this.setBack > 0 && now > this.clock + 1 + CLOCK_CORRECTED_TICKS && this.sinceSetBack < CLOCK_RIGHT_TICKS) {
+            this.setBack -= Math.min(this.setBack, now - this.clock - 1);
         }
+        this.sinceSetBack++;
         this.clock = now;
-        this.look(body, now);
+        final long time = now + this.setBack;
+        this.where(body, now);
+        this.look(body, time);
         this.fall(body);
+        this.dry = body.inDeepWater() ? 0 : body.onGround() ? BOB_TICKS : Math.min(this.dry + 1, BOB_TICKS);
         if (Math.floorMod(now, REPORT_TICKS) == 0) {
             this.report(body, now);
         }
         final Move move = new Move();
+        final boolean stopped = this.glided && !body.gliding();
+        this.glided = body.gliding();
+        if (this.supplies != null) {
+            this.fetch(body, now, time);
+        }
+        final boolean onFoot = this.isWantedOnFoot();
+        if (this.order == null && this.wasOnFoot && !onFoot && this.cannotStay(body)) {
+            this.order = SwarmOrder.land(this.newest); // the work is over, and doing nothing would sink or burn it
+        }
+        this.wasOnFoot = onFoot;
         if (this.order == null) {
             this.jumped = false;
             move.done = true;
@@ -312,14 +729,209 @@ public final class SwarmBot {
             // the planner is gone. nobody keeps flying because of that
             this.order = SwarmOrder.land(this.order.n);
         }
-        if (this.order.kind == SwarmOrder.Kind.LAND) {
-            this.land(body, now, move);
+        if (this.order.kind == SwarmOrder.Kind.TRAVEL) {
+            this.travel(body, time, move);
+            // a player is only as tall as it glides until the tick after a glide ends. one that jumps right then where it can't
+            // stand up gets put back by the server, every time
+            move.jump &= !stopped;
+        } else if (this.tripFailed == Long.MIN_VALUE || time - this.tripFailed >= FAILED_TICKS) {
+            this.trip = null;
+            this.tripFailed = Long.MIN_VALUE;
+        }
+        if (this.order == null || this.order.kind == SwarmOrder.Kind.TRAVEL) {
+            this.landingHeading = null; // travel has said what to do
+        } else if (this.order.kind == SwarmOrder.Kind.LAND) {
+            if (!this.landUnderRoof(body, time, move)) {
+                this.dives = false;
+                this.land(body, time, move);
+                if (move.look != null && body.gliding()) {
+                    final boolean boosted = move.firework || body.boosted();
+                    // held by a wall, a firework only pushes it against that, and each push hurts. straight up it slides along
+                    move.look = boosted && flat(body.motion()) < STALLED && body.touches(body.position())
+                            ? SwarmPilot.unit(new Vec3(move.look.x * STEEP, 1, move.look.z * STEEP))
+                            : this.dives ? move.look // that would take any dive for a fall
+                            : SwarmTouchdown.soften(body, move.look, boosted, this.fallen);
+                }
+            }
         } else {
             this.landingHeading = null;
-            this.fly(body, now, move);
+            this.fly(body, time, move, this.order);
+        }
+        if (this.order == null || this.order.kind != SwarmOrder.Kind.LAND) {
+            this.routeLandingSince = Long.MIN_VALUE;
+        }
+        if (this.order == null && this.isAfloat() && !this.isWantedOnFoot()) {
+            this.order = SwarmOrder.land(this.newest); // it can't stay where it is by doing nothing
+            move.done = false;
+            move.jump = body.inDeepWater();
         }
         this.jumped = move.jump;
+        if (move.hands == Hands.ROUTE ? Math.floorMod(now, ROUTE_REPORT_TICKS) == 0 : this.routeShown) {
+            this.showRoute(body, now, move.hands == Hands.ROUTE);
+        }
         return move;
+    }
+
+    /**
+     * Another server or dimension. The numbers in the order mean another place there, and nobody seen before is around
+     */
+    private void where(final Body body, final long now) {
+        final SwarmPlace place = body.place();
+        if (!place.isSame(this.place)) {
+            if (this.place != null) {
+                this.sights.clear();
+                this.trip = null;
+                this.supplies = null;
+                this.landingHeading = null; // what it has found to land on is in the other place
+                this.placeSaid = false;
+                if (this.order != null) {
+                    this.order = SwarmOrder.land(this.order.n);
+                }
+                if (this.work != null) {
+                    this.work.drop();
+                }
+            }
+            this.place = place;
+        }
+        if (!this.placeSaid) {
+            this.placeSaid = true;
+            final JsonObject where = this.line("where");
+            where.addProperty("t", now);
+            where.addProperty("server", place.server);
+            where.addProperty("dim", place.dimension);
+            where.addProperty("roof", place.roof);
+            this.out.add(where.toString());
+        }
+    }
+
+    /**
+     * One tick of fetching supplies: there through the air, and the rest on foot
+     */
+    private void fetch(final Body body, final long now, final long time) {
+        if (now > this.supplies.order.until) {
+            this.supplies = null; // the planner is gone. the flight and the work end by themselves
+            return;
+        }
+        // there it holds a LAND for as long as nobody wants it on foot. that's no landing to wait for
+        final boolean floats = this.cannotStay(body);
+        final boolean landing = this.order != null && (this.order.kind == SwarmOrder.Kind.TRAVEL
+                || this.order.kind == SwarmOrder.Kind.LAND && !(floats && this.supplies.isThere(body)));
+        if (!landing && !floats && !body.gliding() && !body.onGround() && !this.work.busy() && this.supplies.isThere(body) && this.supplies.waits(time)) {
+            this.order = null; // just joined, or stepping off something. it stands in a moment
+        } else if (landing || body.gliding() || !body.onGround() && !floats && !this.work.busy() || !this.supplies.isThere(body)) {
+            if (this.work.busy()) {
+                this.work.drop();
+            }
+            if (!this.supplies.mayFly(time)) {
+                // the way there failed. down first, and then it waits a while before it tries again
+                this.order = body.gliding() || this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? SwarmOrder.land(this.supplies.order.n) : null;
+            } else if (!body.gliding() && !this.supplies.canFly(body)) {
+                this.supplies.fail("can't fly to the supplies", time);
+                this.order = this.order != null && this.order.kind == SwarmOrder.Kind.LAND ? this.order : null;
+            } else {
+                this.supplies.begin();
+                this.order = this.supplies.order.toSupplies(); // until that says that it's down, and stands
+            }
+        } else {
+            this.order = null;
+            final SwarmTask task = this.supplies.next(body, this.work.job(), this.work.end(), time);
+            if (task != null) {
+                this.work.hear(task, this.supplies.order.until);
+            }
+        }
+        if (this.order == null && !this.isWantedOnFoot() && floats) {
+            this.order = SwarmOrder.land(this.supplies.order.n);
+        }
+        final String problem = this.supplies.news();
+        if (problem != null) {
+            this.cannot(this.supplies.order.n, problem, now);
+        }
+    }
+
+    /**
+     * One tick of a journey. Afterwards there is no order when it's over, and one to land when it can't go on
+     */
+    private void travel(final Body body, final long now, final Move move) {
+        final SwarmOrder order = this.order;
+        final boolean land = order.land || body.place().roof; // there is no circling in a cave
+        final boolean same = this.trip != null && this.trip.goesTo(order.told.at, land);
+        if (same && this.tripFailed != Long.MIN_VALUE && now - this.tripFailed < FAILED_TICKS) {
+            this.giveUp(body, move);
+            return;
+        }
+        if (!same || this.tripFailed != Long.MIN_VALUE) {
+            this.trip = new SwarmTrip(order.told.at, land);
+            this.tripFailed = Long.MIN_VALUE;
+        }
+        if (order.dimension != null && !order.dimension.equals(body.place().dimension)) {
+            this.trip.problem = "is in another dimension";
+        }
+        final SwarmTrip.Do what = this.trip.problem != null ? SwarmTrip.Do.FAILED : this.trip.tick(body, now);
+        switch (what) {
+            case ARRIVED:
+                this.giveUp(body, move); // the server may still take it for gliding, and put it back into the air
+                return;
+            case FAILED:
+                this.tripFailed = now;
+                this.trip.stage = "failed";
+                if (this.supplies != null) {
+                    this.supplies.noWay(now, !body.gliding() && body.onGround());
+                }
+                this.cannot(order.n, this.trip.problem, this.clock);
+                this.giveUp(body, move);
+                return;
+            case ROUTE:
+                move.hands = Hands.ROUTE;
+                return;
+            default:
+                this.fly(body, now, move, order.waitingAt(this.trip.at, now));
+                move.hands = what == SwarmTrip.Do.FLY_MEANWHILE ? Hands.MEANWHILE : Hands.OWN;
+        }
+    }
+
+    private void giveUp(final Body body, final Move move) {
+        this.order = body.gliding() ? SwarmOrder.land(this.order.n) : null;
+        move.done = this.order == null;
+    }
+
+    /**
+     * In a cave a dry spot is not enough, there has to be a way down to it. Baritone's own flights find both, so they land
+     * there.
+     *
+     * @return false when this bot has to do it by itself
+     */
+    private boolean landUnderRoof(final Body body, final long now, final Move move) {
+        if (!body.place().roof || now - ROUTE_LANDING_TICKS > this.routeLandingSince && this.routeLandingSince != Long.MIN_VALUE) {
+            return false;
+        }
+        if (!body.gliding()) {
+            if (body.route() == Route.LANDING) {
+                move.hands = Hands.ROUTE; // sitting down
+                return true;
+            }
+            return false;
+        }
+        if (this.routeLandingSince == Long.MIN_VALUE) {
+            this.routeLandingSince = now;
+            final Vec3 ahead = SwarmPilot.unit(new Vec3(body.motion().x, 0, body.motion().z)).scale(ROUTE_LANDING_AHEAD);
+            this.routeLanding = new SwarmTrip(body.position().add(ahead), true, true);
+        }
+        switch (this.routeLanding.tick(body, now)) {
+            case ROUTE:
+                body.landByRoute();
+                move.hands = Hands.ROUTE;
+                return true;
+            case FLY:
+                this.fly(body, now, move, this.order.waitingAt(this.routeLanding.at, now));
+                return true;
+            case FLY_MEANWHILE:
+                this.fly(body, now, move, this.order.waitingAt(this.routeLanding.at, now));
+                move.hands = Hands.MEANWHILE;
+                return true;
+            default:
+                this.routeLandingSince = now - ROUTE_LANDING_TICKS - 1; // not again
+                return false;
+        }
     }
 
     /**
@@ -331,54 +943,94 @@ public final class SwarmBot {
         return lines;
     }
 
-    private void fly(final Body body, final long now, final Move move) {
+    private void fly(final Body body, final long now, final Move move, final SwarmOrder order) {
+        if (body.inDeepWater()) {
+            move.jump = true; // swims up. a glide can start above the water, and a firework gets one that is on out of there
+            if (body.elytra() <= 1 || body.fireworks() == 0) {
+                this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
+                this.order = SwarmOrder.land(order.n); // which is to stay afloat
+                return;
+            }
+        }
         if (!body.gliding()) {
+            if (move.jump) {
+                return;
+            }
             // one that is worn out keeps its last point of durability, and doesn't glide
             if (body.elytra() <= 1 || body.fireworks() == 0) {
-                this.cannot(this.order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", now);
+                this.cannot(order.n, body.elytra() == 0 ? "no elytra on" : body.elytra() == 1 ? "elytra worn out" : "no fireworks", this.clock);
                 this.order = null;
                 move.done = true;
                 return;
             }
+            if (body.inWater()) {
+                // jump only pushes it up a little there, on the bottom as well. held, it comes out of there like whoever swims
+                move.jump = true;
+                return;
+            }
             // the game starts a glide when jump is pressed in the air, not while it's held. one that is put into the air while it
-            // jumps, by a teleport for instance, would hold on to it and fall all the way down. so let go after every tick
-            move.jump = !this.jumped && (body.onGround() || body.motion().y < 0);
+            // jumps, by a teleport for instance, would hold on to it and fall all the way down. so let go after every tick.
+            // one that was just put on the ground doesn't count as standing there yet. a glide would end at once, and so on for
+            // ever when the server is quick to answer
+            move.jump = !this.jumped && (body.onGround() || body.motion().y < 0 && Math.abs(body.motion().y - STANDING_MOTION) > 1e-3);
             return;
         }
-        final SwarmSight sight = this.order.kind == SwarmOrder.Kind.MEET ? this.sights.get(this.order.other) : null;
-        final Vec3 steered = SwarmPilot.steer(body.position(), this.order, sight == null ? null : sight.fix(), now);
-        final boolean waiting = this.order.kind == SwarmOrder.Kind.FLY && this.order.told.vel.length() < 0.3;
+        final SwarmSight sight = order.kind == SwarmOrder.Kind.MEET ? this.sights.get(order.other) : null;
+        final boolean waiting = order.kind == SwarmOrder.Kind.FLY && order.told.vel.length() < 0.3;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
+        final SwarmFix eye = sight == null ? null : this.soar ? SwarmSoar.lost(sight.fix(), now) : sight.fix();
+        final SwarmSoar.Step soaring = order.kind == SwarmOrder.Kind.GUARD ? SwarmGuard.steer(this.me(body, now), order, this.seen(order.other), order.foes.stream().map(this::seen).collect(Collectors.toList()), now)
+                : !this.soars(body, order) ? null
+                : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
+                : SwarmSoar.steer(this.me(body, now), order, eye, sight == null ? null : SwarmSoar.lost(sight.steady(), now), now);
+        final Vec3 towards = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
+        // without a firework it would only stall up there
+        final Vec3 climb = body.fireworks() == 0 || order.kind == SwarmOrder.Kind.GLIDE || this.isWithThem(body, now, order) ? null : this.overUnknown(body, towards);
+        final Vec3 steered = climb == null ? towards : climb;
+        final int late = this.late(body, now);
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        move.firework = canFire && this.order.kind != SwarmOrder.Kind.GLIDE && (!waiting
+        final boolean wantsFirework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast || climb != null) && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
-                || this.order.told.at.y > pos.y + CLIMB_BLOCKS);
-        final Vec3 wanted = this.fallen > FALL_BLOCKS && this.nearGround(body) ? SwarmAir.level(motion, steered, body.boosted() || move.firework, SINK) : steered;
-        move.look = SwarmAir.avoid(pos, motion, wanted, body.boosted() || move.firework, body);
-        if (canFire && !move.firework) {
-            // too slow or too low to glide clear of everything, a firework may still do it
-            final int gliding = SwarmAir.clearTicks(pos, motion, move.look, false, body);
-            if (gliding < SwarmAir.LOOKAHEAD_TICKS) {
-                final Vec3 look = SwarmAir.avoid(pos, motion, wanted, true, body);
-                if (SwarmAir.clearTicks(pos, motion, look, true, body) > gliding) {
-                    move.firework = true;
-                    move.look = look;
-                }
-            }
+                || order.told.at.y > pos.y + CLIMB_BLOCKS);
+        final boolean falls = this.fallen > FALL_BLOCKS && this.nearGround(body);
+        SwarmAir.Way way = null;
+        if (wantsFirework) {
+            way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, this.pushLate, body);
+            move.firework = true;
         }
+        // one that hardly moves lights it all the same. a slow glide stays clear for long, and gets nowhere
+        if (way == null || !way.isClear() && flat(motion) > SLOW) {
+            final SwarmAir.Way without = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, body.boosted(), SINK) : steered, late, body);
+            if (way == null && canFire && !without.isClear()) {
+                // too slow or too low to glide clear of everything, a firework may still do it
+                way = SwarmAir.fly(pos, motion, falls ? SwarmAir.level(motion, steered, true, SINK) : steered, this.pushLate, body);
+            }
+            move.firework = way != null && (wantsFirework ? !without.isBetterThan(way) : way.isBetterThan(without));
+            way = move.firework ? way : without;
+        }
+        move.look = way.look;
         if (move.firework) {
             this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
         }
 
-        if (this.order.kind == SwarmOrder.Kind.MEET && now >= this.nextHit) {
+        if ((order.kind == SwarmOrder.Kind.MEET || order.kind == SwarmOrder.Kind.GUARD) && now >= this.nextHit) {
             for (final Other other : body.others()) {
-                if (other.inReach && other.name.equals(this.order.other)) {
+                if (move.hit == null && other.inReach && (order.kind == SwarmOrder.Kind.MEET ? other.name.equals(order.other) : order.foes.contains(other.name))) {
                     move.hit = other.name;
                     this.nextHit = now + MISS_COOLDOWN_TICKS;
                 }
             }
         }
+    }
+
+    private SwarmSoar.Me me(final Body body, final long now) {
+        return new SwarmSoar.Me(body.position(), body.motion(), body.boosted() || now < this.nextFirework, this.ground(body), room(body));
+    }
+
+    private SwarmFix seen(final String other) {
+        final SwarmSight sight = this.sights.get(other);
+        return sight == null ? null : sight.fix();
     }
 
     /**
@@ -394,103 +1046,395 @@ public final class SwarmBot {
         }
     }
 
+    /**
+     * Beside whoever it is to touch or to guard it stays, over land that both of us see. What's further on can wait
+     */
+    private boolean isWithThem(final Body body, final long now, final SwarmOrder order) {
+        final SwarmFix them = order.kind == SwarmOrder.Kind.MEET || order.kind == SwarmOrder.Kind.GUARD ? this.seen(order.other) : null;
+        return them != null && now - them.time <= WITH_THEM_TICKS && them.on(now).distanceTo(body.position()) < WITH_THEM
+                && body.loaded(them.at) && body.loaded(body.position().add(body.motion().scale(UNKNOWN_SOON_TICKS)));
+    }
+
+    /**
+     * What isn't loaded looks like air, and the hills there are only for the server to hit. On a slow server a flight gets to the end
+     * of what is loaded. So it climbs in time to pass over nearly everything, or stays up there, as long as there is open sky
+     *
+     * @return where to look, or {@code null} when the land ahead is known, there is a roof, or the elytra may not last for the way down
+     */
+    private Vec3 overUnknown(final Body body, final Vec3 wanted) {
+        final Vec3 pos = body.position();
+        final Vec3 ahead = flat(new Vec3(wanted.x, 0, wanted.z)) < 0.1 ? body.motion() : wanted;
+        final Vec3 way = SwarmPilot.unit(new Vec3(ahead.x, 0, ahead.z));
+        if (body.loaded(pos.add(way.scale(UNKNOWN_NEAR))) && body.loaded(pos.add(way.scale(UNKNOWN_FAR)))
+                || body.elytra() < SOAR_ELYTRA || free(body, pos, 1) < UNKNOWN_SKY) {
+            return null;
+        }
+        final double least = pos.y < UNKNOWN_HEIGHT ? UNKNOWN_CLIMB : 0;
+        return wanted.y >= least ? wanted : new Vec3(way.x * Math.sqrt(1 - least * least), least, way.z * Math.sqrt(1 - least * least));
+    }
+
+    /**
+     * In how many ticks a firework that is lit pushes, see {@link SwarmAir#fly}. One that should have begun by now may never do it,
+     * and then only the server's copy is taken to have it
+     */
+    private int late(final Body body, final long now) {
+        final boolean lit = now < this.nextFirework;
+        final int since = lit ? (int) (now - this.nextFirework) + FIREWORK_COOLDOWN_TICKS : 0;
+        // the firework is there before the player moves on this tick, and pushes after that. so it shows in the next move
+        final boolean begins = body.boosted() && !this.pushed;
+        if (begins && lit) {
+            this.pushLate = since + 1;
+        }
+        this.pushed = body.boosted();
+        if (this.pushed || !lit) {
+            return begins ? 1 : this.pushed ? 0 : SwarmAir.NO_FIREWORK;
+        }
+        return since <= this.pushLate + 1 ? Math.max(0, this.pushLate - since) : SwarmAir.LOOKAHEAD_TICKS;
+    }
+
     private boolean nearGround(final Body body) {
-        final Vec3 down = new Vec3(0, -FALL_SEARCH, 0);
+        final Vec3 down = new Vec3(0, this.soar ? -2 * FALL_SEARCH : -FALL_SEARCH, 0); // out of a dive it takes longer
         final Vec3 ahead = new Vec3(body.motion().x, 0, body.motion().z).scale(SwarmAir.LOOKAHEAD_TICKS);
         return body.touches(body.position(), down) || body.touches(body.position().add(ahead), down);
     }
 
+    private boolean soars(final Body body, final SwarmOrder order) {
+        return this.soar && (order.kind == SwarmOrder.Kind.MEET || order.kind == SwarmOrder.Kind.SWEEP) && body.elytra() >= SOAR_ELYTRA
+                && body.loaded(body.position()) && body.loaded(body.position().add(body.motion().scale(SOAR_AHEAD_TICKS)));
+    }
+
+    /**
+     * How far it is down to what is below or a little ahead, lava and water included. No further than {@link #SOAR_SEARCH}
+     */
+    private double ground(final Body body) {
+        final Vec3 ahead = new Vec3(body.motion().x, 0, body.motion().z).scale(SOAR_AHEAD_TICKS);
+        return Math.min(free(body, body.position(), -1), free(body, body.position().add(ahead), -1));
+    }
+
+    private static double room(final Body body) {
+        return free(body, body.position(), 1);
+    }
+
+    private static double free(final Body body, final Vec3 from, final int way) {
+        double clear = 0;
+        while (clear < SOAR_SEARCH && !body.touches(from.add(0, way * clear, 0), new Vec3(0, way * SOAR_STEP, 0))) {
+            clear += SOAR_STEP;
+        }
+        return clear;
+    }
+
     private void land(final Body body, final long now, final Move move) {
-        if (body.onGround() || !body.gliding()) {
-            // falling without a glide is out of our hands from here on
-            this.order = null;
-            this.landingHeading = null;
-            this.landingSpot = null;
-            move.done = true;
+        if (this.isAfloat()) {
+            // it would sink, and hold its breath for 15 seconds. so it stays afloat, for as long as nobody wants it elsewhere
+            this.landingPlace = null;
+            this.landingSearch = null;
+            move.jump = body.inDeepWater();
+            move.fold = move.jump && body.gliding();
+            this.down = this.isWantedOnFoot() ? this.down + 1 : 0;
+            if (this.down > 0 && !body.gliding() || this.down > STAND_TICKS) {
+                this.order = null; // whoever goes on foot from here can swim as well
+                this.landingHeading = null;
+                this.down = 0;
+            }
             return;
         }
+        if (body.onGround() || !body.gliding()) {
+            this.stand(body, move);
+            return;
+        }
+        this.down = 0;
+        this.coolGround = null;
+        this.walked = 0;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
         if (this.landingHeading == null) {
             this.landingHeading = SwarmPilot.unit(new Vec3(motion.x, 0, motion.z));
-            this.landingSpot = null;
-            this.landingRing = 0;
+            this.landingFrom = pos.y;
+            this.landingSearch = null;
+            this.landingPlace = null;
+            this.patch = null;
+            this.patchPasses = 0;
         }
-        if (this.landingSpot == null) {
-            this.landingSpot = this.findSpot(body, pos);
+        final double off = this.landingPlace == null ? 0 : flat(pos.subtract(this.landingPlace.at));
+        if (this.landingPlace != null && off > this.landingNearest + MISSED_BY) {
+            this.landingPlace = null; // something has pushed it away, or it was put somewhere else
+        }
+        if (this.landingPlace == null) {
+            if (this.landingSearch != null && this.landingSearch.isOver()) {
+                this.turnToPatch(pos);
+            }
+            if (this.landingSearch == null || this.landingSearch.isOver()) {
+                this.landingSearch = new SwarmLanding(pos, this.landingHeading);
+            }
+            this.landingPlace = this.landingSearch.search(body);
+            this.landingNearest = Double.POSITIVE_INFINITY;
+            this.circling = false;
         }
         double height = 0;
         while (height < GROUND_SEARCH && !body.touches(pos.subtract(0, height + 1, 0))) {
             height++;
         }
-        if (this.landingSpot == null) {
-            this.cross(body, now, move, this.landingHeading, height);
-            return;
-        }
-        final Vec3 off = new Vec3(pos.x - this.landingSpot.x, 0, pos.z - this.landingSpot.z);
-        if (off.length() > SPOT_RADIUS) {
-            this.cross(body, now, move, SwarmPilot.unit(off.scale(-1)), height);
-            return;
-        }
-        // round the spot the way it is flying already, and a little ahead on the circle, because a glide turns late
-        final Vec3 out = SwarmPilot.unit(off);
-        final Vec3 left = new Vec3(-out.z, 0, out.x);
-        final double side = motion.dot(left) < 0 ? -1 : 1;
-        final double flat = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
-        final double ahead = Math.min(1.2, flat / LANDING_RADIUS * TURN_TICKS);
-        final double in = Math.max(-1, Math.min(1, (off.length() - LANDING_RADIUS) / LANDING_RADIUS)) + ahead;
-        final Vec3 round = SwarmPilot.unit(left.scale(side).add(out.scale(-in)));
-        // pulling up a little while there's speed to lose, and level to sink the rest
-        final double climb = height > FLARE_HEIGHT ? -0.35 : motion.length() > 0.7 ? 0.1 : 0;
-        // walls count, the ground doesn't: that is where this is going
-        final SwarmAir.Blocks walls = (feet, way) -> body.touches(new Vec3(feet.x, Math.max(feet.y, pos.y + 0.5), feet.z), new Vec3(way.x, 0, way.z));
-        move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(round.add(0, climb, 0)), body.boosted(), walls);
+        move.sneak = height < 1; // the first touch can be right at an edge
+        this.landTo(body, now, move, height);
+        this.catchFall(body, now, move);
     }
 
     /**
-     * On over what can't be landed on, with fireworks for as long as there are any
+     * One tick on the way down, to the place that was found, or on over the land until there is one
      */
-    private void cross(final Body body, final long now, final Move move, final Vec3 way, final double height) {
+    private void landTo(final Body body, final long now, final Move move, final double height) {
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
-        final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
-        final boolean low = height < CROSSING_HEIGHT;
-        move.firework = canFire && (low || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED);
-        final boolean boosted = body.boosted() || move.firework;
-        move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(way.add(0, low && boosted ? 0.5 : 0, 0)), boosted, body);
-        if (move.firework) {
-            this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
+        final SwarmLanding.Place place = this.landingPlace;
+        if (place == null) {
+            final boolean low = height < CROSSING_HEIGHT || height >= GROUND_SEARCH && pos.y < this.landingFrom - VOID_BLOCKS;
+            this.cross(body, now, move, this.landingHeading, low ? 0.5 : 0, !this.landingSearch.isBusyWithGlides());
+            return;
+        }
+        final Vec3 to = new Vec3(place.at.x - pos.x, 0, place.at.z - pos.z);
+        this.landingNearest = Math.min(this.landingNearest, to.length());
+        this.circling |= place.radius > 0 && to.length() < place.radius + CIRCLE_NEAR;
+        if (this.circling) {
+            this.circle(body, move, to, place.radius, height);
+        } else if (place.way == null) {
+            final double climb = place.up && pos.y < place.at.y ? STEEP_CLIMB : height < CROSSING_HEIGHT ? 0.5 : 0;
+            this.cross(body, now, move, SwarmPilot.unit(to), climb, true);
+        } else if (place.radius > 0) {
+            move.look = SwarmAir.avoid(pos, motion, place.way, body.boosted(), body);
+        } else if (!place.up) {
+            move.look = place.way; // any other look, and it ends somewhere else
+        } else {
+            final double climb = to.length() < TOUCH_NEAR && motion.length() > 0.7 ? 0.1 : 0;
+            move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(place.way.add(0, climb, 0)), body.boosted(), walls(body));
         }
     }
 
+    private boolean isAfloat() {
+        return this.dry < BOB_TICKS;
+    }
+
     /**
-     * One ring of the search for the nearest dry spot, or {@code null}
+     * Whether it is down where it has to do something all the time, or it sinks or burns
      */
-    private Vec3 findSpot(final Body body, final Vec3 from) {
-        final double r = this.landingRing * SEARCH_STEP;
-        final int ways = this.landingRing == 0 ? 1 : SEARCH_WAYS;
-        this.landingRing = (this.landingRing + 1) % SEARCH_RINGS;
-        final double heading = Math.atan2(this.landingHeading.z, this.landingHeading.x);
-        for (int i = 0; i < ways; i++) {
-            // straight ahead first, then further and further to either side
-            final double angle = heading + (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * 2 * Math.PI / SEARCH_WAYS;
-            final Vec3 spot = from.add(r * Math.cos(angle), 0, r * Math.sin(angle));
-            if (this.isDry(body, spot)) {
-                return spot;
+    private boolean cannotStay(final Body body) {
+        return !body.gliding() && (this.isAfloat() || body.onGround() && body.onMagma());
+    }
+
+    private boolean isWantedOnFoot() {
+        return this.work != null && this.work.wanted();
+    }
+
+    /**
+     * It touches the ground at up to a block a tick, and slides on. Let go of there, and it goes over the edge of a ledge and
+     * falls all the way down
+     */
+    private void stand(final Body body, final Move move) {
+        this.landingPlace = null;
+        this.landingSearch = null;
+        final boolean ground = body.onGround();
+        if (!ground && body.motion().equals(Vec3.ZERO) && ++this.hanging < LOADING_TICKS) {
+            return; // it isn't falling yet, and there's nothing to see below
+        }
+        this.hanging = 0;
+        if (body.gliding()) {
+            // the server ends a glide, and one that stalls does that seconds later. until then the smallest step over an edge is a
+            // flight, and it may be put back to where it was in the air
+            move.sneak = true;
+            return;
+        }
+        if (!ground) {
+            this.coolGround = null; // something has pushed it off, and the way there may be another one from below
+        }
+        final boolean stands = ground && flat(body.motion()) < STANDING;
+        if (ground && !this.isWantedOnFoot() && (stands || this.coolGround != null) && this.leaveHotGround(body, move)) {
+            return;
+        }
+        if (stands || (ground || body.motion().y > -HANGING_SINK) && ++this.down > STAND_TICKS) {
+            this.order = null;
+            this.landingHeading = null;
+            this.coolGround = null;
+            this.walked = 0;
+            this.down = 0;
+            move.done = true;
+            return;
+        }
+        move.sneak = true;
+        // it got over an edge after all. there's time to glide on
+        move.jump = !ground && !this.jumped && body.elytra() > 1 && body.motion().y < -0.1 && !(body.dryGround(body.position()) > body.position().y - FALL_AGAIN);
+    }
+
+    /**
+     * Nobody moves the player any more once it's let go, so where the ground hurts it would stand there until it's dead
+     *
+     * @return false when it doesn't hurt here, or nothing can be done about that
+     */
+    private boolean leaveHotGround(final Body body, final Move move) {
+        final Vec3 pos = body.position();
+        final Vec3 way = this.coolGround == null ? Vec3.ZERO : new Vec3(this.coolGround.x - pos.x, 0, this.coolGround.z - pos.z);
+        if (this.coolGround != null && (way.length() < WALK_NEAR || this.walked >= WALK_TICKS)) {
+            this.coolGround = null;
+        }
+        if (this.coolGround == null) {
+            if (!body.onMagma() && !body.hurts(pos)) {
+                return false;
+            }
+            if (this.walked >= WALK_TICKS) {
+                move.sneak = body.onMagma(); // which does nothing to whoever sneaks
+                return move.sneak;
+            }
+            if (this.walked % WALK_SEARCH_TICKS == 0) {
+                this.coolGround = coolGround(body);
+            }
+        }
+        this.walked++;
+        move.sneak = true; // not over an edge
+        if (this.coolGround != null) {
+            move.look = SwarmPilot.unit(new Vec3(this.coolGround.x - pos.x, 0, this.coolGround.z - pos.z));
+            move.walk = true;
+        }
+        return true;
+    }
+
+    /**
+     * The nearest place to stand that doesn't hurt, with nothing in the way there but ground that does. Or {@code null}
+     */
+    private static Vec3 coolGround(final Body body) {
+        final Vec3 pos = body.position();
+        final double[] heights = new double[WALK_WAYS];
+        Arrays.fill(heights, pos.y);
+        for (double far = WALK_STEP; far <= WALK_BLOCKS; far += WALK_STEP) {
+            for (int i = 0; i < WALK_WAYS; i++) {
+                final double angle = 2 * Math.PI * i / WALK_WAYS;
+                final Vec3 at = new Vec3(pos.x + Math.cos(angle) * far, heights[i], pos.z + Math.sin(angle) * far);
+                boolean cool = true;
+                double height = Double.NaN;
+                for (int corner = 0; corner < 5 && !Double.isNaN(heights[i]); corner++) {
+                    // the middle first, and then all four corners of a player
+                    final double x = corner == 0 ? at.x : at.x + (corner % 2 == 0 ? SIDE : -SIDE);
+                    final double z = corner == 0 ? at.z : at.z + (corner > 2 ? SIDE : -SIDE);
+                    final double ground = body.dryGround(new Vec3(x, at.y + TALL, z));
+                    if (!(Math.abs(ground - at.y) <= WALK_STEP)) {
+                        heights[i] = Double.NaN;
+                        break;
+                    }
+                    height = corner == 0 ? ground : height;
+                    cool &= !body.hurts(new Vec3(x, ground, z));
+                }
+                if (Double.isNaN(heights[i])) {
+                    continue;
+                }
+                heights[i] = height;
+                if (cool) {
+                    return new Vec3(at.x, height, at.z);
+                }
             }
         }
         return null;
     }
 
-    private boolean isDry(final Body body, final Vec3 spot) {
-        for (int x = -SPOT_RADIUS; x <= SPOT_RADIUS; x += SPOT_STEP) {
-            for (int z = -SPOT_RADIUS; z <= SPOT_RADIUS; z += SPOT_STEP) {
-                if (x * x + z * z <= SPOT_RADIUS * SPOT_RADIUS && Double.isNaN(body.dryGround(spot.add(x, 0, z)))) {
-                    return false;
-                }
-            }
+    /**
+     * Between walls a glide can lose all its speed. Then it drops like a stone, and no look slows that down any more before the
+     * ground comes. A firework does. With its nose level it floats down instead, which is fine over land, and over lava or water
+     * only takes longer
+     */
+    private void catchFall(final Body body, final long now, final Move move) {
+        final Vec3 motion = body.motion();
+        final boolean wet = Double.isNaN(body.dryGround(body.position()));
+        final boolean floats = wet && motion.y < 0 && flat(motion) < STALLED;
+        if (this.dives || move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || !floats && this.fallen <= (wet ? FALL_WET : FALL_BLOCKS)
+                || !body.touches(body.position(), new Vec3(0, Math.min(-FALL_SEARCH, motion.y * CATCH_TICKS), 0))
+                || !floats && SwarmAir.glide(motion, SwarmAir.level(motion, move.look, false, SINK), false).y >= -SINK) {
+            return;
         }
-        return true;
+        final Vec3 up = SwarmPilot.unit(SwarmPilot.unit(new Vec3(move.look.x, 0, move.look.z)).add(0, 1, 0));
+        move.look = SwarmAir.avoid(body.position(), motion, up, true, body);
+        move.firework = true;
+        this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
+        // not into the same hole again
+        this.landingPlace = null;
+        this.landingSearch = null;
+    }
+
+    /**
+     * Nothing was found. Rather than away from the little land there is, over it once more
+     */
+    private void turnToPatch(final Vec3 pos) {
+        if (this.landingSearch.patch() != null && (this.patch == null || flat(pos.subtract(this.landingSearch.patch())) < flat(pos.subtract(this.patch)))) {
+            this.patch = this.landingSearch.patch();
+        }
+        if (this.patch == null || this.patchPasses >= PATCH_PASSES) {
+            return;
+        }
+        final Vec3 to = new Vec3(this.patch.x - pos.x, 0, this.patch.z - pos.z);
+        final boolean away = this.landingHeading.dot(to) < 0;
+        if (away && to.length() < PATCH_FAR) {
+            return;
+        }
+        if (away) {
+            this.patchPasses++;
+        }
+        this.landingHeading = SwarmPilot.unit(to);
+    }
+
+    /**
+     * How fast it has to sink to be down before its elytra is worn out, or it falls the rest of the way. One like that loses a
+     * point of durability a second, and glides on all but the last
+     */
+    private double hurry(final Body body) {
+        if (body.elytra() >= WORN_ELYTRA) {
+            return 0;
+        }
+        final double ground = body.dryGround(body.position());
+        return Double.isNaN(ground) ? 0 : (body.position().y - ground) / Math.max(1, (body.elytra() - 2) * 20 - WORN_SPARE_TICKS);
+    }
+
+    /**
+     * Down in a circle around a place that is this way
+     */
+    private void circle(final Body body, final Move move, final Vec3 to, final double radius, final double height) {
+        final Vec3 motion = body.motion();
+        // round the way it is flying already, and a little ahead on the circle, because a glide turns late
+        final Vec3 out = SwarmPilot.unit(to.scale(-1));
+        final Vec3 left = new Vec3(-out.z, 0, out.x);
+        final double side = motion.dot(left) < 0 ? -1 : 1;
+        final double ahead = Math.min(1.2, flat(motion) / radius * TURN_TICKS);
+        final double in = Math.max(-1, Math.min(1, (to.length() - radius) / radius)) + ahead;
+        final Vec3 round = SwarmPilot.unit(left.scale(side).add(out.scale(-in)));
+        // pulling up a little while there's speed to lose, and level to sink the rest
+        final double hurry = this.hurry(body);
+        this.dives = hurry > EASY_SINK && height > FLARE_HEIGHT - motion.y * FLARE_TICKS;
+        final double climb = this.dives ? -EASY_CLIMB - (hurry - EASY_SINK) * CLIMB_PER_SINK
+                : height >= GROUND_SEARCH ? -HIGH_CLIMB : height > FLARE_HEIGHT ? -EASY_CLIMB : motion.length() > 0.7 ? 0.1 : 0;
+        final Vec3 wanted = SwarmPilot.unit(round.add(0, climb, 0));
+        // on the way down it may brush the edge of a higher place
+        final boolean save = !this.dives && this.fallen > FALL_BLOCKS && this.nearGround(body);
+        move.look = SwarmAir.avoid(body.position(), motion, save ? SwarmAir.level(motion, wanted, body.boosted(), SINK) : wanted, body.boosted(), walls(body));
+    }
+
+    /**
+     * Only what is in the way of a level flight from here. Not the ground, which is where a landing is going
+     */
+    private static SwarmAir.Blocks walls(final Body body) {
+        final double y = body.position().y + 0.5;
+        return (feet, way) -> body.touches(new Vec3(feet.x, Math.max(feet.y, y), feet.z), new Vec3(way.x, 0, way.z));
+    }
+
+    private static double flat(final Vec3 v) {
+        return Math.sqrt(v.x * v.x + v.z * v.z);
+    }
+
+    /**
+     * On over what can't be landed on, with fireworks for as long as there are any
+     */
+    private void cross(final Body body, final long now, final Move move, final Vec3 way, final double climb, final boolean mayFire) {
+        final Vec3 motion = body.motion();
+        final boolean canFire = mayFire && !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
+        move.firework = canFire && (climb > 0 || flat(motion) < WAITING_SPEED);
+        final boolean boosted = body.boosted() || move.firework;
+        move.look = SwarmAir.avoid(body.position(), motion, SwarmPilot.unit(way.add(0, boosted ? climb : 0, 0)), boosted, body);
+        if (move.firework) {
+            this.nextFirework = now + FIREWORK_COOLDOWN_TICKS;
+        }
     }
 
     private void look(final Body body, final long now) {
@@ -498,7 +1442,7 @@ public final class SwarmBot {
             if (this.sights.computeIfAbsent(other.name, x -> new SwarmSight(this.sightDelay)).see(other.at, now)) {
                 final SwarmFix fix = this.sights.get(other.name).fix();
                 final JsonObject saw = this.line("saw");
-                saw.addProperty("t", fix.time);
+                saw.addProperty("t", fix.time - this.setBack);
                 saw.addProperty("other", other.name);
                 saw.add("p", vec(fix.at));
                 saw.addProperty("gliding", other.gliding);
@@ -522,7 +1466,27 @@ public final class SwarmBot {
         state.addProperty("rockets", body.fireworks());
         state.addProperty("wing", body.elytra());
         state.addProperty("order", this.newest);
+        if (this.trip != null) {
+            state.addProperty("trip", this.trip.stage);
+        }
         this.out.add(state.toString());
+    }
+
+    /**
+     * For whoever watches the planner. Nobody steers by it
+     */
+    private void showRoute(final Body body, final long now, final boolean there) {
+        this.routeShown = there;
+        final JsonObject route = this.line("route");
+        route.addProperty("t", now);
+        final JsonArray at = new JsonArray();
+        final List<Vec3> ahead = there ? body.routeAhead() : new ArrayList<>();
+        final int points = Math.min(ahead.size(), ROUTE_POINTS);
+        for (int i = 0; i < points; i++) {
+            at.add(vec(ahead.get(points == 1 ? 0 : i * (ahead.size() - 1) / (points - 1))));
+        }
+        route.add("at", at);
+        this.out.add(route.toString());
     }
 
     private void cannot(final long n, final String why, final long now) {

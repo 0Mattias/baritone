@@ -138,32 +138,117 @@ public final class SwarmAir {
      * The wanted look if it stays clear, else the nearest one that does, else the one that stays clear longest
      */
     public static Vec3 avoid(final Vec3 from, final Vec3 motion, final Vec3 wanted, final boolean boosted, final Blocks blocks) {
-        Vec3 best = wanted;
         final boolean stuck = blocks.touches(from);
-        int longest = clearTicks(from, motion, wanted, boosted, blocks, stuck, -1);
-        if (longest == LOOKAHEAD_TICKS) {
-            return wanted;
+        return nearest(wanted, LOOKAHEAD_TICKS, (look, longest) -> clearTicks(from, motion, look, boosted, blocks, stuck, longest)).look;
+    }
+
+    // a firework pushes the player about so many ticks after it's lit, until the bot knows better. the server has it at once
+    static final int LATE_TICKS = 3;
+    static final int NO_FIREWORK = -1;
+
+    /**
+     * A look, and how good it is
+     */
+    static final class Way {
+        final Vec3 look;
+        private final int score;
+
+        private Way(final Vec3 look, final int score) {
+            this.look = look;
+            this.score = score;
+        }
+
+        boolean isClear() {
+            return this.score == CLEAR;
+        }
+
+        boolean isBetterThan(final Way other) {
+            return this.score > other.score;
+        }
+    }
+
+    // what a look is worth that stays clear all the way, for the player and for the server's copy of it
+    private static final int CLEAR = LOOKAHEAD_TICKS * 2 * LOOKAHEAD_TICKS + LOOKAHEAD_TICKS;
+
+    /**
+     * Like {@link #avoid}, and the server's copy of the player stays clear as well. The damage of a wall comes from that copy: on
+     * each tick it starts where the player has just told that it is, and flies on once more. So a turn just in front of a wall is
+     * clear for the player and a hit for the copy. And a firework speeds up the copy a few ticks before the player feels it.
+     *
+     * @param late in how many ticks a firework that is lit pushes the player, 0 when it does already, or {@link #NO_FIREWORK}
+     */
+    static Way fly(final Vec3 from, final Vec3 motion, final Vec3 wanted, final int late, final Blocks blocks) {
+        final boolean stuck = blocks.touches(from);
+        return nearest(wanted, CLEAR, (look, best) -> score(from, motion, look, late, blocks, stuck, best));
+    }
+
+    private static int score(final Vec3 from, final Vec3 motion, final Vec3 look, final int late, final Blocks blocks, final boolean stuck, final int best) {
+        Vec3 pos = from;
+        Vec3 move = motion;
+        Vec3 copy = motion;
+        int clear = 0;
+        int copyClear = 0;
+        boolean copyFlies = true;
+        for (int tick = 0; tick < LOOKAHEAD_TICKS; tick++) {
+            final int left = LOOKAHEAD_TICKS - tick;
+            if ((copyFlies ? Math.min(clear, copyClear) + left : copyClear) * 2 * LOOKAHEAD_TICKS + clear + left <= best) {
+                break; // it can't be the best any more
+            }
+            final boolean pushed = late != NO_FIREWORK && tick >= late;
+            move = glide(move, look, pushed);
+            copy = pushed && tick == 0 ? move : glide(copy, look, late != NO_FIREWORK);
+            if (!blocks.touchesMoving(pos, move)) {
+                clear++;
+            } else if (!stuck) {
+                break;
+            }
+            pos = pos.add(move);
+            if (copyFlies && !blocks.touchesMoving(pos, new Vec3(copy.x, 0, copy.z))) { // a floor does it no harm
+                copyClear++;
+            } else if (!stuck) {
+                copyFlies = false;
+            }
+            if (late == NO_FIREWORK || pushed) {
+                copy = move;
+            }
+        }
+        return Math.min(clear, copyClear) * 2 * LOOKAHEAD_TICKS + clear;
+    }
+
+    @FunctionalInterface
+    private interface Score {
+        /**
+         * @param best looks no further once it can't be more than this
+         */
+        int of(Vec3 look, int best);
+    }
+
+    /**
+     * The look nearest to the wanted one that is worth as much as one can be, else the best of all
+     */
+    private static Way nearest(final Vec3 wanted, final int full, final Score score) {
+        Vec3 best = wanted;
+        int most = score.of(wanted, -1);
+        if (most == full) {
+            return new Way(wanted, most);
         }
         // two directions square to the wanted one, the first of them level
         final Vec3 side = SwarmPilot.unit(Math.abs(wanted.y) > 0.999 ? new Vec3(1, 0, 0) : new Vec3(-wanted.z, 0, wanted.x));
         final Vec3 up = side.cross(wanted);
-        for (int ring = 1; ring <= RINGS; ring++) {
+        for (int ring = 1; ring <= RINGS && most < full; ring++) {
             final double off = ring * RING_STEP;
             for (int i = 0; i < RING_DIRECTIONS; i++) {
                 final double around = i * 2 * Math.PI / RING_DIRECTIONS;
                 final Vec3 look = wanted.scale(Math.cos(off))
                         .add(side.scale(Math.sin(off) * Math.cos(around)))
                         .add(up.scale(Math.sin(off) * Math.sin(around)));
-                final int ticks = clearTicks(from, motion, look, boosted, blocks, stuck, longest);
-                if (ticks > longest) {
-                    longest = ticks;
+                final int worth = score.of(look, most);
+                if (worth > most) {
+                    most = worth;
                     best = look;
                 }
             }
-            if (longest == LOOKAHEAD_TICKS) {
-                break;
-            }
         }
-        return best;
+        return new Way(best, most);
     }
 }

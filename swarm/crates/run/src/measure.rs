@@ -33,8 +33,9 @@ impl Trouble {
         (!all.is_empty()).then(|| all.join(" and "))
     }
 }
-/// Dead, or already back at the spawn point: nobody flies that far from one state to the next.
-pub fn lost(before: &State, after: &State) -> bool { before.hp > 0. && after.hp <= 0. || len(sub(after.p, before.p)) > 40. + 4. * (after.t - before.t).max(0) as f64 }
+/// Dead, or already back at the spawn point: nobody flies that far from one state to the next. A server that stood still puts
+/// everybody back by as much, but whoever is still gliding is no newcomer.
+pub fn lost(before: &State, after: &State) -> bool { before.hp > 0. && after.hp <= 0. || !after.gliding && len(sub(after.p, before.p)) > 40. + 4. * (after.t - before.t).max(0) as f64 }
 
 #[derive(Clone, Debug)]
 pub struct Flight {
@@ -164,6 +165,8 @@ mod tests {
         assert_eq!(Trouble::of(&dead, &[]), Trouble { walls: 1, down: true, died: true });
         // The state in between can be missing when the game puts a player back at once.
         assert!(Trouble::of(&states(&[(0, 0., 20., true), (2, 300., 20., false)]), &[]).died);
+        // A server that stood still puts everybody back to where it last saw them.
+        assert_eq!(Trouble::of(&states(&[(0, 82., 20., true), (2, 0., 20., true)]), &[]), Trouble::default());
         assert_eq!(Trouble::of(&states(&[(0, 0., 20., true), (2, 3., 20., false)]), &[]).say().unwrap(), "came down");
     }
 }

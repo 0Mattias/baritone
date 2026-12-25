@@ -108,6 +108,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
             // this would use whatever is in its place until then, and throw it if that's an ender pearl
             setInputForceState(Input.CLICK_RIGHT, false);
         }
+        baritone.getSwarmProcess().guardClicks();
         Level world = ctx.world();
         if (refused.tick(pos -> world.getBlockState(pos), this::hasOtherReason)) {
             Helper.HELPER.logDirect("The server puts back what I break or place here, so I'll leave that alone for five minutes");
