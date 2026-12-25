@@ -140,6 +140,12 @@ public class SwarmGroundTest {
         return progress[0];
     }
 
+    private void wait(final int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            this.ground.tick();
+        }
+    }
+
     private PathingCommand builderTick(final boolean calcFailed) {
         return this.builder.onTick(calcFailed, true);
     }
@@ -278,6 +284,9 @@ public class SwarmGroundTest {
         context = new CalculationContext(this.yard.baritone);
         assertTrue(context.breakCostMultiplierAt(1, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF);
         this.walk.onTick(true, true);
+        assertFalse("that search may have begun before it was allowed to", this.ground.look(go).noWay);
+        this.wait(40);
+        this.walk.onTick(true, true);
         assertTrue(this.ground.look(go).noWay);
     }
 
@@ -340,6 +349,9 @@ public class SwarmGroundTest {
         assertFalse(this.ground.look(go).noWay);
         context = new CalculationContext(this.yard.baritone);
         assertEquals("unless there's no other way", 1, context.breakCostMultiplierAt(1, 66, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        this.walk.onTick(true, true);
+        assertFalse("that search may have begun before it was allowed to", this.ground.look(go).noWay);
+        this.wait(40);
         this.walk.onTick(true, true);
         assertTrue(this.ground.look(go).noWay);
     }
@@ -585,7 +597,10 @@ public class SwarmGroundTest {
         assertNotNull("it doesn't place it from in there", goal);
         assertFalse(goal.isInGoal(5, 65, 5));
         assertTrue(goal.isInGoal(3, 65, 5) || goal.isInGoal(3, 64, 5));
+        final BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        assertEquals("not up through the ceiling, that would be the next hole", COST_INF, this.builder.new BuilderCalculationContext().breakCostMultiplierAt(5, 67, 5, planks), 0);
         this.builderTick(true);
+        assertTrue("unless there's no other way", this.builder.new BuilderCalculationContext().breakCostMultiplierAt(5, 67, 5, planks) < COST_INF);
         this.builderTick(true);
         assertNull("unless there's no other way", this.builderTick(false).goal);
     }
@@ -958,6 +973,27 @@ public class SwarmGroundTest {
         assertFalse(progress.done);
         this.ground.tick();
         assertEquals(Map.of("wheat", 5, "dirt", 1), this.ground.bag());
+    }
+
+    /**
+     * It has built itself in. The search that goes on when it's allowed to dig fails as well, and that isn't the last word
+     */
+    @Test
+    public void digsItsWayOutToAChest() {
+        this.chest();
+        final SwarmTask task = SwarmTask.chest("c", true, new int[]{8, 64, 8}, Map.of());
+        final SwarmChestProcess process = this.yard.baritone.getSwarmChestProcess();
+        assertNull(this.ground.begin(task));
+        process.onTick(true, true);
+        assertFalse(this.ground.look(task).noWay);
+        assertEquals(1, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(1, 66, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        this.wait(1);
+        process.onTick(true, true);
+        assertFalse(this.ground.look(task).noWay);
+        this.wait(40);
+        assertFalse(this.ground.look(task).noWay);
+        process.onTick(true, true);
+        assertTrue(this.ground.look(task).noWay);
     }
 
     @Test

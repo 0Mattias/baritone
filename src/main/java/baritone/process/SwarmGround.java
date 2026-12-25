@@ -106,6 +106,9 @@ final class SwarmGround implements SwarmWork.Ground {
     private CompletableFuture<Read> file;
     private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
     private static final int MAX_TICKS_TO_PICK_UP = 200;
+    private static final int TICKS_FOR_A_SEARCH = 40;
+    private long ticks;
+    private long allowedAt; // to dig, or to jump down
     private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to
     private int picksUp; // the drop that it's on its way to
     private int ticksToPickUp;
@@ -256,6 +259,7 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     void tick() {
+        this.ticks++;
         this.bag = null;
         this.look();
     }
@@ -512,7 +516,15 @@ final class SwarmGround implements SwarmWork.Ground {
         } else {
             this.anyWay = true;
         }
+        this.allowedAt = this.ticks;
         this.update(task);
+    }
+
+    /**
+     * Whether a search that failed just now may be one that began with what was allowed before
+     */
+    private boolean isTooEarly() {
+        return this.anyWay && this.ticks - this.allowedAt < TICKS_FOR_A_SEARCH;
     }
 
     private boolean jumpHelps(final int down) {
@@ -555,8 +567,10 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmWork.Progress lookAtWalk(final SwarmTask task) {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
         final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
-        if (state == SwarmWalkProcess.State.NO_WAY && !this.anyWay) {
-            this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
+        if (state == SwarmWalkProcess.State.NO_WAY && (!this.anyWay || this.isTooEarly())) {
+            if (!this.anyWay) {
+                this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
+            }
             this.walk(task);
             return progress;
         }
@@ -574,7 +588,7 @@ final class SwarmGround implements SwarmWork.Ground {
         progress.away = Math.sqrt(ctx.playerFeet().distToCenterSqr(task.to[0] + 0.5, task.to[1] + 0.5, task.to[2] + 0.5));
         progress.done = state == SwarmChestProcess.State.DONE;
         progress.full = state == SwarmChestProcess.State.FULL;
-        progress.noWay = state == SwarmChestProcess.State.NO_WAY || process.pollNoWay() && this.isHopeless(task);
+        progress.noWay = state == SwarmChestProcess.State.NO_WAY || process.pollNoWay() && !this.isTooEarly() && this.isHopeless(task);
         if (progress.done || progress.full) {
             final JsonObject chest = new JsonObject();
             chest.addProperty("k", "chest");
@@ -593,7 +607,7 @@ final class SwarmGround implements SwarmWork.Ground {
         progress.away = Math.sqrt(feet.distSqr(new BlockPos(task.to[0], task.to[1], task.to[2])));
         progress.out = process.state() == SwarmFishProcess.State.OUT;
         progress.full = process.state() == SwarmFishProcess.State.FULL;
-        progress.noWay = process.state() == SwarmFishProcess.State.NO_WAY || process.pollNoWay() && this.isHopeless(task);
+        progress.noWay = process.state() == SwarmFishProcess.State.NO_WAY || process.pollNoWay() && !this.isTooEarly() && this.isHopeless(task);
         return progress;
     }
 
