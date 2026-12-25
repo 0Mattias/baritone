@@ -68,6 +68,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import static baritone.utils.BaritoneMath.fastCeil;
 import static baritone.utils.BaritoneMath.fastFloor;
@@ -159,6 +160,9 @@ public final class ElytraBehavior implements Helper {
     private static final int MIN_CACHE_CULL_DISTANCE = 1024; // the corner of 32 chunks view distance is at 724
 
     private static final long SEGMENT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(1);
+    // no flight strays this far from its path by itself
+    private static final double LOST_DISTANCE = 192;
+    private static final double NEAR_GOAL_DISTANCE = 192;
 
     public final class PathManager {
 
@@ -179,7 +183,12 @@ public final class ElytraBehavior implements Helper {
         // like ticksNearUnchanged, but asking for a new segment or touching the ground doesn't start it over
         private int ticksWithoutProgress;
         private long saidRecomputeFailedAt;
+        // see lookFromHereWhenLost
+        private boolean lost;
+        private long lookFromHereAt = System.nanoTime();
         private int playerNear;
+        // see setLastPath
+        private boolean lastPath;
 
         public PathManager() {
             // lol imagine initializing fields normally
@@ -202,6 +211,13 @@ public final class ElytraBehavior implements Helper {
                 if (this.maxPlayerNear > prevMaxNear && prevMaxNear > 0) {
                     this.ticksWithoutProgress = 0;
                 }
+            }
+
+            if (this.lastPath) {
+                return;
+            }
+            if (this.lookFromHereWhenLost()) {
+                return;
             }
 
             int minY = ctx.world().dimensionType().minY();
@@ -252,6 +268,36 @@ public final class ElytraBehavior implements Helper {
                             }
                         }
                     });
+        }
+
+        /**
+         * The server can put the player somewhere else altogether, and the path stays where it was: with a home or a
+         * warp, or because it had something to say about where they are. Nothing else here asks for another one then. The
+         * chunks around the old one aren't there any more, which looks like they aren't there yet.
+         *
+         * @return Whether the path is somewhere else
+         */
+        private boolean lookFromHereWhenLost() {
+            final BetterBlockPos nearest = this.path.get(this.playerNear);
+            final BetterBlockPos feet = ctx.playerFeet();
+            // not the height: a path above the build limit is that far above somebody who fell off it
+            final double x = nearest.x - feet.x;
+            final double z = nearest.z - feet.z;
+            if (process.state == ElytraProcess.State.LANDING || process.state == ElytraProcess.State.GET_TO_JUMP || process.state == ElytraProcess.State.PAUSE
+                    || x * x + z * z < LOST_DISTANCE * LOST_DISTANCE) {
+                this.lost = false;
+                return false;
+            }
+            if (!this.recalculating && System.nanoTime() - this.lookFromHereAt >= 0) {
+                this.lookFromHereAt = System.nanoTime() + SEGMENT_RETRY_DELAY_NANOS;
+                if (!this.lost) {
+                    logDirect("A long way off the path, looking for a new one from here");
+                    this.lost = true;
+                }
+                this.recalculating = true;
+                this.pathToDestination();
+            }
+            return true;
         }
 
         /**
@@ -322,7 +368,12 @@ public final class ElytraBehavior implements Helper {
                         if (ex != null) {
                             final Throwable cause = ex.getCause();
                             if (cause instanceof PathCalculationException) {
-                                if (pathStart.equals(this.failedSegmentStart)) {
+                                final double x = pathStart.x - ElytraBehavior.this.destination.x;
+                                final double z = pathStart.z - ElytraBehavior.this.destination.z;
+                                if (x * x + z * z < NEAR_GOAL_DISTANCE * NEAR_GOAL_DISTANCE) {
+                                    // the goal itself is often in rock, or the way to it is too narrow. it lands beside it
+                                    logVerbose("Failed to compute the last segment");
+                                } else if (pathStart.equals(this.failedSegmentStart)) {
                                     logVerbose("Failed to compute next segment again");
                                 } else {
                                     logDirect("Failed to compute next segment");
@@ -342,6 +393,7 @@ public final class ElytraBehavior implements Helper {
 
         public void clear() {
             this.path = NetherPath.emptyPath();
+            this.lastPath = false;
             this.completePath = true;
             this.recalculating = false;
             this.failedSegmentStart = null;
@@ -363,10 +415,29 @@ public final class ElytraBehavior implements Helper {
                 }
             }
             this.path = new NetherPath(path);
+            this.lastPath = false;
             this.completePath = segment.isFinished();
             this.playerNear = 0;
             this.ticksNearUnchanged = 0;
             this.maxPlayerNear = 0;
+        }
+
+        /**
+         * Fly this path as it is, wherever it ends. It's for places that the pathfinder can't fly in, so it would only
+         * put its own path in the place of this one
+         */
+        public void setLastPath(final List<BetterBlockPos> path) {
+            this.clear();
+            this.path = new NetherPath(path);
+            this.lastPath = true;
+        }
+
+        /** Let the pathfinder have its way again */
+        public void dropLastPath() {
+            if (this.lastPath) {
+                this.lastPath = false;
+                this.completePath = false; // it wasn't one to the goal
+            }
         }
 
         public NetherPath getPath() {
@@ -378,6 +449,11 @@ public final class ElytraBehavior implements Helper {
             return this.ticksWithoutProgress > 100;
         }
 
+        /** It's waiting for something that isn't its fault */
+        public void forgetStall() {
+            this.ticksWithoutProgress = 0;
+        }
+
         public int getNear() {
             return this.playerNear;
         }
@@ -386,7 +462,11 @@ public final class ElytraBehavior implements Helper {
         private CompletableFuture<Void> path0(BlockPos src, BlockPos dst, UnaryOperator<UnpackedSegment> operator) {
             return ElytraBehavior.this.pathFinder.pathFindAsync(src, dst)
                     .thenApply(operator)
-                    .thenAcceptAsync(this::setPath, ctx.minecraft()::execute);
+                    .thenAcceptAsync(segment -> {
+                        if (!this.lastPath) { // may have been set while this was being looked for
+                            this.setPath(segment);
+                        }
+                    }, ctx.minecraft()::execute);
         }
 
         // required read lock to be held
