@@ -39,9 +39,12 @@ pub struct Settings {
     /// Ticks for the whole job, and how long to look for the player when nobody sees them.
     pub limit: i64,
     pub patience: i64,
+    /// Of the players who get out of sight, the share that stays about there instead of going on. Below 0
+    /// they are looked for like a runner, to compare with.
+    pub about: f64,
 }
 impl Settings {
-    pub fn new(ward: &str) -> Settings { Settings { ward: ward.into(), foes: vec![], friends: vec![], min: 1, max: 8, floor: 64., roof: 320., ring: 3.2, out: 15., chase: 0, soon: 90., leash: 90., wary: false, limit: 72_000, patience: 1200 } }
+    pub fn new(ward: &str) -> Settings { Settings { ward: ward.into(), foes: vec![], friends: vec![], min: 1, max: 8, floor: 64., roof: 320., ring: 3.2, out: 15., chase: 0, soon: 90., leash: 90., wary: false, limit: 72_000, patience: 1200, about: 0.25 } }
 }
 
 /// The speed that is reckoned with for somebody who dives at the player.
@@ -89,7 +92,7 @@ impl Job for Escort {
             let acts = match last {
                 Some((_, age)) if age > self.set.patience => return end(Stage::Off(format!("lost {}", self.set.ward))),
                 Some((f, _)) => {
-                    let cloud = self.cloud.get_or_insert_with(|| Cloud::new(From::Last(f), v.now));
+                    let cloud = self.cloud.get_or_insert_with(|| Cloud::new(if self.set.about < 0. { From::Last(f) } else { From::Friend(f, self.set.about) }, v.now));
                     let eyes: Vec<Vec3> = v.crew.iter().filter_map(|b| Some(b.fix()?.on(v.now))).collect();
                     cloud.step(v.now, &eyes, v.far);
                     let h = y(f.at[1]);

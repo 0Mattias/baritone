@@ -1,5 +1,5 @@
 //! One flight of each kind of job, flown by the new way or by the simple one that it is compared with.
-use crate::{sky::{Event, Net, Sky}, souls::{Attacker, Passer, Route, Runner, Style, anywhere}};
+use crate::{sky::{Brain, Event, Move, Net, Scene, Sky}, souls::{Attacker, Passer, Route, Runner, Style, anywhere}};
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 use swarm_link::{Act, Vec3};
@@ -142,6 +142,68 @@ pub fn lost(w: &World, c: &Case, new: bool, seed: u64, mut film: Film) -> Outcom
     }
     o.good = o.when.is_some_and(|t| t <= 1200);
     o.note = format!("out of sight for {gone}");
+    o.lost = dead(&s);
+    o
+}
+
+/// Whoever the bots are to stay with set out before them. The first three are for tuning.
+pub const AHEAD: [&str; 7] = ["circles there", "bends a lot", "comes back", "lands there", "wide circles", "bends", "straight on"];
+/// Goes to a place and round it, or sits down there.
+struct Errand { to: Vec3, round: f64, k: usize, rest: bool, over: f64 }
+impl Brain for Errand {
+    fn think(&mut self, s: &Scene) -> Move {
+        let a = self.k as f64 * TAU / 4.;
+        let to = [self.to[0] + self.round * a.cos(), 0., self.to[2] + self.round * a.sin()];
+        let (p, y) = (s.me.p, s.w.top(s.me.p[0], s.me.p[2]).max(s.w.top(s.me.p[0] + s.me.v[0] * 40., s.me.p[2] + s.me.v[2] * 40.)) + self.over);
+        let d = [to[0] - p[0], 0., to[2] - p[2]];
+        if len(d) < 30. { self.k += 1; }
+        // Sitting down is to fly round as slowly as it goes.
+        let slow = self.rest && len(d) < 60.;
+        let look = unit([unit(d)[0], ((y - p[1]) / 40.).clamp(-0.4, 0.6), unit(d)[2]]);
+        let fire = !slow || s.me.v[0].hypot(s.me.v[2]) < 0.8;
+        Move { look: swarm_train::body::avoid(s.w, p, s.me.v, look, fire || s.me.burn > 0, 0.25), fire, hits: vec![], gone: false }
+    }
+}
+pub fn ahead(w: &World, c: &Case, about: f64, seed: u64, mut film: Film) -> Outcome {
+    let (floor, roof) = w.span();
+    let roof = if w.open() { 1000. } else { roof };
+    let mut s = Sky::new(w, c.net, Rules::default(), seed);
+    let g = &mut Rng::new(seed ^ 0xF21E);
+    let (x, z, a) = (g.range(0., 2048.), g.range(0., 2048.), anywhere(g));
+    let p = s.free(x, z, 40.);
+    let far = c.net.range + g.range(100., 500.);
+    let to = [x + far * a.cos(), 0., z + far * a.sin()];
+    let v = mul([a.cos(), 0., a.sin()], 1.6);
+    let errand = |round, rest| -> Box<dyn Brain + Send> { Box::new(Errand { to, round, k: 0, rest, over: 60. }) };
+    let brain: Box<dyn Brain + Send> = match c.kind {
+        0 => errand(100., false),
+        1 => Box::new(Passer { route: Route::new(a, 60., 300., seed) }),
+        2 => errand(far, false),
+        3 => errand(30., true),
+        4 => errand(300., false),
+        5 => Box::new(Passer { route: Route::new(a, 60., 1200., seed) }),
+        _ => Box::new(Passer { route: Route::new(a, 60., 0., seed) }),
+    };
+    s.add_soul("ward", p, v, brain);
+    for i in 0..c.n { let q = add(p, [8. * i as f64, 1., 8.]); s.add_bot(q, mul(v, 0.8)); }
+    let mut o = Outcome::default();
+    // They wait where they are, until he has been out of sight for a while.
+    let mut since = None;
+    while s.t < 8000 {
+        let ev = s.tick();
+        if let Some(f) = film.as_deref_mut() { f.push(frame(&s, &ev)); }
+        if !s.souls[0].b.up { o.note = "the player died".into(); break; }
+        match since {
+            None if s.t > 100 && !s.seen(0) => { since = Some(s.t + 100 + g.below(900) as i64); }
+            None => {}
+            Some(t) if s.t == t => { s.planner.add(Escort::new(escort::Settings { floor, roof, about, patience: 100_000, ..escort::Settings::new("ward") })); }
+            Some(t) if s.t > t && s.seen(0) => { o.when = Some(s.t - t); break; }
+            Some(t) if s.t > t + 3600 => break,
+            _ => {}
+        }
+    }
+    o.good = o.when.is_some_and(|t| t <= 1200);
+    o.share = o.when.is_some() as u8 as f64;
     o.lost = dead(&s);
     o
 }

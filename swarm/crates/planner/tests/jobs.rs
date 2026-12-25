@@ -182,3 +182,15 @@ fn a_bot_that_does_not_know_how_is_never_sent_for_supplies() {
     c.p.add(Escort::new(escort::Settings::new("ward")));
     for r in (3..60).rev() { for b in &mut c.bots { b.2 = r; } c.run(26, &[("ward", [10., 150., 3.], STILL)]); assert!(c.acts.values().all(|a| a.name() != "refill"), "{:?}", c.acts); }
 }
+
+/// Three bots waited while the player set out, and then flew thousands of blocks past the place where he went round and round.
+#[test]
+fn one_goes_after_a_player_the_way_they_went() {
+    let mut c = Crew::new(Rules::default(), &row(3), &ALL);
+    c.p.add(Escort::new(escort::Settings::new("ward")));
+    c.run(180, &[("ward", [0., 150., 0.], [1.6, 0., 0.3])]);
+    c.run(200, &[]);
+    let ways: Vec<Vec3> = c.acts.values().map(|a| match a { Act::Sweep { vel, .. } | Act::Fly { vel, .. } => *vel, a => panic!("{a:?}") }).collect();
+    let there = |v: &Vec3| (v[0] * 1.6 + v[2] * 0.3) / (v[0].hypot(v[2]) * 1.6f64.hypot(0.3));
+    assert_eq!(ways.iter().filter(|v| there(v) > 0.99).count(), 1, "{ways:?}");
+}
