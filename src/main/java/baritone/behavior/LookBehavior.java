@@ -104,11 +104,11 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
                 // Reset the player's rotations back to their original values
                 if (this.prevRotation != null) {
                     this.smoothYawBuffer.addLast(this.target.rotation.getYaw());
-                    while (this.smoothYawBuffer.size() > Baritone.settings().smoothLookTicks.value) {
+                    while (this.smoothYawBuffer.size() > Math.max(0, Baritone.settings().smoothLookTicks.value)) {
                         this.smoothYawBuffer.removeFirst();
                     }
                     this.smoothPitchBuffer.addLast(this.target.rotation.getPitch());
-                    while (this.smoothPitchBuffer.size() > Baritone.settings().smoothLookTicks.value) {
+                    while (this.smoothPitchBuffer.size() > Math.max(0, Baritone.settings().smoothLookTicks.value)) {
                         this.smoothPitchBuffer.removeFirst();
                     }
                     if (this.target.mode == Target.Mode.SERVER) {

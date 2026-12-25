@@ -29,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -53,6 +54,12 @@ public class FenceGateTest {
             }
         }
         world.standAt(5.5, 61, 5.5);
+        world.joinGame();
+    }
+
+    @After
+    public void leaveGame() {
+        TestWorld.leaveGame();
     }
 
     private void gate(BlockPos pos, Direction facing) {

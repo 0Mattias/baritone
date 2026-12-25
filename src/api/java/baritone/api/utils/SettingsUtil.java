@@ -121,6 +121,9 @@ public class SettingsUtil {
             forEachLine(settingsByName(settingsName), line -> {
                 Matcher matcher = SETTING_PATTERN.matcher(line);
                 if (!matcher.matches()) {
+                    if (readEmpty(settings, line)) {
+                        return;
+                    }
                     Helper.HELPER.logDirect("Invalid syntax in setting file: " + line);
                     lines.add(new Line(line, line.trim().split("[\\s=:]+", 2)[0].toLowerCase(Locale.ROOT)));
                     return;
@@ -168,6 +171,20 @@ public class SettingsUtil {
             ex.printStackTrace();
         }
         rememberValues(settings);
+    }
+
+    /**
+     * What we write for a list with nothing in it, which some are by default
+     */
+    private static boolean readEmpty(Settings settings, String line) {
+        String name = line.trim().replaceFirst("\\s*[=:]$", "").toLowerCase(Locale.ROOT);
+        Settings.Setting setting = settings.byLowerName.get(name);
+        if (setting == null || setting.isJavaOnly() || !(setting.value instanceof List || setting.value instanceof Map || "".equals(setting.defaultValue))) {
+            return false;
+        }
+        lines.add(new Line(line, name));
+        parseAndApply(settings, name, "");
+        return true;
     }
 
     private static void rememberValues(Settings settings) {
@@ -429,6 +446,9 @@ public class SettingsUtil {
         LIST() {
             @Override
             public Object parse(Type type, String raw) {
+                if (raw.isBlank()) {
+                    return new ArrayList<>();
+                }
                 Type elementType = ((ParameterizedType) type).getActualTypeArguments()[0];
                 Parser parser = Parser.getParser(elementType);
                 return Stream.of(raw.split(","))
@@ -454,6 +474,9 @@ public class SettingsUtil {
         MAPPING() {
             @Override
             public Object parse(Type type, String raw) {
+                if (raw.isBlank()) {
+                    return new HashMap<>();
+                }
                 Type keyType = ((ParameterizedType) type).getActualTypeArguments()[0];
                 Type valueType = ((ParameterizedType) type).getActualTypeArguments()[1];
                 Parser keyParser = Parser.getParser(keyType);

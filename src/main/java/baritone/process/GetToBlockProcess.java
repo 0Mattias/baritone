@@ -22,6 +22,7 @@ import baritone.api.pathing.goals.*;
 import baritone.api.process.IGetToBlockProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.Rotation;
@@ -31,12 +32,16 @@ import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 public final class GetToBlockProcess extends BaritoneProcessHelper implements IGetToBlockProcess {
 
@@ -47,6 +52,9 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
 
     private int tickCount = 0;
     private int arrivalTickCount = 0;
+    private ResourceKey<Level> dimension; // where the known locations are
+    private boolean exploreAtAnyCost; // as in MineProcess
+    private volatile boolean rescanning; // on another thread
 
     public GetToBlockProcess(Baritone baritone) {
         super(baritone);
@@ -54,11 +62,17 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
 
     @Override
     public void getToBlock(BlockOptionalMeta block) {
+        baritone.getPathingControlManager().orderGiven(this);
+        if (!String.valueOf(gettingTo).equals(String.valueOf(block))) {
+            baritone.getPathingControlManager().startOver(this);
+        }
         onLostControl();
         gettingTo = block;
         start = ctx.playerFeet();
         blacklist = new ArrayList<>();
         arrivalTickCount = 0;
+        dimension = ctx.world().dimension();
+        exploreAtAnyCost = false;
         rescan(new ArrayList<>(), new GetToBlockCalculationContext(false));
     }
 
@@ -75,16 +89,36 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         // before the check for none, or exploring never finds what it is looking for
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
         if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0) { // big brain
-            List<BlockPos> current = new ArrayList<>(knownLocations);
             CalculationContext context = new GetToBlockCalculationContext(true);
-            Baritone.getExecutor().execute(() -> rescan(current, context));
+            forgetOtherDimension(context.world.dimension());
+            if (!rescanning) { // it can take longer than the interval, so don't start another one on top of it
+                List<BlockPos> current = new ArrayList<>(knownLocations);
+                rescanning = true;
+                Baritone.getExecutor().execute(() -> {
+                    try {
+                        rescan(current, context);
+                    } finally {
+                        rescanning = false;
+                    }
+                });
+            }
+        }
+        if (mineGoalUpdateInterval == 0) {
+            forgetOtherDimension(ctx.world().dimension());
         }
         if (knownLocations.isEmpty()) {
-            if (Baritone.settings().exploreForBlocks.value && !calcFailed) {
+            if (Baritone.settings().exploreForBlocks.value && (!calcFailed || !exploreAtAnyCost)) {
+                exploreAtAnyCost |= calcFailed; // a tunnel was too expensive for it. so ask for more, see MineProcess.updateGoal
+                double weight = exploreAtAnyCost ? 5 : 1;
                 return new PathingCommand(new GoalRunAway(1, start) {
                     @Override
                     public boolean isInGoal(int x, int y, int z) {
                         return false;
+                    }
+
+                    @Override
+                    public double heuristic(int x, int y, int z) {
+                        return super.heuristic(x, y, z) * weight;
                     }
 
                     @Override
@@ -128,10 +162,27 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         return new PathingCommand(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
     }
 
+    /**
+     * After a portal or a death the places are at the same numbers in another world. Until their chunks load here we'd take
+     * them for ones that are there
+     */
+    private void forgetOtherDimension(ResourceKey<Level> now) {
+        if (now == dimension) {
+            return;
+        }
+        start = ctx.playerFeet();
+        dimension = now;
+        knownLocations = new ArrayList<>();
+        blacklist.clear();
+    }
+
     // blacklist the closest block and its adjacent blocks
     public synchronized boolean blacklistClosest() {
         List<BlockPos> newBlacklist = new ArrayList<>();
-        knownLocations.stream().min(Comparator.comparingDouble(ctx.playerFeet()::distSqr)).ifPresent(newBlacklist::add);
+        knownLocations.stream().min(Comparator.comparingDouble(ctx.playerFeet()::distSqr)).ifPresent(closest -> {
+            newBlacklist.add(closest);
+            knownLocations.remove(closest);
+        });
         outer:
         while (true) {
             for (BlockPos known : knownLocations) {
@@ -150,7 +201,7 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
                     break outer;
             }
         }
-        logDebug("Blacklisting unreachable locations " + newBlacklist);
+        logDebug("Blacklisting unreachable locations " + newBlacklist.stream().map(BetterBlockPos::from).collect(Collectors.toList()));
         blacklist.addAll(newBlacklist);
         return !newBlacklist.isEmpty();
     }
@@ -208,8 +259,8 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         // so every mineGoalUpdateInterval ticks the client thread sat and waited for a whole world scan to finish
         List<BlockPos> positions = MineProcess.searchWorld(context, new BlockOptionalMetaLookup(target), 64, known, blacklistSnapshot, Collections.emptyList());
         synchronized (this) {
-            if (gettingTo != target) {
-                return; // we're getting to something else now (or nothing), this answer is for the old one
+            if (gettingTo != target || context.world.dimension() != dimension) {
+                return; // we're getting to something else now (or nothing), or somewhere else, this answer is for the old one
             }
             positions.removeIf(blacklist::contains);
             knownLocations = positions;
@@ -256,11 +307,11 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         return block == Blocks.NETHER_PORTAL;
     }
 
-    private boolean rightClickOnArrival(Block block) {
+    static boolean rightClickOnArrival(Block block) {
         if (!Baritone.settings().rightClickContainerOnArrival.value) {
             return false;
         }
-        return block == Blocks.CRAFTING_TABLE || block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE || block == Blocks.ENDER_CHEST || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST;
+        return block == Blocks.CRAFTING_TABLE || block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER || block == Blocks.ENDER_CHEST || block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.BARREL || block instanceof ShulkerBoxBlock;
     }
 
     private boolean blockOnTopMustBeRemoved(Block block) {

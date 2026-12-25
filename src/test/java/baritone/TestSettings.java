@@ -20,6 +20,7 @@ package baritone;
 import baritone.api.Settings;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.registries.VanillaRegistries;
@@ -70,6 +71,7 @@ public final class TestSettings {
                 Field gameDirectory = Minecraft.class.getDeclaredField("gameDirectory");
                 gameDirectory.setAccessible(true);
                 gameDirectory.set(mc, game.toFile());
+                TestBaritone.set(Minecraft.class, mc, "gui", TestBaritone.allocate(Gui.class)); // which has the screen, and none is open
                 Field instance = Minecraft.class.getDeclaredField("instance");
                 instance.setAccessible(true);
                 instance.set(null, mc);

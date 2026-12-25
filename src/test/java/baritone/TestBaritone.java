@@ -18,11 +18,15 @@
 package baritone;
 
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.IPlayerController;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerEquipment;
+import net.minecraft.world.level.GameType;
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
@@ -55,6 +59,22 @@ public final class TestBaritone {
     }
 
     /**
+     * What a {@link baritone.pathing.movement.CalculationContext} wants to know of the game mode, and the usual reach
+     */
+    public static IPlayerController controller(GameType mode) {
+        return (IPlayerController) Proxy.newProxyInstance(TestBaritone.class.getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getGameType":
+                    return mode;
+                case "getBlockReachDistance":
+                    return 4.5;
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+    }
+
+    /**
      * One of the game's objects without running its constructor, which would want a game. Every field is still empty
      */
     public static <T> T allocate(Class<T> type) {
@@ -71,6 +91,8 @@ public final class TestBaritone {
      * What the constructor of an allocated player would have made to keep items in, all of it empty
      */
     public static void giveInventory(Player player) {
+        player.setId(1000); // without one it can't be compared with anybody
+        set(Entity.class, player, "type", EntityTypes.PLAYER); // the game looks up there what fits into a slot
         PlayerEquipment equipment = new PlayerEquipment(player); // which has the main hand in the inventory
         set(LivingEntity.class, player, "equipment", equipment);
         set(Player.class, player, "inventory", new Inventory(player, equipment));

@@ -20,33 +20,57 @@ package baritone.behavior;
 import baritone.Baritone;
 import baritone.api.behavior.IPathingBehavior;
 import baritone.api.event.events.*;
+import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
+import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
+import baritone.api.utils.Pair;
 import baritone.api.utils.PathCalculationResult;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
+import baritone.api.utils.VecUtils;
+import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.calc.AbstractNodeCostSearch;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.LavaSwim;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
+import baritone.process.ElytraProcess;
+import baritone.utils.BlockStateInterface;
 import baritone.utils.PathRenderer;
 import baritone.utils.PathingCommandContext;
+import baritone.utils.PlacedBlocks;
+import baritone.utils.PlayerMovementInput;
 import baritone.utils.pathing.Favoring;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 public final class PathingBehavior extends Behavior implements IPathingBehavior, Helper {
 
@@ -72,19 +96,75 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private IBaritoneProcess failedFor; // and that's the one
     private boolean failedInTick; // and not between two
 
+    // normally every chunk around the player is there. when one isn't, the server is slow, and a search that failed
+    // because of that is tried again for half a minute before the process hears of it
+    private static final int MAX_TICKS_WITHOUT_CHUNKS = 600;
+    private static final int TICKS_BETWEEN_TRIES = 20;
+    private int ticksWithoutChunks; // since the first of those searches, 0 if there was none. until there's a path
+    private int ticksUntilNextTry;
+
+    private int ticksLanding; // since we ended creative flight to have a place to start from, 0 if we didn't
+
+    // a server can have a bad minute and put us back a lot for no reason, so try the same way a few times
+    private static final int MAX_WAYS_PUT_BACK = 3;
+    private volatile int setbacks; // how often the server has moved us
+    private BetterBlockPos putBackAt;
+    private long putBackMS;
+    private int waysPutBack;
+
+    // something we can't see, like a shulker in a passage, can be in the way for ever. or a cow, for a moment
+    private static final int MAX_TRIES_AT_A_STEP = 8;
+    private static final long FORGET_TRIES_AFTER_MS = 120_000L;
+    private final Map<Pair<BetterBlockPos, BetterBlockPos>, long[]> triesAtStep = new HashMap<>(); // how many, and when the last was
+
+    private boolean hadPath; // in the last tick
+    private int ticksSliding; // since the path ended on ice with an edge ahead, 0 when we don't
+
+    private List<BetterBlockPos> outOfLava = Collections.emptyList(); // when there's no path, see LavaSwim
+    private int ticksLeftInLava;
+
     private volatile AbstractNodeCostSearch inProgress;
     private final Object pathCalcLock = new Object();
 
     private final Object pathPlanLock = new Object();
 
     private boolean lastAutoJump;
+    private boolean autoJumpOff; // by us, and lastAutoJump is what the player has
 
     private BetterBlockPos expectedSegmentStart;
+
+    private boolean floating; // from when we levitate until we're down again
+    private Vec3 lastGround; // where that began
+
+    private final PlacedBlocks placedBlocks = new PlacedBlocks(ctx);
 
     private final LinkedBlockingQueue<PathEvent> toDispatch = new LinkedBlockingQueue<>();
 
     public PathingBehavior(Baritone baritone) {
         super(baritone);
+    }
+
+    public PlacedBlocks getPlacedBlocks() {
+        return placedBlocks;
+    }
+
+    @Override
+    public void onSendPacket(PacketEvent event) {
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ServerboundUseItemOnPacket) {
+            placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
+        }
+    }
+
+    @Override
+    public void onReceivePacket(PacketEvent event) {
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ClientboundPlayerPositionPacket) {
+            setbacks++; // only the network thread writes this
+        }
+        // after the game has queued it for its own thread. so when it's our turn, the refused blocks are gone
+        if (event.getState() == EventState.POST && event.getPacket() instanceof ClientboundBlockChangedAckPacket) {
+            int sequence = ((ClientboundBlockChangedAckPacket) event.getPacket()).sequence();
+            ctx.minecraft().execute(() -> placedBlocks.onAnswer(sequence));
+        }
     }
 
     private void queuePathEvent(PathEvent event) {
@@ -104,6 +184,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         dispatchEvents();
         updateCalcFailed();
         if (event.getType() == TickEvent.Type.OUT) {
+            ticksLeftInLava = 0;
             secretInternalSegmentCancel();
             baritone.getPathingControlManager().cancelEverything();
             return;
@@ -112,12 +193,39 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             calcFailedLastTick = false; // it looked for a place to jump off, but someone has jumped by hand
         }
 
+        if (calcFailedLastTick && ticksLeftInLava == 0 && isSwimmingInLava()) {
+            startToSwimOutOfLava();
+        }
+
+        placedBlocks.onTick();
         expectedSegmentStart = pathStart();
         baritone.getPathingControlManager().preTick();
-        tickPath();
+        if (pauseRequestedLastTick || !floatBack()) {
+            tickPath();
+        }
+        keepElytraShut();
         ticksElapsedSoFar++;
         dispatchEvents();
         failedInTick = failedGoal != null;
+    }
+
+    /**
+     * Space going down in mid-air opens an elytra, and it stays open until the server says otherwise. A movement can start
+     * before the last one has landed, and wants a jump off the ground. It gets that when it's there
+     */
+    private void keepElytraShut() {
+        if (current == null || !baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP)) {
+            return;
+        }
+        LocalPlayer player = ctx.player();
+        if (player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
+                || player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) {
+            return;
+        }
+        // held since the ground is fine. any other input is replaced by ours in this tick, with nothing held yet
+        if (!(player.input instanceof PlayerMovementInput) || !player.input.keyPresses.jump()) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, false);
+        }
     }
 
     private void updateCalcFailed() {
@@ -137,6 +245,53 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 && (askedBy.isTemporary() || !custom.isActive() || failed.equals(custom.getGoal()));
     }
 
+    private boolean isSwimmingInLava() {
+        BetterBlockPos feet = ctx.playerFeet();
+        return MovementHelper.isLava(ctx.world().getBlockState(feet))
+                || !ctx.player().onGround() && MovementHelper.isLava(ctx.world().getBlockState(feet.below())); // bobbing up and down
+    }
+
+    /**
+     * There's no path from in there, but that's not the end of it
+     */
+    private void startToSwimOutOfLava() {
+        outOfLava = LavaSwim.findShore(ctx);
+        if (!outOfLava.isEmpty()) {
+            logDebug("No path from in here, swimming out of the lava first");
+            ticksLeftInLava = 200 + 40 * outOfLava.size(); // it takes about 25 for a block
+            calcFailedLastTick = false;
+        }
+    }
+
+    private void swimOutOfLava() {
+        if (ticksLeftInLava == 0) {
+            return;
+        }
+        boolean out = ctx.player().onGround() && !isSwimmingInLava();
+        if (ticksLeftInLava < 0) {
+            ticksLeftInLava = out ? 0 : -1;
+            return;
+        }
+        if (goal == null || out || --ticksLeftInLava == 0) {
+            if (goal != null && !out) {
+                failedGoal = goal;
+                failedFor = goalFrom;
+                ticksLeftInLava = -1; // not again until we've been out
+            } else {
+                ticksLeftInLava = 0;
+            }
+            baritone.getInputOverrideHandler().clearAllKeys();
+            return;
+        }
+        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        if (ctx.playerFeet().y < outOfLava.get(0).y) {
+            return; // there can be anything around us down here
+        }
+        Vec3 ahead = LavaSwim.next(outOfLava, ctx.player().position());
+        baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), ahead.add(0, ctx.playerHead().y, 0), ctx.playerRotations()), false);
+        baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+    }
+
     @Override
     public void onPlayerSprintState(SprintStateEvent event) {
         if (isPathing()) {
@@ -144,8 +299,54 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
     }
 
+    /**
+     * When we levitate, usually because of a shulker's bullet, the movements would walk on through the air, and we'd come
+     * down wherever that is. So let go of the path, and stay above the place we were lifted from until we're down again
+     *
+     * @return true if this tick is handled
+     */
+    private boolean floatBack() {
+        LocalPlayer player = ctx.player();
+        if (goal == null || player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable()
+                || player.isFallFlying() || baritone.getElytraProcess().isActive()) {
+            if (floating) {
+                floating = false;
+                baritone.getInputOverrideHandler().clearAllKeys();
+            }
+            if (player.onGround() && MovementHelper.canWalkOn(ctx, expectedSegmentStart.below())) {
+                lastGround = VecUtils.getBlockPosCenter(expectedSegmentStart);
+            }
+            return false;
+        }
+        floating |= lastGround != null && player.hasEffect(MobEffects.LEVITATION) && !player.getAbilities().flying;
+        if (!floating) {
+            return false;
+        }
+        if (current != null || inProgress != null) {
+            secretInternalSegmentCancel();
+            safeToCancel = true;
+        }
+        pausedThisTick = false;
+        unpausedLastTick = true;
+        baritone.getInputOverrideHandler().clearAllKeys();
+        // where we get to if we let go now. each tick in the air takes a bit less than a tenth of the speed
+        Vec3 end = player.position().add(player.getDeltaMovement().multiply(10, 0, 10));
+        if (Math.abs(end.x - lastGround.x) > 0.15 || Math.abs(end.z - lastGround.z) > 0.15) {
+            Rotation back = RotationUtils.calcRotationFromVec3d(end, lastGround, ctx.playerRotations());
+            baritone.getLookBehavior().updateTarget(back.withPitch(ctx.playerRotations().getPitch()), false);
+            baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+        }
+        return true;
+    }
+
     private void tickPath() {
         pausedThisTick = false;
+        synchronized (pathPlanLock) { // in a pause as well: elytra flight stands still while it looks for a place to jump off
+            ticksUntilNextTry--;
+            if (ticksWithoutChunks > 0) {
+                ticksWithoutChunks++;
+            }
+        }
         if (pauseRequestedLastTick && safeToCancel) {
             pauseRequestedLastTick = false;
             if (unpausedLastTick) {
@@ -178,16 +379,39 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
             }
             if (current == null) {
+                swimOutOfLava();
+                stopBeforeTheEdge(hadPath);
+                hadPath = false;
                 return;
             }
+            hadPath = true;
+            ticksSliding = 0;
             safeToCancel = current.onTick();
             if (current.failed() || current.finished()) {
+                if (current.wasPutBackForGood() && noWayOnFromHere()) {
+                    logDirect("I get put back here again and again, so there's no way on");
+                    // the process knows what to do when there's no way
+                    failedGoal = goal;
+                    failedFor = goalFrom;
+                    current = null;
+                    next = null;
+                    return;
+                }
+                if (current.gaveUpOn() != null && !ctx.player().isDeadOrDying() && triedOftenEnough(current.gaveUpOn())) {
+                    logDirect("I get stuck at the same step again and again, so there's no way on");
+                    failedGoal = goal;
+                    failedFor = goalFrom;
+                    current = null;
+                    next = null;
+                    return;
+                }
                 current = null;
                 if (goal == null || goal.isInGoal(ctx.playerFeet())) {
                     logDebug("All done. At " + goal);
+                    triesAtStep.clear();
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
-                    if (goal != null && Baritone.settings().disconnectOnArrival.value) { // without a goal we were told to stop, and didn't arrive
+                    if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards()) { // without a goal we were told to stop, and didn't arrive
                         if (ctx.world() instanceof ClientLevel clientLevel) {
                             clientLevel.disconnect(Component.literal("[Baritone] Arrived at goal!"));
                         }
@@ -218,6 +442,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     if (inProgress != null) {
                         queuePathEvent(PathEvent.PATH_FINISHED_NEXT_STILL_CALCULATING);
                         return;
+                    }
+                    if (isInTheAir()) {
+                        return; // until we've landed, then the process asks for a path
                     }
                     // we aren't calculating
                     queuePathEvent(PathEvent.CALC_STARTED);
@@ -266,26 +493,120 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
     }
 
+    /**
+     * Whether where we were going was only the next ore, block or crop, or a place to jump off. Nobody arrives there
+     */
+    private boolean goesOnAfterwards() {
+        return goalFrom != null && (goalFrom == baritone.getMineProcess() || goalFrom == baritone.getBuilderProcess()
+                || goalFrom == baritone.getFarmProcess() || goalFrom == baritone.getExploreProcess() || goalFrom == baritone.getElytraProcess());
+    }
+
+    /**
+     * A search finds the same way again as long as it doesn't see what's in it
+     */
+    boolean triedOftenEnough(IMovement step) {
+        long time = System.currentTimeMillis();
+        triesAtStep.values().removeIf(tries -> time - tries[1] > FORGET_TRIES_AFTER_MS);
+        long[] tries = triesAtStep.computeIfAbsent(new Pair<>(step.getSrc(), step.getDest()), s -> new long[2]);
+        tries[1] = time;
+        if (++tries[0] < MAX_TRIES_AT_A_STEP) {
+            return false;
+        }
+        triesAtStep.clear();
+        return true;
+    }
+
+    /**
+     * On ice we slide on for two or three blocks after we've arrived. Sneaking doesn't stop that, but it keeps us from
+     * going over an edge
+     *
+     * @param ended Whether a path has just ended. At any other time it's the player who walks there
+     */
+    void stopBeforeTheEdge(boolean ended) {
+        LocalPlayer player = ctx.player();
+        Vec3 speed = player.getDeltaMovement();
+        // the game itself takes anything slower for standing
+        boolean slides = player.onGround() && Math.max(Math.abs(speed.x), Math.abs(speed.z)) >= 0.003D && ticksSliding < 100
+                && !player.getAbilities().flying && !player.isPassenger() && !baritone.getElytraProcess().isActive(); // that one wants to jump off
+        if (slides && (ticksSliding > 0 || ended && slidesOverAnEdge(speed))) {
+            ticksSliding++;
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+        } else if (ticksSliding > 0) {
+            ticksSliding = 0;
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false);
+        }
+    }
+
+    private boolean slidesOverAnEdge(Vec3 speed) {
+        BetterBlockPos feet = ctx.playerFeet();
+        float friction = ctx.world().getBlockState(feet.below()).getBlock().getFriction();
+        if (friction <= 0.6F) {
+            return false; // like most blocks. there we stop at once
+        }
+        double left = 1 / (1 - friction * 0.91D); // ticks at this speed until we stand
+        for (double way = 0; way <= 1; way += 0.1D) {
+            BetterBlockPos floor = new BetterBlockPos(ctx.player().position().x + speed.x * left * way, feet.y - 1, ctx.player().position().z + speed.z * left * way);
+            if (!MovementHelper.canWalkThrough(ctx, floor.above())) {
+                return false; // that stops us
+            }
+            if (!MovementHelper.canWalkOn(ctx, floor) && !MovementHelper.canWalkOn(ctx, floor.below())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean noWayOnFromHere() {
+        BetterBlockPos feet = ctx.playerFeet();
+        long time = System.currentTimeMillis();
+        if (putBackAt == null || putBackAt.distSqr(feet) > 25 || time - putBackMS > 60_000L) {
+            putBackAt = feet;
+            waysPutBack = 0;
+        }
+        putBackMS = time;
+        if (++waysPutBack < MAX_WAYS_PUT_BACK) {
+            return false;
+        }
+        putBackAt = null;
+        return true;
+    }
+
+    public int getSetbacks() {
+        return setbacks;
+    }
+
     @Override
     public void onPlayerUpdate(PlayerUpdateEvent event) {
-        if (current != null) {
-            switch (event.getState()) {
-                case PRE:
+        switch (event.getState()) {
+            case PRE:
+                if (current != null && !autoJumpOff) {
                     lastAutoJump = ctx.minecraft().options.autoJump().get();
                     ctx.minecraft().options.autoJump().set(false);
-                    break;
-                case POST:
+                    autoJumpOff = true;
+                }
+                break;
+            case POST:
+                // not only with a path. a search can finish between the two, and nothing was saved then
+                if (autoJumpOff) {
                     ctx.minecraft().options.autoJump().set(lastAutoJump);
-                    break;
-                default:
-                    break;
-            }
+                    autoJumpOff = false;
+                }
+                break;
+            default:
+                break;
         }
     }
 
     public void secretInternalSetGoal(Goal goal) {
         this.goal = goal;
-        this.goalFrom = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
+        IBaritoneProcess from = baritone.getPathingControlManager().mostRecentInControl().orElse(null);
+        if (from != this.goalFrom) {
+            synchronized (pathPlanLock) {
+                ticksWithoutChunks = 0;
+                ticksUntilNextTry = 0;
+            }
+        }
+        this.goalFrom = from;
     }
 
     public boolean secretInternalSetGoalAndPath(PathingCommand command) {
@@ -305,11 +626,20 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             if (current != null) {
                 return false;
             }
+            if (ticksLeftInLava > 0) {
+                return false; // swimming out of the lava first
+            }
             if (failedGoal != null) {
                 return false; // the process has to hear of that first, or we'd search for the same path again
             }
+            if (ticksUntilNextTry > 0) {
+                return false;
+            }
             synchronized (pathCalcLock) {
                 if (inProgress != null) {
+                    return false;
+                }
+                if (isInTheAir() || landsFirst()) {
                     return false;
                 }
                 queuePathEvent(PathEvent.CALC_STARTED);
@@ -317,6 +647,53 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 return true;
             }
         }
+    }
+
+    /**
+     * In creative, hovering higher up than we would let ourselves fall, there's no way to go anywhere. The first movement
+     * of a path ends the flight in any case, so do that now, and look for the path from where we land
+     */
+    private boolean landsFirst() {
+        LocalPlayer player = ctx.player();
+        if (player.onGround() || player.isInWater() || baritone.getElytraProcess().isActive()) { // that one can start in the air
+            ticksLanding = 0;
+            return false;
+        }
+        if (ticksLanding > 0 && !player.getAbilities().flying) {
+            ticksLanding++;
+            // or held up by something, like a cobweb
+            if (ticksLanding < 20 || player.getDeltaMovement().y < -0.1) {
+                return true;
+            }
+        }
+        ticksLanding = 0;
+        if (!isHighAboveGround() || !player.getAbilities().flying || !ctx.playerController().getGameType().isCreative()) {
+            return false;
+        }
+        logDebug("There's no way to walk from up here. Landing first...");
+        player.getAbilities().flying = false;
+        ticksLanding = 1;
+        return true;
+    }
+
+    /**
+     * Not over the void, lava or a chunk that isn't there. And not over water, there is a path down into that
+     */
+    private boolean isHighAboveGround() {
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        BetterBlockPos feet = ctx.playerFeet();
+        if (!bsi.worldContainsLoadedChunk(feet.x, feet.z)) {
+            return false;
+        }
+        for (int y = feet.y - 1; y >= bsi.minY; y--) {
+            if (MovementHelper.isLiquid(bsi.get0(feet.x, y, feet.z))) {
+                return false;
+            }
+            if (MovementHelper.canWalkOn(bsi, feet.x, y, feet.z)) {
+                return feet.y - 1 - y > Baritone.settings().maxFallHeightNoWater.value;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -458,7 +835,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      */
     public BetterBlockPos pathStart() { // TODO move to a helper or util class
         BetterBlockPos feet = ctx.playerFeet();
-        if (!MovementHelper.canWalkOn(ctx, feet.below())) {
+        if (!MovementHelper.canWalkOn(ctx, feet.below()) || placedBlocks.isUncertain(feet.below())) {
             if (ctx.player().onGround()) {
                 double playerX = ctx.player().position().x;
                 double playerZ = ctx.player().position().z;
@@ -477,7 +854,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                         // can't possibly be sneaking off of this one, we're too far away
                         continue;
                     }
-                    if (MovementHelper.canWalkOn(ctx, possibleSupport.below()) && MovementHelper.canWalkThrough(ctx, possibleSupport) && MovementHelper.canWalkThrough(ctx, possibleSupport.above())) {
+                    if (MovementHelper.canWalkOn(ctx, possibleSupport.below()) && !placedBlocks.isUncertain(possibleSupport.below()) && MovementHelper.canWalkThrough(ctx, possibleSupport) && MovementHelper.canWalkThrough(ctx, possibleSupport.above())) {
                         // this is plausible
                         //logDebug("Faking path start assuming player is standing off the edge of a block");
                         return possibleSupport;
@@ -494,6 +871,21 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
         }
         return feet;
+    }
+
+    /**
+     * Whether we're falling, or levitating, with nothing under us. A path can't start there: it would lead across the drop
+     * over blocks that nothing is there to place against
+     */
+    private boolean isInTheAir() {
+        if (floating) {
+            return true;
+        }
+        LocalPlayer player = ctx.player();
+        return !player.onGround() && !MovementHelper.canWalkOn(ctx, pathStart().below())
+                && !player.isInWater() && !player.isInLava() && !player.onClimbable()
+                && !player.isPassenger() && !player.getAbilities().flying
+                && !baritone.getElytraProcess().isActive(); // that one can take off from here
     }
 
     /**
@@ -535,12 +927,20 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             logDebug("Simplifying " + goal.getClass() + " to GoalXZ due to distance");
         }
         inProgress = pathfinder;
-        Baritone.getExecutor().execute(() -> {
+        Runnable search = () -> {
             if (talkAboutIt) {
                 logDebug("Starting to search for path from " + start + " to " + goal);
             }
 
-            PathCalculationResult calcResult = pathfinder.calculate(primaryTimeout, failureTimeout);
+            PathCalculationResult calcResult;
+            Error error = null;
+            try {
+                calcResult = pathfinder.calculate(primaryTimeout, failureTimeout);
+            } catch (Error e) { // out of memory, or a method that another mod has changed
+                error = e;
+                // the process has to give up on it. searched for again right away, it would only run out of memory once more
+                calcResult = new PathCalculationResult(PathCalculationResult.Type.FAILURE);
+            }
             synchronized (pathPlanLock) {
                 Optional<PathExecutor> executor = calcResult.getPath().map(p -> new PathExecutor(PathingBehavior.this, p));
                 if (current == null) {
@@ -548,16 +948,26 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                         if (executor.get().getPath().positions().contains(expectedSegmentStart)) {
                             queuePathEvent(PathEvent.CALC_FINISHED_NOW_EXECUTING);
                             current = executor.get();
+                            ticksWithoutChunks = 0;
                             resetEstimatedTicksToGoal(start);
                         } else {
                             logDebug("Warning: discarding orphan path segment with incorrect start");
                         }
                     } else {
                         if (calcResult.getType() != PathCalculationResult.Type.CANCELLATION && calcResult.getType() != PathCalculationResult.Type.EXCEPTION) {
-                            // don't dispatch CALC_FAILED on cancellation
-                            queuePathEvent(PathEvent.CALC_FAILED);
-                            failedGoal = goal;
-                            failedFor = askedBy;
+                            if (pathfinder.failedNextToMissingChunk() && ticksWithoutChunks < MAX_TICKS_WITHOUT_CHUNKS) {
+                                logDebug("There's a chunk missing next to us. Trying again in a second...");
+                                ticksWithoutChunks = Math.max(1, ticksWithoutChunks);
+                                ticksUntilNextTry = TICKS_BETWEEN_TRIES;
+                            } else {
+                                if (pathfinder.failedNextToMissingChunk()) {
+                                    logNotification("No path found =(", true); // the search has left that to us
+                                }
+                                // don't dispatch CALC_FAILED on cancellation
+                                queuePathEvent(PathEvent.CALC_FAILED);
+                                failedGoal = goal;
+                                failedFor = askedBy;
+                            }
                         }
                     }
                 } else {
@@ -587,6 +997,22 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
                 synchronized (pathCalcLock) {
                     inProgress = null;
+                }
+            }
+            if (error != null) {
+                error.printStackTrace();
+                logDirect("Pathing error: " + error);
+            }
+        };
+        Baritone.getExecutor().execute(() -> {
+            try {
+                search.run();
+            } finally {
+                // whatever went wrong. as long as it's in progress there is no other search
+                synchronized (pathCalcLock) {
+                    if (inProgress == pathfinder) {
+                        inProgress = null;
+                    }
                 }
             }
         });

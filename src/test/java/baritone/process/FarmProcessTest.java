@@ -26,6 +26,9 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.api.utils.Rotation;
+import baritone.api.utils.input.Input;
+import baritone.utils.BaritoneProcessHelper;
+import baritone.utils.Refused;
 import baritone.utils.accessor.IPalettedContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -64,6 +67,7 @@ import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -377,7 +381,11 @@ public class FarmProcessTest {
 
     // cocoa goes on jungle logs. without seeds there's nothing to do on the farmland
     private void jungleLogWithCocoaBeansInTheHotbar(int x) throws InterruptedException {
-        put(x, 70, 8, Blocks.JUNGLE_LOG.defaultBlockState());
+        logWithCocoaBeansInTheHotbar(x, Blocks.JUNGLE_LOG);
+    }
+
+    private void logWithCocoaBeansInTheHotbar(int x, Block log) throws InterruptedException {
+        put(x, 70, 8, log.defaultBlockState());
         player.getInventory().setItem(0, new ItemStack(Items.COCOA_BEANS, 64));
         farm.farm();
         Goal goal = whereTo();
@@ -396,6 +404,31 @@ public class FarmProcessTest {
     public void norFromLogsFurtherOff() throws Exception {
         field(0, -1);
         field(1, -1);
+        jungleLogWithCocoaBeansInTheHotbar(40);
+    }
+
+    @Test
+    public void cocoaGrowsOnStrippedLogsAndWoodToo() throws Exception {
+        for (Block log : new Block[]{Blocks.STRIPPED_JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.STRIPPED_JUNGLE_WOOD}) {
+            logWithCocoaBeansInTheHotbar(40, log);
+        }
+    }
+
+    // logs with unripe pods all around, more than farmMaxScanSize of them
+    private void fullCocoaFarm(int chunk) {
+        for (int x = chunk * 16 + 1; x < chunk * 16 + 15; x++) {
+            for (int z = 1; z < 15; z++) {
+                boolean edge = (x & 15) == 1 || (x & 15) == 14 || z == 1 || z == 14;
+                for (int y = 65; y < 70; y++) {
+                    put(x, y, z, ((x + z) % 2 == 0 && !edge ? Blocks.JUNGLE_LOG : Blocks.COCOA).defaultBlockState());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void norDoLogsThatAreFull() throws Exception {
+        fullCocoaFarm(1);
         jungleLogWithCocoaBeansInTheHotbar(40);
     }
 
@@ -453,6 +486,29 @@ public class FarmProcessTest {
         staysAndWaits();
     }
 
+    /**
+     * In somebody else's claim, or in the protected area around the spawn
+     */
+    @Test
+    public void whatTheServerPutsBackIsLeftAlone() throws Exception {
+        wheat(8, 8, 7);
+        wheat(3, 3, 7);
+        farm.farm();
+        Goal goal = whereTo();
+        assertTrue(goal.isInGoal(8, 70, 8) && goal.isInGoal(3, 70, 3));
+        Refused refused = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getInputOverrideHandler().getRefused();
+        BlockState ripe = world.getBlockState(new BlockPos(8, 70, 8));
+        for (int i = 0; i < 2; i++) {
+            refused.changed(new BlockPos(8, 70, 8), ripe);
+            for (int j = 0; j < 10; j++) {
+                refused.tick(pos -> ripe, (pos, ticks) -> false);
+            }
+        }
+        goal = tick();
+        assertTrue(goal.isInGoal(3, 70, 3));
+        assertFalse(goal.isInGoal(8, 70, 8));
+    }
+
     @Test
     public void oneScanAtATime() throws Exception {
         field(0, 2);
@@ -477,8 +533,23 @@ public class FarmProcessTest {
         assertTrue(whereTo().isInGoal(1, 70, 1));
     }
 
+    // 0 is for no rescans, but there has to be a first scan
+    @Test
+    public void scansOnceWithoutRescans() throws Exception {
+        field(0, 2);
+        wheat(1, 1, 7);
+        settings.mineGoalUpdateInterval.value = 0;
+        try {
+            farm.farm();
+            assertTrue(whereTo().isInGoal(1, 70, 1));
+        } finally {
+            settings.mineGoalUpdateInterval.reset();
+        }
+    }
+
     private void drop(double x, double z) {
         Drop drop = TestBaritone.allocate(Drop.class);
+        drop.setId(entities.size() + 1);
         TestBaritone.set(Entity.class, drop, "position", new Vec3(x, 70, z));
         TestBaritone.set(Entity.class, drop, "blockPosition", BlockPos.containing(x, 70, z));
         entities.add(drop);
@@ -502,6 +573,69 @@ public class FarmProcessTest {
         drop(40.5, 8.5);
         farm.farm();
         assertTrue(whereTo().isInGoal(40, 70, 8));
+    }
+
+    @Test
+    public void soulSandIsNotDugOutForWhatLiesOnIt() throws Exception {
+        field(0, 2);
+        put(40, 69, 8, Blocks.SOUL_SAND.defaultBlockState());
+        drop(40.5, 8.5);
+        TestBaritone.set(Entity.class, entities.get(0), "position", new Vec3(40.5, 69.875, 8.5)); // it's lower than a whole block
+        farm.farm();
+        assertTrue(whereTo().isInGoal(40, 70, 8));
+    }
+
+    /**
+     * Every harvest shows that something does grow there, or a field would lose one spot after the other over the hours
+     */
+    @Test
+    public void whatDidGrowIsPlantedAgainAndAgain() throws Exception {
+        standThere();
+        put(10, 69, 8, Blocks.FARMLAND.defaultBlockState());
+        farm.farm();
+        TestBaritone.set(FarmProcess.class, farm, "locations", Arrays.asList(new BlockPos(10, 69, 8), new BlockPos(10, 70, 8)));
+        int interval = settings.mineGoalUpdateInterval.value;
+        boolean autoTool = settings.autoTool.value;
+        boolean considerPotionEffects = settings.considerPotionEffects.value;
+        settings.mineGoalUpdateInterval.value = 0; // so there are no scans, and these are what there is to do
+        settings.autoTool.value = false;
+        settings.considerPotionEffects.value = false; // the player has none
+        try {
+            for (int i = 0; i < 100; i++) {
+                put(10, 70, 8, Blocks.AIR.defaultBlockState());
+                assertClicks("planting " + i, Input.CLICK_RIGHT);
+                wheat(10, 8, 7);
+                assertClicks("harvest " + i, Input.CLICK_LEFT);
+            }
+        } finally {
+            settings.mineGoalUpdateInterval.value = interval;
+            settings.autoTool.value = autoTool;
+            settings.considerPotionEffects.value = considerPotionEffects;
+        }
+    }
+
+    private void assertClicks(String when, Input click) {
+        assertNull(when, farm.onTick(false, true).goal);
+        assertTrue(when, ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getInputOverrideHandler().isInputForcedDown(click));
+    }
+
+    @Test
+    public void whatCannotBePickedUpIsLeftThere() throws Exception {
+        field(0, 2);
+        wheat(40, 8, 7);
+        drop(8.5, 8.5);
+        TestBaritone.set(Entity.class, entities.get(0), "position", new Vec3(8.5, 75, 8.5)); // where the player is
+        farm.farm();
+        assertTrue(whereTo().isInGoal(8, 75, 8));
+        long end = System.currentTimeMillis() + 60000;
+        while (System.currentTimeMillis() < end) {
+            Goal goal = tick();
+            if (goal != null && !goal.isInGoal(8, 75, 8)) {
+                assertTrue(goal.isInGoal(40, 70, 8));
+                return;
+            }
+        }
+        fail("stands on it for ever");
     }
 
     // the player looks around for real here
