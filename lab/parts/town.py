@@ -2,13 +2,13 @@
 lab/town holds the land before and after, as the town planner wrote them, and the boxes of its pieces. The land is put into a flat world with templates.
 Every bot gets a box that is nobody else's, first the houses, then the rest in tiles, and builds it with a plain #build, storey by storey. The server hands out
 exactly what a storey needs. At the end every block of the town is compared with the plan."""
-import argparse, collections, gzip, io, math, pathlib, re, shutil, struct, subprocess, threading, time
+import argparse, collections, gzip, io, math, pathlib, random, re, shutil, struct, subprocess, threading, time
 from swarm import FLAT, G
 
 here = pathlib.Path(__file__).parent.parent / "town"
 OY = G - 28  # the town's street lies at 27 in the plan, and at 63 in the world
 AIR = "air"
-SETTINGS = {"chatDebug": "true", "allowInventory": "true", "buildIgnoreProperties": "open", "allowParkour": "false", "renderPath": "false", "renderGoal": "false"}
+SETTINGS = {"chatDebug": "true", "allowInventory": "true", "buildIgnoreProperties": "open,north,south,east,west,up,down", "allowParkour": "false", "renderPath": "false", "renderGoal": "false"}
 
 
 # ---- files
@@ -90,7 +90,7 @@ class Town:
         self.changed = [(x, y, z) for i, (m, n) in enumerate(zip(self.old.cells, w.cells)) if self.old.names[m] != w.names[n] for y, r in (divmod(i, w.w * w.l),) for z, x in (divmod(r, w.w),)]
         c = list(zip(*self.changed)); self.box = (min(c[0]) - 2, min(c[1]) - 3, min(c[2]) - 2, max(c[0]) + 2, max(c[1]) + 4, max(c[2]) + 2)
         self.pieces = [l.split("|") for l in (here / "pieces.txt").read_text().split("\n") if l]; self.middle = tuple(map(int, self.pieces[-1][3].split()))
-        self.lock = threading.Lock(); self.reading = collections.defaultdict(threading.Lock); self.real = {}; self.base = {}; self.t0 = time.monotonic(); self.over = False; self.film = open(lab.out / "film.txt", "w"); self.log = open(lab.out / "town.txt", "w")
+        self.lock = threading.Lock(); self.reading = collections.defaultdict(threading.Lock); self.real = {}; self.base = {}; self.t0 = time.monotonic(); self.over = False; self.count = 0; self.film = open(lab.out / "film.txt", "w"); self.log = open(lab.out / "town.txt", "w")
 
     def say(self, s): self.lab.say(s); self.log.write(f"{time.monotonic() - self.t0:.1f} {s}\n"); self.log.flush()
 
@@ -131,54 +131,75 @@ class Town:
         box = lambda c: tuple(min(q[i] for q in c) for i in range(3)) + tuple(max(q[i] for q in c) for i in range(3))
         return [(f"house {i + 1}", box(c)) for i, c in sorted(inside.items())], [(f"tile {k[0]}-{k[1]}", box(c)) for k, c in sorted(t.items(), key=lambda q: -len(q[1]))]
 
+    def shutters(self, g, box, step):
+        """Shutters are trapdoors. The builder leaves them shut, so he opens those of the last layer by hand, from on top of the wall"""
+        x1, y1, z1, x2, y2, z2 = box; now = self.dump(g, box); shut = []
+        for p, b in now.items():
+            w = self.want(p)
+            if "trapdoor" in b and split(b)[0] == split(w)[0] and split(b)[1].get("open") != split(w)[1].get("open") and (step == "rest" or p[1] == step - 1):
+                dx, dz = {"north": (0, -1), "south": (0, 1), "west": (-1, 0), "east": (1, 0)}[split(w)[1]["facing"]]; shut.append((p, (p[0] - dx, p[1] + 1, p[2] - dz)))
+        here = (g.state() or {"pos": (0, 0, 0)})["pos"]; done = 0
+        while shut and time.monotonic() < self.end:
+            shut.sort(key=lambda q: abs(q[1][0] - here[0]) + abs(q[1][2] - here[2])); p, (x, y, z) = shut.pop(0); here = (x, y, z)
+            if step == "rest" or now.get((x, y, z), AIR) != AIR or now.get((x, y + 1, z), AIR) != AIR: continue
+            g.say(f"#goto {x} {y + OY} {z}")
+            if g.until(lambda s: math.floor(s["pos"][0]) == x and math.floor(s["pos"][2]) == z and abs(s["pos"][1] - y - OY) < .3 and s["vel"][0] ** 2 + s["vel"][2] ** 2 < 1e-4, 7) is None: g.say("#stop"); continue
+            g.say("#stop"); time.sleep(.1); st = g.state()["pos"]; dx, dy, dz = p[0] + .5 - st[0], p[1] + OY + .12 - st[1] - 1.62, p[2] + .5 - st[2]
+            g.do(f"look {math.degrees(math.atan2(-dx, dz)):.2f} {math.degrees(math.atan2(-dy, math.hypot(dx, dz))):.2f}"); time.sleep(.15); g.do("click use"); time.sleep(.2); done += "open=true" in self.dump(g, (*p, *p))[p]
+        if done or here != (0, 0, 0) and step != "rest" and done: self.say(f"  {g.name} opened {done} shutters by hand")
+
     def build(self, g, name, box):
-        """One box, storey by storey. What is wrong at the end"""
-        t0 = time.monotonic(); x1, y1, z1, x2, y2, z2 = box; low = y1; top = y1 - 1; given = collections.Counter(); tries = 0; full = [p for p in self.changed if x1 <= p[0] <= x2 and z1 <= p[2] <= z2]
-        self.say(f"{g.name} starts {name}: {x2 - x1 + 1} by {z2 - z1 + 1}, {len(full)} blocks to change"); mark = g.mark()
-        while time.monotonic() < self.end:
-            bad, now = self.wrong(g, box)
-            if top < y2:  # as many layers more as go into his bags
-                need = collections.Counter(); up = top
-                for y in range(y1, y2 + 1):
-                    more = collections.Counter(filter(None, (item(self.want(p)) for p in bad if p[1] == y))); sum_ = need + more
-                    if y > top + 1 and sum(-(-n // 64) for n in sum_.values()) > 29: break
-                    need = sum_; up = y
-                top = up; tries = 0
-            left = [p for p in bad if p[1] <= top]
-            if not left:
-                if top >= y2: break
-                continue
-            need = collections.Counter(filter(None, (item(self.want(p)) for p in left)))
-            things = ["diamond_pickaxe", "diamond_axe", "diamond_shovel"] + [f"{k} {min(64, n - i)}" for k, c in need.most_common() for n in (c + min(6, c // 8 + 1),) for i in range(0, n, 64)]
-            things = things[:34] + ["dirt 64"] * min(2, 36 - len(things[:34])); given.update(need)
-            self.s(f"clear {g.name}", f"effect give {g.name} instant_health 1 4 true", f"effect give {g.name} saturation 1 10 true", *(f"item replace entity {g.name} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things)))
-            f = f"{name.replace(' ', '')}.schem"; schem(g.dir / "schematics" / f, (x2 - x1 + 1, top - y1 + 1, z2 - z1 + 1), lambda x, y, z: self.want((x + x1, y + y1, z + z1))); time.sleep(.5)
-            m = g.mark(); g.say("#stop", f"#build {f} {x1} {y1 + OY} {z1}"); last, since, best = "", time.monotonic(), len(left); part = (x1, y1, z1, x2, top, z2)
+        """One box: first what has to go, then layer by layer from the bottom, and at the end once more whatever didn't work. What is wrong at the end"""
+        t0 = time.monotonic(); x1, y1, z1, x2, y2, z2 = box; later = set(); stood = 0; full = [p for p in self.changed if x1 <= p[0] <= x2 and z1 <= p[2] <= z2]; own = set(full); f = f"{name.replace(' ', '')}.schem"
+        self.say(f"{g.name} starts {name}: {x2 - x1 + 1} by {z2 - z1 + 1}, {len(full)} blocks to change")
+        def due(p): return p[1] + (split(self.want(p))[1].get("hanging") == "true")  # a lantern can't hang before there is something above it
+        for step in ["clear", *range(y1, y2 + 2), "rest", "rest", "rest"]:
+            if step != 'clear' and self.a.shutters: self.shutters(g, box, step)
+            tries = idle = 0
             while time.monotonic() < self.end:
-                l = g.wait(r"Done building|Unable to do it|again and again|Can't read|not found", 4, m)
-                n = len(self.wrong(g, part)[0])
-                if n < best: best, since = n, time.monotonic()
-                if l: last = l; break
-                if time.monotonic() - since > 75: last = "nothing happened for 75 seconds"; st = g.state(); self.say(f"  {g.name} at {st and [round(c, 1) for c in st['pos']]}: {g.around(st['pos']) if st else ''}"); break
-            g.say("#stop"); time.sleep(.3); after = [p for p in self.wrong(g, part)[0]]; why = [c for c in g.chat(m) if re.search("Missing|found no way|Not allowed|Would fall|x Block|\\dx ", c)][-6:]
-            self.say(f"  {g.name}, {name} up to layer {top - y1 + 1} of {y2 - y1 + 1}: {len(left)} to do, {len(after)} left, {time.monotonic() - t0:.0f} s. {last[-90:]}" + (" | " + " / ".join(w[-200:] for w in why) if after and why else ""))
-            tries = 0 if len(after) < len(left) * .7 else tries + 1
-            if top < y2 and (len(after) <= 4 or tries): continue
-            if top >= y2 and after and tries >= 3: break
+                bad, now = self.wrong(g, box); air = lambda p: self.want(p) == AIR
+                if step == "rest": later.clear()
+                left = [p for p in bad if (air(p) if step == "clear" else step == "rest" or due(p) <= step and not (air(p) and p[1] > step)) and p not in later]
+                if not left: break
+                todo = set(left); top = max(p[1] for p in left) if step in ("clear", "rest") else min(step, y2); part = (x1, y1, z1, x2, top, z2); need = collections.Counter(filter(None, (item(self.want(p)) for p in left)))
+                things = ["diamond_pickaxe", "diamond_axe", "diamond_shovel"] + [f"{k} {min(64, n - i)}" for k, c in need.most_common() for n in (c + min(6, c // 8 + 1),) for i in range(0, n, 64)]
+                things = things[:35] + ["dirt 64"] * min(2, 36 - len(things[:35]))
+                self.s(f"clear {g.name}", f"effect give {g.name} instant_health 1 4 true", f"effect give {g.name} saturation 1 10 true", *(f"item replace entity {g.name} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things)))
+                # what isn't its turn stays as it is
+                self.count += 1; f = f"{name.replace(' ', '')}-{self.count}.schem"; schem(g.dir / "schematics" / f, (x2 - x1 + 1, top - y1 + 1, z2 - z1 + 1), lambda x, y, z: self.want(q) if (q := (x + x1, y + y1, z + z1)) in todo or q not in bads else now[q]) if (bads := set(bad)) else None
+                m = g.mark(); g.say(f"#build {f} {x1} {y1 + OY} {z1}"); last, since, best = "", time.monotonic(), len(left); spot, still, seen = None, time.monotonic(), len(left); is_wrong = lambda: [p for p, b in self.dump(g, part).items() if p in todo and fits(b, self.want(p)) == "wrong"]
+                while time.monotonic() < self.end:
+                    l = g.wait(r"Done building|Unable to do it|again and again|Can't read|Cannot|not found", 1.5, m); n = len(is_wrong())
+                    if n < best: best, since = n, time.monotonic()
+                    if l: last = l; break
+                    st = g.state(); t = time.monotonic()
+                    if st and (spot is None or math.dist(spot, st["pos"]) > 1.8 or n < seen): spot, still = st["pos"], t
+                    seen = n
+                    if t - still > (5 if step != "clear" else 9) or t - since > 30:
+                        last = "stood still"; stood += 1; self.say(f"  {g.name} stands still at {st and [round(c, 1) for c in st['pos']]}, {n} left: {[(p, now[p], self.want(p)) for p in is_wrong()[:3]]}")
+                        g.say("#stop"); d = self.dump(g, box); y = round(st["pos"][1]) - OY if st else top
+                        # to another place on what he has built, or on the ground beside it
+                        up = [(x, h, z) for (x, h, z), b in d.items() if abs(h - y) < 2 and h > y1 and b == AIR and d.get((x, h + 1, z), AIR) == AIR and re.search("planks|log|stone|brick|dirt|grass_block|stem|andesite|mud", split(d.get((x, h - 1, z), AIR))[0]) and "stairs" not in d[x, h - 1, z] and 3 < abs(x - st["pos"][0]) + abs(z - st["pos"][2]) < 14] if st else []
+                        x, h, z = random.choice(up) if up and idle < 2 else (x1 - 3 if stood % 2 else x2 + 3, None, z1 - 3 if stood % 4 < 2 else z2 + 3)
+                        g.say(f"#goto {x} {h + OY} {z}" if h is not None else f"#goto {x} {z}"); g.until(lambda s: abs(s["pos"][0] - x - .5) < 1.2 and abs(s["pos"][2] - z - .5) < 1.2, 9); break
+                g.say("#stop"); time.sleep(.2); after = is_wrong(); why = [c for c in g.chat(m) if re.search("Missing|found no way|Not allowed|Would fall|x Block|\\dx ", c)][-6:]
+                self.say(f"  {g.name}, {name}, {step if isinstance(step, str) else f'layer {step - y1 + 1} of {y2 - y1 + 1}'}: {len(left)} to do, {len(after)} left, {time.monotonic() - t0:.0f} s. {last[-60:]}" + (" | " + " / ".join(w[-160:] for w in why) if after and why else ""))
+                tries += 1; idle = idle + 1 if len(after) >= len(left) else 0
+                if not after or idle >= 3 or tries >= 14: later.update(after); break
         bad, now = self.wrong(g, box); turned = [p for p, b in now.items() if fits(b, self.want(p)) == "turned"]
-        self.say(f"{name} by {g.name}: {len(full) - sum(p in set(bad) for p in full)} of {len(full)} right, {len(bad)} wrong in its box, {len(turned)} turned, {time.monotonic() - t0:.0f} s")
+        self.say(f"{name} by {g.name}: {len(full) - sum(p in own for p in bad)} of {len(full)} right, {len(bad)} wrong in its box, {len(turned)} turned, {stood} times it stood still, {time.monotonic() - t0:.0f} s")
         for p in bad[:12]: self.say(f"    {p}: {now[p]}, planned {self.want(p)}")
         g.say(f"#goto {self.middle[0] + 3} {self.middle[2] + 3}"); return name, len(full), len(bad), len(turned), time.monotonic() - t0
 
     # ---- the pictures and the record
     def watch(self, cam):
-        n = 0; cx, cz = (self.box[0] + self.box[3]) / 2, (self.box[2] + self.box[5]) / 2; r = max(self.box[3] - self.box[0], self.box[5] - self.box[2]) * .62 + 10; clock = 1000.0; went = None; (cam.dir / "screenshots").mkdir(exist_ok=True)
+        n = 0; b = self.look; cx, cz = (b[0] + b[3]) / 2, (b[2] + b[5]) / 2; r = max(b[3] - b[0], b[5] - b[2]) * .5 + 14; clock = 1000.0; went = None; (cam.dir / "screenshots").mkdir(exist_ok=True)
         cam.do("gui off")
-        while not self.over or n < went + 150:
+        while not self.over or went is None or n < went + 150:
             t = time.monotonic()
             if self.over and went is None: went = n
             done = 1 - len([p for p in self.changed if self.real and fits(self.real.get(p, AIR), self.want(p)) == "wrong"]) / len(self.changed); to = 1000 + 10500 * done + (0 if went is None else (n - went) * 18); clock += max(0, min(90, to - clock))
-            w = math.radians(200 + n * .45); x, z = cx + r * math.cos(w), cz + r * math.sin(w); y = self.middle[1] + OY + 21
+            w = math.radians(200 + n * .45); x, z = cx + r * math.cos(w), cz + r * math.sin(w); y = self.middle[1] + OY + 17
             yaw = math.degrees(math.atan2(-(cx - x), cz - z)); pitch = math.degrees(math.atan2(y - (self.middle[1] + OY + 5), math.hypot(cx - x, cz - z)))
             self.s(f"tp Camera {x:.3f} {y:.3f} {z:.3f} {yaw:.3f} {pitch:.3f}", f"time set {int(clock)}")
             try:
@@ -205,7 +226,7 @@ class Town:
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(); a.add_argument("--bots", type=int, default=3); a.add_argument("--only", default=""); a.add_argument("--minutes", type=float, default=240); a.add_argument("--film", action="store_true"); a = a.parse_args(more)
+    a = argparse.ArgumentParser(); a.add_argument("--bots", type=int, default=3); a.add_argument("--only", default=""); a.add_argument("--minutes", type=float, default=240); a.add_argument("--film", action="store_true"); a.add_argument("--shutters", action="store_true"); a = a.parse_args(more)
     t = Town(lab, a); t.say(f"{len(t.changed)} blocks to change in {t.box}"); t.land(); gs = []
     for i in range(a.bots):
         g = lab.game(f"Bot{i + 1}", view=8, settings=SETTINGS, server=t.s, heap="1900M"); (g.dir / "schematics").mkdir(exist_ok=True); g.start().join(); t.s(f"gamemode survival {g.name}", f"tp {g.name} {t.middle[0] - 2 + 2 * i}.5 {t.middle[1] + OY + 3} {t.middle[2] + 4}.5"); gs.append(g)
@@ -213,8 +234,8 @@ def run(lab, more):
     t.base = t.dump(cam, t.box); t.real = dict(t.base); odd = [p for p, b in t.base.items() if fits(b, t.old[p]) != "same"]; t.say(f"the land differs from the plan's in {len(odd)} of {len(t.base)} blocks: " + "; ".join(f"{p} {t.base[p]} for {t.old[p]}" for p in odd[:8]))
     f = gzip.open(lab.out / "base.txt.gz", "wt"); f.writelines(f"{p[0]} {p[1]} {p[2]} {b}\n" for p, b in t.base.items() if b != AIR); f.close()
     t.end = time.monotonic() + a.minutes * 60; ts = [threading.Thread(target=t.record, args=(cam, gs), daemon=True)] + ([threading.Thread(target=t.watch, args=(cam,), daemon=True)] if a.film else [])
+    houses, rest = t.tiles(); t.look = tuple(min(b[1][i] for b in (houses[:1] if a.only == 'house' else houses)) for i in range(3)) + tuple(max(b[1][i] for b in (houses[:1] if a.only == 'house' else houses)) for i in range(3, 6)); t.say(f"houses {houses}, the rest in {len(rest)} tiles"); told = []; start = time.monotonic()
     for q in ts: q.start()
-    houses, rest = t.tiles(); t.say(f"houses {houses}, the rest in {len(rest)} tiles"); told = []; start = time.monotonic()
     for part in ([houses] if a.only == "houses" else [houses[:1]] if a.only == "house" else [houses, rest]):
         todo = list(part)
         def go(g):

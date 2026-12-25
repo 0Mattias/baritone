@@ -6,7 +6,7 @@
     g.join(); g.say("#goto 5 64 5"); g.wait("Test passed", 20)
     lab.result("C4", "Off the ice", ok, "20 of 20", ...)
 """
-import json, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
+import json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
 import mc as minecraft
 
 PASSWORD = "lab"  # of a console that only this machine can reach
