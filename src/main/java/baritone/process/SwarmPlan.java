@@ -156,6 +156,11 @@ final class SwarmPlan implements ISchematic {
         return this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ;
     }
 
+    boolean isNear(final ItemEntity drop) {
+        final BlockPos at = drop.blockPosition();
+        return at.getX() >= this.building.minX - AROUND && at.getX() <= this.building.maxX + AROUND && at.getZ() >= this.building.minZ - AROUND && at.getZ() <= this.building.maxZ + AROUND;
+    }
+
     /**
      * Whether this came out of building it: something to build with or to stand on, and near enough
      */

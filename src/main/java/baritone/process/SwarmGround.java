@@ -49,6 +49,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
@@ -109,7 +110,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int TICKS_FOR_A_SEARCH = 40;
     private long ticks;
     private long allowedAt; // to dig, or to jump down
-    private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to
+    private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to, or that aren't from building
+    private String building; // that it came to last
     private int picksUp; // the drop that it's on its way to
     private int ticksToPickUp;
     private SwarmPlan plan;
@@ -297,6 +299,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.fewest = Integer.MAX_VALUE;
         this.anyWay = false;
         this.jumpsDown = false;
+        this.allowedAt = this.ticks - TICKS_FOR_A_SEARCH;
         this.plan = null;
         this.picksUp = 0;
         this.count = null;
@@ -524,7 +527,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * Whether a search that failed just now may be one that began with what was allowed before
      */
     private boolean isTooEarly() {
-        return this.anyWay && this.ticks - this.allowedAt < TICKS_FOR_A_SEARCH;
+        return this.ticks - this.allowedAt < TICKS_FOR_A_SEARCH;
     }
 
     private boolean jumpHelps(final int down) {
@@ -568,7 +571,7 @@ final class SwarmGround implements SwarmWork.Ground {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
         final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
         if (state == SwarmWalkProcess.State.NO_WAY && (!this.anyWay || this.isTooEarly())) {
-            if (!this.anyWay) {
+            if (!this.isTooEarly()) {
                 this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
             }
             this.walk(task);
@@ -625,10 +628,12 @@ final class SwarmGround implements SwarmWork.Ground {
             }
             if (!this.dimension().equals(this.knownIn)) {
                 this.leaveLying.clear();
+                this.building = null;
                 this.scaffolding.clear();
             }
             this.plan = new SwarmPlan(read.plan, task.corner, task.area, this.scaffolding);
             this.known = this.plan;
+            this.comeTo(task, this.plan);
             this.knownIn = this.dimension();
             this.update(task);
             this.build(task);
@@ -659,6 +664,7 @@ final class SwarmGround implements SwarmWork.Ground {
             progress.counted = true;
             progress.extra = 1;
             progress.left = 1;
+            progress.busy = true; // each of them has its own time
             return progress;
         }
         if (this.counted != null) {
@@ -714,6 +720,17 @@ final class SwarmGround implements SwarmWork.Ground {
             walk.walk(new SwarmWalkProcess.About(at.getX(), at.getY(), at.getZ(), 0, 1));
         }
         return true;
+    }
+
+    /**
+     * What lies there already when it first comes to a building has fallen down for some other reason, and is somebody's
+     */
+    private void comeTo(final SwarmTask task, final SwarmPlan plan) {
+        final String building = task.file + Arrays.toString(task.corner);
+        if (!building.equals(this.building)) {
+            this.building = building;
+            ctx.entitiesStream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast).filter(plan::isNear).forEach(drop -> this.leaveLying.add(drop.getId()));
+        }
     }
 
     private ItemEntity nearestDrop() {
@@ -1014,6 +1031,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     continue;
                 }
                 look.plan = new SwarmPlan(read.plan, look.part.corner, look.part.area, this.scaffolding);
+                this.comeTo(look.part, look.plan);
                 look.count = new SwarmPlan.Count(look.plan, this::seen);
             }
             blocks = look.count.go(blocks);
@@ -1023,7 +1041,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra() + (look.plan.isAllOfIt() ? (int) this.drops(look.plan).count() : 0));
+                    what.addProperty("extra", look.count.extra() + (look.plan.isAllOfIt() && this.room() > 0 ? (int) this.drops(look.plan).count() : 0));
                     this.answers.add(answer(look.id, what));
                 }
             }

@@ -345,6 +345,7 @@ public class SwarmGroundTest {
         this.yard.health(13);
         assertEquals("one more like that and one more", 3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
         this.yard.health(20);
+        this.wait(40);
         this.walk.onTick(true, true);
         assertFalse(this.ground.look(go).noWay);
         context = new CalculationContext(this.yard.baritone);
@@ -619,11 +620,12 @@ public class SwarmGroundTest {
             }
         }
         this.yard.stand(3, 64, 3);
-        this.yard.drop(new ItemStack(Items.DIRT), 11.5, 64, 11.5);
+        this.yard.drop(new ItemStack(Items.DIRT), 4.5, 64, 11.5);
         final SwarmTask part = SwarmTask.build("w", "house.schem", corner, new SwarmBox(6, 64, 6, 9, 66, 9), null, List.of());
         this.start(part);
         this.ground.look(part);
         assertTrue("its part is done", this.ground.look(part).done);
+        this.yard.drop(new ItemStack(Items.DIRT), 11.5, 64, 11.5);
         final SwarmTask all = SwarmTask.build("x", "house.schem", corner, new SwarmBox(4, 64, 4, 11, 66, 11), null, List.of());
         this.start(all);
         this.ground.look(all);
