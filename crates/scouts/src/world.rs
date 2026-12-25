@@ -109,7 +109,8 @@ impl World {
     pub fn open(path: &Path, server: &str) -> Result<World, String> {
         let bad = |e: std::io::Error| format!("{}: {e}", path.display());
         let mut w = World { file: Some(path.into()), held: hold(path, false).ok(), ..World::default() };
-        let new = !path.exists();
+        // An empty one is left by whoever was stopped before the first line was written. Without that line nobody would know it for one of ours.
+        let new = !path.exists() || std::fs::metadata(path).is_ok_and(|m| m.len() == 0);
         if !new { w.read(BufReader::new(std::fs::File::open(path).map_err(bad)?)).map_err(bad)?; }
         // Whoever broke off in the middle of a line leaves its end to be written.
         let torn = !new && std::fs::File::open(path).and_then(|mut f| { use std::io::{Seek, SeekFrom}; let mut b = [b'\n']; if f.seek(SeekFrom::End(0))? > 0 { f.seek(SeekFrom::End(-1))?; f.read_exact(&mut b)?; } Ok(b[0] != b'\n') }).map_err(bad)?;
@@ -267,6 +268,21 @@ mod tests {
         for f in std::fs::read_dir(&dir).unwrap().flatten().filter(|f| f.file_name() != "else.jsonl") { let s = std::fs::read(f.path()).unwrap(); assert!(!["Old", "New", "Later"].iter().any(|n| s.windows(n.len()).any(|x| x == n.as_bytes())), "{:?}", f.path()); }
         drop(w);
         assert_eq!(World::open(&f, "here").unwrap().dims["d"].cells.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_file_that_was_empty_is_cleared_too() {
+        let dir = std::env::temp_dir().join(format!("scouted-empty-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.jsonl");
+        // Stopped by force in the first seconds: the file is there, and nothing in it.
+        std::fs::write(&f, "").unwrap();
+        let mut w = World::open(&f, "here").unwrap();
+        w.player("d", Sighting { other: "X".into(), at: [1., 2., 3.], t: 6, when: 102, by: "a".into(), gliding: false });
+        drop(w);
+        assert_eq!(forget_all(&dir, u64::MAX, None), (1, vec![]));
+        assert!(!std::fs::read_to_string(&f).unwrap().contains("\"X\""));
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]
