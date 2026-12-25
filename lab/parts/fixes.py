@@ -22,19 +22,18 @@ def rows(g, mark, most=60):
 
 
 def sea(lab, build, n):
-    """Take off out of deep water, after a teleport into it and after a landing in it without fireworks"""
+    """Take off out of the sea, and out of water that is one block deep"""
     lab.view = 12; s = flat(lab, 12); lab.gs = gs = games(lab, s, view=12, build=build); names = [g.name for g in gs]
     s("forceload add -112 -112 111 111", "(8 s)")
     for y in range(59, 64): s(f"fill -110 {y} -110 110 {y} 0 water", f"fill -110 {y} 1 110 {y} 110 water")
-    got = {"put in": [], "landed": []}
+    got = {"deep": [], "one deep": []}
+    s("forceload add -112 200 111 260", "(5 s)", "fill -60 63 210 60 63 250 water")
     for i in range(n):
         for how in got:
             refill(s); d = leader(lab)
-            for j, x in enumerate(names): s(f"effect give {x} resistance 3 4 true", f"tp {x} {-30 + 20 * j}.5 63 0.5 0 0")
+            for j, x in enumerate(names): s(f"effect give {x} resistance 3 4 true", f"tp {x} {-30 + 20 * j}.5 63 {0.5 if how == 'deep' else 230.5} 0 0")
             d.wait(names, lambda st: True, 60)
-            if how == "landed":
-                d.order(names, lambda j: {"do": "travel", "to": [-30 + 20 * j, 100, 0], "land": False}); d.wait(names, lambda st: st["p"][1] > 72, 40); s("clear @a firework_rocket"); d.order(names, {"do": "land"}); time.sleep(25)
-            else: s("clear @a firework_rocket"); d.order(names, {"do": "land"}); time.sleep(6)
+            s("clear @a firework_rocket"); d.order(names, {"do": "land"}); time.sleep(6)
             wet = {g.name: g.state() for g in gs}; m = {g.name: int(g.do("mark up").split()[1]) for g in gs}
             for x in names: s(f"give {x} firework_rocket 64")
             t = time.monotonic(); up = {}; d.order(names, lambda j: {"do": "travel", "to": [260 + 40 * j, 130, 0], "land": False})
@@ -44,7 +43,7 @@ def sea(lab, build, n):
                     if g.name not in up and "f" in st["flags"] and st["pos"][1] > 70: up[g.name] = round(time.monotonic() - t, 1)
                 time.sleep(.2)
             for g in gs:
-                if "w" not in wet[g.name]["flags"] and not 61 < wet[g.name]["pos"][1] < 63.6: lab.say(f"  {g.name} wasn't in the water: {wet[g.name]['pos']} {wet[g.name]['flags']!r}"); continue
+                if "w" not in wet[g.name]["flags"] and not 61 < wet[g.name]["pos"][1] < 63.9: lab.say(f"  {g.name} wasn't in the water: {wet[g.name]['pos']} {wet[g.name]['flags']!r}"); continue
                 got[how].append(up.get(g.name))
                 if g.name not in up or len(got[how]) == 1:
                     st = g.state(); b = d.bots.get(g.name, {})

@@ -1,4 +1,6 @@
-sea-1 | fixes | second | sea --rounds 3
-pond-1 | fixes | second | pond --rounds 1
-copy-1 | fixes | second | copy --rounds 3
-planks-1 | fixes | second | planks --rounds 1
+sea-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa vs second | sea --rounds 5
+pond-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa | pond --rounds 5
+copy-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa vs second | copy --rounds 5
+planks-2 | fixes | b28e63debd076ec95ba21f1771e9965bc0c6e8aa vs second | planks --rounds 1
+worn-2 | bots | b28e63debd076ec95ba21f1771e9965bc0c6e8aa | A7 --rounds 5
+worn-old | bots | second | A7 --rounds 5

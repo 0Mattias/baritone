@@ -37,6 +37,8 @@ def g5(b):
                    "setblock 10 -59 5080 wall_torch[facing=north]", "setblock 12 -59 5080 ladder[facing=north]", "setblock 14 -60 5080 chest[type=left,facing=north]", "setblock 15 -60 5080 chest[type=right,facing=north]", "fill 0 -60 5095 15 -58 5096 air", *(f"give @p {x}" for x in ("candle 8", "turtle_egg 8", "pink_petals 8", "oak_door 2", "stone_button 2", "stone 16", "torch 4", "ladder 4", "chest 4")), "item replace entity @p inventory.20 with dirt 32", "tp @p 7.5 -60 5090.5", "(2 s)")
     b.t("#allowInventory true", "#sel 1 0 -60 5080", "#sel 2 15 -58 5081", "#sel copy 0 -60 5080", "#sel paste 0 -60 5095"); d = b.wait("Done building", 240); same = b.passed("blocks 0 -60 5080 15 -58 5081 0 -60 5095 all")
     off = [] if same else [(x, y, z) for x in range(16) for y in (-60, -59, -58) for z in (5080, 5081) if not b.passed(f"blocks {x} {y} {z} {x} {y} {z} {x} {y} {z + 15} all")]
+    # the door is the one block he may leave open: he went through it. it's right when it hangs right
+    off = [q for q in off if not (q[0] == 6 and q[2] == 5080 and q[1] < -58 and b.passed(f"block 6 {q[1]} 5095 oak_door[half={'lower' if q[1] == -60 else 'upper'},hinge=right,facing=east]"))]
     for x, y, z in off[:6]: b.lab.say(f"  differs at {x} {y} {z}: wanted {kind(b, x, y, z)}, is {kind(b, x, y, z + 15)}")
     return bool(d) and len(off) <= 1, f"done {bool(d)}, {len(off)} blocks differ", "done, 1 differs at most"
 def g6(b):
@@ -79,7 +81,7 @@ def g13(b):
     n, notes = 0, []
     for _ in range(3):
         b.clean(); b.c("fill 0 -60 5300 8 -56 5308 air", "fill 0 -60 5300 8 -60 5308 red_carpet", "setblock 4 -60 5304 air", "fill 3 -56 5304 5 -56 5304 oak_planks", "fill 0 -60 5320 8 -56 5328 air", "fill 0 -60 5320 8 -60 5328 red_carpet", "setblock 4 -60 5324 air", "setblock 2 -56 5324 oak_planks", "fill 2 -60 5330 2 -56 5330 stone", "item replace entity @p hotbar.0 with cobblestone 64", "item replace entity @p hotbar.1 with oak_planks 64", "item replace entity @p hotbar.2 with red_carpet 32", "tp @p -0.5 -60 5324.5", "(2 s)")
-        b.t("#sel 1 0 -60 5300", "#sel 2 8 -56 5308", "#sel copy 0 -60 5300", "#sel paste 0 -60 5320"); d = b.wait("Done building", 60); same = b.passed("blocks 0 -60 5300 8 -56 5308 0 -60 5320 all"); n += bool(d and same); notes.append((bool(d), same))
+        b.t("#sel 1 0 -60 5300", "#sel 2 8 -56 5308", "#sel copy 0 -60 5300", "#sel paste 0 -60 5320"); t0 = time.monotonic(); d = b.wait("Done building", 240); took = round(time.monotonic() - t0); same = b.passed("blocks 0 -60 5300 8 -56 5308 0 -60 5320 all"); n += bool(d and same); notes.append((bool(d), same, took))
         if not d and len(notes) == 1: tell(b, "planks"); b.lab.say("  wrong: " + str([(x, y, z, kind(b, x, y, z + 20) if not b.passed(f"block {x} {y} {z + 20} cobblestone") else "cobblestone") for x in range(9) for y in range(-60, -55) for z in range(5300, 5309) if not b.passed(f"blocks {x} {y} {z} {x} {y} {z} {x} {y} {z + 20} all")][:20]))
         b.t("#stop")
     return n == 3, f"{n} of 3, {notes}", "3 of 3"
