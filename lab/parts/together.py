@@ -259,4 +259,19 @@ def d14(d):
     d.lab.result("5.14", d14.__doc__, good == n, f"{good} of {n}", "says that it's out of oak_slab, and after 12 more the floor is finished", notes)
 
 
-CHECKS = {f"5.{k}": globals()[f"d{k}"] for k in range(2, 15)}
+def pairs(d):
+    """Two houses beside each other, one and two blocks apart, by one bot and by four. The first has to stand as it did"""
+    good, notes, n = 0, [], 0
+    f = (d.pack / "data/swarm/function/house.mcfunction").read_text(); wide = max(int(m[1]) for m in re.finditer(r"block ~(-?\d+) ~-?\d+ ~-?\d+ (?!air)\S+ run scoreboard players add right", f)) + 1
+    for crew in ("all", "Bot1", "all"):
+        for gap in (1, 2):
+            n += 1; x, z = d.place(9 + wide + gap); [d.give(m, {k: math.ceil(v * 2.5) for k, v in HOUSE.items()}) for m in (NAMES if crew == "all" else [crew])]
+            p = d.boss(f"d5.pairs-{n}"); p.wait("4|bots", 30); time.sleep(3); r = []
+            for at in (x, x + wide + gap): p.type(f"build house.schem {at} {G} {z} {crew}"); t, late = d.done(p, 600); r.append(f"{t:.0f} s"); r.append(d.count("house", x, z))
+            r.append(d.count("house", x + wide + gap, z)); dug = d.ground(); d.end(p); ok = r[1] == r[3] == r[4] == (226, 0) and dug == 0; good += ok
+            notes.append(f"{crew}, {gap} apart: first {r[1]} in {r[0]}, after the second {r[3]} in {r[2]}, the second {r[4]}, {dug} dug")
+            if not ok: wrong(d, "house", x, z); wrong(d, "house", x + wide + gap, z)
+    d.lab.result("5.pairs", pairs.__doc__, good == n, f"{good} of {n}", "all six pairs right, nothing too many, no ground dug", notes)
+
+
+CHECKS = {"5.pairs": pairs, **{f"5.{k}": globals()[f"d{k}"] for k in range(2, 15)}}
