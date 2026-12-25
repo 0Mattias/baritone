@@ -1253,6 +1253,41 @@ public class SwarmSkillTest {
         assertEquals("too little to hurt much", 0, this.fallsFrom(4));
     }
 
+    /**
+     * @return Where it poured
+     */
+    private BlockPos poursWhileItIsHit(final int[] on) {
+        for (int x = 0; x < 16; x++) {
+            this.yard.put(x, 63, 8, Blocks.STONE);
+        }
+        this.bag(2, Items.WATER_BUCKET, 1);
+        this.yard.stand(8, 64, 8);
+        final BlockPos[] at = {null};
+        this.yard.useOn = (hand, hit) -> {
+            at[0] = hit.getBlockPos();
+            return InteractionResult.PASS;
+        };
+        this.yard.use = hand -> InteractionResult.SUCCESS;
+        final SwarmSkillProcess process = this.begin(SwarmTask.use("w", "water_bucket", on, "up"));
+        this.yard.stand(5, 64, 8); // that's how far the blow threw it
+        this.yard.hurt(10);
+        for (int i = 0; i < 5 && at[0] == null; i++) {
+            process.onTick(false, true);
+        }
+        return at[0];
+    }
+
+    @Test
+    public void poursWaterWhereItStandsOnlyWhenThatWasTheOrder() {
+        assertEquals(new BlockPos(5, 63, 8), this.poursWhileItIsHit(new int[]{8, 63, 8}));
+    }
+
+    @Test
+    public void waterForAFieldGoesToTheField() {
+        final BlockPos at = this.poursWhileItIsHit(new int[]{11, 63, 8});
+        assertTrue("poured at " + at, at == null || at.getX() == 11);
+    }
+
     @Test
     public void putsDownNothingButBlocksAnywhere() {
         this.bag(2, Items.FLINT_AND_STEEL, 1);

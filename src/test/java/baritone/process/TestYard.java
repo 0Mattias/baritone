@@ -942,6 +942,10 @@ final class TestYard implements AutoCloseable {
         return me.level();
     }
 
+    void hurt(int ticks) {
+        me.hurtTime = ticks;
+    }
+
     void health(float health) {
         me.health = health;
     }

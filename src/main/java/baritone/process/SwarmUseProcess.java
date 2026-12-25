@@ -127,6 +127,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private int bank;
     private int before;
     private boolean clicked;
+    private boolean underfoot; // it was told to do that right where it stood
     private BlockPos rushed; // where the water goes when there's no time to go back to where it should be
     private boolean lay;
     private boolean heard;
@@ -149,6 +150,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     @Override
     protected void start() {
         this.rushed = null;
+        this.underfoot = this.task.to != null && ctx.playerFeet().distSqr(new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2])) <= 2;
         this.aimed = 0;
         this.waiting = 0;
         this.tries = 0;
@@ -486,10 +488,11 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     }
 
     /**
-     * Whether it needs the water right where it is: somebody hits it, and it hardly ever gets both feet on the ground, nor back to where it was
+     * Whether it needs the water right where it is: somebody hits it, and it hardly ever gets both feet on the ground, nor back
+     * to where it was. Water for another place, like a field, still goes there and nowhere else
      */
     private boolean isRush(final Direction side) {
-        return side == Direction.UP && ctx.player().hurtTime > 0
+        return side == Direction.UP && this.underfoot && ctx.player().hurtTime > 0
                 && ("water_bucket".equals(this.task.what) || "minecraft:water_bucket".equals(this.task.what))
                 && ctx.playerFeet().distSqr(new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2])) < 100;
     }
