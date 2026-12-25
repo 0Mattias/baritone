@@ -309,9 +309,13 @@ public class PathingControlManager implements IPathingControlManager {
         // ties are broken by which was added to the beginning of the list first
         active.sort(Comparator.comparingDouble(IBaritoneProcess::priority).reversed());
 
-        Iterator<IBaritoneProcess> iterator = active.iterator();
-        while (iterator.hasNext()) {
-            IBaritoneProcess proc = iterator.next();
+        // each of them can cancel everything in its tick, and that empties the list
+        List<IBaritoneProcess> queue = new ArrayList<>(active);
+        for (int i = 0; i < queue.size(); i++) {
+            IBaritoneProcess proc = queue.get(i);
+            if (!active.contains(proc)) {
+                continue;
+            }
 
             // if it started over, that search was for what it wanted before
             boolean ownSearch = Objects.equals(proc, inControlLastTick) && !(startedOver && proc == inCharge);
@@ -324,11 +328,10 @@ public class PathingControlManager implements IPathingControlManager {
             } else if (exec.commandType != PathingCommandType.DEFER) {
                 inControlThisTick = proc;
                 if (!proc.isTemporary()) {
-                    while (iterator.hasNext()) {
-                        IBaritoneProcess lost = iterator.next();
+                    for (IBaritoneProcess lost : queue.subList(i + 1, queue.size())) {
                         lost.onLostControl();
                         if (!lost.isTemporary() && !lost.isActive()) {
-                            iterator.remove(); // so that it's newly active if it's given something to do before the next tick
+                            active.remove(lost); // so that it's newly active if it's given something to do before the next tick
                         }
                     }
                 }
