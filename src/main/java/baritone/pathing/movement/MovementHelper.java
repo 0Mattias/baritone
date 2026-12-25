@@ -111,6 +111,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         // we assume that it's ALWAYS okay to break the block thats ABOVE liquid
         BlockState state = bsi.get0(x, y, z);
         Block block = state.getBlock();
+        if (!directlyAbove && isArmedHookOrWire(state)) {
+            return true; // what drops out of it lands on the wire
+        }
         if (!directlyAbove // it is fine to mine a block that has a falling block directly above, this (the cost of breaking the stacked fallings) is included in cost calculations
                 // therefore if directlyAbove is true, we will actually ignore if this is falling
                 && block instanceof FallingBlock // obviously, this check is only valid for falling blocks
@@ -544,6 +547,10 @@ public interface MovementHelper extends ActionCosts, Helper {
      */
     static boolean isArmedTripwire(BlockState state) {
         return state.getBlock() == Blocks.TRIPWIRE && state.getValue(TripWireBlock.ATTACHED);
+    }
+
+    static boolean isArmedHookOrWire(BlockState state) {
+        return isArmedTripwire(state) || state.getBlock() == Blocks.TRIPWIRE_HOOK && state.getValue(TripWireHookBlock.ATTACHED);
     }
 
     /**

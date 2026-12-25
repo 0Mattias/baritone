@@ -120,7 +120,7 @@ public class LadderAboveFloorTest {
         MovementState state = new MovementState().setStatus(MovementStatus.WAITING);
         for (int i = 0; i < 20; i++) {
             state.getInputStates().clear();
-            step.updateState(state);
+            step.updateState(state.setStatus(MovementStatus.WAITING));
         }
         return state;
     }
