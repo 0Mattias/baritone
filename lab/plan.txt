@@ -1,9 +1,5 @@
-# steps are taken out from above, and the last look counts only if nobody has been inside since
-four-1 | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.3 --rounds 12
-four-2 | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.3 --rounds 12
-four-3 | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.3 --rounds 12
-pairs-1 | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.pairs
-pairs-2 | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.pairs
-chests | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.9 --rounds 8
-house | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.2 5.4 --rounds 5
-farm | together | c83a04cdbb06d94997c34b62942f36455124fb3a | 5.10 5.14
+# the build before steps were taken out from above, to compare
+before-1 | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.3 --rounds 12
+before-2 | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.3 --rounds 12
+before-3 | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.3 --rounds 12
+before-4 | together | 07ce337d97a5ad9c2cf48c8eb825b35ee2c301b1 | 5.3 --rounds 12
