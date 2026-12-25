@@ -691,6 +691,44 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Cobblestone is something to stand on as well, so a bot took the first house down again when it built the next one close by
+     */
+    @Test
+    public void leavesItsLastHouseAlone() {
+        final BlockState[][][] floor = new BlockState[3][3][1];
+        for (final BlockState[][] row : floor) {
+            for (final BlockState[] column : row) {
+                column[0] = Blocks.COBBLESTONE.defaultBlockState();
+            }
+        }
+        this.yard.file("floor.schem", floor);
+        this.yard.stand(4, 64, 4);
+        final SwarmTask first = SwarmTask.build("w", "floor.schem", new int[]{6, 64, 6}, new SwarmBox(4, 64, 4, 10, 66, 10), null, List.of());
+        this.start(first);
+        for (int x = 6; x < 9; x++) {
+            for (int z = 6; z < 9; z++) {
+                this.ground.isPlacing(new BlockPos(x, 64, z), new ItemStack(Items.COBBLESTONE));
+                this.yard.put(x, 64, z, Blocks.COBBLESTONE);
+            }
+        }
+        this.ground.isPlacing(new BlockPos(9, 64, 9), new ItemStack(Items.COBBLESTONE));
+        this.yard.put(9, 64, 9, Blocks.COBBLESTONE);
+        this.ground.look(first);
+        assertEquals("only what it stood on", 1, this.ground.look(first).extra);
+        this.yard.put(9, 64, 9, Blocks.AIR);
+        this.ground.look(first);
+        assertTrue(this.ground.look(first).done);
+        for (final int[] corner : new int[][]{{9, 64, 6}, {10, 64, 6}, {11, 64, 6}, {6, 65, 6}}) {
+            final SwarmTask next = SwarmTask.build("x", "floor.schem", corner, new SwarmBox(corner[0] - 2, corner[1], corner[2] - 2, corner[0] + 4, corner[1] + 2, corner[2] + 4), null, List.of());
+            this.start(next);
+            this.ground.look(next);
+            final SwarmWork.Progress progress = this.ground.look(next);
+            assertEquals("the one at " + corner[0] + " " + corner[1], 0, progress.extra);
+            assertEquals(9, progress.left);
+        }
+    }
+
+    /**
      * One stone in forty houses stayed behind in there, for good
      */
     @Test
