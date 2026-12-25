@@ -1,0 +1,1532 @@
+[00:19:13] [main/INFO]: Loading Minecraft 1.21.4 with Fabric Loader 0.16.9
+[00:19:13] [main/INFO]: Fabric is preparing JARs on first launch, this may take a few seconds...
+[00:19:13] [main/INFO]: Loading 5 mods:
+	- baritone 1.0.0
+	- fabricloader 0.16.9
+	   \-- mixinextras 0.4.1
+	- java 21
+	- minecraft 1.21.4
+[00:19:13] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[00:19:13] [main/INFO]: Compatibility level set to JAVA_17
+[00:19:19] [Datafixer Bootstrap/INFO]: 243 Datafixer optimizations took 1741 milliseconds
+[00:19:21] [main/INFO]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.4.1).
+[00:19:41] [Render thread/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[00:19:41] [Render thread/INFO]: Setting user: Bot1
+[00:19:41] [Render thread/INFO]: Backend library: LWJGL version 3.3.3-snapshot
+[00:19:46] [Render thread/ERROR]: Error while loading the narrator
+com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
+	at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:69) ~[text2speech-1.17.9.jar:?]
+	at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+	at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+	at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+	at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+Caused by: java.lang.UnsatisfiedLinkError: Unable to load library 'flite':
+libflite.so: cannot open shared object file: No such file or directory
+libflite.so: cannot open shared object file: No such file or directory
+Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-annotations/2.13.4/jackson-annotations-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-core/2.13.4/jackson-core-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-databind/2.13.4.2/jackson-databind-2.13.4.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/oshi/oshi-core/6.6.5/oshi-core-6.6.5.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/stephenc/jcip/jcip-annotations/1.0-1/jcip-annotations-1.0-1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar:/home/runner/work/baritone/baritone/mc/libraries/com/ibm/icu/icu4j/76.1/icu4j-76.1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/microsoft/azure/msal4j/1.17.2/msal4j-1.17.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/authlib/6.0.57/authlib-6.0.57.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/logging/1.5.10/logging-1.5.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/content-type/2.3/content-type-2.3.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/lang-tag/1.7/lang-tag-1.7.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/nimbus-jose-jwt/9.40/nimbus-jose-jwt-9.40.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/oauth2-oidc-sdk/11.18/oauth2-oidc-sdk-11.18.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-io/commons-io/2.17.0/commons-io-2.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-logging/commons-logging/1.3.4/commons-logging-1.3.4.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-buffer/4.1.115.Final/netty-buffer-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-codec/4.1.115.Final/netty-codec-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-common/4.1.115.Final/netty-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-handler/4.1.115.Final/netty-handler-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-resolver/4.1.115.Final/netty-resolver-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-classes-epoll/4.1.115.Final/netty-transport-classes-epoll-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-aarch_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-x86_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-unix-common/4.1.115.Final/netty-transport-native-unix-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport/4.1.115.Final/netty-transport-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna-platform/5.15.0/jna-platform-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna/5.15.0/jna-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/accessors-smart/2.5.1/accessors-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/json-smart/2.5.1/json-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-core/2.24.1/log4j-core-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.24.1/log4j-slf4j2-impl-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/baritone/baritone/mc/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/home/runner/work/baritone/baritone/mc/client.jar)
+	at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:325) ~[jna-5.15.0.jar:?]
+	at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+	at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+	at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+	... 8 more
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot/com.sun.jna.Native.open(Native Method) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:213) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+	Suppressed: java.lang.UnsatisfiedLinkError: libflite.so: cannot open shared object file: No such file or directory
+		at knot/com.sun.jna.Native.open(Native Method) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:226) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+	Suppressed: java.io.IOException: Native library (linux-x86-64/libflite.so) not found in resource path (/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-analysis/9.7.1/asm-analysis-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-commons/9.7.1/asm-commons-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-tree/9.7.1/asm-tree-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/ow2/asm/asm-util/9.7.1/asm-util-9.7.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/sponge-mixin/0.15.4+mixin.0.8.7/sponge-mixin-0.15.4+mixin.0.8.7.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar:/home/runner/work/baritone/baritone/mc/libraries/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-annotations/2.13.4/jackson-annotations-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-core/2.13.4/jackson-core-2.13.4.jar:/home/runner/work/baritone/baritone/mc/libraries/com/fasterxml/jackson/core/jackson-databind/2.13.4.2/jackson-databind-2.13.4.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/oshi/oshi-core/6.6.5/oshi-core-6.6.5.jar:/home/runner/work/baritone/baritone/mc/libraries/com/github/stephenc/jcip/jcip-annotations/1.0-1/jcip-annotations-1.0-1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/failureaccess/1.0.2/failureaccess-1.0.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/google/guava/guava/33.3.1-jre/guava-33.3.1-jre.jar:/home/runner/work/baritone/baritone/mc/libraries/com/ibm/icu/icu4j/76.1/icu4j-76.1.jar:/home/runner/work/baritone/baritone/mc/libraries/com/microsoft/azure/msal4j/1.17.2/msal4j-1.17.2.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/authlib/6.0.57/authlib-6.0.57.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/jtracy/1.0.29/jtracy-1.0.29-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/logging/1.5.10/logging-1.5.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/patchy/2.2.10/patchy-2.2.10.jar:/home/runner/work/baritone/baritone/mc/libraries/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/content-type/2.3/content-type-2.3.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/lang-tag/1.7/lang-tag-1.7.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/nimbus-jose-jwt/9.40/nimbus-jose-jwt-9.40.jar:/home/runner/work/baritone/baritone/mc/libraries/com/nimbusds/oauth2-oidc-sdk/11.18/oauth2-oidc-sdk-11.18.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-codec/commons-codec/1.17.1/commons-codec-1.17.1.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-io/commons-io/2.17.0/commons-io-2.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/commons-logging/commons-logging/1.3.4/commons-logging-1.3.4.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-buffer/4.1.115.Final/netty-buffer-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-codec/4.1.115.Final/netty-codec-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-common/4.1.115.Final/netty-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-handler/4.1.115.Final/netty-handler-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-resolver/4.1.115.Final/netty-resolver-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-classes-epoll/4.1.115.Final/netty-transport-classes-epoll-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-aarch_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-epoll/4.1.115.Final/netty-transport-native-epoll-4.1.115.Final-linux-x86_64.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport-native-unix-common/4.1.115.Final/netty-transport-native-unix-common-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/io/netty/netty-transport/4.1.115.Final/netty-transport-4.1.115.Final.jar:/home/runner/work/baritone/baritone/mc/libraries/it/unimi/dsi/fastutil/8.5.15/fastutil-8.5.15.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna-platform/5.15.0/jna-platform-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/java/dev/jna/jna/5.15.0/jna-5.15.0.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/accessors-smart/2.5.1/accessors-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/minidev/json-smart/2.5.1/json-smart-2.5.1.jar:/home/runner/work/baritone/baritone/mc/libraries/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/commons/commons-lang3/3.17.0/commons-lang3-3.17.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-api/2.24.1/log4j-api-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-core/2.24.1/log4j-core-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/apache/logging/log4j/log4j-slf4j2-impl/2.24.1/log4j-slf4j2-impl-2.24.1.jar:/home/runner/work/baritone/baritone/mc/libraries/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar:/home/runner/work/baritone/baritone/mc/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar:/home/runner/work/baritone/baritone/mc/libraries/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/runner/work/baritone/baritone/mc/libraries/org/slf4j/slf4j-api/2.0.16/slf4j-api-2.0.16.jar:/home/runner/work/baritone/baritone/mc/client.jar)
+		at knot/com.sun.jna.Native.extractFromResourcePath(Native.java:1141) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:481) ~[jna-5.15.0.jar:?]
+		at knot/com.sun.jna.NativeLibrary.getInstance(NativeLibrary.java:423) ~[jna-5.15.0.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:67) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.NarratorLinux.<init>(NarratorLinux.java:18) ~[text2speech-1.17.9.jar:?]
+		at knot/com.mojang.text2speech.Narrator.getNarrator(Narrator.java:41) [text2speech-1.17.9.jar:?]
+		at knot/net.minecraft.class_333.<init>(class_333.java:19) [client-intermediary.jar:?]
+		at knot/net.minecraft.class_310.<init>(class_310.java:687) [client-intermediary.jar:?]
+		at knot/net.minecraft.client.main.Main.main(Main.java:250) [client-intermediary.jar:?]
+		at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+		at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+[00:19:47] [Render thread/INFO]: Reloading ResourceManager: vanilla
+[00:19:47] [Worker-Main-3/INFO]: Found unifont_all_no_pua-16.0.01.hex, loading
+[00:19:49] [Worker-Main-3/INFO]: Found unifont_jp_patch-16.0.01.hex, loading
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[00:19:55] [Render thread/ERROR]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at knot/net.minecraft.class_4225.method_38501(class_4225.java:302) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4225.method_19661(class_4225.java:154) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4846(class_1140.java:116) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1140.method_4837(class_1140.java:106) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18182(class_1144.java:125) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1144.method_18788(class_1144.java:43) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_4080.method_18790(class_4080.java:14) ~[client-intermediary.jar:?]
+	at java.base/java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.base/java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at knot/net.minecraft.class_4014.method_18365(class_4014.java:68) ~[client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_18859(class_1255.java:164) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_4093.method_18859(class_4093.java:23) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_16075(class_1255.java:138) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_1255.method_5383(class_1255.java:123) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1523(class_310.java:1296) [client-intermediary.jar:?]
+	at knot/net.minecraft.class_310.method_1514(class_310.java:922) [client-intermediary.jar:?]
+	at knot/net.minecraft.client.main.Main.main(Main.java:267) [client-intermediary.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:480) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:74) [fabric-loader-0.16.9.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) [fabric-loader-0.16.9.jar:?]
+[00:19:56] [Render thread/INFO]: Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/signs.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/shield_patterns.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/banner_patterns.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 2048x1024x4 minecraft:textures/atlas/armor_trims.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 128x64x4 minecraft:textures/atlas/decorated_pot.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/chest.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/beds.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/shulker_boxes.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 64x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 256x128x0 minecraft:textures/atlas/mob_effects.png-atlas
+[00:19:56] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/gui.png-atlas
+[00:19:56] [Render thread/INFO]: Connecting to 127.0.0.1, 25566
+[00:20:04] [Render thread/INFO]: [STDOUT]: World seems to be a replay. Not loading Baritone cache.
+[00:20:04] [Render thread/INFO]: Loaded 2 advancements
+[00:20:04] [Render thread/INFO]: [STDOUT]: Retrying to load Baritone cache
+[00:20:04] [Render thread/INFO]: [STDOUT]: Baritone world data dir: /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384
+[00:20:04] [Render thread/INFO]: [STDOUT]: Cached world directory: /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:20:04] [Render thread/INFO]: [STDOUT]: Would save waypoints to /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/waypoints
+[00:20:05] [Render thread/INFO]: [CHAT] [Baritone] Joined the swarm at 127.0.0.1:4747
+[00:20:12] [Render thread/INFO]: [System] [CHAT] Bot2 joined the game
+[00:20:18] [Render thread/INFO]: [System] [CHAT] Bot3 joined the game
+[00:20:30] [Render thread/INFO]: [System] [CHAT] Bot4 joined the game
+[00:20:34] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:20:35] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:20:35] [ForkJoinPool.commonPool-worker-2/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:20:35] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:20:35] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:20:35] [ForkJoinPool.commonPool-worker-2/INFO]: [STDOUT]: Saved region successfully
+[00:20:35] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saved region successfully
+[00:20:35] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saved region successfully
+[00:20:35] [Baritone-2/INFO]: [STDOUT]: World save took 253ms
+[00:20:37] [Baritone-7/INFO]: [STDOUT]: 1408 movements considered
+[00:20:37] [Baritone-7/INFO]: [STDOUT]: Open set size: 74
+[00:20:37] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 138
+[00:20:37] [Baritone-7/INFO]: [STDOUT]: 67 nodes per second
+[00:20:37] [Baritone-7/INFO]: [STDOUT]: Path goes for 6.164414002968976 blocks
+[00:20:41] [Baritone-7/INFO]: [STDOUT]: 839164 movements considered
+[00:20:41] [Baritone-7/INFO]: [STDOUT]: Open set size: 16226
+[00:20:41] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 54370
+[00:20:41] [Baritone-7/INFO]: [STDOUT]: 9514 nodes per second
+[00:20:41] [Baritone-7/INFO]: [STDOUT]: Path goes for 83.54639429682169 blocks
+[00:20:44] [Baritone-7/INFO]: [STDOUT]: 145024 movements considered
+[00:20:44] [Baritone-7/INFO]: [STDOUT]: Open set size: 3127
+[00:20:44] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 9719
+[00:20:44] [Baritone-7/INFO]: [STDOUT]: 12367 nodes per second
+[00:20:44] [Baritone-7/INFO]: [STDOUT]: Path goes for 23.021728866442675 blocks
+[00:20:48] [Baritone-7/INFO]: [STDOUT]: 836945 movements considered
+[00:20:48] [Baritone-7/INFO]: [STDOUT]: Open set size: 16470
+[00:20:48] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 54517
+[00:20:48] [Baritone-7/INFO]: [STDOUT]: 10996 nodes per second
+[00:20:48] [Baritone-7/INFO]: [STDOUT]: Path goes for 62.080592780675026 blocks
+[00:20:56] [Render thread/INFO]: Loaded 12 advancements
+[00:21:03] [Render thread/INFO]: Loaded 15 advancements
+[00:21:24] [Render thread/INFO]: Loaded 17 advancements
+[00:21:31] [Render thread/INFO]: [CHAT] [Baritone] Have 8 valid items
+[00:21:31] [Render thread/INFO]: Loaded 28 advancements
+[00:21:33] [Render thread/INFO]: Loaded 35 advancements
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: 332288 movements considered
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: Open set size: 4770
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: PathNode map size: 19874
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: 29968 nodes per second
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:21:40] [Baritone-6/INFO]: [STDOUT]: Path goes for 15.165750888103101 blocks
+[00:21:43] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Stone Age]
+[00:21:45] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Stone Age]
+[00:21:49] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Stone Age]
+[00:21:49] [Render thread/INFO]: Loaded 53 advancements
+[00:22:06] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Stone Age]
+[00:22:12] [Render thread/INFO]: [CHAT] [Baritone] Have 16 valid items
+[00:22:13] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Getting an Upgrade]
+[00:22:14] [Render thread/INFO]: Loaded 53 advancements
+[00:22:18] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Getting an Upgrade]
+[00:22:19] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Getting an Upgrade]
+[00:22:19] [Render thread/INFO]: Loaded 57 advancements
+[00:22:28] [Render thread/INFO]: Loaded 58 advancements
+[00:22:45] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Getting an Upgrade]
+[00:22:52] [Render thread/INFO]: Loaded 94 advancements
+[00:22:53] [Render thread/INFO]: Loaded 97 advancements
+[00:22:53] [Render thread/INFO]: Loaded 101 advancements
+[00:22:56] [Render thread/INFO]: Loaded 102 advancements
+[00:23:37] [Render thread/INFO]: Loaded 105 advancements
+[00:24:11] [Render thread/INFO]: Loaded 108 advancements
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: 1091200 movements considered
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: Open set size: 14454
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 64051
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: 98023 nodes per second
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:24:13] [Baritone-7/INFO]: [STDOUT]: Path goes for 18.0 blocks
+[00:24:54] [Render thread/INFO]: [CHAT] [Baritone] Have 4 valid items
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: 632192 movements considered
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: Open set size: 9008
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: PathNode map size: 37744
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: 57357 nodes per second
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:24:55] [Baritone-7/INFO]: [STDOUT]: Path goes for 27.03701166919155 blocks
+[00:24:59] [Render thread/INFO]: Loaded 109 advancements
+[00:25:12] [Render thread/INFO]: [CHAT] [Baritone] Have 10 valid items
+[00:25:27] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Acquire Hardware]
+[00:25:34] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Acquire Hardware]
+[00:25:34] [Render thread/INFO]: Loaded 136 advancements
+[00:25:42] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Acquire Hardware]
+[00:25:58] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Acquire Hardware]
+[00:26:07] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Isn't It Iron Pick]
+[00:26:07] [Render thread/INFO]: Loaded 140 advancements
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: 1613568 movements considered
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: Open set size: 15660
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: PathNode map size: 89004
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: 146103 nodes per second
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:26:08] [Baritone-13/INFO]: [STDOUT]: Path goes for 24.289915602982237 blocks
+[00:26:15] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Isn't It Iron Pick]
+[00:26:18] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Isn't It Iron Pick]
+[00:26:33] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Isn't It Iron Pick]
+[00:26:37] [Render thread/INFO]: Loaded 150 advancements
+[00:27:07] [Render thread/INFO]: [CHAT] [Baritone] Have 8 valid items
+[00:27:08] [Render thread/INFO]: Loaded 159 advancements
+[00:27:30] [Render thread/INFO]: Loaded 159 advancements
+[00:28:02] [Render thread/INFO]: Loaded 170 advancements
+[00:28:40] [Render thread/INFO]: Loaded 180 advancements
+[00:29:45] [Render thread/INFO]: [CHAT] [Baritone] Have 30 valid items
+[00:30:35] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:30:35] [ForkJoinPool.commonPool-worker-4/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:30:35] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:30:35] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:30:35] [ForkJoinPool.commonPool-worker-4/INFO]: [STDOUT]: Saved region successfully
+[00:30:35] [ForkJoinPool.commonPool-worker-1/INFO]: [STDOUT]: Saved region successfully
+[00:30:35] [ForkJoinPool.commonPool-worker-3/INFO]: [STDOUT]: Saved region successfully
+[00:30:35] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:30:35] [Baritone-2/INFO]: [STDOUT]: World save took 166ms
+[00:33:29] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Suit Up]
+[00:34:26] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Suit Up]
+[00:35:17] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Diamonds!]
+[00:35:19] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Suit Up]
+[00:35:19] [Render thread/INFO]: Loaded 180 advancements
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: 1789568 movements considered
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: Open set size: 14458
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 95802
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: 162039 nodes per second
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:35:30] [Baritone-16/INFO]: [STDOUT]: Path goes for 18.0 blocks
+[00:35:43] [Render thread/INFO]: Loaded 180 advancements
+[00:35:48] [Render thread/INFO]: Loaded 201 advancements
+[00:36:17] [Render thread/INFO]: Loaded 204 advancements
+[00:36:42] [Render thread/INFO]: [System] [CHAT] Bot4 has made the advancement [Monster Hunter]
+[00:36:44] [Render thread/INFO]: [CHAT] [Baritone] Have 3 valid items
+[00:36:52] [Render thread/INFO]: [System] [CHAT] Bot4 was blown up by Creeper
+[00:37:38] [Render thread/INFO]: [CHAT] [Baritone] Have 3 valid items
+[00:38:23] [Render thread/INFO]: Loaded 224 advancements
+[00:38:34] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Diamonds!]
+[00:38:34] [Render thread/INFO]: Loaded 235 advancements
+[00:38:49] [Render thread/INFO]: Loaded 252 advancements
+[00:39:06] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Suit Up]
+[00:40:22] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Diamonds!]
+[00:40:35] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:40:35] [ForkJoinPool.commonPool-worker-7/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:40:35] [ForkJoinPool.commonPool-worker-5/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:40:35] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:40:35] [ForkJoinPool.commonPool-worker-5/INFO]: [STDOUT]: Saved region successfully
+[00:40:35] [ForkJoinPool.commonPool-worker-7/INFO]: [STDOUT]: Saved region successfully
+[00:40:35] [ForkJoinPool.commonPool-worker-6/INFO]: [STDOUT]: Saved region successfully
+[00:40:35] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:40:35] [Baritone-2/INFO]: [STDOUT]: World save took 414ms
+[00:40:45] [Render thread/INFO]: [CHAT] [Baritone] Have 24 valid items
+[00:40:52] [Render thread/INFO]: [System] [CHAT] Bot1 has made the advancement [Cover Me with Diamonds]
+[00:40:52] [Render thread/INFO]: Loaded 252 advancements
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: 1948672 movements considered
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: Open set size: 16807
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 105383
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: 174362 nodes per second
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: Warning: cost coefficient is greater than three! Probably means that
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: the path I found is pretty terrible (like sneak-bridging for dozens of blocks)
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: But I'm going to do it anyway, because yolo
+[00:41:07] [Baritone-15/INFO]: [STDOUT]: Path goes for 14.071247279470288 blocks
+[00:41:13] [Baritone-15/INFO]: [STDOUT]: 5995264 movements considered
+[00:41:13] [Baritone-15/INFO]: [STDOUT]: Open set size: 39401
+[00:41:13] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 311911
+[00:41:13] [Baritone-15/INFO]: [STDOUT]: 135984 nodes per second
+[00:41:15] [Baritone-15/INFO]: [STDOUT]: 6165632 movements considered
+[00:41:15] [Baritone-15/INFO]: [STDOUT]: Open set size: 40126
+[00:41:15] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 320380
+[00:41:15] [Baritone-15/INFO]: [STDOUT]: 140128 nodes per second
+[00:41:17] [Baritone-18/INFO]: [STDOUT]: 5434880 movements considered
+[00:41:17] [Baritone-18/INFO]: [STDOUT]: Open set size: 36861
+[00:41:17] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 283899
+[00:41:17] [Baritone-18/INFO]: [STDOUT]: 123458 nodes per second
+[00:41:20] [Baritone-18/INFO]: [STDOUT]: 5982592 movements considered
+[00:41:20] [Baritone-18/INFO]: [STDOUT]: Open set size: 39324
+[00:41:20] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 311258
+[00:41:20] [Baritone-18/INFO]: [STDOUT]: 135968 nodes per second
+[00:41:22] [Baritone-18/INFO]: [STDOUT]: 5488384 movements considered
+[00:41:22] [Baritone-18/INFO]: [STDOUT]: Open set size: 37057
+[00:41:22] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 286527
+[00:41:22] [Baritone-18/INFO]: [STDOUT]: 124487 nodes per second
+[00:41:24] [Baritone-18/INFO]: [STDOUT]: 5800960 movements considered
+[00:41:24] [Baritone-18/INFO]: [STDOUT]: Open set size: 38544
+[00:41:24] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 302222
+[00:41:24] [Baritone-18/INFO]: [STDOUT]: 131774 nodes per second
+[00:41:26] [Baritone-18/INFO]: [STDOUT]: 6713344 movements considered
+[00:41:26] [Baritone-18/INFO]: [STDOUT]: Open set size: 43052
+[00:41:26] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 348202
+[00:41:26] [Baritone-18/INFO]: [STDOUT]: 152423 nodes per second
+[00:41:28] [Baritone-18/INFO]: [STDOUT]: 6409216 movements considered
+[00:41:28] [Baritone-18/INFO]: [STDOUT]: Open set size: 41411
+[00:41:28] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 332737
+[00:41:28] [Baritone-18/INFO]: [STDOUT]: 145591 nodes per second
+[00:41:31] [Baritone-18/INFO]: [STDOUT]: 6475392 movements considered
+[00:41:31] [Baritone-18/INFO]: [STDOUT]: Open set size: 41758
+[00:41:31] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 336092
+[00:41:31] [Baritone-18/INFO]: [STDOUT]: 147094 nodes per second
+[00:41:33] [Baritone-18/INFO]: [STDOUT]: 6148736 movements considered
+[00:41:33] [Baritone-18/INFO]: [STDOUT]: Open set size: 40002
+[00:41:33] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 319488
+[00:41:33] [Baritone-18/INFO]: [STDOUT]: 139674 nodes per second
+[00:41:35] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Monster Hunter]
+[00:41:35] [Baritone-18/INFO]: [STDOUT]: 6043136 movements considered
+[00:41:35] [Baritone-18/INFO]: [STDOUT]: Open set size: 39587
+[00:41:35] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 314273
+[00:41:35] [Baritone-18/INFO]: [STDOUT]: 137206 nodes per second
+[00:41:39] [Baritone-18/INFO]: [STDOUT]: 6838656 movements considered
+[00:41:39] [Baritone-18/INFO]: [STDOUT]: Open set size: 43958
+[00:41:39] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 354804
+[00:41:39] [Baritone-18/INFO]: [STDOUT]: 155268 nodes per second
+[00:41:41] [Baritone-18/INFO]: [STDOUT]: 6462720 movements considered
+[00:41:41] [Baritone-18/INFO]: [STDOUT]: Open set size: 41670
+[00:41:41] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 335428
+[00:41:41] [Baritone-18/INFO]: [STDOUT]: 146880 nodes per second
+[00:41:43] [Baritone-18/INFO]: [STDOUT]: 5885440 movements considered
+[00:41:43] [Baritone-18/INFO]: [STDOUT]: Open set size: 38895
+[00:41:43] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 306413
+[00:41:43] [Baritone-18/INFO]: [STDOUT]: 133559 nodes per second
+[00:41:45] [Baritone-18/INFO]: [STDOUT]: 6268416 movements considered
+[00:41:45] [Baritone-18/INFO]: [STDOUT]: Open set size: 40629
+[00:41:45] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 325555
+[00:41:45] [Baritone-18/INFO]: [STDOUT]: 142392 nodes per second
+[00:41:47] [Baritone-16/INFO]: [STDOUT]: 5823488 movements considered
+[00:41:47] [Baritone-16/INFO]: [STDOUT]: Open set size: 38609
+[00:41:47] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 303311
+[00:41:47] [Baritone-16/INFO]: [STDOUT]: 132285 nodes per second
+[00:41:50] [Baritone-16/INFO]: [STDOUT]: 5800960 movements considered
+[00:41:50] [Baritone-16/INFO]: [STDOUT]: Open set size: 38535
+[00:41:50] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 302213
+[00:41:50] [Baritone-16/INFO]: [STDOUT]: 131511 nodes per second
+[00:41:52] [Baritone-16/INFO]: [STDOUT]: 6502144 movements considered
+[00:41:52] [Baritone-16/INFO]: [STDOUT]: Open set size: 41874
+[00:41:52] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 337424
+[00:41:52] [Baritone-16/INFO]: [STDOUT]: 147776 nodes per second
+[00:41:54] [Baritone-16/INFO]: [STDOUT]: 6830208 movements considered
+[00:41:54] [Baritone-16/INFO]: [STDOUT]: Open set size: 43915
+[00:41:54] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 354377
+[00:41:54] [Baritone-16/INFO]: [STDOUT]: 155232 nodes per second
+[00:41:56] [Baritone-16/INFO]: [STDOUT]: 6679552 movements considered
+[00:41:56] [Baritone-16/INFO]: [STDOUT]: Open set size: 42699
+[00:41:56] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 346313
+[00:41:56] [Baritone-16/INFO]: [STDOUT]: 151808 nodes per second
+[00:41:58] [Baritone-16/INFO]: [STDOUT]: 6828800 movements considered
+[00:41:58] [Baritone-16/INFO]: [STDOUT]: Open set size: 43911
+[00:41:59] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 354309
+[00:41:59] [Baritone-16/INFO]: [STDOUT]: 155122 nodes per second
+[00:42:01] [Baritone-16/INFO]: [STDOUT]: 6110720 movements considered
+[00:42:01] [Baritone-16/INFO]: [STDOUT]: Open set size: 39852
+[00:42:01] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 317610
+[00:42:01] [Baritone-16/INFO]: [STDOUT]: 138880 nodes per second
+[00:42:04] [Baritone-16/INFO]: [STDOUT]: 6506368 movements considered
+[00:42:05] [Baritone-16/INFO]: [STDOUT]: Open set size: 41896
+[00:42:05] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 337638
+[00:42:05] [Baritone-16/INFO]: [STDOUT]: 147724 nodes per second
+[00:42:07] [Baritone-16/INFO]: [STDOUT]: 6221952 movements considered
+[00:42:07] [Baritone-16/INFO]: [STDOUT]: Open set size: 40432
+[00:42:07] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 323246
+[00:42:07] [Baritone-16/INFO]: [STDOUT]: 141408 nodes per second
+[00:42:09] [Baritone-16/INFO]: [STDOUT]: 6207872 movements considered
+[00:42:09] [Baritone-16/INFO]: [STDOUT]: Open set size: 40349
+[00:42:09] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 322523
+[00:42:09] [Baritone-16/INFO]: [STDOUT]: 140876 nodes per second
+[00:42:11] [Baritone-16/INFO]: [STDOUT]: 6409216 movements considered
+[00:42:11] [Baritone-16/INFO]: [STDOUT]: Open set size: 41410
+[00:42:11] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 332736
+[00:42:11] [Baritone-16/INFO]: [STDOUT]: 145591 nodes per second
+[00:42:13] [Baritone-16/INFO]: [STDOUT]: 6773888 movements considered
+[00:42:13] [Baritone-16/INFO]: [STDOUT]: Open set size: 43476
+[00:42:13] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 351378
+[00:42:13] [Baritone-16/INFO]: [STDOUT]: 153952 nodes per second
+[00:42:15] [Baritone-16/INFO]: [STDOUT]: 6635904 movements considered
+[00:42:15] [Baritone-16/INFO]: [STDOUT]: Open set size: 42510
+[00:42:15] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 344140
+[00:42:15] [Baritone-16/INFO]: [STDOUT]: 150740 nodes per second
+[00:42:18] [Baritone-16/INFO]: [STDOUT]: 6551424 movements considered
+[00:42:18] [Baritone-16/INFO]: [STDOUT]: Open set size: 42091
+[00:42:18] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 339881
+[00:42:18] [Baritone-16/INFO]: [STDOUT]: 148821 nodes per second
+[00:42:20] [Baritone-16/INFO]: [STDOUT]: 6226176 movements considered
+[00:42:20] [Baritone-16/INFO]: [STDOUT]: Open set size: 40439
+[00:42:20] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 323445
+[00:42:20] [Baritone-16/INFO]: [STDOUT]: 140800 nodes per second
+[00:42:22] [Baritone-16/INFO]: [STDOUT]: 6963968 movements considered
+[00:42:22] [Baritone-16/INFO]: [STDOUT]: Open set size: 45047
+[00:42:22] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 361589
+[00:42:22] [Baritone-16/INFO]: [STDOUT]: 158272 nodes per second
+[00:42:24] [Baritone-16/INFO]: [STDOUT]: 6683776 movements considered
+[00:42:24] [Baritone-16/INFO]: [STDOUT]: Open set size: 42728
+[00:42:24] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 346534
+[00:42:24] [Baritone-16/INFO]: [STDOUT]: 151828 nodes per second
+[00:42:26] [Baritone-15/INFO]: [STDOUT]: 6164224 movements considered
+[00:42:26] [Baritone-15/INFO]: [STDOUT]: Open set size: 40120
+[00:42:26] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 320310
+[00:42:26] [Baritone-15/INFO]: [STDOUT]: 139746 nodes per second
+[00:42:30] [Baritone-15/INFO]: [STDOUT]: 6447232 movements considered
+[00:42:30] [Baritone-15/INFO]: [STDOUT]: Open set size: 41639
+[00:42:30] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 334693
+[00:42:30] [Baritone-15/INFO]: [STDOUT]: 146235 nodes per second
+[00:42:32] [Baritone-15/INFO]: [STDOUT]: 6476800 movements considered
+[00:42:32] [Baritone-15/INFO]: [STDOUT]: Open set size: 41793
+[00:42:32] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 336191
+[00:42:32] [Baritone-15/INFO]: [STDOUT]: 147200 nodes per second
+[00:42:34] [Baritone-15/INFO]: [STDOUT]: 7118848 movements considered
+[00:42:34] [Baritone-15/INFO]: [STDOUT]: Open set size: 45814
+[00:42:34] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 369396
+[00:42:34] [Baritone-15/INFO]: [STDOUT]: 161630 nodes per second
+[00:42:37] [Baritone-15/INFO]: [STDOUT]: 6290944 movements considered
+[00:42:37] [Baritone-15/INFO]: [STDOUT]: Open set size: 40826
+[00:42:37] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 326776
+[00:42:37] [Baritone-15/INFO]: [STDOUT]: 142904 nodes per second
+[00:42:39] [Baritone-15/INFO]: [STDOUT]: 6657024 movements considered
+[00:42:39] [Baritone-15/INFO]: [STDOUT]: Open set size: 42655
+[00:42:39] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 345245
+[00:42:39] [Baritone-15/INFO]: [STDOUT]: 151296 nodes per second
+[00:42:41] [Baritone-15/INFO]: [STDOUT]: 6630272 movements considered
+[00:42:41] [Baritone-15/INFO]: [STDOUT]: Open set size: 42515
+[00:42:41] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 343889
+[00:42:41] [Baritone-15/INFO]: [STDOUT]: 150688 nodes per second
+[00:42:43] [Baritone-15/INFO]: [STDOUT]: 6727424 movements considered
+[00:42:43] [Baritone-15/INFO]: [STDOUT]: Open set size: 43270
+[00:42:43] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 349060
+[00:42:43] [Baritone-15/INFO]: [STDOUT]: 152896 nodes per second
+[00:42:45] [Baritone-15/INFO]: [STDOUT]: 6657024 movements considered
+[00:42:45] [Baritone-15/INFO]: [STDOUT]: Open set size: 42652
+[00:42:45] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 345242
+[00:42:45] [Baritone-15/INFO]: [STDOUT]: 151144 nodes per second
+[00:42:47] [Baritone-15/INFO]: [STDOUT]: 4619648 movements considered
+[00:42:47] [Baritone-15/INFO]: [STDOUT]: Open set size: 33323
+[00:42:47] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 243305
+[00:42:47] [Baritone-15/INFO]: [STDOUT]: 104782 nodes per second
+[00:42:50] [Baritone-15/INFO]: [STDOUT]: 6469760 movements considered
+[00:42:50] [Baritone-15/INFO]: [STDOUT]: Open set size: 41773
+[00:42:50] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 335851
+[00:42:50] [Baritone-15/INFO]: [STDOUT]: 146673 nodes per second
+[00:42:52] [Baritone-15/INFO]: [STDOUT]: 6652800 movements considered
+[00:42:52] [Baritone-15/INFO]: [STDOUT]: Open set size: 42611
+[00:42:52] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 345009
+[00:42:52] [Baritone-15/INFO]: [STDOUT]: 151200 nodes per second
+[00:42:55] [Baritone-15/INFO]: [STDOUT]: 5741824 movements considered
+[00:42:55] [Baritone-15/INFO]: [STDOUT]: Open set size: 38157
+[00:42:55] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 299147
+[00:42:55] [Baritone-15/INFO]: [STDOUT]: 130430 nodes per second
+[00:42:57] [Baritone-15/INFO]: [STDOUT]: 6665472 movements considered
+[00:42:57] [Baritone-15/INFO]: [STDOUT]: Open set size: 42676
+[00:42:57] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 345650
+[00:42:57] [Baritone-15/INFO]: [STDOUT]: 151412 nodes per second
+[00:42:59] [Baritone-18/INFO]: [STDOUT]: 6659840 movements considered
+[00:42:59] [Baritone-18/INFO]: [STDOUT]: Open set size: 42652
+[00:42:59] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 345370
+[00:42:59] [Baritone-18/INFO]: [STDOUT]: 151360 nodes per second
+[00:43:01] [Baritone-18/INFO]: [STDOUT]: 6310656 movements considered
+[00:43:01] [Baritone-18/INFO]: [STDOUT]: Open set size: 40924
+[00:43:01] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 327770
+[00:43:01] [Baritone-18/INFO]: [STDOUT]: 143424 nodes per second
+[00:43:04] [Baritone-18/INFO]: [STDOUT]: 6488064 movements considered
+[00:43:04] [Baritone-18/INFO]: [STDOUT]: Open set size: 41873
+[00:43:04] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 336783
+[00:43:04] [Baritone-18/INFO]: [STDOUT]: 147456 nodes per second
+[00:43:06] [Baritone-18/INFO]: [STDOUT]: 6634496 movements considered
+[00:43:06] [Baritone-18/INFO]: [STDOUT]: Open set size: 42523
+[00:43:06] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 344089
+[00:43:06] [Baritone-18/INFO]: [STDOUT]: 150784 nodes per second
+[00:43:08] [Baritone-18/INFO]: [STDOUT]: 6281088 movements considered
+[00:43:08] [Baritone-18/INFO]: [STDOUT]: Open set size: 40796
+[00:43:08] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 326298
+[00:43:08] [Baritone-18/INFO]: [STDOUT]: 142467 nodes per second
+[00:43:11] [Baritone-18/INFO]: [STDOUT]: 5375744 movements considered
+[00:43:11] [Baritone-18/INFO]: [STDOUT]: Open set size: 36577
+[00:43:11] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 280927
+[00:43:11] [Baritone-18/INFO]: [STDOUT]: 122176 nodes per second
+[00:43:15] [Baritone-18/INFO]: [STDOUT]: 5792512 movements considered
+[00:43:15] [Baritone-18/INFO]: [STDOUT]: Open set size: 38484
+[00:43:15] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 301778
+[00:43:15] [Baritone-18/INFO]: [STDOUT]: 131516 nodes per second
+[00:43:21] [Baritone-16/INFO]: [STDOUT]: 6751360 movements considered
+[00:43:21] [Baritone-16/INFO]: [STDOUT]: Open set size: 43371
+[00:43:21] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 350249
+[00:43:21] [Baritone-16/INFO]: [STDOUT]: 153440 nodes per second
+[00:43:23] [Baritone-16/INFO]: [STDOUT]: 6362752 movements considered
+[00:43:23] [Baritone-16/INFO]: [STDOUT]: Open set size: 41239
+[00:43:23] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 330453
+[00:43:23] [Baritone-16/INFO]: [STDOUT]: 144535 nodes per second
+[00:43:25] [Baritone-16/INFO]: [STDOUT]: 6669696 movements considered
+[00:43:25] [Baritone-16/INFO]: [STDOUT]: Open set size: 42679
+[00:43:25] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 345845
+[00:43:25] [Baritone-16/INFO]: [STDOUT]: 151584 nodes per second
+[00:43:27] [Baritone-16/INFO]: [STDOUT]: 6840064 movements considered
+[00:43:27] [Baritone-16/INFO]: [STDOUT]: Open set size: 44043
+[00:43:27] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 354953
+[00:43:27] [Baritone-16/INFO]: [STDOUT]: 155456 nodes per second
+[00:43:30] [Baritone-18/INFO]: [STDOUT]: 6941440 movements considered
+[00:43:30] [Baritone-18/INFO]: [STDOUT]: Open set size: 44870
+[00:43:30] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 360388
+[00:43:30] [Baritone-18/INFO]: [STDOUT]: 157760 nodes per second
+[00:43:30] [Render thread/INFO]: [System] [CHAT] Bot2 was slain by Zombie
+[00:43:32] [Baritone-18/INFO]: [STDOUT]: 4590080 movements considered
+[00:43:32] [Baritone-18/INFO]: [STDOUT]: Open set size: 33180
+[00:43:32] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 241818
+[00:43:32] [Baritone-18/INFO]: [STDOUT]: 104320 nodes per second
+[00:43:34] [Baritone-18/INFO]: [STDOUT]: 6982272 movements considered
+[00:43:34] [Baritone-18/INFO]: [STDOUT]: Open set size: 45183
+[00:43:34] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 362557
+[00:43:34] [Baritone-18/INFO]: [STDOUT]: 158529 nodes per second
+[00:43:36] [Baritone-18/INFO]: [STDOUT]: 6830208 movements considered
+[00:43:36] [Baritone-18/INFO]: [STDOUT]: Open set size: 43941
+[00:43:36] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 354403
+[00:43:36] [Baritone-18/INFO]: [STDOUT]: 155232 nodes per second
+[00:43:40] [Baritone-16/INFO]: [STDOUT]: 6944256 movements considered
+[00:43:40] [Baritone-16/INFO]: [STDOUT]: Open set size: 44910
+[00:43:40] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 360556
+[00:43:40] [Baritone-16/INFO]: [STDOUT]: 157745 nodes per second
+[00:43:42] [Baritone-16/INFO]: [STDOUT]: 6727424 movements considered
+[00:43:42] [Baritone-16/INFO]: [STDOUT]: Open set size: 43265
+[00:43:42] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 349055
+[00:43:42] [Baritone-16/INFO]: [STDOUT]: 152896 nodes per second
+[00:43:46] [Baritone-18/INFO]: [STDOUT]: 6699264 movements considered
+[00:43:46] [Baritone-18/INFO]: [STDOUT]: Open set size: 42803
+[00:43:46] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 347313
+[00:43:46] [Baritone-18/INFO]: [STDOUT]: 152256 nodes per second
+[00:43:48] [Baritone-18/INFO]: [STDOUT]: 5996672 movements considered
+[00:43:48] [Baritone-18/INFO]: [STDOUT]: Open set size: 39434
+[00:43:48] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 312008
+[00:43:48] [Baritone-18/INFO]: [STDOUT]: 136288 nodes per second
+[00:43:50] [Baritone-18/INFO]: [STDOUT]: 5693952 movements considered
+[00:43:50] [Baritone-18/INFO]: [STDOUT]: Open set size: 37933
+[00:43:50] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 296747
+[00:43:50] [Baritone-18/INFO]: [STDOUT]: 129408 nodes per second
+[00:43:52] [Baritone-18/INFO]: [STDOUT]: 6597888 movements considered
+[00:43:52] [Baritone-18/INFO]: [STDOUT]: Open set size: 42366
+[00:43:52] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 342268
+[00:43:52] [Baritone-18/INFO]: [STDOUT]: 149952 nodes per second
+[00:43:54] [Baritone-18/INFO]: [STDOUT]: 6545792 movements considered
+[00:43:54] [Baritone-18/INFO]: [STDOUT]: Open set size: 42120
+[00:43:54] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 339654
+[00:43:54] [Baritone-18/INFO]: [STDOUT]: 148768 nodes per second
+[00:43:57] [Baritone-18/INFO]: [STDOUT]: 6596480 movements considered
+[00:43:57] [Baritone-18/INFO]: [STDOUT]: Open set size: 42368
+[00:43:57] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 342206
+[00:43:57] [Baritone-18/INFO]: [STDOUT]: 149770 nodes per second
+[00:43:59] [Baritone-18/INFO]: [STDOUT]: 6514816 movements considered
+[00:43:59] [Baritone-18/INFO]: [STDOUT]: Open set size: 41978
+[00:43:59] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 338104
+[00:43:59] [Baritone-18/INFO]: [STDOUT]: 148064 nodes per second
+[00:44:01] [Baritone-18/INFO]: [STDOUT]: 6512000 movements considered
+[00:44:01] [Baritone-18/INFO]: [STDOUT]: Open set size: 41982
+[00:44:01] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 337980
+[00:44:01] [Baritone-18/INFO]: [STDOUT]: 147926 nodes per second
+[00:44:03] [Baritone-18/INFO]: [STDOUT]: 6417664 movements considered
+[00:44:03] [Baritone-18/INFO]: [STDOUT]: Open set size: 41497
+[00:44:03] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 333207
+[00:44:03] [Baritone-18/INFO]: [STDOUT]: 145856 nodes per second
+[00:44:05] [Baritone-16/INFO]: [STDOUT]: 6435968 movements considered
+[00:44:05] [Baritone-16/INFO]: [STDOUT]: Open set size: 41603
+[00:44:05] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 334145
+[00:44:05] [Baritone-16/INFO]: [STDOUT]: 146272 nodes per second
+[00:44:08] [Baritone-16/INFO]: [STDOUT]: 6502144 movements considered
+[00:44:08] [Baritone-16/INFO]: [STDOUT]: Open set size: 41921
+[00:44:08] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 337471
+[00:44:08] [Baritone-16/INFO]: [STDOUT]: 147776 nodes per second
+[00:44:11] [Baritone-16/INFO]: [STDOUT]: 6507776 movements considered
+[00:44:11] [Baritone-16/INFO]: [STDOUT]: Open set size: 41959
+[00:44:11] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 337765
+[00:44:11] [Baritone-16/INFO]: [STDOUT]: 147608 nodes per second
+[00:44:13] [Baritone-16/INFO]: [STDOUT]: 6423296 movements considered
+[00:44:13] [Baritone-16/INFO]: [STDOUT]: Open set size: 41538
+[00:44:13] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 333504
+[00:44:13] [Baritone-16/INFO]: [STDOUT]: 145765 nodes per second
+[00:44:16] [Baritone-16/INFO]: [STDOUT]: 6303616 movements considered
+[00:44:16] [Baritone-16/INFO]: [STDOUT]: Open set size: 40878
+[00:44:16] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 327404
+[00:44:16] [Baritone-16/INFO]: [STDOUT]: 143192 nodes per second
+[00:44:18] [Baritone-16/INFO]: [STDOUT]: 6136064 movements considered
+[00:44:18] [Baritone-16/INFO]: [STDOUT]: Open set size: 39990
+[00:44:18] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 318900
+[00:44:18] [Baritone-16/INFO]: [STDOUT]: 139316 nodes per second
+[00:44:20] [Baritone-16/INFO]: [STDOUT]: 6869632 movements considered
+[00:44:20] [Baritone-16/INFO]: [STDOUT]: Open set size: 44222
+[00:44:20] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 356476
+[00:44:20] [Baritone-16/INFO]: [STDOUT]: 156128 nodes per second
+[00:44:22] [Baritone-16/INFO]: [STDOUT]: 6250112 movements considered
+[00:44:22] [Baritone-16/INFO]: [STDOUT]: Open set size: 40564
+[00:44:22] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 324658
+[00:44:22] [Baritone-16/INFO]: [STDOUT]: 142048 nodes per second
+[00:44:24] [Baritone-16/INFO]: [STDOUT]: 6571136 movements considered
+[00:44:24] [Baritone-16/INFO]: [STDOUT]: Open set size: 42237
+[00:44:24] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 340923
+[00:44:24] [Baritone-16/INFO]: [STDOUT]: 149269 nodes per second
+[00:44:26] [Baritone-16/INFO]: [STDOUT]: 6134656 movements considered
+[00:44:26] [Baritone-16/INFO]: [STDOUT]: Open set size: 39988
+[00:44:26] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 318834
+[00:44:26] [Baritone-16/INFO]: [STDOUT]: 139424 nodes per second
+[00:44:28] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Monster Hunter]
+[00:44:29] [Baritone-16/INFO]: [STDOUT]: 6397952 movements considered
+[00:44:29] [Baritone-16/INFO]: [STDOUT]: Open set size: 41416
+[00:44:29] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 332230
+[00:44:29] [Baritone-16/INFO]: [STDOUT]: 145335 nodes per second
+[00:44:31] [Baritone-16/INFO]: [STDOUT]: 5662976 movements considered
+[00:44:31] [Baritone-16/INFO]: [STDOUT]: Open set size: 37768
+[00:44:31] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 295174
+[00:44:31] [Baritone-16/INFO]: [STDOUT]: 128704 nodes per second
+[00:44:32] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Diamonds!]
+[00:44:33] [Baritone-16/INFO]: [STDOUT]: 6076928 movements considered
+[00:44:33] [Baritone-16/INFO]: [STDOUT]: Open set size: 39796
+[00:44:33] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 316018
+[00:44:33] [Baritone-16/INFO]: [STDOUT]: 138112 nodes per second
+[00:44:37] [Baritone-16/INFO]: [STDOUT]: 6237440 movements considered
+[00:44:37] [Baritone-16/INFO]: [STDOUT]: Open set size: 40521
+[00:44:37] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 324039
+[00:44:37] [Baritone-16/INFO]: [STDOUT]: 141760 nodes per second
+[00:44:39] [Baritone-16/INFO]: [STDOUT]: 5972736 movements considered
+[00:44:39] [Baritone-16/INFO]: [STDOUT]: Open set size: 39337
+[00:44:39] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 310823
+[00:44:39] [Baritone-16/INFO]: [STDOUT]: 135676 nodes per second
+[00:44:41] [Baritone-16/INFO]: [STDOUT]: 6148736 movements considered
+[00:44:41] [Baritone-16/INFO]: [STDOUT]: Open set size: 40032
+[00:44:41] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 319518
+[00:44:41] [Baritone-16/INFO]: [STDOUT]: 139744 nodes per second
+[00:44:43] [Baritone-16/INFO]: [STDOUT]: 5271552 movements considered
+[00:44:43] [Baritone-16/INFO]: [STDOUT]: Open set size: 36139
+[00:44:43] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 275753
+[00:44:43] [Baritone-16/INFO]: [STDOUT]: 119808 nodes per second
+[00:44:45] [Baritone-16/INFO]: [STDOUT]: 6692224 movements considered
+[00:44:45] [Baritone-16/INFO]: [STDOUT]: Open set size: 42775
+[00:44:45] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 346965
+[00:44:45] [Baritone-16/INFO]: [STDOUT]: 152096 nodes per second
+[00:44:47] [Baritone-18/INFO]: [STDOUT]: 6030464 movements considered
+[00:44:47] [Baritone-18/INFO]: [STDOUT]: Open set size: 39564
+[00:44:47] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 313674
+[00:44:47] [Baritone-18/INFO]: [STDOUT]: 136850 nodes per second
+[00:44:50] [Baritone-18/INFO]: [STDOUT]: 6164224 movements considered
+[00:44:50] [Baritone-18/INFO]: [STDOUT]: Open set size: 40144
+[00:44:50] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 320334
+[00:44:50] [Baritone-18/INFO]: [STDOUT]: 140096 nodes per second
+[00:44:54] [Baritone-18/INFO]: [STDOUT]: 6717568 movements considered
+[00:44:54] [Baritone-18/INFO]: [STDOUT]: Open set size: 43213
+[00:44:54] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 348555
+[00:44:54] [Baritone-18/INFO]: [STDOUT]: 152672 nodes per second
+[00:44:56] [Baritone-18/INFO]: [STDOUT]: 6645760 movements considered
+[00:44:56] [Baritone-18/INFO]: [STDOUT]: Open set size: 42588
+[00:44:56] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 344666
+[00:44:56] [Baritone-18/INFO]: [STDOUT]: 151040 nodes per second
+[00:45:00] [Baritone-18/INFO]: [STDOUT]: 6759808 movements considered
+[00:45:00] [Baritone-18/INFO]: [STDOUT]: Open set size: 43437
+[00:45:00] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 350699
+[00:45:00] [Baritone-18/INFO]: [STDOUT]: 153555 nodes per second
+[00:45:02] [Baritone-18/INFO]: [STDOUT]: 6088192 movements considered
+[00:45:02] [Baritone-18/INFO]: [STDOUT]: Open set size: 39823
+[00:45:02] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 316557
+[00:45:02] [Baritone-18/INFO]: [STDOUT]: 138368 nodes per second
+[00:45:04] [Baritone-18/INFO]: [STDOUT]: 6435968 movements considered
+[00:45:04] [Baritone-18/INFO]: [STDOUT]: Open set size: 41604
+[00:45:04] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 334146
+[00:45:04] [Baritone-18/INFO]: [STDOUT]: 146272 nodes per second
+[00:45:06] [Baritone-18/INFO]: [STDOUT]: 6541568 movements considered
+[00:45:06] [Baritone-18/INFO]: [STDOUT]: Open set size: 42106
+[00:45:06] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 339448
+[00:45:06] [Baritone-18/INFO]: [STDOUT]: 148672 nodes per second
+[00:45:09] [Baritone-18/INFO]: [STDOUT]: 5991040 movements considered
+[00:45:09] [Baritone-18/INFO]: [STDOUT]: Open set size: 39410
+[00:45:09] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 311728
+[00:45:09] [Baritone-18/INFO]: [STDOUT]: 136091 nodes per second
+[00:45:11] [Baritone-18/INFO]: [STDOUT]: 5775616 movements considered
+[00:45:11] [Baritone-18/INFO]: [STDOUT]: Open set size: 38308
+[00:45:11] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 300834
+[00:45:11] [Baritone-18/INFO]: [STDOUT]: 131001 nodes per second
+[00:45:13] [Baritone-18/INFO]: [STDOUT]: 4556288 movements considered
+[00:45:13] [Baritone-18/INFO]: [STDOUT]: Open set size: 33042
+[00:45:13] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 240144
+[00:45:13] [Baritone-18/INFO]: [STDOUT]: 103552 nodes per second
+[00:45:15] [Baritone-18/INFO]: [STDOUT]: 3988864 movements considered
+[00:45:15] [Baritone-18/INFO]: [STDOUT]: Open set size: 30224
+[00:45:15] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 211534
+[00:45:15] [Baritone-18/INFO]: [STDOUT]: 90656 nodes per second
+[00:45:17] [Baritone-15/INFO]: [STDOUT]: 6202240 movements considered
+[00:45:17] [Baritone-15/INFO]: [STDOUT]: Open set size: 40320
+[00:45:17] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 322238
+[00:45:17] [Baritone-15/INFO]: [STDOUT]: 140960 nodes per second
+[00:45:21] [Baritone-15/INFO]: [STDOUT]: 4888576 movements considered
+[00:45:21] [Baritone-15/INFO]: [STDOUT]: Open set size: 34428
+[00:45:21] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 256634
+[00:45:21] [Baritone-15/INFO]: [STDOUT]: 111104 nodes per second
+[00:45:23] [Baritone-15/INFO]: [STDOUT]: 6521856 movements considered
+[00:45:23] [Baritone-15/INFO]: [STDOUT]: Open set size: 41991
+[00:45:23] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 338437
+[00:45:23] [Baritone-15/INFO]: [STDOUT]: 148224 nodes per second
+[00:45:25] [Baritone-15/INFO]: [STDOUT]: 6003712 movements considered
+[00:45:25] [Baritone-15/INFO]: [STDOUT]: Open set size: 39456
+[00:45:25] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 312350
+[00:45:25] [Baritone-15/INFO]: [STDOUT]: 136448 nodes per second
+[00:45:27] [Baritone-15/INFO]: [STDOUT]: 5011072 movements considered
+[00:45:27] [Baritone-15/INFO]: [STDOUT]: Open set size: 34977
+[00:45:28] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 262751
+[00:45:28] [Baritone-15/INFO]: [STDOUT]: 113265 nodes per second
+[00:45:30] [Baritone-15/INFO]: [STDOUT]: 5256064 movements considered
+[00:45:30] [Baritone-15/INFO]: [STDOUT]: Open set size: 36056
+[00:45:30] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 274966
+[00:45:30] [Baritone-15/INFO]: [STDOUT]: 119456 nodes per second
+[00:45:32] [Baritone-15/INFO]: [STDOUT]: 6503552 movements considered
+[00:45:32] [Baritone-15/INFO]: [STDOUT]: Open set size: 41926
+[00:45:32] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 337540
+[00:45:32] [Baritone-15/INFO]: [STDOUT]: 147734 nodes per second
+[00:45:34] [Baritone-15/INFO]: [STDOUT]: 5961472 movements considered
+[00:45:34] [Baritone-15/INFO]: [STDOUT]: Open set size: 39291
+[00:45:34] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 310265
+[00:45:34] [Baritone-15/INFO]: [STDOUT]: 135488 nodes per second
+[00:45:36] [Baritone-15/INFO]: [STDOUT]: 4401408 movements considered
+[00:45:36] [Baritone-15/INFO]: [STDOUT]: Open set size: 32366
+[00:45:36] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 232428
+[00:45:36] [Baritone-15/INFO]: [STDOUT]: 100032 nodes per second
+[00:45:38] [Baritone-15/INFO]: [STDOUT]: 5651712 movements considered
+[00:45:38] [Baritone-15/INFO]: [STDOUT]: Open set size: 37751
+[00:45:38] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 294645
+[00:45:38] [Baritone-15/INFO]: [STDOUT]: 128448 nodes per second
+[00:45:41] [Baritone-15/INFO]: [STDOUT]: 5149056 movements considered
+[00:45:41] [Baritone-15/INFO]: [STDOUT]: Open set size: 35595
+[00:45:41] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 269641
+[00:45:41] [Baritone-15/INFO]: [STDOUT]: 117024 nodes per second
+[00:45:43] [Baritone-15/INFO]: [STDOUT]: 4828032 movements considered
+[00:45:43] [Baritone-15/INFO]: [STDOUT]: Open set size: 34183
+[00:45:43] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 253637
+[00:45:43] [Baritone-15/INFO]: [STDOUT]: 109508 nodes per second
+[00:45:45] [Baritone-15/INFO]: [STDOUT]: 6282496 movements considered
+[00:45:45] [Baritone-15/INFO]: [STDOUT]: Open set size: 40799
+[00:45:45] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 326365
+[00:45:45] [Baritone-15/INFO]: [STDOUT]: 142784 nodes per second
+[00:45:47] [Baritone-15/INFO]: [STDOUT]: 5691136 movements considered
+[00:45:47] [Baritone-15/INFO]: [STDOUT]: Open set size: 37911
+[00:45:47] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 296597
+[00:45:47] [Baritone-15/INFO]: [STDOUT]: 129344 nodes per second
+[00:45:49] [Baritone-15/INFO]: [STDOUT]: 5861504 movements considered
+[00:45:49] [Baritone-15/INFO]: [STDOUT]: Open set size: 38850
+[00:45:49] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 305280
+[00:45:49] [Baritone-15/INFO]: [STDOUT]: 133216 nodes per second
+[00:45:53] [Baritone-15/INFO]: [STDOUT]: 5151872 movements considered
+[00:45:53] [Baritone-15/INFO]: [STDOUT]: Open set size: 35591
+[00:45:53] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 269765
+[00:45:53] [Baritone-15/INFO]: [STDOUT]: 116854 nodes per second
+[00:45:55] [Baritone-15/INFO]: [STDOUT]: 6188160 movements considered
+[00:45:55] [Baritone-15/INFO]: [STDOUT]: Open set size: 40222
+[00:45:55] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 321500
+[00:45:55] [Baritone-15/INFO]: [STDOUT]: 140569 nodes per second
+[00:45:57] [Baritone-15/INFO]: [STDOUT]: 6642944 movements considered
+[00:45:57] [Baritone-15/INFO]: [STDOUT]: Open set size: 42561
+[00:45:57] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 344511
+[00:45:57] [Baritone-15/INFO]: [STDOUT]: 150825 nodes per second
+[00:45:59] [Baritone-15/INFO]: [STDOUT]: 6710528 movements considered
+[00:45:59] [Baritone-15/INFO]: [STDOUT]: Open set size: 43060
+[00:45:59] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 348082
+[00:45:59] [Baritone-15/INFO]: [STDOUT]: 152512 nodes per second
+[00:46:02] [Baritone-15/INFO]: [STDOUT]: 6352896 movements considered
+[00:46:02] [Baritone-15/INFO]: [STDOUT]: Open set size: 41219
+[00:46:02] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 329985
+[00:46:02] [Baritone-15/INFO]: [STDOUT]: 144384 nodes per second
+[00:46:05] [Baritone-15/INFO]: [STDOUT]: 6281088 movements considered
+[00:46:05] [Baritone-15/INFO]: [STDOUT]: Open set size: 40798
+[00:46:05] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 326300
+[00:46:05] [Baritone-15/INFO]: [STDOUT]: 142752 nodes per second
+[00:46:08] [Baritone-15/INFO]: [STDOUT]: 6689408 movements considered
+[00:46:08] [Baritone-15/INFO]: [STDOUT]: Open set size: 42770
+[00:46:08] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 346832
+[00:46:08] [Baritone-15/INFO]: [STDOUT]: 152032 nodes per second
+[00:46:10] [Baritone-15/INFO]: [STDOUT]: 6107904 movements considered
+[00:46:10] [Baritone-15/INFO]: [STDOUT]: Open set size: 39888
+[00:46:10] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 317518
+[00:46:10] [Baritone-15/INFO]: [STDOUT]: 138816 nodes per second
+[00:46:12] [Baritone-15/INFO]: [STDOUT]: 6935808 movements considered
+[00:46:12] [Baritone-15/INFO]: [STDOUT]: Open set size: 44843
+[00:46:12] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 360105
+[00:46:12] [Baritone-15/INFO]: [STDOUT]: 157632 nodes per second
+[00:46:14] [Baritone-15/INFO]: [STDOUT]: 6693632 movements considered
+[00:46:14] [Baritone-15/INFO]: [STDOUT]: Open set size: 42774
+[00:46:14] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 347028
+[00:46:14] [Baritone-15/INFO]: [STDOUT]: 152128 nodes per second
+[00:46:18] [Baritone-15/INFO]: [STDOUT]: 6483840 movements considered
+[00:46:18] [Baritone-15/INFO]: [STDOUT]: Open set size: 41860
+[00:46:18] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 336578
+[00:46:18] [Baritone-15/INFO]: [STDOUT]: 147360 nodes per second
+[00:46:20] [Baritone-16/INFO]: [STDOUT]: 6559872 movements considered
+[00:46:20] [Baritone-16/INFO]: [STDOUT]: Open set size: 42198
+[00:46:20] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 340372
+[00:46:20] [Baritone-16/INFO]: [STDOUT]: 149088 nodes per second
+[00:46:23] [Baritone-16/INFO]: [STDOUT]: 6851328 movements considered
+[00:46:23] [Baritone-16/INFO]: [STDOUT]: Open set size: 44094
+[00:46:23] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 355516
+[00:46:23] [Baritone-16/INFO]: [STDOUT]: 155712 nodes per second
+[00:46:25] [Baritone-16/INFO]: [STDOUT]: 6568320 movements considered
+[00:46:25] [Baritone-16/INFO]: [STDOUT]: Open set size: 42220
+[00:46:25] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 340778
+[00:46:25] [Baritone-16/INFO]: [STDOUT]: 149280 nodes per second
+[00:46:27] [Baritone-16/INFO]: [STDOUT]: 6647168 movements considered
+[00:46:27] [Baritone-16/INFO]: [STDOUT]: Open set size: 42605
+[00:46:27] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 344747
+[00:46:27] [Baritone-16/INFO]: [STDOUT]: 151072 nodes per second
+[00:46:29] [Baritone-15/INFO]: [STDOUT]: 6490880 movements considered
+[00:46:29] [Baritone-15/INFO]: [STDOUT]: Open set size: 41890
+[00:46:29] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 336928
+[00:46:29] [Baritone-15/INFO]: [STDOUT]: 147520 nodes per second
+[00:46:32] [Baritone-15/INFO]: [STDOUT]: 5705216 movements considered
+[00:46:32] [Baritone-15/INFO]: [STDOUT]: Open set size: 37971
+[00:46:32] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 297297
+[00:46:32] [Baritone-15/INFO]: [STDOUT]: 129276 nodes per second
+[00:46:34] [Baritone-15/INFO]: [STDOUT]: 4795648 movements considered
+[00:46:34] [Baritone-15/INFO]: [STDOUT]: Open set size: 34074
+[00:46:34] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 252056
+[00:46:34] [Baritone-15/INFO]: [STDOUT]: 108992 nodes per second
+[00:46:36] [Baritone-15/INFO]: [STDOUT]: 5123712 movements considered
+[00:46:36] [Baritone-15/INFO]: [STDOUT]: Open set size: 35431
+[00:46:36] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 268325
+[00:46:36] [Baritone-15/INFO]: [STDOUT]: 116448 nodes per second
+[00:46:38] [Baritone-15/INFO]: [STDOUT]: 6344448 movements considered
+[00:46:38] [Baritone-15/INFO]: [STDOUT]: Open set size: 41168
+[00:46:38] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 329550
+[00:46:38] [Baritone-15/INFO]: [STDOUT]: 144192 nodes per second
+[00:46:40] [Baritone-15/INFO]: [STDOUT]: 6527488 movements considered
+[00:46:40] [Baritone-15/INFO]: [STDOUT]: Open set size: 42032
+[00:46:40] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 338734
+[00:46:40] [Baritone-15/INFO]: [STDOUT]: 148352 nodes per second
+[00:46:44] [Baritone-15/INFO]: [STDOUT]: 6628864 movements considered
+[00:46:44] [Baritone-15/INFO]: [STDOUT]: Open set size: 42520
+[00:46:44] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 343830
+[00:46:44] [Baritone-15/INFO]: [STDOUT]: 150656 nodes per second
+[00:46:46] [Baritone-15/INFO]: [STDOUT]: 6334592 movements considered
+[00:46:46] [Baritone-15/INFO]: [STDOUT]: Open set size: 41087
+[00:46:46] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 329021
+[00:46:46] [Baritone-15/INFO]: [STDOUT]: 143968 nodes per second
+[00:46:48] [Baritone-15/INFO]: [STDOUT]: 5734784 movements considered
+[00:46:48] [Baritone-15/INFO]: [STDOUT]: Open set size: 38139
+[00:46:48] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 298809
+[00:46:48] [Baritone-15/INFO]: [STDOUT]: 130205 nodes per second
+[00:46:50] [Baritone-15/INFO]: [STDOUT]: 6252928 movements considered
+[00:46:50] [Baritone-15/INFO]: [STDOUT]: Open set size: 40564
+[00:46:50] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 324786
+[00:46:50] [Baritone-15/INFO]: [STDOUT]: 142040 nodes per second
+[00:46:52] [Baritone-15/INFO]: [STDOUT]: 6683776 movements considered
+[00:46:52] [Baritone-15/INFO]: [STDOUT]: Open set size: 42743
+[00:46:52] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 346549
+[00:46:52] [Baritone-15/INFO]: [STDOUT]: 151904 nodes per second
+[00:46:55] [Baritone-15/INFO]: [STDOUT]: 6431744 movements considered
+[00:46:55] [Baritone-15/INFO]: [STDOUT]: Open set size: 41573
+[00:46:55] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 333923
+[00:46:55] [Baritone-15/INFO]: [STDOUT]: 146176 nodes per second
+[00:46:57] [Baritone-15/INFO]: [STDOUT]: 4768896 movements considered
+[00:46:57] [Baritone-15/INFO]: [STDOUT]: Open set size: 33921
+[00:46:57] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 250687
+[00:46:57] [Baritone-15/INFO]: [STDOUT]: 108384 nodes per second
+[00:46:59] [Baritone-15/INFO]: [STDOUT]: 4407040 movements considered
+[00:46:59] [Baritone-15/INFO]: [STDOUT]: Open set size: 32397
+[00:46:59] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 232715
+[00:46:59] [Baritone-15/INFO]: [STDOUT]: 100109 nodes per second
+[00:47:01] [Baritone-15/INFO]: [STDOUT]: 5684096 movements considered
+[00:47:01] [Baritone-15/INFO]: [STDOUT]: Open set size: 37876
+[00:47:01] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 296242
+[00:47:01] [Baritone-15/INFO]: [STDOUT]: 129184 nodes per second
+[00:47:04] [Baritone-15/INFO]: [STDOUT]: 5913600 movements considered
+[00:47:04] [Baritone-15/INFO]: [STDOUT]: Open set size: 39062
+[00:47:04] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 307860
+[00:47:04] [Baritone-15/INFO]: [STDOUT]: 134400 nodes per second
+[00:47:06] [Baritone-15/INFO]: [STDOUT]: 6613376 movements considered
+[00:47:06] [Baritone-15/INFO]: [STDOUT]: Open set size: 42418
+[00:47:06] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 343024
+[00:47:06] [Baritone-15/INFO]: [STDOUT]: 150304 nodes per second
+[00:47:09] [Baritone-15/INFO]: [STDOUT]: 4032512 movements considered
+[00:47:09] [Baritone-15/INFO]: [STDOUT]: Open set size: 30468
+[00:47:09] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 213762
+[00:47:09] [Baritone-15/INFO]: [STDOUT]: 91648 nodes per second
+[00:47:11] [Baritone-18/INFO]: [STDOUT]: 6365568 movements considered
+[00:47:11] [Baritone-18/INFO]: [STDOUT]: Open set size: 41246
+[00:47:11] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 330588
+[00:47:11] [Baritone-18/INFO]: [STDOUT]: 144672 nodes per second
+[00:47:14] [Baritone-18/INFO]: [STDOUT]: 5641856 movements considered
+[00:47:14] [Baritone-18/INFO]: [STDOUT]: Open set size: 37716
+[00:47:14] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 294162
+[00:47:14] [Baritone-18/INFO]: [STDOUT]: 128224 nodes per second
+[00:47:16] [Baritone-18/INFO]: [STDOUT]: 6831616 movements considered
+[00:47:16] [Baritone-18/INFO]: [STDOUT]: Open set size: 43944
+[00:47:16] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 354470
+[00:47:16] [Baritone-18/INFO]: [STDOUT]: 155264 nodes per second
+[00:47:18] [Baritone-18/INFO]: [STDOUT]: 6673920 movements considered
+[00:47:18] [Baritone-18/INFO]: [STDOUT]: Open set size: 42699
+[00:47:18] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 346057
+[00:47:18] [Baritone-18/INFO]: [STDOUT]: 151680 nodes per second
+[00:47:20] [Baritone-18/INFO]: [STDOUT]: 5684096 movements considered
+[00:47:20] [Baritone-18/INFO]: [STDOUT]: Open set size: 37876
+[00:47:20] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 296242
+[00:47:20] [Baritone-18/INFO]: [STDOUT]: 129184 nodes per second
+[00:47:22] [Baritone-18/INFO]: [STDOUT]: 6885120 movements considered
+[00:47:22] [Baritone-18/INFO]: [STDOUT]: Open set size: 44496
+[00:47:22] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 357454
+[00:47:22] [Baritone-18/INFO]: [STDOUT]: 156245 nodes per second
+[00:47:23] [Render thread/INFO]: [System] [CHAT] Bot3 has made the advancement [Ice Bucket Challenge]
+[00:47:24] [Baritone-18/INFO]: [STDOUT]: 6652800 movements considered
+[00:47:24] [Baritone-18/INFO]: [STDOUT]: Open set size: 42614
+[00:47:24] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 345012
+[00:47:24] [Baritone-18/INFO]: [STDOUT]: 151124 nodes per second
+[00:47:27] [Baritone-15/INFO]: [STDOUT]: 5943168 movements considered
+[00:47:27] [Baritone-15/INFO]: [STDOUT]: Open set size: 39219
+[00:47:27] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 309361
+[00:47:27] [Baritone-15/INFO]: [STDOUT]: 135004 nodes per second
+[00:47:29] [Baritone-15/INFO]: [STDOUT]: 6234624 movements considered
+[00:47:29] [Baritone-15/INFO]: [STDOUT]: Open set size: 40500
+[00:47:29] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 323890
+[00:47:29] [Baritone-15/INFO]: [STDOUT]: 141696 nodes per second
+[00:47:31] [Baritone-15/INFO]: [STDOUT]: 6596480 movements considered
+[00:47:31] [Baritone-15/INFO]: [STDOUT]: Open set size: 42369
+[00:47:31] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 342207
+[00:47:31] [Baritone-15/INFO]: [STDOUT]: 149920 nodes per second
+[00:47:35] [Baritone-15/INFO]: [STDOUT]: 6509184 movements considered
+[00:47:35] [Baritone-15/INFO]: [STDOUT]: Open set size: 41951
+[00:47:35] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 337821
+[00:47:35] [Baritone-15/INFO]: [STDOUT]: 147936 nodes per second
+[00:47:37] [Baritone-15/INFO]: [STDOUT]: 6438784 movements considered
+[00:47:37] [Baritone-15/INFO]: [STDOUT]: Open set size: 41620
+[00:47:37] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 334290
+[00:47:37] [Baritone-15/INFO]: [STDOUT]: 146336 nodes per second
+[00:47:39] [Baritone-15/INFO]: [STDOUT]: 6434560 movements considered
+[00:47:39] [Baritone-15/INFO]: [STDOUT]: Open set size: 41600
+[00:47:39] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 334078
+[00:47:39] [Baritone-15/INFO]: [STDOUT]: 146020 nodes per second
+[00:47:41] [Baritone-15/INFO]: [STDOUT]: 4947712 movements considered
+[00:47:41] [Baritone-15/INFO]: [STDOUT]: Open set size: 34699
+[00:47:41] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 259593
+[00:47:41] [Baritone-15/INFO]: [STDOUT]: 112448 nodes per second
+[00:47:44] [Baritone-15/INFO]: [STDOUT]: 6430336 movements considered
+[00:47:44] [Baritone-15/INFO]: [STDOUT]: Open set size: 41550
+[00:47:44] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 333836
+[00:47:44] [Baritone-15/INFO]: [STDOUT]: 146144 nodes per second
+[00:47:46] [Baritone-15/INFO]: [STDOUT]: 6444416 movements considered
+[00:47:46] [Baritone-15/INFO]: [STDOUT]: Open set size: 41641
+[00:47:46] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 334567
+[00:47:46] [Baritone-15/INFO]: [STDOUT]: 146390 nodes per second
+[00:47:48] [Baritone-15/INFO]: [STDOUT]: 5848832 movements considered
+[00:47:48] [Baritone-15/INFO]: [STDOUT]: Open set size: 38788
+[00:47:48] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 304642
+[00:47:48] [Baritone-15/INFO]: [STDOUT]: 132928 nodes per second
+[00:47:50] [Baritone-15/INFO]: [STDOUT]: 6121984 movements considered
+[00:47:50] [Baritone-15/INFO]: [STDOUT]: Open set size: 39920
+[00:47:50] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 318190
+[00:47:50] [Baritone-15/INFO]: [STDOUT]: 139136 nodes per second
+[00:47:52] [Baritone-15/INFO]: [STDOUT]: 6286720 movements considered
+[00:47:52] [Baritone-15/INFO]: [STDOUT]: Open set size: 40808
+[00:47:52] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 326566
+[00:47:52] [Baritone-15/INFO]: [STDOUT]: 142737 nodes per second
+[00:47:54] [Baritone-15/INFO]: [STDOUT]: 6193792 movements considered
+[00:47:54] [Baritone-15/INFO]: [STDOUT]: Open set size: 40253
+[00:47:54] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 321787
+[00:47:54] [Baritone-15/INFO]: [STDOUT]: 140697 nodes per second
+[00:47:57] [Baritone-16/INFO]: [STDOUT]: 6583808 movements considered
+[00:47:57] [Baritone-16/INFO]: [STDOUT]: Open set size: 42306
+[00:47:57] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 341568
+[00:47:57] [Baritone-16/INFO]: [STDOUT]: 149632 nodes per second
+[00:48:00] [Baritone-16/INFO]: [STDOUT]: 6509184 movements considered
+[00:48:00] [Baritone-16/INFO]: [STDOUT]: Open set size: 41951
+[00:48:00] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 337821
+[00:48:00] [Baritone-16/INFO]: [STDOUT]: 147862 nodes per second
+[00:48:02] [Baritone-16/INFO]: [STDOUT]: 5537664 movements considered
+[00:48:02] [Baritone-16/INFO]: [STDOUT]: Open set size: 37323
+[00:48:02] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 289033
+[00:48:02] [Baritone-16/INFO]: [STDOUT]: 125793 nodes per second
+[00:48:04] [Baritone-16/INFO]: [STDOUT]: 3487616 movements considered
+[00:48:04] [Baritone-16/INFO]: [STDOUT]: Open set size: 27141
+[00:48:04] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 185667
+[00:48:04] [Baritone-16/INFO]: [STDOUT]: 78869 nodes per second
+[00:48:06] [Baritone-16/INFO]: [STDOUT]: 6292352 movements considered
+[00:48:06] [Baritone-16/INFO]: [STDOUT]: Open set size: 40853
+[00:48:06] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 326867
+[00:48:06] [Baritone-16/INFO]: [STDOUT]: 143008 nodes per second
+[00:48:09] [Baritone-16/INFO]: [STDOUT]: 6140288 movements considered
+[00:48:09] [Baritone-16/INFO]: [STDOUT]: Open set size: 40009
+[00:48:09] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 319111
+[00:48:09] [Baritone-16/INFO]: [STDOUT]: 139552 nodes per second
+[00:48:11] [Baritone-16/INFO]: [STDOUT]: 5356032 movements considered
+[00:48:11] [Baritone-16/INFO]: [STDOUT]: Open set size: 36520
+[00:48:11] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 279974
+[00:48:11] [Baritone-16/INFO]: [STDOUT]: 121728 nodes per second
+[00:48:13] [Baritone-16/INFO]: [STDOUT]: 4138112 movements considered
+[00:48:13] [Baritone-16/INFO]: [STDOUT]: Open set size: 31055
+[00:48:13] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 219149
+[00:48:13] [Baritone-16/INFO]: [STDOUT]: 94048 nodes per second
+[00:48:15] [Baritone-16/INFO]: [STDOUT]: 6106496 movements considered
+[00:48:15] [Baritone-16/INFO]: [STDOUT]: Open set size: 39890
+[00:48:15] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 317456
+[00:48:15] [Baritone-16/INFO]: [STDOUT]: 138645 nodes per second
+[00:48:17] [Baritone-15/INFO]: [STDOUT]: 4739328 movements considered
+[00:48:17] [Baritone-15/INFO]: [STDOUT]: Open set size: 33779
+[00:48:17] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 249201
+[00:48:17] [Baritone-15/INFO]: [STDOUT]: 107712 nodes per second
+[00:48:19] [Baritone-15/INFO]: [STDOUT]: 4950528 movements considered
+[00:48:19] [Baritone-15/INFO]: [STDOUT]: Open set size: 34697
+[00:48:19] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 259719
+[00:48:19] [Baritone-15/INFO]: [STDOUT]: 112512 nodes per second
+[00:48:22] [Baritone-15/INFO]: [STDOUT]: 4094464 movements considered
+[00:48:22] [Baritone-15/INFO]: [STDOUT]: Open set size: 30820
+[00:48:22] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 216930
+[00:48:22] [Baritone-15/INFO]: [STDOUT]: 93056 nodes per second
+[00:48:26] [Baritone-15/INFO]: [STDOUT]: 5950208 movements considered
+[00:48:26] [Baritone-15/INFO]: [STDOUT]: Open set size: 39255
+[00:48:26] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 309717
+[00:48:26] [Baritone-15/INFO]: [STDOUT]: 135232 nodes per second
+[00:48:28] [Baritone-15/INFO]: [STDOUT]: 5926272 movements considered
+[00:48:28] [Baritone-15/INFO]: [STDOUT]: Open set size: 39121
+[00:48:28] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 308495
+[00:48:28] [Baritone-15/INFO]: [STDOUT]: 134352 nodes per second
+[00:48:30] [Baritone-15/INFO]: [STDOUT]: 6616192 movements considered
+[00:48:30] [Baritone-15/INFO]: [STDOUT]: Open set size: 42445
+[00:48:30] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 343179
+[00:48:30] [Baritone-15/INFO]: [STDOUT]: 150142 nodes per second
+[00:48:32] [Baritone-15/INFO]: [STDOUT]: 4416896 movements considered
+[00:48:32] [Baritone-15/INFO]: [STDOUT]: Open set size: 32461
+[00:48:32] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 233227
+[00:48:32] [Baritone-15/INFO]: [STDOUT]: 100384 nodes per second
+[00:48:34] [Baritone-15/INFO]: [STDOUT]: 6350080 movements considered
+[00:48:34] [Baritone-15/INFO]: [STDOUT]: Open set size: 41200
+[00:48:34] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 329838
+[00:48:34] [Baritone-15/INFO]: [STDOUT]: 144103 nodes per second
+[00:48:38] [Baritone-15/INFO]: [STDOUT]: 6433152 movements considered
+[00:48:38] [Baritone-15/INFO]: [STDOUT]: Open set size: 41585
+[00:48:38] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 333999
+[00:48:38] [Baritone-15/INFO]: [STDOUT]: 146208 nodes per second
+[00:48:40] [Baritone-15/INFO]: [STDOUT]: 6355712 movements considered
+[00:48:40] [Baritone-15/INFO]: [STDOUT]: Open set size: 41231
+[00:48:40] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 330125
+[00:48:40] [Baritone-15/INFO]: [STDOUT]: 144448 nodes per second
+[00:48:42] [Baritone-15/INFO]: [STDOUT]: 5748864 movements considered
+[00:48:42] [Baritone-15/INFO]: [STDOUT]: Open set size: 38183
+[00:48:42] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 299493
+[00:48:42] [Baritone-15/INFO]: [STDOUT]: 130656 nodes per second
+[00:48:44] [Baritone-15/INFO]: [STDOUT]: 6324736 movements considered
+[00:48:44] [Baritone-15/INFO]: [STDOUT]: Open set size: 40994
+[00:48:44] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 328480
+[00:48:44] [Baritone-15/INFO]: [STDOUT]: 143744 nodes per second
+[00:48:48] [Baritone-15/INFO]: [STDOUT]: 3714304 movements considered
+[00:48:48] [Baritone-15/INFO]: [STDOUT]: Open set size: 28455
+[00:48:48] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 197285
+[00:48:48] [Baritone-15/INFO]: [STDOUT]: 84289 nodes per second
+[00:48:51] [Baritone-15/INFO]: [STDOUT]: 5315200 movements considered
+[00:48:51] [Baritone-15/INFO]: [STDOUT]: Open set size: 36344
+[00:48:51] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 277942
+[00:48:51] [Baritone-15/INFO]: [STDOUT]: 120800 nodes per second
+[00:48:53] [Baritone-15/INFO]: [STDOUT]: 3238400 movements considered
+[00:48:53] [Baritone-15/INFO]: [STDOUT]: Open set size: 25484
+[00:48:53] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 172682
+[00:48:53] [Baritone-15/INFO]: [STDOUT]: 73563 nodes per second
+[00:48:55] [Baritone-15/INFO]: [STDOUT]: 6313472 movements considered
+[00:48:55] [Baritone-15/INFO]: [STDOUT]: Open set size: 40925
+[00:48:55] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 327899
+[00:48:55] [Baritone-15/INFO]: [STDOUT]: 143488 nodes per second
+[00:48:57] [Baritone-15/INFO]: [STDOUT]: 6461312 movements considered
+[00:48:57] [Baritone-15/INFO]: [STDOUT]: Open set size: 41723
+[00:48:57] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 335417
+[00:48:57] [Baritone-15/INFO]: [STDOUT]: 146774 nodes per second
+[00:49:00] [Baritone-18/INFO]: [STDOUT]: 6649984 movements considered
+[00:49:00] [Baritone-18/INFO]: [STDOUT]: Open set size: 42607
+[00:49:00] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 344877
+[00:49:00] [Baritone-18/INFO]: [STDOUT]: 151136 nodes per second
+[00:49:02] [Baritone-18/INFO]: [STDOUT]: 6067072 movements considered
+[00:49:02] [Baritone-18/INFO]: [STDOUT]: Open set size: 39788
+[00:49:02] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 315562
+[00:49:02] [Baritone-18/INFO]: [STDOUT]: 137888 nodes per second
+[00:49:04] [Baritone-18/INFO]: [STDOUT]: 5836160 movements considered
+[00:49:04] [Baritone-18/INFO]: [STDOUT]: Open set size: 38700
+[00:49:04] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 303978
+[00:49:04] [Baritone-18/INFO]: [STDOUT]: 132573 nodes per second
+[00:49:06] [Baritone-18/INFO]: [STDOUT]: 5078656 movements considered
+[00:49:06] [Baritone-18/INFO]: [STDOUT]: Open set size: 35319
+[00:49:06] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 266165
+[00:49:06] [Baritone-18/INFO]: [STDOUT]: 115308 nodes per second
+[00:49:08] [Baritone-18/INFO]: [STDOUT]: 5084288 movements considered
+[00:49:08] [Baritone-18/INFO]: [STDOUT]: Open set size: 35343
+[00:49:08] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 266445
+[00:49:08] [Baritone-18/INFO]: [STDOUT]: 115552 nodes per second
+[00:49:10] [Baritone-18/INFO]: [STDOUT]: 6116352 movements considered
+[00:49:10] [Baritone-18/INFO]: [STDOUT]: Open set size: 39895
+[00:49:10] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 317909
+[00:49:10] [Baritone-18/INFO]: [STDOUT]: 139008 nodes per second
+[00:49:13] [Baritone-18/INFO]: [STDOUT]: 5246208 movements considered
+[00:49:13] [Baritone-18/INFO]: [STDOUT]: Open set size: 35992
+[00:49:13] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 274454
+[00:49:13] [Baritone-18/INFO]: [STDOUT]: 119232 nodes per second
+[00:49:16] [Baritone-18/INFO]: [STDOUT]: 4750592 movements considered
+[00:49:16] [Baritone-18/INFO]: [STDOUT]: Open set size: 33828
+[00:49:16] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 249762
+[00:49:16] [Baritone-18/INFO]: [STDOUT]: 107968 nodes per second
+[00:49:18] [Baritone-18/INFO]: [STDOUT]: 3767808 movements considered
+[00:49:18] [Baritone-18/INFO]: [STDOUT]: Open set size: 28874
+[00:49:18] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 200136
+[00:49:18] [Baritone-18/INFO]: [STDOUT]: 85632 nodes per second
+[00:49:21] [Baritone-15/INFO]: [STDOUT]: 4346496 movements considered
+[00:49:21] [Baritone-15/INFO]: [STDOUT]: Open set size: 32106
+[00:49:21] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 229672
+[00:49:21] [Baritone-15/INFO]: [STDOUT]: 98390 nodes per second
+[00:49:23] [Baritone-15/INFO]: [STDOUT]: 4466176 movements considered
+[00:49:23] [Baritone-15/INFO]: [STDOUT]: Open set size: 32703
+[00:49:23] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 235709
+[00:49:23] [Baritone-15/INFO]: [STDOUT]: 101250 nodes per second
+[00:49:25] [Baritone-15/INFO]: [STDOUT]: 5558784 movements considered
+[00:49:25] [Baritone-15/INFO]: [STDOUT]: Open set size: 37399
+[00:49:25] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 290069
+[00:49:25] [Baritone-15/INFO]: [STDOUT]: 126336 nodes per second
+[00:49:27] [Baritone-15/INFO]: [STDOUT]: 6810496 movements considered
+[00:49:27] [Baritone-15/INFO]: [STDOUT]: Open set size: 43818
+[00:49:27] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 353384
+[00:49:27] [Baritone-15/INFO]: [STDOUT]: 154784 nodes per second
+[00:49:29] [Baritone-15/INFO]: [STDOUT]: 6186752 movements considered
+[00:49:29] [Baritone-15/INFO]: [STDOUT]: Open set size: 40214
+[00:49:29] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 321428
+[00:49:29] [Baritone-15/INFO]: [STDOUT]: 140537 nodes per second
+[00:49:31] [Baritone-15/INFO]: [STDOUT]: 6202240 movements considered
+[00:49:31] [Baritone-15/INFO]: [STDOUT]: Open set size: 40319
+[00:49:31] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 322237
+[00:49:31] [Baritone-15/INFO]: [STDOUT]: 140960 nodes per second
+[00:49:34] [Baritone-15/INFO]: [STDOUT]: 5937536 movements considered
+[00:49:34] [Baritone-15/INFO]: [STDOUT]: Open set size: 39206
+[00:49:34] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 309092
+[00:49:34] [Baritone-15/INFO]: [STDOUT]: 134944 nodes per second
+[00:49:36] [Baritone-15/INFO]: [STDOUT]: 6845696 movements considered
+[00:49:36] [Baritone-15/INFO]: [STDOUT]: Open set size: 44075
+[00:49:36] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 355241
+[00:49:36] [Baritone-15/INFO]: [STDOUT]: 155584 nodes per second
+[00:49:38] [Baritone-15/INFO]: [STDOUT]: 5530624 movements considered
+[00:49:38] [Baritone-15/INFO]: [STDOUT]: Open set size: 37289
+[00:49:38] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 288679
+[00:49:38] [Baritone-15/INFO]: [STDOUT]: 125696 nodes per second
+[00:49:42] [Baritone-15/INFO]: [STDOUT]: 5222272 movements considered
+[00:49:42] [Baritone-15/INFO]: [STDOUT]: Open set size: 35851
+[00:49:42] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 273225
+[00:49:42] [Baritone-15/INFO]: [STDOUT]: 118688 nodes per second
+[00:49:44] [Baritone-15/INFO]: [STDOUT]: 4874496 movements considered
+[00:49:44] [Baritone-15/INFO]: [STDOUT]: Open set size: 34313
+[00:49:44] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 255879
+[00:49:44] [Baritone-15/INFO]: [STDOUT]: 110452 nodes per second
+[00:49:46] [Baritone-15/INFO]: [STDOUT]: 5510912 movements considered
+[00:49:46] [Baritone-15/INFO]: [STDOUT]: Open set size: 37162
+[00:49:46] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 287656
+[00:49:46] [Baritone-15/INFO]: [STDOUT]: 125248 nodes per second
+[00:49:48] [Baritone-15/INFO]: [STDOUT]: 5888256 movements considered
+[00:49:48] [Baritone-15/INFO]: [STDOUT]: Open set size: 38953
+[00:49:48] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 306599
+[00:49:48] [Baritone-15/INFO]: [STDOUT]: 133623 nodes per second
+[00:49:50] [Baritone-16/INFO]: [STDOUT]: 4654848 movements considered
+[00:49:50] [Baritone-16/INFO]: [STDOUT]: Open set size: 33499
+[00:49:50] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 245081
+[00:49:50] [Baritone-16/INFO]: [STDOUT]: 105423 nodes per second
+[00:49:52] [Baritone-16/INFO]: [STDOUT]: 4053632 movements considered
+[00:49:52] [Baritone-16/INFO]: [STDOUT]: Open set size: 30574
+[00:49:52] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 214828
+[00:49:52] [Baritone-16/INFO]: [STDOUT]: 92081 nodes per second
+[00:49:55] [Baritone-16/INFO]: [STDOUT]: 5340544 movements considered
+[00:49:55] [Baritone-16/INFO]: [STDOUT]: Open set size: 36453
+[00:49:55] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 279203
+[00:49:55] [Baritone-16/INFO]: [STDOUT]: 121376 nodes per second
+[00:49:57] [Baritone-16/INFO]: [STDOUT]: 4935040 movements considered
+[00:49:57] [Baritone-16/INFO]: [STDOUT]: Open set size: 34679
+[00:49:57] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 258997
+[00:49:57] [Baritone-16/INFO]: [STDOUT]: 112160 nodes per second
+[00:49:59] [Baritone-16/INFO]: [STDOUT]: 4842112 movements considered
+[00:49:59] [Baritone-16/INFO]: [STDOUT]: Open set size: 34219
+[00:49:59] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 254313
+[00:49:59] [Baritone-16/INFO]: [STDOUT]: 110048 nodes per second
+[00:50:00] [Render thread/INFO]: [System] [CHAT] Bot2 has made the advancement [Not Today, Thank You]
+[00:50:01] [Baritone-16/INFO]: [STDOUT]: 4218368 movements considered
+[00:50:01] [Baritone-16/INFO]: [STDOUT]: Open set size: 31522
+[00:50:01] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 223264
+[00:50:01] [Baritone-16/INFO]: [STDOUT]: 95872 nodes per second
+[00:50:03] [Baritone-16/INFO]: [STDOUT]: 4957568 movements considered
+[00:50:03] [Baritone-16/INFO]: [STDOUT]: Open set size: 34725
+[00:50:03] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 260067
+[00:50:03] [Baritone-16/INFO]: [STDOUT]: 112615 nodes per second
+[00:50:07] [Baritone-15/INFO]: [STDOUT]: 5301120 movements considered
+[00:50:07] [Baritone-15/INFO]: [STDOUT]: Open set size: 36287
+[00:50:07] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 277245
+[00:50:07] [Baritone-15/INFO]: [STDOUT]: 120480 nodes per second
+[00:50:09] [Baritone-15/INFO]: [STDOUT]: 5156096 movements considered
+[00:50:09] [Baritone-15/INFO]: [STDOUT]: Open set size: 35589
+[00:50:09] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 269955
+[00:50:09] [Baritone-15/INFO]: [STDOUT]: 117184 nodes per second
+[00:50:12] [Baritone-18/INFO]: [STDOUT]: 6533120 movements considered
+[00:50:12] [Baritone-18/INFO]: [STDOUT]: Open set size: 42037
+[00:50:12] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 338995
+[00:50:12] [Baritone-18/INFO]: [STDOUT]: 148035 nodes per second
+[00:50:14] [Baritone-18/INFO]: [STDOUT]: 4946304 movements considered
+[00:50:14] [Baritone-18/INFO]: [STDOUT]: Open set size: 34693
+[00:50:14] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 259523
+[00:50:14] [Baritone-18/INFO]: [STDOUT]: 112416 nodes per second
+[00:50:16] [Baritone-18/INFO]: [STDOUT]: 4777344 movements considered
+[00:50:16] [Baritone-18/INFO]: [STDOUT]: Open set size: 33956
+[00:50:16] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 251106
+[00:50:16] [Baritone-18/INFO]: [STDOUT]: 108576 nodes per second
+[00:50:18] [Baritone-18/INFO]: [STDOUT]: 5263104 movements considered
+[00:50:18] [Baritone-18/INFO]: [STDOUT]: Open set size: 36096
+[00:50:18] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 275326
+[00:50:18] [Baritone-18/INFO]: [STDOUT]: 119436 nodes per second
+[00:50:20] [Baritone-18/INFO]: [STDOUT]: 4998400 movements considered
+[00:50:20] [Baritone-18/INFO]: [STDOUT]: Open set size: 34887
+[00:50:20] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 262085
+[00:50:20] [Baritone-18/INFO]: [STDOUT]: 113486 nodes per second
+[00:50:22] [Baritone-18/INFO]: [STDOUT]: 5175808 movements considered
+[00:50:22] [Baritone-18/INFO]: [STDOUT]: Open set size: 35657
+[00:50:22] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 270919
+[00:50:22] [Baritone-18/INFO]: [STDOUT]: 117397 nodes per second
+[00:50:25] [Baritone-18/INFO]: [STDOUT]: 4912512 movements considered
+[00:50:25] [Baritone-18/INFO]: [STDOUT]: Open set size: 34533
+[00:50:25] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 257827
+[00:50:25] [Baritone-18/INFO]: [STDOUT]: 111648 nodes per second
+[00:50:27] [Baritone-18/INFO]: [STDOUT]: 5247616 movements considered
+[00:50:27] [Baritone-18/INFO]: [STDOUT]: Open set size: 36013
+[00:50:27] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 274539
+[00:50:27] [Baritone-18/INFO]: [STDOUT]: 119204 nodes per second
+[00:50:29] [Baritone-18/INFO]: [STDOUT]: 4754816 movements considered
+[00:50:29] [Baritone-18/INFO]: [STDOUT]: Open set size: 33851
+[00:50:29] [Baritone-18/INFO]: [STDOUT]: PathNode map size: 249977
+[00:50:29] [Baritone-18/INFO]: [STDOUT]: 108064 nodes per second
+[00:50:32] [Baritone-16/INFO]: [STDOUT]: 6990720 movements considered
+[00:50:32] [Baritone-16/INFO]: [STDOUT]: Open set size: 45228
+[00:50:32] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 362986
+[00:50:32] [Baritone-16/INFO]: [STDOUT]: 158721 nodes per second
+[00:50:35] [Baritone-16/INFO]: [STDOUT]: 6374016 movements considered
+[00:50:35] [Baritone-16/INFO]: [STDOUT]: Open set size: 41331
+[00:50:35] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 331057
+[00:50:35] [Baritone-16/INFO]: [STDOUT]: 144864 nodes per second
+[00:50:35] [Baritone-2/INFO]: [STDOUT]: Saving region -1,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:50:35] [ForkJoinPool.commonPool-worker-10/INFO]: [STDOUT]: Saving region -1,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:50:35] [ForkJoinPool.commonPool-worker-8/INFO]: [STDOUT]: Saving region 0,-1 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:50:35] [ForkJoinPool.commonPool-worker-9/INFO]: [STDOUT]: Saving region 0,0 to disk /home/runner/work/baritone/baritone/game1/baritone/127.0.0.1:25566/minecraft/overworld_384/cache
+[00:50:36] [ForkJoinPool.commonPool-worker-8/INFO]: [STDOUT]: Saved region successfully
+[00:50:36] [ForkJoinPool.commonPool-worker-9/INFO]: [STDOUT]: Saved region successfully
+[00:50:36] [ForkJoinPool.commonPool-worker-10/INFO]: [STDOUT]: Saved region successfully
+[00:50:36] [Baritone-2/INFO]: [STDOUT]: Saved region successfully
+[00:50:36] [Baritone-2/INFO]: [STDOUT]: World save took 404ms
+[00:50:37] [Baritone-16/INFO]: [STDOUT]: 5129344 movements considered
+[00:50:37] [Baritone-16/INFO]: [STDOUT]: Open set size: 35488
+[00:50:37] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 268638
+[00:50:37] [Baritone-16/INFO]: [STDOUT]: 116576 nodes per second
+[00:50:39] [Baritone-16/INFO]: [STDOUT]: 5168768 movements considered
+[00:50:39] [Baritone-16/INFO]: [STDOUT]: Open set size: 35653
+[00:50:39] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 270595
+[00:50:39] [Baritone-16/INFO]: [STDOUT]: 117296 nodes per second
+[00:50:41] [Baritone-16/INFO]: [STDOUT]: 5923456 movements considered
+[00:50:41] [Baritone-16/INFO]: [STDOUT]: Open set size: 39113
+[00:50:41] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 308359
+[00:50:41] [Baritone-16/INFO]: [STDOUT]: 134624 nodes per second
+[00:50:43] [Baritone-16/INFO]: [STDOUT]: 6231808 movements considered
+[00:50:43] [Baritone-16/INFO]: [STDOUT]: Open set size: 40486
+[00:50:43] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 323748
+[00:50:43] [Baritone-16/INFO]: [STDOUT]: 141632 nodes per second
+[00:50:46] [Baritone-16/INFO]: [STDOUT]: 5064576 movements considered
+[00:50:46] [Baritone-16/INFO]: [STDOUT]: Open set size: 35234
+[00:50:46] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 265440
+[00:50:46] [Baritone-16/INFO]: [STDOUT]: 114931 nodes per second
+[00:50:48] [Baritone-16/INFO]: [STDOUT]: 5598208 movements considered
+[00:50:48] [Baritone-16/INFO]: [STDOUT]: Open set size: 37551
+[00:50:48] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 292013
+[00:50:48] [Baritone-16/INFO]: [STDOUT]: 127232 nodes per second
+[00:50:50] [Baritone-16/INFO]: [STDOUT]: 5747456 movements considered
+[00:50:50] [Baritone-16/INFO]: [STDOUT]: Open set size: 38185
+[00:50:50] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 299431
+[00:50:50] [Baritone-16/INFO]: [STDOUT]: 130558 nodes per second
+[00:50:52] [Baritone-16/INFO]: [STDOUT]: 6110720 movements considered
+[00:50:52] [Baritone-16/INFO]: [STDOUT]: Open set size: 39887
+[00:50:52] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 317645
+[00:50:52] [Baritone-16/INFO]: [STDOUT]: 138880 nodes per second
+[00:50:54] [Baritone-16/INFO]: [STDOUT]: 6112128 movements considered
+[00:50:54] [Baritone-16/INFO]: [STDOUT]: Open set size: 39886
+[00:50:54] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 317708
+[00:50:54] [Baritone-16/INFO]: [STDOUT]: 138842 nodes per second
+[00:50:58] [Baritone-16/INFO]: [STDOUT]: 6727424 movements considered
+[00:50:58] [Baritone-16/INFO]: [STDOUT]: Open set size: 43276
+[00:50:58] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 349066
+[00:50:58] [Baritone-16/INFO]: [STDOUT]: 152896 nodes per second
+[00:51:00] [Baritone-16/INFO]: [STDOUT]: 6780928 movements considered
+[00:51:00] [Baritone-16/INFO]: [STDOUT]: Open set size: 43543
+[00:51:00] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 351765
+[00:51:00] [Baritone-16/INFO]: [STDOUT]: 154112 nodes per second
+[00:51:02] [Baritone-16/INFO]: [STDOUT]: 6427520 movements considered
+[00:51:02] [Baritone-16/INFO]: [STDOUT]: Open set size: 41546
+[00:51:02] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 333704
+[00:51:02] [Baritone-16/INFO]: [STDOUT]: 146007 nodes per second
+[00:51:04] [Baritone-16/INFO]: [STDOUT]: 4509824 movements considered
+[00:51:04] [Baritone-16/INFO]: [STDOUT]: Open set size: 32825
+[00:51:04] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 237815
+[00:51:04] [Baritone-16/INFO]: [STDOUT]: 102496 nodes per second
+[00:51:07] [Baritone-16/INFO]: [STDOUT]: 4987136 movements considered
+[00:51:07] [Baritone-16/INFO]: [STDOUT]: Open set size: 34834
+[00:51:07] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 261520
+[00:51:07] [Baritone-16/INFO]: [STDOUT]: 113344 nodes per second
+[00:51:08] [Render thread/INFO]: [System] [CHAT] Bot2 was slain by Enderman
+[00:51:09] [Baritone-16/INFO]: [STDOUT]: 4797056 movements considered
+[00:51:09] [Baritone-16/INFO]: [STDOUT]: Open set size: 34058
+[00:51:09] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 252104
+[00:51:09] [Baritone-16/INFO]: [STDOUT]: 109024 nodes per second
+[00:51:11] [Baritone-16/INFO]: [STDOUT]: 3638272 movements considered
+[00:51:11] [Baritone-16/INFO]: [STDOUT]: Open set size: 27991
+[00:51:11] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 193365
+[00:51:11] [Baritone-16/INFO]: [STDOUT]: 82688 nodes per second
+[00:51:13] [Baritone-16/INFO]: [STDOUT]: 5084288 movements considered
+[00:51:13] [Baritone-16/INFO]: [STDOUT]: Open set size: 35346
+[00:51:13] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 266448
+[00:51:13] [Baritone-16/INFO]: [STDOUT]: 115552 nodes per second
+[00:51:15] [Baritone-16/INFO]: [STDOUT]: 5265920 movements considered
+[00:51:15] [Baritone-16/INFO]: [STDOUT]: Open set size: 36098
+[00:51:15] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 275456
+[00:51:15] [Baritone-16/INFO]: [STDOUT]: 119620 nodes per second
+[00:51:17] [Baritone-15/INFO]: [STDOUT]: 5672832 movements considered
+[00:51:17] [Baritone-15/INFO]: [STDOUT]: Open set size: 37831
+[00:51:17] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 295685
+[00:51:17] [Baritone-15/INFO]: [STDOUT]: 128799 nodes per second
+[00:51:20] [Baritone-15/INFO]: [STDOUT]: 5541888 movements considered
+[00:51:20] [Baritone-15/INFO]: [STDOUT]: Open set size: 37365
+[00:51:20] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 289267
+[00:51:20] [Baritone-15/INFO]: [STDOUT]: 125889 nodes per second
+[00:51:23] [Baritone-16/INFO]: [STDOUT]: 6152960 movements considered
+[00:51:23] [Baritone-16/INFO]: [STDOUT]: Open set size: 40037
+[00:51:23] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 319715
+[00:51:23] [Baritone-16/INFO]: [STDOUT]: 139840 nodes per second
+[00:51:25] [Baritone-16/INFO]: [STDOUT]: 6300800 movements considered
+[00:51:25] [Baritone-16/INFO]: [STDOUT]: Open set size: 40865
+[00:51:25] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 327263
+[00:51:25] [Baritone-16/INFO]: [STDOUT]: 143200 nodes per second
+[00:51:28] [Baritone-16/INFO]: [STDOUT]: 6457088 movements considered
+[00:51:28] [Baritone-16/INFO]: [STDOUT]: Open set size: 41708
+[00:51:28] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 335210
+[00:51:28] [Baritone-16/INFO]: [STDOUT]: 146752 nodes per second
+[00:51:30] [Baritone-16/INFO]: [STDOUT]: 6945664 movements considered
+[00:51:30] [Baritone-16/INFO]: [STDOUT]: Open set size: 44927
+[00:51:30] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 360637
+[00:51:30] [Baritone-16/INFO]: [STDOUT]: 157856 nodes per second
+[00:51:32] [Baritone-16/INFO]: [STDOUT]: 5612288 movements considered
+[00:51:32] [Baritone-16/INFO]: [STDOUT]: Open set size: 37588
+[00:51:32] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 292690
+[00:51:32] [Baritone-16/INFO]: [STDOUT]: 127552 nodes per second
+[00:51:34] [Baritone-16/INFO]: [STDOUT]: 3449600 movements considered
+[00:51:34] [Baritone-16/INFO]: [STDOUT]: Open set size: 26880
+[00:51:34] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 183678
+[00:51:34] [Baritone-16/INFO]: [STDOUT]: 78400 nodes per second
+[00:51:36] [Baritone-16/INFO]: [STDOUT]: 6478208 movements considered
+[00:51:36] [Baritone-16/INFO]: [STDOUT]: Open set size: 41821
+[00:51:36] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 336283
+[00:51:36] [Baritone-16/INFO]: [STDOUT]: 147232 nodes per second
+[00:51:39] [Baritone-16/INFO]: [STDOUT]: 6234624 movements considered
+[00:51:39] [Baritone-16/INFO]: [STDOUT]: Open set size: 40493
+[00:51:39] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 323883
+[00:51:39] [Baritone-16/INFO]: [STDOUT]: 141696 nodes per second
+[00:51:41] [Baritone-16/INFO]: [STDOUT]: 6400768 movements considered
+[00:51:41] [Baritone-16/INFO]: [STDOUT]: Open set size: 41420
+[00:51:41] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 332362
+[00:51:41] [Baritone-16/INFO]: [STDOUT]: 145472 nodes per second
+[00:51:43] [Baritone-16/INFO]: [STDOUT]: 6157184 movements considered
+[00:51:43] [Baritone-16/INFO]: [STDOUT]: Open set size: 40069
+[00:51:43] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 319939
+[00:51:43] [Baritone-16/INFO]: [STDOUT]: 139936 nodes per second
+[00:51:45] [Baritone-16/INFO]: [STDOUT]: 6000896 movements considered
+[00:51:45] [Baritone-16/INFO]: [STDOUT]: Open set size: 39437
+[00:51:45] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 312203
+[00:51:45] [Baritone-16/INFO]: [STDOUT]: 136179 nodes per second
+[00:51:49] [Baritone-16/INFO]: [STDOUT]: 4588672 movements considered
+[00:51:49] [Baritone-16/INFO]: [STDOUT]: Open set size: 33159
+[00:51:49] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 241733
+[00:51:49] [Baritone-16/INFO]: [STDOUT]: 104183 nodes per second
+[00:51:51] [Baritone-16/INFO]: [STDOUT]: 4378880 movements considered
+[00:51:51] [Baritone-16/INFO]: [STDOUT]: Open set size: 32257
+[00:51:51] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 231295
+[00:51:51] [Baritone-16/INFO]: [STDOUT]: 99520 nodes per second
+[00:51:53] [Baritone-16/INFO]: [STDOUT]: 5943168 movements considered
+[00:51:53] [Baritone-16/INFO]: [STDOUT]: Open set size: 39200
+[00:51:53] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 309342
+[00:51:53] [Baritone-16/INFO]: [STDOUT]: 135004 nodes per second
+[00:51:55] [Baritone-16/INFO]: [STDOUT]: 6462720 movements considered
+[00:51:55] [Baritone-16/INFO]: [STDOUT]: Open set size: 41742
+[00:51:55] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 335500
+[00:51:55] [Baritone-16/INFO]: [STDOUT]: 146880 nodes per second
+[00:51:57] [Baritone-16/INFO]: [STDOUT]: 4912512 movements considered
+[00:51:57] [Baritone-16/INFO]: [STDOUT]: Open set size: 34525
+[00:51:57] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 257819
+[00:51:57] [Baritone-16/INFO]: [STDOUT]: 111258 nodes per second
+[00:52:00] [Baritone-16/INFO]: [STDOUT]: 3197568 movements considered
+[00:52:00] [Baritone-16/INFO]: [STDOUT]: Open set size: 25285
+[00:52:00] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 170627
+[00:52:00] [Baritone-16/INFO]: [STDOUT]: 72672 nodes per second
+[00:52:02] [Baritone-16/INFO]: [STDOUT]: 2763904 movements considered
+[00:52:02] [Baritone-16/INFO]: [STDOUT]: Open set size: 23092
+[00:52:02] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 148722
+[00:52:02] [Baritone-16/INFO]: [STDOUT]: 62784 nodes per second
+[00:52:04] [Baritone-16/INFO]: [STDOUT]: 2789248 movements considered
+[00:52:04] [Baritone-16/INFO]: [STDOUT]: Open set size: 23184
+[00:52:04] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 149966
+[00:52:04] [Baritone-16/INFO]: [STDOUT]: 63328 nodes per second
+[00:52:06] [Baritone-16/INFO]: [STDOUT]: 3049728 movements considered
+[00:52:06] [Baritone-16/INFO]: [STDOUT]: Open set size: 24424
+[00:52:06] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 163046
+[00:52:06] [Baritone-16/INFO]: [STDOUT]: 69173 nodes per second
+[00:52:10] [Baritone-16/INFO]: [STDOUT]: 4523904 movements considered
+[00:52:10] [Baritone-16/INFO]: [STDOUT]: Open set size: 32891
+[00:52:10] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 238521
+[00:52:10] [Baritone-16/INFO]: [STDOUT]: 102816 nodes per second
+[00:52:12] [Baritone-16/INFO]: [STDOUT]: 6733056 movements considered
+[00:52:12] [Baritone-16/INFO]: [STDOUT]: Open set size: 43279
+[00:52:12] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 349325
+[00:52:12] [Baritone-16/INFO]: [STDOUT]: 152718 nodes per second
+[00:52:14] [Baritone-16/INFO]: [STDOUT]: 6468352 movements considered
+[00:52:14] [Baritone-16/INFO]: [STDOUT]: Open set size: 41767
+[00:52:14] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 335781
+[00:52:14] [Baritone-16/INFO]: [STDOUT]: 147008 nodes per second
+[00:52:16] [Baritone-16/INFO]: [STDOUT]: 6216320 movements considered
+[00:52:16] [Baritone-16/INFO]: [STDOUT]: Open set size: 40418
+[00:52:16] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 322976
+[00:52:16] [Baritone-16/INFO]: [STDOUT]: 141280 nodes per second
+[00:52:18] [Baritone-16/INFO]: [STDOUT]: 6275456 movements considered
+[00:52:18] [Baritone-16/INFO]: [STDOUT]: Open set size: 40744
+[00:52:18] [Baritone-16/INFO]: [STDOUT]: PathNode map size: 325990
+[00:52:18] [Baritone-16/INFO]: [STDOUT]: 142624 nodes per second
+[00:52:21] [Baritone-15/INFO]: [STDOUT]: 6657024 movements considered
+[00:52:21] [Baritone-15/INFO]: [STDOUT]: Open set size: 42647
+[00:52:21] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 345237
+[00:52:21] [Baritone-15/INFO]: [STDOUT]: 151296 nodes per second
+[00:52:23] [Baritone-15/INFO]: [STDOUT]: 6324736 movements considered
+[00:52:23] [Baritone-15/INFO]: [STDOUT]: Open set size: 40995
+[00:52:23] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 328481
+[00:52:23] [Baritone-15/INFO]: [STDOUT]: 143744 nodes per second
+[00:52:25] [Baritone-15/INFO]: [STDOUT]: 5758720 movements considered
+[00:52:25] [Baritone-15/INFO]: [STDOUT]: Open set size: 38214
+[00:52:25] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 299972
+[00:52:25] [Baritone-15/INFO]: [STDOUT]: 130880 nodes per second
+[00:52:27] [Baritone-15/INFO]: [STDOUT]: 6695040 movements considered
+[00:52:27] [Baritone-15/INFO]: [STDOUT]: Open set size: 42797
+[00:52:27] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 347115
+[00:52:27] [Baritone-15/INFO]: [STDOUT]: 151704 nodes per second
+[00:52:29] [Baritone-15/INFO]: [STDOUT]: 4499968 movements considered
+[00:52:29] [Baritone-15/INFO]: [STDOUT]: Open set size: 32814
+[00:52:29] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 237356
+[00:52:29] [Baritone-15/INFO]: [STDOUT]: 102272 nodes per second
+[00:52:32] [Baritone-15/INFO]: [STDOUT]: 3897344 movements considered
+[00:52:32] [Baritone-15/INFO]: [STDOUT]: Open set size: 29703
+[00:52:32] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 206853
+[00:52:32] [Baritone-15/INFO]: [STDOUT]: 88576 nodes per second
+[00:52:34] [Baritone-15/INFO]: [STDOUT]: 3876224 movements considered
+[00:52:34] [Baritone-15/INFO]: [STDOUT]: Open set size: 29585
+[00:52:34] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 205775
+[00:52:34] [Baritone-15/INFO]: [STDOUT]: 88096 nodes per second
+[00:52:36] [Baritone-15/INFO]: [STDOUT]: 5339136 movements considered
+[00:52:36] [Baritone-15/INFO]: [STDOUT]: Open set size: 36444
+[00:52:36] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 279130
+[00:52:36] [Baritone-15/INFO]: [STDOUT]: 121041 nodes per second
+[00:52:40] [Baritone-15/INFO]: [STDOUT]: 6036096 movements considered
+[00:52:40] [Baritone-15/INFO]: [STDOUT]: Open set size: 39608
+[00:52:40] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 313974
+[00:52:40] [Baritone-15/INFO]: [STDOUT]: 137115 nodes per second
+[00:52:42] [Baritone-15/INFO]: [STDOUT]: 6264192 movements considered
+[00:52:42] [Baritone-15/INFO]: [STDOUT]: Open set size: 40646
+[00:52:42] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 325380
+[00:52:42] [Baritone-15/INFO]: [STDOUT]: 142225 nodes per second
+[00:52:44] [Baritone-15/INFO]: [STDOUT]: 5996672 movements considered
+[00:52:44] [Baritone-15/INFO]: [STDOUT]: Open set size: 39412
+[00:52:44] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 311986
+[00:52:44] [Baritone-15/INFO]: [STDOUT]: 136083 nodes per second
+[00:52:46] [Baritone-15/INFO]: [STDOUT]: 5175808 movements considered
+[00:52:46] [Baritone-15/INFO]: [STDOUT]: Open set size: 35662
+[00:52:46] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 270924
+[00:52:46] [Baritone-15/INFO]: [STDOUT]: 117632 nodes per second
+[00:52:49] [Baritone-15/INFO]: [STDOUT]: 3021568 movements considered
+[00:52:49] [Baritone-15/INFO]: [STDOUT]: Open set size: 24318
+[00:52:49] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 161660
+[00:52:49] [Baritone-15/INFO]: [STDOUT]: 68398 nodes per second
+[00:52:51] [Baritone-15/INFO]: [STDOUT]: 6136064 movements considered
+[00:52:51] [Baritone-15/INFO]: [STDOUT]: Open set size: 39995
+[00:52:51] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 318905
+[00:52:51] [Baritone-15/INFO]: [STDOUT]: 139456 nodes per second
+[00:52:53] [Baritone-15/INFO]: [STDOUT]: 6696448 movements considered
+[00:52:53] [Baritone-15/INFO]: [STDOUT]: Open set size: 42812
+[00:52:53] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 347194
+[00:52:53] [Baritone-15/INFO]: [STDOUT]: 151888 nodes per second
+[00:52:55] [Baritone-15/INFO]: [STDOUT]: 6572544 movements considered
+[00:52:55] [Baritone-15/INFO]: [STDOUT]: Open set size: 42243
+[00:52:55] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 340993
+[00:52:55] [Baritone-15/INFO]: [STDOUT]: 149376 nodes per second
+[00:52:57] [Baritone-15/INFO]: [STDOUT]: 6931584 movements considered
+[00:52:57] [Baritone-15/INFO]: [STDOUT]: Open set size: 44818
+[00:52:57] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 359888
+[00:52:57] [Baritone-15/INFO]: [STDOUT]: 157536 nodes per second
+[00:52:59] [Baritone-15/INFO]: [STDOUT]: 6279680 movements considered
+[00:52:59] [Baritone-15/INFO]: [STDOUT]: Open set size: 40792
+[00:52:59] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 326230
+[00:52:59] [Baritone-15/INFO]: [STDOUT]: 142720 nodes per second
+[00:53:02] [Baritone-15/INFO]: [STDOUT]: 6527488 movements considered
+[00:53:02] [Baritone-15/INFO]: [STDOUT]: Open set size: 42027
+[00:53:02] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 338729
+[00:53:02] [Baritone-15/INFO]: [STDOUT]: 148352 nodes per second
+[00:53:05] [Baritone-15/INFO]: [STDOUT]: 6769664 movements considered
+[00:53:05] [Baritone-15/INFO]: [STDOUT]: Open set size: 43494
+[00:53:05] [Baritone-15/INFO]: [STDOUT]: PathNode map size: 351204
+[00:53:05] [Baritone-15/INFO]: [STDOUT]: 153856 nodes per second
