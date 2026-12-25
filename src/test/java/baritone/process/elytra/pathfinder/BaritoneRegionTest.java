@@ -275,4 +275,13 @@ public class BaritoneRegionTest {
         assertEquals(NetherPathfinder.Dimension.END, BaritoneRegion.dimensionOf("/a/b/the_end_256/cache"));
         assertNull(BaritoneRegion.dimensionOf("/a/b/somewhere/cache"));
     }
+
+    @Test
+    public void furtherWorldsBehindOneAddressHaveOneToo() {
+        assertEquals(NetherPathfinder.Dimension.NETHER, BaritoneRegion.dimensionOf("/a/b/the_nether_128_00000000000008ae/cache"));
+        assertEquals(NetherPathfinder.Dimension.OVERWORLD, BaritoneRegion.dimensionOf("/a/b/overworld_384_fedcba9876543210/cache"));
+        assertEquals(NetherPathfinder.Dimension.END, BaritoneRegion.dimensionOf("/a/b/the_end_256_other/cache"));
+        assertNull("another height", BaritoneRegion.dimensionOf("/a/b/overworld_3840/cache"));
+        assertNull("of another mod", BaritoneRegion.dimensionOf("/a/b/overworld_384_caves/cache"));
+    }
 }

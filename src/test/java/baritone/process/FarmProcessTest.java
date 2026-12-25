@@ -482,7 +482,7 @@ public class FarmProcessTest {
         assertTrue(goal.isInGoal(8, 70, 8) && goal.isInGoal(3, 70, 3));
         Refused refused = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getInputOverrideHandler().getRefused();
         BlockState ripe = world.getBlockState(new BlockPos(8, 70, 8));
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 6; i++) {
             refused.changed(new BlockPos(8, 70, 8), ripe);
             for (int j = 0; j < 10; j++) {
                 refused.tick(pos -> ripe, (pos, ticks) -> false);
