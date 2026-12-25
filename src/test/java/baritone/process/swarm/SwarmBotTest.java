@@ -1152,6 +1152,33 @@ public class SwarmBotTest {
     }
 
     /**
+     * With Unbreaking there is time for the gentle way down. Out of a dive that nobody needed it touched the top of a pillar, and
+     * fell as far as all of the dive
+     */
+    @Test
+    public void divesOnlyWhenItsElytraDoesNotLast() {
+        for (int level = 0; level <= 3; level += 3) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, FLOOR + 180, 0));
+            sky.gliding = true;
+            sky.motion = new Vec3(1, 0, 0);
+            sky.elytra = 20;
+            sky.unbreaking = level;
+            sky.wear = 20 * (level + 1);
+            bot.connected();
+            bot.hear(order(1, 9000, fly(0, 200, 0, 0)), 0);
+            bot.hear(order(2, 9000, "{\"do\":\"land\"}"), 0);
+            double deepest = 0;
+            for (int t = 0; t < 4000 && (sky.gliding || !sky.landed); t++) {
+                sky.move(bot.tick(sky, t));
+                deepest = Math.max(deepest, sky.fallen);
+            }
+            assertTrue(sky.landed && sky.health == 20);
+            assertEquals("falls " + deepest, level == 0, deepest > 5);
+        }
+    }
+
+    /**
      * It used to press jump on every other tick there, which never got it out of the water
      */
     @Test

@@ -90,6 +90,13 @@ public final class SwarmBot {
          */
         int elytra();
 
+        /**
+         * The level of Unbreaking on the elytra that is worn
+         */
+        default int unbreaking() {
+            return 0;
+        }
+
         List<Other> others();
 
         /**
@@ -270,6 +277,8 @@ public final class SwarmBot {
     // an elytra that lasts longer than this gets down from anywhere. and what it takes to touch down, at the end
     private static final int WORN_ELYTRA = 120;
     private static final int WORN_SPARE_TICKS = 90;
+    // how many times the usual spread it stays below what an elytra with Unbreaking lasts on average. it looks again on every tick
+    private static final double UNLUCKY = 2.5;
     // how far down it looks in that circle when there is no ground that near below. a game that gets through half its ticks was
     // still up there after two minutes. even so it sinks slower than SINK, so there is no fall to stop
     private static final double HIGH_CLIMB = 0.6;
@@ -1501,14 +1510,18 @@ public final class SwarmBot {
 
     /**
      * How fast it has to sink to be down before its elytra is worn out, or it falls the rest of the way. One like that loses a
-     * point of durability a second, and glides on all but the last
+     * point of durability a second, and glides on all but the last. With Unbreaking it only may lose one, so a point lasts longer,
+     * and the fewer are left the less that is to be counted on
      */
     private double hurry(final Body body) {
         if (body.elytra() >= WORN_ELYTRA) {
             return 0;
         }
         final double ground = body.dryGround(body.position());
-        return Double.isNaN(ground) ? 0 : (body.position().y - ground) / Math.max(1, (body.elytra() - 2) * 20 - WORN_SPARE_TICKS);
+        final int points = Math.max(0, body.elytra() - 2);
+        final int level = body.unbreaking();
+        final double seconds = Math.max(points, points * (level + 1) - UNLUCKY * Math.sqrt(points * level * (level + 1)));
+        return Double.isNaN(ground) ? 0 : (body.position().y - ground) / Math.max(1, seconds * 20 - WORN_SPARE_TICKS);
     }
 
     /**
