@@ -1,6 +1,4 @@
-# known-F, first run: does a build end the way its plan says
-F-plan*2 | known_F | knownF1 vs g19 | --n 5
-F-build | build | knownF1 | C2
-F-houses | together | knownF1 | 5.2 5.3 5.9 --rounds 4
-F-gaps | gaps | knownF1 | 5
-F-note26.2 | versions | n26.2 | 12
+# known-F, second run: each scene once or twice, so that the first answer is quick
+F2-doors | known_F | knownF2 | door,rooms,whole,gate,open --n 1
+F2-rails | known_F | knownF2 | rails,slope,big,chests --n 2
+F2-snow | known_F | knownF2 | snow3,snow4 --n 1
