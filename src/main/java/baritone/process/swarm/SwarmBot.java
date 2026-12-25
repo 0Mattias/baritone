@@ -235,6 +235,10 @@ public final class SwarmBot {
     // straight on from here it would take up to 180 blocks
     private static final double FLARE_HEIGHT = 10;
     private static final double GROUND_SEARCH = 48;
+    // how far down it looks in that circle, and how far when there is no ground that near below. a game that gets through half
+    // its ticks was still up there after two minutes. even so it sinks slower than SINK, so there is no fall to stop
+    private static final double CIRCLE_DOWN = 0.35;
+    private static final double CIRCLE_DOWN_HIGH = 0.6;
     // a glide takes about this many ticks to turn to where it looks
     private static final double TURN_TICKS = 8;
     // it goes round the spot once it's this near to the circle. before that it's on its way, and must be getting nearer
@@ -1283,7 +1287,7 @@ public final class SwarmBot {
         final double in = Math.max(-1, Math.min(1, (to.length() - radius) / radius)) + ahead;
         final Vec3 round = SwarmPilot.unit(left.scale(side).add(out.scale(-in)));
         // pulling up a little while there's speed to lose, and level to sink the rest
-        final double climb = height > FLARE_HEIGHT ? -0.35 : motion.length() > 0.7 ? 0.1 : 0;
+        final double climb = height >= GROUND_SEARCH ? -CIRCLE_DOWN_HIGH : height > FLARE_HEIGHT ? -CIRCLE_DOWN : motion.length() > 0.7 ? 0.1 : 0;
         final Vec3 wanted = SwarmPilot.unit(round.add(0, climb, 0));
         // on the way down it may brush the edge of a higher place
         final boolean save = this.fallen > FALL_BLOCKS && this.nearGround(body);
