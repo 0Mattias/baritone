@@ -22,6 +22,7 @@ import baritone.api.pathing.movement.ActionCosts;
 import baritone.pathing.movement.CalculationContext;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.pathing.BetterWorldBorder;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -49,10 +50,14 @@ public class PillarFromWaterTest {
      * What it costs to pillar up from this, on a stone floor, with blocks to place
      */
     private static double pillar(BlockState in) {
+        return pillar(in, Blocks.AIR.defaultBlockState(), Blocks.AIR.defaultBlockState());
+    }
+
+    private static double pillar(BlockState... column) {
         BlockStateInterface bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
-                return y + minY <= FLOOR ? Blocks.STONE.defaultBlockState() : y + minY == FLOOR + 1 ? in : Blocks.AIR.defaultBlockState();
+                return y + minY <= FLOOR ? Blocks.STONE.defaultBlockState() : y + minY - FLOOR <= column.length ? column[y + minY - FLOOR - 1] : Blocks.AIR.defaultBlockState();
             }
 
             @Override
@@ -89,5 +94,13 @@ public class PillarFromWaterTest {
         for (int level = 0; level <= 4; level++) {
             assertEquals("level " + level, ActionCosts.COST_INF, pillar(water(level)), 0);
         }
+    }
+
+    @Test
+    public void swimsUpUnderWhatWeCanPassThrough() {
+        for (Block above : new Block[]{Blocks.WATER, Blocks.AIR, Blocks.LADDER, Blocks.VINE, Blocks.TORCH}) {
+            assertEquals(above.toString(), ActionCosts.LADDER_UP_ONE_COST, pillar(water(0), water(0), above.defaultBlockState()), 0);
+        }
+        assertEquals("our head doesn't fit", ActionCosts.COST_INF, pillar(water(0), water(0), Blocks.STONE.defaultBlockState()), 0);
     }
 }

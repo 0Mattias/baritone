@@ -2,6 +2,7 @@ package baritone.selection;
 
 import baritone.Baritone;
 import baritone.api.cache.IWorldData;
+import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.WorldEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.event.listener.AbstractGameEventListener;
@@ -18,6 +19,7 @@ public class SelectionManager implements ISelectionManager {
 
     // a selection is a place in one dimension of one server. they're back when we are
     private final Map<IWorldData, LinkedList<ISelection>> perWorld = new HashMap<>();
+    private IWorldData world; // the one that they are in, or null if nobody knows
     private LinkedList<ISelection> selections = new LinkedList<>();
     private ISelection[] selectionsArr = new ISelection[0];
 
@@ -30,10 +32,21 @@ public class SelectionManager implements ISelectionManager {
                     enterWorld(baritone.getWorldProvider().getCurrentWorld());
                 }
             }
+
+            @Override
+            public void onTick(TickEvent event) {
+                // which server it is gets known with the player, and that comes after the event for the first world there.
+                // what is selected until then would be on every server, and gone after a trip through a portal
+                IWorldData current = baritone.getWorldProvider().getCurrentWorld();
+                if (current != null && current != world) {
+                    enterWorld(current);
+                }
+            }
         });
     }
 
     synchronized void enterWorld(IWorldData world) {
+        this.world = world;
         selections = perWorld.computeIfAbsent(world, w -> new LinkedList<>());
         resetSelectionsArr();
     }
