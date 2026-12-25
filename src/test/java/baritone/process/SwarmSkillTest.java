@@ -17,6 +17,7 @@
 
 package baritone.process;
 
+import baritone.TestSettings;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BlockOptionalMetaLookup;
@@ -356,6 +357,7 @@ public class SwarmSkillTest {
         this.bag(10, Items.STONE_PICKAXE, 1);
         this.bag(11, Items.STONE_PICKAXE, 1);
         this.yard.inventory.items.get(11).setDamageValue(90);
+        this.yard.stand(8, 64, 8);
         assertTrue(this.run(SwarmTask.toss("t", Map.of("dirt", 66, "stone_pickaxe", 1, "gravel", 3))).done);
         assertEquals(8, this.carries(Items.DIRT));
         assertEquals("the worse one goes", 0, this.yard.inventory.items.get(10).getDamageValue());
@@ -902,6 +904,257 @@ public class SwarmSkillTest {
         this.yard.stand(3, 64, 3);
         assertTrue("there is nothing to put a roof against", this.run(SwarmTask.shut("u", "cobblestone")).noWay);
         assertEquals("but walls are", 9, this.carries(Items.COBBLESTONE));
+    }
+
+    private boolean presses(final Input key) {
+        return this.yard.baritone.getInputOverrideHandler().isInputForcedDown(key);
+    }
+
+    /**
+     * Whoever dies in the open wakes up between the same zombies. So the bed goes into the wall of the hole
+     */
+    @Test
+    public void digsRoomForItsBed() {
+        for (int x = 2; x < 14; x++) {
+            for (int z = 2; z < 14; z++) {
+                for (int y = 58; y < 64; y++) {
+                    this.yard.put(x, y, z, Blocks.STONE);
+                }
+            }
+        }
+        this.yard.put(8, 60, 8, Blocks.AIR);
+        this.yard.put(8, 61, 8, Blocks.AIR);
+        this.yard.stand(8, 60, 8);
+        this.yard.takeRoom();
+        this.bag(2, Items.WHITE_BED, 1);
+        final BlockPos[] put = {null};
+        this.yard.useOn = (hand, hit) -> {
+            put[0] = hit.getBlockPos().above();
+            this.yard.put(put[0].getX(), put[0].getY(), put[0].getZ(), Blocks.WHITE_BED);
+            this.yard.inventory.getSelected().shrink(1);
+            return InteractionResult.SUCCESS;
+        };
+        final SwarmTask task = SwarmTask.use("b", "white_bed", null, null);
+        final SwarmSkillProcess process = this.begin(task);
+        int dug = 0;
+        final boolean tools = TestSettings.get().autoTool.value;
+        TestSettings.get().autoTool.value = false; // which one is best is for the game's registries to say
+        try {
+            for (int i = 0; i < 3000 && process.isActive(); i++) {
+                process.onTick(false, true);
+                final BlockPos at = (BlockPos) baritone.TestBaritone.get(SwarmUseProcess.class, process, "digs");
+                if (at != null && !this.yard.world().getBlockState(at).isAir()) {
+                    this.yard.put(at.getX(), at.getY(), at.getZ(), Blocks.AIR);
+                    dug++;
+                }
+            }
+        } finally {
+            TestSettings.get().autoTool.value = tools;
+        }
+        assertTrue(this.ground.look(task).done);
+        assertEquals("two long and two high", 4, dug);
+        assertEquals(60, put[0].getY());
+        assertEquals("right beside it", 1, put[0].distManhattan(new BlockPos(8, 60, 8)));
+    }
+
+    @Test
+    public void swimsOutOfLava() {
+        for (int x = 5; x <= 9; x++) {
+            for (int z = 5; z <= 9; z++) {
+                this.yard.put(x, 62, z, Blocks.LAVA);
+                this.yard.put(x, 63, z, Blocks.LAVA);
+            }
+        }
+        this.yard.stand(8, 62, 8);
+        final List<BlockPos> way = SwarmUseProcess.wayOut(this.yard.world(), new BlockPos(8, 62, 8), false);
+        final BlockPos shore = way.get(way.size() - 1);
+        assertEquals("the ground around it", 64, shore.getY());
+        assertEquals("the nearest side", 2, Math.max(Math.abs(shore.getX() - 8), Math.abs(shore.getZ() - 8)));
+        for (int i = 1; i < way.size(); i++) {
+            assertEquals("one step after the other", 1, way.get(i).distManhattan(way.get(i - 1)));
+        }
+        final SwarmTask task = SwarmTask.at(SwarmTask.Kind.OUT, "o", null);
+        final SwarmSkillProcess process = this.begin(task);
+        process.onTick(false, true);
+        assertTrue(this.presses(Input.JUMP));
+        this.yard.stand(shore.getX(), shore.getY(), shore.getZ());
+        assertTrue(this.finish(task, process).done);
+    }
+
+    @Test
+    public void digsItsWayOutThroughABankThatIsTooHigh() {
+        for (int x = 2; x < 14; x++) {
+            for (int z = 2; z < 14; z++) {
+                this.yard.put(x, 60, z, Blocks.NETHERRACK);
+                for (int y = 61; y < 64; y++) {
+                    this.yard.put(x, y, z, x == 8 && z == 8 ? y == 61 ? Blocks.LAVA : Blocks.AIR : Blocks.NETHERRACK);
+                }
+            }
+        }
+        final BlockPos feet = new BlockPos(8, 61, 8);
+        final BlockPos first = SwarmUseProcess.bankToCut(this.yard.world(), feet, Set.of());
+        assertEquals("down to a floor just above the lava, from the top on", 63, first.getY());
+        this.yard.put(first.getX(), first.getY(), first.getZ(), Blocks.AIR);
+        final BlockPos second = SwarmUseProcess.bankToCut(this.yard.world(), feet, Set.of());
+        assertEquals(first.below(), second);
+        this.yard.put(second.getX(), second.getY(), second.getZ(), Blocks.AIR);
+        assertEquals(second, SwarmUseProcess.wayOut(this.yard.world(), feet, false).getLast());
+    }
+
+    /**
+     * Its arm is longer than theirs
+     */
+    @Test
+    public void stepsBackFromAZombieBetweenTwoBlows() {
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                this.yard.put(x, 63, z, Blocks.STONE);
+            }
+        }
+        this.yard.stand(8, 64, 8);
+        this.bag(0, Items.IRON_SWORD, 1);
+        final int zombie = this.yard.zombie(8.5, 64, 6.5);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", zombie, "iron_sword", false));
+        this.yard.tire(0.5F);
+        process.onTick(false, true);
+        assertTrue(this.presses(Input.MOVE_BACK));
+        assertEquals(0, this.yard.hits());
+        for (int x = 7; x <= 9; x++) {
+            this.yard.put(x, 63, 9, Blocks.AIR);
+        }
+        process.onTick(false, true);
+        assertFalse("not over the edge", this.presses(Input.MOVE_BACK));
+        assertTrue("there is room beside it", this.presses(Input.MOVE_LEFT) || this.presses(Input.MOVE_RIGHT));
+        for (final int[] at : new int[][]{{7, 7}, {9, 7}, {7, 8}, {9, 8}, {7, 9}, {8, 9}, {9, 9}}) {
+            this.yard.put(at[0], 64, at[1], Blocks.STONE);
+            this.yard.put(at[0], 65, at[1], Blocks.STONE);
+        }
+        process.onTick(false, true);
+        assertFalse("nowhere to go", this.presses(Input.MOVE_BACK) || this.presses(Input.MOVE_LEFT) || this.presses(Input.MOVE_RIGHT));
+        this.yard.tire(0);
+        for (int i = 0; i < 5; i++) {
+            process.onTick(false, true);
+        }
+        assertTrue(this.yard.hits() > 0);
+    }
+
+    @Test
+    public void finishesTheWoundedOneFirst() {
+        this.yard.stand(8, 64, 8);
+        final int fresh = this.yard.zombie(8.5, 64, 6.5);
+        final int wounded = this.yard.zombie(10.5, 64, 8.5);
+        this.yard.wound(wounded, 4);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", fresh, null, false));
+        process.onTick(false, true);
+        assertEquals(1, this.yard.hits());
+        assertEquals(wounded, this.yard.lastHit());
+        this.yard.wound(wounded, 20);
+        process.onTick(false, true);
+        assertEquals("the one it was told", fresh, this.yard.lastHit());
+    }
+
+    /**
+     * That's how it died with a sword in its hand: it waited for one of them while two others stood at its side
+     */
+    @Test
+    public void hitsWhoeverIsThereWhileTheOtherIsNot() {
+        this.yard.stand(8, 64, 8);
+        final int told = this.yard.zombie(8.5, 64, 4.5);
+        final int here = this.yard.zombie(9.5, 64, 8.5);
+        this.begin(SwarmTask.hit("h", told, null, false)).onTick(false, true);
+        assertEquals(1, this.yard.hits());
+        assertEquals(here, this.yard.lastHit());
+    }
+
+    @Test
+    public void leavesACreeperNoTimeToGoOff() {
+        final int creeper = this.yard.creeper(8.5, 64, 4.5);
+        this.yard.stand(8, 64, 8);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", creeper, null, false));
+        assertNull("it comes by itself", process.onTick(false, true).goal);
+        assertFalse(this.presses(Input.MOVE_FORWARD) || this.presses(Input.MOVE_BACK));
+        assertEquals(0, this.yard.hits());
+        this.yard.standAt(8.5, 64, 7.8);
+        process.onTick(false, true);
+        assertEquals(0, this.yard.hits());
+        this.yard.standAt(8.5, 64, 7.7);
+        process.onTick(false, true);
+        assertEquals("before it is within three blocks", 1, this.yard.hits());
+        this.yard.tire(1);
+        process.onTick(false, true);
+        assertTrue(this.presses(Input.MOVE_BACK));
+        assertFalse("nor up in the air when it goes off", this.presses(Input.JUMP));
+    }
+
+    @Test
+    public void runsFromAFuseAtOnce() {
+        final int creeper = this.yard.creeper(8.5, 64, 6.5);
+        this.yard.light(creeper);
+        this.yard.stand(8, 64, 8);
+        final int zombie = this.yard.zombie(8.5, 64, 2.5);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", zombie, null, false));
+        assertNull("no path is that quick", process.onTick(false, true).goal);
+        assertEquals("one for the way", creeper, this.yard.lastHit());
+        assertTrue(this.presses(Input.MOVE_FORWARD));
+        assertEquals("away from it", 0, this.yard.yaw(), 1);
+        for (final int[] at : new int[][]{{7, 7}, {8, 7}, {9, 7}, {7, 8}, {9, 8}, {7, 9}, {8, 9}, {9, 9}}) {
+            this.yard.put(at[0], 64, at[1], Blocks.STONE);
+            this.yard.put(at[0], 65, at[1], Blocks.STONE);
+        }
+        assertNotNull("somebody has to find a way out of there", process.onTick(false, true).goal);
+    }
+
+    /**
+     * On the way down it hits harder
+     */
+    @Test
+    public void jumpsBeforeItHits() {
+        this.yard.stand(8, 64, 8);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", this.yard.zombie(8.5, 64, 5.2), null, false));
+        this.yard.tire(0.9F);
+        process.onTick(false, true);
+        assertFalse("it would be down again too early", this.presses(Input.JUMP));
+        this.yard.tire(0.5F);
+        process.onTick(false, true);
+        assertTrue(this.presses(Input.JUMP));
+        this.yard.put(8, 66, 8, Blocks.STONE);
+        process.onTick(false, true);
+        assertFalse("not against the ceiling", this.presses(Input.JUMP));
+        this.yard.put(8, 66, 8, Blocks.AIR);
+        this.yard.zombie(11.5, 64, 8.5);
+        process.onTick(false, true);
+        assertFalse("not between several", this.presses(Input.JUMP));
+    }
+
+    @Test
+    public void runsAtWhoeverShoots() {
+        this.yard.stand(8, 64, 8);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", this.yard.skeleton(8.5, 64, 3.5), null, false));
+        assertNull(process.onTick(false, true).goal);
+        assertTrue(this.presses(Input.MOVE_FORWARD));
+        this.yard.put(8, 63, 7, Blocks.AIR);
+        assertNotNull("not into a hole", process.onTick(false, true).goal);
+        assertFalse(this.presses(Input.MOVE_FORWARD));
+    }
+
+    @Test
+    public void holdsUpItsShieldWhenABowIsDrawn() {
+        this.yard.stand(8, 64, 12);
+        this.yard.inventory.offhand.set(0, new ItemStack(Items.SHIELD));
+        final int skeleton = this.yard.skeleton(8.5, 64, 2.5);
+        final SwarmSkillProcess process = this.begin(SwarmTask.hit("h", skeleton, null, false));
+        assertNotNull(process.onTick(false, true).goal);
+        assertFalse("it would only be slower", this.yard.holdsUseKey());
+        this.yard.draw(skeleton, 15);
+        assertNull(process.onTick(false, true).goal);
+        assertTrue(this.yard.holdsUseKey());
+        this.yard.draw(skeleton, 0);
+        process.onTick(false, true);
+        assertTrue("the arrow is still on its way", this.yard.holdsUseKey());
+        for (int i = 0; i < 10; i++) {
+            process.onTick(false, true);
+        }
+        assertFalse(this.yard.holdsUseKey());
     }
 
     @Test
