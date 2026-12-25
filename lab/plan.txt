@@ -1,5 +1,5 @@
-# known faults of placing blocks, letter E: as it is now
-E-holes | known_E | E0 | holes
-E-rooms | known_E | E0 | rooms,shell,box
-E-air | known_E | E0 | air,exact
-E-random | known_E | E0 | random --n 40
+# known faults of placing blocks, letter E: looks over the edge, digs into closed rooms
+E1-holes | known_E | E1 | holes
+E1-rooms | known_E | E1 | rooms,shell,box
+E1-random*2 | known_E | E1 vs E0 | random --n 40 --first {i}00
+E1-old | second_look_hazards | E1 vs E0 | holes
