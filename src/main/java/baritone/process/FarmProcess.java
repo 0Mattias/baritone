@@ -306,6 +306,28 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         }
     }
 
+    /**
+     * For when there is no way to anything that we want. What fell over the edge of the field is no reason to leave the
+     * field. One after the other, as the search may only not have got to the others
+     *
+     * @return Whether there was one
+     */
+    private boolean giveUpClosestDrop() {
+        ItemEntity closest = null;
+        for (Entity entity : ctx.entities()) {
+            if (entity instanceof ItemEntity && entity.onGround() && isWanted((ItemEntity) entity) && !drops.givenUp(entity.getId())
+                    && (closest == null || ctx.playerFeet().distSqr(entity.blockPosition()) < ctx.playerFeet().distSqr(closest.blockPosition()))) {
+                closest = (ItemEntity) entity;
+            }
+        }
+        if (closest == null) {
+            return false;
+        }
+        logDirect("No way to " + closest.getItem().getHoverName().getString() + ", leaving it there");
+        drops.giveUp(closest.getId());
+        return true;
+    }
+
     private boolean hasRoomFor(ItemStack stack) {
         return ctx.player().getInventory().getFreeSlot() != -1 || ctx.player().getInventory().getSlotWithRemainingSpace(stack) != -1;
     }
@@ -659,7 +681,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
         if (calcFailed && part != null) {
             noWayForPart = true;
-        } else if (calcFailed) {
+        } else if (calcFailed && !giveUpClosestDrop()) {
             logDirect("Farm failed");
             if (Baritone.settings().notificationOnFarmFail.value) {
                 logNotification("Farm failed", true);
