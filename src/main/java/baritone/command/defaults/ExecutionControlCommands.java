@@ -28,6 +28,7 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.process.BuilderProcess;
+import baritone.process.MineProcess;
 import baritone.utils.InputOverrideHandler;
 
 import java.util.Arrays;
@@ -133,6 +134,7 @@ public class ExecutionControlCommands {
                     throw new CommandInvalidStateException("Not paused");
                 }
                 baritone.getBuilderProcess().resume();
+                ((MineProcess) baritone.getMineProcess()).resume();
                 paused[0] = false;
                 logDirect("Resumed");
             }
