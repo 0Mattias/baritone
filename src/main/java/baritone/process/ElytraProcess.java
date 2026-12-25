@@ -563,10 +563,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final boolean standing = player.onGround() && !wet && ctx.playerMotion().multiply(1, 0, 1).length() < 0.001;
         // looking into a chest, mining or eating, they're busy here
         final boolean busy = player.isUsingItem() || player.swinging || player.containerMenu != player.inventoryMenu;
-        final boolean wanted = !busy && !isForSwarm() && !this.hasNowhereToGo()
+        final boolean wanted = !busy && !isForSwarm() && !this.hasGivenUp()
                 && !this.waitingForChunks // in the air there would be nothing to steer by
                 && !this.behavior.pathManager.getPath().isEmpty() && !shouldLandForSafety();
-        if (player.isInLava() && !busy && !isForSwarm() && !this.hasNowhereToGo() && !this.behavior.pathManager.getPath().isEmpty()) {
+        if (player.isInLava() && !busy && !isForSwarm() && !this.hasGivenUp() && !this.behavior.pathManager.getPath().isEmpty()) {
             // nothing here is worth waiting for. on and off, since pressing the key off the ground opens the elytra, and
             // the flight takes it from there
             this.jumpedInLava = !this.jumpedInLava;
@@ -605,7 +605,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     private boolean hasNowhereToGo() {
-        return !this.goingToLandingSpot && (this.landingSearchAnnounced || this.comingDown || this.behavior.pathManager.isStalled());
+        return this.hasGivenUp() || !this.goingToLandingSpot && this.behavior.pathManager.isStalled();
+    }
+
+    // being held up for a while isn't that, there's still somewhere to go
+    private boolean hasGivenUp() {
+        return !this.goingToLandingSpot && (this.landingSearchAnnounced || this.comingDown);
     }
 
     /**
@@ -614,7 +619,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * place to take off from instead, which can be a way out.
      */
     private boolean isStuckOnGround() {
-        if (ctx.player().onGround() && this.hasNowhereToGo() && !Baritone.settings().elytraAutoJump.value) {
+        if (ctx.player().onGround() && this.hasGivenUp() && !Baritone.settings().elytraAutoJump.value
+                && ctx.playerMotion().multiply(1, 0, 1).length() < 0.05) { // or they walk on by themselves
             this.ticksOnGroundWithNowhereToGo++;
         } else {
             this.ticksOnGroundWithNowhereToGo = 0;
