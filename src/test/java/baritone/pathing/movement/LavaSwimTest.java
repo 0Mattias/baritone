@@ -21,6 +21,8 @@ import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Before;
 import org.junit.Test;
@@ -29,6 +31,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -103,6 +106,56 @@ public class LavaSwimTest {
             }
         }
         assertTrue(LavaSwim.findShore(world).isEmpty());
+    }
+
+    @Test
+    public void wadesOutOfASpringThatRunsOffToAllSides() {
+        world = new TestWorld();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                set(x, 60, z, Blocks.STONE);
+            }
+        }
+        BlockState water = Blocks.WATER.defaultBlockState();
+        world.standAt(7.5, 61, 7.5);
+        assertFalse("dry", LavaSwim.isStream(world, world.playerFeet()));
+        world.set(7, 61, 7, water);
+        assertFalse("nothing flows", LavaSwim.isStream(world, world.playerFeet()));
+        for (int x = 5; x < 10; x++) {
+            for (int z = 5; z < 10; z++) {
+                int far = Math.abs(x - 7) + Math.abs(z - 7);
+                if (far != 0 && far < 3) {
+                    world.set(x, 61, z, water.setValue(LiquidBlock.LEVEL, 2 * far));
+                }
+            }
+        }
+        assertTrue(LavaSwim.isStream(world, world.playerFeet()));
+        List<BetterBlockPos> way = LavaSwim.findShore(world);
+        assertEquals(4, way.size());
+        assertEquals(at(7, 61, 7), way.get(0));
+        BetterBlockPos shore = way.get(3);
+        assertEquals(61, shore.y);
+        assertEquals(3, Math.abs(shore.x - 7) + Math.abs(shore.z - 7));
+    }
+
+    @Test
+    public void wadesDownTheHillToo() {
+        world = new TestWorld();
+        // a step down on one side, and walls on all the others
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = 60; y < 66; y++) {
+                    set(x, y, z, z != 7 || x < 7 || y == 60 || y == 61 && x == 7 ? Blocks.STONE : Blocks.AIR);
+                }
+            }
+        }
+        BlockState water = Blocks.WATER.defaultBlockState();
+        world.set(7, 62, 7, water);
+        world.set(8, 62, 7, water.setValue(LiquidBlock.LEVEL, 1));
+        world.set(8, 61, 7, water.setValue(LiquidBlock.LEVEL, 8));
+        world.set(9, 61, 7, water.setValue(LiquidBlock.LEVEL, 1));
+        world.standAt(7.5, 62, 7.5);
+        assertEquals(Arrays.asList(at(7, 62, 7), at(8, 62, 7), at(9, 61, 7), at(10, 61, 7)), LavaSwim.findShore(world));
     }
 
     @Test
