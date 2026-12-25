@@ -1,13 +1,62 @@
 {
- "at": 1798156055,
+ "at": 1798157050,
+ "test": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
  "runs": [
   {
-   "slot": 13,
-   "seed": "24",
-   "bot": "6be24c85ca8774aae59d3dec6f6c4f3b088c3b36",
-   "minutes": 4,
+   "slot": 6,
+   "seed": "8",
+   "bot": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
+   "minutes": 150,
+   "rate": 40,
+   "kit": ""
+  },
+  {
+   "slot": 7,
+   "seed": "9",
+   "bot": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
+   "minutes": 150,
+   "rate": 40,
+   "kit": ""
+  },
+  {
+   "slot": 8,
+   "seed": "10",
+   "bot": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
+   "minutes": 150,
+   "rate": 40,
+   "kit": ""
+  },
+  {
+   "slot": 12,
+   "seed": "11",
+   "bot": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
+   "minutes": 150,
+   "rate": 40,
+   "kit": ""
+  },
+  {
+   "slot": 9,
+   "seed": "21",
+   "bot": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
+   "minutes": 150,
    "rate": 40,
    "kit": "nether"
+  },
+  {
+   "slot": 10,
+   "seed": "22",
+   "bot": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
+   "minutes": 150,
+   "rate": 40,
+   "kit": "eyes"
+  },
+  {
+   "slot": 11,
+   "seed": "23",
+   "bot": "9e14ae06d9ac731476da3b41cb0d264b40a16d61",
+   "minutes": 150,
+   "rate": 40,
+   "kit": "end"
   }
  ]
 }

@@ -1208,7 +1208,19 @@ impl Talker {
                     None => stuck(Why::NoneSeen),
                 }
             }
-            Order::ThrowEye => once(act("throw").with("what", "ender_eye")),
+            // four times out of five it comes down again, a dozen blocks away
+            Order::ThrowEye => match phase {
+                0 => Act(act("throw").with("what", "ender_eye")),
+                1 => match last {
+                    Some(Err(why)) => stuck(failed(&why)),
+                    _ => Sleep(60),
+                },
+                2 => match self.lies.iter().find(|l| l.what == "ender_eye" && self.far(l.at) < 40.0) {
+                    Some(l) => Act(go(l.at, 1, 2)),
+                    None => End(How::Done),
+                },
+                _ => End(How::Done),
+            },
             Order::FillFrames => {
                 const FRAME: &str = "end_portal_frame[eye=false]";
                 match phase % 2 {
