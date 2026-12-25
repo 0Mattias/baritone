@@ -1,2 +1,2 @@
 builds=["fork@87d00b39fe109a4473f6107074bc6d1dd42de3d1","second@11d196ba6f38b3b157aba79a5f9638586fe9b9c7","speed@0324e99febf8d470f05da613cde3b49d42ae5b52"]
-runs=["1:second:rounds150:standalone:no","2:second:rounds150:standalone:no","3:second:rounds150:standalone:no","4:second:rounds150:standalone:no","5:fork:rounds150:standalone:no","6:fork:rounds150:standalone:no"]
+runs=["1:second:rounds120:standalone:no","2:second:rounds120:standalone:no","3:second:rounds120:standalone:no","4:second:rounds120:standalone:no","5:second:rounds120:standalone:no","6:second:rounds120:standalone:no","7:second:rounds120:standalone:no","8:second:rounds120:standalone:no","9:fork:rounds120:standalone:no"]

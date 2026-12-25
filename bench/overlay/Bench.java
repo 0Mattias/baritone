@@ -834,6 +834,8 @@ public final class Bench {
                     say("STALL round" + range + "-" + round + " at " + mc().player.position() + " ground " + mc().player.onGround() + " active " + active + " in control " + baritone.getPathingControlManager().mostRecentInControl().map(q -> q.displayName()).orElse("nobody")
                             + " path " + baritone.getPathingBehavior().getCurrent() + " searching " + baritone.getPathingBehavior().getInProgress() + " goal " + baritone.getPathingBehavior().getGoal());
                     SAID.forEach(l -> say("STALL   " + l.replace("\n", " ")));
+                    mc().level.entitiesForRendering().forEach(e -> say("STALL   there is " + e + " " + e.position() + (e instanceof net.minecraft.world.entity.item.ItemEntity ? " " + ((net.minecraft.world.entity.item.ItemEntity) e).getItem() + " ground " + e.onGround() + " age " + e.tickCount : "")));
+                    quit(0);
                 }
                 return over;
             };
