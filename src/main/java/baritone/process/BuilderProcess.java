@@ -1553,6 +1553,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final class Attempts {
 
         private final Set<BetterBlockPos> from = new HashSet<>();
+        private final Set<Direction> sides = EnumSet.noneOf(Direction.class); // where there has been something to click on
         private int gaveUp; // how often
         private int waitFor; // how many have to be built before it's worth another look
 
@@ -1561,6 +1562,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private void giveUp(int built) {
             from.clear();
             waitFor = built + (1 << Math.min(gaveUp++, 20));
+        }
+
+        // with something on another side of it, like what we've put there only to stand on, it may do from where it didn't
+        // before. only once for every side, or we'd go round and round
+        private void lookAround(Set<Direction> now) {
+            if (sides.addAll(now)) {
+                from.clear();
+            }
         }
     }
 
@@ -1618,6 +1627,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             Goal goal = goalToPlace(bcc, pos);
             if (goal.isInGoal(feet.x, feet.y, feet.z)) {
                 Attempts tried = attempts.computeIfAbsent(pos, p -> new Attempts());
+                tried.lookAround(sidesToClickOn(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
                 tried.from.add(feet);
                 if (tried.from.size() >= MAX_SPOTS || goal instanceof GoalBeside && !beside(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))).isAnywhere()) {
                     tried.giveUp(built);
@@ -1986,6 +1996,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         if (attempts.containsKey(pos)) {
+            attempts.get(pos).lookAround(sidesToClickOn(bcc, pos, desired));
             not.addAll(attempts.get(pos).from);
         }
         return new GoalBeside(pos, lowest, not);
@@ -2042,13 +2053,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether there's a block next to it that we could click on to get it like this
      */
     private static boolean canBeClickedOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        return !sidesToClickOn(bcc, pos, desired).isEmpty();
+    }
+
+    private static Set<Direction> sidesToClickOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        Set<Direction> sides = EnumSet.noneOf(Direction.class);
         for (Direction side : Direction.values()) {
             BlockPos against = pos.relative(side);
             if (isRightSide(side, desired) && !MovementHelper.isReplaceable(against.getX(), against.getY(), against.getZ(), bcc.bsi.get0(against), bcc.bsi)) {
-                return true;
+                sides.add(side);
             }
         }
-        return false;
+        return sides;
     }
 
     /**
