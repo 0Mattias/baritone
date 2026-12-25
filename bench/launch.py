@@ -56,7 +56,7 @@ def run(d, game, jar, jvm):
     cmd = ["java", "-Xms4G", "-Xmx4G", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M",
            *jvm, "-cp", cp, info["main"], "--username", "Bench", "--version", VERSION, "--gameDir", str(game), "--assetsDir", str(d / "assets"), "--assetIndex", info["index"],
            "--uuid", "00000000000000000000000000000000", "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
-    sys.exit(subprocess.call(["timeout", "1500", *cmd], cwd=game))
+    sys.exit(subprocess.call(["timeout", "2100", *cmd], cwd=game))
 a = sys.argv
 if a[1] == "setup": setup(pathlib.Path(a[2]).resolve())
 else: run(pathlib.Path(a[2]).resolve(), pathlib.Path(a[3]).resolve(), a[4], a[5:])

@@ -245,7 +245,31 @@ public final class Bench {
         steps.next().run();
     }
 
-    private static final List<String> SAID = Collections.synchronizedList(new ArrayList<>());
+    private static String stand(int round) {
+        say("STALL round " + round + " at " + mc().player.position() + " looks " + mc().player.getYRot() + " " + mc().player.getXRot() + " ground " + mc().player.onGround() + " health " + mc().player.getHealth() + " screen " + mc().screen + " farm " + baritone.getFarmProcess().isActive()
+                + " in control " + baritone.getPathingControlManager().mostRecentInControl().map(q -> q.displayName()).orElse("nobody") + " path " + baritone.getPathingBehavior().getCurrent() + " searching " + baritone.getPathingBehavior().getInProgress() + " goal " + baritone.getPathingBehavior().getGoal());
+        for (Class<?> c = baritone.getFarmProcess().getClass(); c != Object.class; c = c.getSuperclass()) {
+            for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                try {
+                    f.setAccessible(true);
+                    if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
+                        String v = String.valueOf(f.get(baritone.getFarmProcess()));
+                        say("STALL   " + f.getType().getSimpleName() + " " + f.getName() + " = " + v.substring(0, Math.min(1500, v.length())));
+                    }
+                } catch (Throwable e) {
+                    say("STALL   " + f + " " + e);
+                }
+            }
+        }
+        say("STALL   inventory " + mc().player.getInventory().items + " selected " + mc().player.getInventory().selected);
+        mc().level.entitiesForRendering().forEach(e -> say("STALL   there is " + e + " " + e.position() + (e instanceof net.minecraft.world.entity.item.ItemEntity ? " " + ((net.minecraft.world.entity.item.ItemEntity) e).getItem() + " ground " + e.onGround() + " age " + e.tickCount : "")));
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            if (thread.getName().startsWith("Baritone")) {
+                say("STALL   thread " + thread.getName() + " " + thread.getState() + " " + Arrays.stream(stack).limit(14).map(StackTraceElement::toString).collect(java.util.stream.Collectors.joining(" < ")));
+            }
+        });
+        return "";
+    }
 
     private static void quit(int code) {
         out.print(SLOW_AT);
@@ -768,7 +792,6 @@ public final class Bench {
 
     // a field of nine by nine with water in the middle, all of it ripe. how many ticks until none of it is, from another place each time
     private static void farmRound(List<Runnable> s, int round) {
-        boolean look = Integer.getInteger("baritone.bench.rounds", 0) > 60; // for the ones that never end
         int range = round % 3 == 2 ? 14 : 8;
         Random random = new Random(1000 + round);
         int side = round % 4;
@@ -781,15 +804,6 @@ public final class Bench {
             baritone.getPathingBehavior().cancelEverything();
             waitTicks(20); // or the last crop is back in the same tick in which it was broken, as if the server hadn't allowed it
         });
-        if (round == 0 && look) {
-            s.add(() -> {
-                java.util.function.Consumer<net.minecraft.network.chat.Component> before = BaritoneAPI.getSettings().logger.value;
-                BaritoneAPI.getSettings().logger.value = c -> {
-                    before.accept(c);
-                    SAID.add((job == null ? -1 : job.ticks) + " " + where() + " " + c.getString());
-                };
-            });
-        }
         if (round == 0) {
             s.add(() -> command("gamemode spectator @a", "tp @a " + (fieldX() + 24) + " " + (y + 3) + " " + (spawn.getZ() + 24)));
             s.add(() -> waitTicks(40));
@@ -824,31 +838,7 @@ public final class Bench {
                 }
                 return true;
             };
-            SAID.clear();
-            boolean[] was = {false};
-            BlockPos[] last = {null};
-            BooleanSupplier watched = () -> {
-                boolean active = baritone.getFarmProcess().isActive();
-                if (look && active != was[0]) {
-                    SAID.add((job == null ? -1 : job.ticks) + " farm active " + active + " at " + where() + " goal " + baritone.getPathingBehavior().getGoal());
-                }
-                was[0] = active;
-                BlockPos feet = baritone.getPlayerContext().playerFeet();
-                if (look && !feet.equals(last[0])) {
-                    last[0] = feet;
-                    SAID.add((job == null ? -1 : job.ticks) + " at " + feet.toShortString());
-                }
-                boolean over = none.getAsBoolean();
-                if (look && !over && job != null && job.ticks == 890) {
-                    say("STALL round" + range + "-" + round + " at " + mc().player.position() + " ground " + mc().player.onGround() + " active " + active + " in control " + baritone.getPathingControlManager().mostRecentInControl().map(q -> q.displayName()).orElse("nobody")
-                            + " path " + baritone.getPathingBehavior().getCurrent() + " searching " + baritone.getPathingBehavior().getInProgress() + " goal " + baritone.getPathingBehavior().getGoal());
-                    SAID.forEach(l -> say("STALL   " + l.replace("\n", " ")));
-                    mc().level.entitiesForRendering().forEach(e -> say("STALL   there is " + e + " " + e.position() + (e instanceof net.minecraft.world.entity.item.ItemEntity ? " " + ((net.minecraft.world.entity.item.ItemEntity) e).getItem() + " ground " + e.onGround() + " age " + e.tickCount : "")));
-                    quit(0);
-                }
-                return over;
-            };
-            startJob("round" + range + "-" + round, look ? 900 : 1500, watched, () -> where() + ",ripe=" + java.util.stream.IntStream.range(0, 81).mapToObj(i -> new BlockPos(fieldX() + 20 + i % 9, y, spawn.getZ() + 20 + i / 9))
+            startJob("round" + range + "-" + round, 1500, none, () -> (none.getAsBoolean() ? "" : stand(round)) + where() + ",ripe=" + java.util.stream.IntStream.range(0, 81).mapToObj(i -> new BlockPos(fieldX() + 20 + i % 9, y, spawn.getZ() + 20 + i / 9))
                     .filter(p -> p.distSqr(center) <= range * range && mc().level.getBlockState(p).getBlock() == Blocks.WHEAT && mc().level.getBlockState(p).getValue(net.minecraft.world.level.block.CropBlock.AGE) == 7).map(p -> p.toShortString().replace(" ", "")).collect(java.util.stream.Collectors.joining(";")), () -> baritone.getFarmProcess().farm(range));
         });
     }
