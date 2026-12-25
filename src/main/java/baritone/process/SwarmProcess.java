@@ -33,6 +33,7 @@ import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.swarm.SwarmBot;
 import baritone.process.swarm.SwarmLink;
+import baritone.process.swarm.SwarmNote;
 import baritone.process.swarm.SwarmPlace;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.InputOverrideHandler;
@@ -99,6 +100,8 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     private boolean stopped;
     // the server that it left in the middle of an order, until it's back there
     private String cutOff;
+    // tells the same to the next game, should this one crash. there is one from when it joins until it leaves
+    private SwarmNote note;
     private boolean steppedThisTick;
     private SwarmBot.Hands hands = SwarmBot.Hands.OWN;
     // the elytra process is flying, or about to, because the bot asked it to
@@ -232,6 +235,9 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             this.ground.tidy();
         }
         this.steppedThisTick = false;
+        if (this.note != null) {
+            this.note.keep(ctx.minecraft().hasSingleplayerServer() ? null : this.bot); // that could be another world next time
+        }
     }
 
     /**
@@ -258,6 +264,13 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         }
         this.ground.tick();
         this.connect();
+        if (this.note == null) {
+            this.note = new SwarmNote(baritone.getDirectory(), ctx.player().getGameProfile().getName());
+            final String left = this.note.read();
+            if (left != null && !this.address.isEmpty()) {
+                this.cutOff = left;
+            }
+        }
         if (this.cutOff != null && !this.address.isEmpty()) {
             if (this.bot == null && this.place().server.equals(this.cutOff)) {
                 this.newBot();
@@ -368,6 +381,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
         if (this.isActive()) {
             this.cutOff = this.bot.server();
         }
+        this.note = null; // the file stays, for when it's back
         this.disconnect();
     }
 
