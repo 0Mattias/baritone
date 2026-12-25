@@ -63,3 +63,10 @@ h1.21.11 378af1dedaf1c2b31d5ae6fa760abaaad86fc890 1.21.11 claude/fork-next-14-1.
 h26.1 e7dc8a5926f5e4976ff6a307686fb6d3f2f67d00 26.1.2 claude/fork-next-14-26.1
 h26.2 8c6a12ead5059d365d662d1d2a5b10e406312819 26.2 claude/fork-next-14-26.2
 lavaonly 1e864a29d0881f572ea0c5529a17dbe0e11ebbeb  claude/second-look-10, the two lava cures without the one for a game that runs fast
+fifteen d4016f327c7aa0aa4e4800d8b3c5229ecf4be7fa  claude/second-look-14: fourteen, the cure for holes in floors, and the two mends for his own bucket's water
+k1.21.5 721074a752160e375beab18dea028bdfde51147d 1.21.5 claude/fork-next-15-1.21.5
+k1.21.8 56fdc0fff08df5670a149203bd7101551dec0da3 1.21.8 claude/fork-next-15-1.21.8
+k1.21.10 d94a1367382e3fe3cdddd224473ec9663d9d4f5d 1.21.10 claude/fork-next-15-1.21.10
+k1.21.11 ead4f6f0e88978f0ad4dc72f7fc8514e459196e6 1.21.11 claude/fork-next-15-1.21.11
+k26.1 2b5c78226967e839b4d50dbd239ae163cfbf9848 26.1.2 claude/fork-next-15-26.1
+k26.2 0a0f12add489dbea62725e4af45f505aaa2fb39f 26.2 claude/fork-next-15-26.2

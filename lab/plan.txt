@@ -1,91 +1,35 @@
-# twentieth run: route H1 in a new world each time. Does the newest code brush a wall more often than the fork as it is, and is it the lava cures or the one for fast games?
-H-lava-1 | flights | lavaonly | routes --only H1 --n 1
-& H-old-1 | flights | nine | routes --only H1 --n 1
-& H-new-1 | flights | fourteen | routes --only H1 --n 1
-H-old-2 | flights | nine | routes --only H1 --n 1
-& H-new-2 | flights | fourteen | routes --only H1 --n 1
-& H-lava-2 | flights | lavaonly | routes --only H1 --n 1
-H-new-3 | flights | fourteen | routes --only H1 --n 1
-& H-lava-3 | flights | lavaonly | routes --only H1 --n 1
-& H-old-3 | flights | nine | routes --only H1 --n 1
-H-lava-4 | flights | lavaonly | routes --only H1 --n 1
-& H-old-4 | flights | nine | routes --only H1 --n 1
-& H-new-4 | flights | fourteen | routes --only H1 --n 1
-H-old-5 | flights | nine | routes --only H1 --n 1
-& H-new-5 | flights | fourteen | routes --only H1 --n 1
-& H-lava-5 | flights | lavaonly | routes --only H1 --n 1
-H-new-6 | flights | fourteen | routes --only H1 --n 1
-& H-lava-6 | flights | lavaonly | routes --only H1 --n 1
-& H-old-6 | flights | nine | routes --only H1 --n 1
-H-lava-7 | flights | lavaonly | routes --only H1 --n 1
-& H-old-7 | flights | nine | routes --only H1 --n 1
-& H-new-7 | flights | fourteen | routes --only H1 --n 1
-H-old-8 | flights | nine | routes --only H1 --n 1
-& H-new-8 | flights | fourteen | routes --only H1 --n 1
-& H-lava-8 | flights | lavaonly | routes --only H1 --n 1
-H-new-9 | flights | fourteen | routes --only H1 --n 1
-& H-lava-9 | flights | lavaonly | routes --only H1 --n 1
-& H-old-9 | flights | nine | routes --only H1 --n 1
-H-lava-10 | flights | lavaonly | routes --only H1 --n 1
-& H-old-10 | flights | nine | routes --only H1 --n 1
-& H-new-10 | flights | fourteen | routes --only H1 --n 1
-H-old-11 | flights | nine | routes --only H1 --n 1
-& H-new-11 | flights | fourteen | routes --only H1 --n 1
-& H-lava-11 | flights | lavaonly | routes --only H1 --n 1
-H-new-12 | flights | fourteen | routes --only H1 --n 1
-& H-lava-12 | flights | lavaonly | routes --only H1 --n 1
-& H-old-12 | flights | nine | routes --only H1 --n 1
-H-lava-13 | flights | lavaonly | routes --only H1 --n 1
-& H-old-13 | flights | nine | routes --only H1 --n 1
-& H-new-13 | flights | fourteen | routes --only H1 --n 1
-H-old-14 | flights | nine | routes --only H1 --n 1
-& H-new-14 | flights | fourteen | routes --only H1 --n 1
-& H-lava-14 | flights | lavaonly | routes --only H1 --n 1
-H-new-15 | flights | fourteen | routes --only H1 --n 1
-& H-lava-15 | flights | lavaonly | routes --only H1 --n 1
-& H-old-15 | flights | nine | routes --only H1 --n 1
-H-lava-16 | flights | lavaonly | routes --only H1 --n 1
-& H-old-16 | flights | nine | routes --only H1 --n 1
-& H-new-16 | flights | fourteen | routes --only H1 --n 1
-H-old-17 | flights | nine | routes --only H1 --n 1
-& H-new-17 | flights | fourteen | routes --only H1 --n 1
-& H-lava-17 | flights | lavaonly | routes --only H1 --n 1
-H-new-18 | flights | fourteen | routes --only H1 --n 1
-& H-lava-18 | flights | lavaonly | routes --only H1 --n 1
-& H-old-18 | flights | nine | routes --only H1 --n 1
-H-lava-19 | flights | lavaonly | routes --only H1 --n 1
-& H-old-19 | flights | nine | routes --only H1 --n 1
-& H-new-19 | flights | fourteen | routes --only H1 --n 1
-H-old-20 | flights | nine | routes --only H1 --n 1
-& H-new-20 | flights | fourteen | routes --only H1 --n 1
-& H-lava-20 | flights | lavaonly | routes --only H1 --n 1
-H-new-21 | flights | fourteen | routes --only H1 --n 1
-& H-lava-21 | flights | lavaonly | routes --only H1 --n 1
-& H-old-21 | flights | nine | routes --only H1 --n 1
-H-lava-22 | flights | lavaonly | routes --only H1 --n 1
-& H-old-22 | flights | nine | routes --only H1 --n 1
-& H-new-22 | flights | fourteen | routes --only H1 --n 1
-H-old-23 | flights | nine | routes --only H1 --n 1
-& H-new-23 | flights | fourteen | routes --only H1 --n 1
-& H-lava-23 | flights | lavaonly | routes --only H1 --n 1
-H-new-24 | flights | fourteen | routes --only H1 --n 1
-& H-lava-24 | flights | lavaonly | routes --only H1 --n 1
-& H-old-24 | flights | nine | routes --only H1 --n 1
-H-lava-25 | flights | lavaonly | routes --only H1 --n 1
-& H-old-25 | flights | nine | routes --only H1 --n 1
-& H-new-25 | flights | fourteen | routes --only H1 --n 1
-H-old-26 | flights | nine | routes --only H1 --n 1
-& H-new-26 | flights | fourteen | routes --only H1 --n 1
-& H-lava-26 | flights | lavaonly | routes --only H1 --n 1
-H-new-27 | flights | fourteen | routes --only H1 --n 1
-& H-lava-27 | flights | lavaonly | routes --only H1 --n 1
-& H-old-27 | flights | nine | routes --only H1 --n 1
-H-lava-28 | flights | lavaonly | routes --only H1 --n 1
-& H-old-28 | flights | nine | routes --only H1 --n 1
-& H-new-28 | flights | fourteen | routes --only H1 --n 1
-H-old-29 | flights | nine | routes --only H1 --n 1
-& H-new-29 | flights | fourteen | routes --only H1 --n 1
-& H-lava-29 | flights | lavaonly | routes --only H1 --n 1
-H-new-30 | flights | fourteen | routes --only H1 --n 1
-& H-lava-30 | flights | lavaonly | routes --only H1 --n 1
-& H-old-30 | flights | nine | routes --only H1 --n 1
+# twenty-first run: the last one before the merge. claude/second-look-14, and claude/fork-next-15 on the six newer versions
+V-fall*3 | spring | fifteen | --fall 25
+V-spring | spring | fifteen | --each 3
+V-together*2 | together | fifteen | 5.2 5.3 5.9
+V-stop | ways | fifteen | 4.4
+V-routes | flights | fifteen | routes --n 1
+V-core | core | fifteen |
+& V-look | second_look_hazards | fifteen | flow,past,wall,low
+V-build | build | fifteen | C1,C2,C3,C4
+& V-snow | snow | fifteen |
+V-worlds | worlds | fifteen vs nine | --each 2 --base 7000100
+N26.2 | versions | k26.2 | 1 2 3 5 6 7 9
+M26.2 | spring | k26.2 | --fall 15
+& S26.2 | spring | k26.2 | --each 1
+L26.2 | together | k26.2 | 5.3 5.9
+N1.21.10 | versions | k1.21.10 | 1 2 3 5 6 7 9
+M1.21.10 | spring | k1.21.10 | --fall 15
+& S1.21.10 | spring | k1.21.10 | --each 1
+L1.21.10 | together | k1.21.10 | 5.3 5.9
+N1.21.5 | versions | k1.21.5 | 1 2 3 5 6 7 9
+M1.21.5 | spring | k1.21.5 | --fall 15
+& S1.21.5 | spring | k1.21.5 | --each 1
+L1.21.5 | together | k1.21.5 | 5.3 5.9
+N1.21.8 | versions | k1.21.8 | 1 2 3 5 6 7 9
+M1.21.8 | spring | k1.21.8 | --fall 15
+& S1.21.8 | spring | k1.21.8 | --each 1
+L1.21.8 | together | k1.21.8 | 5.3 5.9
+N1.21.11 | versions | k1.21.11 | 1 2 3 5 6 7 9
+M1.21.11 | spring | k1.21.11 | --fall 15
+& S1.21.11 | spring | k1.21.11 | --each 1
+L1.21.11 | together | k1.21.11 | 5.3 5.9
+N26.1 | versions | k26.1 | 1 2 3 5 6 7 9
+M26.1 | spring | k26.1 | --fall 15
+& S26.1 | spring | k26.1 | --each 1
+L26.1 | together | k26.1 | 5.3 5.9
