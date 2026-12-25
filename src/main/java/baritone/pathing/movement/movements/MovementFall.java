@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.WaterFluid;
 import net.minecraft.world.phys.Vec3;
 
@@ -54,6 +55,10 @@ public class MovementFall extends Movement {
 
     // whether the water at dest is out of our bucket. a reset doesn't change that
     private boolean poured = false;
+    // what we poured out runs off to the sides, and no way goes through it until it has dried up. that takes a moment after
+    // the bucket is full again, and is never long
+    private static final int DRIES_UP_TICKS = 40;
+    private int ticksDryingUp = 0;
 
     public MovementFall(IBaritone baritone, BetterBlockPos src, BetterBlockPos dest) {
         super(baritone, src, dest, MovementFall.buildPositionsToBreak(src, dest));
@@ -144,11 +149,11 @@ public class MovementFall extends Movement {
                         return state;
                     }
                 } else {
-                    if (ctx.player().getDeltaMovement().y >= 0) {
+                    if (ctx.player().getDeltaMovement().y >= 0 && !isDryingUp()) {
                         return state.setStatus(MovementStatus.SUCCESS);
                     } // don't else return state; we need to stay centered because this water might be flowing under the surface
                 }
-            } else {
+            } else if (!isDryingUp()) {
                 return state.setStatus(MovementStatus.SUCCESS);
             }
         }
@@ -174,6 +179,22 @@ public class MovementFall extends Movement {
             state.setTarget(new MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), aim, ctx.playerRotations()), false));
         }
         return state;
+    }
+
+    /**
+     * Whether what's left of our own water still flows where the way goes on. The next step would be impossible, and there'd
+     * be no other way either
+     */
+    private boolean isDryingUp() {
+        if (!poured || ++ticksDryingUp > DRIES_UP_TICKS) {
+            return false;
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(dest.offset(-2, 0, -2), dest.offset(2, 1, 2))) {
+            if (ctx.world().getBlockState(pos).getFluidState().getType() == Fluids.FLOWING_WATER) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

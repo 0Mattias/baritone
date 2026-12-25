@@ -29,6 +29,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
@@ -83,6 +84,26 @@ public class MovementFallTest {
         world.standAt(x, y, 5.5);
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(motionX, motionY, 0));
         return fall.updateState(new MovementState().setStatus(MovementStatus.WAITING));
+    }
+
+    @Test
+    public void waitsUntilItsOwnWaterHasDriedUp() {
+        TestBaritone.set(MovementFall.class, fall, "poured", true);
+        assertEquals("nothing there", MovementStatus.SUCCESS, tick(5.5, 61, 0, 0).getStatus());
+        world.set(6, 61, 5, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 2));
+        for (int i = 0; i < 20; i++) {
+            assertEquals(MovementStatus.RUNNING, tick(5.5, 61, 0, 0).getStatus());
+        }
+        world.set(6, 61, 5, Blocks.AIR.defaultBlockState());
+        assertEquals(MovementStatus.SUCCESS, tick(5.5, 61, 0, 0).getStatus());
+        // that was somebody else's
+        world.set(6, 61, 5, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 2));
+        int ticks = 0;
+        while (tick(5.5, 61, 0, 0).getStatus() == MovementStatus.RUNNING) {
+            assertTrue("not for ever", ++ticks < 100);
+        }
+        TestBaritone.set(MovementFall.class, fall, "poured", false);
+        assertEquals("without a bucket it never waits", MovementStatus.SUCCESS, tick(5.5, 61, 0, 0).getStatus());
     }
 
     private static boolean presses(MovementState state, Input input) {
