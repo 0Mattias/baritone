@@ -1,0 +1,112 @@
+[02:21:28] the bot has connected
+[02:21:28] 0:00:00 Overworld 0 0 -0 hp 20 food 20 | go to -376 -328 (mine logs until 8 for it)
+[02:21:28] 0:00:00     {"do":"go","to":[-376,64,-328],"near":2,"high":4096}
+[02:21:38] 0:00:00 Overworld -375 -325 -0 hp 20 food 20 | mine logs until 8 (mine logs until 8 for it)
+[02:21:38] 0:00:00     {"do":"mine","blocks":["#logs"],"n":8}
+[02:21:38] 0:00:00 BAG [] wears []
+[02:23:19] 0:01:39 Overworld -498 -283 -7 hp 20 food 20 | get out (out of air)
+[02:23:19] 0:01:39     {"do":"out"}
+[02:23:22] 0:01:42 Overworld -498 -282 -0 hp 20 food 20 | go to -498 -32 (look for logs)
+[02:23:22] 0:01:42     {"do":"go","to":[-498,64,-32],"near":2,"high":4096}
+[02:25:04] 0:03:24 Overworld -498 -84 -1 hp 20 food 20 | go to -904 -344 (mine logs until 8 for it)
+[02:25:04] 0:03:24     {"do":"go","to":[-904,64,-344],"near":2,"high":4096}
+[02:27:42] 0:06:02 Overworld -807 -328 -1 hp 20 food 17 | mine logs until 8 (mine logs until 8 for it)
+[02:27:42] 0:06:02     {"do":"mine","blocks":["#logs"],"n":8}
+[02:28:39] 0:06:59 MARK wood at -912 -340, 0 deaths
+[02:29:13] 0:07:34 Overworld -910 -352 -0 hp 20 food 15 | craft 3 planks (make planks)
+[02:29:14] 0:07:34     {"do":"craft","make":"oak_planks","n":3,"grid":["oak_log","","",""]}
+[02:29:15] 0:07:35 Overworld -910 -353 -0 hp 20 food 15 | craft 2 sticks (make sticks)
+[02:29:15] 0:07:35     {"do":"craft","make":"stick","n":2,"grid":["#planks","","#planks",""]}
+[02:29:16] 0:07:36 Overworld -910 -353 -0 hp 20 food 15 | craft 1 planks (make planks)
+[02:29:16] 0:07:36     {"do":"craft","make":"oak_planks","n":3,"grid":["oak_log","","",""]}
+[02:29:17] 0:07:37 Overworld -910 -353 -0 hp 20 food 15 | craft 1 wooden pickaxe (make wooden pickaxe)
+[02:29:17] 0:07:38     {"do":"craft","make":"wooden_pickaxe","n":1,"grid":["#planks","#planks","#planks","","stick","","","stick",""],"at":[-912,63,-342]}
+[02:29:23] 0:07:43 Overworld -911 -340 -0 hp 20 food 15 | mine stone until 16 (dig stone)
+[02:29:23] 0:07:44     {"do":"mine","blocks":["stone","cobblestone"],"n":16}
+[02:29:50] 0:08:11 Overworld -906 -348 -0 hp 20 food 15 | craft 1 stone pickaxe (make stone pickaxe)
+[02:29:51] 0:08:11     {"do":"craft","make":"stone_pickaxe","n":1,"grid":["cobblestone","cobblestone","cobblestone","","stick","","","stick",""],"at":[-912,63,-342]}
+[02:29:56] 0:08:16 MARK stone pickaxe at -910 -342, 0 deaths
+[02:29:56] 0:08:16 Overworld -910 -342 -0 hp 20 food 15 | craft 1 sticks (make sticks)
+[02:29:56] 0:08:16     {"do":"craft","make":"stick","n":1,"grid":["#planks","","#planks",""]}
+[02:29:57] 0:08:17 Overworld -910 -342 -0 hp 20 food 15 | craft 1 stone sword (make stone sword)
+[02:29:57] 0:08:18     {"do":"craft","make":"stone_sword","n":1,"grid":["","cobblestone","","","cobblestone","","","stick",""],"at":[-912,63,-342]}
+[02:30:00] 0:08:20 Overworld -910 -342 -0 hp 20 food 15 | craft 1 stone axe (make stone axe)
+[02:30:00] 0:08:20     {"do":"craft","make":"stone_axe","n":1,"grid":["cobblestone","cobblestone","","cobblestone","stick","","","stick",""],"at":[-912,63,-342]}
+[02:30:04] 0:08:24 Overworld -910 -342 -0 hp 20 food 15 | go to -760 -280 (hunt animals for it)
+[02:30:04] 0:08:24     {"do":"go","to":[-760,64,-280],"near":2,"high":4096}
+[02:30:06] 0:08:26 Overworld -908 -342 -0 hp 20 food 15 | go to -760 -264 (hunt animals for it)
+[02:30:06] 0:08:26     {"do":"go","to":[-760,64,-264],"near":2,"high":4096}
+[02:30:22] 0:08:42 Overworld -873 -331 -1 hp 20 food 14 | go to -760 -280 (hunt animals for it)
+[02:30:22] 0:08:42     {"do":"go","to":[-760,64,-280],"near":2,"high":4096}
+[02:30:26] 0:08:46 Overworld -866 -331 -1 hp 20 food 14 | go to -744 -280 (hunt animals for it)
+[02:30:26] 0:08:46     {"do":"go","to":[-744,64,-280],"near":2,"high":4096}
+[02:30:30] 0:08:50 Overworld -859 -331 -1 hp 20 food 14 | go to -728 -248 (hunt animals for it)
+[02:30:30] 0:08:50     {"do":"go","to":[-728,64,-248],"near":2,"high":4096}
+[02:31:10] 0:09:30 Overworld -781 -332 -1 hp 20 food 14 | hunt animals (hunt animals for it)
+[02:31:10] 0:09:30 STUCK NoneSeen hunt animals, 
+[02:31:10] 0:09:30 Overworld -780 -332 -1 hp 20 food 14 | go to -680 -280 (hunt animals for it)
+[02:31:10] 0:09:31     {"do":"go","to":[-680,64,-280],"near":2,"high":4096}
+[02:31:18] 0:09:38 Overworld -767 -325 -1 hp 20 food 14 | hunt animals (hunt animals for it)
+[02:31:18] 0:09:39 STUCK NoneSeen hunt animals, 
+[02:31:18] 0:09:39 Overworld -767 -325 -1 hp 20 food 14 | go to -680 -232 (hunt animals for it)
+[02:31:19] 0:09:39     {"do":"go","to":[-680,64,-232],"near":2,"high":4096}
+[02:31:26] 0:09:47 Overworld -756 -311 -0 hp 20 food 14 | hunt animals (hunt animals for it)
+[02:31:27] 0:09:47 STUCK NoneSeen hunt animals, 
+[02:31:27] 0:09:47 Overworld -756 -309 -0 hp 20 food 14 | go to -680 -232 (hunt animals for it)
+[02:31:29] 0:09:49 Overworld -748 -303 -0 hp 20 food 13 | hunt animals (hunt animals for it)
+[02:31:29] 0:09:49     {"do":"hit","id":1343,"with":"stone_sword"}
+[02:31:40] 0:10:00 BAG [(Log, 6), (Planks, 1), (Stick, 1), (Cobble, 8), (Junk, 4), (WoodPick, 1), (StonePick, 1), (StoneAxe, 1), (StoneSword, 1)] wears []
+[02:31:42] 0:10:02     {"do":"go","to":[-724,71,-243],"near":1,"high":1}
+[02:31:43] 0:10:03     {"do":"hit","id":1016,"with":"stone_sword"}
+[02:31:50] 0:10:11     {"do":"go","to":[-695,74,-254],"near":1,"high":1}
+[02:31:52] 0:10:13     {"do":"hit","id":1014,"with":"stone_sword"}
+[02:31:58] 0:10:18     {"do":"go","to":[-687,74,-275],"near":1,"high":1}
+[02:31:58] 0:10:19 Overworld -688 -274 -0 hp 20 food 10 | craft 3 planks (make planks)
+[02:31:59] 0:10:19     {"do":"craft","make":"oak_planks","n":4,"grid":["oak_log","","",""]}
+[02:32:00] 0:10:20 Overworld -688 -274 -0 hp 20 food 10 | craft 1 crafting table (make crafting table)
+[02:32:00] 0:10:20     {"do":"craft","make":"crafting_table","n":1,"grid":["#planks","#planks","#planks","#planks"]}
+[02:32:01] 0:10:21 Overworld -688 -274 -0 hp 20 food 10 | place a crafting table (put down a crafting table)
+[02:32:01] 0:10:22     {"do":"use","what":"crafting_table"}
+[02:32:02] 0:10:22 Overworld -688 -274 -0 hp 20 food 10 | craft 1 furnace (make furnace)
+[02:32:02] 0:10:23     {"do":"craft","make":"furnace","n":1,"grid":["cobblestone","cobblestone","cobblestone","cobblestone","","cobblestone","cobblestone","cobblestone","cobblestone"],"at":[-689,74,-275]}
+[02:32:06] 0:10:26 Overworld -688 -274 -0 hp 20 food 10 | place a furnace (put down a furnace)
+[02:32:06] 0:10:27     {"do":"use","what":"furnace"}
+[02:32:07] 0:10:27 Overworld -688 -274 -0 hp 20 food 10 | smelt 5 cooked meat (smelt cooked meat)
+[02:32:07] 0:10:28     {"do":"smelt","make":"cooked_porkchop","n":5,"from":"porkchop","fuel":"oak_planks","at":[-688,74,-276]}
+[02:32:21] 0:10:41 MARK cooked food at -688 -274, 0 deaths
+[02:32:21] 0:10:41 Overworld -688 -274 -0 hp 20 food 10 | eat cooked meat (hungry)
+[02:32:21] 0:10:42     {"do":"eat","what":"cooked_porkchop"}
+[02:32:23] 0:10:43 STUCK Lacks eat cooked meat, 
+[02:32:23] 0:10:43 Overworld -688 -274 -0 hp 20 food 18 | hunt animals (hunt animals for it)
+[02:32:23] 0:10:44     {"do":"hit","id":1015,"with":"stone_sword"}
+[02:32:33] 0:10:54     {"do":"go","to":[-672,72,-240],"near":1,"high":1}
+[02:32:34] 0:10:54 Overworld -672 -241 -0 hp 20 food 18 | mine iron until 36 (dark up here, so get iron)
+[02:32:34] 0:10:54     {"do":"mine","blocks":["#iron_ores"],"n":36}
+[02:32:49] 0:11:10 Overworld -666 -245 -29 hp 20 food 18 | fight (zombie)
+[02:32:50] 0:11:10     {"do":"hit","id":5831,"with":"stone_sword"}
+[02:32:51] 0:11:11 Overworld -666 -246 -30 hp 20 food 18 | hide (zombie, close the hole)
+[02:32:51] 0:11:12     {"do":"shut","what":"dirt"}
+[02:32:52] 0:11:12     {"do":"shut","what":"cobblestone"}
+[02:32:52] 0:11:13     {"do":"go","to":[-667,44,-247],"near":1,"high":0}
+[02:32:55] 0:11:15     {"do":"shut","what":"cobblestone"}
+[02:32:56] 0:11:16 Overworld -666 -247 -33 hp 20 food 18 | fight (zombie)
+[02:32:56] 0:11:16     {"do":"hit","id":5831,"with":"stone_sword"}
+[02:32:59] 0:11:19 Overworld -666 -247 -33 hp 20 food 18 | hunt animals (hunt animals for it)
+[02:32:59] 0:11:19     {"do":"hit","id":6556,"with":"stone_sword"}
+[02:33:04] 0:11:24 Overworld -665 -246 -29 hp 20 food 18 | fight (zombie)
+[02:33:04] 0:11:25     {"do":"hit","id":5831,"with":"stone_sword"}
+[02:33:10] 0:11:30 Overworld -667 -247 -32 hp 20 food 18 | hunt animals (hunt animals for it)
+[02:33:10] 0:11:31     {"do":"hit","id":6556,"with":"stone_sword"}
+[02:33:41] 0:12:01 Overworld -675 -261 -0 hp 20 food 18 | run to -667 -238 (creeper, run)
+[02:33:41] 0:12:01     {"do":"go","to":[-667,64,-238],"near":3,"high":4096}
+[02:33:44] 0:12:04 Overworld -671 -249 -0 hp 20 food 18 | hide (far enough ahead, close the hole)
+[02:33:44] 0:12:04     {"do":"go","to":[-671,74,-249],"near":1,"high":0}
+[02:33:48] 0:12:08     {"do":"shut","what":"dirt"}
+[02:33:48] 0:12:08 Overworld -670 -248 -3 hp 20 food 18 | fight (creeper)
+[02:33:48] 0:12:08     {"do":"hit","id":6694,"with":"stone_sword"}
+[02:33:51] 0:12:11 DIED, number 1, while: fight (creeper)
+[02:33:51] 0:12:11 Overworld -670 -249 -0 hp 0 food 18 | respawn (dead)
+[02:33:51] 0:12:12 Overworld -364 -316 -0 hp 20 food 20 | mine logs until 6 (wood, while it is dark)
+[02:33:52] 0:12:12     {"do":"mine","blocks":["#logs"],"n":6,"off":[[[-288,-64,-432],[-273,61,-417]],[[-352,-64,-464],[-337,61,-449]],[[-512,-64,-288],[-497,61,-273]],[[-384,-64,-480],[-369,61,-465]]]}
+[02:37:00] 0:15:20     {"do":"mine","blocks":["#logs"],"n":6,"off":[[[-304,-64,-480],[-289,61,-465]],[[-320,-64,-496],[-305,61,-481]],[[-272,-64,-496],[-257,61,-481]],[[-272,-64,-624],[-257,61,-609]]]}
+[02:39:11] 0:17:32     {"do":"mine","blocks":["#logs"],"n":6,"off":[[[-288,-64,-432],[-273,61,-417]],[[-352,-64,-464],[-337,61,-449]],[[-384,-64,-480],[-369,61,-465]],[[-304,-64,-480],[-289,61,-465]],[[-320,-64,-496],[-305,61,-481]],[[-272,-64,-496],[-257,61,-481]]]}
