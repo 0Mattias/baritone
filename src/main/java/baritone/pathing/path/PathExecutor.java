@@ -225,7 +225,7 @@ public class PathExecutor implements IPathExecutor, Helper {
         if (costEstimateIndex == null || costEstimateIndex != pathPosition) {
             costEstimateIndex = pathPosition;
             // do this only once, when the movement starts, and deliberately get the cost as cached when this path was calculated, not the cost as it is right now
-            currentMovementOriginalCostEstimate = movement.getCost();
+            currentMovementOriginalCostEstimate = movement.getCost() + costOfGettingLoose(movement);
             for (int i = 1; i < Baritone.settings().costVerificationLookahead.value && pathPosition + i < path.length() - 1; i++) {
                 if (((Movement) path.movements().get(pathPosition + i)).calculateCost(behavior.secretInternalGetCalculationContext()) >= ActionCosts.COST_INF && canCancel) {
                     logDebug("Something has changed in the world and a future movement has become impossible. Cancelling.");
@@ -263,6 +263,7 @@ public class PathExecutor implements IPathExecutor, Helper {
         }
         if (movementStatus == SUCCESS) {
             //System.out.println("Movement done, next path");
+            behavior.gotThrough(movement);
             pathPosition++;
             onChangeInPathPosition();
             onTick();
@@ -287,6 +288,18 @@ public class PathExecutor implements IPathExecutor, Helper {
             }
         }
         return canCancel && flight == null; // movement is in progress, but if it reports cancellable, PathingBehavior is good to cut onto the next path
+    }
+
+    /**
+     * The path knows nothing of what holds us down where it begins. A cobweb takes 20 seconds without a sword or shears, and
+     * giving up before that and starting over never gets us through
+     */
+    private double costOfGettingLoose(Movement movement) {
+        double cost = 0;
+        for (BetterBlockPos pos : MovementHelper.whatHoldsUsDown(new BlockStateInterface(ctx), movement.getSrc(), movement.getDest())) {
+            cost += MovementHelper.getMiningDurationTicks(behavior.secretInternalGetCalculationContext(), pos.x, pos.y, pos.z, false);
+        }
+        return cost < ActionCosts.COST_INF ? cost : 0;
     }
 
     /**
