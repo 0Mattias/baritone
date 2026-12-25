@@ -75,6 +75,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         // same as the one below except the "is this block ever ok to break" bit is precomputed instead of a list scan every time
         return !context.bsi.worldBorder.canPlaceAt(x, z)
                 || context.precomputedData.neverBreak(context.bsi, state)
+                || isTrap(context.bsi, x, y, z, state)
                 || avoidAdjacentBreaking(context.bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(context.bsi, x + 1, y, z, false)
                 || avoidAdjacentBreaking(context.bsi, x - 1, y, z, false)
@@ -91,6 +92,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
                 || isArmedTripwire(state)
+                || isTrap(bsi, x, y, z, state)
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason
                 || avoidAdjacentBreaking(bsi, x, y + 1, z, true)
                 || avoidAdjacentBreaking(bsi, x + 1, y, z, false)
@@ -239,7 +241,7 @@ public interface MovementHelper extends ActionCosts, Helper {
 
     /**
      * Whether this is a pressure plate with TNT at it, as in the chest room of a desert pyramid. It gives power to whatever
-     * is beside it and to whatever touches the block that it stands on. Unlike a wire it can be broken, that sets off nothing
+     * is beside it and to whatever touches the block that it stands on. Breaking it wouldn't set it off, but whoever comes running to do that ends up on it
      */
     static boolean isTrap(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
         if (!(state.getBlock() instanceof BasePressurePlateBlock)) {

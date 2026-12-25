@@ -50,28 +50,11 @@ import static org.junit.Assert.assertTrue;
  */
 public class DeathTest {
 
-    /**
-     * Never made with this constructor
-     */
-    private static final class TestPlayer extends LocalPlayer {
-
-        private boolean dead;
-
-        private TestPlayer() {
-            super(null, null, null, null, null, false, false);
-        }
-
-        @Override
-        public boolean isDeadOrDying() {
-            return dead;
-        }
-    }
-
     private Settings settings;
     private Consumer<Component> logger;
     private int said;
     private ClientLevel world;
-    private TestPlayer player;
+    private LocalPlayer player;
     private Baritone baritone;
 
     @Before
@@ -83,7 +66,7 @@ public class DeathTest {
         settings.doDeathWaypoints.value = false;
         // chat goes through Minecraft.execute, which does it right away on the thread of the game
         TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", Thread.currentThread());
-        player = TestBaritone.allocate(TestPlayer.class);
+        player = TestBaritone.allocate(LocalPlayer.class);
         world = in(Level.NETHER);
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
@@ -114,13 +97,13 @@ public class DeathTest {
         return world;
     }
 
+    // the health is still what it was, that comes with the next packet
     private void die() {
-        player.dead = true;
         baritone.getGameEventHandler().onPlayerDeath();
     }
 
     private void wakeUp(ResourceKey<Level> dimension) {
-        player.dead = false;
+        player = TestBaritone.allocate(LocalPlayer.class);
         world = in(dimension);
     }
 
@@ -162,7 +145,7 @@ public class DeathTest {
     }
 
     @Test
-    public void onTheDeathScreenNothingIsDecided() {
+    public void untilWeWakeUpNothingIsDecided() {
         CustomGoalProcess process = walking();
         die();
         for (int i = 0; i < 50; i++) {
@@ -184,7 +167,7 @@ public class DeathTest {
         process.onTick(false, true);
         assertTrue(process.isActive());
         // and a portal long after that has nothing to do with the death
-        world = in(Level.NETHER);
+        wakeUp(Level.NETHER);
         process.onTick(false, true);
         assertTrue(process.isActive());
     }
@@ -192,7 +175,7 @@ public class DeathTest {
     @Test
     public void portalsAreGoneThroughOnPurpose() {
         CustomGoalProcess process = walking();
-        world = in(Level.OVERWORLD);
+        wakeUp(Level.OVERWORLD); // the game makes a new player there as well
         process.onTick(false, true);
         assertTrue(process.isActive());
     }
