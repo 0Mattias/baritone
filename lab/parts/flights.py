@@ -21,7 +21,7 @@ def fly(lab, s, g, goal, start, settings=(), limit=LIMIT, over=None):
     g.say(f"#goal {goal[0]:.0f} {goal[1]:.0f}")
     # he hangs there until #elytra is typed. A slow machine takes a second for that, and he'd be down on the ground, or in the lava below
     if timer(g.name) != 1:  # the land around the start comes at the server's pace, and he'd fall into where it isn't yet
-        s(f"effect give {g.name} resistance 30 4 true", f"attribute {g.name} minecraft:gravity base set 0", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0"); time.sleep(4); s(f"effect clear {g.name} resistance"); time.sleep(.5)
+        s(f"gamemode spectator {g.name}", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0"); time.sleep(4); s(f"attribute {g.name} minecraft:gravity base set 0"); time.sleep(.5); s(f"gamemode survival {g.name}"); before = len(g.ticks())
     s(f"attribute {g.name} minecraft:gravity base set 0", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0")
     g.say("#elytra"); s(f"attribute {g.name} minecraft:gravity base set 0.08")
     t0, why = time.monotonic(), "TIMEOUT"
