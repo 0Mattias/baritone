@@ -4,7 +4,7 @@ import collections, json, math, re, sys
 T, S = {}, {}
 for f in sys.argv[1:]:
     for l in open(f, errors="replace"):
-        if m := re.search(r"TRIP (\{.*\})", l): d = json.loads(m[1]); T[d["seed"], d["trip"], d["build"]] = d
+        if m := re.search(r"TRIP (\{.*\})", l): d = json.loads(m[1]); d["trouble"] = "NOT FLOWN" if d.get("at", 0) is None else d["trouble"]; T[d["seed"], d["trip"], d["build"]] = d
         if m := re.search(r"\] (new|old) (\d+): STORY (\w+) (.*)", l): S[int(m[2]), m[3], m[1]] = m[4]
 both = sorted({(s, t) for s, t, b in T if all((s, t, x) in T and T[s, t, x]["trouble"] != "NOT FLOWN" for x in ("new", "old"))})
 print(f"{len({s for s, _ in both})} worlds, {len(both)} trips flown by both builds")
