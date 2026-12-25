@@ -163,6 +163,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean jumpedInLava;
 
     private WayOut wayOut; // on foot, see walkOut()
+    private static final int MIN_TAKEOFF_FALL = 8;
 
     // see watchForWayOn()
     private int ticksWithWayOn;
@@ -418,6 +419,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return new PathingCommand(this.wayOut, PathingCommandType.SET_GOAL_AND_PATH);
         }
 
+        // the last steps of a path that is of no use anymore, or somebody else, took us over an edge meanwhile
+        // TODO 1.21.5: replace `ctx.player().getDeltaMovement().y < -0.377` with `ctx.player().fallDistance > 1.0f`
+        if ((this.state == State.LOCATE_JUMP || this.state == State.PAUSE) && !ctx.player().onGround() && ctx.player().getDeltaMovement().y < -0.377) {
+            this.state = State.START_FLYING;
+        }
+
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
             if (this.reachedGoal && ctx.player().onGround() && Baritone.settings().disconnectOnArrival.value && !isForSwarm()) {
                 this.logOffOnceDown(); // came down beside the landing spot
@@ -442,7 +449,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 return stayDown();
             }
             if (this.goal == null) {
-                this.goal = new GoalYLevel(31);
+                this.goal = new GoalWayDown(ctx.playerFeet().y);
             }
             final IPathExecutor executor = baritone.getPathingBehavior().getCurrent();
             if (executor != null && executor.getPath().getGoal() == this.goal) {
@@ -1345,6 +1352,29 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
+     * Down to the lava of the nether, or further. From there on it takes a drop of its own: standing right at the level
+     * that we want to get to, no way would ever be looked for, and nobody would hear of it
+     */
+    static final class GoalWayDown extends GoalYLevel {
+
+        private static final int LAVA_LEVEL = 31;
+
+        GoalWayDown(int feetY) {
+            super(feetY > LAVA_LEVEL ? LAVA_LEVEL : feetY - MIN_TAKEOFF_FALL);
+        }
+
+        @Override
+        public boolean isInGoal(int x, int y, int z) {
+            return y <= this.level;
+        }
+
+        @Override
+        public double heuristic(int x, int y, int z) {
+            return super.heuristic(x, Math.max(y, this.level), z);
+        }
+    }
+
+    /**
      * Custom calculation context which makes the player fall into lava
      */
     public static final class WalkOffCalculationContext extends CalculationContext {
@@ -1352,7 +1382,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         public WalkOffCalculationContext(IBaritone baritone) {
             super(baritone, true);
             this.allowFallIntoLava = true;
-            this.minFallHeight = 8;
+            this.minFallHeight = MIN_TAKEOFF_FALL;
             this.maxFallHeightNoWater = 10000;
         }
 

@@ -17,16 +17,18 @@
 
 package baritone.process;
 
+import baritone.TestBaritone;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.NetherPathfinderContext;
-import baritone.TestBaritone;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.junit.After;
@@ -57,7 +59,7 @@ public class ElytraOnFootTest {
         yard.inventory.armor.set(2, new ItemStack(Items.ELYTRA));
         yard.inventory.items.set(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
         TestBaritone.set(Entity.class, yard.me(), "deltaMovement", Vec3.ZERO);
-        TestBaritone.set(Entity.class, yard.me(), "chunkPosition", new net.minecraft.world.level.ChunkPos(0, 0));
+        TestBaritone.set(Entity.class, yard.me(), "chunkPosition", new ChunkPos(0, 0));
         process = (ElytraProcess) ElytraProcess.create(yard.baritone);
         terrain = new NetherPathfinderContext(yard.settings.elytraNetherSeed.value, null, yard.world());
         TestBaritone.set(ElytraProcess.class, process, "npfContext", terrain);
@@ -77,6 +79,11 @@ public class ElytraOnFootTest {
 
     private PathingCommand tick() {
         return process.onTick(false, true);
+    }
+
+    private void move(boolean onGround, Vec3 motion) {
+        TestBaritone.set(Entity.class, yard.me(), "onGround", onGround);
+        TestBaritone.set(Entity.class, yard.me(), "deltaMovement", motion);
     }
 
     private void fillWithSnow() {
@@ -109,6 +116,39 @@ public class ElytraOnFootTest {
         command = tick();
         assertEquals(ElytraProcess.State.LOCATE_JUMP, process.state);
         assertEquals(PathingCommandType.SET_GOAL_AND_PAUSE, command.commandType);
+    }
+
+    /**
+     * A second #elytra while the first one's path takes the last step over the edge
+     */
+    @Test
+    public void opensTheElytraWhenItFallsWhileLookingForAJump() {
+        tick();
+        for (ElytraProcess.State state : new ElytraProcess.State[]{ElytraProcess.State.LOCATE_JUMP, ElytraProcess.State.PAUSE}) {
+            process.state = state;
+            move(true, new Vec3(0, -0.0784, 0));
+            tick();
+            assertEquals("still on the ground", state, process.state);
+            move(false, new Vec3(0.1, -0.2, 0));
+            tick();
+            assertEquals("only a step down", state, process.state);
+            move(false, new Vec3(0.1, -0.5, 0));
+            tick();
+            assertEquals(ElytraProcess.State.START_FLYING, process.state);
+            assertTrue(yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+        }
+    }
+
+    @Test
+    public void looksForAWayDownFromAnyHeight() {
+        for (int y : new int[]{100, 40, 32, 31, 30, 0, -50}) {
+            Goal goal = new ElytraProcess.GoalWayDown(y);
+            assertFalse("there already, so it would never look for a way: " + y, goal.isInGoal(8, y, 8));
+            assertTrue(goal.isInGoal(8, y > 31 ? 31 : y - 8, 8)); // the surface of the lava in the nether
+            assertTrue("further down is just as good", goal.isInGoal(8, -60, 8));
+            assertEquals(0, goal.heuristic(8, -60, 8), 0);
+            assertTrue(goal.heuristic(8, y, 8) > 0);
+        }
     }
 
     @Test
