@@ -1,19 +1,3 @@
-# eighteenth run: claude/second-look-13, the last thing before it goes in, here and on the newer versions
-U-spring | spring | fourteen vs ten | --each 3
-U-water | second_look_hazards | fourteen | flow,past,wall
-& U-snow | snow | fourteen |
-U-worlds | worlds | fourteen vs ten | 7000065,7000091 --each 2
-U-together | together | fourteen | 5.2 5.3 5.5 5.pairs
-U-stop | ways | fourteen | 4.4
-P26.2 | spring | h26.2 | --each 2
-& O26.2 | versions | h26.2 | 1 2 9
-P1.21.10 | spring | h1.21.10 | --each 2
-& O1.21.10 | versions | h1.21.10 | 1 2 9
-P1.21.5 | spring | h1.21.5 | --each 2
-& O1.21.5 | versions | h1.21.5 | 1 2 9
-P1.21.8 | spring | h1.21.8 | --each 2
-& O1.21.8 | versions | h1.21.8 | 1 2 9
-P1.21.11 | spring | h1.21.11 | --each 2
-& O1.21.11 | versions | h1.21.11 | 1 2 9
-P26.1 | spring | h26.1 | --each 2
-& O26.1 | versions | h26.1 | 1 2 9
+# nineteenth run: one Nether route in a new world each time, with the newest code and with the fork as it is. Does it brush a wall more often than before?
+H-new*10 | flights | fourteen | routes --only H1 --n 1
+H-old*10 | flights | nine | routes --only H1 --n 1
