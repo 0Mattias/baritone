@@ -139,6 +139,7 @@ impl Go {
 
     pub fn hear(&mut self, line: &str) -> Result<(), String> {
         let mut msg = Up::read(line)?;
+        let mut refused = Ok(());
         match &msg {
             Up::Hello { bot, .. } => self.clocks.join(bot),
             Up::State(s) => self.clocks.state(&s.bot, s.t, self.now.unwrap_or(s.t)),
@@ -159,14 +160,15 @@ impl Go {
                 }
                 _ => {}
             }
-            for h in std::mem::take(&mut self.hellos) { self.take(h)?; }
+            // One that is refused must not cost the others theirs.
+            for h in std::mem::take(&mut self.hellos) { if let Err(e) = self.take(h) { refused = Err(e); } }
         } else if self.now.is_none() {
             if matches!(msg, Up::Hello { .. }) { self.hellos.push(msg); }
             return Ok(());
         }
         self.clocks.heard(&mut msg, self.now.unwrap_or(0));
         if let Up::Bye { bot, .. } = &msg { self.clocks.leave(bot); }
-        self.take(msg)
+        self.take(msg).and(refused)
     }
 
     fn since(&self, now: i64) -> f64 { self.job.map_or(0., |(_, t)| (now - t) as f64 / 20.) }
@@ -270,6 +272,7 @@ impl Go {
         let strays = *self.strays.get_or_insert_with(|| self.planner.add(Strays::default()));
         for b in self.planner.bots.values_mut().filter(|b| b.job == Some(strays) && b.state.as_ref().is_some_and(|s| !s.gliding)) { b.job = None; }
         if self.over.is_some() { return; }
+        self.planner.rest(); // who is well again gets something to do again
         let Some((job, since)) = self.job else {
             let names: Vec<&String> = self.set.rounds.keys().chain(&self.set.attack).filter(|n| !self.flown.get(*n).is_some_and(|f| f.state.is_some())).collect();
             // A runner who is still on the way from the start is no runner to look for.

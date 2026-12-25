@@ -4,6 +4,8 @@ description = "Connects the planner to real bots, flies the fleeing flyer of the
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+# `cargo run -p swarm-run -- Runner`, as the test sheets have it. The other one is named there
+default-run = "swarm-run"
 
 [dependencies]
 swarm-link.workspace = true

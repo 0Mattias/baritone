@@ -37,6 +37,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -188,6 +189,10 @@ final class SwarmGround implements SwarmWork.Ground {
      */
     void isPlacing(final BlockPos pos, final ItemStack stack) {
         if (this.working && this.limits != ONLY_WALK && Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())) {
+            if (this.plan != null && stack.getItem() instanceof BlockItem && this.plan.isRightThere(pos.getX(), pos.getY(), pos.getZ(), ((BlockItem) stack.getItem()).getBlock().defaultBlockState())) {
+                this.scaffolding.remove(pos.asLong());
+                return; // that's a block of the building, and stays when it builds the next one beside it
+            }
             if (this.scaffolding.size() >= MAX_SCAFFOLDING) {
                 this.scaffolding.clear();
             }

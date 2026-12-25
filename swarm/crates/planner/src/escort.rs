@@ -44,6 +44,8 @@ impl Settings {
     pub fn new(ward: &str) -> Settings { Settings { ward: ward.into(), foes: vec![], friends: vec![], min: 1, max: 8, floor: 64., roof: 320., ring: 3.2, out: 15., chase: 0, soon: 90., leash: 90., wary: false, limit: 72_000, patience: 1200 } }
 }
 
+/// Under the floor. The world may end not far below that, and whoever dives needs some room to get out of it.
+const DEEPEST: f64 = 40.;
 /// The speed that is reckoned with for somebody who dives at the player.
 const DIVE: f64 = 2.3;
 /// Ticks after a blow from the player in which a blow back doesn't make an attacker.
@@ -103,8 +105,9 @@ impl Job for Escort {
         let ward = track.fix().expect("known");
         let here = ward.on(v.now);
         let at = |b: &Bot| b.fix().map_or(here, |f| f.on(v.now));
-        // Beside a player who flies lower or higher than that, they do too. From up there they could hit nobody.
-        let y = |h: f64| h.clamp(floor.min(here[1] - 1.), roof.max(here[1] + 1.));
+        // Beside a player who flies lower or higher than that, they do too. From up there they could hit nobody. But whoever
+        // falls out of the world falls alone.
+        let y = |h: f64| h.clamp(floor.min((here[1] - 1.).max(floor - DEEPEST)), roof.max(here[1] + 1.));
 
         // Who is about, and who of them is up to something.
         let mut foes: Vec<(f64, &String, Fix)> = vec![];

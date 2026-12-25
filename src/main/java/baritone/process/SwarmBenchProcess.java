@@ -56,7 +56,6 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private static final int OPEN_TICKS = 20;
     private static final int MAX_OPENS = 5;
     private static final int BLIND_TICKS = 60;
-    private static final int LATE_TICKS = 20;
     // if the server doesn't agree with a click it sends the slots again
     private static final int SETTLE_TICKS = 5;
     /**
@@ -76,7 +75,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     private AbstractContainerMenu opened;
     private int opens;
     private int blind; // it's there, and something is in front of it
-    private int unanswered; // for so long a window may still come from the last click
+    private final LateWindows late = new LateWindows();
     private int waiting;
     private int stalled;
     private int lastSum;
@@ -125,13 +124,12 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         if (ctx.player() == null) {
             return true;
         }
-        if (this.unanswered > 0) {
-            this.unanswered--;
+        if (this.late.mayCome()) {
             if (ctx.player().containerMenu != ctx.player().inventoryMenu) {
                 ctx.player().closeContainer();
-                this.unanswered = 0;
+                this.late.came();
             }
-            return this.unanswered == 0;
+            return this.late.isOver();
         }
         if (!this.untidy || ctx.player().containerMenu != ctx.player().inventoryMenu) {
             return true;
@@ -147,7 +145,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
     void left() {
         super.left();
         this.opened = null;
-        this.unanswered = 0;
+        this.late.none();
         this.untidy = false;
     }
 
@@ -192,7 +190,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
         if (menu != ctx.player().inventoryMenu) {
             if (this.opened == null && this.opens > 0) {
                 this.opened = menu;
-                this.unanswered = 0;
+                this.late.came();
                 this.waiting = OPEN_TICKS;
             }
             if (this.opened == null) {
@@ -232,7 +230,7 @@ public final class SwarmBenchProcess extends SwarmSkillProcess {
             baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
             this.opens++;
             this.waiting = OPEN_TICKS;
-            this.unanswered = LATE_TICKS;
+            this.late.click();
         }
         return STAY;
     }
