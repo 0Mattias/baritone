@@ -1,4 +1,4 @@
 # where hits in the air on H1 come from: worlds of their own, land that is there already, and a server that is held up for a moment now and then
-J-fresh*3 | known_J | jlook | --n 8
-J-again | known_J | jlook | --n 1 --again 9
-J-lag | known_J | jlook | --n 1 --again 9 --lag 0.15,1.0
+J-fresh*3 | known_J | jlook | --n 6
+J-again | known_J | jlook | --n 1 --again 6
+J-lag | known_J | jlook | --n 1 --again 6 --lag 0.15,1.0

@@ -18,12 +18,12 @@ def show(lab, g, mark):
             last = i + 1
     el = [l for l in lines if re.search(r"EL \d", l)]
     slow = [(int(m[1]), int(m[2])) for l in el for m in [re.search(r"SERVER (\d+) ticks in (\d+) ms", l)] if m]
-    if el: lab.say(f"   server's seconds {[b for a, b in slow if a == 20]}; ticks without the lock {sum('NOLOCK' in l for l in el)}, no pitch {sum('NOPITCH' in l for l in el)}, escapes {sum('ESCAPE' in l for l in el)} of {len(el)}")
+    if el: lab.say(f"   server's seconds {[b for a, b in slow if a <= 40]}; ticks without the lock {sum('NOLOCK' in l for l in el)}, no pitch {sum('NOPITCH' in l for l in el)}, escapes {sum('ESCAPE' in l for l in el)} of {len(el)}")
 
 
 def run(lab, more):
     a = argparse.ArgumentParser(); a.add_argument("--n", type=int, default=4); a.add_argument("--only", default="H1"); a.add_argument("--again", type=int, default=0); a.add_argument("--lag", default=""); a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[])
-    a = a.parse_args(more); tally = {}; builds = ["new", "old"] if "old" in lab.jars else ["new"]
+    a = a.parse_args(more); tally = {}; builds = ["new", "old"] if lab.jars["old"] else ["new"]
     for n in a.only.split(","):
         for i in range(a.n):
             for b in builds if i % 2 == 0 else builds[::-1]:
