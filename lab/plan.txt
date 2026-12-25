@@ -1,2 +1,5 @@
-# only the sea again, with the check that waits for the fireworks. The houses run on the push before this one
-D-sea | storm | 54cd9ca7766bed023dc282de6fa92949a9540dee | 7c
+# the last pass of the building fixes, with controller 4.3 (b8145c4)
+D-house | together | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 5.2 5.3 5.4 --rounds 4
+D-chests | together | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 5.9 5.5 --rounds 6
+D-floor | together | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 5.13 5.14 --rounds 4
+D-sea | storm | 57361f2d15bf12dbd15f71833f8b3121c0306eb8 | 7c

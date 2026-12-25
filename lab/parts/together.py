@@ -244,7 +244,7 @@ def d14(d):
     good, notes, n = 0, [], d.rounds or 2
     for i in range(n):
         x, z = d.place(); d.give("Bot1", {"oak_slab": 20, "white_carpet": 12}); p = d.boss(f"d5.14-{i}"); time.sleep(4); p.type(f"build floor.schem {x} {G} {z} Bot1"); n0, t0, why = len(p.lines), time.monotonic(), None
-        while not why and time.monotonic() - t0 < 180: p.type("who"); why = p.wait(r"oak_slab|nobody can get to", 5, n0)  # what a job waits for stands in `who`
+        while not why and time.monotonic() - t0 < 180: p.type("who"); why = p.wait(r"needs \d+ oak.slab|nobody can get to", 5, n0)  # what a job waits for stands in `who`
         time.sleep(3); first = d.count("floor", x, z); m = len(p.lines); d.s("give Bot1 oak_slab 12"); t = time.monotonic()
         while time.monotonic() - t < 60 and d.count("floor", x, z)[0] < 28: time.sleep(2)
         by = "by itself"
