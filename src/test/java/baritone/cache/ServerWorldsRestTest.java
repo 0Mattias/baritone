@@ -158,6 +158,22 @@ public class ServerWorldsRestTest {
         assertTrue(has(survival, 0, 0));
     }
 
+    @Test
+    public void aFolderThatCannotBeReadRightNowIsNotEmpty() throws IOException {
+        join(HUB);
+        Path survival = moveTo(SURVIVAL);
+        Path cache = shared.resolve("cache");
+        Files.delete(cache); // the link
+        Files.createFile(cache);
+        bringTheRest(survival);
+        assertEquals(1, ServerWorlds.rest(survival).size());
+        Files.delete(cache);
+        Files.createSymbolicLink(cache, elsewhere);
+        bringTheRest(survival);
+        assertTrue(has(survival, 0, 0));
+        assertTrue(ServerWorlds.rest(survival).isEmpty());
+    }
+
     /**
      * A server that makes the numbers up gets a copy of the last one each time
      */

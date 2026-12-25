@@ -41,12 +41,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * @author Brady
@@ -307,9 +310,15 @@ public final class CachedWorld implements ICachedWorld, Helper {
         synchronized (restLock) {
             for (ServerWorlds.Rest rest : ServerWorlds.rest(Paths.get(this.directory).getParent())) {
                 Path from = rest.from.resolve("cache");
+                List<Path> files = Collections.emptyList();
                 try {
+                    if (!Files.notExists(from)) {
+                        try (Stream<Path> list = Files.list(from)) { // not to be taken for empty when it can't be read
+                            files = list.collect(Collectors.toList());
+                        }
+                    }
                     boolean all = true;
-                    for (Path file : CacheFiles.files(from)) {
+                    for (Path file : files) {
                         Matcher name = REGION_FILE.matcher(file.getFileName().toString());
                         if (closed) {
                             return; // it goes on the next time
