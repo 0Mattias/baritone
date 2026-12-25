@@ -130,6 +130,19 @@ public class DroppedItemsTest {
     }
 
     @Test
+    public void overTheEdgeItStillLiesOnTheBlock() {
+        TestWorld world = new TestWorld();
+        world.set(5, 70, 5, Blocks.SOUL_SAND.defaultBlockState());
+        double top = 70.875;
+        BlockPos onIt = new BlockPos(5, 71, 5);
+        for (double[] at : new double[][]{{5.5, 5.5}, {6.05, 5.5}, {4.95, 5.5}, {5.5, 6.1}, {5.5, 4.9}, {6.1, 6.1}}) {
+            assertEquals("at " + at[0] + " " + at[1], onIt, DroppedItems.whereItLies(world.world(), new Vec3(at[0], top, at[1])));
+        }
+        assertEquals("falls past it", new BlockPos(6, 71, 5), DroppedItems.whereItLies(world.world(), new Vec3(6.125, top, 5.5)));
+        assertEquals("in the air", new BlockPos(6, 72, 5), DroppedItems.whereItLies(world.world(), new Vec3(6.05, 72, 5.5)));
+    }
+
+    @Test
     public void aFullInventoryIsSaidOnceAndWaitedFor() {
         Inventory inventory = fullOf(new ItemStack(Items.COBBLESTONE, 64));
         DroppedItems drops = new DroppedItems();
