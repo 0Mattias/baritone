@@ -35,9 +35,22 @@ def spring(b, each_n, only=None):
         report(b, name, spring.__doc__, runs)
 
 
+def poured(b, n):
+    "20 blocks down with a bucket, onto petals"
+    from parts.versions import fall
+    b.walk(); b.c("forceload add 96 96 111 111", "(3 s)", "fill 98 -42 98 102 -41 102 air", "setblock 100 -41 100 stone"); got = []
+    for i in range(n):
+        t, hp = fall(b, "100.5 -40 100.5", "fill 97 -61 97 103 -61 103 stone", "fill 97 -60 97 103 -60 103 pink_petals")
+        w = {k: len(b.said(v)) for k, v in (("changed", "Something has changed"), ("no path", "No path found"), ("swims", "swimming out of the water"))}; got.append((t, hp)); b.lab.say(f"      {i + 1}: {t if t is None else round(t, 1)} s, health {hp}, {w}")
+    b.check("poured", poured.__doc__, all(t is not None and hp == 20 for t, hp in got), f"{sum(t is not None for t, _ in got)} of {n} there, health {[hp for _, hp in got]}", "all, unhurt")
+
+
 def run(lab, more):
-    p = argparse.ArgumentParser(); p.add_argument("--each", type=int, default=2); p.add_argument("--only"); q = p.parse_args(more)
+    p = argparse.ArgumentParser(); p.add_argument("--each", type=int, default=2); p.add_argument("--only"); p.add_argument("--fall", type=int, default=0); q = p.parse_args(more)
     for build in ("new", "old"):
         if not lab.jars[build]: continue
         if len([j for j in lab.jars.values() if j]) > 1: lab.say(f"===== the {'first' if build == 'new' else 'second'} build named =====")
-        b = Batch(lab, build); awake(b); each(b, [("spring", lambda b: spring(b, q.each, q.only))], ["spring"]); b.g.stop(); b.s.stop()
+        b = Batch(lab, build); awake(b)
+        if q.fall: each(b, [("poured", lambda b: poured(b, q.fall))])
+        else: each(b, [("spring", lambda b: spring(b, q.each, q.only))], ["spring"])
+        b.g.stop(); b.s.stop()
