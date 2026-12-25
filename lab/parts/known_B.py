@@ -20,8 +20,11 @@ def table(b, z):
 
 
 def drop(b, at):
-    "Out of the air onto that place, with the elytra shut. A teleport alone leaves it open, and a firework takes him on"
-    b.c("item replace entity @p armor.chest with air", f"tp @p {at} 0 90", "(1 s)", WINGS[0]); return b.g.until(lambda s: "g" in s["flags"] and not flies(s), 5) is not None
+    "Out of the air onto that place. After one teleport the elytra is still open and a firework takes him on, so again until he stands. Taking the elytra away is no good: that's an emergency landing"
+    for _ in range(40):
+        b.c(f"tp @p {at} 0 90")
+        if b.g.until(lambda s: "g" in s["flags"] and not flies(s), .15, .03) is not None: return True
+    return False
 
 
 def pit(b):
