@@ -1676,6 +1676,102 @@ public class BuilderTickTest {
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }
 
+    /**
+     * In a corner at the edge of a lake that's the last of it. With the dam above and the lake around it nobody gets there
+     */
+    @Test
+    public void isDoneWithWaterBelowADamThatNothingLeadsTo() {
+        assertLeavesWaterBelowADam(Blocks.WATER);
+    }
+
+    @Test
+    public void isDoneWithWaterInAHoleOfTheLakeBed() {
+        assertLeavesWaterBelowADam(Blocks.STONE);
+    }
+
+    /**
+     * Those may be all it takes to get up to it
+     */
+    @Test
+    public void asksForBlocksBeforeItLeavesWaterBelowADam() {
+        damAShaft();
+        for (int ticks = 0; !builder.isPaused(); ticks++) {
+            assertTrue("says " + chat, builder.isActive() && ticks < 1000);
+            builder.onTick(true, true);
+        }
+        assertSays("nothing on the hotbar");
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        builder.resume();
+        assertNotNull("to what's left", builder.onTick(false, true).goal);
+        for (int ticks = 0; builder.isActive(); ticks++) { // no way with them either
+            assertTrue("says " + chat, !builder.isPaused() && ticks < 1000);
+            builder.onTick(true, true);
+        }
+        assertSays("2 blocks of water");
+    }
+
+    /**
+     * We're where we'd fill it in from, so no search ever fails
+     */
+    @Test
+    public void asksForBlocksWhenItStandsBesideWaterBelowADam() {
+        damAShaft();
+        standAt(13, 61, 4);
+        for (int ticks = 0; !builder.isPaused(); ticks++) {
+            assertTrue("says " + chat, builder.isActive() && ticks < 1000);
+            builder.onTick(false, true);
+        }
+        assertSays("nothing on the hotbar");
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        builder.resume();
+        builder.onTick(false, true);
+        assertTrue("says " + chat, builder.isActive() && !builder.isPaused());
+    }
+
+    /**
+     * Water three deep with a dam on it and rock around it, beside a shaft that's dug out already, and the last block is gone
+     */
+    private void damAShaft() {
+        set(settings.allowPlace, true);
+        for (int x = 10; x <= 14; x++) {
+            for (int z = 3; z <= 5; z++) {
+                for (int y = 61; y <= 63; y++) {
+                    put(x, y, z, Blocks.BEDROCK);
+                }
+            }
+        }
+        for (int y = 61; y <= 63; y++) {
+            put(12, y, 4, Blocks.WATER);
+            put(13, y, 4, Blocks.AIR);
+        }
+        put(11, 63, 4, Blocks.WATER);
+        standAt(12, 64, 8);
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 1));
+        builder.build("clear", new FillSchematic(2, 3, 1, Blocks.AIR.defaultBlockState()), new Vec3i(12, 61, 4));
+        assertNotNull("to the water", builder.onTick(false, true).goal);
+        put(12, 63, 4, Blocks.DIRT);
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+    }
+
+    private void assertLeavesWaterBelowADam(Block beside) {
+        for (int x = 11; x <= 13; x++) {
+            for (int z = 3; z <= 5; z++) {
+                put(x, 64, z, beside);
+                put(x, 65, z, Blocks.WATER);
+            }
+        }
+        put(12, 64, 4, Blocks.WATER);
+        standAt(12, 66, 8);
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        builder.build("clear", new FillSchematic(1, 2, 1, Blocks.AIR.defaultBlockState()), new Vec3i(12, 64, 4));
+        assertNotNull("to the water", builder.onTick(false, true).goal);
+        put(12, 65, 4, Blocks.DIRT);
+        builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        assertFalse("says " + chat, builder.isActive());
+        assertTrue("says " + chat, chat.stream().anyMatch(said -> said.contains("Left 1 blocks standing") && said.contains("1 blocks of water")));
+    }
+
     private static boolean mayBreakTheFirst(PathingCommand command) {
         return ((BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext).breakCostMultiplierAt(4, 64, 12, Blocks.STONE.defaultBlockState()) < ActionCosts.COST_INF;
     }

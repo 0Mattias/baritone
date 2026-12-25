@@ -738,40 +738,6 @@ public class BuilderForbiddenBlocksTest {
         assertTrue(toDo().contains(edge));
     }
 
-    /**
-     * We only fill in from above, so there's no way to that any more
-     */
-    @Test
-    public void waterBelowWhatHoldsItBackIsLeftToo() throws Exception {
-        Block[] deep = row(Blocks.AIR);
-        Block[] top = row(Blocks.AIR);
-        World world = new World(deep, top);
-        world.beside = Blocks.WATER;
-        BuilderCalculationContext bcc = clear(world);
-        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
-        BetterBlockPos below = new BetterBlockPos(0, 64, 0);
-        BetterBlockPos inside = new BetterBlockPos(1, 64, 0);
-        deep[0] = top[0] = Blocks.WATER;
-        deep[1] = Blocks.DIRT;
-        assertTrue(isLeft(bcc));
-        assertTrue(toDo().contains(below) && toDo().contains(inside));
-        top[0] = Blocks.DIRT;
-        isLeft(bcc); // it goes from below, so what's inside takes one more tick
-        isLeft(bcc);
-        assertNull("stands there for ever to fill that in", goal(bcc));
-        assertFalse(toDo().contains(below));
-        assertFalse("the water would come in there", toDo().contains(inside));
-        assertFalse(isLeft(bcc));
-        // with nobody near it either
-        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
-        assertFalse(isLeft(bcc));
-        world.beside = Blocks.AIR;
-        assertTrue((boolean) call("takeOutDryDams", bcc));
-        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
-        assertTrue(isLeft(bcc));
-        assertTrue("that can be filled in again", toDo().contains(below));
-    }
-
     @Test
     public void noDamWhereTheWaterMayStay() throws Exception {
         settings.okIfWater.value = true;

@@ -711,6 +711,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return goals.isEmpty() ? digging : goals;
     }
 
+    private static boolean hasFillOnHotbar(List<BlockState> approxPlaceable) {
+        return approxPlaceable.stream().limit(9).anyMatch(state -> Baritone.settings().acceptableThrowawayItems.value.contains(state.getBlock().asItem()));
+    }
+
     // with a throwaway that we take out again later. a block of ours goes right into the water, and stays
     private static boolean isToBeFilled(BuilderCalculationContext bcc, int x, int y, int z) {
         BlockState there = bcc.bsi.get0(x, y, z);
@@ -736,28 +740,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (current.getFluidState().isSource() && !valid(current, desired, false)) {
                 wet.add(pos);
             }
-        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) || isBesideADam(bcc, x, y, z)) && isHeldBack(bcc, x, y, z)) {
+        } else if (!wet.isEmpty() && !(current.getBlock() instanceof AirBlock) && wet.remove(pos) && isHeldBack(bcc, x, y, z)) {
             LongOpenHashSet more = new LongOpenHashSet(dams);
             more.add(pos);
-            // we only fill in from above, and what's below a dam has just lost its way in. so that stays water
-            for (int below = y - 1; isToBeFilled(bcc, x, below, z); below--) {
-                more.add(BlockPos.asLong(x, below, z));
-            }
             dams = more;
             return true;
-        }
-        return false;
-    }
-
-    /**
-     * Whether it's beside water that stays because it's below a dam
-     */
-    private boolean isBesideADam(BuilderCalculationContext bcc, int x, int y, int z) {
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            BlockState there = dams.isEmpty() ? null : bcc.bsi.get0(x + side.getStepX(), y, z + side.getStepZ());
-            if (there != null && there.getBlock() instanceof LiquidBlock && isDam(dams, x + side.getStepX(), y, z + side.getStepZ(), there)) {
-                return true;
-            }
         }
         return false;
     }
@@ -778,11 +765,36 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Whether that's one of them, or still the water that it stands on
+     * Whether that's one of them, or water below one that we had to leave there
      */
     private static boolean isDam(LongOpenHashSet dams, int x, int y, int z, BlockState current) {
         return !dams.isEmpty() && dams.contains(BlockPos.asLong(x, y, z)) && !(current.getBlock() instanceof AirBlock)
                 && (!(current.getBlock() instanceof LiquidBlock) || dams.contains(BlockPos.asLong(x, y + 1, z)));
+    }
+
+    /**
+     * When there's nothing else that we can do: water below a dam, with other dams all around it, has no way in any more.
+     * Behind those it does no harm, so it stays there as well
+     *
+     * @return Whether there was any
+     */
+    private boolean leaveWaterUnderDams(BuilderCalculationContext bcc) {
+        if (dams.isEmpty() || incorrectPositions == null) {
+            return false;
+        }
+        LongOpenHashSet more = new LongOpenHashSet(dams);
+        for (BetterBlockPos pos : incorrectPositions) {
+            int up = pos.y;
+            while (isToBeFilled(bcc, pos.x, up, pos.z)) {
+                up++;
+            }
+            if (up > pos.y && isDam(dams, pos.x, up, pos.z, bcc.bsi.get0(pos.x, up, pos.z))) {
+                more.add(BlockPos.asLong(pos.x, pos.y, pos.z));
+            }
+        }
+        boolean found = more.size() > dams.size();
+        dams = more;
+        return found;
     }
 
     private void forgetWater() {
@@ -799,7 +811,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         LongOpenHashSet needed = new LongOpenHashSet(dams);
         needed.removeIf((long there) -> {
             BlockPos pos = BlockPos.of(there);
-            return bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ());
+            return bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ())
+                    && !(bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock); // for as long as the one above it is needed
         });
         boolean less = needed.size() < dams.size();
         dams = needed;
@@ -1401,8 +1414,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             if (!dams.isEmpty()) {
                 BlockStateInterface bsi = bcc.bsi;
-                long standing = dams.stream().filter(there -> !(bsi.get0(BlockPos.of(there)).getBlock() instanceof LiquidBlock)).count();
-                say(String.format("Left %s blocks standing at the edge, or the water from outside would run back in", standing));
+                long water = dams.stream().filter(there -> bsi.get0(BlockPos.of(there)).getBlock() instanceof LiquidBlock).count();
+                say(String.format("Left %s blocks standing at the edge, or the water from outside would run back in", dams.size() - water)
+                        + (water == 0 ? "" : String.format(". There's no way to %s blocks of water behind them", water)));
                 forgetWater();
             }
             Vec3i repeat = Baritone.settings().buildRepeat.value;
@@ -1437,6 +1451,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (noWayToAny && !part) { // with a part, whoever gave it lets us put our footing further away first
             giveUpWhatDependsOnTheSpot(bcc);
             if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN || ticksWithoutPath >= NO_WAY_TICKS) {
+                if (bcc.hasThrowaway && leaveWaterUnderDams(bcc)) { // or with some of those there may be one
+                    noWayToAny = false;
+                    noWayRound = 0;
+                    ticksWithoutPath = 0;
+                    incorrectPositions = null;
+                    return onTick(false, isSafeToCancel, recursions + 1);
+                }
                 say(!undoneTooOften.isEmpty() ? "The only way to the rest goes through what's already right, and I'd break and place that again and again. Pausing. resume to try once more, cancel to cancel"
                         : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on or to fill in water with, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
                 noWayToAny = false;
@@ -1579,7 +1600,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (turnedUnknown) {
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
                 }
-                say("Unable to do it. Pausing. resume to resume, cancel to cancel");
+                boolean lacksFill = !dams.isEmpty() && !hasFillOnHotbar(approxPlaceable);
+                if (!lacksFill && leaveWaterUnderDams(bcc)) {
+                    incorrectPositions = null;
+                    return onTick(calcFailed, isSafeToCancel, recursions + 1);
+                }
+                say("Unable to do it" + (lacksFill ? ", and there's nothing on the hotbar to fill in water with, like dirt or cobblestone" : "") + ". Pausing. resume to resume, cancel to cancel");
                 waitedToPlace = 0;
                 waitedToDry = 0;
                 paused = true;
@@ -2283,7 +2309,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 bottom--;
             }
             if (isUnderDam(bcc, pos.x, bottom, pos.z)) {
-                toPlace.addAll(goalsUnderDam(bcc, new BetterBlockPos(pos.x, bottom, pos.z)));
+                if (hasFillOnHotbar(approxPlaceable)) { // or we'd stand there with nothing to fill it in with, and not say a word
+                    toPlace.addAll(goalsUnderDam(bcc, new BetterBlockPos(pos.x, bottom, pos.z)));
+                }
                 return;
             }
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
