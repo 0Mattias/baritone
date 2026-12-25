@@ -657,7 +657,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             final ServerData data = ctx.minecraft().getCurrentServer();
             server = data == null || data.ip == null ? "" : data.ip;
         }
-        return new SwarmPlace(server, ctx.world().dimension().location().toString(), ctx.world().dimensionType().hasCeiling());
+        return new SwarmPlace(server, ctx.world().dimension().identifier().toString(), ctx.world().dimensionType().hasCeiling());
     }
 
     @Override

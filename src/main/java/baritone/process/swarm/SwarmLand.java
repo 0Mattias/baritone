@@ -204,7 +204,7 @@ public final class SwarmLand {
         line.addProperty("bot", bot);
         line.addProperty("t", ask.world.getGameTime());
         line.addProperty("id", ask.id);
-        line.addProperty("dim", ask.world.dimension().location().toString());
+        line.addProperty("dim", ask.world.dimension().identifier().toString());
         final JsonArray at = new JsonArray();
         at.add(ask.x);
         at.add(ask.z);
@@ -265,7 +265,7 @@ public final class SwarmLand {
         final StringBuilder where = new StringBuilder();
         for (int i = 0; i < 16; i++) {
             final Holder<Biome> biome = chunk.getNoiseBiome((ask.x << 2) + (i & 3), (cut.tops[(i >> 2) * 64 + 32 + (i & 3) * 4 + 2] + bottom) >> 2, (ask.z << 2) + (i >> 2));
-            final String name = biome.unwrapKey().map(key -> key.location().getPath()).orElse("");
+            final String name = biome.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
             Integer index = biomes.get(name);
             if (index == null) {
                 index = biomes.size();

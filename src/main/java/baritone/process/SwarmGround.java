@@ -385,7 +385,7 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     private String dimension() {
-        return ctx.world().dimension().location().toString();
+        return ctx.world().dimension().identifier().toString();
     }
 
     private void walk(final SwarmTask task) {

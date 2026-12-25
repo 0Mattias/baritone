@@ -30,7 +30,7 @@ import baritone.utils.BaritoneProcessHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -103,9 +103,9 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
     private static final class Click {
         private final int slot;
         private final int button;
-        private final ClickType type;
+        private final ContainerInput type;
 
-        private Click(final int slot, final int button, final ClickType type) {
+        private Click(final int slot, final int button, final ContainerInput type) {
             this.slot = slot;
             this.button = button;
             this.type = type;
@@ -430,20 +430,20 @@ public final class SwarmChestProcess extends BaritoneProcessHelper {
      * @param fills whether no more fit there. Then the rest stays with the pointer by itself
      */
     private void move(final int from, final int to, final int count, final int of, final boolean fills) {
-        this.clicks.add(new Click(from, 0, ClickType.PICKUP));
+        this.clicks.add(new Click(from, 0, ContainerInput.PICKUP));
         if (count < of && !fills && count <= of - count) {
             for (int i = 0; i < count; i++) {
-                this.clicks.add(new Click(to, 1, ClickType.PICKUP));
+                this.clicks.add(new Click(to, 1, ContainerInput.PICKUP));
             }
-            this.clicks.add(new Click(from, 0, ClickType.PICKUP));
+            this.clicks.add(new Click(from, 0, ContainerInput.PICKUP));
             return;
         }
         for (int i = count; i < of && !fills; i++) {
-            this.clicks.add(new Click(from, 1, ClickType.PICKUP));
+            this.clicks.add(new Click(from, 1, ContainerInput.PICKUP));
         }
-        this.clicks.add(new Click(to, 0, ClickType.PICKUP));
+        this.clicks.add(new Click(to, 0, ContainerInput.PICKUP));
         if (count < of && fills) {
-            this.clicks.add(new Click(from, 0, ClickType.PICKUP));
+            this.clicks.add(new Click(from, 0, ContainerInput.PICKUP));
         }
     }
 
