@@ -560,6 +560,37 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Four by four and four high, hollow, without a door. It closed the last hole from inside, had to break out again to get to
+     * its chest, and that went on until nobody looked any more
+     */
+    @Test
+    public void closesTheLastHoleFromOutside() {
+        final BlockState[][][] box = new BlockState[4][4][4];
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                for (int y = 0; y < 4; y++) {
+                    final boolean inside = x % 3 != 0 && z % 3 != 0 && y % 3 != 0;
+                    box[x][z][y] = (inside ? Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    if (!inside && !(x == 0 && z == 1 && (y == 1 || y == 2))) {
+                        this.yard.put(4 + x, 64 + y, 4 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("box.schem", box);
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.stand(5, 65, 5);
+        this.start(SwarmTask.build("w", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 64, 4, 7, 67, 7), null, List.of()));
+        Goal goal = this.builderTick(false).goal;
+        assertNotNull("it doesn't place it from in there", goal);
+        assertFalse(goal.isInGoal(5, 65, 5));
+        assertTrue(goal.isInGoal(3, 65, 5) || goal.isInGoal(3, 64, 5));
+        this.builderTick(true);
+        this.builderTick(true);
+        assertNull("unless there's no other way", this.builderTick(false).goal);
+    }
+
+    /**
      * That is another block than a torch on the ground, though there is only one item
      */
     @Test
