@@ -37,6 +37,8 @@ import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
@@ -45,6 +47,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -55,11 +58,20 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Everything that a bot of a swarm does with one thing in its hand: eating, throwing, and using something on a block. Going to
@@ -73,6 +85,12 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final int ANSWER_TICKS = 10;
     private static final int MAX_TRIES = 4;
     // it stands where it should reach the block, and doesn't. it may only not have come to rest yet
+    private static final int SHUT_TICKS = 2;
+    private static final int OUT_TICKS = 300;
+    private static final int OUT_PLACES = 4000;
+    // it swims a block in half a second, and each half second in lava costs as much as an arrow
+    private static final int LONG_WAY = 3;
+    private static final int BANK_TICKS = 100; // stone takes 40 to 60, with nothing under its feet
     private static final int BLIND_TICKS = 20;
     // a bite takes 32 ticks, and a slow server takes longer
     private static final int EAT_TICKS = 100;
@@ -96,13 +114,21 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final long NIGHT = 12_542;
     private static final long DAY = 24_000;
 
+    // a block of stone with a bare hand takes 150
+    private static final int DIG_TICKS = 200;
+
+    private BlockPos spot;
     private int aimed;
     private int waiting;
     private int tries;
     private int blind;
     private int since;
+    private BlockPos digs; // what it digs up right now
+    private BlockPos bankPos;
+    private int bank;
     private int before;
     private boolean clicked;
+    private BlockPos rushed; // where the water goes when there's no time to go back to where it should be
     private boolean lay;
     private boolean heard;
     private boolean closer;
@@ -123,11 +149,13 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
     @Override
     protected void start() {
+        this.rushed = null;
         this.aimed = 0;
         this.waiting = 0;
         this.tries = 0;
         this.blind = 0;
         this.since = 0;
+        this.digs = null;
         this.before = -1;
         this.clicked = false;
         this.lay = false;
@@ -210,6 +238,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                 return this.step(isSafeToCancel);
             case SHUT:
                 return this.shut(isSafeToCancel);
+            case OUT:
+                return this.getOut();
             case SLEEP:
                 if (ctx.player().isSleeping()) {
                     this.lay = true;
@@ -301,7 +331,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (this.clicked) {
             this.since++;
             this.followEye();
-            if (this.since < (this.eyeFrom == null ? ANSWER_TICKS : EYE_TICKS)) {
+            if (this.since < (this.eyeFrom == null ? 2 * ANSWER_TICKS : EYE_TICKS)) {
                 return STAY;
             }
             if (this.eyeFrom != null) {
@@ -338,7 +368,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private void followEye() {
         if (this.eyeFrom == null) {
             ctx.entitiesStream()
-                    .filter(e -> e instanceof EyeOfEnder && e.tickCount <= ANSWER_TICKS && e.distanceToSqr(ctx.player()) < 64)
+                    .filter(e -> e instanceof EyeOfEnder && e.tickCount <= 2 * ANSWER_TICKS && e.distanceToSqr(ctx.player()) < 64)
                     .findFirst()
                     .ifPresent(e -> {
                         this.eye = (EyeOfEnder) e;
@@ -358,8 +388,14 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     // using something on a block
 
     private PathingCommand use(final boolean isSafeToCancel) {
-        final BlockPos on = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
+        if (this.task.to == null) {
+            return this.putNear(isSafeToCancel);
+        }
+        final BlockPos on = this.rushed != null ? this.rushed : new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
         final Direction side = this.task.side == null ? null : Direction.byName(this.task.side);
+        if (!this.clicked && this.isRush(side)) {
+            return this.rush();
+        }
         final Predicate<ItemStack> what = this.task.what == null ? stack -> stack.isEmpty() || stack.is(ItemTags.PICKAXES) : SwarmClicks.named(this.task.what);
         if (this.clicked && this.waiting-- > 0) {
             return STAY;
@@ -448,6 +484,210 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         this.waiting = this.task.kind == SwarmTask.Kind.SLEEP ? LIE_TICKS : ANSWER_TICKS;
         this.looking(look, () -> this.rightClick(hand, hit, isBucket));
         return STAY;
+    }
+
+    /**
+     * Whether it needs the water right where it is: somebody hits it, and it hardly ever gets both feet on the ground, nor back to where it was
+     */
+    private boolean isRush(final Direction side) {
+        return side == Direction.UP && ctx.player().hurtTime > 0
+                && ("water_bucket".equals(this.task.what) || "minecraft:water_bucket".equals(this.task.what))
+                && ctx.playerFeet().distSqr(new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2])) < 100;
+    }
+
+    /**
+     * Onto whatever is below it, in the air too
+     */
+    private PathingCommand rush() {
+        final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
+        if (!this.take(what)) {
+            return this.end(State.OUT);
+        }
+        final InteractionHand hand = this.handWith(what);
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        for (int down = 0; hand != null && down <= 3; down++) {
+            final BlockPos on = feet.below(down);
+            final BlockHitResult hit = ctx.world().getBlockState(on).isAir() ? null : this.see(on, Direction.UP, true);
+            if (hit != null) {
+                final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
+                baritone.getLookBehavior().updateTarget(look, true);
+                this.rushed = on;
+                this.handBefore = ctx.player().getItemInHand(hand).copy();
+                this.blocksBefore = this.around(on);
+                this.heard = false;
+                this.clicked = true;
+                this.waiting = ANSWER_TICKS;
+                this.looking(look, () -> this.rightClick(hand, hit, true));
+                return STAY;
+            }
+        }
+        return STAY;
+    }
+
+    /**
+     * Puts a block down where there's room for it, and says where that was. In a tunnel it digs the room first
+     */
+    private PathingCommand putNear(final boolean isSafeToCancel) {
+        if (this.clicked && this.waiting-- > 0) {
+            return STAY;
+        }
+        if (this.clicked) {
+            this.clicked = false;
+            final Block now = ctx.world().getBlockState(this.spot).getBlock();
+            if (SwarmPlan.name(now.asItem()).equals(this.task.what)) {
+                this.news = new JsonObject();
+                this.news.addProperty("k", "put");
+                this.news.addProperty("what", this.task.what);
+                this.news.add("at", spot(Vec3.atLowerCornerOf(this.spot)));
+                return this.end(State.DONE);
+            }
+            this.hopeless.add(this.spot);
+        }
+        final Predicate<ItemStack> what = SwarmClicks.named(this.task.what);
+        if (!isSafeToCancel || !ctx.player().onGround()) {
+            return STAY;
+        }
+        if (this.carries(what) == 0) {
+            return this.end(State.OUT);
+        }
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        final List<BlockPos> around = new ArrayList<>();
+        for (final BlockPos pos : BlockPos.betweenClosed(feet.offset(-3, -2, -3), feet.offset(3, 2, 3))) {
+            if (!this.hopeless.contains(pos)) {
+                around.add(pos.immutable());
+            }
+        }
+        around.sort(Comparator.comparingDouble(pos -> pos.distToCenterSqr(ctx.player().position().add(0, 0.5, 0))));
+        final Vec3 eyes = ctx.playerFeetAsVec().add(0, SNEAKING_EYES, 0);
+        for (final BlockPos pos : around) {
+            final BlockHitResult hit = this.hasRoom(pos) ? this.see(pos.below(), Direction.UP, false, eyes) : null;
+            if (hit == null) {
+                continue;
+            }
+            final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
+            if (this.task.what.endsWith("_bed") && !this.hasRoomForBed(pos, Direction.fromYRot(look.getYaw()))) {
+                continue;
+            }
+            if (!this.take(what)) {
+                return this.end(State.OUT);
+            }
+            final InteractionHand hand = this.handWith(what);
+            baritone.getLookBehavior().updateTarget(look, true);
+            this.sneak(true);
+            if (hand == null || ++this.aimed <= AIM_TICKS) {
+                return STAY;
+            }
+            this.aimed = 0;
+            this.spot = pos;
+            this.clicked = true;
+            this.waiting = ANSWER_TICKS;
+            this.looking(look, () -> this.rightClick(hand, hit, false));
+            return STAY;
+        }
+        return this.task.what.endsWith("_bed") ? this.digRoomForBed(feet) : this.digRoom(feet);
+    }
+
+    /**
+     * For its other half too, and above both, or nobody can lie down in it
+     */
+    private boolean hasRoomForBed(final BlockPos pos, final Direction to) {
+        return this.isRoomFor(pos.relative(to)) && !ctx.world().getBlockState(pos.above()).isSuffocating(ctx.world(), pos.above())
+                && !ctx.world().getBlockState(pos.relative(to).above()).isSuffocating(ctx.world(), pos.relative(to).above());
+    }
+
+    private boolean isRoomFor(final BlockPos pos) {
+        final BlockState state = ctx.world().getBlockState(pos);
+        return state.canBeReplaced() && state.getFluidState().isEmpty();
+    }
+
+    private boolean hasRoom(final BlockPos pos) {
+        final BlockState under = ctx.world().getBlockState(pos.below());
+        return this.isRoomFor(pos) && under.isFaceSturdy(ctx.world(), pos.below(), Direction.UP) && !isOfUse(under) && !ctx.player().getBoundingBox().intersects(new AABB(pos));
+    }
+
+    /**
+     * Things that somebody has put there, and would miss
+     */
+    private static boolean isOfUse(final BlockState state) {
+        return state.hasBlockEntity() || state.getBlock() == Blocks.CRAFTING_TABLE || state.getBlock() instanceof BedBlock;
+    }
+
+    /**
+     * Beside its feet or its head, wherever nothing flows out of it
+     */
+    private PathingCommand digRoom(final BlockPos feet) {
+        for (final BlockPos base : new BlockPos[]{feet, feet.above()}) {
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                final BlockPos pos = base.relative(side);
+                final BlockState state = ctx.world().getBlockState(pos);
+                final BlockState under = ctx.world().getBlockState(pos.below());
+                if (this.hopeless.contains(pos) || state.isAir() || !state.getFluidState().isEmpty() || isOfUse(state) || state.getDestroySpeed(ctx.world(), pos) < 0
+                        || !under.isFaceSturdy(ctx.world(), pos.below(), Direction.UP) || isOfUse(under) || this.isWetAround(pos)) {
+                    continue;
+                }
+                if (this.dig(pos)) {
+                    return STAY;
+                }
+            }
+        }
+        return this.end(this.hopeless.isEmpty() ? State.NO_WAY : State.NOTHING);
+    }
+
+    /**
+     * Whether it is at it. After too long that place counts as hopeless
+     */
+    private boolean dig(final BlockPos pos) {
+        if (!pos.equals(this.digs)) {
+            this.digs = pos;
+            this.since = 0;
+        }
+        if (++this.since > DIG_TICKS) {
+            this.hopeless.add(pos);
+            return true;
+        }
+        final Rotation look = RotationUtils.reachable(ctx, pos).orElse(null);
+        if (look == null) {
+            return false;
+        }
+        if (Baritone.settings().autoTool.value) {
+            MovementHelper.switchToBestToolFor(ctx, ctx.world().getBlockState(pos));
+        }
+        baritone.getLookBehavior().updateTarget(look, true);
+        if (ctx.isLookingAt(pos)) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
+        }
+        return true;
+    }
+
+    /**
+     * Two long and two high, straight away from its feet
+     */
+    private PathingCommand digRoomForBed(final BlockPos feet) {
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            final BlockPos near = feet.relative(side);
+            final BlockPos far = near.relative(side);
+            final BlockPos[] room = {near.above(), near, far.above(), far};
+            if (Stream.of(near, far).anyMatch(pos -> !ctx.world().getBlockState(pos.below()).isFaceSturdy(ctx.world(), pos.below(), Direction.UP) || isOfUse(ctx.world().getBlockState(pos.below())))
+                    || Stream.of(room).anyMatch(pos -> this.hopeless.contains(pos) || isOfUse(ctx.world().getBlockState(pos)) || ctx.world().getBlockState(pos).getDestroySpeed(ctx.world(), pos) < 0
+                    || this.isWetAround(pos) || !ctx.world().getFluidState(pos).isEmpty())) {
+                continue;
+            }
+            for (final BlockPos pos : room) {
+                if (!this.isRoomFor(pos) && this.dig(pos)) {
+                    return STAY;
+                }
+            }
+        }
+        return this.end(this.hopeless.isEmpty() ? State.NO_WAY : State.NOTHING);
+    }
+
+    private boolean isWetAround(final BlockPos pos) {
+        for (final Direction side : Direction.values()) {
+            if (!ctx.world().getFluidState(pos.relative(side)).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -695,6 +935,11 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         if (openings.isEmpty()) {
             return this.end(State.DONE);
         }
+        // where somebody comes from goes first, from the ground up
+        final List<Entity> foes = ctx.entitiesStream().filter(other -> other instanceof Enemy && other.isAlive() && other.distanceTo(ctx.player()) < 16).collect(Collectors.toList());
+        if (!foes.isEmpty()) {
+            openings.sort(Comparator.comparingDouble(pos -> foes.stream().mapToDouble(foe -> foe.position().distanceToSqr(pos.getX() + 0.5, ctx.playerFeet().getY(), pos.getZ() + 0.5)).min().orElse(0)));
+        }
         if (openings.size() != this.before) {
             this.before = openings.size();
             this.tries = 0;
@@ -741,18 +986,178 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
                 final Rotation look = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), hit.getLocation(), ctx.playerRotations());
                 baritone.getLookBehavior().updateTarget(look, true);
                 this.sneak(true);
-                if (++this.aimed <= AIM_TICKS) {
+                if (++this.aimed <= 1) {
                     return STAY;
                 }
                 this.aimed = 0;
                 this.tries++;
                 this.clicked = true;
-                this.waiting = ANSWER_TICKS / 2;
+                this.waiting = SHUT_TICKS;
                 this.looking(look, () -> this.rightClick(hand, hit, false));
                 return STAY;
             }
         }
         return this.end(this.hopeless.isEmpty() ? State.NO_WAY : State.NOTHING); // nothing to put a block against, or somebody in it
+    }
+
+    // out of lava, and up for air
+
+    /**
+     * No path begins in there, so this swims by hand
+     */
+    private PathingCommand getOut() {
+        final BlockPos feet = new BlockPos(ctx.playerFeet());
+        // it bobs up and down, and out of it for a moment, but what it digs has to be dug in one go
+        final boolean lava = ctx.player().isInLava() || !ctx.player().onGround() && MovementHelper.isLava(ctx.world().getBlockState(feet.below()));
+        // with its head out of the water it can wait for whatever comes next
+        // but no path begins where water runs downhill, and nothing else gets it away from there
+        final boolean runs = ctx.player().isInWater() && isWet(ctx.world(), feet) && !ctx.world().getFluidState(feet).isSource() && !wayOut(ctx.world(), feet, false).isEmpty();
+        if (!lava && !runs && (ctx.player().onGround() || ctx.player().isInWater()) && !ctx.player().isUnderWater() && !isWet(ctx.world(), feet.above())) {
+            return this.end(State.DONE);
+        }
+        if (++this.since > OUT_TICKS) {
+            return this.end(State.NO_WAY);
+        }
+        List<BlockPos> way = wayOut(ctx.world(), feet, !lava && ctx.player().isUnderWater());
+        // with nowhere to go the top is still the best place
+        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        if (lava && (way.isEmpty() || way.size() > LONG_WAY)) {
+            // whoever fell in from a bank that is too high to climb gets out sooner through the bank
+            final BlockPos cut = bankToCut(ctx.world(), feet, this.hopeless);
+            if (cut != null) {
+                final int before = this.since;
+                final boolean digs = this.dig(cut);
+                this.bank = cut.equals(this.bankPos) ? this.bank + 1 : 0;
+                this.bankPos = cut;
+                if (this.bank > BANK_TICKS) {
+                    this.hopeless.add(cut);
+                }
+                this.since = before;
+                if (digs) {
+                    // whoever floats digs five times as slowly, and here each second counts
+                    baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, isFree(ctx.world(), feet.below()));
+                    return STAY;
+                }
+            } else if (way.isEmpty()) {
+                way = wayToBank(ctx.world(), feet, this.hopeless); // in the middle of it there is nothing to dig
+            }
+        }
+        if (!lava && way.isEmpty()) {
+            // a hole that has run full, with a lid on it. it digs five times as fast with its feet on the ground
+            for (int up = 2; up <= 4; up++) {
+                final BlockPos lid = feet.above(up);
+                if (!isFree(ctx.world(), lid) && !this.hopeless.contains(lid)) {
+                    final int before = this.since;
+                    final boolean digs = this.dig(lid);
+                    this.since = before;
+                    if (digs) {
+                        baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, up > 3);
+                        return STAY;
+                    }
+                    break;
+                }
+            }
+        }
+        if (way.size() > 1) {
+            final BlockPos next = way.get(1).getX() == feet.getX() && way.get(1).getZ() == feet.getZ() && way.size() > 2 && way.get(2).getY() <= way.get(1).getY() ? way.get(2) : way.get(1);
+            final Vec3 to = Vec3.atBottomCenterOf(next).subtract(ctx.playerFeetAsVec()).multiply(1, 0, 1);
+            if (to.length() > OFF_CENTER) {
+                baritone.getLookBehavior().updateTarget(RotationUtils.calcRotationFromVec3d(Vec3.ZERO, to, ctx.playerRotations()), true);
+                baritone.getInputOverrideHandler().setInputForceState(Input.MOVE_FORWARD, true);
+            }
+            if (next.getY() < feet.getY()) {
+                baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, false);
+            }
+        }
+        return STAY;
+    }
+
+    /**
+     * What to dig away beside it so that there is something to climb onto: a floor just above the lava, with room for it
+     */
+    static BlockPos bankToCut(final Level world, final BlockPos feet, final Set<BlockPos> hopeless) {
+        // it bobs up and down in there, and has to stay at the same block all the while
+        for (int up = 0; up <= 2; up++) {
+            final BlockPos level = feet.above(up);
+            if (!isFree(world, level)) {
+                break;
+            }
+            if (isWet(world, level)) {
+                continue; // further down it would only run in there
+            }
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                final BlockPos floor = level.relative(side).below();
+                final BlockPos[] room = {level.relative(side).above(), level.relative(side)};
+                if (isFree(world, floor) || !world.getFluidState(floor).isEmpty() || !isFree(world, level.above()) || Stream.of(room).anyMatch(pos -> hopeless.contains(pos)
+                        || !world.getFluidState(pos).isEmpty() || !isFree(world, pos) && world.getBlockState(pos).getDestroySpeed(world, pos) < 0)) {
+                    continue;
+                }
+                for (final BlockPos pos : room) {
+                    if (!isFree(world, pos)) {
+                        return pos;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Through the lava to where it can dig its way into the bank, or nothing if there is no such place near
+     */
+    static List<BlockPos> wayToBank(final Level world, final BlockPos from, final Set<BlockPos> hopeless) {
+        return way(from, at -> bankToCut(world, at, hopeless) != null, (at, next) -> isWet(world, next) && isFree(world, next.above()));
+    }
+
+    /**
+     * From there to the nearest place to stand on that nothing burns at, or nothing if there is none near
+     *
+     * @param forAir any place will do where its head is out of the water
+     */
+    static List<BlockPos> wayOut(final Level world, final BlockPos from, final boolean forAir) {
+        return way(from, at -> forAir ? isDry(world, at.above()) : isDry(world, at) && isDry(world, at.above()) && world.getFluidState(at.below()).isEmpty() && !isFree(world, at.below()),
+                // it doesn't fly: up only where there is something to swim in, or one block higher at the shore
+                (at, next) -> isFree(world, next) && isFree(world, next.above()) && (next.getY() <= at.getY() || isWet(world, at)));
+    }
+
+    /**
+     * The shortest one, with where it is as the first
+     */
+    private static List<BlockPos> way(final BlockPos from, final Predicate<BlockPos> isThere, final BiPredicate<BlockPos, BlockPos> isOpen) {
+        final Map<BlockPos, BlockPos> before = new HashMap<>();
+        final Deque<BlockPos> open = new ArrayDeque<>();
+        before.put(from, null);
+        open.add(from);
+        while (!open.isEmpty() && before.size() < OUT_PLACES) {
+            final BlockPos at = open.poll();
+            if (!at.equals(from) && isThere.test(at)) {
+                final LinkedList<BlockPos> way = new LinkedList<>();
+                for (BlockPos pos = at; pos != null; pos = before.get(pos)) {
+                    way.addFirst(pos);
+                }
+                return way;
+            }
+            for (final Direction side : Direction.values()) {
+                final BlockPos next = at.relative(side);
+                if (!before.containsKey(next) && isOpen.test(at, next)) {
+                    before.put(next, at);
+                    open.add(next);
+                }
+            }
+        }
+        return List.of();
+    }
+
+    private static boolean isWet(final Level world, final BlockPos pos) {
+        return !world.getFluidState(pos).isEmpty();
+    }
+
+    private static boolean isFree(final Level world, final BlockPos pos) {
+        return world.getBlockState(pos).getCollisionShape(world, pos).isEmpty();
+    }
+
+    private static boolean isDry(final Level world, final BlockPos pos) {
+        return isFree(world, pos) && world.getFluidState(pos).isEmpty() && !(world.getBlockState(pos).getBlock() instanceof BaseFireBlock);
     }
 
     // into a portal
@@ -860,7 +1265,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         }
 
         BlockPos nearest(final Vec3 to) {
-            return this.portal.stream().min(java.util.Comparator.comparingDouble(pos -> pos.distToCenterSqr(to))).orElse(this.at);
+            return this.portal.stream().min(Comparator.comparingDouble(pos -> pos.distToCenterSqr(to))).orElse(this.at);
         }
 
         @Override
