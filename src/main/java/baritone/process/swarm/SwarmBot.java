@@ -226,6 +226,8 @@ public final class SwarmBot {
     private static final int HIT_COOLDOWN_TICKS = 13;
     // the server judges reach by where the player is by then, so a hit can miss. a fist is ready again after this
     private static final int MISS_COOLDOWN_TICKS = 5;
+    // of the server's. older than that, and it isn't there because it's slow but because nobody sees them
+    private static final int STALE_TICKS = 4;
     // waiting for the next thing to do needs no speed, only enough to stay up
     private static final double WAITING_SPEED = 0.9;
     private static final double CLIMB_BLOCKS = 8;
@@ -387,6 +389,7 @@ public final class SwarmBot {
     private int pushLate = SwarmAir.LATE_TICKS;
     private boolean pushed;
     private long nextHit = Long.MIN_VALUE;
+    private double pace = 1;
     private SwarmPlace place;
     private boolean placeSaid;
     private SwarmTrip trip;
@@ -429,6 +432,13 @@ public final class SwarmBot {
             line.addProperty("t", this.clock);
             this.out.add(line.toString());
         });
+    }
+
+    /**
+     * How many ticks this game does while the server does one, 1 unless it's told otherwise
+     */
+    public void pace(final double pace) {
+        this.pace = pace;
     }
 
     /**
@@ -979,7 +989,11 @@ public final class SwarmBot {
         final boolean waiting = order.kind == SwarmOrder.Kind.FLY && order.told.vel.length() < 0.3;
         final Vec3 pos = body.position();
         final Vec3 motion = body.motion();
-        final SwarmFix eye = sight == null ? null : this.soar ? SwarmSoar.lost(sight.fix(), now) : sight.fix();
+        final SwarmFix last = sight == null ? null : this.soar ? SwarmSoar.lost(sight.fix(), now) : sight.fix();
+        // word of where the others are comes with every other tick of the server. with several of ours in between they are long gone
+        // from there, so aim at where they must be by now
+        final boolean stale = this.pace > 1 && last != null && now - last.time <= STALE_TICKS * this.pace;
+        final SwarmFix eye = stale ? new SwarmFix(last.on(now), last.vel, now) : last;
         final SwarmSoar.Step soaring = order.kind == SwarmOrder.Kind.GUARD ? SwarmGuard.steer(this.me(body, now), order, this.seen(order.other), order.foes.stream().map(this::seen).collect(Collectors.toList()), now)
                 : !this.soars(body, order) ? null
                 : order.kind == SwarmOrder.Kind.SWEEP ? SwarmSoar.sweep(this.me(body, now), order, now)
