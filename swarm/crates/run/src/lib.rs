@@ -353,10 +353,10 @@ impl Show {
                 if ready.is_some_and(|r| now - r >= 60) && self.brought.is_none_or(|b| now - b >= SAFE_TICKS) { self.go(job, now); }
             }
             Phase::Flying { job, since, over, next } => {
-                let ended = self.planner.stage(job).is_some_and(Stage::over) || now - since > self.set.limit || !self.runner.here || self.runner.out || self.runner.died || self.runner_sinks();
+                let ended = self.planner.stage(job).is_some_and(Stage::over) || now - since > self.set.limit || !self.runner.here || self.runner.out || self.runner.died || self.runner_sinks().is_some();
                 match over {
                     None if ended => {
-                        self.planner.stop(job, if self.runner.died { "the runner died" } else if self.runner.out || !self.runner.here { "the runner is out" } else if self.runner_sinks() { "the runner's elytra is worn out" } else { "time is up" });
+                        self.planner.stop(job, if self.runner.died { "the runner died" } else if self.runner.out || !self.runner.here { "the runner is out" } else if let Some(why) = self.runner_sinks() { why } else { "time is up" });
                         // Without the next job they would start to land, on whatever is under them.
                         let next = (self.done + 1 < self.set.flights.len()).then(|| self.gather());
                         self.phase = Phase::Flying { job, since, over: Some(now), next };
@@ -375,8 +375,12 @@ impl Show {
 
     /// Why the runner can't start a flight, if so. It may be hurt, and the bots wouldn't be let go like that.
     fn worn(&self, s: &State) -> Option<&'static str> { if s.hp <= 0. { Some("dead") } else if s.wing < self.planner.rules.wing_at(s.p[1]) + (self.set.limit / 20).clamp(0, 200) as u32 { Some("short of elytra for a whole flight") } else { self.planner.rules.tired(&State { hp: 20., ..s.clone() }) } }
-    /// Its elytra lasts for the way down and not much longer. It flies on until it drops, and nobody else says when to stop.
-    fn runner_sinks(&self) -> bool { self.runner.state.as_ref().is_some_and(|s| s.wing < self.planner.rules.wing_at(s.p[1])) }
+    /// Its elytra or its fireworks last for the way down and not much longer. It flies on until it drops, over lava as well,
+    /// and nobody else says when to stop.
+    fn runner_sinks(&self) -> Option<&'static str> {
+        let (s, r) = (self.runner.state.as_ref()?, &self.planner.rules);
+        if s.wing < r.wing_at(s.p[1]) { Some("the runner's elytra is worn out") } else if s.rockets < r.rockets { Some("the runner is out of fireworks") } else { None }
+    }
     fn runner_fit(&self) -> bool { self.runner.here && !self.runner.out && self.runner.state.as_ref().is_some_and(|s| self.worn(s).is_none()) }
 
     /// Says once a minute who holds everybody up, and why.
@@ -451,6 +455,8 @@ impl Show {
             Phase::Finished => Act::Land,
             // It would refuse everything else.
             _ if self.runner.out => Act::Land,
+            // At once. What it has left is for the way to dry ground.
+            Phase::Flying { .. } if self.runner_sinks().is_some() => Act::Land,
             Phase::Joining | Phase::Gathering { .. } if !self.runner_fit() => Act::Land,
             Phase::Joining | Phase::Gathering { .. } => Act::Fly { at: self.set.origin, vel: [0.; 3], from: now },
             Phase::Flying { .. } => {

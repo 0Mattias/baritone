@@ -565,3 +565,20 @@ fn a_runner_with_a_thin_elytra_lands_and_flies_again_with_a_new_one() {
     w.all_flights();
     assert_eq!(w.show.flown.len(), 2);
 }
+
+/// The same with its fireworks. It flew on over a lake of lava until it had no speed left, and only then was it told to land.
+#[test]
+fn a_runner_that_runs_out_of_fireworks_lands_with_the_last_of_them() {
+    let mut w = World::new(set(Start::Ring, vec![How::Net; 2]), 11);
+    while !w.show.news.iter().any(|n| n == "closing in") { w.tick(); }
+    (w.left, w.empty) = (2, Some((0, w.t, i64::MAX)));
+    let news = w.show.news.len();
+    let acts = told(&mut w, 0, &[], 30);
+    assert_eq!(acts.last(), Some(&Act::Land), "{acts:?}");
+    assert!(w.show.news[news..].iter().any(|n| n.contains("out of fireworks")), "{:?}", w.show.news);
+    told(&mut w, 0, &[], 200);
+    assert_eq!(w.show.flown.len(), 1);
+    w.empty = None;
+    w.all_flights();
+    assert_eq!(w.show.flown.len(), 2);
+}
