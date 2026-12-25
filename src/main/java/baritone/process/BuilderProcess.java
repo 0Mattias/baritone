@@ -2285,8 +2285,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (side.getAxis().isVertical() || !top && !desired.hasProperty(StairBlock.HALF) && !(desired.hasProperty(SlabBlock.TYPE) && desired.getValue(SlabBlock.TYPE) == SlabType.BOTTOM)) {
             return true;
         }
-        VoxelShape face = bcc.bsi.get0(against).getShape(bcc.bsi.access, against).getFaceShape(side.getOpposite());
-        return !face.isEmpty() && (top ? face.max(Direction.Axis.Y) > 0.5D : face.min(Direction.Axis.Y) < 0.5D);
+        VoxelShape shape = bcc.bsi.get0(against).getShape(bcc.bsi.access, against); // a fence isn't as wide as that side, but we can click on it
+        return !shape.isEmpty() && (top ? shape.max(Direction.Axis.Y) > 0.5D : shape.min(Direction.Axis.Y) < 0.5D);
     }
 
     /**

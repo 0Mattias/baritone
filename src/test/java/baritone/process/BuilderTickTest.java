@@ -767,6 +767,10 @@ public class BuilderTickTest {
         command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
         assertFalse("leaves the dirt until then " + command.goal, command.goal.toString().contains("GoalBreak"));
+        put(11, 66, 10, Blocks.AIR);
+        put(10, 66, 9, Blocks.OAK_FENCE); // has something up there
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
     }
 
     /**
