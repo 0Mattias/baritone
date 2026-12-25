@@ -69,12 +69,28 @@ def day(b):
     return r
 
 
+def farms(b, rounds):
+    "#farm 8 on its own, many times"
+    r = []; b.c("forceload add 0 29000 63 29031", "(3 s)")
+    for _ in range(rounds):
+        b.clean(); b.c("fill 10 -61 29010 18 -61 29018 farmland[moisture=7]", "setblock 14 -61 29014 water", "fill 10 -60 29010 18 -60 29018 wheat[age=7]", "setblock 14 -60 29014 air", "tp @p 14.5 -60 29008.5", "give @p wheat_seeds 64", "(2 s)"); t = time.monotonic(); b.t("#farm 8"); end = time.monotonic() + 120
+        while time.monotonic() < end and any(b.passed(f"block {x} -60 {z} wheat[age=7]") for x in range(10, 19) for z in range(29010, 29019)): time.sleep(.2)
+        t = time.monotonic() - t; time.sleep(6); r.append((round(t, 1), b.count("wheat"))); b.t("#stop"); b.c("fill 10 -61 29010 18 -60 29018 air", "fill 10 -61 29010 18 -61 29018 grass_block", "kill @e[type=item]")
+    return r
+
+
 def compare(b, f, name, what):
     r = {"new": f(b)}; b.g.leave(); return r
 
 
 def run(lab, more):
     a = argparse.ArgumentParser(); a.add_argument("only", nargs="?", default="C1,C2,C4"); a = a.parse_args(more); only = a.only.split(",")
+    if only[0].startswith("farms"):
+        import statistics as st; k = int(only[0][5:] or 10); r = {}
+        for turn in (("new", "old") if int(only[1]) % 2 else ("old", "new")):
+            b = Batch(lab, turn); r.setdefault(turn, []).extend(farms(b, k)); b.g.stop(); b.s.stop(); lab.say(f"{turn}: {r[turn]}")
+        n, o = ([t for t, _ in r[x]] for x in ("new", "old")); w = [sum(c for _, c in r[x]) for x in ("new", "old")]
+        lab.result("C5 farms", farms.__doc__, st.mean(n) <= st.mean(o) * 1.1 and w[0] >= w[1], f"mean {st.mean(n):.1f} s (spread {st.stdev(n):.1f}) against {st.mean(o):.1f} (spread {st.stdev(o):.1f}), {w[0]} wheat against {w[1]}, {len(n)} rounds each", "at most a tenth longer, no less wheat", [str(r)]); return
     b = Batch(lab, "new"); each(b, [("C4", C4), ("C1", C1), ("C2", C2)], only)
     mine = {"C3": house(b) if "C3" in only else None, "C5": day(b) if "C5" in only else None}
     if lab.jars["old"]:

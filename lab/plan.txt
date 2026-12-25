@@ -1,12 +1,6 @@
-# what goes into 1.21.4 next (claude/fork-next), whole lists on that very commit
-N-core | core | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 | --times 2
-N-34 | batch34 | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 |
-N-56 | batch56 | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 |
-N-789 | batch789 | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 |
-N-10 | batch10 | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 |
-N-gaps | gaps | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 vs fork | 1,2,3,4,7,8,9,10,11,12
-N-build | build | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 vs fork | C1,C2,C3,C4,C5
-N-routes-a | flights | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 vs fork | routes --only H1,H7,N1,S2-3b --n 3 --vs --view 20 --warm
-N-routes-b | flights | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 | routes --only S3-2,S3-5,S3-7,S3-8 --n 3
-N-shaft | flights | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 | shaft --n 8 --fresh
-N-flat | bots | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 | A1
+# second run: farming many times against today's fork, and the bridge that starts at a chest
+N-farms*4 | build | 195348ff2f76f5e8e6cc77319ae1c1ba70e7fbc8 vs fork | farms8,{i}
+N-farms-first*2 | build | 22830b26e7311824b00caeea95aa1da3eeea9a7b vs fork | farms8,{i}
+N-farms-second*2 | build | second vs fork | farms8,{i}
+N-bridge | batch10 | f0ebe3b58fc4ad4b8364cd99ee61e3f91fc680a6 | 10.1,10.2,10.9
+N-core-1.25 | core | f0ebe3b58fc4ad4b8364cd99ee61e3f91fc680a6 | 1.25,1.26,1.12 --times 3
