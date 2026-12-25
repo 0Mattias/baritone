@@ -4,11 +4,10 @@
     local.py fly "PART | BUILD | MORE"   flies a line of the plan here: BUILD is a name out of builds.txt or a commit, "A vs B" two of them
     local.py fly --dir CHECKOUT "PART | MORE"   the same with the build of a checkout on this computer, not pushed yet
 Everything lies in ~/flight-lab. The servers listen on 127.0.0.1 only."""
-import json, os, pathlib, re, shutil, subprocess, sys, time
+import hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
 here = pathlib.Path(__file__).parent; sys.path.insert(0, str(here)); home = pathlib.Path(os.environ.get("LAB_HOME", pathlib.Path.home() / "flight-lab"))
 import mc
 FORK = "0mattias/baritone"
-SITES = "maven.wagyourtail.xyz maven.minecraftforge.net maven.neoforged.net repo.spongepowered.org maven.parchmentmc.net files.multimc.org impactdevelopment.github.io"
 
 
 def sh(*c, **k): return subprocess.run([str(x) for x in c], **k)
@@ -23,14 +22,22 @@ def game(version):
     d = home / f"mc-{version}"; t = time.time(); mc.setup(d, version); print(f"the game {version} is there, {time.time() - t:.0f} s"); return d
 
 
-def built(what, out, env):
-    """Gradle's own unoptimized jar, built here"""
-    if out.exists(): return out
-    r = sh("bash", here / "build.sh", *what[:1], out, *what[1:], env=env, capture_output=True, text=True)
-    if r.returncode:
-        said = r.stdout + r.stderr
-        sys.exit("Baritone can't be built here yet: this computer's network settings don't allow all the sites its build needs (" + SITES + "). Use GitHub's machines until then, see QUEUE.md" if "403" in said else "the build failed:\n" + said[-3000:])
-    print(f"built {out.name}"); return out
+def gradle(src, out, mod=False):
+    """Builds the Fabric jar of a checkout with Fabric's own Loom, or the lab's mod. The same source as on GitHub, another build tool: Baritone's own asks for a site that our computers may not open"""
+    d = home / ("build-mod" if mod else "build"); shutil.copytree(here / "local", d, dirs_exist_ok=True); shutil.rmtree(d / "build", ignore_errors=True); g = shutil.which("gradle") or sys.exit("gradle 8.12 or newer is missing")
+    for i in range(6):  # Maven Central holds back who asks too often. What came so far is kept
+        r = sh(g, "--no-daemon", "--max-workers=3", "build", "-x", "test", f"-Psrc={src}", *(["-Pkind=mod"] if mod else []), cwd=d, capture_output=True, text=True)
+        if r.returncode == 0: break
+        said = "\n".join(l for l in (r.stdout + r.stderr).split("\n") if "error:" in l or "Could not" in l or "status code" in l)[:3000]
+        if not re.search("Could not (find|GET|HEAD|resolve)|status code", said) or "error:" in said or i == 5: sys.exit("the build failed:\n" + (said or (r.stdout + r.stderr)[-3000:]))
+        print("Maven Central holds us back, once more in 30 s", flush=True); time.sleep(30)
+    out.parent.mkdir(parents=True, exist_ok=True); shutil.copy(next(f for f in (d / "build/libs").glob("*.jar") if "sources" not in f.name), out); print(f"built {out.name}", flush=True); return out
+
+
+def source(commit):
+    src = home / f"src/{commit}"
+    if not (src / "build.gradle").exists(): sh("git", "init", "-q", src); sh("git", "-C", src, "fetch", "-q", "--depth", 1, f"https://github.com/{FORK}", commit, check=True); sh("git", "-C", src, "checkout", "-q", "FETCH_HEAD", check=True)
+    return src
 
 
 def setup(version=mc.VERSION):
@@ -49,17 +56,15 @@ def fly(a):
     tools(); own = None
     if a[0] == "--dir": own = pathlib.Path(a[1]).resolve(); a = a[2:]
     q = [x.strip() for x in a[0].split("|")]; known = {l.split()[0]: l.split() for l in (here / "builds.txt").read_text().split("\n") if l.strip() and not l.startswith("#")}
-    part, b, more = (q[0], None, q[1] if len(q) > 1 else "") if own else (q[0], q[1], q[2] if len(q) > 2 else ""); env = {**os.environ, "GITHUB_REPOSITORY": FORK}; names = (b or "").split(" vs ")
+    part, b, more = (q[0], None, q[1] if len(q) > 1 else "") if own else (q[0], q[1], q[2] if len(q) > 2 else ""); names = (b or "").split(" vs ")
     commit = lambda n: known[n][1] if n in known else n
     version = next((known[n][2] for n in names if n in known and len(known[n]) > 2 and known[n][2] in mc.LOADERS), mc.VERSION); d = game(version)
-    if own:
-        r = sh("./gradlew", ":fabric:build", "-x", "test", "-Pavailable_loaders=fabric", "-Pmod_version=1.0.0", cwd=own, capture_output=True, text=True)
-        if r.returncode: sys.exit((r.stdout + r.stderr)[-3000:])
-        jars = [max((own / "dist").glob("baritone-unoptimized-fabric-*.jar"), key=lambda f: f.stat().st_mtime)]; src = own
-    else:
-        jars = [built([commit(n)], home / f"jars/{commit(n)}.jar", env) for n in names]; src = home / f"src/{commit(names[0])}"
-        if not src.exists(): sh("git", "init", "-q", src); sh("git", "-C", src, "fetch", "-q", "--depth", 1, f"https://github.com/{FORK}", commit(names[0]), check=True); sh("git", "-C", src, "checkout", "-q", "FETCH_HEAD", check=True)
-    mod = built([known["second"][1] if version == mc.VERSION else commit(names[0]), "mod"], home / f"labtool-{version}.jar", env); n = f"{part}-{time.strftime('%H%M%S')}"; out = home / f"out/{n}"
+    if own: src, jars = own, [gradle(own, home / "jars/own.jar")]
+    else: src = source(commit(names[0])); jars = [j if (j := home / f"jars/{commit(n)}.jar").exists() else gradle(source(commit(n)), j) for n in names]
+    mod = home / f"labtool-{hashlib.sha256(b''.join(f.read_bytes() for f in sorted((here / 'mod').rglob('*.java')))).hexdigest()[:8]}.jar"
+    if not mod.exists():
+        m = home / "mod-src"; shutil.rmtree(m, ignore_errors=True); m.mkdir(parents=True); shutil.copy(src / "gradle.properties", m); sh(sys.executable, here / "mod.py", "put", m, check=True); gradle(m, mod, True)
+    n = f"{part}-{time.strftime('%H%M%S')}"; out = home / f"out/{n}"
     c = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", sys.executable, "-u", here / "run.py", part, "--new", jars[0], *(["--old", jars[1]] if len(jars) > 1 else []), "--src", src, "--mc", d, "--mod", mod, "--out", out, "--work", home / f"work/{n}", *more.split()]
     if (home / "baritone-control").exists(): c += ["--control", home / "baritone-control"]
     e = sh(*c).returncode; shutil.rmtree(home / f"work/{n}", ignore_errors=True); print(f"recordings and logs: {out}"); sys.exit(e)
