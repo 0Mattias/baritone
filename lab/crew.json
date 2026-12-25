@@ -1,31 +1,40 @@
 {
- "at": 1798157448,
+ "at": 1798157569,
  "runs": [
   {
    "slot": 2,
    "bots": 4,
    "seed": "2",
-   "bot": "81daf1a7b22ab2681f0f92556b5e8c55c6192ed1",
+   "bot": "2061c20ba08e3b2f3555593afd306b3babb0f25b",
    "minutes": 80,
-   "rate": 28,
+   "rate": 20,
    "kit": ""
   },
   {
    "slot": 3,
    "bots": 4,
    "seed": "3",
-   "bot": "81daf1a7b22ab2681f0f92556b5e8c55c6192ed1",
+   "bot": "2061c20ba08e3b2f3555593afd306b3babb0f25b",
    "minutes": 80,
-   "rate": 28,
+   "rate": 20,
    "kit": ""
   },
   {
    "slot": 4,
    "bots": 4,
    "seed": "5",
-   "bot": "81daf1a7b22ab2681f0f92556b5e8c55c6192ed1",
+   "bot": "2061c20ba08e3b2f3555593afd306b3babb0f25b",
    "minutes": 80,
-   "rate": 28,
+   "rate": 20,
+   "kit": ""
+  },
+  {
+   "slot": 5,
+   "bots": 4,
+   "seed": "1",
+   "bot": "2061c20ba08e3b2f3555593afd306b3babb0f25b",
+   "minutes": 80,
+   "rate": 20,
    "kit": ""
   }
  ]
