@@ -1,9 +1,9 @@
-name: Flight lab
+name: Flight lab, storm
 
 # Flies Baritone's tests in real Minecraft, on GitHub's machines. A push to this branch runs what lab/plan.txt says. lab/README.md explains it.
 on:
   push:
-    branches: [claude/flight-lab]
+    branches: [claude/swarm-storm-flights]
 
 permissions:
   contents: read
@@ -83,7 +83,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 2
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     steps:

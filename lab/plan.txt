@@ -1,6 +1,4 @@
-# for the join task: what this build brings no helper for, two runs a machine, now each with a folder of its own
-J-delay-core | core | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 1.25,1.10 --times 3
-& J-delay-bridge | batch10 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 10.30
-J-delay-gaps | gaps | 46a1c16c3bc379f8417b5c65cef998062e0a560f vs fork | 5,6,12,13
-J-789-b | batch789 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 9.1,9.6,8.2,8.3,7.9
-& J-magma-b | batch34 | 46a1c16c3bc379f8417b5c65cef998062e0a560f | 3.6
+# the storm test on the second build
+S-1 | storm | second | 1 6 5
+S-2 | storm | second | 2 3c 3s
+S-3 | storm | second | 4 8 7
