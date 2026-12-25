@@ -22,6 +22,8 @@ def say(lab, build, name, i, f):
     c = circles(f["rows"]); own = [l for l in f["chat"] if any(w in l for w in WORDS)]
     lab.say(f"FLIGHT {build} {name} {i}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} lost, {f['off']} from the goal{', CIRCLES' if c else ''}" + (f"; said {' | '.join(own)[:300]}" if own else ""))
     if c or f["end"] != "LANDED": lab.say(f"    ended at {f['rows'][-1][3] if f['rows'] else None}; chat: {' | '.join(f['chat'][-6:])[:700]}")
+    if f["end"] in ("DIED", "TIMEOUT"):
+        r = f["rows"]; lab.say("    every second, place, health, flags: " + "  ".join("%.0f,%.0f,%.0f" % q[3] + f" {q[7]:.0f} {q[10]}" for q in (r[:700:20] + r[-300::20] if len(r) > 1000 else r[::20]))); lab.say(f"    hurt: {[(i, round(h, 1), r[i][10]) for i, h in f['hurt'][-12:]]}; wing {r[-1][12]}, rockets {r[-1][11]}")
     return c
 
 
@@ -74,13 +76,14 @@ def platform(lab, s, g, build, i, start, goal, chest):
     """Puts a stone platform with a rim into the open beside the way, and the bot on it in the middle of its flight"""
     if not hasattr(lab, "spot"):
         f = fly(lab, s, g, goal, start); lab.say(f"a flight to find the way: {f['end']}")
+        e, was = time.monotonic() + 240, None
         for r in f["rows"][::10]:
             x, y, z = (math.floor(c) for c in r[3])
-            if math.dist((x, z), (start[0], start[2])) < 260 or math.dist((x, z), goal) < 250 or not 34 <= y <= 100: continue
-            for dx in (0, 14, -14, 26, -26):
-                if s.passed(f"loaded {x} {y} {z}") is None: break
-                if "passed" in s(NETHER + f"execute if blocks {x + dx - 16} {y - 12} {z - 16} {x + dx + 15} {y + 12} {z + 15} {x + dx - 16} 140 {z - 16} all"): lab.spot = (x + dx, y, z); break
-            if hasattr(lab, "spot"): break
+            if math.dist((x, z), (start[0], start[2])) < 260 or math.dist((x, z), goal) < 250 or not 40 <= y <= 100 or was and math.dist(was, (x, z)) < 24 or time.monotonic() > e: continue
+            was = x, z; s(NETHER + "forceload remove all", NETHER + f"forceload add {x - 48} {z - 16} {x + 48} {z + 16}"); w = time.monotonic() + 15  # the way behind him isn't loaded any more
+            while time.monotonic() < w and any("passed" not in s(NETHER + f"execute if loaded {x + d} {y} {z}") for d in (-40, 0, 40)): time.sleep(.2)
+            hit = next(((x + dx, y + dy, z) for dx in (0, 12, -12, 24, -24, 34, -34) for dy in (0, 8, -8) if "passed" in s(NETHER + f"execute if blocks {x + dx - 12} {y + dy - 8} {z - 12} {x + dx + 12} {y + dy + 9} {z + 12} {x + dx - 12} 140 {z - 12} all")), None)
+            if hit: lab.spot = hit; break
         if not hasattr(lab, "spot"): raise RuntimeError("no open place beside the way")
         x, y, z = lab.spot; lab.say(f"the platform is at {lab.spot}")
         s(NETHER + f"fill {x - 4} {y} {z - 4} {x + 4} {y + 1} {z + 4} stone hollow", NETHER + f"fill {x - 3} {y + 1} {z - 3} {x + 3} {y + 1} {z + 3} air")

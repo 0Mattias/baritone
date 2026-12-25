@@ -6,7 +6,7 @@
     g.join(); g.say("#goto 5 64 5"); g.wait("Test passed", 20)
     lab.result("C4", "Off the ice", ok, "20 of 20", ...)
 """
-import json, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
+import json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time
 import mc as minecraft
 
 PASSWORD = "lab"  # of a console that only this machine can reach
@@ -142,7 +142,7 @@ class Game:
         self.rec = self.lab.out / f"{stem}.rec"
         out = open(self.lab.out / f"{stem}.log", "wb"); self.log = Log(out.name)
         info = json.loads((self.lab.mc / "launch.json").read_text())
-        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", *self.jvm,
+        cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
                "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
                "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT)
@@ -223,6 +223,22 @@ class Game:
         n = [float(x) for x in w[4:15]]
         return {"tick": int(w[1]), "time": int(w[2]), "pos": n[0:3], "vel": n[3:6], "yaw": n[6], "pitch": n[7], "hp": n[8], "food": n[9], "air": n[10], "flags": w[15], "rockets": int(w[16]), "wing": int(w[17]), "burning": int(w[18]), "dim": w[19]}
 
+    def dump(self, x1, y1, z1, x2, y2, z2):
+        """{(x, y, z): block} as his own game sees it"""
+        f = self.dir / "box.txt"; self.do(f"dump {x1} {y1} {z1} {x2} {y2} {z2} {f}"); cells = []
+        for l in f.read_text().split("\n"):
+            if l: n, b = l.split(" ", 1); cells += [b] * int(n)
+        return dict(zip(((x, y, z) for y in range(y1, y2 + 1) for z in range(z1, z2 + 1) for x in range(x1, x2 + 1)), cells))
+
+    def around(self, at):
+        """What stands around him, layer by layer from two below his feet: rows from north to south, west to east"""
+        x, y, z = (math.floor(c + .01) for c in at); b = self.dump(x - 2, y - 2, z - 2, x + 2, y + 3, z + 2); key = {"air": ".", "cave_air": "."}; out = []
+        for j in range(y - 2, y + 4):
+            for k in range(z - 2, z + 3):
+                for i in range(x - 2, x + 3): key.setdefault(b[i, j, k], chr(65 + len(key) - 2))
+            out.append(f"y{j - y:+d} " + "/".join("".join(key[b[i, j, k]] for i in range(x - 2, x + 3)) for k in range(z - 2, z + 3)))
+        return f"around {x} {y} {z}: " + "  ".join(out) + "; " + ", ".join(f"{v} {k}" for k, v in key.items() if v != ".")
+
     def until(self, what, seconds, every=0.1):
         """Waits until what(state) is true. The time it took, or None"""
         t = time.monotonic()
@@ -263,6 +279,14 @@ class Lab:
         self.tr = open(self.out / "trace.txt", "a", encoding="utf-8")
 
     def since(self, *version): return minecraft.num(self.version) >= version
+
+    def tool(self, name):
+        """A helper of the test lists: the build's own, or the lab's copy where a build has none"""
+        f = self.src / "mac-test" / name; return f if f.exists() else pathlib.Path(__file__).parent / "data/mac-test" / name
+
+    def plans(self):
+        """The houses and what counts them: the build's own, or the lab's copy where a build has none"""
+        f = self.src / "swarm/plans"; return f if f.exists() else pathlib.Path(__file__).parent / "data/plans"
 
     def trace(self, s):
         self.tr.write(f"{time.monotonic() - self.t0:8.1f} {s}\n"); self.tr.flush()

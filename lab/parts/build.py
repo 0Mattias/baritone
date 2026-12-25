@@ -44,8 +44,8 @@ def C4(b):
 def house(b):
     "#build house.schem on a stone floor"
     import shutil
-    (b.g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(b.lab.src / "swarm/plans/house.schem", b.g.dir / "schematics")
-    shutil.copytree(b.lab.src / "swarm/plans/datapack", b.s.world / "datapacks/plans", dirs_exist_ok=True); b.c("reload", "forceload add 0 28000 47 28047", "(5 s)"); r = []
+    (b.g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(b.lab.plans() / "house.schem", b.g.dir / "schematics")
+    shutil.copytree(b.lab.plans() / "datapack", b.s.world / "datapacks/plans", dirs_exist_ok=True); b.c("reload", "forceload add 0 28000 47 28047", "(5 s)"); r = []
     for _ in range(2):
         b.clean(); b.c("fill 0 -60 28000 47 -47 28047 air", "fill 0 -63 28000 47 -61 28047 stone", "tp @p 10.5 -60 28010.5", "(2 s)")
         for i, x in enumerate(("cobblestone 64", "cobblestone 64", "oak_planks 64", "oak_planks 64", "oak_slab 64", "oak_slab 64", "dirt 64", "diamond_pickaxe", "diamond_axe")): b.c(f"item replace entity @p hotbar.{i} with {x}")

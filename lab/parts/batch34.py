@@ -94,7 +94,7 @@ def c3_6(b):
     b.check("3.6a", "Diagonally up off a slab", bool(no) and abs(p[1] + 49.5) < .05, f"'{NONE}' {no} times, at {at(p)}", "'No path', after 10 s still at y -49.5")
     b.mark(); b.c("setblock 470 -50 100 stone", "tp @p 470.5 -49 100.5", "(3 s)"); b.t("#goto 471 -48 104"); t = b.near(471, -48, 104, 6); b.t("#stop")
     b.check("3.6b", "The same off a whole block (nothing got worse)", t is not None, f"{r1(t)} s", "at 471 -48 104 within 6 s")
-    b.mark(); b.c("effect clear @p", "effect give @p instant_health 1 5", "fill 479 -50 100 480 -50 100 magma_block", "fill 481 -51 101 481 -51 104 stone", "tp @p 480.5 -49 100.5"); b.t("#goto 481 -50 104"); t = b.near(481, -50, 104, 10); hp, p = b.hp(), b.pos()
+    b.mark(); b.c("effect clear @p", "effect give @p instant_health 1 5", "fill 479 -50 100 480 -50 100 magma_block", "fill 481 -51 101 481 -51 104 stone", "(1 s)", "tp @p 480.5 -49 100.5"); b.t("#goto 481 -50 104"); t = b.near(481, -50, 104, 10); hp, p = b.hp(), b.pos()
     b.check("3.6c", "Diagonally down off magma", t is not None and hp >= 15, f"{r1(t)} s, health {hp}, at {at(p)}", "at 481 -50 104 within 10 s, health 15 or more")
 
 

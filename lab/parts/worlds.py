@@ -27,9 +27,9 @@ def world(lab, seed, b, only, view, out):
     r = out[b] = []; s = g = None
     try:
         k = 0 if b == "new" else 1
-        s = lab.server(f"{b}-{seed}", props={"level-seed": seed, "server-port": 25565 + 10 * k, "rcon.port": 25665 + k, "view-distance": view + 1, "simulation-distance": 8}, heap="2500M"); pack = s.world / "datapacks/plans"; pack.parent.mkdir(parents=True, exist_ok=True); shutil.copytree(lab.src / "swarm/plans/datapack", pack, dirs_exist_ok=True); s.start()
+        s = lab.server(f"{b}-{seed}", props={"level-seed": seed, "server-port": 25565 + 10 * k, "rcon.port": 25665 + k, "view-distance": view + 1, "simulation-distance": 8}, heap="2500M"); pack = s.world / "datapacks/plans"; pack.parent.mkdir(parents=True, exist_ok=True); shutil.copytree(lab.plans() / "datapack", pack, dirs_exist_ok=True); s.start()
         s("gamerule keepInventory true", "gamerule doImmediateRespawn true", "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule spawnRadius 0", "time set noon", "weather clear")
-        g = lab.game(f"{b.capitalize()}{seed % 100000}", b, view=view, server=s, heap="2500M", settings={"elytraTermsAccepted": "true", "chatDebug": "true"}); (g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(lab.src / "swarm/plans/house.schem", g.dir / "schematics"); g.start().join(seconds=120)
+        g = lab.game(f"{b.capitalize()}{seed % 100000}", b, view=view, server=s, heap="2500M", settings={"elytraTermsAccepted": "true", "chatDebug": "true"}); (g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(lab.plans() / "house.schem", g.dir / "schematics"); g.start().join(seconds=120)
         w = World(lab, s, g, seed, b)
         for t in only:
             try: r.append(w.trip(t))
@@ -65,7 +65,7 @@ class World:
 
     def land(self, t):
         """Dry ground near this trip's place"""
-        for i in range(12):
+        for i in range(24):
             x, z = self.x + self.off[t][0] + 60 * (i % 4), self.z + self.off[t][1] + 60 * (i // 4); self.load(x, z); y = self.top(x, z)
             if y is not None: return x, y, z
 
@@ -78,7 +78,7 @@ class World:
                 if not ground: return x, y, z
                 for k in range(y - 1, 31, -1):
                     if "passed" not in self.s(NETHER + f"execute if block {x} {k} {z} air"): break
-                if "passed" in self.s(NETHER + f"execute unless block {x} {k} {z} #minecraft:replaceable unless block {x} {k} {z} lava unless block {x} {k} {z} magma_block"): return x, k + 1, z
+                if "passed" in self.s(NETHER + f"execute unless block {x} {k} {z} #minecraft:replaceable unless block {x} {k} {z} lava unless block {x} {k} {z} magma_block") and all("passed" not in self.s(NETHER + f"execute if block {x + i} {j} {z + l} {b}") for i in (-1, 0, 1) for l in (-1, 0, 1) for j in (k, k + 1) for b in ("lava", "fire")): return x, k + 1, z
 
     # ---- a trip
     def kit(self, *more):
@@ -86,6 +86,16 @@ class World:
         for i, k in enumerate((*KIT, *more)): self.s(f"item replace entity {n} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {k}")
 
     def put(self, x, y, z, dim="overworld"): self.s(f"effect give {self.g.name} resistance 4 4 true", f"execute in minecraft:{dim} run tp {self.g.name} {x}.5 {y} {z}.5"); self.g.until(lambda q: dim in q["dim"] and self.g.do("screen") not in ("loading", "connecting"), 40); time.sleep(4.5)
+
+    def house(self):
+        """The blocks of the house that aren't right, and what stands there"""
+        x, y, z = self.site; b = self.g.dump(x, y, z, x + 8, y + 4, z + 8); bad = []
+        for l in (self.lab.plans() / "datapack/data/swarm/function/house.mcfunction").read_text().split("\n"):
+            m = re.match(r"execute if block ~(\d+) ~(\d+) ~(\d+) minecraft:(\w+)(?:\[(.*?)\])? run .*right", l)
+            if m:
+                i, j, k = int(m[1]), int(m[2]), int(m[3]); h = b.get((x + i, y + j, z + k), "?")
+                if h.split("[")[0] != m[4] or not all(q in h for q in (m[5] or "").split(",")): bad.append(f"{i} {j} {k} {m[4]}, is {h}")
+        return bad
 
     def broken(self):
         """All blocks he broke so far, by the game's own statistics"""
@@ -115,6 +125,9 @@ class World:
                 if g.wait("No process in control", 2, m2): end = "OVER"; break
             if now - since > most: end = "STUCK"; break
         seconds = time.monotonic() - t0; g.say("#stop"); time.sleep(.7); rows = [q for q in g.ticks() if q[0] >= k]; chat = [l for l in g.chat(mark) if "> proc" not in l and "No process in control" not in l]
+        extra = []
+        if t == "build": bad = self.house(); self.note["right"] = 226 - len(bad); extra = [f"not right {bad[:12]}"] if bad else []
+        if end != "fine" and rows: extra.append(self.g.around(rows[-1][3]))
         dug = self.broken(); kinds = {n[10:]: v - dug0[1].get(n, 0) for n, v in dug[1].items() if v > dug0[1].get(n, 0)}
         if end in ("OVER", "fine"):
             w = wrong(rows)
@@ -131,7 +144,7 @@ class World:
         self.say("TRIP " + json.dumps(d))
         if trouble != "fine":
             worst = [f"{h:.0f} at {tuple(round(c, 1) for c in rows[i][3])} {rows[i][10]!r}" for i, h in sorted(hurt, key=lambda q: -q[1])[:4]]; slow = max((q[2], q[0]) for q in rows[60:]) if len(rows) > 60 else None
-            self.say(f"STORY {t} {trouble}: typed {[l for l in said if isinstance(l, str)]}; hurt {worst}; slowest tick {slow}; broke {dict(sorted(kinds.items(), key=lambda q: -q[1])[:8])}; every 5 s: " + " ".join("%.0f,%.0f,%.0f" % q[3] for q in rows[-2400::100]) + "; chat: " + " | ".join(self.short(chat))[-1800:])
+            self.say(f"STORY {t} {trouble}: typed {[l for l in said if isinstance(l, str)]}; hurt {worst}; slowest tick {slow}; broke {dict(sorted(kinds.items(), key=lambda q: -q[1])[:8])}; {'; '.join(extra)}; every 5 s: " + " ".join("%.0f,%.0f,%.0f" % q[3] for q in rows[-2400::100]) + "; chat: " + " | ".join(self.short(chat))[-1800:])
             e = re.search(r"\n[^\n]*(?:Exception|Error)[^\n]*(?:\n[^\n]*){0,12}", log) if "\tat baritone." in log else None
             if e: self.say("LOG " + e[0][:1500])
         return d
@@ -194,9 +207,10 @@ def trees(w): return dig(w, "trees", LOGS, LOGS, 16)
 
 
 def build(w):
+    # as settings come he only uses the hotbar, so all that the house needs is there: 81 cobblestone, 64 planks, 81 slabs
     p = w.land("build")
     if not p: return None
-    x, y, z = p; w.kit("cobblestone 64", "cobblestone 64", "oak_planks 64", "oak_planks 32", "oak_slab 64", "oak_slab 64"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
+    x, y, z = w.site = p; w.kit("oak_planks 64", "oak_slab 64", "oak_slab 64"); w.s(f"item replace entity {w.g.name} hotbar.5 with cobblestone 64", f"item replace entity {w.g.name} inventory.0 with water_bucket"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
     m = re.search(r"cloned (\d+) block", w.s(f"clone {x} {y} {z} {x + 8} {y + 3} {z + 8} {x} 310 {z} masked")); w.s(f"fill {x} 310 {z} {x + 8} 313 {z + 8} air"); w.note["inside"] = int(m[1]) if m else 0
     def wrong(r):
         w.s(f"execute positioned {x} {y} {z} run function swarm:house"); q = re.search(r"has (-?\d+)", w.s("scoreboard players get right swarm")); n = int(q[1]) if q else 0; w.note["right"] = n; return "" if n >= 221 else f"{n} of 226 right"
@@ -227,7 +241,7 @@ def soar(w):
 
 
 def nether(w):
-    p = w.open_nether("nether")
+    p = w.open_nether("nether", True)
     return p and wings(w, "nether", p, way(w, "nether", p[0], p[2], 1000), "the_nether")
 
 
