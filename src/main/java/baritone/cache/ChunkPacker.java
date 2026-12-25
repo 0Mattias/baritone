@@ -32,8 +32,10 @@ import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FlowerBlock;
 import net.minecraft.world.level.block.TallGrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.GlobalPalette;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -155,7 +157,7 @@ public final class ChunkPacker {
     }
 
     /**
-     * What a section has in place of its blocks. Only a test has its own, as what the game keeps them in is out of reach there
+     * What a section has in place of its blocks. Tests have their own, as what the game keeps them in is out of reach there
      */
     interface Numbers {
 
@@ -170,7 +172,16 @@ public final class ChunkPacker {
     private static IntFunction<BlockState> numbers(PalettedContainer<BlockState> blocks, int[] ids) {
         IData<BlockState> data = ((IPalettedContainer<BlockState>) blocks).getData();
         data.getStorage().unpack(ids);
-        return data.getPalette()::valueFor;
+        Palette<BlockState> palette = data.getPalette();
+        if (palette instanceof GlobalPalette) {
+            return palette::valueFor; // that's all the states there are, and they stay the same
+        }
+        // the game's thread can read the section again at any time, and then the same palette soon has other blocks in it
+        BlockState[] states = new BlockState[palette.getSize()];
+        for (int i = 0; i < states.length; i++) {
+            states[i] = palette.valueFor(i);
+        }
+        return id -> states[id];
     }
 
     /**

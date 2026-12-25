@@ -21,8 +21,11 @@ import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.api.utils.BlockUtils;
 import baritone.pathing.movement.MovementHelper;
+import baritone.utils.accessor.IPalettedContainer;
 import baritone.utils.pathing.PathingBlockType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.BitStorage;
+import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.AirBlock;
@@ -37,12 +40,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.Palette;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -462,6 +467,73 @@ public class ChunkPackerTest {
         } finally {
             settings.allowWalkOnMagmaBlocks.value = before;
         }
+    }
+
+    /**
+     * What the packer reads in the game, where a mixin gives out the numbers and the palette
+     */
+    private static final class Kept extends PalettedContainer<BlockState> implements IPalettedContainer<BlockState> {
+
+        private final BitStorage storage = new SimpleBitStorage(4, 4096);
+        private BlockState[] palette = {water, Blocks.STONE.defaultBlockState()};
+
+        private Kept() {
+            super(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public Palette<BlockState> getPalette() {
+            return (Palette<BlockState>) Proxy.newProxyInstance(ChunkPackerTest.class.getClassLoader(), new Class[]{Palette.class}, (proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "getSize":
+                        return palette.length;
+                    case "valueFor":
+                        return palette[(Integer) args[0]];
+                    default:
+                        throw new UnsupportedOperationException(method.getName());
+                }
+            });
+        }
+
+        @Override
+        public BitStorage getStorage() {
+            return storage;
+        }
+    }
+
+    /**
+     * The game puts a chunk that is sent again into the same palettes. The packer can be in the middle of one of them then,
+     * and what it has is only right with the blocks from before
+     */
+    @Test
+    public void aPaletteThatGetsOtherBlocksWhileItPacksChangesNothing() {
+        Kept kept = new Kept();
+        for (int i = 0; i < 4096; i++) {
+            kept.storage.set(i, i < 256 ? 0 : 1);
+        }
+        LevelChunkSection[] sections = new LevelChunkSection[16];
+        for (int i = 0; i < sections.length; i++) {
+            sections[i] = new LevelChunkSection(i == 0 ? kept : new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), null) {
+                @Override
+                public boolean hasOnlyAir() {
+                    return getStates() != kept;
+                }
+            };
+        }
+        ChunkPos pos = new ChunkPos(3, -2);
+        World level = new World(pos, 256, 0) {
+            @Override
+            public BlockState getBlockState(BlockPos at) { // which the water at the edge asks for, long before the first stone
+                kept.palette = new BlockState[]{air};
+                return super.getBlockState(at);
+            }
+        };
+        CachedChunk packed = ChunkPacker.pack(sections, 256, 0, pos, level);
+        assertEquals("the level was never asked", 1, kept.palette.length);
+        assertEquals(PathingBlockType.WATER, typeAt(packed, 5, 0, 5));
+        assertEquals(PathingBlockType.SOLID, typeAt(packed, 5, 1, 5));
+        assertEquals(PathingBlockType.SOLID, typeAt(packed, 15, 15, 15));
     }
 
     @Test

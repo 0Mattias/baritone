@@ -64,6 +64,19 @@ public class InViewTest {
         assertTrue(leftOut > 100_000); // or else it's of no use
     }
 
+    /**
+     * The goal is a little outside, but its lines are some pixels wide, and half of them reach into the picture
+     */
+    @Test
+    public void thereIsRoomForWideLines() {
+        Matrix4f lens = lens(70, 16 / 9F);
+        InView south = new InView(lens, looking(0, 0));
+        double edge = 20 / lens.m00(); // where the picture ends at this distance
+        assertTrue(south.canSee(edge * 1.05, 0, 20, edge * 1.05 + 1, 1, 20.01));
+        assertFalse(south.canSee(edge * 1.2, 0, 20, edge * 1.2 + 1, 1, 20.01));
+        assertTrue(south.canSee(-edge * 1.05 - 1, 0, 20, -edge * 1.05, 1, 20.01));
+    }
+
     @Test
     public void whatIsBehindTheCameraIsLeftOut() {
         InView south = new InView(lens(70, 16 / 9F), looking(0, 0));
