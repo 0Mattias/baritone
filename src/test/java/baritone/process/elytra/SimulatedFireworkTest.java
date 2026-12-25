@@ -21,7 +21,6 @@ import baritone.TestBaritone;
 import baritone.behavior.LookBehavior;
 import baritone.process.ElytraProcess;
 import baritone.process.elytra.pathfinder.Chunk;
-import it.unimi.dsi.fastutil.objects.Object2DoubleArrayMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
@@ -78,7 +77,6 @@ public class SimulatedFireworkTest {
         game.standAt(START);
         TestBaritone.set(Entity.class, game.player, "deltaMovement", SPEED);
         TestBaritone.set(Entity.class, game.player, "bb", new AABB(START.x - 0.3, START.y, START.z - 0.3, START.x + 0.3, START.y + 0.6, START.z + 0.3));
-        TestBaritone.set(Entity.class, game.player, "fluidHeight", new Object2DoubleArrayMap<>()); // not in lava
         // how far the player turns for a move of the mouse
         final OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class);
         TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);

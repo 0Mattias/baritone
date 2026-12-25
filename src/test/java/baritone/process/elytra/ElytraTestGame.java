@@ -61,6 +61,12 @@ public final class ElytraTestGame implements IPlayerContext {
             super(null, null, null, null, null, net.minecraft.world.entity.player.Input.EMPTY, false, null);
         }
 
+        /** Entity asks something of its own for that here, which isn't there without a constructor */
+        @Override
+        public boolean isInLava() {
+            return false;
+        }
+
         @Override
         public boolean isFallFlying() {
             return gliding;
