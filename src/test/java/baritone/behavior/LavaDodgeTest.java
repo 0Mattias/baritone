@@ -19,12 +19,14 @@ package baritone.behavior;
 
 import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -139,6 +141,34 @@ public class LavaDodgeTest {
         world.set(7, FEET + 1, 8, Blocks.STONE.defaultBlockState());
         world.set(7, FEET + 2, 8, Blocks.STONE.defaultBlockState());
         assertEquals("nowhere to go", null, goesTo());
+    }
+
+    /**
+     * Touching it burns us for fifteen seconds, so at the edge of our block the next one counts too
+     */
+    @Test
+    public void looksAtTheBlockThatWeStickOutInto() {
+        floor(0, 15, 0, 15);
+        world.set(10, FEET, 8, lava(2));
+        world.standAt(8.6, FEET, 8.5);
+        assertEquals(null, LavaDodge.whereItComes(world));
+        world.standAt(8.86, FEET, 8.5);
+        assertEquals(new BetterBlockPos(9, FEET, 8), LavaDodge.whereItComes(world));
+    }
+
+    @Test
+    public void knowsWhetherItGetsToTheWayFirst() {
+        floor(0, 15, 0, 15);
+        world.set(12, FEET, 8, lava(0));
+        List<BetterBlockPos> past = Arrays.asList(HERE, HERE.east(), HERE.east(2), HERE.east(2).south());
+        List<BetterBlockPos> away = Arrays.asList(HERE, HERE.west(), HERE.west(2));
+        double[] walks = {0, 5, 10, 40};
+        double[] digs = {0, 60, 120, 125};
+        Long2IntOpenHashMap arrival = LavaDodge.spread(world.world(), HERE); // 30 for a block, and it gets three far
+        assertFalse("we're past it by then", LavaDodge.cutsOff(arrival, past, new double[]{0, 5, 10}));
+        assertTrue("nowhere to wait at its end", LavaDodge.cutsOff(arrival, past, walks));
+        assertTrue(LavaDodge.cutsOff(arrival, past, digs));
+        assertFalse(LavaDodge.cutsOff(arrival, away, new double[]{0, 60, 120}));
     }
 
     @Test

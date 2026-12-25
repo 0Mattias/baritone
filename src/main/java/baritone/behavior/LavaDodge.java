@@ -90,6 +90,35 @@ final class LavaDodge {
     }
 
     /**
+     * Where lava comes in next and touches us, which can be the block beside our own when we stand at the edge
+     */
+    static BetterBlockPos whereItComes(IPlayerContext ctx) {
+        AABB box = ctx.player().getBoundingBox().deflate(0.001);
+        BetterBlockPos feet = ctx.playerFeet();
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, feet.y, box.minZ), BlockPos.containing(box.maxX, feet.y, box.maxZ))) {
+            if (lavaIsComing(ctx.world(), pos)) {
+                return new BetterBlockPos(pos);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param times when we get to each of these
+     * @return Whether lava is there first, or soon after we've come to the end, where we may have to wait
+     */
+    static boolean cutsOff(Long2IntOpenHashMap arrival, List<BetterBlockPos> way, double[] times) {
+        for (int i = 0; i < times.length; i++) {
+            BetterBlockPos pos = way.get(i);
+            int comes = Math.min(arrival.get(pos.asLong()), arrival.get(pos.above().asLong()));
+            if (comes != NEVER && comes <= times[i] + (i == way.size() - 1 ? 60 : 10)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether lava comes in there next, from the side or from above. It takes half a second in the nether, longer elsewhere
      */
     static boolean lavaIsComing(Level world, BlockPos feet) {
