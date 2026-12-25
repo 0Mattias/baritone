@@ -30,8 +30,8 @@ server.
 A bot that says nothing for 20 ticks is lost. When it speaks again it is taken back, without another `hello`: its game may only have stood
 still for a moment. One that said `bye` or lost its connection has to say `hello`.
 
-After a `cannot` a bot is still there. It gets no orders until its `state` shows that it can fly again, with 3 fireworks and 20 points of
-elytra, and then it does. One `why` is for good: `don't know how`, for an order that the bot's version doesn't have.
+After a `cannot` a bot is still there. It gets no orders until its `state` shows that it can fly again, with 3 fireworks and 60 points of
+elytra (more above y 264), and then it does. One `why` is for good: `don't know how`, for an order that the bot's version doesn't have.
 
 When everybody has left, or most of those connected name another tick, the planner starts over with that clock. A single player whose clock is
 more than 200 ticks off is refused.

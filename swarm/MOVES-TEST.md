@@ -20,7 +20,7 @@ In all four games, in this order, because the settings are read when a game join
 #set swarmPlanner 127.0.0.1:4747
 ```
 
-Everybody starts on the ground, more or less together, with 640 fireworks. Bot1 to Bot3 are bots, and `Runner` is the fourth. Refill after each run.
+Everybody joins on the ground, because whoever is in the air when they join is brought down until the others are there. All start with 640 fireworks. Bot1 to Bot3 are bots, and `Runner` is the fourth. Refill after each run.
 Each command says at the end what came of it, and writes all that was said into its `--out` file. Keep those.
 
 | | What | Runs | Pass |

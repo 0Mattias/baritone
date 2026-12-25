@@ -60,6 +60,9 @@ impl Escort {
     pub fn marked(&self) -> impl Iterator<Item = &String> { self.marked.iter() }
 }
 
+/// How far under the lowest height they stay beside a player who goes down.
+const DEEP: f64 = 40.;
+
 /// Ticks until he can be there, if he dives at them.
 fn arrival(foe: Fix, ward: Fix, now: i64) -> f64 { meeting(sub(ward.on(now), foe.on(now)), ward.vel, DIVE.max(len(foe.vel))).unwrap_or(1e4) }
 
@@ -106,8 +109,11 @@ impl Job for Escort {
         let ward = track.fix().expect("known");
         let here = ward.on(v.now);
         let at = |b: &Bot| b.fix().map_or(here, |f| f.on(v.now));
-        // Beside a player who flies lower or higher than that, they do too. From up there they could hit nobody.
-        let y = |h: f64| h.clamp(floor.min(here[1] - 1.), roof.max(here[1] + 1.));
+        // Beside a player who flies lower or higher than that, they do too. From up there they could hit nobody. But nobody
+        // follows them into the void.
+        let y = |h: f64| h.clamp(floor.min((here[1] - 1.).max(floor - DEEP)), roof.max(here[1] + 1.));
+        let falls = here[1] + 10. * ward.vel[1].min(0.) < floor - DEEP;
+        let vel = if falls { [ward.vel[0], 0., ward.vel[2]] } else { ward.vel };
 
         // Who is about, and who of them is up to something.
         let mut foes: Vec<(f64, &String, Fix)> = vec![];
@@ -190,7 +196,7 @@ impl Job for Escort {
                     mine.insert(b.id.clone(), (*own).clone());
                     names.sort_by_key(|n| n != *own);
                 }
-                acts.insert(b.id.clone(), if len(sub(place, at(b))) > 40. { b.go(place, ward.vel, v.now) } else { Act::Guard { other: self.set.ward.clone(), off: sub(place, here), at: ward.at, vel: ward.vel, from: ward.t, foes: names, out: self.set.out } });
+                acts.insert(b.id.clone(), if falls || len(sub(place, at(b))) > 40. { b.go(place, vel, v.now) } else { Act::Guard { other: self.set.ward.clone(), off: sub(place, here), at: ward.at, vel: ward.vel, from: ward.t, foes: names, out: self.set.out } });
             }
             self.own = mine;
         }
@@ -201,7 +207,7 @@ impl Job for Escort {
             let i = (0..free.len()).min_by(|a, b| len(sub(p, at(free[*a]))).total_cmp(&len(sub(p, at(free[*b]))))).expect("counted");
             let b = free.remove(i);
             net.push(p);
-            acts.insert(b.id.clone(), self.place(b, at(b), p, ward, v.now, &y));
+            acts.insert(b.id.clone(), self.place(b, at(b), p, vel, v.now, &y));
         }
         // The others all round, each where it was before.
         self.slots.retain(|b, _| v.crew.iter().any(|c| c.id == *b));
@@ -214,7 +220,7 @@ impl Job for Escort {
             let up = if self.slots[&b.id] % 2 == 0 { 0.5 } else { -0.2 };
             let p = add(here, mul([a.cos(), up, a.sin()], wide));
             net.push(p);
-            acts.insert(b.id.clone(), self.place(b, at(b), p, ward, v.now, &y));
+            acts.insert(b.id.clone(), self.place(b, at(b), p, vel, v.now, &y));
         }
         let what = if self.duty.is_empty() { format!("flying with {}", self.set.ward) } else { format!("keeping {} off {}", met.iter().map(|m| m.1.as_str()).collect::<Vec<_>>().join(" and "), self.set.ward) };
         Plan { stage: Stage::Going(what), acts, net }
@@ -223,8 +229,8 @@ impl Job for Escort {
 
 impl Escort {
     /// To a place that moves with the player. From far behind that takes more speed than fireworks give.
-    fn place(&self, b: &Bot, me: Vec3, p: Vec3, ward: Fix, now: i64, y: &dyn Fn(f64) -> f64) -> Act {
+    fn place(&self, b: &Bot, me: Vec3, p: Vec3, vel: Vec3, now: i64, y: &dyn Fn(f64) -> f64) -> Act {
         let p = [p[0], y(p[1]), p[2]];
-        if len(sub(p, me)) > 40. { b.go(p, ward.vel, now) } else { Act::Fly { at: p, vel: ward.vel, from: now } }
+        if len(sub(p, me)) > 40. { b.go(p, vel, now) } else { Act::Fly { at: p, vel, from: now } }
     }
 }

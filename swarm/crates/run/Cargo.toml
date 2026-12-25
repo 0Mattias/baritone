@@ -4,6 +4,7 @@ description = "Connects the planner to real bots, flies the fleeing flyer of the
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+default-run = "swarm-run"
 
 [dependencies]
 swarm-link.workspace = true
