@@ -1019,6 +1019,11 @@ public class SwarmSkillTest {
         this.yard.stand(8, 61, 8);
         this.begin(SwarmTask.at(SwarmTask.Kind.OUT, "o", null)).onTick(false, true);
         assertTrue(this.presses(Input.MOVE_FORWARD));
+        // one deeper, the bank down there is no way out
+        this.yard.put(7, 60, 8, Blocks.LAVA);
+        final BlockPos below = new BlockPos(7, 60, 8);
+        assertNull("the lava would run in", SwarmUseProcess.bankToCut(this.yard.world(), below, Set.of()));
+        assertEquals("up first", below.above(), SwarmUseProcess.wayToBank(this.yard.world(), below, Set.of()).get(1));
     }
 
     /**

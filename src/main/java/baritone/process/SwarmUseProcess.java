@@ -90,7 +90,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final int OUT_PLACES = 4000;
     // it swims a block in half a second, and each half second in lava costs as much as an arrow
     private static final int LONG_WAY = 3;
-    private static final int BANK_TICKS = 40;
+    private static final int BANK_TICKS = 100; // stone takes 40 to 60, with nothing under its feet
     private static final int BLIND_TICKS = 20;
     // a bite takes 32 ticks, and a slow server takes longer
     private static final int EAT_TICKS = 100;
@@ -1076,6 +1076,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
      */
     static BlockPos bankToCut(final Level world, final BlockPos feet, final Set<BlockPos> hopeless) {
         for (final BlockPos level : new BlockPos[]{feet.above(), feet}) {
+            if (isWet(world, level)) {
+                continue; // further down it would only run in there
+            }
             for (final Direction side : Direction.Plane.HORIZONTAL) {
                 final BlockPos floor = level.relative(side).below();
                 final BlockPos[] room = {level.relative(side).above(), level.relative(side)};
