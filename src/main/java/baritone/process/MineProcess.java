@@ -77,6 +77,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private final Death death;
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
+    private volatile int offLevel; // the closest we've been to the level that we explore on. paths are calculated on other threads
     private boolean failedWithoutOres;
     // stops when there are none in the loaded chunks, whatever exploreForBlocks says
     private boolean onlyKnown;
@@ -222,6 +223,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     // synchronized as a rescan can still run, see there
     private synchronized void changedLegitMine() {
         wasLegit = Baritone.settings().legitMine.value;
+        branchPointRunaway = null; // it keeps to its level only with this on
         if (wasLegit && !knownOreLocations.isEmpty()) {
             // those were found through the walls, and so was the way that we're on
             knownOreLocations = new ArrayList<>();
@@ -339,7 +341,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 return new GoalYLevel(y);
             }*/
             branchPoint = ctx.playerFeet();
+            offLevel = Integer.MAX_VALUE;
         }
+        offLevel = Math.min(offLevel, Math.abs(ctx.playerFeet().y - y));
         // TODO shaft mode, mine 1x1 shafts to either side
         // TODO also, see if the GoalRunAway with maintain Y at 11 works even from the surface
         if (branchPointRunaway == null) {
@@ -347,6 +351,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             // costs less than ten times (AbstractNodeCostSearch.COEFFICIENTS) what it gets us closer. that's 21 at first,
             // and a tunnel through deepslate costs 39 a block with an iron pickaxe and 99 with a wooden one
             double weight = exploreAtAnyCost ? 5 : 1;
+            int level = y;
             branchPointRunaway = new GoalRunAway(1, y, branchPoint) {
                 @Override
                 public boolean isInGoal(int x, int y, int z) {
@@ -355,7 +360,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
 
                 @Override
                 public double heuristic(int x, int y, int z) {
-                    return super.heuristic(x, y, z) * weight;
+                    return super.heuristic(x, y, z) * weight + (legit ? leavingLevel(Math.abs(y - level), offLevel) : 0);
                 }
 
                 @Override
@@ -373,6 +378,19 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
      */
     static int exploringLevel(int wanted, int bottom) {
         return wanted < bottom ? bottom + 15 : wanted;
+    }
+
+    /**
+     * A tunnel costs a lot, and a cave nothing. So with enough time to search, on a fast computer, the way up from the
+     * bottom of the nether to its open caves looked better than any tunnel, and there's nothing to find up there. Only for
+     * legitMine: who sees through walls finds as much on the way through a cave
+     *
+     * @param off     How far from the level a place is
+     * @param closest How far from it we've been at the closest
+     * @return What it takes to make up for going there: nothing for a few blocks around lava or bedrock
+     */
+    static double leavingLevel(int off, int closest) {
+        return Math.max(0, off - closest - 5) * 40D;
     }
 
     /**
