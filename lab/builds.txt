@@ -107,3 +107,4 @@ n26.1 3502f06551c39fa47c5c4ebf14f9f437a2774727 26.1.2 claude/fork-next-19-26.1
 n26.2 e731b5bcc32ebd68e179502a0e9eb61b37ccf449 26.2 claude/fork-next-19-26.2
 A1 8fa4d3bfcf41fcb2da618b65dd18a6c9a63daa31 claude/known-A: any solid ground, no bastions
 A2 320a2c99052164085a778b1d67ca271b72aaf220 claude/known-A: A1, and it tries the spots nearby one after the other
+A3 b36f0ba63501028f6e9f606142437610dfac14d6 claude/known-A: A2, and as far away from fire as from lava

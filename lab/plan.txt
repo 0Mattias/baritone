@@ -1,2 +1,4 @@
-# on trees that stay, claude/known-A against the fork
-A2-trees | known_A | A2 vs g19 | leaves,clearing,low --n 4
+# claude/known-A as it's handed over, against the fork
+A3-routes*2 | flights | A3 vs g19 | routes --vs --n 1
+A3-trees | known_A | A3 vs g19 | leaves,clearing,low,fire --n 4
+A3-bastion | known_A | A3 | bastion --n 8
