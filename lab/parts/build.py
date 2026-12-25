@@ -15,15 +15,15 @@ item replace entity @p hotbar.0 with cobblestone 64
 item replace entity @p hotbar.1 with oak_stairs 64
 item replace entity @p hotbar.2 with diamond_pickaxe
 tp @p 17.5 -60 27020.5
-(3 s)"""); b.t("#sel 1 10 -60 27010", "#sel 2 10 -60 27011", "#sel copy 10 -60 27010", "#sel paste 20 -60 27020"); said = b.wait("found no way to place them", 60); b.t("#stop")
-    n = b.fill("fill 0 -63 27000 47 -61 27047 glass replace air"); b.c("fill 0 -60 27000 47 -50 27047 air"); return said, n
+(3 s)"""); b.t("#sel 1 10 -60 27010", "#sel 2 10 -60 27011", "#sel copy 10 -60 27010", "#sel paste 20 -60 27020"); said = b.wait("found no way to place them|Done building", 60); right = b.passed("block 20 -60 27021 oak_stairs[facing=south,half=top]"); b.t("#stop")
+    n = b.fill("fill 0 -63 27000 47 -61 27047 glass replace air"); b.c("fill 0 -60 27000 47 -50 27047 air"); return bool(said) and (right or "no way" in str(said)), n, right
 
 
 def C1(b):
     "A stair that nobody can place"
-    said, n = stair(b); b.check("C1", C1.__doc__, bool(said) and n == 0, f"pauses {bool(said)}, {n} blocks of ground dug", "pauses, none")
+    ok, n, right = stair(b); b.check("C1", C1.__doc__, ok and n == 0, f"placed right {right}, or pauses {ok and not right}, {n} blocks of ground dug", "one of the two, none")  # since 09136bd25 he can place it
 def C1old(b):
-    said, n = stair(b); b.lab.say(f"C1 in the build before: pauses {bool(said)}, {n} blocks of ground dug. The list expects 6 to 8")
+    ok, n, right = stair(b); b.lab.say(f"C1 in the build before: placed right {right}, or pauses {ok and not right}, {n} blocks of ground dug. The list expects 6 to 8")
 
 
 def C2(b):

@@ -306,8 +306,9 @@ def c7_4(b):
     b.g.do("render on")
     try: b.c("tp @p 100.5 -20 1700.5", "(3 s)", "(8 s)"); y = b.pos()[1]; b.t("#surface", "(1 s)")
     finally: b.g.do("render off")
-    first = [l for l in b.chat() if re.search("Going to|Already at surface|No higher", l)][:1]; t = b.near(100, 40, 1700, 89); time.sleep(1); early = len(b.said("Already at surface")); b.t("#surface", "(0.5 s)"); two_ = len(b.said("Already at surface")) - early
-    b.t("#stop"); b.c("fill 92 -60 1692 108 39 1708 air"); b.check("7.4", c7_4.__doc__, bool(t and two_), f"from y {y:.0f}, the first says {first}, up in {sec(t)}, 'Already at surface' {early} times at the first and {two_} at the second", "within 90 s, and the second says so")
+    # since c44e9cc0e it goes to the closest place under the sky, here beside the rock and not on top
+    first = [l for l in b.chat() if re.search("Going to|Already at surface|No higher", l)][:1]; m = re.search(r"x=(-?\d+),y=(-?\d+),z=(-?\d+)", "".join(first)); to = [int(v) for v in m.groups()] if m else [100, 40, 1700]; t = b.near(*to, 89); time.sleep(1); early = len(b.said("Already at surface")); b.t("#surface", "(0.5 s)"); two_ = len(b.said("Already at surface")) - early
+    sky = b.passed(f"blocks {to[0]} {to[1]} {to[2]} {to[0]} 60 {to[2]} {to[0]} 100 {to[2]} all"); b.t("#stop"); b.c("fill 92 -60 1692 108 39 1708 air"); b.check("7.4", c7_4.__doc__, bool(t and two_ and sky), f"from y {y:.0f}, the first says {first}, there in {sec(t)}, open sky above it {sky}, 'Already at surface' {early} times at the first and {two_} at the second", "there within 90 s, under the open sky, and the second says so")
 
 
 def c7_5(b):
