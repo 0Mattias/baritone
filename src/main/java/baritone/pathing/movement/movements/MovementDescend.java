@@ -303,7 +303,8 @@ public class MovementDescend extends Movement {
 
         BlockPos playerFeet = ctx.playerFeet();
         BlockPos fakeDest = new BlockPos(dest.getX() * 2 - src.getX(), dest.getY(), dest.getZ() * 2 - src.getZ());
-        if ((playerFeet.equals(dest) || playerFeet.equals(fakeDest)) && (MovementHelper.isLiquid(ctx, dest) || ctx.player().position().y - dest.getY() < 0.5)) { // lilypads
+        if ((playerFeet.equals(dest) || playerFeet.equals(fakeDest)) && (MovementHelper.isLiquid(ctx, dest) || ctx.player().position().y - dest.getY() < 0.5) // lilypads
+                && (ctx.player().onGround() || MovementHelper.isLiquid(ctx, dest) || !hurtsBehindDest())) { // until we stand there's still some braking to do. but in deep water we never do
             // Wait until we're actually on the ground before saying we're done because sometimes we continue to fall if the next action starts immediately
             return state.setStatus(MovementStatus.SUCCESS);
             /* else {
@@ -328,7 +329,12 @@ public class MovementDescend extends Movement {
                             new Vec3(destX, dest.getY(), destZ),
                             ctx.playerRotations()).withPitch(ctx.playerRotations().getPitch()),
                     false
-            )).setInput(Input.MOVE_FORWARD, true);
+            ));
+            // off the edge at a walk we get a quarter of a block past the middle however hard we brake, and as we're wide
+            // that's enough to touch what is behind there. so only a tap at a time
+            Vec3 motion = ctx.player().getDeltaMovement();
+            double ahead = motion.x * (dest.getX() - src.getX()) + motion.z * (dest.getZ() - src.getZ());
+            state.setInput(Input.MOVE_FORWARD, !ctx.player().onGround() || ahead < 0.02 || !hurtsBehindDest());
             return state;
         }
         double diffX = ctx.player().position().x - (dest.getX() + 0.5);
@@ -391,6 +397,20 @@ public class MovementDescend extends Movement {
         BlockPos into = dest.subtract(src.below()).offset(dest);
         for (int y = 0; y <= 2; y++) { // we could hit any of the three blocks
             if (MovementHelper.avoidWalkingInto(BlockStateInterface.get(ctx, into.above(y)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The same without water, which most lakes have behind their first block. To touch that does no harm
+     */
+    private boolean hurtsBehindDest() {
+        BlockPos into = dest.subtract(src.below()).offset(dest);
+        for (int y = 0; y <= 2; y++) {
+            BlockState state = BlockStateInterface.get(ctx, into.above(y));
+            if (MovementHelper.avoidWalkingInto(state) && !MovementHelper.isWater(state)) {
                 return true;
             }
         }
