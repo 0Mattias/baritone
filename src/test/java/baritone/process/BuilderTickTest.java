@@ -805,6 +805,47 @@ public class BuilderTickTest {
     }
 
     /**
+     * How often a tick looks at one block of the wall, with a carpet to lay on that much of the floor of a closed room
+     */
+    private int looksAtTheWall(int length) {
+        BlockState[][][] room = new BlockState[7][7][5];
+        for (int x = 0; x < 7; x++) {
+            for (int y = 0; y < 5; y++) {
+                for (int z = 0; z < 7; z++) {
+                    boolean inside = x > 0 && x < 6 && y > 0 && y < 4 && z > 0 && z < 6;
+                    put(8 + x, 64 + y, 8 + z, inside ? Blocks.AIR : Blocks.STONE);
+                    room[x][z][y] = (!inside ? Blocks.STONE : y == 1 && z <= length ? Blocks.RED_CARPET : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        int[] looks = new int[1];
+        standAt(3, 64, 14);
+        player.getInventory().setItem(0, new ItemStack(Items.RED_CARPET, 64));
+        builder.build("room", new StaticSchematic(room) {
+            @Override
+            public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+                if (x == 0 && y == 1 && z == 3) {
+                    looks[0]++;
+                }
+                return super.desiredState(x, y, z, current, approxPlaceable);
+            }
+        }, new Vec3i(8, 64, 8));
+        builder.onTick(false, true);
+        assertTrue(builder.isPaused());
+        return looks[0];
+    }
+
+    /**
+     * It looked through all of the room again for every place in there, on every tick
+     */
+    @Test
+    public void looksThroughAClosedRoomOnlyOnce() {
+        int looks = looksAtTheWall(1);
+        assertTrue(looks + " looks", looks > 0);
+        assertTrue(looksAtTheWall(5) + " looks instead of " + looks, looksAtTheWall(5) <= 2 * looks);
+    }
+
+    /**
      * Something above and around a hole, and the way to it leads through the ground
      */
     @Test

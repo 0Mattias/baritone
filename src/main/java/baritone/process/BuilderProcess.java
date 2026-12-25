@@ -208,6 +208,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BlockState, Integer> inTheWay = new HashMap<>(); // and what has to stay, as of the last fullRecalc
     private int outsideWorld; // and what's too high up or too far down for any block
     private final Set<BetterBlockPos> open = new HashSet<>(); // see isOpen, for this tick
+    private final Set<BetterBlockPos> closed = new HashSet<>(); // and what isn't. a room is asked about once for every place in it
     private Set<BetterBlockPos> goingToPlace = Collections.emptySet(); // as of the last tick
     private volatile LongOpenHashSet onlyOnesToClickOn = new LongOpenHashSet(); // see findOnlyOnesToClickOn. replaced and never changed, searches read it
     private final Map<BetterBlockPos, Attempts> attempts = new HashMap<>(); // of those, see mayDependOnTheSpot
@@ -1827,6 +1828,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private Goal assemble(BuilderCalculationContext bcc, List<BlockState> approxPlaceable, boolean logMissing) {
         open.clear();
+        closed.clear();
         List<BetterBlockPos> placeable = new ArrayList<>();
         List<BetterBlockPos> breakable = new ArrayList<>();
         List<BetterBlockPos> sourceLiquids = new ArrayList<>();
@@ -2110,6 +2112,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether that's more than a hole that is closed all around, unless we are in there
      */
     private boolean isOpen(BuilderCalculationContext bcc, BetterBlockPos spot) {
+        if (closed.contains(spot)) {
+            return false;
+        }
         BetterBlockPos feet = ctx.playerFeet();
         Set<BetterBlockPos> seen = new HashSet<>();
         Deque<BetterBlockPos> next = new ArrayDeque<>();
@@ -2130,6 +2135,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         if (next.isEmpty()) {
+            closed.addAll(seen); // we've been to all of it
             return false;
         }
         open.addAll(seen);
