@@ -60,6 +60,7 @@ import static baritone.api.pathing.movement.ActionCosts.COST_INF;
 public final class MineProcess extends BaritoneProcessHelper implements IMineProcess {
 
     private static final int MAX_LOOKED_AT = 50000;
+    private static final int TICKS_WITHOUT_TOOL = 40; // it may only be on its way from one slot to another
 
     private BlockOptionalMetaLookup filter;
     private List<BlockPos> knownOreLocations;
@@ -67,6 +68,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     private Map<BlockPos, Long> anticipatedDrops;
     private final DroppedItems drops = new DroppedItems();
     private final Set<Block> withoutTool = new HashSet<>(); // those we said so about
+    // of what we're after, what no tool on the hotbar gets anything out of. replaced and never changed, scans read it
+    private volatile Set<Block> outOfReach = Collections.emptySet();
+    private int ticksWithoutTool; // for any of it
+    private final Death death;
     private BlockPos branchPoint;
     private GoalRunAway branchPointRunaway;
     private boolean failedWithoutOres;
@@ -79,6 +84,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
 
     public MineProcess(Baritone baritone) {
         super(baritone);
+        this.death = new Death(baritone);
     }
 
     @Override
@@ -90,6 +96,13 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         if (ctx.world().dimension() != dimension) { // died, or went through a portal
             logDirect("I was mining in another dimension, so I stopped. Say mine again to go on here");
+            baritone.getInputOverrideHandler().clearAllKeys();
+            cancel();
+            return null;
+        }
+        // from a bed it would go on without its tools. whoever gives a swarm its work decides about that
+        if (death.isBehindUs() && !onlyKnown) {
+            logDirect("I died, so I stopped mining. Say mine again to go on once you have your things back");
             baritone.getInputOverrideHandler().clearAllKeys();
             cancel();
             return null;
@@ -130,6 +143,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             changedLegitMine();
         }
         checkDropsWeStandOn();
+        checkTools();
         failedWithoutOres &= knownOreLocations.isEmpty();
         updateLoucaSystem();
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
@@ -155,6 +169,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         Optional<BlockPos> shaft = curr.stream()
                 .filter(pos -> pos.getX() == ctx.playerFeet().getX() && pos.getZ() == ctx.playerFeet().getZ())
                 .filter(pos -> pos.getY() >= ctx.playerFeet().getY())
+                .filter(pos -> !outOfReach.contains(BlockStateInterface.get(ctx, pos).getBlock()))
                 .filter(pos -> !(BlockStateInterface.get(ctx, pos).getBlock() instanceof AirBlock)) // after breaking a block, it takes mineGoalUpdateInterval ticks for it to actually update this list =(
                 .min(Comparator.comparingDouble(ctx.playerFeet().above()::distSqr));
         baritone.getInputOverrideHandler().clearAllKeys();
@@ -241,6 +256,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (filter == null) {
             return null;
         }
+        filter = withinReach(filter);
 
         boolean legit = Baritone.settings().legitMine.value;
         // an item can fall or drift away on water. where it was when we last looked for ores there's nothing now, and until
@@ -259,6 +275,14 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 Goal goal = GoalOres.of(locs2.stream().map(loc -> coalesce(loc, locs2, context)).toArray(Goal[]::new));
                 return new PathingCommand(goal, legit ? PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH : PathingCommandType.REVALIDATE_GOAL_AND_PATH);
             }
+        }
+        if (filter.blocks().isEmpty()) {
+            // what it got before that has been picked up by now
+            if (ticksWithoutTool < TICKS_WITHOUT_TOOL) {
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+            sayNoTool("I stopped mining. Put one there and say mine again to go on");
+            return null;
         }
         // we don't know any ore locations at the moment
         if (!legit && !Baritone.settings().exploreForBlocks.value) {
@@ -319,10 +343,62 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         return filter != null && filter.has(block);
     }
 
-    // it takes longer, but every block can be broken with any tool, or with none. there's just nothing left of it then
+    /**
+     * Every block can be broken with any tool, or with none. It takes longer, and there's just nothing left of it then. So
+     * what we have no tool for is left alone, until there is one
+     */
+    private void checkTools() {
+        BlockOptionalMetaLookup filter = this.filter;
+        // whoever gives a swarm its work sees what it carries, and what comes of it
+        if (filter == null || onlyKnown || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
+            outOfReach = Collections.emptySet();
+            ticksWithoutTool = 0;
+            return;
+        }
+        ToolSet tools = new ToolSet(ctx.player());
+        Set<Block> without = new LinkedHashSet<>();
+        boolean any = false;
+        for (BlockOptionalMeta bom : filter.blocks()) {
+            Block block = bom.getBlock();
+            if (block.defaultBlockState().requiresCorrectToolForDrops()
+                    && !ctx.player().getInventory().getItem(tools.getBestSlot(block, Baritone.settings().preferSilkTouch.value, true)).isCorrectToolForDrops(block.defaultBlockState())) {
+                without.add(block);
+            } else {
+                any = true;
+            }
+        }
+        outOfReach = without;
+        withoutTool.retainAll(without);
+        if (any) {
+            ticksWithoutTool = 0;
+            if (withoutTool.addAll(without)) {
+                sayNoTool("I'm leaving that alone");
+            }
+        } else {
+            ticksWithoutTool++;
+            baritone.getInventoryBehavior().fetch(stack -> !ToolSet.isSaved(stack) && without.stream().anyMatch(block -> stack.isCorrectToolForDrops(block.defaultBlockState())));
+        }
+    }
+
+    private void sayNoTool(String so) {
+        String what = outOfReach.stream().map(block -> block.getName().getString()).distinct().collect(Collectors.joining(", "));
+        logDirect("No usable tool on the hotbar gets anything out of " + what + ", so " + so);
+        if (Baritone.settings().notificationOnMineFail.value && ticksWithoutTool > 0) {
+            logNotification("No usable tool on the hotbar gets anything out of " + what + ", so " + so, true);
+        }
+    }
+
+    private BlockOptionalMetaLookup withinReach(BlockOptionalMetaLookup filter) {
+        Set<Block> without = this.outOfReach;
+        return without.isEmpty() ? filter : new BlockOptionalMetaLookup(filter.blocks().stream()
+                .filter(bom -> !without.contains(bom.getBlock()))
+                .toArray(BlockOptionalMeta[]::new));
+    }
+
+    // whoever has a bot in a swarm wants to know at least
     private void checkTool(CalculationContext context, BlockPos nearest) {
         BlockState state = context.bsi.get0(nearest);
-        if (!state.requiresCorrectToolForDrops() || !isMining(state.getBlock()) || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
+        if (!onlyKnown || !state.requiresCorrectToolForDrops() || !isMining(state.getBlock()) || Baritone.settings().assumeExternalAutoTool.value || ctx.playerController().getGameType().isCreative()) {
             return;
         }
         int slot = context.toolSet.getBestSlot(state.getBlock(), Baritone.settings().preferSilkTouch.value, true);
@@ -341,6 +417,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         }
         if (Baritone.settings().legitMine.value) {
             return;
+        }
+        filter = withinReach(filter);
+        if (filter.blocks().isEmpty()) {
+            return; // the next tick says so
         }
         List<BlockPos> dropped = droppedItemsScan();
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped);
@@ -373,7 +453,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         if (Baritone.settings().internalMiningAirException.value && state.getBlock() instanceof AirBlock) {
             return true;
         }
-        return filter.has(state) && plausibleToBreak(context, pos);
+        return filter.has(state) && !outOfReach.contains(state.getBlock()) && plausibleToBreak(context, pos);
     }
 
     private Goal coalesce(BlockPos loc, List<BlockPos> locs, CalculationContext context) {
@@ -805,6 +885,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         this.anticipatedDrops = new HashMap<>();
         this.drops.clear();
         this.withoutTool.clear();
+        this.outOfReach = Collections.emptySet();
+        this.ticksWithoutTool = 0;
+        this.death.forget();
         if (filter != null) {
             baritone.getPathingControlManager().orderGiven(this);
             this.dimension = ctx.world().dimension();
