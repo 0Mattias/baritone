@@ -390,7 +390,9 @@ final class SwarmGround implements SwarmWork.Ground {
             return ONLY_WALK; // nobody digs through somebody's barn for some wheat
         }
         if (task.gently) {
-            return ONLY_WALK; // it only makes room, and that may be a house next door
+            // it only makes room, and there may be somebody's house next door
+            return new SwarmLimits(task.off, NOWHERE, (x, y, z, current) ->
+                    !this.scaffolding.contains(BlockPos.asLong(x, y, z)) || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()));
         }
         if (this.anyWay) {
             return new SwarmLimits(task.off, null, null);
@@ -413,7 +415,8 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     private void walk(final SwarmTask task) {
-        baritone.getSwarmWalkProcess().walk(new SwarmWalkProcess.About(task.to[0], task.to[1], task.to[2], task.near, task.high));
+        baritone.getSwarmWalkProcess().walk(task.out != null ? new SwarmWalkProcess.Outside(task.out, task.to[1], task.high)
+                : new SwarmWalkProcess.About(task.to[0], task.to[1], task.to[2], task.near, task.high));
     }
 
     @Override
@@ -590,7 +593,8 @@ final class SwarmGround implements SwarmWork.Ground {
         progress.done = state == SwarmWalkProcess.State.ARRIVED;
         progress.noWay = state == SwarmWalkProcess.State.NO_WAY;
         final BlockPos feet = ctx.playerFeet();
-        progress.away = Math.max(0, Math.hypot(feet.getX() - task.to[0], feet.getZ() - task.to[2]) - task.near);
+        progress.away = task.out != null ? SwarmWalkProcess.Outside.stepsOut(task.out, feet.getX(), feet.getZ())
+                : Math.max(0, Math.hypot(feet.getX() - task.to[0], feet.getZ() - task.to[2]) - task.near);
         return progress;
     }
 

@@ -323,9 +323,18 @@ public class SwarmGroundTest {
     @Test
     public void makesRoomWithoutBreakingAnything() {
         this.yard.stand(1, 64, 1);
-        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true);
+        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true, new SwarmBox(-3, 60, -2, 6, 70, 9));
         assertNull(this.ground.begin(go));
         assertEquals(COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(5, 63, 1, Blocks.DIRT.defaultBlockState()), 0);
+        this.ground.isPlacing(new BlockPos(5, 63, 2), new ItemStack(Items.DIRT));
+        final CalculationContext context = new CalculationContext(this.yard.baritone);
+        assertEquals(COST_INF, context.costOfPlacingAt(5, 65, 1, Blocks.AIR.defaultBlockState()), 0);
+        assertEquals(COST_INF, context.breakCostMultiplierAt(5, 63, 1, Blocks.DIRT.defaultBlockState()), 0);
+        assertEquals("what it stood on itself", 1, context.breakCostMultiplierAt(5, 63, 2, Blocks.DIRT.defaultBlockState()), 0);
+        final Goal out = this.walk.onTick(false, true).goal;
+        assertFalse(out.isInGoal(6, 64, 1));
+        assertTrue("whichever side", out.isInGoal(7, 64, 1) && out.isInGoal(1, 64, -3) && out.isInGoal(-4, 66, 1));
+        assertTrue("north is nearest", out.heuristic(1, 64, 0) < out.heuristic(1, 64, 1) && out.heuristic(2, 64, 1) == out.heuristic(1, 64, 1));
         this.wait(40);
         this.walk.onTick(true, true);
         assertTrue(this.ground.look(go).noWay);

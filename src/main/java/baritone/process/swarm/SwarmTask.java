@@ -239,9 +239,14 @@ public final class SwarmTask {
      */
     public final boolean fresh;
     /**
-     * For {@link Kind#GO}: nothing gets broken or placed on the way, and with no way like that it says so
+     * For {@link Kind#GO}: nothing gets placed on the way, nor broken but what it put there itself to stand on, and with no
+     * way like that it says so
      */
     public final boolean gently;
+    /**
+     * For {@link Kind#GO}: anywhere outside of this will do, whichever side of it is nearest. Or {@code null}
+     */
+    public final SwarmBox out;
 
     private SwarmTask(final Kind kind, final String job, final Fields fields) {
         this.kind = kind;
@@ -269,6 +274,7 @@ public final class SwarmTask {
         this.stay = fields.stay;
         this.fresh = fields.fresh;
         this.gently = fields.gently;
+        this.out = fields.out;
     }
 
     /**
@@ -298,6 +304,7 @@ public final class SwarmTask {
         private boolean stay;
         private boolean fresh;
         private boolean gently;
+        private SwarmBox out;
     }
 
     public static SwarmTask halt(final String job) {
@@ -305,15 +312,16 @@ public final class SwarmTask {
     }
 
     public static SwarmTask go(final String job, final int[] to, final int near) {
-        return go(job, to, near, HILL, false);
+        return go(job, to, near, HILL, false, null);
     }
 
-    public static SwarmTask go(final String job, final int[] to, final int near, final int high, final boolean gently) {
+    public static SwarmTask go(final String job, final int[] to, final int near, final int high, final boolean gently, final SwarmBox out) {
         final Fields fields = new Fields();
         fields.to = to;
         fields.near = near;
         fields.high = high;
         fields.gently = gently;
+        fields.out = out;
         return new SwarmTask(Kind.GO, job, fields);
     }
 
@@ -501,7 +509,7 @@ public final class SwarmTask {
                 return halt(job);
             case "go":
                 return go(job, SwarmBox.readSpot(act.getAsJsonArray("to")), Math.max(0, Math.min(64, act.get("near").getAsInt())), act.has("high") ? Math.max(0, Math.min(ANY, act.get("high").getAsInt())) : HILL,
-                        act.has("gently") && act.get("gently").getAsBoolean());
+                        act.has("gently") && act.get("gently").getAsBoolean(), act.has("out") ? SwarmBox.read(act.getAsJsonArray("out")) : null);
             case "build":
                 return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off(act));
             case "farm":
