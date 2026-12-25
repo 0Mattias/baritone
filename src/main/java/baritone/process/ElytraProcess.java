@@ -695,6 +695,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         this.badLandingSpots.clear();
+        this.noJumpFromWater = false; // that was said about the last flight
         this.pathTo0(destination, false);
     }
 
