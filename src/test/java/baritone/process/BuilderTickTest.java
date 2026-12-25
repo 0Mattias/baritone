@@ -1757,6 +1757,58 @@ public class BuilderTickTest {
         assertTrue("after " + after, after >= 15 && after < 60);
     }
 
+    // a door, a gate or a trapdoor that stands otherwise than planned
+
+    private int clicksUntilDone(BlockState there, BlockState wanted, boolean stays) {
+        put(11, 64, 9, there);
+        standAt(12, 64, 9);
+        lookingAt = new BlockPos(11, 64, 9);
+        builder.build("door", new StaticSchematic(new BlockState[][][]{{{wanted}}}), new Vec3i(11, 64, 9));
+        int clicks = 0;
+        BlockState now = there;
+        for (int tick = 0; tick < 3000 && (tick == 0 || builder.isActive()); tick++) {
+            builder.onTick(false, true);
+            assertFalse("breaks it", clicks());
+            if (baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) {
+                clicks++;
+                now = now.cycle(BlockStateProperties.OPEN);
+                put(11, 64, 9, stays ? now : there);
+            }
+        }
+        assertFalse("never done", builder.isActive());
+        assertSays("Done building");
+        return clicks;
+    }
+
+    @Test
+    public void opensAndShutsTheDoorsInTheEnd() {
+        for (Block block : new Block[]{Blocks.OAK_DOOR, Blocks.OAK_FENCE_GATE, Blocks.OAK_TRAPDOOR}) {
+            BlockState shut = block.defaultBlockState();
+            BlockState open = shut.setValue(BlockStateProperties.OPEN, true);
+            if (block != Blocks.OAK_TRAPDOOR) {
+                assertEquals(1, clicksUntilDone(open, shut, true));
+            }
+            assertEquals(1, clicksUntilDone(shut, open, true));
+            assertEquals(0, clicksUntilDone(shut, shut, true));
+            assertEquals(0, clicksUntilDone(open, open, true));
+        }
+        assertFalse(chat.stream().anyMatch(line -> line.contains("Left")));
+    }
+
+    @Test
+    public void doesNotOpenAndShutADoorForEver() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        int clicks = clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true), shut, false);
+        assertTrue(clicks + " clicks", clicks > 0 && clicks < 6);
+        assertSays("Left 1 door");
+    }
+
+    @Test
+    public void leavesADoorWithPowerAlone() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        assertEquals(0, clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true).setValue(BlockStateProperties.POWERED, true), shut, true));
+    }
+
     /**
      * Beside the end of another track it turns to that as soon as it's there. That's no reason to place it for ever
      */
