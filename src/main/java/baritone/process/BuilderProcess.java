@@ -676,7 +676,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (!valid(current, desired, false)) {
             return false;
         }
-        if (!(desired.getBlock() instanceof BaseRailBlock)) {
+        if (desired == null || !(desired.getBlock() instanceof BaseRailBlock)) {
             return true;
         }
         long hash = BetterBlockPos.longHash(x, y, z);
@@ -1897,7 +1897,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     // on the way through it, or as it was placed. far away we don't see it any more, so remember it
     private void noteWhetherOpen(BetterBlockPos pos, BlockState current, BlockState desired, boolean isRight) {
-        if (!opensByHand(desired) || desired.hasProperty(DoorBlock.HALF) && desired.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER) {
+        if (desired == null || !opensByHand(desired) || desired.hasProperty(DoorBlock.HALF) && desired.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER) {
             return;
         }
         if (isRight && isOpenOtherwise(current, desired)) {
@@ -1909,7 +1909,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     // two that were there before the build. only breaking one of them would join them, and all that's in it would lie around
     private void noteSmallChests(BlockPos pos, BlockState current, BlockState desired, boolean isRight) {
-        if (!(desired.getBlock() instanceof ChestBlock) || Baritone.settings().buildIgnoreExisting.value) {
+        if (desired == null || !(desired.getBlock() instanceof ChestBlock) || Baritone.settings().buildIgnoreExisting.value) {
             return;
         }
         if (isRight && staysAnotherChest(current, desired, pos)) {
