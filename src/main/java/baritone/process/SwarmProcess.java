@@ -131,6 +131,15 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     /**
+     * The builder found no way that leaves everything else as it is
+     *
+     * @return Whether it may jump down further now, which is worth another look before it digs
+     */
+    boolean jumpsDownFirst() {
+        return this.ground.jumpsDownFirst();
+    }
+
+    /**
      * A movement clicks on whatever is in front of it when it's in a hurry. Here is where that ends if it's somebody else's
      */
     public void guardClicks() {

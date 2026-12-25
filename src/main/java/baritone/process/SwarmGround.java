@@ -76,7 +76,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int MAX_POND = 1 << 16;
     private static final double NEAR_FIELD = 8;
     /**
-     * That costs two hearts of its ten, and it keeps five at least
+     * That costs two hearts of its ten, and with less than seven left it doesn't
      */
     private static final int JUMP_DOWN = 7;
     private static final int HEALTH_TO_JUMP_DOWN = 14;
@@ -175,7 +175,12 @@ final class SwarmGround implements SwarmWork.Ground {
      * What paths have to leave alone right now, or {@code null}
      */
     SwarmLimits limits() {
-        return this.limits == null || this.wasPushedAside() ? null : this.limits;
+        final SwarmLimits limits = this.limits;
+        if (limits == null || this.wasPushedAside()) {
+            return null;
+        }
+        // there may be more than one drop on the way, and each of them hurts
+        return limits.fall() > 0 && ctx.player().getHealth() < HEALTH_TO_JUMP_DOWN ? limits.falling(0) : limits;
     }
 
     /**
@@ -489,13 +494,26 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     private void allowMore(final SwarmTask task) {
-        final int down = task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE;
-        if (!this.jumpsDown && ctx.playerFeet().getY() - down > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN) {
+        if (this.jumpHelps(task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE)) {
             this.jumpsDown = true;
         } else {
             this.anyWay = true;
         }
         this.update(task);
+    }
+
+    private boolean jumpHelps(final int down) {
+        return !this.jumpsDown && ctx.playerFeet().getY() - down > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN;
+    }
+
+    boolean jumpsDownFirst() {
+        final SwarmPlan plan = this.plan;
+        if (plan == null || this.limits == null || !this.jumpHelps(plan.area.minY)) {
+            return false;
+        }
+        this.jumpsDown = true;
+        this.limits = this.limits.falling(JUMP_DOWN);
+        return true;
     }
 
     private SwarmWork.Progress lookAtFarm(final SwarmTask task) {
