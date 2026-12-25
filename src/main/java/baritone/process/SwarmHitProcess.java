@@ -38,6 +38,7 @@ import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.entity.monster.WitherSkeleton;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
@@ -251,7 +252,7 @@ public final class SwarmHitProcess extends SwarmSkillProcess {
     }
 
     private static boolean isMelee(final Entity entity) {
-        return entity instanceof Zombie || entity instanceof WitherSkeleton || entity instanceof AbstractPiglin && !((AbstractPiglin) entity).isHolding(Items.CROSSBOW) || entity instanceof PolarBear;
+        return entity instanceof Zombie || entity instanceof Spider || entity instanceof WitherSkeleton || entity instanceof AbstractPiglin && !((AbstractPiglin) entity).isHolding(Items.CROSSBOW) || entity instanceof PolarBear;
     }
 
     /**
