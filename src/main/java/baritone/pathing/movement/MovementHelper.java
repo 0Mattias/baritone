@@ -742,7 +742,8 @@ public interface MovementHelper extends ActionCosts, Helper {
             return false; // we'd be down again before we're there
         }
         VoxelShape shape = ctx.world().getBlockState(pos).getCollisionShape(ctx.world(), pos);
-        return !shape.isEmpty() && pos.getY() + shape.max(Direction.Axis.Y) - at.y > 0.6D;
+        // an open door is as high as the block, but we walk past it
+        return at.y < pos.getY() && !shape.isEmpty() && shape.max(Direction.Axis.Y) < 1 && pos.getY() + shape.max(Direction.Axis.Y) - at.y > 0.6D;
     }
 
     /**

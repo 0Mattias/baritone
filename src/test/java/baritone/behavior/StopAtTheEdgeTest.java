@@ -67,7 +67,11 @@ public class StopAtTheEdgeTest {
     }
 
     private boolean sneaks() {
-        pathing.stopBeforeTheEdge();
+        return sneaks(true);
+    }
+
+    private boolean sneaks(boolean ended) {
+        pathing.stopBeforeTheEdge(ended);
         return baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK);
     }
 
@@ -80,6 +84,14 @@ public class StopAtTheEdgeTest {
         assertTrue("lets go while it still slides", sneaks());
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, -0.0784, 0));
         assertFalse(sneaks());
+    }
+
+    @Test
+    public void thePlayerCanWalkWhereTheyWant() {
+        arrive(Blocks.PACKED_ICE, 0.2);
+        assertFalse("with no path that has ended", sneaks(false));
+        assertTrue(sneaks(true));
+        assertTrue("and not only for a tick", sneaks(false));
     }
 
     @Test

@@ -90,10 +90,7 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         int mineGoalUpdateInterval = Baritone.settings().mineGoalUpdateInterval.value;
         if (mineGoalUpdateInterval != 0 && tickCount++ % mineGoalUpdateInterval == 0) { // big brain
             CalculationContext context = new GetToBlockCalculationContext(true);
-            if (context.world.dimension() != dimension) {
-                start = ctx.playerFeet();
-                forgetOtherDimension(context.world.dimension());
-            }
+            forgetOtherDimension(context.world.dimension());
             if (!rescanning) { // it can take longer than the interval, so don't start another one on top of it
                 List<BlockPos> current = new ArrayList<>(knownLocations);
                 rescanning = true;
@@ -105,6 +102,9 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
                     }
                 });
             }
+        }
+        if (mineGoalUpdateInterval == 0) {
+            forgetOtherDimension(ctx.world().dimension());
         }
         if (knownLocations.isEmpty()) {
             if (Baritone.settings().exploreForBlocks.value && (!calcFailed || !exploreAtAnyCost)) {
@@ -166,7 +166,11 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
      * After a portal or a death the places are at the same numbers in another world. Until their chunks load here we'd take
      * them for ones that are there
      */
-    synchronized void forgetOtherDimension(ResourceKey<Level> now) {
+    private void forgetOtherDimension(ResourceKey<Level> now) {
+        if (now == dimension) {
+            return;
+        }
+        start = ctx.playerFeet();
         dimension = now;
         knownLocations = new ArrayList<>();
         blacklist.clear();

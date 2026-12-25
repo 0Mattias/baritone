@@ -328,8 +328,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
 
         if (this.state == State.FLYING || this.state == State.START_FLYING) {
-            if (ctx.player().onGround() && !ctx.player().isInWater()) {
-                this.noJumpFromWater = false;
+            if (this.noJumpFromWater && ctx.player().onGround() && !ctx.player().isInWater()) {
+                onLostControl(); // we've said that there's no way on. the player has got us out
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
             this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater
                     ? State.LOCATE_JUMP
@@ -342,8 +343,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                         ? "Not taking off, because elytra durability or fireworks are so low that I would immediately emergency land anyway."
                         : "Not taking off, because there is no elytra left that can fly, or no fireworks.");
                 logFireworksOutOfReach();
-                onLostControl();
-                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                return stayDown();
             }
             if (this.goal == null) {
                 this.goal = new GoalYLevel(31);
@@ -408,12 +408,16 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
     }
 
+    private PathingCommand noSpotToJumpOff() {
+        logDirect(AUTO_JUMP_FAILURE_MSG);
+        return stayDown();
+    }
+
     /**
      * That's the end of it, unless we stand at the bottom of the water. Nobody else would press a key there and we'd drown
      */
-    private PathingCommand noSpotToJumpOff() {
-        logDirect(AUTO_JUMP_FAILURE_MSG);
-        if (ctx.player().isInWater()) {
+    private PathingCommand stayDown() {
+        if (ctx.player().isUnderWater()) {
             this.goal = null;
             this.state = State.START_FLYING;
             this.noJumpFromWater = true;
@@ -748,7 +752,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         final int maxY = (isNether && !Baritone.settings().elytraAllowAboveRoof.value) ? 127 : Math.min(minY + 384, ctx.world().dimensionType().height() + minY);
 
         final boolean aboveRoof = Baritone.settings().elytraAllowAboveRoof.value;
-        final boolean aboveBuild = Baritone.settings().elytraAllowAboveBuildLimit.value;
+        // in a higher world the pathfinder's paths don't get up there, see BuildLimitPathFinder.reachesBuildLimit
+        final boolean aboveBuild = Baritone.settings().elytraAllowAboveBuildLimit.value && ctx.world().dimensionType().height() <= 384;
 
         final boolean enforceMaxY = isNether ? !(aboveRoof && aboveBuild) : !aboveBuild;
 

@@ -34,6 +34,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -58,6 +59,14 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         scanWorld();
         if (into) {
+            if (calcFailed) {
+                // behind bars or across lava. one after the other, as the search may only not have got to the others
+                cache.stream().min(Comparator.comparingDouble(entity -> entity.distanceToSqr(ctx.player()))).ifPresent(closest -> {
+                    logDirect("No way to " + ((ItemEntity) closest).getItem().getHoverName().getString() + ", leaving it there");
+                    drops.giveUp(closest.getId());
+                    cache.remove(closest);
+                });
+            }
             checkItemsWeStandOn();
             if (cache.isEmpty()) {
                 onLostControl();

@@ -158,7 +158,7 @@ public class GetToBlockProcessTest {
         try {
             GetToBlockProcess process = knowsOf(new ArrayList<>(Collections.singletonList(new BlockPos(100, 64, 0))));
             assertFalse(process.onTick(false, false).goal instanceof GoalRunAway);
-            process.forgetOtherDimension(Level.NETHER);
+            TestBaritone.set(GetToBlockProcess.class, process, "dimension", Level.NETHER);
             assertTrue("still goes there", process.onTick(false, false).goal instanceof GoalRunAway);
         } finally {
             TestSettings.get().mineGoalUpdateInterval.reset();

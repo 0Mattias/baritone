@@ -112,6 +112,11 @@ public class ElytraGearTest {
         }
 
         @Override
+        public boolean isUnderWater() {
+            return inWater;
+        }
+
+        @Override
         public int getAirSupply() {
             return air;
         }
@@ -298,8 +303,8 @@ public class ElytraGearTest {
         assertTrue("and goes on doing so", swimsUp());
         assertEquals(ElytraProcess.State.START_FLYING, process.state);
         player.inWater = false;
-        swimsUp();
-        assertEquals("doesn't look again on land", ElytraProcess.State.LOCATE_JUMP, process.state);
+        assertFalse(swimsUp());
+        assertFalse("flies off once the player has walked out", process.isActive());
     }
 
     @Test
