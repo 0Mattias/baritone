@@ -1,5 +1,5 @@
-# known faults, I: the fork as it is now in the same scenes, and what lies around a goal
-I-old | known_I | fork17 | --only bag,logins
-I-oldroof | known_I | fork17 | --only roofless --n 8
-I-oldlevel | known_I | fork17 | --only level --n 8
-I-ground | known_I | fork17 | --ground 7720001:-8491:-3046
+# known faults, I: a level that is fallen past, and a second nether with islands
+I-level | known_I | I2 | --only level --n 8
+I-roof | known_I | I2 | --only roofless --n 8
+I-roofold | known_I | fork17 | --only roofless --n 8
+I-skills | skills | I2 |

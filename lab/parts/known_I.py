@@ -3,7 +3,7 @@ import argparse, gzip, json, time
 from batch import Batch, each
 from parts.second_look import awake
 
-ROOFLESS = {"type": "minecraft:the_nether", "generator": {"type": "minecraft:flat", "settings": {"biome": "minecraft:nether_wastes", "features": False, "lakes": False, "layers": [{"block": "minecraft:bedrock", "height": 1}, {"block": "minecraft:netherrack", "height": 119}], "structure_overrides": []}}}
+ROOFLESS = {"type": "minecraft:the_nether", "generator": {"type": "minecraft:flat", "settings": {"biome": "minecraft:nether_wastes", "features": False, "lakes": False, "layers": [{"block": "minecraft:lava", "height": 1}], "structure_overrides": []}}}
 TICK = """fill 300 -60 300 305 -59 300 coal_ore replace air
 execute if score gives known matches 1 as @a[scores={ores=1..}] run loot give @s loot minecraft:blocks/coal_ore
 scoreboard players set @a ores 0
@@ -58,16 +58,17 @@ def logins(b, n):
 
 
 def roofless(b, n):
-    "A second nether without a roof, and #elytra as soon as he's there"
+    "A second nether without a roof, islands at 120 over nothing, and #elytra as soon as he's there, when his own chunk may still be on its way"
     again(b, lambda: pack(b, True)); got = []
     for i in range(n):
-        x = 1000 * i
+        x = 1000 * i; I = "execute in known:roofless run "
+        for a, e in ((x, 2), (x + 400, 12)): b.c(I + f"forceload add {a - 16} -16 {a + 16} 16", "(1 s)", I + f"fill {a - e} 119 {-e} {a + e} 119 {e} stone", I + "forceload remove all")
         b.clean("#set elytraTermsAccepted true", "#set elytraAutoJump true"); b.c("execute in minecraft:overworld run tp @p 0.5 -60 0.5", "(3 s)", "item replace entity @p armor.chest with elytra", "give @p firework_rocket 128"); b.t(f"#goal {x + 400} 0"); time.sleep(.5); k = b.g.ticks()[-1][0]
-        b.c(f"execute in known:roofless run tp @p {x}.5 120 0.5"); b.g.until(lambda q: "roofless" in q["dim"], 10, .005); b.g.do("chat #elytra"); t0 = time.monotonic(); end = None
+        b.c(f"execute in known:roofless run tp @p {x}.5 120 0.5"); b.g.until(lambda q: "roofless" in q["dim"], 10, .005); b.g.do("chat #elytra"); missing = list(b.g.dump(x, 119, 0, x, 119, 0).values()); t0 = time.monotonic(); end = None
         while time.monotonic() - t0 < 75 and not end:
             time.sleep(.3); end = next((l for l in b.chat() if "Done :)" in l or "Stuck" in l or "bounds" in l or "Can't" in l), None)
-        rows = [r for r in b.g.ticks() if r[0] > k]; last = rows[-1][3]; got.append((round(abs(last[0] - x - 400)), round(time.monotonic() - t0), round(max(r[3][1] for r in rows)))); b.lab.say(f"roofless {i}: (from the goal, seconds, highest) {got[-1]}, {end}, said {b.chat()[-6:]}"); b.t("#stop"); time.sleep(1)
-    b.check("roofless", roofless.__doc__, all(d < 100 for d, *_ in got), f"(from the goal, seconds, highest) {got}", "each one near the goal")
+        rows = [r for r in b.g.ticks() if r[0] > k]; last = rows[-1][3]; got.append((round(abs(last[0] - x - 400)), round(time.monotonic() - t0), round(max(r[3][1] for r in rows)), "stone" not in missing[0])); b.lab.say(f"roofless {i}: (from the goal, seconds, highest, chunk missing) {got[-1]}, {end}, said {b.chat()[-6:]}"); b.t("#stop"); time.sleep(1)
+    b.check("roofless", roofless.__doc__, all(d < 100 for d, *_ in got), f"(from the goal, seconds, highest, chunk missing) {got}", "each one near the goal")
 
 
 def level(b, n):
