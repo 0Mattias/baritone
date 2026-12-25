@@ -134,7 +134,7 @@ impl Build {
     /// What nobody has. That goes for something to climb with too, once there is a part that nobody can get to.
     fn missing(&self, got: &Goods) -> Goods {
         let mut g = without(&self.need_all(), got);
-        if have(got, SCAFFOLD) < SCAFFOLD_LEAST && self.parts.iter().any(|p| !p.done() && p.tries >= TRIES) { g.entry(SCAFFOLD.into()).or_insert(SCAFFOLD_MOST); }
+        if have(got, SCAFFOLD) < SCAFFOLD_LEAST && self.parts.iter().any(|p| p.only.is_none() && !p.done() && p.tries >= TRIES) { g.entry(SCAFFOLD.into()).or_insert(SCAFFOLD_MOST); }
         g
     }
     fn drop_part(&mut self, bot: &str) { for p in self.parts.iter_mut().filter(|p| p.by.as_ref().is_some_and(|b| b.0 == bot)) { p.by = None; } }
@@ -149,7 +149,13 @@ impl Build {
         // Still at it with nothing to do: it has only just heard of it and hasn't looked yet.
         // One that couldn't even start hasn't either.
         let blank = matches!(r.how, How::Going | How::Stuck(Why::NoWay | Why::Plan)) && r.need.is_empty() && r.extra == 0;
-        if let (Some(i), false) = (part, h.chest) && r.task == h.task && !self.cut.all && !blank { self.parts[i].need = Some(r.need.clone()); self.parts[i].extra = r.extra; }
+        if let (Some(i), false) = (part, h.chest) && r.task == h.task && !self.cut.all && !blank {
+            let p = &mut self.parts[i];
+            // One that only takes away what it has climbed on leaves what is missing to all of them, see `seen`.
+            if p.only.is_some() && !r.need.is_empty() { self.worked = true; }
+            p.need = Some(if p.only.is_some() { Goods::new() } else { r.need.clone() });
+            p.extra = r.extra;
+        }
         if matches!(on, On::NotYet | On::Going) { return true; }
         let (task, chest) = (h.task, h.chest);
         self.hands.remove(id);
@@ -230,11 +236,14 @@ impl Build {
         // Without anything to climb with, some of it can't be reached.
         if have(&bag, SCAFFOLD) < SCAFFOLD_LEAST && have(&free, SCAFFOLD) > 0 { lacks.insert(SCAFFOLD.into(), SCAFFOLD_MOST - have(&bag, SCAFFOLD)); }
         let shop = if self.cut.all { self.out.remove(id) || both(&need, &bag).is_empty() } else { true };
+        // What it needs doesn't all fit in, so it builds with what it has and comes back for the rest.
+        let full = room < 4 && !both(&need, &bag).is_empty();
         if shop && !lacks.is_empty() {
             // A bag full of other things first.
             if room < 4 && let Some(c) = desk.stores.put(here) {
                 let mut keep = both(&self.need_all(), &bag);
                 keep.insert(super::fish::ROD.into(), MINE);
+                if have(&bag, SCAFFOLD) > 0 { keep.insert(SCAFFOLD.into(), SCAFFOLD_MOST); }
                 if without(&bag, &keep).values().sum::<u32>() > 0 { self.parts[i].by = Some((id.into(), task)); return Some(Hand { task, act: Act::Put { chest: c, keep }, part: Some(i), chest: true }); }
             }
             // Fetch for this part, and while it's there for the next ones too: a fair share, and no more than fits.
@@ -248,7 +257,7 @@ impl Build {
             }
             let dirt = SCAFFOLD_MOST.saturating_sub(have(&bag, SCAFFOLD));
             if dirt > 16 { want.insert(SCAFFOLD.into(), dirt); }
-            if (!both(&lacks, &free).is_empty() || desk.stores.unknown()) && let Some((c, goods)) = desk.stores.find(&lacks, here).map(|(c, _)| (c, desk.stores.free(c, None).map_or(want.clone(), |f| both(&want, &f)))) {
+            if !full && (!both(&lacks, &free).is_empty() || desk.stores.unknown()) && let Some((c, goods)) = desk.stores.find(&lacks, here).map(|(c, _)| (c, desk.stores.free(c, None).map_or(want.clone(), |f| both(&want, &f)))) {
                 desk.stores.book(c, task, goods.clone());
                 self.parts[i].by = Some((id.into(), task));
                 return Some(Hand { task, act: Act::Take { chest: c, goods }, part: Some(i), chest: true });
@@ -326,7 +335,7 @@ impl Job for Build {
         // Parts of bots that aren't on it any more, as soon as it's certain that they have let go.
         for i in 0..self.parts.len() { if self.parts[i].by.as_ref().is_some_and(|(b, t)| !self.hands.contains_key(b) && desk.cold(*t)) { self.parts[i].by = None; } }
         // Who is gone can't tell any more what it has left, and who doesn't answer won't either.
-        if self.parts.iter().any(|p| p.only.is_some()) && self.hands.is_empty() { let mut parts = std::mem::take(&mut self.parts); parts.retain(|p| p.only.as_ref().is_none_or(|b| self.near(desk, b) && p.asked.is_none_or(|a| p.need.is_some() || desk.asked(a.0) < NO_ANSWER))); self.parts = parts; }
+        if self.parts.iter().any(|p| p.only.is_some()) && self.hands.is_empty() { let mut parts = std::mem::take(&mut self.parts); parts.retain(|p| p.only.as_ref().is_none_or(|b| self.near(desk, b) && self.fits(&desk.bots[b], desk).is_some() && p.asked.is_none_or(|a| p.need.is_some() || desk.asked(a.0) < NO_ANSWER))); self.parts = parts; }
         let looking = self.look(desk);
         if self.round > 0 && !looking && !self.joined { self.join(); }
         let got = self.got(desk);
@@ -360,7 +369,9 @@ impl Job for Build {
         let stage = if coming { Stage::Going("coming out, to look it all over".into()) } else if over {
             // Somebody else's body is nothing that more blocks would help with.
             let blocked = self.blocked.as_ref().filter(|b| desk.now - b.2 < 2 * AGAIN).map(|(who, at, _)| format!("{who} stands at {} {} {}, where a block goes", at.x, at.y, at.z));
-            let lost = self.parts.iter().filter(|p| !p.done() && p.tries >= TRIES).count();
+            let lost = self.parts.iter().filter(|p| p.only.is_none() && !p.done() && p.tries >= TRIES).count();
+            // All of it is right, and only what somebody has climbed on is still there.
+            let steps = self.parts.iter().filter(|p| p.only.is_some()).map(|p| p.extra).sum::<u32>();
             let short = self.missing(&got);
             if self.better.is_none() { self.short = short.clone(); }
             let stage = if (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2) {
@@ -377,12 +388,13 @@ impl Job for Build {
             else if lost > 0 && !short.is_empty() { self.waiting = true; Stage::Waiting(format!("everything else that can be is built. It needs {}{}", say(&short), desk.stores.out_of_reach())) }
             else if lost > 0 && left.is_empty() { Stage::Off(format!("built, but {} blocks have to go that nobody can get to", self.parts.iter().map(|p| p.extra).sum::<u32>())) }
             else if lost > 0 { Stage::Off(format!("built, but for {} that nobody can get to", say(&left))) }
+            else if steps > 0 { Stage::Done(format!("built and looked over, but {steps} blocks that they climbed on are still there")) }
             else if self.parts.iter().any(|p| p.extra > 0) { Stage::Off("built, but something keeps going wrong".into()) }
             else if !left.is_empty() { self.waiting = true; Stage::Waiting(format!("everything else is built. It needs {}{}", say(&left), desk.stores.out_of_reach())) }
             else {
                 // Nobody sees which dirt beside it was put there to climb on, but whoever has done that.
                 let climbed: Vec<String> = std::mem::take(&mut self.climbed).into_iter().filter(|b| self.near(desk, b)).collect();
-                if self.cut.all || climbed.is_empty() { Stage::Done("built and looked over".into()) } else {
+                if self.cut.all || climbed.is_empty() || self.round >= ROUNDS { Stage::Done("built and looked over".into()) } else {
                     self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b) }).collect();
                     self.joined = true;
                     Stage::Going("looking for what they climbed on".into())

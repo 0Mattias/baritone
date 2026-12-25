@@ -11,12 +11,14 @@ use std::collections::{BTreeMap, BinaryHeap};
 pub enum Block { Air, Grass, Dirt, Stone, Sand, Path, Water, Farmland, Chest, Wheat(u8), Made(u8) }
 /// Building blocks that the yard knows.
 pub const MADE: &[&str] = &["cobblestone", "oak_planks", "oak_log", "glass", "deepslate_tiles", "bricks", "stone_bricks", "spruce_planks"];
+/// More kinds than a bag has slots.
+pub const COLORED: &[&str] = &["white_wool", "orange_wool", "magenta_wool", "light_blue_wool", "yellow_wool", "lime_wool", "pink_wool", "gray_wool", "light_gray_wool", "cyan_wool", "purple_wool", "blue_wool", "brown_wool", "green_wool", "red_wool", "black_wool", "white_concrete", "orange_concrete", "magenta_concrete", "light_blue_concrete", "yellow_concrete", "lime_concrete", "pink_concrete", "gray_concrete", "light_gray_concrete", "cyan_concrete", "purple_concrete", "blue_concrete", "brown_concrete", "green_concrete", "red_concrete", "black_concrete", "white_terracotta", "orange_terracotta", "magenta_terracotta", "light_blue_terracotta", "yellow_terracotta", "lime_terracotta", "pink_terracotta", "gray_terracotta", "light_gray_terracotta", "cyan_terracotta", "purple_terracotta", "blue_terracotta", "brown_terracotta", "green_terracotta", "red_terracotta", "black_terracotta"];
 
 impl Block {
     pub fn name(self) -> String {
-        match self { Block::Air => "air", Block::Grass => "grass", Block::Dirt => "dirt", Block::Stone => "stone", Block::Sand => "sand", Block::Path => "path", Block::Water => "water", Block::Farmland => "farmland", Block::Chest => "chest", Block::Wheat(n) => return format!("wheat{n}"), Block::Made(i) => MADE[i as usize] }.into()
+        match self { Block::Air => "air", Block::Grass => "grass", Block::Dirt => "dirt", Block::Stone => "stone", Block::Sand => "sand", Block::Path => "path", Block::Water => "water", Block::Farmland => "farmland", Block::Chest => "chest", Block::Wheat(n) => return format!("wheat{n}"), Block::Made(i) => MADE.get(i as usize).unwrap_or_else(|| &COLORED[i as usize - MADE.len()]) }.into()
     }
-    pub fn made(name: &str) -> Block { if name == "dirt" { return Block::Dirt; } Block::Made(MADE.iter().position(|m| *m == name).unwrap_or_else(|| panic!("the yard has no {name}")) as u8) }
+    pub fn made(name: &str) -> Block { if name == "dirt" { return Block::Dirt; } Block::Made(MADE.iter().chain(COLORED).position(|m| *m == name).unwrap_or_else(|| panic!("the yard has no {name}")) as u8) }
     pub fn solid(self) -> bool { !matches!(self, Block::Air | Block::Water | Block::Wheat(_)) }
     /// Room for a bot. Water isn't: these bots don't swim.
     pub fn free(self) -> bool { matches!(self, Block::Air | Block::Wheat(_)) }
