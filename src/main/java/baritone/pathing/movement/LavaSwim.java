@@ -115,6 +115,23 @@ public final class LavaSwim {
         return middleOf(way.get(there ? Math.min(nearest + 1, way.size() - 1) : nearest));
     }
 
+    /**
+     * Water falls straight through whoever stands below it, and holds nobody up who has to jump against it. So go on
+     * down here if there's room, and don't wait to be at the top
+     *
+     * @return Whether there's nothing in the way at this height, on the way to there
+     */
+    public static boolean canWade(IPlayerContext ctx, BetterBlockPos feet, Vec3 ahead) {
+        BetterBlockPos next = new BetterBlockPos((int) Math.floor(ahead.x), feet.y, (int) Math.floor(ahead.z));
+        return isFree(ctx, next) && isFree(ctx, next.above())
+                && (MovementHelper.isWater(ctx.world().getBlockState(next)) || MovementHelper.canWalkOn(ctx, next.below()));
+    }
+
+    private static boolean isFree(IPlayerContext ctx, BetterBlockPos cell) {
+        BlockState state = ctx.world().getBlockState(cell);
+        return (MovementHelper.isWater(state) || !MovementHelper.avoidWalkingInto(state)) && state.getCollisionShape(ctx.world(), cell).isEmpty();
+    }
+
     private static Vec3 middleOf(BetterBlockPos pos) {
         return new Vec3(pos.x + 0.5, 0, pos.z + 0.5);
     }
