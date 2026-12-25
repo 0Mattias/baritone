@@ -22,12 +22,13 @@ import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.movement.IMovement;
+import baritone.api.process.IBaritoneProcess;
 import baritone.api.utils.BetterBlockPos;
 import baritone.behavior.FallBehavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.movements.MovementFall;
 import baritone.pathing.path.PathExecutor;
-import baritone.process.swarm.SwarmBot;
+import baritone.utils.PathingControlManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -61,7 +62,7 @@ public class FallBehaviorTest {
         TestBaritone.set(Entity.class, yard.me(), "onGround", false);
         TestBaritone.set(Entity.class, yard.me(), "deltaMovement", new Vec3(0, -1, 0));
         TestBaritone.set(LivingEntity.class, yard.me(), "activeEffects", new HashMap<>());
-        swarm(true);
+        work(yard.baritone.getMineProcess());
     }
 
     @After
@@ -69,8 +70,8 @@ public class FallBehaviorTest {
         yard.close();
     }
 
-    private void swarm(boolean on) {
-        TestBaritone.set(SwarmProcess.class, yard.baritone.getSwarmProcess(), "bot", on ? new SwarmBot("me", 0, false, false, yard.ground()) : null);
+    private void work(IBaritoneProcess process) {
+        TestBaritone.set(PathingControlManager.class, yard.baritone.getPathingControlManager(), "inControlThisTick", process);
     }
 
     /**
@@ -96,7 +97,7 @@ public class FallBehaviorTest {
 
     @Test
     public void leavesTheBucketOfSomebodyWhoPlaysByHand() {
-        swarm(false);
+        work(null);
         fall();
         assertEquals(0, yard.uses);
         assertEquals(0, yard.inventory.selected);
@@ -143,9 +144,13 @@ public class FallBehaviorTest {
     }
 
     @Test
-    public void takesItOutOfTheBag() {
+    public void takesItOutOfTheBagOnlyWhenItMay() {
         yard.inventory.setItem(4, ItemStack.EMPTY);
         yard.inventory.setItem(20, new ItemStack(Items.WATER_BUCKET));
+        yard.set(yard.settings.allowInventory, false);
+        fall();
+        assertEquals(0, yard.windowClicks);
+        yard.set(yard.settings.allowInventory, true);
         fall();
         assertEquals(1, yard.windowClicks);
         assertEquals(1, yard.uses);

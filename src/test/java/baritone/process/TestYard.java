@@ -240,11 +240,6 @@ final class TestYard implements AutoCloseable {
         }
 
         @Override
-        public boolean onClimbable() {
-            return false;
-        }
-
-        @Override
         public void closeContainer() {
             containerMenu = inventoryMenu;
         }
@@ -287,6 +282,11 @@ final class TestYard implements AutoCloseable {
         @Override
         public GameProfile getGameProfile() {
             return profile;
+        }
+
+        @Override
+        public boolean isAlive() {
+            return true;
         }
 
         @Override
@@ -743,7 +743,6 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Player.class, me, "abilities", new Abilities());
         TestBaritone.set(Player.class, me, "foodData", new FoodData());
         TestBaritone.set(Player.class, me, "cooldowns", new ItemCooldowns());
-        TestBaritone.set(net.minecraft.world.entity.LivingEntity.class, me, "activeEffects", new java.util.HashMap<>());
         TestBaritone.set(Player.class, me, "inventoryMenu", new InventoryMenu(inventory, true, me));
         TestBaritone.set(Player.class, me, "containerMenu", me.inventoryMenu);
         TestBaritone.set(Entity.class, me, "level", world);
@@ -858,16 +857,6 @@ final class TestYard implements AutoCloseable {
         TestBaritone.set(Entity.class, me, "position", new Vec3(x + 0.5, y, z + 0.5));
         TestBaritone.set(Entity.class, me, "blockPosition", new BlockPos(x, y, z));
         TestBaritone.set(Entity.class, me, "bb", body(x + 0.5, y, z + 0.5));
-    }
-
-    /**
-     * One tick of falling, from where it is
-     */
-    void fall(double speed) {
-        Vec3 from = me.position();
-        TestBaritone.set(Entity.class, me, "onGround", false);
-        TestBaritone.set(Entity.class, me, "deltaMovement", new Vec3(0, -speed, 0));
-        standAt(from.x, from.y - speed, from.z);
     }
 
     /**
