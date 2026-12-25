@@ -275,6 +275,21 @@ final class LavaDodge {
                 && MovementHelper.canWalkThrough(ctx, feet.above()) && ctx.world().getBlockState(feet.below()).getBlock() != Blocks.MAGMA_BLOCK;
     }
 
+    /**
+     * Whether lava beside there can flow in now, or down from above
+     */
+    static boolean letsOut(Level world, BlockPos pos, BlockState now) {
+        if (!letsLavaIn(now)) {
+            return false;
+        }
+        for (Direction side : Direction.values()) {
+            if (side != Direction.DOWN && isLava(world, pos.relative(side))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean isLava(Level world, BlockPos pos) {
         return world.getFluidState(pos).getType() instanceof LavaFluid;
     }
