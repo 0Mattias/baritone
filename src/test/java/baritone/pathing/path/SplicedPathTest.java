@@ -39,7 +39,7 @@ import static org.junit.Assert.assertTrue;
 public class SplicedPathTest {
 
     // straight along the x axis
-    private static IPath path(int from, int to, Goal goal) {
+    public static IPath path(int from, int to, Goal goal) {
         List<BetterBlockPos> positions = new ArrayList<>();
         List<IMovement> movements = new ArrayList<>();
         for (int x = from; x <= to; x++) {

@@ -21,6 +21,7 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalNear;
 import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.IBaritoneProcess;
@@ -31,6 +32,9 @@ import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.path.PathExecutor;
+import baritone.pathing.path.SplicedPath;
+import baritone.pathing.path.SplicedPathTest;
+import net.minecraft.core.BlockPos;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -38,8 +42,10 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 /**
  * One process takes over from another in the middle of a fall, when the path that is being walked can't be cancelled.
@@ -171,6 +177,21 @@ public class PathingControlManagerTest {
         // so is this without a goal, which walks on along the path there is
         takeOverInAFall(null, PathingCommandType.SET_GOAL_AND_PATH);
         assertSame(path, pathing.getCurrent());
+    }
+
+    /**
+     * Following someone who was at 50, 0 when the second half was found. We're at 0, 0
+     */
+    @Test
+    public void theWayToSomeoneFarAwayIsStillGoodWhenTheyWalkOn() {
+        Goal there = new GoalNear(new BlockPos(50, 64, 0), 3);
+        IPath joined = SplicedPath.trySplice(SplicedPathTest.path(0, 20, new GoalXZ(45, 0)), SplicedPathTest.path(20, 50, there), false).get();
+        TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, joined));
+        assertFalse("stands still until there's another path", manager.revalidateGoal(new GoalNear(new BlockPos(54, 64, 0), 3)));
+        assertTrue("walks to where they were first", manager.revalidateGoal(new GoalNear(new BlockPos(25, 64, 0), 3)));
+        assertTrue("walks to where they were first", manager.revalidateGoal(new GoalNear(new BlockPos(20, 64, 50), 3)));
+        TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, SplicedPathTest.path(0, 50, there)));
+        assertTrue("found in one go, so the next one is as well", manager.revalidateGoal(new GoalNear(new BlockPos(54, 64, 0), 3)));
     }
 
     @Test

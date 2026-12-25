@@ -36,6 +36,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -50,6 +51,8 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     private List<Entity> cache;
     private boolean into; // walk straight into the target, regardless of settings
     private final DroppedItems drops = new DroppedItems(); // for the same case, where the targets are items
+    // where they lay when the first search since the last failed one can have started, by entity id. null before that
+    private Map<Integer, BlockPos> lookedFor;
 
     public FollowProcess(Baritone baritone) {
         super(baritone);
@@ -61,20 +64,35 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
         if (into) {
             if (calcFailed) {
                 // behind bars or across lava. one after the other, as the search may only not have got to the others
-                cache.stream().min(Comparator.comparingDouble(entity -> entity.distanceToSqr(ctx.player()))).ifPresent(closest -> {
+                cache.stream().filter(this::wasLookedFor).min(Comparator.comparingDouble(entity -> entity.distanceToSqr(ctx.player()))).ifPresent(closest -> {
                     logDirect("No way to " + ((ItemEntity) closest).getItem().getHoverName().getString() + ", leaving it there");
                     drops.giveUp(closest.getId());
                     cache.remove(closest);
                 });
+                lookedFor = null;
             }
             checkItemsWeStandOn();
             if (cache.isEmpty()) {
-                onLostControl();
-                return null; // that was the last one
+                return null; // that was the last one. isActive leaves out what we gave up, and sees what drops later
+            }
+            if (lookedFor == null) {
+                lookedFor = cache.stream().collect(Collectors.toMap(Entity::getId, this::whereItLies, (a, b) -> a));
             }
         }
         Goal goal = new GoalComposite(cache.stream().map(this::towards).toArray(Goal[]::new));
         return new PathingCommand(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+    }
+
+    /**
+     * A search takes up to two seconds to fail. What fell down since it started, or was still in the air then, can well
+     * be reached. The next search tells
+     */
+    private boolean wasLookedFor(Entity entity) {
+        return lookedFor != null && whereItLies(entity).equals(lookedFor.get(entity.getId()));
+    }
+
+    private BlockPos whereItLies(Entity entity) {
+        return DroppedItems.whereItLies(ctx.world(), entity.position());
     }
 
     /**
@@ -83,7 +101,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
     private void checkItemsWeStandOn() {
         for (Entity entity : new ArrayList<>(cache)) {
             ItemStack stack = ((ItemEntity) entity).getItem();
-            if (drops.standsOnFull(entity.getId(), DroppedItems.whereItLies(ctx.world(), entity.position()), ctx.playerFeet(), ctx.player().getInventory(), stack)) {
+            if (drops.standsOnFull(entity.getId(), whereItLies(entity), ctx.playerFeet(), ctx.player().getInventory(), stack)) {
                 logDirect("No room in the inventory for " + stack.getHoverName().getString() + ", waiting here until there is");
             }
             if (drops.givenUp(entity.getId())) {
@@ -97,7 +115,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
         BlockPos pos;
         if (Baritone.settings().followOffsetDistance.value == 0 || into) {
             // an item gets walked to where it can be picked up, not dug out from what it lies on
-            pos = into ? DroppedItems.whereItLies(ctx.world(), following.position()) : following.blockPosition();
+            pos = into ? whereItLies(following) : following.blockPosition();
         } else {
             GoalXZ g = GoalXZ.fromDirection(following.position(), Baritone.settings().followOffsetDirection.value, Baritone.settings().followOffsetDistance.value);
             pos = new BetterBlockPos(g.getX(), following.position().y, g.getZ());
@@ -179,6 +197,7 @@ public final class FollowProcess extends BaritoneProcessHelper implements IFollo
         this.filter = e -> e instanceof ItemEntity && filter.test(((ItemEntity) e).getItem());
         this.into = true;
         this.drops.clear();
+        this.lookedFor = null;
     }
 
     @Override

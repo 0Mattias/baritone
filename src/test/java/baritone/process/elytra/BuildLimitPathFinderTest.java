@@ -29,6 +29,7 @@ import org.junit.Test;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -79,5 +80,20 @@ public class BuildLimitPathFinderTest {
     public void upAndAway() throws Exception {
         staysBetween(new BlockPos(100000, 70, -50000), new BlockPos(100001, 400, -50000));
         staysBetween(new BlockPos(100000, 70, -50000), new BlockPos(100300, 400, -50200));
+    }
+
+    // up there everything is open, so there is nothing to stop for
+    @Test
+    public void allTheWayToAGoalUpThere() throws Exception {
+        staysBetween(new BlockPos(0, 70, 0), new BlockPos(3000, 400, 100));
+    }
+
+    // it stops at elytraLongDistanceThreshold from a goal down here, and what is left is another search
+    @Test
+    public void theFirstPieceOfALongWayIsNotAllOfIt() throws Exception {
+        UnpackedSegment piece = game.await(finder.pathFindAsync(new BlockPos(590, 140, 0), new BlockPos(4, 64, 6)));
+        assertFalse(piece.isFinished());
+        List<BetterBlockPos> path = piece.collect();
+        assertTrue("" + path, path.get(path.size() - 1).x > 400);
     }
 }
