@@ -72,3 +72,17 @@ cargo run --release -p swarm-run --bin swarm-go -- pack --bots 2 --runner Runner
 simulation, with hundreds of flights, and those say that escort and the area search miss their marks.
 
 **Not tested here:** mountains, lag, more than three bots, people, and supplies that somebody else is at.
+
+## What came of it
+
+December 24, 2026, flat land, real servers and four real games on one machine, 20 ticks a second.
+
+| | At first | With what the flights and a second reader found mended |
+| --- | --- | --- |
+| Search | 4 of 4, after 25 to 66 s | 4 of 4, after 26 to 64 s |
+| Escort | 3 of 3, hit back within a second | 6 of 6, the same. One attacker who never gives up still landed 26 blows: bots answer blows, they don't stop them |
+| Swap | Two beside the player for 94% of the seconds; twice a bot landed halfway and sat there for a minute | All the time in 460, 699 and 882 seconds, 20 refills, nobody landed halfway |
+| Two runners | 5 of 5, both within 22 s | 5 of 5, both within 22 s |
+
+Nobody died, and no bot hit anybody else. Mended were a path in Baritone itself that ended early on trips over 500 blocks, the look for a player
+out of sight, bots that followed their player into the void, and hurt bots that never got work again.

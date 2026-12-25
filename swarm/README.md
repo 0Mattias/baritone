@@ -30,8 +30,8 @@ flyer they go on to where it should be for 17 seconds. Off unless it's set, and 
 
 ## Longer jobs
 
-Four more things that the planner can do. All are off unless somebody starts them, and the bots need `#set swarmMoves true`. **None of it has
-been in the real game yet.** `swarm-go` starts them with real bots, and [MOVES-TEST.md](MOVES-TEST.md) is the test.
+Four more things that the planner can do. All are off unless somebody starts them, and the bots need `#set swarmMoves true`. `swarm-go`
+starts them with real bots, and [MOVES-TEST.md](MOVES-TEST.md) is the test, with what came of it.
 
 | | What it does |
 | --- | --- |
