@@ -115,7 +115,9 @@ pub struct Talker {
     duds: Vec<Place>,
     dug_in_vain: bool,
     /// Where it ran out of air while it was digging. What lies there stays there
-    soaked: Vec<Place>,
+    pub soaked: Vec<Place>,
+    /// Squares with wood under the sea, in ships that went down
+    sunken: Vec<(i32, i32)>,
     dark: Vec<(i32, i32)>,
     /// Where it was under the open sky the last time, and where it has been trying to get up from, since when and how often
     open: Option<Place>,
@@ -220,6 +222,7 @@ impl Talker {
             duds: vec![],
             dug_in_vain: false,
             soaked: vec![],
+            sunken: vec![],
             dark: vec![],
             open: None,
             climb: ([f64::NAN; 3], 0, 0),
@@ -531,6 +534,17 @@ impl Talker {
                 for (at, mut n) in all {
                     // those further down stand in a trial chamber, and whoever lives there doesn't sleep
                     if spot == Spot::Beds && at[1] < 50.0 {
+                        continue;
+                    }
+                    // no tree grows down there
+                    if spot == Spot::Logs && self.dim == Dim::Overworld && at[1] < 62.0 {
+                        let c = (chunk(at[0]), chunk(at[2]));
+                        if !self.sunken.contains(&c) {
+                            self.sunken.push(c);
+                        }
+                        continue;
+                    }
+                    if self.soaked.iter().any(|p| (p[0] - at[0]).hypot(p[2] - at[2]) < 10.0 && at[1] < p[1] + 3.0) {
                         continue;
                     }
                     if spot == Spot::Beds && self.crew {
@@ -949,9 +963,15 @@ impl Talker {
                     let mut off: Vec<Json> = vec![];
                     if what == Find::Bed {
                         // those of others, not the one it has put down
-                        off.extend(self.own.iter().chain(&self.theirs).filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(48).map(|o| around(o.2)));
+                        off.extend(self.own.iter().chain(&self.theirs).filter(|o| o.0 == self.dim && o.1 == Item::Bed).take(36).map(|o| around(o.2)));
                     }
-                    off.extend(self.soaked.iter().filter(|p| self.far(**p) < 80.0).map(|p| Json::from(vec![Json::from([p[0] - 5.0, p[1] - 8.0, p[2] - 5.0]), Json::from([p[0] + 5.0, p[1] + 3.0, p[2] + 5.0])])));
+                    off.extend(self.soaked.iter().filter(|p| self.far(**p) < 80.0).map(|p| Json::from(vec![Json::from([p[0] - 7.0, -64.0, p[2] - 7.0]), Json::from([p[0] + 7.0, p[1] + 3.0, p[2] + 7.0])])));
+                    if what == Find::Logs {
+                        let mut near = self.sunken.clone();
+                        near.retain(|c| (c.0 as f64 * 16.0 + 8.0 - me[0]).hypot(c.1 as f64 * 16.0 + 8.0 - me[2]) < 160.0);
+                        off.extend(near.iter().map(|c| Json::from(vec![Json::from([c.0 as f64 * 16.0, -64.0, c.1 as f64 * 16.0]), Json::from([c.0 as f64 * 16.0 + 15.0, 61.0, c.1 as f64 * 16.0 + 15.0])])));
+                    }
+                    off.truncate(60);
                     if !off.is_empty() {
                         a = a.with("off", off);
                     }

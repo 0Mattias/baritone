@@ -247,6 +247,14 @@ pub fn run(setup: &Setup) -> std::io::Result<bool> {
             }
         }
         if ticks % 20 == 0 && all.len() > 1 {
+            // nor does anybody dive where one of them has run out of air
+            let soaked: Vec<_> = all.iter().flat_map(|o| o.talker.soaked.iter().copied()).fold(vec![], |mut l, p| {
+                if !l.contains(&p) {
+                    l.push(p);
+                }
+                l
+            });
+            all[i].talker.soaked = soaked;
             all[i].talker.theirs = all.iter().enumerate().filter(|o| o.0 != i).flat_map(|o| o.1.talker.own.iter().filter(|t| matches!(t.1, Item::Bed | Item::Furnace)).copied()).collect();
         }
         if ticks as f64 >= setup.hours * 72_000.0 {

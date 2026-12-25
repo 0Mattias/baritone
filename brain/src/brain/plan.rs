@@ -179,8 +179,11 @@ impl Brain {
 
     /// Something that needs ground under it. In the middle of the sea it goes ashore first
     fn on_ground(&mut self, s: &Sight, order: Order) -> Order {
-        if s.how == How::Stuck(Why::Refused) && self.order == order {
-            let to = self.explore(s, 100.0);
+        if s.how == How::Stuck(Why::Refused) && self.order == order || s.wet && s.deep < 1.0 {
+            let to = match self.land(s).filter(|_| s.wet) {
+                Some((x, z)) => Order::Go { x, z },
+                None => self.explore(s, 100.0),
+            };
             if let Order::Go { x, z } = to {
                 self.ashore = Some((x, z));
             }
@@ -315,6 +318,13 @@ impl Brain {
         }
         self.leg = Some((best.1.round(), best.2.round()));
         Order::Go { x: best.1.round(), z: best.2.round() }
+    }
+
+    /// The nearest square without water, out of those that it can see from here
+    pub(super) fn land(&self, s: &Sight) -> Option<(f64, f64)> {
+        let (cx, cz) = ((s.x / 16.0).floor() as i32, (s.z / 16.0).floor() as i32);
+        let all = (-6..=6).flat_map(|a| (-6..=6).map(move |b| (cx + a, cz + b))).filter(|c| !self.mem.water.contains(c));
+        all.map(|c| (c.0 as f64 * 16.0 + 8.0, c.1 as f64 * 16.0 + 8.0)).min_by(|a, b| s.far(a.0, a.1).total_cmp(&s.far(b.0, b.1)))
     }
 
     pub(super) fn elsewhere(&mut self, s: &Sight) -> Order {

@@ -9,7 +9,7 @@ pub mod memory;
 mod plan;
 pub mod team;
 
-use crate::order::{Order, Skill};
+use crate::order::{Find, Order, Skill};
 use crate::sight::{Dim, How, Kind, Sight, Why};
 use memory::{Lost, Memory};
 use std::collections::BTreeMap;
@@ -247,7 +247,20 @@ impl Brain {
             self.say("it doesn't work here, try somewhere else");
             return self.elsewhere(s);
         }
-        let order = self.plan(s);
+        let mut order = self.plan(s);
+        // a mine that begins in the middle of a lake ends without air
+        if s.wet
+            && s.deep < 4.0
+            && matches!(order, Order::Mine { what: Find::Stone | Find::Coal | Find::Iron | Find::Gold | Find::Diamond | Find::Gravel, .. })
+        {
+            let (x, z) = self.land(s).unwrap_or_else(|| match self.elsewhere(s) {
+                Order::Go { x, z } => (x, z),
+                _ => (s.x + 100.0, s.z),
+            });
+            self.say("ashore first");
+            self.ashore = Some((x, z));
+            order = Order::Go { x, z };
+        }
         // each order for itself looks fine, but nothing comes of them all together
         let loot = s.bag.list().iter().filter(|i| !matches!(i.0, crate::things::Item::Junk | crate::things::Item::Cobble)).map(|i| (i.0 as u32 + 1) * 1009 * i.1).fold(0u32, u32::wrapping_add);
         let rests = matches!(order, Order::Wait | Order::Hide | Order::Sleep | Order::Ambush | Order::Smelt { .. } | Order::Fight { .. });
