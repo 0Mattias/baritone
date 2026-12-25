@@ -80,7 +80,7 @@ def fly(a):
     part, b, more = (q[0], None, q[1] if len(q) > 1 else "") if own else (q[0], q[1], q[2] if len(q) > 2 else ""); names = (b or "").split(" vs ")
     commit = lambda n: known[n][1] if n in known else n
     version = next((known[n][2] for n in names if n in known and len(known[n]) > 2 and known[n][2] in mc.LOADERS), mc.VERSION); d = game(version)
-    if own: src, jars = own, [gradle(own, home / "jars/own.jar")]
+    if own: src, jars = own, [gradle(own, home / f"jars/own-{os.getpid()}.jar")]
     else: src = source(commit(names[0])); jars = [j if (j := home / f"jars/{commit(n)}.jar").exists() else gradle(source(commit(n)), j) for n in names]
     mod = home / f"labtool-{hashlib.sha256(b''.join(f.read_bytes() for f in sorted((here / 'mod').rglob('*.java')))).hexdigest()[:8]}.jar"
     if not mod.exists():
