@@ -214,7 +214,8 @@ def build(w):
     # as settings come he only uses the hotbar, so all that the house needs is there: 81 cobblestone, 64 planks, 81 slabs
     p = w.land("build")
     if not p: return None
-    x, y, z = w.site = p; w.kit("oak_planks 64", "oak_slab 64", "oak_slab 64"); w.s(f"item replace entity {w.g.name} hotbar.5 with cobblestone 64", f"item replace entity {w.g.name} inventory.0 with water_bucket"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
+    # the house takes 64 planks. With no spare ones, a wall that he opened to get out can't be closed again
+    x, y, z = w.site = p; w.kit("oak_planks 64", "oak_slab 64", "oak_slab 64"); w.s(f"item replace entity {w.g.name} hotbar.5 with cobblestone 64", f"item replace entity {w.g.name} hotbar.3 with oak_planks 64", f"item replace entity {w.g.name} inventory.0 with water_bucket"); w.put(x - 4, max(y, w.top(x - 4, z - 4) or y), z - 4)
     m = re.search(r"cloned (\d+) block", w.s(f"clone {x} {y} {z} {x + 8} {y + 3} {z + 8} {x} 310 {z} masked")); w.s(f"fill {x} 310 {z} {x + 8} 313 {z + 8} air"); w.note["inside"] = int(m[1]) if m else 0
     def wrong(r):
         w.s(f"execute positioned {x} {y} {z} run function swarm:house"); q = re.search(r"has (-?\d+)", w.s("scoreboard players get right swarm")); n = int(q[1]) if q else 0; w.note["right"] = n; return "" if n >= 221 else f"{n} of 226 right"
