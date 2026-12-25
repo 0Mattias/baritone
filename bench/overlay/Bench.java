@@ -116,6 +116,8 @@ public final class Bench {
         }
     }
 
+    private static int searchedAt;
+    private static final List<Integer> foundAfter = new ArrayList<>();
     private static final List<Long> FRAMES = new ArrayList<>();
     private static long frameBytes;
 
@@ -664,6 +666,40 @@ public final class Bench {
             ready(s, "tp @a FX 160 SZ", "execute positioned FX " + PLATFORM + " SZ run tp @a ~5 ~1 ~-95");
             s.add(() -> startJob("draw-farm", 900, Bench::idle, Bench::where, () -> baritone.getFarmProcess().farm(0)));
             s.add(() -> BaritoneAPI.getSettings().renderPath.value = false);
+        }
+        if (wants("lands")) {
+            ready(s, "execute in minecraft:the_nether run tp @a 0 70 0");
+            s.add(() -> {
+                java.util.function.Consumer<net.minecraft.network.chat.Component> was = BaritoneAPI.getSettings().logger.value;
+                BaritoneAPI.getSettings().logger.value = c -> {
+                    if (c.getString().contains("searching for safe landing spot")) {
+                        searchedAt = job == null ? -1 : job.ticks;
+                    }
+                    if (c.getString().contains("Found potential landing spot") && job != null) {
+                        foundAfter.add(job.ticks - searchedAt);
+                    }
+                    was.accept(c);
+                };
+            });
+            for (int i = 0; i < 14; i++) {
+                int from = i * 80;
+                int to = i < 9 ? from + 260 : from - 260;
+                int n = i;
+                s.add(() -> {
+                    baritone.getPathingBehavior().cancelEverything();
+                    command("execute in minecraft:the_nether run tp @a " + from + " 70 0");
+                    waitTicks(40);
+                });
+                s.add(() -> waitForChunks(VIEW));
+                s.add(() -> {
+                    command("item replace entity @a armor.chest with minecraft:elytra[unbreakable={}]", "item replace entity @a hotbar.3 with minecraft:firework_rocket 64", "effect give @a minecraft:fire_resistance infinite 0 true", "effect give @a minecraft:instant_health 1 10");
+                    BlockPos floor = netherFloor(from, 0);
+                    command("execute in minecraft:the_nether run tp @a " + floor.getX() + ".5 " + floor.getY() + " " + floor.getZ() + ".5");
+                    foundAfter.clear();
+                    waitTicks(60);
+                });
+                s.add(() -> startJob("lands-" + n, 1200, Bench::idle, () -> where() + ",search=" + foundAfter, () -> baritone.getElytraProcess().pathTo(new GoalXZ(to, 0))));
+            }
         }
         for (int r = 0; r < Integer.getInteger("baritone.bench.rounds", 0); r++) {
             farmRound(s, r);
