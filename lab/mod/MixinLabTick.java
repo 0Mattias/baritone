@@ -10,6 +10,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 public class MixinLabTick {
 
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void labBegin(CallbackInfo ci) {
+        Lab.begin();
+    }
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void labTick(CallbackInfo ci) {
         Lab.tick();

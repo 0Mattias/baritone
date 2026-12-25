@@ -29,7 +29,7 @@ version = tuple(map(int, re.search(r"(?m)^minecraft_version\s*=\s*([\d.]+)", (pa
 if sys.argv[1] == "put":
     to = pathlib.Path(sys.argv[2]) / "src/launch/java/labtool"
     (to / "mixins").mkdir(parents=True)
-    shutil.copy(here / "Lab.java", to)
+    for f in ("Lab.java", "Clock.java"): shutil.copy(here / f, to)
     for f in here.glob("Mixin*.java"): shutil.copy(f, to / "mixins")
     if version > (1, 21, 4): shutil.copy(here / "newer/Fit.java", to)
     for since, name, pairs in NEWER:
@@ -52,5 +52,5 @@ else:
         else: print("no refmap in here. That's right for 26.1 and up")
         b.writestr("labtool.mixins.json", json.dumps({"required": True, **({"refmap": "labtool.refmap.json"} if maps else {}), "package": "labtool.mixins", "compatibilityLevel": "JAVA_17", "client": mixins, "injectors": {"defaultRequire": 1}}))
         b.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": "labtool", "version": "1", "name": "Flight lab", "environment": "client", "mixins": ["labtool.mixins.json"]}))
-    assert len(mixins) == 2, names
+    assert len(mixins) == 3, names
     print(names)

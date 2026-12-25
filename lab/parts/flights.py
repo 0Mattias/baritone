@@ -3,6 +3,7 @@
 
     flights shaft --n 20 | flights routes --only H1,H7 --n 3 [--view 12] [--set "elytraFindWayOut false"] [--vs]"""
 import argparse, re, json, pathlib, time
+from lab import slowly, timer  # new land takes the computer as long as ever, so it's made in real time
 
 ROUTES = json.loads((pathlib.Path(__file__).parent.parent / "data/routes.json").read_text())
 LIMIT = 6000  # ticks, as overnight
@@ -19,6 +20,8 @@ def fly(lab, s, g, goal, start, settings=(), limit=LIMIT, over=None):
     before = len(g.ticks()); mark = g.mark()
     g.say(f"#goal {goal[0]:.0f} {goal[1]:.0f}")
     # he hangs there until #elytra is typed. A slow machine takes a second for that, and he'd be down on the ground, or in the lava below
+    if timer(g.name) != 1:  # the land around the start comes at the server's pace, and he'd fall into where it isn't yet
+        s(f"gamemode spectator {g.name}", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0"); time.sleep(4); s(f"attribute {g.name} minecraft:gravity base set 0"); time.sleep(.5); s(f"gamemode survival {g.name}"); before = len(g.ticks())
     s(f"attribute {g.name} minecraft:gravity base set 0", f"execute in minecraft:the_nether run tp {g.name} {x} {y} {z} 0 0")
     g.say("#elytra"); s(f"attribute {g.name} minecraft:gravity base set 0.08")
     t0, why = time.monotonic(), "TIMEOUT"
@@ -62,7 +65,7 @@ def run(lab, more):
         for build in (["new", "old"] if a.vs else ["new"]):
             g = lab.game(f"{build.capitalize()}{len(lab.games)}", build, view=a.view, heap="3G").start().join()
             for n in [n for n in names if ROUTES[n]["seed"] == seed]:
-                if a.warm and build == "new": f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set); lab.say(f"to make the land, {n}: {f['end']} after {f['ticks']} ticks, not counted")
+                if a.warm and build == "new": f = slowly(fly)(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set); lab.say(f"to make the land, {n}: {f['end']} after {f['ticks']} ticks, not counted")
                 for i in range(a.n):
                     if a.fresh and tally: g.stop(); g.start().join()
                     f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set)
