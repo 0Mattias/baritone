@@ -331,7 +331,7 @@ def c25(b):
     d = Slow(b.lab); b.g.leave(); b.g.join(d.address); b.clean(); b.c("op Nobody1", "setworldspawn 7 -60 20002", "tp @p 1.5 101 20002.5", "(2 s)", "fill 0 100 20000 4 100 20004 stone", "fill 11 100 20000 15 100 20004 stone"); good, notes = 0, []
     try:
         for _ in range(5):
-            b.g.leave(); b.g.join(d.address); b.c("clear @p", "item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64", "tp @p 1.5 101 20002.5", "(3 s)"); b.mark(); b.t("#chatDebug true", "#goto 13 101 20002"); low, end = 999, time.monotonic() + 60
+            b.g.leave(); b.g.join(d.address); b.c("clear @p", "item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with cobblestone 64", "tp @p 1.5 101 20002.5", "(3 s)"); b.g.until(lambda s: s["pos"][1] > 100 and "o" not in s["flags"], 20); time.sleep(1); b.mark(); b.t("#chatDebug true", "#goto 13 101 20002"); low, end = 999, time.monotonic() + 60
             while time.monotonic() < end: low = min(low, b.g.state()["pos"][1]); time.sleep(.2)
             b.t("#proc", "(1 s)"); idle = b.said("No process in control"); n = len(b.said("The server puts back what I break or place here")); b.t("#stop"); ok = low > 100 and idle and n == 1; good += bool(ok); notes.append(f"lowest {low:.1f}, said it {n} times, idle {bool(idle)}")
     finally: b.c("deop Nobody1", "setworldspawn 0 -60 0")

@@ -1,12 +1,11 @@
 # fifth run: the next two groups. g3 is group 1, the cures, the lab's repairs and the small choices. g4 adds the swarm on foot and the faster build
-G3-core | core | g3 |
-G3-34 | batch34 | g3 |
-G3-56 | batch56 | g3 |
-G3-789 | batch789 | g3 |
-G3-10 | batch10 | g3 |
-G3-gaps | gaps | g3 vs fork |
-& G3-lava | finds | g3 vs fork | lava
-G3-routes*2 | flights | g3 vs fork | routes --n 1
-G3-worlds*3 | worlds | g3 vs fork | --part {i} --each 2 --base 7000013
-G4-core | core | g4 |
-G4-skills | skills | g4 |
+R1-look | second_look | r1 vs fork | a,b,c,e
+R1-look2 | second_look | r1 vs fork | f,a2,d,g
+R1-core | core | r1 |
+R1-34 | batch34 | r1 |
+R1-56 | batch56 | r1 |
+R1-789 | batch789 | r1 |
+R1-10 | batch10 | r1 |
+R1-gaps | gaps | r1 vs fork |
+R1-build | build | r1 vs fork | C3,C5
+R1-routes | flights | r1 vs fork | routes --n 1
