@@ -322,6 +322,9 @@ public class MovementDiagonal extends Movement {
         if (dest.y > src.y && ctx.player().position().y < src.y + 0.1 && ctx.player().horizontalCollision) {
             state.setInput(Input.JUMP, true);
         }
+        if (dest.y == src.y && MovementHelper.mustJumpOnto(ctx, dest)) {
+            state.setInput(Input.JUMP, true);
+        }
         if (sprint()) {
             state.setInput(Input.SPRINT, true);
         }

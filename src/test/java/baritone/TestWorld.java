@@ -101,6 +101,7 @@ public final class TestWorld implements IPlayerContext {
     private static final class Body extends LocalPlayer {
 
         private boolean levitating;
+        private float digSpeed;
 
         private Body() {
             super(null, null, null, null, null, false, false);
@@ -112,6 +113,16 @@ public final class TestWorld implements IPlayerContext {
         }
 
         // the rest would look at more of the player than there is
+        @Override
+        public float getDestroySpeed(BlockState state) {
+            return digSpeed;
+        }
+
+        @Override
+        public boolean hasCorrectToolForDrops(BlockState state) {
+            return !state.requiresCorrectToolForDrops();
+        }
+
         @Override
         public boolean isFallFlying() {
             return false;
@@ -171,6 +182,13 @@ public final class TestWorld implements IPlayerContext {
 
     public void set(int x, int y, int z, BlockState state) {
         sections[(y - MIN_Y) >> 4].setBlockState(x, y & 15, z, state, false);
+    }
+
+    /**
+     * With this speed and nothing in the hand. 1 is the usual one, and 0.2 the one while floating
+     */
+    public void digAt(float speed) {
+        player.digSpeed = speed;
     }
 
     public void levitate(boolean levitating) {

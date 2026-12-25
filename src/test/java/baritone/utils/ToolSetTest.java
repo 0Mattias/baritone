@@ -192,6 +192,7 @@ public class ToolSetTest {
 
     @Test
     public void onlyASwordIsMeantForBamboo() {
-        assertEquals(1, slotFor(Blocks.BAMBOO, Items.TRIDENT, Items.DIAMOND_AXE, Items.MACE));
+        assertEquals(1, slotFor(Blocks.BAMBOO, Items.TRIDENT, Items.DIAMOND_AXE, Items.MACE,
+                Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT, Items.TRIDENT));
     }
 }

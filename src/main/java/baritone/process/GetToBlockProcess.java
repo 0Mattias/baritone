@@ -255,8 +255,8 @@ public final class GetToBlockProcess extends BaritoneProcessHelper implements IG
         // so every mineGoalUpdateInterval ticks the client thread sat and waited for a whole world scan to finish
         List<BlockPos> positions = MineProcess.searchWorld(context, new BlockOptionalMetaLookup(target), 64, known, blacklistSnapshot, Collections.emptyList());
         synchronized (this) {
-            if (gettingTo != target) {
-                return; // we're getting to something else now (or nothing), this answer is for the old one
+            if (gettingTo != target || context.world.dimension() != dimension) {
+                return; // we're getting to something else now (or nothing), or somewhere else, this answer is for the old one
             }
             positions.removeIf(blacklist::contains);
             knownLocations = positions;

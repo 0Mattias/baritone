@@ -24,10 +24,12 @@ import baritone.api.event.events.type.EventState;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalXZ;
+import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Helper;
+import baritone.api.utils.Pair;
 import baritone.api.utils.PathCalculationResult;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
@@ -51,7 +53,9 @@ import baritone.utils.pathing.Favoring;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -104,6 +108,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private BetterBlockPos putBackAt;
     private long putBackMS;
     private int waysPutBack;
+
+    // something we can't see, like a shulker in a passage, can be in the way for ever. or a cow, for a moment
+    private static final int MAX_TRIES_AT_A_STEP = 8;
+    private final Map<Pair<BetterBlockPos, BetterBlockPos>, Integer> triesAtStep = new HashMap<>();
+    private long lastTryMS;
+
+    private int ticksSliding; // since the path ended on ice with an edge ahead, 0 when we don't
 
     private List<BetterBlockPos> outOfLava = Collections.emptyList(); // when there's no path, see LavaSwim
     private int ticksLeftInLava;
@@ -364,13 +375,23 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
             if (current == null) {
                 swimOutOfLava();
+                stopBeforeTheEdge();
                 return;
             }
+            ticksSliding = 0;
             safeToCancel = current.onTick();
             if (current.failed() || current.finished()) {
                 if (current.wasPutBackForGood() && noWayOnFromHere()) {
                     logDirect("I get put back here again and again, so there's no way on");
                     // the process knows what to do when there's no way
+                    failedGoal = goal;
+                    failedFor = goalFrom;
+                    current = null;
+                    next = null;
+                    return;
+                }
+                if (current.gaveUpOn() != null && triedOftenEnough(current.gaveUpOn())) {
+                    logDirect("I get stuck at the same step again and again, so there's no way on");
                     failedGoal = goal;
                     failedFor = goalFrom;
                     current = null;
@@ -468,6 +489,60 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private boolean goesOnAfterwards() {
         return goalFrom != null && (goalFrom == baritone.getMineProcess() || goalFrom == baritone.getBuilderProcess()
                 || goalFrom == baritone.getFarmProcess() || goalFrom == baritone.getExploreProcess() || goalFrom == baritone.getElytraProcess());
+    }
+
+    /**
+     * A search finds the same way again as long as it doesn't see what's in it
+     */
+    boolean triedOftenEnough(IMovement step) {
+        long time = System.currentTimeMillis();
+        if (time - lastTryMS > 60_000L) {
+            triesAtStep.clear();
+        }
+        lastTryMS = time;
+        if (triesAtStep.merge(new Pair<>(step.getSrc(), step.getDest()), 1, Integer::sum) < MAX_TRIES_AT_A_STEP) {
+            return false;
+        }
+        triesAtStep.clear();
+        return true;
+    }
+
+    /**
+     * On ice we slide on for two or three blocks after we've arrived. Sneaking doesn't stop that, but it keeps us from
+     * going over an edge
+     */
+    void stopBeforeTheEdge() {
+        LocalPlayer player = ctx.player();
+        Vec3 speed = player.getDeltaMovement();
+        // the game itself takes anything slower for standing
+        boolean slides = player.onGround() && Math.max(Math.abs(speed.x), Math.abs(speed.z)) >= 0.003D && ticksSliding < 100
+                && !player.getAbilities().flying && !player.isPassenger() && !baritone.getElytraProcess().isActive(); // that one wants to jump off
+        if (slides && (ticksSliding > 0 || slidesOverAnEdge(speed))) {
+            ticksSliding++;
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+        } else if (ticksSliding > 0) {
+            ticksSliding = 0;
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false);
+        }
+    }
+
+    private boolean slidesOverAnEdge(Vec3 speed) {
+        BetterBlockPos feet = ctx.playerFeet();
+        float friction = ctx.world().getBlockState(feet.below()).getBlock().getFriction();
+        if (friction <= 0.6F) {
+            return false; // like most blocks. there we stop at once
+        }
+        double left = 1 / (1 - friction * 0.91D); // ticks at this speed until we stand
+        for (double way = 0; way <= 1; way += 0.1D) {
+            BetterBlockPos floor = new BetterBlockPos(ctx.player().position().x + speed.x * left * way, feet.y - 1, ctx.player().position().z + speed.z * left * way);
+            if (!MovementHelper.canWalkOn(ctx, floor) && !MovementHelper.canWalkOn(ctx, floor.below())) {
+                return true;
+            }
+            if (!MovementHelper.canWalkThrough(ctx, floor.above())) {
+                return false; // that stops us
+            }
+        }
+        return false;
     }
 
     private boolean noWayOnFromHere() {
