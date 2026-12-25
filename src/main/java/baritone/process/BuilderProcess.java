@@ -736,7 +736,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (current.getFluidState().isSource() && !valid(current, desired, false)) {
                 wet.add(pos);
             }
-        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) || isBesideADam(bcc, x, y, z)) && isHeldBack(bcc, x, y, z)) {
+        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) ? isHeldBack(bcc, x, y, z) : holdsBackTheLake(bcc, x, y, z, current, desired))) {
             LongOpenHashSet more = new LongOpenHashSet(dams);
             more.add(pos);
             // we only fill in from above, and what's below a dam has just lost its way in. so that stays water
@@ -750,13 +750,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Whether it's beside water that stays because it's below a dam
+     * The same goes for the ground that is already there: with that gone, water from beyond the edge, or from below a dam, runs
+     * into all that we've dug out, and there's nothing to be done about it any more
      */
-    private boolean isBesideADam(BuilderCalculationContext bcc, int x, int y, int z) {
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            BlockState there = dams.isEmpty() ? null : bcc.bsi.get0(x + side.getStepX(), y, z + side.getStepZ());
-            if (there != null && there.getBlock() instanceof LiquidBlock && isDam(dams, x + side.getStepX(), y, z + side.getStepZ(), there)) {
-                return true;
+    private boolean holdsBackTheLake(BuilderCalculationContext bcc, int x, int y, int z, BlockState current, BlockState desired) {
+        for (Direction side : Direction.values()) {
+            int sideX = x + side.getStepX();
+            int sideY = y + side.getStepY();
+            int sideZ = z + side.getStepZ();
+            BlockState there = bcc.bsi.get0(sideX, sideY, sideZ);
+            if (side != Direction.DOWN && there.getFluidState().isSource() && (bcc.isBeyondTheEdge(sideX, sideY, sideZ) || isDam(dams, sideX, sideY, sideZ, there))
+                    && !valid(there.getFluidState().createLegacyBlock(), desired, false)) {
+                return MovementHelper.isBlockNormalCube(current); // water runs through anything else
             }
         }
         return false;
@@ -3358,6 +3363,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             } else {
                 return null;
             }
+        }
+
+        // not what the schematic only leaves out in its middle
+        private boolean isBeyondTheEdge(int x, int y, int z) {
+            return x < originX || y < originY || z < originZ || x >= originX + schematic.widthX() || y >= originY + schematic.heightY() || z >= originZ + schematic.lengthZ();
         }
 
         private boolean wouldFallWrong(int x, int y, int z, BlockState state) {
