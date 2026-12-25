@@ -120,13 +120,13 @@ def visitor(lab, a):
     at = lambda g: g.state()["pos"]; off = lambda q: math.hypot(q[0] - x, q[2] - z); t = time.monotonic(); came = left = None; down = 0
     while p.p.poll() is None and time.monotonic() - t < 900:
         time.sleep(2); q = [g.state() for g in gs]; now = time.monotonic() - t
-        if came is None and min(off(r["pos"]) for r in q) > 450: s(f"spreadplayers {x + 20} {z + 30} 0 4 false Somebody"); came = now; lab.say(f"  {now:.0f} s: somebody stands beside the chest at {at(some)}")
+        if came is None and min(off(r["pos"]) for r in q) > 450: s(f"spreadplayers {x + 20} {z + 30} 0 4 false Somebody"); came = now; since = some.state()["time"]; lab.say(f"  {now:.0f} s: somebody stands beside the chest at {at(some)}")
         flying = [r["wing"] and "g" in str(r["flags"]) for r in q]; still = all(math.hypot(r["vel"][0], r["vel"][2]) < .1 if "vel" in r else not f for r, f in zip(q, flying))
         down = down + 1 if came and still and now - came > 60 else 0
         if came and left is None and down >= 10: left = now; lab.say(f"  {now:.0f} s: both are down, " + ", ".join(f"{math.hypot(r['pos'][0] - at(some)[0], r['pos'][2] - at(some)[2]):.0f}" for r in q) + " blocks from them. Somebody leaves"); s(f"spreadplayers {a.x + 4000} {a.z} 0 5 false Somebody")
         if int(now) % 10 < 2: lab.say(f"  {now:.0f} s: " + "; ".join(f"{n} {r['pos'][0]:.0f} {r['pos'][1]:.0f} {r['pos'][2]:.0f} r{r['rockets']} w{r['wing']} hp{r['hp']:.0f} {r['flags']}" for n, r in zip(names, q)))
     for l in p.lines: lab.say("  | " + l[:200])
     w = {r[1]: r[3] for r in some.ticks()}; near = {}
-    for n, g in zip(names, gs): near[n] = min((math.hypot(r[3][0] - w[r[1]][0], r[3][2] - w[r[1]][2]) for r in g.ticks() if r[1] in w and abs(w[r[1]][0] - a.x) < 2000 and r[1] > 0), default=1e9)
+    for n, g in zip(names, gs): near[n] = min((math.hypot(r[3][0] - w[r[1]][0], r[3][2] - w[r[1]][2]) for r in g.ticks() if r[1] >= since and r[1] in w), default=1e9)
     first = {n: next((r for r in g.ticks()[::-1]), None) for n, g in zip(names, gs)}; fine = all(r and r[7] >= 19 for r in first.values()); new = {n: r[12] for n, r in first.items() if r}
     lab.result("visitor", visitor.__doc__, left is not None and min(near.values()) >= 135 and fine and any("100%" in l or "99%" in l for l in p.lines), f"nearest {', '.join(f'{v:.0f}' for v in near.values())} blocks, unhurt {fine}, elytra at the end {new}, {next((l.strip() for l in p.lines if '% of' in l), 'not done')}", "")
