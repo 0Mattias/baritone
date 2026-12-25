@@ -21,7 +21,9 @@ import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.input.Input;
 import baritone.pathing.movement.MovementState;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.Test;
@@ -60,5 +62,34 @@ public class PastLavaTest {
         assertEquals("water", -114, yaw(Blocks.WATER, 0, 5.5, 5.94), 1);
         assertEquals("in the middle", -90, yaw(Blocks.LAVA, 0, 5.5, 5.5), 1);
         assertEquals("on the far side", -66, yaw(Blocks.LAVA, 0, 5.5, 5.06), 1);
+    }
+
+    /**
+     * Up a step to the east with that much speed to the south, from around the corner
+     *
+     * @return whether he jumps, or null if he only waits until he stands
+     */
+    private static Boolean jumpsUp(Block beside, int up, double z, double speed) {
+        TestWorld world = new TestWorld();
+        world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
+        world.set(6, 61, 5, Blocks.STONE.defaultBlockState());
+        world.set(6, 62 + up, 6, beside.defaultBlockState());
+        world.standAt(5.5, 61, z);
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        world.player().setDeltaMovement(0, -0.0784, speed);
+        MovementState state = new MovementAscend(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), new BetterBlockPos(6, 62, 5))
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        return state.getInputStates().isEmpty() ? null : state.getInputStates().getOrDefault(Input.JUMP, false);
+    }
+
+    @Test
+    public void doesNotJumpWithTheSpeedFromAroundACorner() {
+        assertEquals("comes to a stop first", null, jumpsUp(Blocks.LAVA, 0, 5.3, 0.09));
+        assertEquals("lava at the head", null, jumpsUp(Blocks.LAVA, 1, 5.3, 0.09));
+        assertEquals("walks back to the middle", false, jumpsUp(Blocks.LAVA, 0, 5.7, 0));
+        assertEquals("stands in the middle", true, jumpsUp(Blocks.LAVA, 0, 5.5, 0));
+        assertEquals("on the way to the other side", true, jumpsUp(Blocks.LAVA, 0, 5.5, -0.09));
+        assertEquals("nothing there", true, jumpsUp(Blocks.AIR, 0, 5.3, 0.09));
     }
 }

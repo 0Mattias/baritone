@@ -1013,6 +1013,11 @@ public interface MovementHelper extends ActionCosts, Helper {
         return f == Fluids.LAVA || f == Fluids.FLOWING_LAVA;
     }
 
+    static boolean hurtsToTouch(IPlayerContext ctx, BlockPos pos) {
+        BlockState state = BlockStateInterface.get(ctx, pos);
+        return isLava(state) || state.getBlock() instanceof BaseFireBlock || state.is(Blocks.CACTUS);
+    }
+
     /**
      * Returns whether or not the specified pos has a liquid
      *
