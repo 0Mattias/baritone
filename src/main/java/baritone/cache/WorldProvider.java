@@ -122,6 +122,9 @@ public class WorldProvider implements IWorldProvider {
             WorldData left = this.currentWorld;
             this.currentWorld = open(worldDataDir, world.dimensionType());
             this.currentWorld.onOpen();
+            if (!ServerWorlds.rest(worldDataDir).isEmpty()) {
+                Baritone.getExecutor().execute(this.currentWorld.cache::bringTheRest);
+            }
             if (left != null) {
                 left.onClose();
             }

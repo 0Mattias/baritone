@@ -23,11 +23,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Tells the servers behind one address apart, which are all an overworld of the same height. A network has its hub, its
@@ -60,9 +63,11 @@ final class ServerWorlds {
     private static final int MOST_FOLDERS = 64;
 
     /**
-     * Where the file system can't link, that many bytes of the map are copied while the game waits
+     * Where the file system can't link, that many bytes of the map are copied while the game waits, and the rest after that
      */
     private static final long MOST_TO_COPY = 100_000_000;
+
+    private static final Pattern REST = Pattern.compile("rest\\.(\\d{1,18})\\.(.+)");
 
     private static final String OTHER = "other"; // all that came after so many
     private static final String MIXED = "mixed"; // the shared folder has things from other worlds in it as well
@@ -80,6 +85,27 @@ final class ServerWorlds {
 
         Seen(String mark) {
             this.mark = mark;
+        }
+    }
+
+    /**
+     * The map that is in another folder and belongs into this one as well, but takes too long while the game waits. There's an
+     * empty file for it in this folder, so that nothing is forgotten when the game ends before it's done
+     */
+    static final class Rest {
+
+        private final Path file;
+        final Path from;
+        final long until; // what was seen later than that is from another world
+
+        private Rest(Path file, Path from, long until) {
+            this.file = file;
+            this.from = from;
+            this.until = until;
+        }
+
+        void isDone() throws IOException {
+            Files.deleteIfExists(file);
         }
     }
 
@@ -141,7 +167,7 @@ final class ServerWorlds {
             }
             Path other = beside(shared, OTHER);
             if (mayBeMadeUp && Files.notExists(other)) {
-                neverBack(worlds).stream().limit(1).forEach(before -> copyInto(folder(shared, worlds, before), other, true));
+                neverBack(worlds).stream().limit(1).forEach(before -> copyInto(folder(shared, worlds, before), other));
             }
             return other;
         }
@@ -166,15 +192,15 @@ final class ServerWorlds {
         if (Files.notExists(own)) {
             if ((joined || portal) && knowsNone && last != null) {
                 // for all we know it's the same world as last time
-                copyInto(folder(shared, worlds, last), own, true);
+                copyInto(folder(shared, worlds, last), own);
             } else if (mayBeMadeUp && neverBack.size() >= 2) {
                 // the same behind a lobby, or on a server that has only begun with it. the first time that could as well be one
                 // more server, so nothing was taken along then
-                copyInto(folder(shared, worlds, neverBack.get(0)), own, true);
-                copyInto(folder(shared, worlds, neverBack.get(1)), own, true);
+                copyInto(folder(shared, worlds, neverBack.get(0)), own);
+                copyInto(folder(shared, worlds, neverBack.get(1)), own);
             }
             if (mixed) {
-                copyInto(shared, own, true);
+                copyInto(shared, own);
             }
         }
         return own;
@@ -230,9 +256,9 @@ final class ServerWorlds {
     private static void putTogether(Path shared, Collection<Long> seeds) {
         List<Long> newestFirst = new ArrayList<>(seeds);
         Collections.reverse(newestFirst);
-        copyInto(beside(shared, OTHER), shared, true);
+        copyInto(beside(shared, OTHER), shared);
         for (long seed : newestFirst) {
-            copyInto(own(shared, seed), shared, true);
+            copyInto(own(shared, seed), shared);
         }
     }
 
@@ -270,11 +296,16 @@ final class ServerWorlds {
      * What's already there stays, but for parts of the map that are older. And where there are waypoints in both, they're
      * all there afterwards
      */
-    private static void copyInto(Path from, Path to, boolean withMap) {
+    private static void copyInto(Path from, Path to) {
+        if (!Files.isDirectory(from)) {
+            return;
+        }
+        // in case that the game ends in the middle of it
+        Path rest = later(to, from.getFileName().toString(), System.currentTimeMillis());
         long[] left = {MOST_TO_COPY};
         WaypointCollection open = WorldProvider.openWaypoints(to);
         boolean inBoth = open != null;
-        for (Path file : files(from.resolve("waypoints"))) {
+        for (Path file : CacheFiles.files(from.resolve("waypoints"))) {
             if (open == null && Files.notExists(to.resolve("waypoints").resolve(file.getFileName()))) {
                 copy(file, to.resolve("waypoints"), false, left);
             } else {
@@ -285,46 +316,82 @@ final class ServerWorlds {
             WaypointCollection target = open != null ? open : new WaypointCollection(to.resolve("waypoints"));
             new WaypointCollection(from.resolve("waypoints")).getAllWaypoints().forEach(target::addWaypoint);
         }
-        if (withMap) {
-            for (Path file : files(from.resolve("cache"))) {
-                if (file.getFileName().toString().endsWith(".bcr")) {
-                    copy(file, to.resolve("cache"), true, left);
-                }
+        boolean all = true;
+        for (Path file : newestFirst(CacheFiles.files(from.resolve("cache")))) { // where we were last is where we are now
+            if (file.getFileName().toString().endsWith(".bcr")) {
+                all &= copy(file, to.resolve("cache"), true, left);
+            }
+        }
+        for (Rest missing : rest(from)) { // it isn't in there yet
+            if (!missing.from.equals(to)) {
+                later(to, missing.from.getFileName().toString(), missing.until);
+            }
+        }
+        if (all) {
+            try {
+                Files.deleteIfExists(rest);
+            } catch (IOException e) {
+                e.printStackTrace();
             }
         }
     }
 
-    private static List<Path> files(Path directory) {
-        if (!Files.isDirectory(directory)) {
-            return Collections.emptyList();
-        }
-        try (Stream<Path> files = Files.list(directory)) {
-            return files.filter(Files::isRegularFile).collect(Collectors.toList());
+    private static Path later(Path to, String from, long until) {
+        Path file = to.resolve("rest." + until + "." + from);
+        try {
+            Files.createDirectories(to);
+            Files.write(file, Collections.emptyList());
         } catch (IOException e) {
             e.printStackTrace();
-            return Collections.emptyList();
         }
+        return file;
     }
 
-    private static void copy(Path file, Path directory, boolean link, long[] left) {
+    /**
+     * @param to The folder of a world
+     * @return What {@link CachedWorld#bringTheRest} still has to bring there
+     */
+    static List<Rest> rest(Path to) {
+        List<Rest> rest = new ArrayList<>();
+        for (Path file : CacheFiles.files(to)) {
+            Matcher name = REST.matcher(file.getFileName().toString());
+            if (name.matches()) {
+                rest.add(new Rest(file, to.resolveSibling(name.group(2)), Long.parseLong(name.group(1))));
+            }
+        }
+        return rest;
+    }
+
+    private static List<Path> newestFirst(List<Path> files) {
+        Map<Path, Long> changed = new HashMap<>();
+        files.forEach(file -> changed.put(file, file.toFile().lastModified()));
+        return files.stream().sorted(Comparator.comparing(changed::get, Comparator.reverseOrder())).collect(Collectors.toList());
+    }
+
+    /**
+     * @return Whether it's no longer needed, and not only too much for now
+     */
+    private static boolean copy(Path file, Path directory, boolean link, long[] left) {
         Path target = directory.resolve(file.getFileName());
         try {
             Files.createDirectories(directory);
             if (Files.exists(target) && !(link && Files.getLastModifiedTime(target).compareTo(Files.getLastModifiedTime(file)) < 0)) {
-                return;
+                return true;
             }
             Path tmp = CacheFiles.ownTempFile(target);
             Files.deleteIfExists(tmp);
             if (!link || !link(file, tmp)) {
                 left[0] -= link ? Files.size(file) : 0;
                 if (left[0] < 0) {
-                    return; // that part comes back by itself when we're there
+                    return false;
                 }
                 Files.copy(file, tmp);
             }
             CacheFiles.moveIntoPlace(tmp, target);
+            return true;
         } catch (IOException e) {
             e.printStackTrace();
+            return !link;
         }
     }
 
