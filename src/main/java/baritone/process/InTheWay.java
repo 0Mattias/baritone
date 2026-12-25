@@ -63,7 +63,7 @@ final class InTheWay {
                 return false;
             }
             if (waits++ == 0) {
-                Helper.HELPER.logDirect("Something is in the way. I'll go on trying every half a minute, for a quarter of an hour or so");
+                Helper.HELPER.logDirect("Something is in the way. I'll try again in half a minute, and go on like that for a while");
             }
             ticksLeft = TICKS_BETWEEN;
         }
