@@ -1,5 +1,3 @@
 # known faults C, second run: travel from under a roof (the first run's roof wasn't there), and a steep ridge
 cover | known_C | kC2 vs k19 | cover --rounds 3
 ridge | known_C | kC2 vs k19 | ridge --rounds 4
-roof2 | known_C | kC2 vs k19 | roof --rounds 12
-wait | bots | kC2 | A5 A7 --rounds 2
