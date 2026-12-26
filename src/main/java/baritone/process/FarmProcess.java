@@ -576,6 +576,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
 
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+        if (calcFailed && part == null && giveUpClosestDrop()) {
+            calcFailed = false; // it may only be about that one, and the crops don't wait for it
+        }
         boolean waits = part == null && inTheWay.waits(calcFailed); // what's in reach can be done meanwhile
         if (scan != null && scan.isDone()) {
             List<BlockPos> found = scan.join();
@@ -752,7 +755,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
         }
         if (calcFailed && part != null) {
             noWayForPart = true;
-        } else if (calcFailed && !giveUpClosestDrop()) {
+        } else if (calcFailed) {
             logDirect("Farm failed");
             if (Baritone.settings().notificationOnFarmFail.value) {
                 logNotification("Farm failed", true);
