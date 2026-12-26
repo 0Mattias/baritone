@@ -195,7 +195,7 @@ public class SecondNetherTest {
         join(Level.OVERWORLD, BuiltinDimensionTypes.NETHER);
         roof(false);
         game.player.input = new ClientInput();
-        TestBaritone.set(Player.class, game.player, "inventory", new Inventory(game.player));
+        TestBaritone.giveInventory(game.player);
         game.standAt(new Vec3(100.5, 70, 100.5));
         ElytraProcess process = (ElytraProcess) ElytraProcess.create(game.baritone);
         try {
