@@ -468,6 +468,8 @@ impl Job for Build {
                 Some((who, at, _)) => Stage::Waiting(format!("{} blocks to go. {who} stands at {} {} {}, where one goes", total(&left), at.x, at.y, at.z)),
                 // Between two tries at the last of it. Somebody can fetch what is missing meanwhile.
                 None if crew.is_empty() && !self.missing(&got).is_empty() && self.open(desk.now, &got).is_empty() => Stage::Waiting(format!("{} blocks to go. It needs {}{}", total(&left), say(&self.missing(&got)), desk.stores.out_of_reach())),
+                // Nobody could get at the last of it, and there is a pause before the next try.
+                None if crew.is_empty() && self.open(desk.now, &got).is_empty() && self.parts.iter().any(|p| p.not_before > desk.now && p.tries < TRIES) => Stage::Going(format!("{} blocks to go, trying again in a moment", total(&left))),
                 None if crew.is_empty() => Stage::Waiting(desk.nobody("build")),
                 None if self.tidy.is_some() => Stage::Going("bringing back what is left".into()),
                 None => Stage::Going(format!("{} blocks to go", total(&left))),
@@ -481,8 +483,13 @@ impl Job for Build {
 fn split(site: &Site, cut: &Cut) -> Vec<Part> {
     let Some(whole) = Area::round(site.want.keys().copied()) else { return vec![] };
     let mut groups: Vec<Vec<Pos>> = vec![];
-    for y in (whole.min.y..=whole.max.y).step_by(cut.high as usize) {
-        let mut todo: Vec<Vec<Pos>> = vec![site.want.keys().copied().filter(|p| (y..y + cut.high).contains(&p.y)).collect()];
+    let pairs = pairs(&site.want);
+    let mut y = whole.min.y;
+    while y <= whole.max.y {
+        // A storey lower where that keeps both halves of a door in one.
+        let doors: Vec<i32> = pairs.iter().filter(|(a, b)| a.x == b.x && a.z == b.z).map(|(a, _)| a.y).collect();
+        let next = if cut.high > 1 && doors.contains(&(y + cut.high - 1)) && !doors.contains(&(y + cut.high - 2)) { y + cut.high - 1 } else { y + cut.high };
+        let mut todo: Vec<Vec<Pos>> = vec![site.want.keys().copied().filter(|p| (y..next).contains(&p.y)).collect()];
         while let Some(mut g) = todo.pop() {
             let Some(a) = Area::round(g.iter().copied()) else { continue };
             let [x, _, z] = a.size();
@@ -492,10 +499,15 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
             let middle = along(&g[g.len() / 2]);
             let (low, high) = if x >= z { (a.min.x, a.max.x) } else { (a.min.z, a.max.z) };
             let middle = middle.clamp(low + 2, high - 1);
+            // The nearest place that goes through no pair, if there is one.
+            let inside: BTreeSet<Pos> = g.iter().copied().collect();
+            let tears: BTreeSet<i32> = pairs.iter().filter(|(p, q)| inside.contains(p) && inside.contains(q) && along(p) != along(q)).map(|(p, q)| along(p).max(along(q))).collect();
+            let middle = (low + 2..high).filter(|m| !tears.contains(m)).min_by_key(|m| (m - middle).abs()).unwrap_or(middle);
             let (a, b) = g.into_iter().partition(|p| along(p) < middle);
             todo.push(a);
             todo.push(b);
         }
+        y = next;
     }
     let owner: BTreeMap<Pos, usize> = groups.iter().enumerate().flat_map(|(i, g)| g.iter().map(move |p| (*p, i))).collect();
     let areas: Vec<Area> = groups.iter().map(|g| Area::round(g.iter().copied()).expect("not empty")).collect();
@@ -516,6 +528,23 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
     }).collect()
 }
 
+/// Blocks that only come out right when the same bot places both: the halves of a door, a bed or a big chest, and the corner of
+/// a track with what leads up to it. The lower one, or the one further west or north, comes first.
+fn pairs(want: &BTreeMap<Pos, Item>) -> Vec<(Pos, Pos)> {
+    let same = |p: Pos, q: Pos, ends: &[&str]| want.get(&p).zip(want.get(&q)).is_some_and(|(a, b)| a == b && ends.iter().any(|e| a.ends_with(e)));
+    let rail = |p: Pos| (-1..=1).any(|y| want.get(&p.add(0, y, 0)).is_some_and(|b| b.ends_with("rail")));
+    let corner = |p: Pos| (rail(p.add(1, 0, 0)) || rail(p.add(-1, 0, 0))) && (rail(p.add(0, 0, 1)) || rail(p.add(0, 0, -1)));
+    let mut out = vec![];
+    for (p, b) in want {
+        if same(*p, p.add(0, 1, 0), &["_door"]) { out.push((*p, p.add(0, 1, 0))); }
+        for q in [p.add(1, 0, 0), p.add(0, 0, 1)] {
+            if same(*p, q, &["_bed", "chest"]) { out.push((*p, q)); }
+            if b.ends_with("rail") { for y in -1..=1 { let q = q.add(0, y, 0); if want.get(&q).is_some_and(|b| b.ends_with("rail")) && (corner(*p) || corner(q)) { out.push((*p, q)); } } }
+        }
+    }
+    out
+}
+
 /// The whole site in tiles from the bottom to the top.
 fn tiles(site: &Site, one: bool) -> Vec<Part> {
     let a = site.area;
@@ -529,6 +558,24 @@ fn tiles(site: &Site, one: bool) -> Vec<Part> {
 mod tests {
     use super::*;
     use crate::yard::designs;
+    #[test]
+    fn keeps_what_belongs_together_in_one_part() {
+        let mut want: BTreeMap<Pos, Item> = BTreeMap::new();
+        for x in 0..24 { for z in 0..7 { want.insert(crate::place::at(x, 0, z), "stone".into()); } }
+        for y in 1..6 { for x in 0..24 { want.insert(crate::place::at(x, y, 0), "stone".into()); } }
+        // Doors on the edge of a storey, and chests, beds and a bend in the middle of everything.
+        for x in [3, 11, 19] { for y in [2, 3] { want.insert(crate::place::at(x, y, 0), "oak_door".into()); } }
+        for x in [5, 11, 17] { for d in 0..2 { want.insert(crate::place::at(x + d, 1, 2), "chest".into()); want.insert(crate::place::at(x + d, 1, 4), "red_bed".into()); } }
+        for x in 8..12 { want.insert(crate::place::at(x, 1, 6), "rail".into()); }
+        want.insert(crate::place::at(11, 1, 5), "rail".into());
+        let site = Site { name: "pairs".into(), area: Area::round(want.keys().copied()).unwrap().grow(2, 0, 2), want };
+        assert!(pairs(&site.want).len() >= 3 + 6 + 2);
+        for blocks in [8, 16, 24, 48] { for high in [2, 3, 5] {
+            let parts = split(&site, &Cut { blocks, high, ..Cut::default() });
+            for (a, b) in pairs(&site.want) { assert!(parts.iter().any(|p| p.area.has(a) && p.area.has(b)), "{blocks} {high} {a:?} {b:?}"); }
+            for p in site.want.keys() { assert_eq!(parts.iter().filter(|q| q.area.has(*p)).count(), 1); }
+        } }
+    }
     #[test]
     fn every_block_belongs_to_one_part() {
         for site in [designs::cottage(crate::place::at(5, 3, 5)), designs::hall(crate::place::at(5, 3, 5)), designs::tower(crate::place::at(5, 3, 5))] {
