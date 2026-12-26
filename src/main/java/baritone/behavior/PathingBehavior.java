@@ -39,6 +39,7 @@ import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.calc.AbstractNodeCostSearch;
+import baritone.pathing.calc.FirstSteps;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.LavaSwim;
 import baritone.pathing.movement.MovementHelper;
@@ -1314,8 +1315,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (feet.getY() == realStart.getY() && Math.abs(sub.getX()) <= 1 && Math.abs(sub.getZ()) <= 1) {
             realStart = feet;
         }
-        return new AStarPathFinder(realStart, start.getX(), start.getY(), start.getZ(), transformed, favoring, context);
-
+        AStarPathFinder finder = new AStarPathFinder(realStart, start.getX(), start.getY(), start.getZ(), transformed, favoring, context);
+        finder.setBlockedAtStart(FirstSteps.blocked(ctx, new BetterBlockPos(start)));
+        return finder;
     }
 
     @Override
