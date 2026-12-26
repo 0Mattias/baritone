@@ -263,6 +263,21 @@ public final class CachedRegion implements ICachedRegion {
         }
     }
 
+    /**
+     * Whether the last try to load it failed, and not because of what's in the file
+     */
+    final synchronized boolean couldNotBeRead(Path directory) {
+        if (fileVersion != null) {
+            return false;
+        }
+        try {
+            Files.readAllBytes(getRegionFile(directory, this.x, this.z));
+            return false;
+        } catch (IOException e) {
+            return true;
+        }
+    }
+
     final synchronized boolean hasUnsavedChanges() {
         return hasUnsavedChanges;
     }

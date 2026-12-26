@@ -76,6 +76,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -873,5 +874,29 @@ public class MineProcessTest {
     public void nothingFoundForTheLastMineDoesNotEndThisOne() throws Exception {
         set(settings.exploreForBlocks, false);
         anotherMineDuringAScan();
+    }
+
+    /**
+     * Logs come off by hand too, but whoever has an axe wants it to be used
+     */
+    @Test
+    public void theAxeStaysWhenTheShovelComes() {
+        set(settings.allowInventory, true);
+        set(settings.ticksBetweenInventoryMoves, 0);
+        for (int round = 0; round < 70; round++) { // it picks a slot at random
+            MineProcess process = withAnOre(Blocks.OAK_LOG);
+            movesItems();
+            TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.OAK_LOG, Blocks.SNOW_BLOCK));
+            for (int i = 0; i < 9; i++) {
+                player.getInventory().setItem(i, new ItemStack(Items.BREAD));
+            }
+            ItemStack axe = TestBaritone.toolFor(Items.IRON_AXE, Blocks.OAK_LOG);
+            player.getInventory().setItem(1 + round % 7, axe);
+            player.getInventory().setItem(20, TestBaritone.toolFor(Items.IRON_SHOVEL, Blocks.SNOW_BLOCK));
+            for (int i = 0; i < 100; i++) {
+                assertNotNull(process.onTick(false, true));
+            }
+            assertNotSame(axe, player.getInventory().getItem(20));
+        }
     }
 }
