@@ -316,6 +316,11 @@ public class MovementDescend extends Movement {
             return state;
         }
 
+        if (playerFeet.getX() == src.x && playerFeet.getZ() == src.z && ctx.player().position().y > src.y + 0.1 && !ctx.player().onGround() && !ctx.player().isInWater()
+                && (MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, src)) || MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, src.above())))) {
+            return state; // up here our head hits the roof over the step, and whoever pushes against something climbs the vine, for ever
+        }
+
         if (playerFeet.equals(src) && ctx.player().onGround() && MovementHelper.wouldBrush(ctx, src, dest, 3)) {
             MovementHelper.moveTowards(ctx, state, src);
             return state;
