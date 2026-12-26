@@ -107,3 +107,5 @@ kO1 edc6fb058bd5d6dfd372706242cabb0bbfb900be claude/known-O: fills water with bl
 kO2 47a40bbdac5d909e906de7e0f196643fa5abbb05 claude/known-O: and dams out of sight, rock behind dams, holes with water on all sides
 kO3 ee1beca9909db1837c673d4cbbf619937aa6063c claude/known-O: and holes with a tunnel at the bottom
 kO4 b5eb4390f28fad7312586ba1b129af55f802fdd1 claude/known-O: and water in the middle of a building as before
+p1 44b3c357d98e93ba8901f608508b4fb0d3fde7c2 claude/known-P: turned blocks in the open, what nothing holds, takes its footing down
+p2 f90f34d91650bdde47e776791ec88fa7c2102d9b claude/known-P: p1, upper trapdoors, and every side only once
