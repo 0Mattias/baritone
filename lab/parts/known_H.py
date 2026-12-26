@@ -50,7 +50,7 @@ def blocked(b, start, there, gone_after=80, then=100, before=lambda: None):
 
 def farm(b, z):
     "#farm, a shulker in the only way for 80 s"
-    b.clean(); b.c(f"fill 30 -62 {z - 63} 42 -57 {z - 55} bedrock", f"fill 31 -62 {z - 3} 42 -57 {z + 5} bedrock", f"fill 32 -60 {z - 2} 41 -58 {z + 4} air", f"fill 30 -60 {z + 1} 31 -59 {z + 1} air", f"fill 36 -57 {z - 1} 38 -57 {z + 3} glowstone", f"fill 36 -61 {z - 1} 38 -61 {z + 3} farmland[moisture=7]", f"fill 36 -60 {z - 1} 38 -60 {z + 3} wheat[age=7]", "give @p wheat_seeds 64")
+    b.clean(); b.c(f"fill 30 -62 {z - 63} 42 -57 {z - 55} bedrock", f"fill 31 -62 {z - 3} 42 -57 {z + 5} bedrock", f"fill 32 -60 {z - 2} 41 -58 {z + 4} air", f"fill 30 -60 {z + 1} 31 -59 {z + 1} air", f"fill 36 -57 {z - 1} 38 -57 {z + 3} glowstone", f"fill 36 -61 {z - 1} 38 -61 {z + 3} farmland[moisture=7]", "(2 s)", f"fill 36 -60 {z - 1} 38 -60 {z + 3} wheat[age=7]", "give @p wheat_seeds 64")
     if not passage(b, z): return None, "no shulker"
     ripe = lambda: sum("age=7" in c for c in b.cells(36, -60, z - 1, 38, -60, z + 3).values()); left = []  # in the dark the wheat comes off by itself, and with nothing left to do #farm ends
     ok, what = blocked(b, "#farm", lambda s: ripe() == 0, before=lambda: left.append(ripe())); return ok if left == [15] else None, f"{left[0]} of 15 ripe before it was gone, {what}"
