@@ -1,23 +1,5 @@
-# thirty-third run: groups 20 and 21 joined, against the fork as it is
-W-core | core | g21 |
-W-skills | skills | g21 |
-W-build | batch56 | g21 | 5 6
-W-routes | flights | g21 vs fork19 | routes --n 1
-W-old-walk | known_G | g21 | wire,lid,ladder,web,walks --times 10
-W-old-mine | known_H | g21 | --times 3
-W-air | known_B | g21 | --only pit,down,hurt,roof,shut
-W-land | known_A | g21 vs fork19 | leaves,clearing,fire,field --n 3
-W-swarm | known_C | g21 | cover worn ridge --rounds 2
-W-map | known_I | g21 | --only bag,logins,level --n 5
-W-lakes | lakes | g21 | uneven,even,shaft,hole --n 10
-W-holes | known_E | g21 | holes,rooms,shell,box
-W-random*2 | known_E | g21 vs fork19 | random --n 25 --first {i}00
-W-doors | known_F | g21 | door,rooms,gate,open,rails,slope,chests --n 3
-W-houses | together | g21 | 5.2 5.3 5.9 --rounds 4
-W-worlds*2 | worlds | g21 vs fork19 | --part {i} --each 2 --base 7730001
-W1.21.5 | versions | o1.21.5 | 1 2 5 9 10 11
-W1.21.8 | versions | o1.21.8 | 1 2 5 9 10 11
-W1.21.10 | versions | o1.21.10 | 1 2 5 9 10 11
-W1.21.11 | versions | o1.21.11 | 1 2 5 9 10 11
-W26.1 | versions | o26.1 | 1 2 5 9 10 11
-W26.2 | versions | o26.2 | 1 2 5 9 10 11
+# known faults L: lands in a low cave over lava, until it's down or dead. twice, the second time with the order swapped
+cave | known_L | kL vs g21 | cave --rounds 12
+swap | known_L | g21 vs kL | cave --rounds 12
+land | bots | kL vs g21 | A5 A7 --rounds 3
+worn | known_C | kL | worn --rounds 3
