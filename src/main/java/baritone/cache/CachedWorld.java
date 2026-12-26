@@ -46,6 +46,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -104,6 +105,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
      * key in that map.
      */
     private final LinkedBlockingQueue<ChunkPos> toPackQueue = new LinkedBlockingQueue<>();
+
+    /**
+     * How many are in the queue, and the one that has been taken out and isn't done yet
+     */
+    private final AtomicInteger notPacked = new AtomicInteger();
 
     /**
      * All chunk positions pending packing. This map will be updated in-place if a new update to the chunk occurs
@@ -173,8 +179,8 @@ public final class CachedWorld implements ICachedWorld, Helper {
         save();
         try {
             for (int i = 0; i < 100 && !closed; i++) {
-                Thread.sleep(100); // also for the one that isn't in the queue anymore
-                if (toPackQueue.isEmpty()) {
+                Thread.sleep(100);
+                if (!isPacking()) {
                     break;
                 }
             }
@@ -189,7 +195,7 @@ public final class CachedWorld implements ICachedWorld, Helper {
     }
 
     final boolean isPacking() {
-        return !closed && !toPackQueue.isEmpty();
+        return !closed && notPacked.get() > 0;
     }
 
     /**
@@ -207,6 +213,7 @@ public final class CachedWorld implements ICachedWorld, Helper {
             return; // the game's answer for a chunk that isn't loaded. it's always the same one, and says that it's at 0, 0
         }
         if (toPackMap.put(chunk.getPos(), chunk) == null) {
+            notPacked.incrementAndGet();
             toPackQueue.add(chunk.getPos());
         }
     }
@@ -538,18 +545,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
             while (!closed) {
                 try {
                     ChunkPos pos = toPackQueue.take();
-                    LevelChunk chunk = toPackMap.remove(pos);
-                    if (chunk == null) {
-                        // toPackMap has soft values, so the chunk can be collected while it waits in the queue
-                        // and then queueForPacking queues its position a second time
-                        continue;
+                    try {
+                        pack(pos);
+                    } finally {
+                        notPacked.decrementAndGet();
                     }
-                    if (toPackQueue.size() > Baritone.settings().chunkPackerQueueMaxSize.value) {
-                        continue;
-                    }
-                    CachedChunk cached = ChunkPacker.pack(chunk);
-                    CachedWorld.this.updateCachedChunk(cached);
-                    //System.out.println("Processed chunk at " + chunk.x + "," + chunk.z);
                 } catch (InterruptedException e) {
                     e.printStackTrace();
                     break;
@@ -558,6 +558,21 @@ public final class CachedWorld implements ICachedWorld, Helper {
                     th.printStackTrace();
                 }
             }
+        }
+
+        private void pack(ChunkPos pos) {
+            LevelChunk chunk = toPackMap.remove(pos);
+            if (chunk == null) {
+                // toPackMap has soft values, so the chunk can be collected while it waits in the queue
+                // and then queueForPacking queues its position a second time
+                return;
+            }
+            if (toPackQueue.size() > Baritone.settings().chunkPackerQueueMaxSize.value) {
+                return;
+            }
+            CachedChunk cached = ChunkPacker.pack(chunk);
+            CachedWorld.this.updateCachedChunk(cached);
+            //System.out.println("Processed chunk at " + chunk.x + "," + chunk.z);
         }
     }
 }

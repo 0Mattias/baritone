@@ -59,10 +59,7 @@ public class MagmaStepTest {
         world.set(6, 60, 5, onto.defaultBlockState());
         world.set(7, 60, 5, Blocks.STONE.defaultBlockState());
         world.set(7, 61, 5, behind.defaultBlockState());
-        world.standAt(x, y, 5.5);
-        TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
-        TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(x, y, 5.5));
-        world.player().setBoundingBox(new AABB(x - 0.3, y, 5.2, x + 0.3, y + 1.8, 5.8));
+        stand(world, x, y, onGround);
         MovementState state = new MovementDescend(TestBaritone.with(world), new BetterBlockPos(5, 62, 5), new BetterBlockPos(6, 61, 5))
                 .updateState(new MovementState().setStatus(MovementStatus.WAITING));
         assertEquals(MovementStatus.RUNNING, state.getStatus());
@@ -87,6 +84,34 @@ public class MagmaStepTest {
         assertTrue("on the magma", sneaks(Blocks.MAGMA_BLOCK, Blocks.STONE, Blocks.AIR, 5.7, 62, true));
         assertFalse("on stone", sneaks(Blocks.STONE, Blocks.STONE, Blocks.AIR, 5.7, 62, true));
         assertFalse("in the air", sneaks(Blocks.MAGMA_BLOCK, Blocks.MAGMA_BLOCK, Blocks.AIR, 6.5, 61.7, false));
+    }
+
+    @Test
+    public void sneaksOnMagmaBeforeItJumpsOff() {
+        assertTrue("on magma", sneaksUp(Blocks.MAGMA_BLOCK, Blocks.STONE, 5.5, 62, true, 0));
+        assertFalse("on stone", sneaksUp(Blocks.STONE, Blocks.STONE, 5.5, 62, true, 0));
+        assertFalse("on the way up", sneaksUp(Blocks.MAGMA_BLOCK, Blocks.STONE, 5.6, 62.4, false, 0.3));
+        assertTrue("falls back", sneaksUp(Blocks.MAGMA_BLOCK, Blocks.STONE, 5.6, 62.4, false, -0.3));
+        assertTrue("onto magma", sneaksUp(Blocks.STONE, Blocks.MAGMA_BLOCK, 5.6, 62.4, false, 0.3));
+    }
+
+    private static boolean sneaksUp(Block from, Block onto, double x, double y, boolean onGround, double speedUp) {
+        TestWorld world = new TestWorld();
+        world.set(5, 61, 5, from.defaultBlockState());
+        world.set(6, 62, 5, onto.defaultBlockState());
+        stand(world, x, y, onGround);
+        world.player().setDeltaMovement(0, speedUp, 0);
+        MovementState state = new MovementAscend(TestBaritone.with(world), new BetterBlockPos(5, 62, 5), new BetterBlockPos(6, 63, 5))
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        return state.getInputStates().getOrDefault(Input.SNEAK, false);
+    }
+
+    private static void stand(TestWorld world, double x, double y, boolean onGround) {
+        world.standAt(x, y, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
+        TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(x, y, 5.5));
+        world.player().setBoundingBox(new AABB(x - 0.3, y, 5.2, x + 0.3, y + 1.8, 5.8));
     }
 
     /**
@@ -117,10 +142,7 @@ public class MagmaStepTest {
         world.set(6, 60, 5, Blocks.STONE.defaultBlockState());
         world.set(7, 60, 5, Blocks.STONE.defaultBlockState());
         world.set(7, 61, 5, behind.defaultBlockState());
-        world.standAt(x, y, 5.5);
-        TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
-        TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(x, y, 5.5));
-        world.player().setBoundingBox(new AABB(x - 0.3, y, 5.2, x + 0.3, y + 1.8, 5.8));
+        stand(world, x, y, onGround);
         world.player().setDeltaMovement(speed, 0, 0);
         return new MovementDescend(TestBaritone.with(world), new BetterBlockPos(5, 62, 5), new BetterBlockPos(6, 61, 5))
                 .updateState(new MovementState().setStatus(MovementStatus.WAITING));
