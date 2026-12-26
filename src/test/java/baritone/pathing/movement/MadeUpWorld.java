@@ -18,6 +18,7 @@
 package baritone.pathing.movement;
 
 import baritone.TestSettings;
+import baritone.api.IBaritone;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.ToolSet;
 import baritone.utils.pathing.BetterWorldBorder;
@@ -78,6 +79,10 @@ public final class MadeUpWorld extends BlockStateInterface {
      * For a player with blocks to place, who sprints and digs everything at the same speed
      */
     public CalculationContext context() {
+        return context(null);
+    }
+
+    public CalculationContext context(IBaritone baritone) {
         // a ToolSet would look at the potions of a player that isn't there
         boolean potions = TestSettings.get().considerPotionEffects.value;
         TestSettings.get().considerPotionEffects.value = false;
@@ -92,6 +97,6 @@ public final class MadeUpWorld extends BlockStateInterface {
         } finally {
             TestSettings.get().considerPotionEffects.value = potions;
         }
-        return new CalculationContext(null, true, null, null, this, tools, true, false, true, 0, 0) {};
+        return new CalculationContext(baritone, true, null, null, this, tools, true, false, true, 0, 0) {};
     }
 }

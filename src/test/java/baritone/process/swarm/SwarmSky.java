@@ -72,6 +72,7 @@ class SwarmSky implements SwarmBot.Body {
      * How many ticks a point of the elytra lasts, 0 for good
      */
     int wear;
+    int unbreaking;
     private int worn;
     Vec3 pos;
     Vec3 motion = Vec3.ZERO;
@@ -475,6 +476,10 @@ class SwarmSky implements SwarmBot.Body {
     @Override
     public int elytra() {
         return this.elytra;
+    }
+
+    public int unbreaking() {
+        return this.unbreaking;
     }
 
     @Override

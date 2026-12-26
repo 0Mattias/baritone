@@ -120,15 +120,17 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
     /**
      * Has a look at the roof over the player, for {@link #isNether}. Only once for a world, and not from somewhere on the
      * way: it must not change its mind during a flight, where there's a hole in the roof
+     *
+     * @return Whether there is none, and we only know it now
      */
-    public static void lookForRoof(IPlayerContext ctx) {
-        final Level world = ctx.world();
+    public static boolean lookForRoof(IPlayerContext ctx) {
+        final Level world = ctx.player() == null ? null : ctx.player().level();
         if (world == null || world.dimension() == Level.NETHER || !world.dimensionType().hasCeiling() || ROOFS.containsKey(world)) {
-            return;
+            return false;
         }
         final ChunkAccess chunk = world.getChunk(ctx.playerFeet().x >> 4, ctx.playerFeet().z >> 4, ChunkStatus.FULL, false);
         if (chunk == null || chunk instanceof EmptyLevelChunk) {
-            return;
+            return false;
         }
         int bedrock = 0;
         for (int i = 0; i < 256; i++) {
@@ -136,7 +138,9 @@ public final class NetherPathfinderContext implements IElytraPathFinder {
                 bedrock++;
             }
         }
-        ROOFS.put(world, bedrock >= 64); // the outermost layer is all bedrock, but it can be full of holes on an old server
+        final boolean roof = bedrock >= 64; // the outermost layer is all bedrock, but it can be full of holes on an old server
+        ROOFS.put(world, roof);
+        return !roof;
     }
 
     /**

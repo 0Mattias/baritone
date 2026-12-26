@@ -52,7 +52,7 @@ public class MovementDescend extends Movement {
      * Coming down on farmland turns it to dirt more often than not, already from one block up, and the crop is gone.
      * Worth a detour of about ten blocks, but not worth giving up a field that has no other way in.
      */
-    private static final double TRAMPLE_COST = 40;
+    static final double TRAMPLE_COST = 40;
 
     private int numTicks = 0;
     public boolean forceSafeMode = false;

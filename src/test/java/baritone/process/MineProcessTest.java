@@ -77,6 +77,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -354,7 +355,9 @@ public class MineProcessTest {
         TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.COAL_ORE));
         player.getInventory().setItem(0, TestBaritone.toolFor(Items.STONE_PICKAXE, Blocks.COAL_ORE));
         assertNotNull("ends without having looked", process.onTick(false, true));
-        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<BlockPos>()); // there are no others
+        TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<BlockPos>());
+        assertNotNull("nor when it knows of none any more", process.onTick(false, true));
+        settings.mineGoalUpdateInterval.value = 0; // nobody will
         assertNull(process.onTick(false, true));
     }
 
@@ -473,6 +476,24 @@ public class MineProcessTest {
         }
     }
 
+    // the slots that something was taken from
+    private List<Integer> movesItems() {
+        InventoryMenu menu = TestBaritone.allocate(InventoryMenu.class);
+        TestBaritone.set(Player.class, player, "inventoryMenu", menu);
+        TestBaritone.set(Player.class, player, "containerMenu", menu);
+        List<Integer> clicks = new ArrayList<>();
+        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
+            clicks.add((Integer) args[1]);
+            assertNotEquals("the slot that the one that's fastest on stone goes back to", 0, args[2]);
+            ItemStack before = player.getInventory().removeItemNoUpdate((Integer) args[2]);
+            player.getInventory().setItem((Integer) args[2], player.getInventory().removeItemNoUpdate((Integer) args[1]));
+            player.getInventory().setItem((Integer) args[1], before);
+            return null;
+        });
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.context((proxy, method, args) -> method.getName().equals("player") ? player : controller));
+        return clicks;
+    }
+
     /**
      * It only gets there by itself while there is a way to walk, and there is none any more
      */
@@ -481,22 +502,60 @@ public class MineProcessTest {
         set(settings.allowInventory, true);
         set(settings.ticksBetweenInventoryMoves, 0);
         MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
-        InventoryMenu menu = TestBaritone.allocate(InventoryMenu.class);
-        TestBaritone.set(Player.class, player, "inventoryMenu", menu);
-        TestBaritone.set(Player.class, player, "containerMenu", menu);
-        List<Integer> clicks = new ArrayList<>();
-        IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
-            clicks.add((Integer) args[1]);
-            assertNotEquals("the slot that the one that's fastest on stone goes back to", 0, args[2]);
-            player.getInventory().setItem((Integer) args[2], player.getInventory().removeItemNoUpdate((Integer) args[1]));
-            return null;
-        });
-        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.context((proxy, method, args) -> method.getName().equals("player") ? player : controller));
+        List<Integer> clicks = movesItems();
         player.getInventory().setItem(20, player.getInventory().removeItemNoUpdate(0));
         assertNotNull(process.onTick(false, true));
         assertEquals(List.of(20), clicks);
         assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
         assertEquals(0, said("No usable tool"));
+    }
+
+    /**
+     * Two kinds, and the tool for the second one is in the bag. All slots are full, and what it needs for the first one stays
+     */
+    @Test
+    public void takesTheToolForTheOtherKindOutOfTheBagToo() {
+        set(settings.allowInventory, true);
+        set(settings.ticksBetweenInventoryMoves, 0);
+        for (int slot = 1; slot < 8; slot++) {
+            MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+            List<Integer> clicks = movesItems();
+            TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.SNOW_BLOCK));
+            LevelChunk chunk = (LevelChunk) ((IPlayerContext) TestBaritone.get(BaritoneProcessHelper.class, process, "ctx")).world().getChunk(0, 0);
+            chunk.getSections()[(64 + 64) >> 4].setBlockState(9, 64 & 15, 9, Blocks.SNOW_BLOCK.defaultBlockState(), false);
+            TestBaritone.set(MineProcess.class, process, "knownOreLocations", new ArrayList<>(List.of(new BlockPos(5, 64, 5), new BlockPos(9, 64, 9))));
+            for (int i = 0; i < 9; i++) {
+                player.getInventory().setItem(i, new ItemStack(Items.BREAD));
+            }
+            player.getInventory().setItem(slot, TestBaritone.toolFor(Items.IRON_PICKAXE, Blocks.DIAMOND_ORE));
+            player.getInventory().setItem(20, TestBaritone.toolFor(Items.IRON_SHOVEL, Blocks.SNOW_BLOCK));
+            for (int i = 0; i < 100; i++) {
+                assertNotNull(process.onTick(false, true));
+            }
+            assertEquals(List.of(20), clicks);
+            Goal goal = process.onTick(false, true).goal;
+            assertTrue(goal.isInGoal(5, 64, 5));
+            assertTrue(goal.isInGoal(9, 64, 9));
+        }
+        assertEquals(0, said("No usable tool"));
+    }
+
+    /**
+     * There's one kind that it can go on with
+     */
+    @Test
+    public void doesNotWaitForTheOtherToolWhileAChestIsOpen() {
+        set(settings.allowInventory, true);
+        MineProcess process = withAnOre(Blocks.DIAMOND_ORE);
+        TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.DIAMOND_ORE, Blocks.SNOW_BLOCK));
+        TestBaritone.set(Player.class, player, "inventoryMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Player.class, player, "containerMenu", TestBaritone.allocate(InventoryMenu.class));
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.context((proxy, method, args) -> player));
+        player.getInventory().setItem(20, TestBaritone.toolFor(Items.IRON_SHOVEL, Blocks.SNOW_BLOCK));
+        for (int i = 0; i < 200; i++) {
+            assertTrue(process.onTick(false, true).goal.isInGoal(5, 64, 5));
+        }
+        assertEquals(1, said("No usable tool"));
     }
 
     /**
@@ -816,5 +875,29 @@ public class MineProcessTest {
     public void nothingFoundForTheLastMineDoesNotEndThisOne() throws Exception {
         set(settings.exploreForBlocks, false);
         anotherMineDuringAScan();
+    }
+
+    /**
+     * Logs come off by hand too, but whoever has an axe wants it to be used
+     */
+    @Test
+    public void theAxeStaysWhenTheShovelComes() {
+        set(settings.allowInventory, true);
+        set(settings.ticksBetweenInventoryMoves, 0);
+        for (int round = 0; round < 70; round++) { // it picks a slot at random
+            MineProcess process = withAnOre(Blocks.OAK_LOG);
+            movesItems();
+            TestBaritone.set(MineProcess.class, process, "filter", new BlockOptionalMetaLookup(Blocks.OAK_LOG, Blocks.SNOW_BLOCK));
+            for (int i = 0; i < 9; i++) {
+                player.getInventory().setItem(i, new ItemStack(Items.BREAD));
+            }
+            ItemStack axe = TestBaritone.toolFor(Items.IRON_AXE, Blocks.OAK_LOG);
+            player.getInventory().setItem(1 + round % 7, axe);
+            player.getInventory().setItem(20, TestBaritone.toolFor(Items.IRON_SHOVEL, Blocks.SNOW_BLOCK));
+            for (int i = 0; i < 100; i++) {
+                assertNotNull(process.onTick(false, true));
+            }
+            assertNotSame(axe, player.getInventory().getItem(20));
+        }
     }
 }
