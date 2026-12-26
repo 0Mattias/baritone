@@ -1,6 +1,3 @@
-# helper N: magma at steps, a vine at a step down, #farm with something in the way, the core check in a worn elytra
-N-magma | known_G | magmaN vs g21 | magma --times 8
-N-vine | known_N | g21 vs magmaN | vine --times 6
-N-farm | known_N | g21 | farm --times 6
-N-worn | core | magmaN | 1.11,1.12 --times 3
-N-walks | known_G | magmaN | walks,ladder --times 10
+# helper N, second: #farm with a light in the field's room, and the box that's flooded with lava
+N-box*2 | circling_box | g21 | 14 --only box --n 8
+N-farm2 | known_H | g21 vs fork19 | farm --times 5

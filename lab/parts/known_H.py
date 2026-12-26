@@ -41,17 +41,18 @@ def passage(b, z):
     return b.passed("entity @e[type=shulker]")
 
 
-def blocked(b, start, there, gone_after=80, then=100):
+def blocked(b, start, there, gone_after=80, then=100, before=lambda: None):
     """Something nobody sees stands in the only way, and is gone after that"""
-    b.mark(); b.t(start); t0 = time.monotonic(); failed = b.wait("Farm failed|Failed$|Exploration failed", gone_after); t = time.monotonic() - t0; b.c("tp @e[type=shulker] 0 -200 0", "kill @e[type=shulker]"); done = b.g.until(there, then, .25); b.c("difficulty peaceful"); b.t("#stop")
+    b.mark(); b.t(start); t0 = time.monotonic(); failed = b.wait("Farm failed|Failed$|Exploration failed", gone_after); t = time.monotonic() - t0; before(); b.c("tp @e[type=shulker] 0 -200 0", "kill @e[type=shulker]"); done = b.g.until(there, then, .25); b.c("difficulty peaceful"); b.t("#stop")
     return bool(done) and not failed, f"failed {bool(failed)}{f' after {t:.0f} s' if failed else ''}, there {done and round(done)} s after it was gone, said {len(b.said('same step'))} times that it's stuck"
 
 
 def farm(b, z):
     "#farm, a shulker in the only way for 80 s"
-    b.clean(); b.c(f"fill 31 -60 {z - 3} 42 -57 {z + 5} bedrock hollow", f"fill 30 -60 {z + 1} 31 -59 {z + 1} air", f"fill 36 -61 {z - 1} 38 -61 {z + 3} farmland[moisture=7]", f"fill 36 -60 {z - 1} 38 -60 {z + 3} wheat[age=7]", "give @p wheat_seeds 64")
+    b.clean(); b.c(f"fill 31 -60 {z - 3} 42 -57 {z + 5} bedrock hollow", f"fill 30 -60 {z + 1} 31 -59 {z + 1} air", f"fill 36 -57 {z - 1} 38 -57 {z + 3} glowstone", f"fill 36 -61 {z - 1} 38 -61 {z + 3} farmland[moisture=7]", f"fill 36 -60 {z - 1} 38 -60 {z + 3} wheat[age=7]", "give @p wheat_seeds 64")
     if not passage(b, z): return None, "no shulker"
-    return blocked(b, "#farm", lambda s: sum("age=7" in c for c in b.cells(36, -60, z - 1, 38, -60, z + 3).values()) == 0)
+    ripe = lambda: sum("age=7" in c for c in b.cells(36, -60, z - 1, 38, -60, z + 3).values()); left = []  # in the dark the wheat comes off by itself, and with nothing left to do #farm ends
+    ok, what = blocked(b, "#farm", lambda s: ripe() == 0, before=lambda: left.append(ripe())); return ok if left == [15] else None, f"{left[0]} of 15 ripe before it was gone, {what}"
 
 
 def explore(b, z):
