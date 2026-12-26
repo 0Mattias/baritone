@@ -1966,8 +1966,165 @@ public class BuilderTickTest {
                 assertGoesBeside(want(Blocks.OAK_SIGN.defaultBlockState().setValue(BlockStateProperties.ROTATION_16, rotation), Items.OAK_SIGN));
             }
         }
-        want(Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, RailShape.SOUTH_EAST), Items.RAIL);
-        assertTrue("nobody can place that", builder.isPaused());
+        for (RailShape shape : new RailShape[]{RailShape.SOUTH_EAST, RailShape.NORTH_WEST, RailShape.ASCENDING_EAST, RailShape.ASCENDING_NORTH}) {
+            assertGoesBeside(want(Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, shape), Items.RAIL)); // that turns once there are others
+        }
+    }
+
+    private static BlockState rail(RailShape shape) {
+        return Blocks.RAIL.defaultBlockState().setValue(BlockStateProperties.RAIL_SHAPE, shape);
+    }
+
+    // round a corner, from the west to the south, with the player beside it. the corner is at 11, 64, 11
+    private void buildACorner() {
+        standAt(13, 64, 10);
+        lookingAt = new BlockPos(11, 64, 11);
+        player.getInventory().setItem(0, new ItemStack(Items.RAIL, 64));
+        BlockState air = Blocks.AIR.defaultBlockState();
+        builder.build("track", new StaticSchematic(new BlockState[][][]{
+                {{rail(RailShape.EAST_WEST)}, {air}},
+                {{rail(RailShape.SOUTH_WEST)}, {rail(RailShape.NORTH_SOUTH)}}}), new Vec3i(10, 64, 11));
+    }
+
+    private int ticksUntil(java.util.function.BooleanSupplier done) {
+        for (int tick = 0; tick < 100; tick++) {
+            builder.onTick(false, true);
+            if (done.getAsBoolean()) {
+                return tick;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * It lies flat until the last one is there, and only the server turns it then
+     */
+    @Test
+    public void aCornerTurnsOnceBothEndsAreThere() {
+        put(10, 64, 11, rail(RailShape.EAST_WEST));
+        put(11, 64, 11, rail(RailShape.EAST_WEST));
+        buildACorner();
+        assertEquals("the other end is missing yet", -1, ticksUntil(this::clicks));
+        assertTrue(builder.isActive());
+        put(11, 64, 12, rail(RailShape.NORTH_SOUTH));
+        for (int tick = 0; tick < 10; tick++) {
+            builder.onTick(false, true);
+            assertFalse(clicks());
+            assertTrue("is done before it has turned", builder.isActive());
+        }
+        put(11, 64, 11, rail(RailShape.SOUTH_WEST));
+        builder.onTick(false, true);
+        assertFalse(builder.isActive());
+        assertSays("Done building");
+    }
+
+    @Test
+    public void aCornerThatTurnedAwayIsLaidOnceMore() {
+        put(10, 64, 11, rail(RailShape.EAST_WEST));
+        put(11, 64, 12, rail(RailShape.NORTH_SOUTH));
+        put(11, 64, 11, rail(RailShape.NORTH_WEST));
+        buildACorner();
+        int after = ticksUntil(this::clicks);
+        assertTrue("after " + after, after >= 15 && after < 60);
+    }
+
+    // a door, a gate or a trapdoor that stands otherwise than planned
+
+    private int clicksUntilDone(BlockState there, BlockState wanted, boolean stays) {
+        put(11, 64, 9, there);
+        standAt(12, 64, 9);
+        lookingAt = new BlockPos(11, 64, 9);
+        builder.build("door", new StaticSchematic(new BlockState[][][]{{{wanted}}}), new Vec3i(11, 64, 9));
+        int clicks = 0;
+        BlockState now = there;
+        for (int tick = 0; tick < 3000 && (tick == 0 || builder.isActive()); tick++) {
+            builder.onTick(false, true);
+            assertFalse("breaks it", clicks());
+            if (baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) {
+                clicks++;
+                now = now.cycle(BlockStateProperties.OPEN);
+                put(11, 64, 9, stays ? now : there);
+            }
+        }
+        assertFalse("never done", builder.isActive());
+        assertSays("Done building");
+        return clicks;
+    }
+
+    @Test
+    public void opensAndShutsTheDoorsInTheEnd() {
+        for (Block block : new Block[]{Blocks.OAK_DOOR, Blocks.OAK_FENCE_GATE, Blocks.OAK_TRAPDOOR}) {
+            BlockState shut = block.defaultBlockState();
+            BlockState open = shut.setValue(BlockStateProperties.OPEN, true);
+            if (block != Blocks.OAK_TRAPDOOR) {
+                assertEquals(1, clicksUntilDone(open, shut, true));
+            }
+            assertEquals(1, clicksUntilDone(shut, open, true));
+            assertEquals(0, clicksUntilDone(shut, shut, true));
+            assertEquals(0, clicksUntilDone(open, open, true));
+        }
+        assertFalse(chat.stream().anyMatch(line -> line.contains("Left")));
+    }
+
+    @Test
+    public void doesNotOpenAndShutADoorForEver() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        int clicks = clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true), shut, false);
+        assertTrue(clicks + " clicks", clicks > 0 && clicks < 6);
+        assertSays("Left 1 door");
+    }
+
+    @Test
+    public void leavesADoorWithPowerAlone() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        assertEquals(0, clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true).setValue(BlockStateProperties.POWERED, true), shut, true));
+    }
+
+    @Test
+    public void shutsADoorAtItsUpperHalfWhereItSeesOnlyThat() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        BlockState open = shut.setValue(BlockStateProperties.OPEN, true);
+        put(11, 65, 6, open.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER));
+        for (int x = 10; x < 13; x++) { // around the lower one, and he stands on the wall
+            put(x, 64, 5, Blocks.STONE);
+            put(x, 64, 7, Blocks.STONE);
+        }
+        put(10, 64, 6, Blocks.STONE);
+        put(12, 64, 6, Blocks.STONE);
+        put(11, 64, 6, open);
+        put(11, 64, 9, Blocks.STONE);
+        standAt(11, 65, 9);
+        lookingAt = new BlockPos(11, 65, 6);
+        builder.build("door", new StaticSchematic(new BlockState[][][]{{{shut, shut.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)}}}), new Vec3i(11, 64, 6));
+        assertTrue(ticksUntil(() -> baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) >= 0);
+    }
+
+    /**
+     * An open one is only as thick as a board at the edge, but it's placed shut and lies across all of the block then
+     */
+    @Test
+    public void needsRoomForItAsItIsPlaced() {
+        BlockState open = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true); // to the north, so the board is in the south
+        BlockPos pos = new BlockPos(11, 64, 9);
+        assertTrue(builder.placementPlausible(pos, open));
+        world.body = new AABB(11.2, 64, 8.8, 11.8, 65.8, 9.4);
+        assertFalse(builder.placementPlausible(pos, open));
+    }
+
+    @Test
+    public void saysThatTwoSmallChestsAreNoBigOne() {
+        BlockState small = Blocks.CHEST.defaultBlockState(); // it looks north, so the left one goes on to the east
+        BlockState left = small.setValue(BlockStateProperties.CHEST_TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT);
+        BlockState right = small.setValue(BlockStateProperties.CHEST_TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT);
+        for (boolean isBig : new boolean[]{true, false}) {
+            chat.clear();
+            put(11, 64, 11, isBig ? left : small);
+            put(12, 64, 11, isBig ? right : small);
+            builder.build("chest", new StaticSchematic(new BlockState[][][]{{{left}}, {{right}}}), new Vec3i(11, 64, 11));
+            builder.onTick(false, true);
+            assertFalse(builder.isActive());
+            assertEquals(!isBig, chat.stream().anyMatch(line -> line.contains("11 64 11, 12 64 11") || line.contains("12 64 11, 11 64 11")));
+        }
     }
 
     /**
