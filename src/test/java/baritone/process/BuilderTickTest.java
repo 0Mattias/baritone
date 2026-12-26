@@ -1870,6 +1870,83 @@ public class BuilderTickTest {
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }
 
+    // planks in the middle of a pond, 11 to 13 wide each way
+    private PathingCommand buildInAPond(int deep) {
+        for (int x = 9; x < 16; x++) {
+            for (int z = 9; z < 16; z++) {
+                put(x, 63 - deep, z, Blocks.STONE);
+                for (int y = 64 - deep; y < 64; y++) {
+                    put(x, y, z, Blocks.WATER);
+                }
+            }
+        }
+        set(settings.allowPlace, true);
+        standAt(12, 64, 3); // too far away to reach any of it
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("pier", new FillSchematic(3, deep, 3, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(11, 64 - deep, 11));
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * It dived for the ones at the bottom, and nearly drowned. With the top ones first it never got to the others
+     */
+    @Test
+    public void fillsWaterWithItsBlocksFromBesideIt() {
+        PathingCommand command = buildInAPond(3);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 10) && goesInto(command, 10, 64, 11));
+        for (int y = 61; y <= 64; y++) {
+            assertFalse("gets into the water at " + y, goesInto(command, 11, y, 11) || goesInto(command, 12, y, 12) || y < 64 && goesInto(command, 11, y, 10));
+        }
+        BuilderProcess.BuilderCalculationContext bcc = (BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext;
+        BlockState water = Blocks.WATER.defaultBlockState();
+        assertTrue("walks out on what closes it", bcc.costOfPlacingAt(11, 63, 11, water) >= ActionCosts.COST_INF);
+        assertTrue(bcc.costOfPlacingAt(11, 63, 10, water) < ActionCosts.COST_INF);
+        put(11, 61, 11, Blocks.OAK_PLANKS);
+        put(11, 62, 11, Blocks.OAK_PLANKS);
+        bcc = (BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        assertEquals("the last one is for walking on", 0, bcc.costOfPlacingAt(11, 63, 11, water), 0);
+    }
+
+    @Test
+    public void walksToTheEdgeToSeeTheBottom() {
+        buildInAPond(3);
+        put(12, 63, 10, Blocks.STONE);
+        standAt(12, 64, 10);
+        boolean walks = false;
+        for (int tick = 0; tick < 5; tick++) {
+            assertEquals(PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, builder.onTick(false, true).commandType);
+            walks |= baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD);
+            assertTrue("doesn't fall in", !walks || baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        }
+        assertTrue(walks);
+        TestBaritone.set(Entity.class, player, "position", new Vec3(12.5, 64, 10.85));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(12.2, 64, 10.55, 12.8, 65.8, 11.15));
+        player.zo = 10.85;
+        assertEquals("places it from there", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+        assertFalse(clicks());
+    }
+
+    /**
+     * From the edge we don't get to the ground of that, so it's still for diving
+     */
+    @Test
+    public void divesWhereItIsTooDeepForThat() {
+        PathingCommand command = buildInAPond(4);
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 64, 10));
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 11));
+    }
+
+    /**
+     * When there's no way beside it, any other way will do
+     */
+    @Test
+    public void divesWhenThereIsNoOtherWay() {
+        buildInAPond(3);
+        PathingCommand command = builder.onTick(true, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 62, 11) && goesInto(command, 11, 64, 11));
+    }
+
     // two deep in the ground, to be cleared, from x 11 on
     private PathingCommand clearHoles(Block[]... columns) {
         set(settings.allowPlace, true);
