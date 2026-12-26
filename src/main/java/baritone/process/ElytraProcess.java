@@ -44,12 +44,14 @@ import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.PathingCommandContext;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.SectionPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -61,6 +63,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -111,9 +115,15 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int AUTO_JUMP_AIR_TICKS = 200; // of 300, enough to get up again from as deep as it sinks meanwhile
     private static final int AFLOAT_AIR_TICKS = 250; // sooner, there's nothing on the bottom to go for
     private static final long LANDING_SEARCH_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(15); // it starts over every ten ticks or so while the player flies on, and has to get through by then
-    // so much further away a landing spot may be if no lava can flow onto that one
-    private static final int FURTHER_FOR_NO_LAVA = 32;
+    // so much further away a landing spot may be if nothing burns around that one and no lava can flow onto it
+    private static final int FURTHER_FOR_SAFETY = 32;
+    // or if it isn't on a tree or beside a field
+    private static final int FURTHER_FOR_OPEN_GROUND = 16;
+    // now and then the way down ends on a ledge beside the shaft, this far from the middle of it
+    private static final int LANDING_DRIFT = 6;
+    private static final int LANDING_DRIFT_DOWN = 2;
     private static final int[] NO_LAVA = new int[0];
+    private static final int BASTION_BRICKS = 32;
     private int landingColumnHeight = SHORT_LANDING_COLUMN_HEIGHT;
     private final RefusedLandingSpots badLandingSpots = new RefusedLandingSpots();
     private LandingSearchState landingSearchState;
@@ -1331,25 +1341,53 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         return pos.getY() >= minY && pos.getY() < maxY;
     }
 
-    private boolean isSafeBlock(Block block) {
+    /**
+     * Ground to come down on: anything solid that fills its block, so that it's the same whether that's a meadow, a cave
+     * or somebody's floor, but for what hurts, gives way or has something dangerous living in it
+     */
+    private boolean isSafeBlock(BlockPos pos) {
+        final BlockState state = blockState(pos);
+        final Block block = state.getBlock();
         if (block instanceof AirBlock) {
             return false; // that's what it mostly gets asked about
         }
-        return block == Blocks.NETHERRACK || block == Blocks.GRAVEL || block == Blocks.SOUL_SAND || block == Blocks.SOUL_SOIL || (block == Blocks.NETHER_BRICKS && Baritone.settings().elytraAllowLandOnNetherFortress.value)
-                || block == Blocks.CRIMSON_NYLIUM || block == Blocks.WARPED_NYLIUM || block == Blocks.BASALT || block == Blocks.BLACKSTONE
-                || block == Blocks.STONE || block == Blocks.DEEPSLATE || block == Blocks.GRASS_BLOCK || block == Blocks.SAND || block == Blocks.RED_SAND || block == Blocks.TERRACOTTA
-                || block == Blocks.SNOW || block == Blocks.ICE || block == Blocks.MYCELIUM || block == Blocks.PODZOL
-                || block == Blocks.DARK_OAK_LEAVES || block == Blocks.JUNGLE_LEAVES
-                || block == Blocks.END_STONE || block == Blocks.BEDROCK
-                || block == Blocks.OBSIDIAN || block == Blocks.COBBLESTONE;
+        if (block == Blocks.SNOW) {
+            return !isDecaying(blockState(pos.below()));
+        }
+        if (block == Blocks.NETHER_BRICKS) {
+            return Baritone.settings().elytraAllowLandOnNetherFortress.value;
+        }
+        if (block == Blocks.SOUL_SAND || block == Blocks.MUD || block == Blocks.DIRT_PATH) {
+            return true; // a bit lower than a whole block
+        }
+        if (block == Blocks.MAGMA_BLOCK || block == Blocks.SLIME_BLOCK || block == Blocks.FROSTED_ICE
+                || block == Blocks.SCULK || block == Blocks.REINFORCED_DEEPSLATE // the warden's
+                || block == Blocks.PURPUR_BLOCK || block == Blocks.PURPUR_PILLAR || block == Blocks.END_STONE_BRICKS) { // the shulkers'
+            return false;
+        }
+        return !state.hasBlockEntity() && !isDecaying(state) && state.isCollisionShapeFullBlock(ctx.world(), pos);
+    }
+
+    // leaves with no tree left to hold them, which are gone any moment
+    private static boolean isDecaying(BlockState state) {
+        return state.getBlock() instanceof LeavesBlock && !state.getValue(LeavesBlock.PERSISTENT) && state.getValue(LeavesBlock.DISTANCE) == LeavesBlock.DECAY_DISTANCE;
+    }
+
+    // up on a tree or a huge fungus. that's better than nowhere, but there's no way on from there on foot
+    private static boolean isTreetop(BlockState state) {
+        final Block block = state.getBlock();
+        return block instanceof LeavesBlock || block == Blocks.NETHER_WART_BLOCK || block == Blocks.WARPED_WART_BLOCK || block == Blocks.SHROOMLIGHT
+                || block == Blocks.RED_MUSHROOM_BLOCK || block == Blocks.BROWN_MUSHROOM_BLOCK;
+    }
+
+    private boolean hurtsToTouch(BlockState state) {
+        final Block block = state.getBlock();
+        return isHot(block) || state.getFluidState().is(FluidTags.LAVA) || block == Blocks.CACTUS || block == Blocks.SWEET_BERRY_BUSH
+                || block == Blocks.WITHER_ROSE || block == Blocks.POWDER_SNOW || block == Blocks.POINTED_DRIPSTONE;
     }
 
     private BlockState blockState(BlockPos pos) {
         return this.landingTerrain != null ? this.landingTerrain.getBlockState(pos) : ctx.world().getBlockState(pos);
-    }
-
-    private boolean isSafeBlock(BlockPos pos) {
-        return isSafeBlock(blockState(pos).getBlock());
     }
 
     private boolean isAtEdge(BlockPos pos) {
@@ -1456,7 +1494,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             checkedSpots.add(mut.asLong());
             Block block = blockState(mut).getBlock();
 
-            if (isSafeBlock(block)) {
+            if (isSafeBlock(mut)) {
                 if (!isAtEdge(mut)) {
                     return new BetterBlockPos(mut);
                 }
@@ -1487,11 +1525,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.landingSearchState.nanos += System.nanoTime() - before;
         // a spot we can't get to is skipped and the search goes on from where it was
         if (this.landingSearchState.exhausted) {
-            if (landingSpot == null) { // or one beside lava, if there's no better one anywhere. the next search passes over it if we can't get there
-                this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
-                if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
-                    this.landingSearchRest.end(); // those are worth a look right away
-                }
+            this.landingSearchRest.foundNothing(useHeightmap, nearPlayer, this.landingSearchState.nanos);
+            if (this.badLandingSpots.foundNothingElse(System.nanoTime())) {
+                this.landingSearchRest.end(); // those are worth a look right away
             }
             this.landingSearchState = null;
         }
@@ -1501,6 +1537,24 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean isChunkLoaded(BetterBlockPos pos) {
         return ctx.world().getChunkSource().hasChunk(pos.x >> 4, pos.z >> 4);
     }
+
+    // the least of them first
+    private enum Flaw {
+        /** On a tree, or beside somebody's field */
+        TREADS_ON_SOMETHING(FURTHER_FOR_OPEN_GROUND),
+        /** Fire or the like where he touches down if he misses the middle */
+        DANGER_AROUND(FURTHER_FOR_SAFETY),
+        LAVA_FLOWS(FURTHER_FOR_SAFETY);
+
+        /** How much further away a better spot may be */
+        private final int further;
+
+        Flaw(int further) {
+            this.further = further;
+        }
+    }
+
+    private record FlawedSpot(BetterBlockPos top, int column, double distance, Flaw flaw) {}
 
     private final class LandingSearchState {
         private final BetterBlockPos origin;
@@ -1519,12 +1573,13 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final boolean aroundOrigin;
         // whether it passed over a position because its chunk wasn't loaded yet
         private boolean skippedUnloaded;
-        // the first spot that would do but for lava that can flow onto it
-        private BetterBlockPos besideLava;
-        private int besideLavaColumn;
-        private double besideLavaDistance;
+        // spots with something wrong with them, for when there's no better one nearby. the nearest first, and all of them:
+        // often there's no way to the first only because the land around it has just come in
+        private final Map<Flaw, Deque<FlawedSpot>> flawed = new EnumMap<>(Flaw.class);
+        private FlawedSpot bestFlawed;
         private final BetterBlockPos target;
         private final Long2ObjectOpenHashMap<int[]> lava = new Long2ObjectOpenHashMap<>(); // by chunk, see looseLava
+        private final Long2IntOpenHashMap bastionBricks = new Long2IntOpenHashMap(); // by chunk section
 
         private LandingSearchState(BetterBlockPos origin, BetterBlockPos nearestPathNode, BetterBlockPos pathEnd, BetterBlockPos dest, boolean useHeightmap, boolean nearPlayer) {
             this.origin = origin;
@@ -1576,11 +1631,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     final long next = this.queue.poll();
                     final int x = BlockPos.getX(next);
                     final int z = BlockPos.getZ(next);
-                    if (this.besideLava != null && Math.hypot(x - this.target.x, z - this.target.z) > this.besideLavaDistance + FURTHER_FOR_NO_LAVA) {
+                    if (this.bestFlawed != null && Math.hypot(x - this.target.x, z - this.target.z) > this.bestFlawed.distance + this.bestFlawed.flaw.further) {
                         this.visited.remove(next); // for when that spot is refused
                         this.visit(x, BlockPos.getY(next), z);
-                        final BetterBlockPos spot = this.spotBesideLava();
-                        this.besideLava = null;
+                        final BetterBlockPos spot = this.takeBestFlawed();
                         if (spot != null) {
                             return spot;
                         }
@@ -1598,8 +1652,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             } finally {
                 landingTerrain = null; // the blocks can change until we're here again
             }
-            this.exhausted = true;
-            return this.spotBesideLava();
+            final BetterBlockPos spot = this.takeBestFlawed();
+            this.exhausted = spot == null;
+            return spot;
         }
 
         private BetterBlockPos advanceUnderground(int x, int y, int z) {
@@ -1622,8 +1677,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             }
             final BetterBlockPos pos = new BetterBlockPos(x, y, z);
             final BetterBlockPos ground = pos.below(SHORT_LANDING_COLUMN_HEIGHT);
-            if (!isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !badLandingSpots.contains(pos)) {
-                return this.unlessBesideLava(ground, pos, SHORT_LANDING_COLUMN_HEIGHT);
+            if (!isAtEdge(ground) && isColumnAir(ground, SHORT_LANDING_COLUMN_HEIGHT) && hasAirBubble(pos) && hasRoomToCircleDown(ground, pos) && !this.isAtBastion(ground) && !badLandingSpots.contains(pos)) {
+                return this.unlessFlawed(ground, pos, SHORT_LANDING_COLUMN_HEIGHT);
             }
             return null;
         }
@@ -1649,24 +1704,82 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return false;
         }
 
-        private BetterBlockPos spotBesideLava() {
-            if (this.besideLava == null || badLandingSpots.contains(this.besideLava)) {
-                return null;
+        private BetterBlockPos takeBestFlawed() {
+            while (this.bestFlawed != null) {
+                final FlawedSpot spot = this.flawed.get(this.bestFlawed.flaw).poll();
+                this.bestFlawed = this.flawed.values().stream().map(Deque::peek).filter(Objects::nonNull).findFirst().orElse(null);
+                if (!badLandingSpots.contains(spot.top)) {
+                    landingColumnHeight = spot.column;
+                    return spot.top;
+                }
             }
-            landingColumnHeight = this.besideLavaColumn;
-            return this.besideLava;
+            return null;
         }
 
         /**
-         * The spot, or null to look on because lava can flow onto it. If there's nothing better nearby the first of
-         * those is it
+         * Whether this is in a bastion or right outside of one, where the piglin brutes attack on sight. A ruined portal
+         * has a few of the same bricks
          */
-        private BetterBlockPos unlessBesideLava(BetterBlockPos ground, BetterBlockPos top, int column) {
+        private boolean isAtBastion(BetterBlockPos ground) {
+            if (!NetherPathfinderContext.isNether(ctx.world())) {
+                return false;
+            }
+            int bricks = 0;
+            for (int x = -1; x <= 1; x++) {
+                for (int y = -1; y <= 1; y++) {
+                    for (int z = -1; z <= 1; z++) {
+                        bricks += this.bastionBricks.computeIfAbsent(SectionPos.asLong((ground.x >> 4) + x, (ground.y >> 4) + y, (ground.z >> 4) + z),
+                                key -> landingTerrain.count(SectionPos.x(key), SectionPos.y(key), SectionPos.z(key), Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS));
+                    }
+                }
+            }
+            return bricks >= BASTION_BRICKS;
+        }
+
+        /**
+         * What's wrong with a spot that would do otherwise, or null if nothing is
+         */
+        private Flaw flawOf(BetterBlockPos ground) {
             if (this.canLavaFlowTo(ground)) {
-                if (this.besideLava == null) {
-                    this.besideLava = top;
-                    this.besideLavaColumn = column;
-                    this.besideLavaDistance = Math.hypot(top.x - this.target.x, top.z - this.target.z);
+                return Flaw.LAVA_FLOWS;
+            }
+            boolean treads = false;
+            final BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
+            for (int x = -LANDING_DRIFT; x <= LANDING_DRIFT; x++) {
+                for (int z = -LANDING_DRIFT; z <= LANDING_DRIFT; z++) {
+                    if (x * x + z * z > LANDING_DRIFT * LANDING_DRIFT) {
+                        continue;
+                    }
+                    for (int y = -LANDING_DRIFT_DOWN; y < SHORT_LANDING_COLUMN_HEIGHT; y++) {
+                        final BlockState state = blockState(mut.set(ground.x + x, ground.y + y, ground.z + z));
+                        if (state.isAir()) {
+                            continue;
+                        }
+                        treads |= state.getBlock() instanceof FarmBlock || y == 0 && Math.abs(x) <= 1 && Math.abs(z) <= 1 && this.isOnTreetop(state, mut);
+                        if (hurtsToTouch(state) && !blockState(mut.move(0, 1, 0)).isSolidRender()) {
+                            return Flaw.DANGER_AROUND;
+                        }
+                    }
+                }
+            }
+            return treads ? Flaw.TREADS_ON_SOMETHING : null;
+        }
+
+        private boolean isOnTreetop(BlockState state, BlockPos pos) {
+            return isTreetop(state.getBlock() == Blocks.SNOW ? blockState(pos.below()) : state);
+        }
+
+        /**
+         * The spot, or null to look on because there's something wrong with it. If there's nothing better nearby the
+         * nearest of those with the least wrong is it
+         */
+        private BetterBlockPos unlessFlawed(BetterBlockPos ground, BetterBlockPos top, int column) {
+            final Flaw flaw = this.flawOf(ground);
+            if (flaw != null) {
+                final FlawedSpot spot = new FlawedSpot(top, column, Math.hypot(top.x - this.target.x, top.z - this.target.z), flaw);
+                this.flawed.computeIfAbsent(flaw, key -> new ArrayDeque<>()).add(spot);
+                if (this.bestFlawed == null || flaw.compareTo(this.bestFlawed.flaw) < 0) {
+                    this.bestFlawed = spot;
                 }
                 return null;
             }
@@ -1707,8 +1820,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 if (actualLandingSpot != null) {
                     final int column = ctx.playerFeet().y - actualLandingSpot.y < LONG_LANDING_COLUMN_HEIGHT ? SHORT_LANDING_COLUMN_HEIGHT : LONG_LANDING_COLUMN_HEIGHT;
                     final BetterBlockPos top = actualLandingSpot.above(column);
-                    if (hasAirBubble(top) && hasRoomToCircleDown(actualLandingSpot, top) && !badLandingSpots.contains(top)) {
-                        return this.unlessBesideLava(actualLandingSpot, top, column);
+                    if (hasAirBubble(top) && hasRoomToCircleDown(actualLandingSpot, top) && !this.isAtBastion(actualLandingSpot) && !badLandingSpots.contains(top)) {
+                        return this.unlessFlawed(actualLandingSpot, top, column);
                     }
                 }
             }
