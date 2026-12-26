@@ -1809,6 +1809,25 @@ public class BuilderTickTest {
         assertEquals(0, clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true).setValue(BlockStateProperties.POWERED, true), shut, true));
     }
 
+    @Test
+    public void shutsADoorAtItsUpperHalfWhereItSeesOnlyThat() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        BlockState open = shut.setValue(BlockStateProperties.OPEN, true);
+        put(11, 65, 6, open.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER));
+        for (int x = 10; x < 13; x++) { // around the lower one, and he stands on the wall
+            put(x, 64, 5, Blocks.STONE);
+            put(x, 64, 7, Blocks.STONE);
+        }
+        put(10, 64, 6, Blocks.STONE);
+        put(12, 64, 6, Blocks.STONE);
+        put(11, 64, 6, open);
+        put(11, 64, 9, Blocks.STONE);
+        standAt(11, 65, 9);
+        lookingAt = new BlockPos(11, 65, 6);
+        builder.build("door", new StaticSchematic(new BlockState[][][]{{{shut, shut.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)}}}), new Vec3i(11, 64, 6));
+        assertTrue(ticksUntil(() -> baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) >= 0);
+    }
+
     /**
      * An open one is only as thick as a board at the edge, but it's placed shut and lies across all of the block then
      */

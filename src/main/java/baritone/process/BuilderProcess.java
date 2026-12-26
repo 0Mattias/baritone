@@ -200,7 +200,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private BetterBlockPos behindUs; // the one that we're turning to for that, we stop for it
     private int turnsSince; // in turnedTicks
     private static final int TICKS_TO_LOOK_BACK = 10;
-    private int lastPlaced; // in turnedTicks
+    private int lastPlaced = -100; // in turnedTicks
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
     private boolean closesHoleAbove; // what we could place in this tick is one of those, and we're below it
     private boolean breaksSneaking; // what we found to break is only in sight from lower down
@@ -2008,15 +2008,21 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Whether we can reach it from here. Then we look at it, and click once we do
+     * Whether we can reach it from here, a door at either half. Then we look at it, and click once we do and the last click
+     * is long enough ago for another one
      */
     private boolean canTurnToClick(BetterBlockPos pos) {
-        Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
+        BlockPos at = pos;
+        Optional<Rotation> rot = RotationUtils.reachable(ctx, at, ctx.playerController().getBlockReachDistance());
+        if (!rot.isPresent() && ctx.world().getBlockState(pos).getBlock() instanceof DoorBlock) {
+            at = pos.above();
+            rot = RotationUtils.reachable(ctx, at, ctx.playerController().getBlockReachDistance());
+        }
         if (!rot.isPresent()) {
             return false;
         }
         baritone.getLookBehavior().updateTarget(rot.get(), true);
-        if (ctx.isLookingAt(pos) && !ctx.player().isShiftKeyDown()) {
+        if (ctx.isLookingAt(at) && !ctx.player().isShiftKeyDown() && turnedTicks - lastPlaced > Math.max(5, Baritone.settings().rightClickSpeed.value)) {
             baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
         }
         return true;
@@ -2030,14 +2036,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (behindUs != null) {
             BlockState there = bcc.bsi.get0(behindUs);
             BlockState desired = bcc.getSchematic(behindUs.x, behindUs.y, behindUs.z, there);
-            if (turnedTicks - turnsSince < TICKS_TO_LOOK_BACK && desired != null && isOpenOtherwise(there, desired) && canTurnToClick(behindUs)) {
+            if (turnedTicks - turnsSince < TICKS_TO_LOOK_BACK + Baritone.settings().rightClickSpeed.value && desired != null && isOpenOtherwise(there, desired) && canTurnToClick(behindUs)) {
                 return true;
             }
             behindUs = null;
             return false;
         }
         IPathExecutor current = baritone.getPathingBehavior().getCurrent();
-        if (part || opened.isEmpty() || current == null || turnedTicks - lastPlaced <= Math.max(5, Baritone.settings().rightClickSpeed.value)) {
+        if (part || opened.isEmpty() || current == null) {
             return false;
         }
         List<BetterBlockPos> way = current.getPath().positions();
