@@ -654,7 +654,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     triesAtStep.clear();
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
-                    if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards()) { // without a goal we were told to stop, and didn't arrive
+                    if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards() && !isInTheAir()) { // without a goal we were told to stop, and didn't arrive
                         ctx.world().disconnect();
                     }
                     return;

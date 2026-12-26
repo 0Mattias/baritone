@@ -199,7 +199,7 @@ final class ServerWorlds {
             if ((joined || portal) && knowsNone && last != null) {
                 // for all we know it's the same world as last time
                 copyInto(folder(shared, worlds, last), own, false, Long.MIN_VALUE);
-            } else if (mayBeMadeUp && neverBack.size() >= 2) {
+            } else if (mayBeMadeUp && !knowsNone && neverBack.size() >= 2) {
                 // the same behind a lobby, or on a server that has only begun with it. the first time that could as well be one
                 // more server, so nothing was taken along then
                 copyInto(folder(shared, worlds, neverBack.get(0)), own, false, Long.MIN_VALUE);
