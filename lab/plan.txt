@@ -1,7 +1,7 @@
-# helper G3: several bots build one thing together
-G4a | known_G3 | g23b | --kinds house --crews 4 --n 40 --minutes 12 --limit 240
-G4b | known_G3 | g23b | --kinds house --crews 4 --n 40 --first 100 --minutes 12 --limit 240
-G4c | known_G3 | g23b | --kinds mix --crews 4,2 --n 40 --minutes 12 --limit 150
-G8 | known_G3 | g23b | --kinds house,mix --crews 8 --bots 8 --small --n 40 --first 200 --minutes 12 --limit 240
-G1 | known_G3 | g23b | --kinds house --crews 1 --bots 1 --n 40 --minutes 12 --limit 300
-& G1c | known_G3 | g23b | --kinds mix --crews 1 --bots 1 --n 40 --minutes 12 --limit 200
+# helper G3: several bots build one thing together, with its first two mends
+H4 | known_G3 | G3b | --kinds house --crews 4 --n 40 --minutes 9 --limit 240
+M4 | known_G3 | G3b | --kinds mix --crews 4 --n 40 --minutes 9 --limit 150
+H8 | known_G3 | G3b | --kinds house,mix --crews 8 --bots 8 --small --n 40 --first 200 --minutes 9 --limit 240
+M1 | known_G3 | G3b | --kinds mix --crews 1 --bots 1 --n 40 --minutes 9 --limit 200
+& H1 | known_G3 | G3b | --kinds house --crews 1 --bots 1 --n 40 --minutes 9 --limit 300
+T | together | G3b | 5.3 5.4 5.9 --rounds 3

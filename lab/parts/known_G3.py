@@ -107,7 +107,7 @@ class Yard:
 
     def build(self, kind, seed, crew):
         name, want, (w, h, l) = self.plan(kind, seed); s, names = self.s, self.names[:crew]; self.spot += 1; x, z = 40 * self.spot, 0
-        s(f"forceload add {x - 10} {z - 10} {x + w + 10} {z + l + 10}", "(1 s)", *(f"tp {n} {x - 5}.5 {G} {z + 1.5 * i + .5:.1f} -90 0" for i, n in enumerate(self.names)), "(3 s)", f"fill {x - 8} 62 {z - 8} {x + w + 7} 63 {z + l + 7} polished_andesite", "kill @e[type=item]"); need = items(want)
+        s(f"forceload add {x - 10} {z - 10} {x + w + 10} {z + l + 10}", "(1 s)", *(f"tp {n} {x - 5}.5 {G} {z + 1.5 * i + .5:.1f} -90 0" for i, n in enumerate(self.names)), "(3 s)", f"fill {x - 8} 62 {z - 8} {x + w + 7} 63 {z + l + 7} polished_andesite", "kill @e[type=item]", "(1.5 s)"); need = items(want)
         for i, n in enumerate(self.names):
             things = ["diamond_pickaxe", "diamond_axe", "diamond_shovel", "dirt 32"]
             for k, v in need.items():
