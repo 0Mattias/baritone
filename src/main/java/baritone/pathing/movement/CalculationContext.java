@@ -85,6 +85,7 @@ public class CalculationContext {
     public final boolean allowDownward;
     public int minFallHeight;
     public int maxFallHeightNoWater;
+    private static final int NO_FALL_DAMAGE = 1000;
     public final int maxFallHeightBucket;
     public final double waterWalkSpeed;
     public final double breakBlockAdditionalCost;
@@ -141,6 +142,9 @@ public class CalculationContext {
                 waterSpeedMultiplier(baritone.getPlayerContext().player()::getItemBySlot),
                 gameLetsUsBreak(baritone.getPlayerContext())
         );
+        if (baritone.getPlayerContext().playerController().getGameType().isCreative()) {
+            this.maxFallHeightNoWater = Math.max(this.maxFallHeightNoWater, NO_FALL_DAMAGE);
+        }
     }
 
     // everything that needs a player or a world comes in as a parameter so you can build one of these with no game running
