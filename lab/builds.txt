@@ -123,3 +123,4 @@ p1.21.11 b6ab2ad60d1417bc5161bcf2ed6f4563ca28c01e 1.21.11 claude/fork-next-24-1.
 p26.1 d93495d2c9d506d1bc53c87546f951bd89f78e53 26.1.2 claude/fork-next-24-26.1
 p26.2 46df19de5b91f1f76b6ff62b33d9cb5f846d2b7e 26.2 claude/fork-next-24-26.2
 T3a 3354059663ebce39a0f365c94428bdd0a9f363d5 claude/known-T3: takes back what he climbed on when the last blocks are in there
+T3b d6f3a3eafa14ffb65841127e0796d85fce84610c claude/known-T3: doors when it pauses, a firework that comes late, a wall below a ceiling

@@ -1,4 +1,4 @@
-"""Little builds with exactly as many blocks as they take: known_T [exact,mixed,thrown] [--n N] [--first N]
+"""Little builds with exactly as many blocks as they take: known_T [exact,short,pauses] [--n N] [--first N]
 Writes down every block that comes or goes while he builds, with where he stands and how many he still has, and what lies around at the end"""
 import argparse, random, re, time
 from batch import Batch, each
@@ -60,7 +60,25 @@ def short(b):
     bad = [r["line"] for r in runs if not r["ok"]]; b.lab.result("short", short.__doc__, not bad, f"{len(runs) - len(bad)} of {len(runs)}, {sum(r['all'] - r['right'] for r in runs)} missing in all, {sum(r['left'] for r in runs)} left there, {sum(r['secs'] for r in runs):.0f} s together", "all", bad)
 
 
-CHECKS = [("exact", exact), ("short", short)]
+def pauses(b):
+    "Half of the carpets for a hut are missing, and for a hut with two rooms and a pen: he pauses, and has shut what he opened"
+    from parts import known_F as F
+    good, notes, n = 0, [], 0; Z = F.Z; b.c(f"forceload add 0 {Z} 60 {Z + 40}", "(3 s)")
+    for i in range(b.times):
+        for kind in ("door", "rooms", "gate"):
+            F.floor(b); n += 1; start = (33, -60, Z + 4) if kind != "rooms" else (31, -60, Z + 4)
+            if kind == "gate":
+                for x, c in ((10, True), (30, False)):
+                    b.c(f"fill {x} -60 {Z + 10} {x + 6} -60 {Z + 14} oak_fence", f"fill {x + 1} -60 {Z + 11} {x + 5} -60 {Z + 13} {'red_carpet' if c else 'air'}", f"setblock {x + 3} -60 {Z + 10} oak_fence_gate[facing=south]")
+            else: F.hut(b, 10, Z + 10, "false", True, kind == "rooms"); F.hut(b, 30, Z + 10, "false", False, kind == "rooms")
+            b.c(f"fill 11 -60 {Z + 11} 14 -60 {Z + 12} blue_carpet replace red_carpet")
+            top = -60 if kind == "gate" else -57
+            diff, say, _ = F.paste(b, (10, -60, Z + 10, 16, top, Z + 14), (30, -60, Z + 10), ["red_carpet", "dirt"], start)
+            wrong = [d for d in diff if "to be blue_carpet" not in d]; ok = not wrong and "Pausing" in say and len(diff) > 0; good += ok; notes.append(f"{kind}: {say}, {len(diff)} carpets missing" + "".join(" | " + w for w in wrong[:4]))
+    b.check("pauses", pauses.__doc__, good == n, f"{good} of {n}", "all", notes)
+
+
+CHECKS = [("exact", exact), ("short", short), ("pauses", pauses)]
 
 
 def run(lab, more):
@@ -68,6 +86,6 @@ def run(lab, more):
     for build in ("new", "old"):
         if not lab.jars[build]: continue
         if len([j for j in lab.jars.values() if j]) > 1: lab.say(f"===== the {'first' if build == 'new' else 'second'} build named =====")
-        E.SPOT[0] = 0; b = Batch(lab, build); awake(b)
+        E.SPOT[0] = 0; b = Batch(lab, build); awake(b); b.times = q.n or 4
         for k in q.only.split(","): each(b, [c for c in CHECKS if c[0] == k])
         b.g.stop(); b.s.stop()
