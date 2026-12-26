@@ -1,29 +1,31 @@
-# Pictures and numbers for the fork's README
+# Pictures and numbers for the README
 
-This branch only holds the pictures, so that cloning the code stays quick.
+## Pictures
 
-## The pictures
+Minecraft 1.21.4 on a private server, fork at `746863876`, filmed with a camera mod that isn't in the jars. The clips were rendered slower than real time and sped back up.
 
-All of them are real Minecraft 1.21.4 on a private server, with the fork at `746863876`, filmed by a small camera mod that isn't in the jars. The computer has no graphics card, so the game ran slowed down while filming and the clips are sped back up. The flight was filmed with `elytraFreeLook` off, so that the player looks where it flies, and without the lines that Baritone draws.
+- **Flight:** real speed. `elytraFreeLook` and path drawing off.
+- **Temple:** 21 minutes at 90x. Creative mode, `buildInLayers` on, flat ground. All 3,294 blocks right, no scaffolding left.
 
-The temple took the bot 21 minutes in one go, with `buildInLayers` on and in creative mode, so it never ran out of blocks. The meadow was made level first. At the end every block was counted: 3,294 of 3,294 right, and none left over.
+## Numbers
 
-## The numbers
+Measured on December 25, 2026, on Minecraft 1.21.4, both builds in turns on the same GitHub machines.
 
-Measured on December 25, 2026, both builds on Minecraft 1.21.4, in turns on the same machines of GitHub. The fork got one small update since, to `#mine` without a tool and to building under water.
+- **Fork:** `746863876767c63feedf60f0326c8f4b0082c361`. One small update since: `#mine` without a tool, and building under water.
+- **Upstream:** `1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9`, the newest that day.
 
-- **This fork:** `746863876767c63feedf60f0326c8f4b0082c361`
-- **Upstream:** `1119b73b46bd0bb0e3184b01b8d8f6382e94cdd9`, its newest that day
-
-A number is on the chart when the fork is ahead by 15% or more in the middle run, and at least 80% of all pairs of runs, one of the fork and one of upstream, agree. That rule was set after the first runs, and it only takes numbers off. The rest is here and not on the chart.
+The chart shows a number if the fork's median is at least 15% better and at least 80% of all run pairs agree. This rule was set after the first runs and only removes numbers.
 
 ### Speed
 
-What Baritone itself takes, not all of Minecraft. One frozen, peaceful world with the same settings for both: `allowInventory` and `elytraAutoJump` on, and `renderPath` off except where drawing is measured. It's the middle of five runs a job, and of three for standing still, waits and drawing. The lowest and highest run are in parentheses. Standing still was measured with a view of 16 chunks and nothing to do. The first `#mine` was typed into the chat, with three seconds from `#` to Enter, because the fork gets ready while you type. Started another way, it takes as long as upstream's.
+Baritone's own time, not all of Minecraft. One frozen, peaceful world, same settings for both: `allowInventory` and `elytraAutoJump` on, `renderPath` off except where drawing is measured. Medians of five runs, or three for standing still, other timings and background CPU once. Lowest and highest run in parentheses.
 
-**Of each game tick**
+- **Standing still:** idle, view distance 16.
+- **First `#mine`:** typed in chat, three seconds from `#` to Enter. The fork prepares while you type. Started another way, it takes as long as upstream.
 
-| | This fork | Upstream | Fork ahead by | On the chart |
+**Time per tick**
+
+| | This fork | Upstream | Ratio | On the chart |
 |---|---|---|---|---|
 | Walking | 0.40 ms (0.27 to 0.43) | 1.39 ms (0.94 to 1.51) | 3.44× | yes |
 | Mining | 0.47 ms (0.39 to 0.56) | 1.54 ms (0.90 to 1.67) | 3.26× | yes |
@@ -34,9 +36,9 @@ What Baritone itself takes, not all of Minecraft. One frozen, peaceful world wit
 | Flying back | 0.38 ms (0.36 to 0.45) | 1.02 ms (0.83 to 1.57) | 2.68× | yes |
 | Standing still | 0.22 ms (0.13 to 0.23) | 1.32 ms (1.20 to 1.58) | 6.05× | yes |
 
-**The slowest tick in a hundred**
+**Slowest tick in a hundred**
 
-| | This fork | Upstream | Fork ahead by | On the chart |
+| | This fork | Upstream | Ratio | On the chart |
 |---|---|---|---|---|
 | Walking | 1.33 ms (1.00 to 2.51) | 4.36 ms (3.39 to 5.75) | 3.29× | yes |
 | Mining | 1.10 ms (0.87 to 1.22) | 2.37 ms (1.99 to 2.78) | 2.14× | yes |
@@ -47,9 +49,9 @@ What Baritone itself takes, not all of Minecraft. One frozen, peaceful world wit
 | Flying back | 2.42 ms (2.32 to 3.67) | 4.60 ms (4.11 to 33.7) | 1.90× | yes |
 | Standing still | 0.95 ms (0.91 to 1.19) | 4.87 ms (3.49 to 5.25) | 5.12× | yes |
 
-**Memory thrown away each tick, all of Baritone**
+**Memory allocated per tick, all threads**
 
-| | This fork | Upstream | Fork ahead by | On the chart |
+| | This fork | Upstream | Ratio | On the chart |
 |---|---|---|---|---|
 | Walking | 245 KB (217 to 259) | 791 KB (789 to 793) | 3.23× | yes |
 | Mining | 223 KB (220 to 229) | 882 KB (875 to 886) | 3.95× | yes |
@@ -60,9 +62,9 @@ What Baritone itself takes, not all of Minecraft. One frozen, peaceful world wit
 | Flying back | 1631 KB (1527 to 1874) | 4090 KB (3874 to 4707) | 2.51× | yes |
 | Standing still | 39 KB (35 to 44) | 609 KB (609 to 610) | 15.53× | yes |
 
-**Memory thrown away each tick, by the game's own thread**
+**Memory allocated per tick, game thread only**
 
-| | This fork | Upstream | Fork ahead by | On the chart |
+| | This fork | Upstream | Ratio | On the chart |
 |---|---|---|---|---|
 | Walking | 27 KB (26 to 27) | 644 KB (644 to 644) | 24.18× | no |
 | Mining | 70 KB (69 to 70) | 725 KB (722 to 726) | 10.43× | no |
@@ -73,9 +75,9 @@ What Baritone itself takes, not all of Minecraft. One frozen, peaceful world wit
 | Flying back | 59 KB (51 to 68) | 435 KB (336 to 1080) | 7.37× | no |
 | Standing still | 9 KB (9 to 9) | 576 KB (571 to 577) | 60.88× | no |
 
-**Work on other cores, per tick**
+**Background CPU per tick**
 
-| | This fork | Upstream | Fork ahead by | On the chart |
+| | This fork | Upstream | Ratio | On the chart |
 |---|---|---|---|---|
 | Walking | 1.84 ms (1.46 to 2.52) | 2.64 ms (2.20 to 3.53) | 1.44× | yes |
 | Mining | 0.22 ms (0.18 to 0.26) | 0.47 ms (0.39 to 0.56) | 2.15× | yes |
@@ -86,15 +88,15 @@ What Baritone itself takes, not all of Minecraft. One frozen, peaceful world wit
 | Flying back | 4.32 ms (4.04 to 5.08) | 17.9 ms (14.4 to 21.7) | 4.15× | yes |
 | Standing still | 0.14 ms (0.10 to 0.18) | 0.51 ms (0.41 to 0.79) | 3.67× | yes |
 
-**Work on other cores, once**
+**Background CPU, once**
 
-| | This fork | Upstream | Fork ahead by | On the chart |
+| | This fork | Upstream | Ratio | On the chart |
 |---|---|---|---|---|
-| Remembering 289 new chunks | 42.1 ms (41.5 to 43.8) | 184 ms (175 to 212) | 4.37× | yes |
+| Caching 289 new chunks | 42.1 ms (41.5 to 43.8) | 184 ms (175 to 212) | 4.37× | yes |
 
-**Waits and drawing**
+**Other timings**
 
-| | This fork | Upstream | Fork ahead by | On the chart |
+| | This fork | Upstream | Ratio | On the chart |
 |---|---|---|---|---|
 | First #mine of a game | 55.2 ms (41.3 to 58.7) | 382 ms (328 to 497) | 6.92× | yes |
 | Drawing a farm, per frame | 112 µs (95 to 112) | 218 µs (177 to 226) | 1.96× | yes |
@@ -110,13 +112,15 @@ What Baritone itself takes, not all of Minecraft. One frozen, peaceful world wit
 | Search in caves | 5495 ms (5341 to 6208) | 5738 ms (5441 to 6095) | 1.04× | no |
 | Short search | 1049 ms (1028 to 1256) | 1127 ms (1085 to 1203) | 1.07× | no |
 
-On its other threads the fork throws away somewhat more memory than upstream, so the chart counts all of Baritone and not only the game's own thread.
+On other threads the fork allocates somewhat more than upstream, so the chart counts all threads.
 
 ### Trips in random worlds
 
-24 worlds (seeds 14000001 to 14000024, one for each of 24 biomes), picked before the flights and never seen by either. Up to ten trips in each, with no monsters and the same diamond tools for both, and with default settings. Only trips that both could begin count: 229. A trip has trouble when the bot loses 6 health or more, dies, gets stuck, gives up, circles in the air for a minute, ends in the wrong place, takes too long or holds the game up for a second.
+24 new worlds (seeds 14000001 to 14000024, one per biome), chosen before the runs. Up to ten trips each, no monsters, diamond tools, default settings. Only the 229 trips that both could start count.
 
-| Trips without trouble | This fork | Upstream |
+A trip has a problem when the bot loses 6 health or more, dies, gets stuck, gives up, circles for a minute, ends in the wrong place, takes too long or freezes the game for a second.
+
+| Trips without problems | This fork | Upstream |
 |---|---|---|
 | Walk to a place | 14 of 24 | 15 of 24 |
 | Dig down | 22 of 24 | 21 of 24 |
@@ -130,12 +134,20 @@ On its other threads the fork throws away somewhat more memory than upstream, so
 | Walk in the Nether | 19 of 20 | 15 of 20 |
 | **All** | **208 of 229** | **196 of 229** |
 
-Only upstream had trouble on 17 trips, only the fork on 5. That's unlikely to be luck (sign test, p = 0.017). One bot of each died, on the same trip and in the same lava. Where both got through, they took about the same time. Most walks with trouble ran out of time.
+Only upstream had a problem on 17 trips, only the fork on 5 (sign test, p = 0.017). One bot of each died, on the same trip in the same lava. Where both finished, they took about the same time. Most walks with problems ran out of time.
 
 ### Nether routes
 
-36 routes, twice each. They were used while the fork was made, so they favor it. The fork landed 72 of 72 and upstream 68 of 72: three flights were still going after five minutes, and one died. The fork flew 69 without losing any health, and upstream 64. The middle flight took 60 seconds in both.
+36 routes, twice each. They were used in development, so they favor the fork.
+
+| | This fork | Upstream |
+|---|---|---|
+| Landed | 72 of 72 | 68 of 72 |
+| No health lost | 69 of 72 | 64 of 72 |
+| Median time | 60 s | 60 s |
+
+Of upstream's other four, three were still flying after five minutes and one died.
 
 ### Other rounds
 
-An earlier round that day, with the fork at `4fcb1e154` and other worlds, came out much the same: 197 against 185 of 213 trips, and 72 against 69 of 72 Nether flights. The very first round was thrown away, because the test typed commands in a way that froze upstream, which doesn't happen when a person types.
+An earlier round that day (fork at `4fcb1e154`, other worlds) gave 197 against 185 of 213 trips and 72 against 69 of 72 Nether flights. The first round was thrown away: the test typed commands in a way that froze upstream, which doesn't happen when a person types.
