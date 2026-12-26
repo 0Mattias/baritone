@@ -375,12 +375,12 @@ public class ChunkPackerTest {
     public void whatLiesUnderATreeIsNotABlockToStandOn() {
         for (Block block : ON_THE_GROUND) {
             World world = new World(new ChunkPos(0, 0), 256, 0);
-            world.set(5, 0, 5, Blocks.STONE.defaultBlockState());
-            world.set(5, 1, 5, block.defaultBlockState());
-            world.set(5, 6, 5, Blocks.OAK_LEAVES.defaultBlockState());
+            world.set(5, 10, 5, Blocks.STONE.defaultBlockState());
+            world.set(5, 11, 5, block.defaultBlockState());
+            world.set(5, 16, 5, Blocks.OAK_LEAVES.defaultBlockState());
             CachedChunk packed = ChunkPacker.pack(world.middleSections(), 256, 0, world.middle, world);
-            assertEquals(PathingBlockType.SOLID, typeAt(packed, 5, 0, 5));
-            assertEquals(block.toString(), PathingBlockType.AIR, typeAt(packed, 5, 1, 5));
+            assertEquals(PathingBlockType.SOLID, typeAt(packed, 5, 10, 5));
+            assertEquals(block.toString(), PathingBlockType.AIR, typeAt(packed, 5, 11, 5));
         }
     }
 
