@@ -948,7 +948,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether that one goes from above. There's no ground below it to climb down to, so it's that where there's no other way
      */
     private boolean opensFromAbove(BuilderCalculationContext bcc, BetterBlockPos pos) {
-        return isLid(bcc, pos) && (mayBreakKept || isPit(bcc, pos.x, pos.y - 1, pos.z));
+        return isLid(bcc, pos) && (mayBreakKept || isPit(bcc, pos.x, pos.y - 1, pos.z)) && !isSomebodyAt(pos); // or they'd fall in
     }
 
     /**
