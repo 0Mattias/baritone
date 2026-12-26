@@ -1,2 +1,5 @@
-# known-F, fourth run: the upper trapdoor of the scene has something to hang on now
-F4-open | known_F | knownF3 vs g19 | open --n 6
+# known-F, fifth run: the head, everything once more
+F5-whole | known_F | knownF4 | whole --n 8
+F5-doors | known_F | knownF4 | door,rooms,gate,open,rails,slope --n 6
+F5-houses | together | knownF4 | 5.2 5.3 5.9 --rounds 4
+F5-gaps | gaps | knownF4 | 5
