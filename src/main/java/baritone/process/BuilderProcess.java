@@ -1016,7 +1016,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !isRight(bcc, x, y, z, curr, desired) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
-                        if (isStep(pos, desired)) {
+                        if (isStep(pos, curr, desired)) {
                             continue;
                         }
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
@@ -2379,8 +2379,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * What we've had to climb on more than once already. Taking it down as soon as we see it cancels our way over it, and the
      * next one leads there again. It goes once there's nothing left to place
      */
-    private boolean isStep(BetterBlockPos pos, BlockState desired) {
-        return desired.getBlock() instanceof AirBlock && !goingToPlace.isEmpty() && changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN;
+    private boolean isStep(BetterBlockPos pos, BlockState current, BlockState desired) {
+        return desired.getBlock() instanceof AirBlock && !goingToPlace.isEmpty() && changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN
+                && !(current.getBlock() instanceof FallingBlock) && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
     }
 
     private void getsOn() {

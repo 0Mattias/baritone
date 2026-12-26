@@ -2276,4 +2276,20 @@ public class BuilderTickTest {
         ticks(10, i -> { });
         assertTrue("and once all is placed it goes", clicks());
     }
+
+    @Test
+    public void digsOnUnderGravelThatKeepsFalling() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("two", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 64, 5));
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        for (int times = 1; times <= 9; times++) {
+            put(10, 64, 5, Blocks.GRAVEL);
+            ticks(10, i -> { });
+            assertTrue("digs it the " + times + ". time", clicks());
+            put(10, 64, 5, Blocks.AIR);
+            ticks(10, i -> { });
+        }
+    }
 }
