@@ -762,6 +762,39 @@ public class BuilderForbiddenBlocksTest {
     }
 
     /**
+     * Once that was gone the lake ran into all that was dug out, and there's nothing to be done about running water
+     */
+    @Test
+    public void theGroundThatHoldsBackTheLakeIsLeftStanding() throws Exception {
+        Block[] row = row(Blocks.STONE);
+        World world = new World(row);
+        world.beside = Blocks.WATER;
+        BuilderCalculationContext bcc = clear(world);
+        BetterBlockPos edge = new BetterBlockPos(0, 64, 0);
+        isLeft(bcc); // all of it, and then what's near
+        assertTrue(isLeft(bcc));
+        assertFalse("digs it out", toDo().contains(edge));
+        assertTrue("that has nothing behind it", toDo().contains(new BetterBlockPos(1, 64, 0)));
+        world.beside = Blocks.AIR;
+        assertTrue((boolean) call("takeOutDryDams", bcc));
+        isLeft(bcc);
+        assertTrue("nothing left to hold back", toDo().contains(edge));
+    }
+
+    @Test
+    public void whatWaterRunsThroughHoldsNothingBack() throws Exception {
+        Block[] row = row(Blocks.AIR);
+        World world = new World(row);
+        world.beside = Blocks.WATER;
+        for (Block block : new Block[]{Blocks.TORCH, Blocks.OAK_FENCE, Blocks.SEAGRASS}) {
+            row[0] = block;
+            BuilderCalculationContext bcc = clear(world);
+            assertTrue(isLeft(bcc));
+            assertTrue(block + " stays", toDo().contains(new BetterBlockPos(0, 64, 0)));
+        }
+    }
+
+    /**
      * We only fill in from above, so there's no way to that any more
      */
     @Test
@@ -838,6 +871,9 @@ public class BuilderForbiddenBlocksTest {
             assertTrue(isLeft(bcc));
             row[0] = Blocks.DIRT; // a bridge
             assertTrue(isLeft(bcc));
+            assertTrue(toDo().contains(new BetterBlockPos(0, 64, 0)));
+            row[0] = Blocks.STONE;
+            assertTrue(isLeft(clear(world)));
             assertTrue(toDo().contains(new BetterBlockPos(0, 64, 0)));
         } finally {
             settings.okIfWater.reset();
