@@ -39,6 +39,7 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
+import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.path.PathExecutor;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
@@ -852,6 +853,50 @@ public class BuilderTickTest {
         assertTrue(builder.isPaused());
         assertSays("Nobody can place these like that");
         assertSays("1x " + lantern);
+    }
+
+    private PathingCommand doneWithFooting(BetterBlockPos... footing) {
+        put(12, 64, 3, Blocks.STONE);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("done", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(12, 64, 3));
+        for (BetterBlockPos pos : footing) {
+            put(pos.x, pos.y, pos.z, Blocks.DIRT);
+            builder.onFooting(pos);
+        }
+        return builder.onTick(false, true);
+    }
+
+    @Test
+    public void takesDownWhatItClimbedOn() {
+        BetterBlockPos low = new BetterBlockPos(11, 64, 3);
+        PathingCommand command = doneWithFooting(low, low.above());
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 64, 3));
+        CalculationContext way = ((PathingCommandContext) command).desiredCalcContext;
+        assertEquals("puts down more", ActionCosts.COST_INF, way.costOfPlacingAt(10, 64, 3, Blocks.AIR.defaultBlockState()), 0);
+        assertEquals("digs through it", ActionCosts.COST_INF, way.breakCostMultiplierAt(12, 64, 3, Blocks.STONE.defaultBlockState()), 0);
+        standAt(10, 64, 3);
+        lookingAt = low;
+        builder.onTick(false, true);
+        assertFalse("the upper one would stay up there", clicks());
+        lookingAt = low.above();
+        builder.onTick(false, true);
+        assertTrue(clicks());
+        put(low.x, low.y + 1, low.z, Blocks.AIR);
+        lookingAt = low;
+        builder.onTick(false, true);
+        assertTrue(clicks());
+        put(low.x, low.y, low.z, Blocks.AIR);
+        builder.onTick(false, true);
+        assertSays("Done building");
+        assertFalse(builder.isActive());
+    }
+
+    @Test
+    public void leavesFootingThatHoldsBackWater() {
+        put(10, 64, 3, Blocks.WATER);
+        doneWithFooting(new BetterBlockPos(11, 64, 3));
+        assertSays("Left 1 blocks standing that I climbed on");
+        assertSays("Done building");
     }
 
     /**

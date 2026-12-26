@@ -84,15 +84,19 @@ public final class PlacedBlocks {
 
     /**
      * We've clicked on a block, and the client has already done what it thinks will come of it
+     *
+     * @return Where the one that a movement wanted is there now, or {@code null}
      */
-    public void onClick(int sequence) {
+    public BetterBlockPos onClick(int sequence) {
         if (wanted != null && MovementHelper.canWalkOn(ctx, wanted)) {
             placed = wanted;
             click = sequence;
             answered = false;
             ticksWaited = 0;
             wanted = null;
+            return placed;
         }
+        return null;
     }
 
     /**
