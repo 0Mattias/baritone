@@ -108,9 +108,9 @@ def whole(b, what, seconds):
                 if b.count(i) < 100: b.c(f"give @p {i} 64")
         if not marks or t - t0 > marks[-1][0] + 60: marks.append((t - t0, len(miss)))
         if said or s and s["hp"] <= 0: line = said[-1] if said else "died"; break
-        if idle > 260: break
-    secs = time.monotonic() - t0; trace = K.track(b, look, (x, y, z), 25) if line == "no last word" else ""; time.sleep(1); b.t("#stop"); time.sleep(.3); miss, over, dug = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
-    ticks = b.g.ticks()[tick0:]; slow = sum(r[2] > 100 for r in ticks); took = [int(v) for l in b.chat() for v in re.findall(r"Took (\d+)ms", l)]; done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in sorted(ps, key=lambda q: q[1])[:6])
+        if idle > 200: break
+    secs = time.monotonic() - t0; trace = "" if "Done" in line else f"at {[round(p - o, 1) for p, o in zip(b.g.state()['pos'], (x, y, z))]} {b.g.around(b.g.state()['pos'])}\n    " + (K.track(b, look, (x, y, z), 25)[:3000] if line == "no last word" else "") + "".join("\n      " + l[:1100] for l in b.chat()[-400:] if re.search("Starting to|Got nothing|All done|no way|No path|fail|Fail", l))[-9000:]; time.sleep(1); b.t("#stop"); time.sleep(.3); miss, over, dug = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
+    ticks = b.g.ticks()[tick0:]; slow = sum(r[2] > 100 for r in ticks); took = [int(v) for l in b.chat() for v in re.findall(r"Took (\d+)ms", l)]; done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in sorted(ps, key=lambda q: q[1])[:20])
     good = done and not miss and not over and not dug
     b.lab.say(f"  {what}: {'done' if done else line.replace('[Baritone] ', '')[:140]} after {secs:.0f} s, {len(miss)} of {len(cells)} missing ({show(miss)}), {len(over)} too many ({show(over)}), {len(dug)} dug ({show(dug)}), {idle:.0f} s without a change, {slow} ticks over 100 ms, {sum(v > 50 for v in took)} of {len(took)} searches over 50 ms (longest {max(took, default=0)}), " + " ".join(f"{a:.0f}s:{n}" for a, n in marks[::2]) + ("\n    " + trace if trace else ""))
     b.lab.result(what, f"{what}: {len(cells)} blocks", good, f"{'done' if done else 'not done'}, {len(miss)} missing, {len(over)} left, {len(dug)} dug, {secs:.0f} s, longest wait {idle:.0f} s, {slow} ticks over 100 ms, {sum(v > 50 for v in took)} searches over 50 ms", "all")

@@ -1,5 +1,5 @@
-# helper S3, second run: the first mend
-S3-castle4*2 | known_S3 | S3a | castle4
-S3-castle4s | known_S3 | S3a | castle4s
-S3-hall4 | known_S3 | S3a | hall4,keep4,high4
-S3-castle1 | known_S3 | S3a | castle1
+# helper S3, third run: what he said "no way" to
+S3c-high*2 | known_S3 | S3c | high4,high0,tower0,keep0
+S3c-castle0 | known_S3 | S3c | castle0
+S3c-castle4 | known_S3 | S3c | castle4
+S3c-castle1 | known_S3 | S3c | castle1
