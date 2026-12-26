@@ -148,6 +148,20 @@ public class WaypointCollection implements IWaypointCollection {
         }
     }
 
+    final synchronized boolean isReplaced() {
+        for (IWaypoint.Tag tag : IWaypoint.Tag.values()) {
+            Optional<Object> known = this.fileVersions.get(tag);
+            try {
+                if (known != null && !known.equals(CacheFiles.version(getFile(tag)))) {
+                    return true;
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+        return false;
+    }
+
     private synchronized void save(Waypoint.Tag tag) {
         Path fileName = getFile(tag);
         Path tempFile = CacheFiles.ownTempFile(fileName);

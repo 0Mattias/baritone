@@ -1146,7 +1146,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      * Whether we're falling, or levitating, with nothing under us. A path can't start there: it would lead across the drop
      * over blocks that nothing is there to place against
      */
-    private boolean isInTheAir() {
+    public boolean isInTheAir() {
         if (floating) {
             return true;
         }
