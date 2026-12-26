@@ -939,11 +939,17 @@ public final class ElytraBehavior implements Helper {
         // (see serverCopyHitsWall). that is a preference: a move that only the copy might hit still beats a less
         // strict one
         final int[][] passes = landingMode
-                ? new int[][]{{1, 0}, {2, 0}, {3, 0}}
+                ? new int[][]{{0, 0}, {1, 0}, {2, 0}, {3, 0}}
                 : new int[][]{{0, 1}, {0, 0}, {1, 1}, {1, 0}, {2, 0}, {3, 0}};
         for (final int[] pass : passes) {
             final int attempt = pass[0];
             final boolean copyClear = pass[1] == 1;
+            if (landingMode && attempt == 1) {
+                final Rotation brake = this.solveLandingBrake(context);
+                if (brake != null) {
+                    return new Solution(context, brake, null, false, false, true);
+                }
+            }
             // with nothing that the flight can carry on from for as long as canFollowPath asks, the next best is
             // whatever it can carry on from for longest
             final boolean bySurvival = attempt == 1 && !landingMode;
@@ -1629,7 +1635,8 @@ public final class ElytraBehavior implements Helper {
                 }
                 continue;
             }
-            if (followFrom >= 0 && !this.canFollowPath(context, followFrom, goal, result.pitch, clearOfServerCopy)) {
+            if (followFrom >= 0 && !(landingMode ? this.canArrive(context, goal, result.pitch)
+                    : this.canFollowPath(context, followFrom, goal, result.pitch, clearOfServerCopy))) {
                 continue;
             }
 
@@ -2073,6 +2080,84 @@ public final class ElytraBehavior implements Helper {
             }
         }
         return ticks;
+    }
+
+    // For how many ticks the flight is turned round before a landing spot, and the pitches for that, see solveLandingBrake
+    private static final int[] LANDING_BRAKE_TICKS = {1, 2, 4, 8};
+    private static final float[] LANDING_BRAKE_PITCHES = {0, 40, -40};
+
+    /**
+     * With no pitch that {@link #canArrive} at the landing spot, the flight comes too fast for the room behind it. It has
+     * to turn round before it's there and not after, which with a firework burning is a brake as good as any
+     *
+     * @return {@code null} if there's no need for it, or it wouldn't help either
+     */
+    private Rotation solveLandingBrake(final SolverContext context) {
+        final Vec3 spot = context.path.getVec(context.path.size() - 1).add(0.5, 0.5, 0.5);
+        final Rotation toSpot = RotationUtils.calcRotationFromVec3d(context.start, spot, ctx.playerRotations());
+        for (final float pitch : pitchesToSolveFor(toSpot.getPitch(), false)) {
+            if (this.canArrive(context, spot, pitch)) {
+                return null;
+            }
+        }
+        for (final int ticks : LANDING_BRAKE_TICKS) {
+            for (final float pitch : LANDING_BRAKE_PITCHES) {
+                final Rotation brake = new Rotation(toSpot.getYaw() + 180, pitch);
+                if (this.canArrive(context, spot, toSpot.getPitch(), brake, ticks)) {
+                    return brake;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether the flight still gets away from the walls behind a landing spot after aiming at the spot with this pitch.
+     * {@link #simulate} is content with reaching it, at any speed. From there the flight turns back to it, which slows it
+     * down, but with the rest of a firework or on the way up that takes more room than there is behind most ledges. The
+     * ground and a ceiling do no harm.
+     */
+    private boolean canArrive(final SolverContext context, final Vec3 spot, final float pitch) {
+        return this.canArrive(context, spot, pitch, null, 0);
+    }
+
+    // brake is where it looks for the first ticks
+    private boolean canArrive(final SolverContext context, final Vec3 spot, final float pitch, final Rotation brake, final int ticksBraking) {
+        return this.canArrive(context, spot, pitch, brake, ticksBraking, context.boost.getGuaranteedBoostTicks())
+                && (!context.boost.isBoosted() || this.canArrive(context, spot, pitch, brake, ticksBraking, context.boost.getMaximumBoostTicks()));
+    }
+
+    private boolean canArrive(final SolverContext context, final Vec3 spot, final float pitch, final Rotation brake, final int ticksBraking, final int ticksBoosted) {
+        final ITickableAimProcessor aimProcessor = context.aimProcessor.fork();
+        final BlockTest blocks = (x, y, z) -> this.passable(context, x, y, z);
+        Vec3 pos = context.start;
+        Vec3 motion = context.motion;
+        AABB hitbox = context.boundingBox;
+        boolean aiming = true;
+        for (int i = 0; i < Baritone.settings().elytraSimulationTicks.value; i++) {
+            final Vec3 delta = spot.subtract(pos);
+            aiming &= delta.lengthSqr() >= 1 && (i <= ticksBraking || delta.dot(motion) >= 0);
+            final Rotation toSpot = RotationUtils.calcRotationFromVec3d(Vec3.ZERO, delta, ctx.playerRotations());
+            final Rotation rotation = aimProcessor.nextRotation(i < ticksBraking ? brake : aiming ? toSpot.withPitch(pitch) : toSpot);
+            final Vec3 lookDirection = RotationUtils.calcLookDirectionFromRotation(rotation);
+
+            motion = step(motion, lookDirection, rotation.getPitch());
+            if (stoppedSideways(hitbox, motion, 0, blocks)) {
+                return false;
+            }
+            if (!this.canMove(context, hitbox, new Vec3(0, motion.y, 0), 0)) {
+                if (motion.y <= 0) {
+                    return true; // down
+                }
+                motion = new Vec3(motion.x, 0, motion.z);
+            }
+            hitbox = hitbox.move(motion);
+            pos = pos.add(motion);
+            if (i < ticksBoosted) {
+                motion = boost(motion, lookDirection);
+            }
+        }
+        return true;
     }
 
     // any call to this must be done with the lock held
