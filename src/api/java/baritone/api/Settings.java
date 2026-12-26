@@ -734,6 +734,12 @@ public final class Settings {
     public final Setting<Boolean> chatControlAnyway = new Setting<>(false);
 
     /**
+     * Draw the world. Turned off, a game that only runs a bot takes a fraction of the processor: the world stays black, at 30
+     * frames a second, while the chat, menus and chests are still drawn
+     */
+    public final Setting<Boolean> renderWorld = new Setting<>(true);
+
+    /**
      * Render the path
      */
     public final Setting<Boolean> renderPath = new Setting<>(true);
