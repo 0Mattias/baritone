@@ -25,6 +25,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.NetherPathfinderContext;
+import java.lang.reflect.Method;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -46,6 +47,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.Arrays;
+import net.minecraft.world.entity.player.Player;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -386,5 +388,97 @@ public class ElytraOnFootTest {
         TestBaritone.set(ElytraProcess.class, process, "onTheWayDownAt", new Vec3(500, 80, 8));
         tick();
         assertEquals(false, TestBaritone.get(ElytraProcess.class, process, "comingDown"));
+    }
+
+    /**
+     * fallDistance stays 0 on 1.21.4, so it isn't what it goes by
+     */
+    @Test
+    public void opensTheElytraWhenItIsKnockedOffTheWayOut() {
+        touchDown();
+        for (int x = 5; x <= 11; x++) {
+            for (int z = 5; z <= 11; z++) {
+                yard.put(x, 66, z, Blocks.STONE);
+            }
+        }
+        for (int i = 0; i < 60 && !says("too low to take off"); i++) {
+            tick();
+        }
+        assertTrue(says("too low to take off"));
+        yard.stand(8, 200, 8);
+        move(false, new Vec3(0.3, -1.5, 0));
+        boolean pressed = false;
+        for (int i = 0; i < 40; i++) {
+            tick();
+            pressed |= yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP);
+        }
+        assertTrue(pressed);
+    }
+
+    @Test
+    public void looksForAWayFromWhereItIsNow() {
+        yard.surround();
+        tick();
+        assertFalse(tick().goal.isInGoal(8, 64, 8));
+        yard.stand(8, 20, 8);
+        Goal goal = null;
+        for (int i = 0; i < 40; i++) {
+            goal = tick().goal;
+        }
+        assertFalse(goal.isInGoal(8, 20, 8));
+    }
+
+    /**
+     * It would slide over an edge, with nothing left that opens the elytra
+     */
+    @Test
+    public void doesNotStopWhileItSlides() {
+        yard.surround();
+        TestBaritone.set(ElytraBehavior.class, flight, "destination", new BetterBlockPos(50, 64, 8));
+        giveUp();
+        move(true, new Vec3(0.8, -0.08, 0));
+        tick();
+        assertTrue(process.isActive());
+        move(true, Vec3.ZERO);
+        tick();
+        assertFalse(process.isActive());
+        assertTrue(says("Down near the goal"));
+    }
+
+    @Test
+    public void doesNotStopUnderWater() {
+        yard.surround();
+        TestBaritone.set(Entity.class, yard.me(), "wasEyeInWater", true);
+        TestBaritone.set(Player.class, yard.me(), "wasUnderwater", true);
+        TestBaritone.set(Entity.class, yard.me(), "wasTouchingWater", true);
+        for (int i = 0; i < 4; i++) {
+            giveUp();
+            move(true, Vec3.ZERO);
+            tick();
+            assertTrue(process.isActive());
+        }
+    }
+
+    /**
+     * No food, or a server where nothing heals by itself
+     */
+    @Test
+    public void doesNotWaitForeverToHeal() {
+        touchDown();
+        yard.health(7);
+        assertTrue(hops(1000));
+    }
+
+    @Test
+    public void healsAndTakesOffAfterTheSameCommandOnceMore() throws ReflectiveOperationException {
+        touchDown();
+        yard.health(7);
+        assertFalse(hops(100));
+        Method again = ElytraProcess.class.getDeclaredMethod("newBehavior", BlockPos.class, boolean.class);
+        again.setAccessible(true);
+        again.invoke(process, new BlockPos(1000, 80, 8), false);
+        TestBaritone.set(ElytraProcess.class, process, "behavior", flight);
+        yard.health(20);
+        assertTrue(hops(2000));
     }
 }

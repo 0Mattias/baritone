@@ -141,7 +141,7 @@ public class MovementDownward extends Movement {
         state.setInput(Input.SNEAK, ab < 0.2 && BlockStateInterface.getBlock(ctx, dest) == Blocks.SCAFFOLDING);
 
         // walking against the ladder would take us up again
-        if ((numTicks++ < 10 || drops) && ab < 0.2) {
+        if ((numTicks++ < 10 || drops && !ctx.player().onGround()) && ab < 0.2) {
             return state;
         }
         MovementHelper.moveTowards(ctx, state, positionsToBreak[0]);
