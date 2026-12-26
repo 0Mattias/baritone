@@ -20,6 +20,7 @@ package baritone.cache;
 import baritone.api.cache.IWaypoint;
 import baritone.api.cache.Waypoint;
 import baritone.api.utils.BetterBlockPos;
+import net.minecraft.world.level.Level;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -149,7 +150,7 @@ public class ServerWorldsTest {
             Path world = join(login * 1000);
             if (login > 1) {
                 assertEquals("at login " + login, home(login - 1), waypoints(world).getMostRecentByTag(IWaypoint.Tag.HOME));
-                CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension());
+                CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension(), Level.OVERWORLD);
                 cache.bringTheRest();
                 cache.close();
                 for (int before = 1; before < login; before++) {

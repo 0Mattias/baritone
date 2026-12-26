@@ -95,7 +95,7 @@ public class ServerWorldsSecondGameTest {
     }
 
     private static void bringTheRest(Path world) {
-        CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension());
+        CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension(), Level.OVERWORLD);
         cache.bringTheRest();
         cache.close();
         assertTrue(ServerWorlds.rest(world).isEmpty());
