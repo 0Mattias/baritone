@@ -34,6 +34,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
@@ -76,9 +78,9 @@ public class ExploreProcessTest {
         logger = settings.logger.value;
         settings.logger.value = message -> {};
         settings.notificationOnExploreFinished.value = false;
-        Constructor<CachedWorld> constructor = CachedWorld.class.getDeclaredConstructor(Path.class, DimensionType.class);
+        Constructor<CachedWorld> constructor = CachedWorld.class.getDeclaredConstructor(Path.class, DimensionType.class, ResourceKey.class);
         constructor.setAccessible(true);
-        cache = constructor.newInstance(folder.getRoot().toPath().resolve("cache"), VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value());
+        cache = constructor.newInstance(folder.getRoot().toPath().resolve("cache"), VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD).value(), Level.OVERWORLD);
         WorldData data = TestBaritone.allocate(WorldData.class);
         TestBaritone.set(WorldData.class, data, "cache", cache);
         baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
