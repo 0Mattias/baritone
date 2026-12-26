@@ -8,7 +8,7 @@ from parts.second_look import awake, END
 SPOT, N, FIRST = [0], [None], [0]
 Z = 2210
 S, C, W, G, R = "stone_bricks", "cobblestone", "spruce_planks", "glass", "waxed_cut_copper"
-BAG = [f"{S} 64", f"{C} 64", f"{W} 64", f"{G} 64", f"{R} 64", f"{R}_stairs 64", "dirt 64", "diamond_pickaxe", f"{S} 64"]
+BAG = [f"{S} 64", f"{C} 64", f"{W} 64", f"{G} 64", f"{R} 64", f"{R} 64", "dirt 64", "diamond_pickaxe", f"{S} 64"]
 
 
 def schem(b, name, cells, size):
@@ -52,6 +52,7 @@ def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, befor
         n = len(count()[0]); t = time.monotonic()
         if best is None or n < best: best, since = n, t
         idle = max(idle, t - since)
+        if idle > 200 and seconds > 300: break  # nothing more to see
         if said or died: line = said[-1] if said else "died"; break
     secs = time.monotonic() - t0; trace = track(b, look, (x, y, z)) if line == "no last word" else ""; time.sleep(.6); end = b.g.state()["pos"]; b.t("#stop"); time.sleep(.3); miss, over = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
     done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in ps[:5]); at_ = " ".join(f"{v - o:.1f}" for v, o in zip(end, (x, y, z)))
@@ -134,8 +135,8 @@ def stair(b):
     "Stairs close before him, that he can only just reach"
     runs = []
     for (dist, up, dx), facing in some(list(itertools.product(itertools.product((3.6, 4.0, 4.3, 4.5, 4.7), (0, 1), (0,)), ("north", "south")))):
-        B = {(x, 0, 6): f"{R}_stairs[facing={facing},half=bottom,shape=straight]" for x in range(4, 9)}
-        runs.append(job(b, f"stair {facing} from {dist}, {up} up", B, (13, 3, 13), f"{{x6.5}} {{y-{up}}} {{z{7 + dist}}} 180 0", 45, 1, up=up, before=[*(["fill {x3} {y-1} {z3} {x10} {y-1} {z6} stone"] if up else [])]))
+        B = {(x, 0, 6): f"{R}_stairs[facing={facing},half=bottom,shape=straight]" for x in range(4, 9)}; bag = [*BAG[:5], f"{R}_stairs 64", "dirt 64"]
+        runs.append(job(b, f"stair {facing} from {dist}, {up} up", B, (13, 3, 13), f"{{x6.5}} {{y-{up}}} {{z{7 + dist}}} 180 0", 45, 1, up=up, bag=bag, before=[*(["fill {x3} {y-1} {z3} {x10} {y-1} {z6} stone"] if up else [])]))
     report(b, "stair", stair.__doc__, runs)
 
 
