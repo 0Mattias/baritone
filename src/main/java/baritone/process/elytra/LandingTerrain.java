@@ -19,6 +19,7 @@ package baritone.process.elytra;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkSource;
@@ -109,6 +110,24 @@ public final class LandingTerrain {
             }
         }
         return highest;
+    }
+
+    /**
+     * How many of a block there are in a chunk section, by the coordinates of its lowest corner over 16
+     */
+    public int count(int chunkX, int sectionY, int chunkZ, Block block) {
+        final LevelChunkSection[] column = this.sections[this.chunkAt(chunkX, chunkZ)];
+        final int section = sectionY - this.minSection;
+        if (column == null || section < 0 || section >= column.length || !column[section].maybeHas(state -> state.is(block))) {
+            return 0;
+        }
+        int count = 0;
+        for (int i = 0; i < 4096; i++) {
+            if (column[section].getBlockState(i >> 4 & 15, i >> 8, i & 15).is(block)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static boolean isLava(BlockState state) {
