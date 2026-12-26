@@ -68,6 +68,23 @@ def over(b):
             several(b, f"over {up} {what}", over.__doc__, [lambda s=s: pond(b, f"over {up} {what}", 1, (2, up, 2, 6, up, 6), what, s, wide=9, seconds=120) for s in [(-1.5, 1, 4.5), (4.5, 0, 4.5), (1.5, 0, 1.5)][:TIMES[0]]])
 
 
+HOLES = ["3,3", "2,3 3,3 4,3", "0,0 6,6", "3,3 3,4 4,3 4,4"]
+
+
+def under(b):
+    "The last holes of a floor over water one deep, and he stands in the water below it. open: to the sides. shut: walls all around"
+    for walls in ("open", "shut"):
+        for up in (2, 3):
+            runs = []
+            for h in HOLES:
+                for at in ((3.5, 0, 3.5), (1.5, 0, 5.5))[:TIMES[0]]:
+                    k = SPOT[0] + 1; X, Z = 6 + 28 * (k % 36) + 3, 2010 + 28 * (k // 36) + 3; y = -57 + up
+                    extra = ([f"fill {X - 1} -56 {Z - 1} {X + 7} {y} {Z + 7} stone hollow", f"fill {X} -56 {Z} {X + 6} {y} {Z + 6} air"] if walls == "shut" else []) + [f"fill {X} {y} {Z} {X + 6} {y} {Z + 6} oak_planks"] + [f"setblock {X + int(c.split(',')[0])} {y} {Z + int(c.split(',')[1])} air" for c in h.split()]
+                    runs.append(lambda h=h, at=at, extra=extra: pond(b, f"{walls} {up} [{h}]", 1, (0, up, 0, 6, up, 6), "oak_planks", at, wide=7, seconds=80, extra=extra)); SPOT[0] += 1
+            SPOT[0] -= len(runs)
+            several(b, f"under {walls} {up}", under.__doc__, runs)
+
+
 def far(b):
     "A long strip to clear with a lake beside its west end. He has gone on east when somebody drains the lake, and is out of sight of it at the end"
     for drained in (True, False):
@@ -85,7 +102,7 @@ def far(b):
         b.lab.result(f"far {'drained' if drained else 'as it is'}", far.__doc__, all(r[0] for r in runs), f"{sum(r[0] for r in runs)} of {len(runs)}", "drained: nothing left. as it is: the dam stays, and it's dry behind it", [r[1] for r in runs if not r[0]])
 
 
-CHECKS = [("far", far), ("quay", quay), ("shallow", shallow), ("rim", rim), ("wall", wall), ("base", base), ("deeper", deeper), ("over", over)]
+CHECKS = [("far", far), ("under", under), ("quay", quay), ("shallow", shallow), ("rim", rim), ("wall", wall), ("base", base), ("deeper", deeper), ("over", over)]
 
 
 def run(lab, more):

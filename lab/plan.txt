@@ -1,6 +1,6 @@
-# helper O, second run: dams out of sight, rock behind dams, holes without walls
-O2-far | known_O | kO2 vs g21 | far --view 4 --times 2
-O2-uneven | lakes | kO2 vs g21 | uneven --n 5 --first 56
-O2-even | lakes | kO2 vs g21 | even --n 5 --first 13
-O2-lakes | lakes | kO2 | uneven --n 45
-O2-rest | lakes | kO2 | even,shaft,hole --n 15
+# helper O, third run: under the last holes in water one deep, and all of it once more on the last build
+O3-under | known_O | kO3 vs g21 | under
+O3-skills | skills | kO3 |
+O3-batch | batch56 | kO3 | 6
+O3-old | second_look | g21 vs kO3 | a2,a,c
+O3-lakes | lakes | kO3 vs g21 | uneven --n 5 --first 98
