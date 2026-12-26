@@ -56,19 +56,19 @@ What you can have today is the half that sits in the game. Every jar of this for
 
 You need Fabric, Forge or NeoForge installed, and the branch for your Minecraft.
 
-| Minecraft | Branch | Java |
-|---|---|---|
-| 1.21.4 | [`1.21.4`](https://github.com/0mattias/baritone/tree/1.21.4) | 21 |
-| 1.21.5 | [`1.21.5`](https://github.com/0mattias/baritone/tree/1.21.5) | 21 |
-| 1.21.6 to 1.21.8 | [`1.21.8`](https://github.com/0mattias/baritone/tree/1.21.8) | 21 |
-| 1.21.9, 1.21.10 | [`1.21.10`](https://github.com/0mattias/baritone/tree/1.21.10) | 21 |
-| 1.21.11 | [`1.21.11`](https://github.com/0mattias/baritone/tree/1.21.11) | 21 |
-| 26.1 | [`26.1`](https://github.com/0mattias/baritone/tree/26.1) | 25 |
-| 26.2 | [`26.2`](https://github.com/0mattias/baritone/tree/26.2) | 25 |
+| Minecraft | Branch | Java | Jars |
+|---|---|---|---|
+| 1.21.4 | [`1.21.4`](https://github.com/0mattias/baritone/tree/1.21.4) | 21 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A1.21.4+event%3Apush+is%3Asuccess) |
+| 1.21.5 | [`1.21.5`](https://github.com/0mattias/baritone/tree/1.21.5) | 21 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A1.21.5+event%3Apush+is%3Asuccess) |
+| 1.21.6 to 1.21.8 | [`1.21.8`](https://github.com/0mattias/baritone/tree/1.21.8) | 21 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A1.21.8+event%3Apush+is%3Asuccess) |
+| 1.21.9, 1.21.10 | [`1.21.10`](https://github.com/0mattias/baritone/tree/1.21.10) | 21 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A1.21.10+event%3Apush+is%3Asuccess) |
+| 1.21.11 | [`1.21.11`](https://github.com/0mattias/baritone/tree/1.21.11) | 21 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A1.21.11+event%3Apush+is%3Asuccess) |
+| 26.1 | [`26.1`](https://github.com/0mattias/baritone/tree/26.1) | 25 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A26.1+event%3Apush+is%3Asuccess) |
+| 26.2 | [`26.2`](https://github.com/0mattias/baritone/tree/26.2) | 25 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A26.2+event%3Apush+is%3Asuccess) |
 
 All seven have the same fixes. 26.3 and everything before 1.21.4 is [upstream's](https://github.com/cabaletta/baritone) only.
 
-**Download.** There are no releases yet. Sign in to GitHub, open the [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml), pick the newest green one of your branch and take `Artifacts` at the bottom. It's a zip with the jars for every loader.
+**Download.** There are no releases yet. Sign in to GitHub, open the builds of your version in the table, pick the top one and take `Artifacts` at the bottom. It's a zip with the jars for every loader.
 
 **Or build it.** With the Java from the table, and `gradlew.bat` on Windows. The jars end up in `dist`.
 
