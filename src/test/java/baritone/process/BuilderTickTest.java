@@ -39,6 +39,7 @@ import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
+import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.path.PathExecutor;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
@@ -68,6 +69,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CarvedPumpkinBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -75,6 +77,7 @@ import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -640,7 +643,9 @@ public class BuilderTickTest {
     public void givesUpWhereItCanNotGet() {
         want(log(Direction.Axis.X), Items.OAK_LOG);
         assertNotNull("may break more now", builder.onTick(true, true).goal);
-        builder.onTick(true, true);
+        for (int i = 0; i < 5 && !builder.isPaused(); i++) { // there may be a way from further off
+            builder.onTick(true, true);
+        }
         assertTrue("instead of searching for ever", builder.isPaused());
         assertSays("found no way to place them");
         builder.resume();
@@ -700,7 +705,9 @@ public class BuilderTickTest {
             assertTrue("never gives up", ++ticks < 200);
         }
         assertTrue("after only " + ticks + " ticks", ticks > 40);
-        builder.onTick(true, true);
+        for (int i = 0; i < 5 && !builder.isPaused(); i++) {
+            builder.onTick(true, true);
+        }
         assertTrue(builder.isPaused());
         assertSays("found no way to place them");
     }
@@ -726,13 +733,13 @@ public class BuilderTickTest {
     }
 
     /**
-     * It goes up away from the cube, so clicking on that never does. Once there is something else to click on, what we've
+     * It looks at the cube, so clicking on that never does. Once there is something else to click on, what we've
      * put there only to climb on for example, the places we've tried are worth another look
      */
     @Test
     public void triesAgainWhenThereIsSomethingNewToClickOn() {
-        standAt(14, 64, 14); // stairs look at all that's around them, and there's no other chunk
-        PathingCommand command = want(Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP), Items.OAK_STAIRS);
+        standAt(14, 64, 14);
+        PathingCommand command = want(Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.WEST), Items.CARVED_PUMPKIN);
         assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
         standAt(SIZE + 1, 64, 1);
         for (int i = 0; i < 15; i++) {
@@ -796,6 +803,117 @@ public class BuilderTickTest {
         command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    /**
+     * We looked that way when it began, and set off to place it from right above, where nothing would have turned it that way
+     */
+    @Test
+    public void putsSomethingBesideWhatItCouldPlaceLikeThatRightNow() {
+        BlockState observer = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.SOUTH); // as we look
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OBSERVER, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(3, 64, 14);
+        builder.build("observer", new StaticSchematic(new BlockState[][][]{{{observer}}}), new Vec3i(10, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 67, 11));
+        assertFalse("goes to " + command.goal, goesInto(command, 10, 67, 10) || goesInto(command, 10, 67, 9));
+    }
+
+    /**
+     * The one it stands against is on the wrong side of it: to click there we look west, and it would go up to the west
+     */
+    @Test
+    public void putsSomethingBesideStairsThatGoUpAwayFromTheWall() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        put(9, 64, 4, Blocks.STONE);
+        standAt(14, 64, 14);
+        builder.build("stairs", new StaticSchematic(new BlockState[][][]{{{stairs}}}), new Vec3i(10, 64, 4));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 65, 3) && goesInto(command, 10, 65, 5));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 64, 4));
+    }
+
+    @Test
+    public void putsSomethingWhereAnUpperTrapdoorHangs() {
+        BlockState trapdoor = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP).setValue(TrapDoorBlock.FACING, Direction.EAST);
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_TRAPDOOR, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(3, 64, 14);
+        builder.build("trapdoor", new StaticSchematic(new BlockState[][][]{{{trapdoor}}}), new Vec3i(10, 65, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 9, 66, 10));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 66, 10) || goesInto(command, 10, 66, 9));
+        put(9, 65, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 65, 10));
+    }
+
+    /**
+     * It climbed up beside them again and again, and put more there to stand on
+     */
+    @Test
+    public void leavesOutWhatHasNothingToStandOn() {
+        BlockState lantern = Blocks.LANTERN.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.LANTERN, 64));
+        put(12, 64, 12, lantern);
+        builder.build("lanterns", new StaticSchematic(new BlockState[][][]{{{lantern, lantern}}}), new Vec3i(12, 64, 12));
+        builder.onTick(false, true);
+        assertTrue(builder.isPaused());
+        assertSays("Nobody can place these like that");
+        assertSays("1x " + lantern);
+    }
+
+    private PathingCommand doneWithFooting(BetterBlockPos... footing) {
+        put(12, 64, 3, Blocks.STONE);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("done", new StaticSchematic(new BlockState[][][]{{{Blocks.STONE.defaultBlockState()}}}), new Vec3i(12, 64, 3));
+        for (BetterBlockPos pos : footing) {
+            put(pos.x, pos.y, pos.z, Blocks.DIRT);
+            builder.onFooting(pos);
+        }
+        return builder.onTick(false, true);
+    }
+
+    @Test
+    public void takesDownWhatItClimbedOn() {
+        BetterBlockPos low = new BetterBlockPos(11, 64, 3);
+        PathingCommand command = doneWithFooting(low, low.above());
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 64, 3));
+        CalculationContext way = ((PathingCommandContext) command).desiredCalcContext;
+        assertEquals("puts down more", ActionCosts.COST_INF, way.costOfPlacingAt(10, 64, 3, Blocks.AIR.defaultBlockState()), 0);
+        assertEquals("digs through it", ActionCosts.COST_INF, way.breakCostMultiplierAt(12, 64, 3, Blocks.STONE.defaultBlockState()), 0);
+        standAt(10, 64, 3);
+        lookingAt = low;
+        builder.onTick(false, true);
+        assertFalse("the upper one would stay up there", clicks());
+        lookingAt = low.above();
+        builder.onTick(false, true);
+        assertTrue(clicks());
+        put(low.x, low.y + 1, low.z, Blocks.AIR);
+        lookingAt = low;
+        builder.onTick(false, true);
+        assertTrue(clicks());
+        put(low.x, low.y, low.z, Blocks.AIR);
+        builder.onTick(false, true);
+        assertSays("Done building");
+        assertFalse(builder.isActive());
+    }
+
+    @Test
+    public void leavesFootingThatHoldsBackWater() {
+        put(10, 64, 3, Blocks.WATER);
+        doneWithFooting(new BetterBlockPos(11, 64, 3));
+        assertSays("Left 1 blocks standing that I climbed on");
+        assertSays("Done building");
     }
 
     /**
@@ -1869,6 +1987,130 @@ public class BuilderTickTest {
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }
 
+    /**
+     * What it had left there to hold back water stayed for good once that was out of sight, whether it held anything back or not
+     */
+    @Test
+    public void goesBackToADamOutOfSight() {
+        standAt(8, 64, 12);
+        builder.build("clear", new FillSchematic(20, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(8, 64, 12));
+        LongOpenHashSet done = new LongOpenHashSet();
+        for (int x = 8; x < 28; x++) {
+            done.add(BetterBlockPos.longHash(x, 64, 12));
+        }
+        TestBaritone.set(BuilderProcess.class, builder, "observedCompleted", done);
+        LongOpenHashSet dams = new LongOpenHashSet(new long[]{BlockPos.asLong(20, 64, 12)});
+        done.remove(BetterBlockPos.longHash(20, 64, 12));
+        TestBaritone.set(BuilderProcess.class, builder, "dams", dams);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("says " + chat, builder.isActive());
+        assertTrue("goes to " + command.goal, goesInto(command, 19, 64, 12));
+        // it's one after all, and then we're here again
+        TestBaritone.set(BuilderProcess.class, builder, "dams", dams);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        builder.onTick(false, true);
+        assertSays("Left 1 blocks standing");
+        assertFalse("doesn't go there for ever", builder.isActive());
+    }
+
+    // planks in the middle of a pond, 11 to 13 wide each way
+    private PathingCommand buildInAPond(int deep) {
+        for (int x = 9; x < 16; x++) {
+            for (int z = 9; z < 16; z++) {
+                put(x, 63 - deep, z, Blocks.STONE);
+                for (int y = 64 - deep; y < 64; y++) {
+                    put(x, y, z, Blocks.WATER);
+                }
+            }
+        }
+        set(settings.allowPlace, true);
+        standAt(12, 64, 3); // too far away to reach any of it
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("pier", new FillSchematic(3, deep, 3, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(11, 64 - deep, 11));
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * It dived for the ones at the bottom, and nearly drowned. With the top ones first it never got to the others
+     */
+    @Test
+    public void fillsWaterWithItsBlocksFromBesideIt() {
+        PathingCommand command = buildInAPond(3);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 10) && goesInto(command, 10, 64, 11));
+        for (int y = 61; y <= 64; y++) {
+            assertFalse("gets into the water at " + y, goesInto(command, 11, y, 11) || goesInto(command, 12, y, 12) || y < 64 && goesInto(command, 11, y, 10));
+        }
+        BuilderProcess.BuilderCalculationContext bcc = (BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext;
+        BlockState water = Blocks.WATER.defaultBlockState();
+        assertTrue("walks out on what closes it", bcc.costOfPlacingAt(11, 63, 11, water) >= ActionCosts.COST_INF);
+        assertTrue(bcc.costOfPlacingAt(11, 63, 10, water) < ActionCosts.COST_INF);
+        put(11, 61, 11, Blocks.OAK_PLANKS);
+        put(11, 62, 11, Blocks.OAK_PLANKS);
+        bcc = (BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        assertEquals("the last one is for walking on", 0, bcc.costOfPlacingAt(11, 63, 11, water), 0);
+    }
+
+    @Test
+    public void walksToTheEdgeToSeeTheBottom() {
+        buildInAPond(3);
+        put(12, 63, 10, Blocks.STONE);
+        standAt(12, 64, 10);
+        boolean walks = false;
+        for (int tick = 0; tick < 5; tick++) {
+            assertEquals(PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, builder.onTick(false, true).commandType);
+            walks |= baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD);
+            assertTrue("doesn't fall in", !walks || baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        }
+        assertTrue(walks);
+        leanOver(12, 64, 10);
+        assertEquals("places it from there", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+        assertFalse(clicks());
+    }
+
+    /**
+     * From the edge we don't get to the ground of that, so it's still for diving
+     */
+    @Test
+    public void divesWhereItIsTooDeepForThat() {
+        PathingCommand command = buildInAPond(4);
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 64, 10));
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 11));
+    }
+
+    /**
+     * There's only the way in from above to that, and it broke and placed the block on top of it again and again
+     */
+    @Test
+    public void getsIntoWaterInTheMiddleOfWhatIsBuilt() {
+        buildInAPond(3);
+        for (int x = 11; x < 14; x++) {
+            for (int z = 11; z < 14; z++) {
+                for (int y = 61; y < 65 && (x != 12 || z != 12); y++) {
+                    put(x, y, z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        builder.build("pier", new FillSchematic(3, 4, 3, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(11, 61, 11));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 12, 64, 12));
+        put(11, 64, 12, Blocks.AIR); // we came through there
+        for (int i = 0; i < 3; i++) {
+            command = builder.onTick(false, true);
+            assertTrue("goes to " + command.goal, goesInto(command, 12, 62, 12)); // and not only where that is
+        }
+    }
+
+    /**
+     * When there's no way beside it, any other way will do
+     */
+    @Test
+    public void divesWhenThereIsNoOtherWay() {
+        buildInAPond(3);
+        PathingCommand command = builder.onTick(true, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 62, 11) && goesInto(command, 11, 64, 11));
+    }
+
     // two deep in the ground, to be cleared, from x 11 on
     private PathingCommand clearHoles(Block[]... columns) {
         set(settings.allowPlace, true);
@@ -1901,6 +2143,49 @@ public class BuilderTickTest {
         assertTrue("places it from there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
     }
 
+    /**
+     * There's water behind all four sides of it that stays, so it jumped in for lack of a wall to click on
+     */
+    @Test
+    public void fillsInAPitWithoutWallsFromItsEdge() {
+        clearHoles(new Block[]{Blocks.AIR, Blocks.WATER});
+        put(10, 62, 10, Blocks.WATER);
+        put(12, 62, 10, Blocks.WATER);
+        put(11, 62, 9, Blocks.WATER);
+        put(11, 62, 11, Blocks.WATER);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 63, 10));
+        standAt(11, 64, 9);
+        assertEquals("places it from there", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+    }
+
+    // at the edge of that block, looking south
+    private void leanOver(int x, int y, int z) {
+        TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.85));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(x + 0.2, y, z + 0.55, x + 0.8, y + 1.8, z + 1.15));
+        player.zo = z + 0.85;
+    }
+
+    /**
+     * It dug around below the lake to get at it, and stayed down there
+     */
+    @Test
+    public void leavesRockBehindItsDams() {
+        clearHoles(new Block[]{Blocks.STONE, Blocks.STONE}, new Block[]{Blocks.AIR, Blocks.STONE});
+        // held back by the one above it and the one beside it. the ground on its other sides has the lake behind it too
+        for (BlockPos lake : new BlockPos[]{new BlockPos(11, 63, 9), new BlockPos(13, 62, 10), new BlockPos(9, 62, 10), new BlockPos(11, 62, 8), new BlockPos(11, 62, 12), new BlockPos(10, 61, 10)}) {
+            put(lake.getX(), lake.getY(), lake.getZ(), Blocks.WATER);
+        }
+        standAt(12, 64, 11);
+        for (int tick = 0; tick < 20 && builder.isActive(); tick++) {
+            builder.onTick(false, true);
+            assertFalse("opens a dam", clicks());
+        }
+        assertSays("Left 3 blocks standing");
+        assertFalse(builder.isActive());
+    }
+
     @Test
     public void opensTheLidOfAPitFromAbove() {
         PathingCommand command = clearHoles(new Block[]{Blocks.DIRT, Blocks.WATER});
@@ -1929,6 +2214,22 @@ public class BuilderTickTest {
         lookingAt = new BlockPos(11, 62, 10);
         assertEquals(PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
         assertTrue(clicks());
+    }
+
+    /**
+     * With two such holes it climbed out of one of them and into the other for ever, and left a block behind each time
+     */
+    @Test
+    public void digsUpWhatFillsAPitWithATunnelFromItsEdge() {
+        clearHoles(new Block[]{Blocks.AIR, Blocks.DIRT});
+        put(12, 62, 10, Blocks.AIR); // with something on it, that's too low for us
+        TestBaritone.set(BuilderProcess.class, builder, "dams", new LongOpenHashSet(new long[]{BlockPos.asLong(5, 60, 5)}));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 62, 10));
+        put(13, 62, 10, Blocks.AIR);
+        command = builder.onTick(false, true);
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 62, 10));
     }
 
     /**
@@ -2175,5 +2476,120 @@ public class BuilderTickTest {
         assertFalse("says " + chat, builder.isPaused());
         assertTrue("goes to " + command.goal, command.goal.isInGoal(SIZE + 1, 64, 1));
         assertFalse("the top of the floor can't be seen from there", command.goal.isInGoal(SIZE + 1, 62, 1));
+    }
+
+    // what never comes to an end
+
+    private void ticks(int ticks, java.util.function.IntConsumer before) {
+        for (int i = 0; i < ticks; i++) {
+            before.accept(i);
+            builder.onTick(false, true);
+        }
+    }
+
+    // two holes in the cube, and one that is nearer. he stands between them and doesn't get to any
+    private void goesRound() {
+        put(0, 71, 0, Blocks.AIR);
+        put(0, 71, 1, Blocks.AIR);
+        put(7, 64, 7, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(12, 64, 12);
+        start();
+    }
+
+    @Test
+    public void triesTheRestAndThenSaysSoWhenItGoesRound() {
+        goesRound();
+        ticks(1100, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertTrue("goes to the near one", builder.onTick(false, true).goal.isInGoal(7, 65, 7) || builder.onTick(false, true).goal.isInGoal(8, 64, 7));
+        ticks(200, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertFalse(builder.isPaused());
+        PathingCommand rest = builder.onTick(false, true);
+        assertFalse("leaves the near one", rest.goal.isInGoal(7, 65, 7) || rest.goal.isInGoal(8, 64, 7));
+        assertTrue("goes to " + rest.goal, rest.goal.isInGoal(0, 72, 0));
+        ticks(1300, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertTrue(builder.isPaused());
+        assertSays("back and forth");
+        builder.resume();
+        ticks(1100, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void whatComesAndGoesIsNoWork() {
+        goesRound();
+        standAt(9, 64, 7);
+        ticks(3000, i -> put(7, 66, 7, i / 20 % 2 == 0 ? Blocks.DIRT : Blocks.STONE));
+        assertTrue(builder.isPaused());
+    }
+
+    @Test
+    public void slowWorkIsWork() {
+        goesRound();
+        ticks(6000, i -> {
+            standAt(8 + i / 20 % 2, 64, 7);
+            if (i % 1000 == 999) { // one block in that time
+                put(7, 65 + i / 1000, 7, Blocks.STONE);
+            } else if (i % 1000 == 0) {
+                put(7, 65 + i / 1000, 7, Blocks.DIRT);
+            }
+        });
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void aLongWayIsNoGoingRound() {
+        goesRound();
+        ticks(5000, i -> standAt(9 + i / 10 % 7, 64 + i / 70 % 60, 9 + i / 4200)); // never twice in the same place
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void miningSomethingHardIsNoGoingRound() {
+        put(8, 64, 9, Blocks.OBSIDIAN);
+        builder.build("clear", new FillSchematic(1, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(8, 64, 9));
+        standAt(10, 64, 9);
+        lookingAt = new BlockPos(8, 64, 9);
+        ticks(5000, i -> { });
+        assertTrue(clicks());
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void leavesWhatItClimbsOnAgainAndAgain() {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("two", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, stone}}}), new Vec3i(10, 64, 5));
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        for (int times = 1; times <= 3; times++) {
+            put(10, 64, 5, Blocks.DIRT);
+            ticks(10, i -> { });
+            assertEquals("takes it down the " + times + ". time", times < 3, clicks());
+            if (times < 3) {
+                put(10, 64, 5, Blocks.AIR);
+                ticks(10, i -> { });
+            }
+        }
+        put(10, 69, 5, Blocks.STONE);
+        ticks(10, i -> { });
+        assertTrue("and once all is placed it goes", clicks());
+    }
+
+    @Test
+    public void digsOnUnderGravelThatKeepsFalling() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("two", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 64, 5));
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        for (int times = 1; times <= 9; times++) {
+            put(10, 64, 5, Blocks.GRAVEL);
+            ticks(10, i -> { });
+            assertTrue("digs it the " + times + ". time", clicks());
+            put(10, 64, 5, Blocks.AIR);
+            ticks(10, i -> { });
+        }
     }
 }
