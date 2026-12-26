@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.function.IntBinaryOperator;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
@@ -198,6 +199,54 @@ public class SwarmBotTest {
     }
 
     /**
+     * Lands in a cave that is a lake of lava with pillars of rock in it, and every now and then a bank
+     */
+    private static SwarmSky landsUnderALowRoof(final int seed) {
+        final SwarmBot bot = new SwarmBot("a", 1);
+        final Random r = new Random(seed);
+        final int high = 12 + r.nextInt(10);
+        final IntBinaryOperator kind = (x, z) -> ((Math.floorDiv(x, 9) * 73428767 ^ Math.floorDiv(z, 9) * 912931 ^ seed * 19349663) * 0x9E3779B1 >>> 16) % 10;
+        final SwarmSky sky = new SwarmSky(0, 40 + high, new Vec3(4.5, 40 + high / 2., 4.5));
+        sky.ground = (x, z) -> Math.floorDiv(x, 9) == 0 && Math.floorDiv(z, 9) == 0 ? 20 : kind.applyAsInt(x, z) < 2 ? 200 : kind.applyAsInt(x, z) == 9 ? 42 : 20;
+        sky.lava = (x, z) -> 40;
+        sky.gliding = true;
+        sky.burning = r.nextInt(25);
+        final double way = r.nextDouble() * 2 * Math.PI;
+        sky.motion = new Vec3(Math.cos(way), 0, Math.sin(way));
+        sky.look = sky.motion;
+        bot.connected();
+        bot.hear(order(1, 1000, fly(0, 60, 0, 0)), 0);
+        bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        for (int t = 0; t < 2400 && bot.busy() && !sky.burnt && sky.health > 0; t++) {
+            sky.move(bot.tick(sky, t));
+        }
+        return sky;
+    }
+
+    /**
+     * The way up along a wall ended at the roof. It pressed itself against that with one firework after another, and would rather
+     * hit a wall for all its health than come out over lava
+     */
+    @Test
+    public void nobodyDiesAtAWallUnderALowRoof() {
+        for (int seed = 30; seed < 50; seed++) {
+            final SwarmSky sky = landsUnderALowRoof(seed);
+            assertTrue(seed + ": " + sky.health + " left at " + sky.pos, sky.health > 0);
+        }
+    }
+
+    /**
+     * On its way to a bank that was out of reach it sank into the lava in front of that, so slowly that it didn't count as a fall
+     */
+    @Test
+    public void nobodySinksIntoLavaWithFireworksLeft() {
+        for (int seed = 0; seed < 50; seed++) {
+            final SwarmSky sky = landsUnderALowRoof(seed);
+            assertFalse(seed + ": in the lava with " + sky.fireworks + " fireworks", sky.burnt && sky.fireworks > 0);
+        }
+    }
+
+    /**
      * It went back down the same hole after every firework, until none was left
      */
     @Test
@@ -229,6 +278,36 @@ public class SwarmBotTest {
         }
         assertTrue("used " + most, most < 30);
         assertEquals(0, dead);
+    }
+
+    /**
+     * In front of a steep ridge it went up on one tick and down on the next, until all fireworks were gone
+     */
+    @Test
+    public void getsOverARidgeThatItIsStuckInFrontOf() {
+        for (int seed = 0; seed < 40; seed++) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 110, 0.5));
+            final Random r = new Random(seed);
+            final double steep = 2 + 3 * r.nextDouble();
+            final int s = seed;
+            // as rough as a stony peak, and a valley right in front of the bot
+            sky.ground = (x, z) -> (int) (Math.min(230, 64 + Math.max(0, x - 30 + 0.02 * z * z) * steep) + ((x * 73428767 ^ z * 912931 ^ s * 19349663) * 0x9E3779B1 >>> 16) % 7);
+            sky.gliding = true;
+            sky.motion = new Vec3(1.5, 0, 0);
+            sky.look = new Vec3(1, 0, 0);
+            sky.fireworks = 200;
+            bot.connected();
+            int t = 0;
+            for (; t < 1200 && Math.hypot(sky.pos.x - 250, sky.pos.z) > 30; t++) {
+                if (t % 5 == 0) {
+                    bot.hear(order(t + 1, t + 40, fly(250, 120, 0, 0)), t);
+                }
+                sky.move(bot.tick(sky, t));
+            }
+            assertTrue(seed + ": after " + t + " ticks at " + sky.pos, t < 500);
+            assertEquals(seed + ": hit something", 20, sky.health, 0);
+        }
     }
 
     @Test
@@ -1099,6 +1178,33 @@ public class SwarmBotTest {
                 }
                 assertTrue(from[0] + " up with " + from[1] + " left, way " + way + ": health " + sky.health, sky.landed && sky.health == 20);
             }
+        }
+    }
+
+    /**
+     * With Unbreaking there is time for the gentle way down. Out of a dive that nobody needed it touched the top of a pillar, and
+     * fell as far as all of the dive
+     */
+    @Test
+    public void divesOnlyWhenItsElytraDoesNotLast() {
+        for (int level = 0; level <= 3; level += 3) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, FLOOR + 180, 0));
+            sky.gliding = true;
+            sky.motion = new Vec3(1, 0, 0);
+            sky.elytra = 20;
+            sky.unbreaking = level;
+            sky.wear = 20 * (level + 1);
+            bot.connected();
+            bot.hear(order(1, 9000, fly(0, 200, 0, 0)), 0);
+            bot.hear(order(2, 9000, "{\"do\":\"land\"}"), 0);
+            double deepest = 0;
+            for (int t = 0; t < 4000 && (sky.gliding || !sky.landed); t++) {
+                sky.move(bot.tick(sky, t));
+                deepest = Math.max(deepest, sky.fallen);
+            }
+            assertTrue(sky.landed && sky.health == 20);
+            assertEquals("falls " + deepest, level == 0, deepest > 5);
         }
     }
 
