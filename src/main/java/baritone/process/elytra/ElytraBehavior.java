@@ -1069,6 +1069,33 @@ public final class ElytraBehavior implements Helper {
         return point.y >= start.y || x * x + z * z >= height * height;
     }
 
+    // How far a firework carries the flight at least
+    private static final double FIREWORK_REACH = 34;
+    // The least drop that gives a glide the speed of elytraFireworkSpeed, and how steep it has to be to keep that
+    private static final double MIN_DROP = 10;
+    private static final double MIN_DROP_SLOPE = 0.4;
+
+    /**
+     * Whether the path goes down so far for as long as a firework would burn that the glide gets its speed from that. With a
+     * firework it can't slow down before it's burnt out, and flies into whatever is at the bottom of the shaft
+     *
+     * @param near  The index of the point of the path that is closest to the player
+     * @param start Where the player is
+     */
+    static boolean dropsAhead(final NetherPath path, final int near, final Vec3 start) {
+        Vec3 last = start;
+        double length = 0;
+        double flat = 0;
+        for (int i = near + 1; i < path.size() && length < FIREWORK_REACH; i++) {
+            final Vec3 next = path.getVec(i);
+            length += next.distanceTo(last);
+            flat += Math.sqrt((next.x - last.x) * (next.x - last.x) + (next.z - last.z) * (next.z - last.z));
+            last = next;
+        }
+        final double drop = start.y - last.y;
+        return drop >= MIN_DROP && drop >= flat * MIN_DROP_SLOPE;
+    }
+
     private void tickUseFireworks(final SolverContext context, final Vec3 goingTo, final Rotation rotation,
                                   final boolean forceUseFirework, final boolean canSolve) {
         if (this.remainingSetBackTicks > 0) {
@@ -1094,6 +1121,7 @@ public final class ElytraBehavior implements Helper {
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
+                && !dropsAhead(context.path, context.playerNear, context.start)
                 && (ctx.player().position().y < goingTo.y - 5 || context.start.distanceTo(new Vec3(goingTo.x + 0.5, ctx.player().position().y, goingTo.z + 0.5)) > 5) // UGH!!!!!!!
                 && currentSpeed < elytraFireworkSpeed * elytraFireworkSpeed))
         ) {
