@@ -136,6 +136,8 @@ class Game:
         (self.dir / "baritone").mkdir(exist_ok=True)
         (self.dir / "baritone/settings.txt").write_text("".join(f"{k} {v}\n" for k, v in (settings or {}).items()))
 
+    size = 854, 480
+
     def start(self, seconds=180):
         for old in (self.dir / "mods").glob("*.jar"): old.unlink()
         shutil.copy(self.jar, self.dir / "mods/baritone.jar"); shutil.copy(self.lab.mod, self.dir / "mods/labtool.jar")
@@ -148,7 +150,7 @@ class Game:
         (self.dir / "natives").mkdir(parents=True, exist_ok=True)
         cmd = ["java", "-Xms512M", f"-Xmx{self.heap}", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=30", f"-Dlab.port={self.port}", f"-Dlab.rec={self.rec}", f"-Dlab.render={str(self.render).lower()}", f"-Dorg.lwjgl.system.SharedLibraryExtractPath={self.dir / 'natives'}", *self.jvm,
                "-cp", ":".join(str(self.lab.mc / p) for p in info["cp"]), info["main"], "--username", self.name, "--version", self.lab.version, "--gameDir", str(self.dir), "--assetsDir", str(self.lab.mc / "assets"),
-               "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", "854", "--height", "480"]
+               "--assetIndex", info["index"], "--uuid", "0" * 32, "--accessToken", "0", "--userType", "legacy", "--versionType", "release", "--width", str(self.size[0]), "--height", str(self.size[1])]
         self.p = subprocess.Popen(cmd, cwd=self.dir, stdout=out, stderr=subprocess.STDOUT)
         end = time.monotonic() + seconds
         while True:
