@@ -2355,4 +2355,119 @@ public class BuilderTickTest {
         assertTrue("goes to " + command.goal, command.goal.isInGoal(SIZE + 1, 64, 1));
         assertFalse("the top of the floor can't be seen from there", command.goal.isInGoal(SIZE + 1, 62, 1));
     }
+
+    // what never comes to an end
+
+    private void ticks(int ticks, java.util.function.IntConsumer before) {
+        for (int i = 0; i < ticks; i++) {
+            before.accept(i);
+            builder.onTick(false, true);
+        }
+    }
+
+    // two holes in the cube, and one that is nearer. he stands between them and doesn't get to any
+    private void goesRound() {
+        put(0, 71, 0, Blocks.AIR);
+        put(0, 71, 1, Blocks.AIR);
+        put(7, 64, 7, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(12, 64, 12);
+        start();
+    }
+
+    @Test
+    public void triesTheRestAndThenSaysSoWhenItGoesRound() {
+        goesRound();
+        ticks(1100, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertTrue("goes to the near one", builder.onTick(false, true).goal.isInGoal(7, 65, 7) || builder.onTick(false, true).goal.isInGoal(8, 64, 7));
+        ticks(200, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertFalse(builder.isPaused());
+        PathingCommand rest = builder.onTick(false, true);
+        assertFalse("leaves the near one", rest.goal.isInGoal(7, 65, 7) || rest.goal.isInGoal(8, 64, 7));
+        assertTrue("goes to " + rest.goal, rest.goal.isInGoal(0, 72, 0));
+        ticks(1300, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertTrue(builder.isPaused());
+        assertSays("back and forth");
+        builder.resume();
+        ticks(1100, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void whatComesAndGoesIsNoWork() {
+        goesRound();
+        standAt(9, 64, 7);
+        ticks(3000, i -> put(7, 66, 7, i / 20 % 2 == 0 ? Blocks.DIRT : Blocks.STONE));
+        assertTrue(builder.isPaused());
+    }
+
+    @Test
+    public void slowWorkIsWork() {
+        goesRound();
+        ticks(6000, i -> {
+            standAt(8 + i / 20 % 2, 64, 7);
+            if (i % 1000 == 999) { // one block in that time
+                put(7, 65 + i / 1000, 7, Blocks.STONE);
+            } else if (i % 1000 == 0) {
+                put(7, 65 + i / 1000, 7, Blocks.DIRT);
+            }
+        });
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void aLongWayIsNoGoingRound() {
+        goesRound();
+        ticks(5000, i -> standAt(9 + i / 10 % 7, 64 + i / 70 % 60, 9 + i / 4200)); // never twice in the same place
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void miningSomethingHardIsNoGoingRound() {
+        put(8, 64, 9, Blocks.OBSIDIAN);
+        builder.build("clear", new FillSchematic(1, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(8, 64, 9));
+        standAt(10, 64, 9);
+        lookingAt = new BlockPos(8, 64, 9);
+        ticks(5000, i -> { });
+        assertTrue(clicks());
+        assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void leavesWhatItClimbsOnAgainAndAgain() {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("two", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, stone}}}), new Vec3i(10, 64, 5));
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        for (int times = 1; times <= 3; times++) {
+            put(10, 64, 5, Blocks.DIRT);
+            ticks(10, i -> { });
+            assertEquals("takes it down the " + times + ". time", times < 3, clicks());
+            if (times < 3) {
+                put(10, 64, 5, Blocks.AIR);
+                ticks(10, i -> { });
+            }
+        }
+        put(10, 69, 5, Blocks.STONE);
+        ticks(10, i -> { });
+        assertTrue("and once all is placed it goes", clicks());
+    }
+
+    @Test
+    public void digsOnUnderGravelThatKeepsFalling() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("two", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 64, 5));
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        for (int times = 1; times <= 9; times++) {
+            put(10, 64, 5, Blocks.GRAVEL);
+            ticks(10, i -> { });
+            assertTrue("digs it the " + times + ". time", clicks());
+            put(10, 64, 5, Blocks.AIR);
+            ticks(10, i -> { });
+        }
+    }
 }
