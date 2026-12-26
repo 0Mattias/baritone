@@ -137,4 +137,25 @@ public class ServerWorldsLobbyTest {
             assertEquals(realm + 1, new WaypointCollection(folder.resolve("waypoints")).getMostRecentByTag(IWaypoint.Tag.HOME).getLocation().x);
         }
     }
+
+    /**
+     * The first evening on a network: hub, survival, the nether and back, creative
+     */
+    @Test
+    public void theNextServerDoesNotHaveTheHomeOfTheLastOne() throws IOException {
+        for (boolean trip : new boolean[]{false, true}) {
+            parent = folder.getRoot().toPath().resolve("network" + trip);
+            overworld = parent.resolve("minecraft").resolve("overworld_384");
+            Path nether = overworld.resolveSibling("the_nether_128");
+            Files.createDirectories(go(1, true));
+            WorldProvider survival = new WorldProvider(TestBaritone.with(TestBaritone.context((proxy, method, args) -> null)));
+            Path home = Files.createDirectories(survival.folderFor(parent, overworld, Level.OVERWORLD, 2, false));
+            homeOf(1, home);
+            if (trip) {
+                Files.createDirectories(survival.folderFor(parent, nether, Level.NETHER, 2, false));
+                assertEquals(home, survival.folderFor(parent, overworld, Level.OVERWORLD, 2, false));
+            }
+            assertEquals(null, new WaypointCollection(go(3, false).resolve("waypoints")).getMostRecentByTag(IWaypoint.Tag.HOME));
+        }
+    }
 }
