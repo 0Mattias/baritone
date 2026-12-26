@@ -2568,6 +2568,7 @@ public class BuilderTickTest {
             put(10, 64, 5, Blocks.DIRT);
             ticks(10, i -> { });
             assertEquals("takes it down the " + times + ". time", times < 3, clicks());
+            assertEquals("has something to do right beside it", times < 3, builder.onTick(false, true).goal == null || builder.onTick(false, true).goal.isInGoal(11, 64, 5));
             if (times < 3) {
                 put(10, 64, 5, Blocks.AIR);
                 ticks(10, i -> { });

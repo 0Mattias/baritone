@@ -239,6 +239,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int CHANGED_TOO_OFTEN = 3;
     private static final int GOING_ROUND_DISTANCE = 8;
     private static final int STEP_TAKEN_DOWN = 2;
+    private boolean keepsSteps; // see isStep. as of the last tick, there was something to place then
     private final Map<BetterBlockPos, BlockState> wrong = new HashMap<>(); // what was there when we last looked
     private final Map<BetterBlockPos, Integer> changed = new HashMap<>(); // how often that got better or at least different, see noteGettingOn
     private final Set<BetterBlockPos> beenAt = new HashSet<>(); // since we last got on
@@ -2759,7 +2760,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * next one leads there again. It goes once there's nothing left to place
      */
     private boolean isStep(BetterBlockPos pos, BlockState current, BlockState desired) {
-        return desired.getBlock() instanceof AirBlock && !goingToPlace.isEmpty() && changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN
+        return desired.getBlock() instanceof AirBlock && keepsSteps && changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN
                 && !(current.getBlock() instanceof FallingBlock) && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
     }
 
@@ -3255,7 +3256,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         fillsWater = sourceLiquids.stream().anyMatch(pos -> Math.abs(pos.x - feet.x) <= 3 && Math.abs(pos.y - feet.y) <= 3 && Math.abs(pos.z - feet.z) <= 3);
         nothingToClickOn = placeable.isEmpty() ? inTheAir : Collections.emptyList();
         onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, placeable, nothingToClickOn);
-        List<Goal> toBreak = new ArrayList<>();
+        Map<BetterBlockPos, Goal> toBreakAt = new LinkedHashMap<>();
         // all of the top first. through a lid that is on there already we'd drop into a hole, and not get out of it any more
         int openTop = !bcc.hasThrowaway || mayBreakKept ? Integer.MIN_VALUE : sourceLiquids.stream().filter(pos -> isOpenOnTop(bcc, pos)).mapToInt(pos -> pos.y).max().orElse(Integer.MIN_VALUE);
         boolean anyOpen = openTop != Integer.MIN_VALUE;
@@ -3263,7 +3264,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 .filter(pos -> pos.y >= openTop && !(anyOpen && isLid(bcc, pos)))
                 .filter(pos -> sourceLiquids.isEmpty() || !waterFirst(bcc, pos.x, pos.y, pos.z))
                 .filter(pos -> !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)))
-                .forEach(pos -> toBreak.add(breakGoal(pos, bcc)));
+                .forEach(pos -> toBreakAt.put(pos, breakGoal(pos, bcc)));
+        Collection<Goal> toBreak = toBreakAt.values();
         List<Goal> toPlace = new ArrayList<>(toTurn);
         // List.contains for every position was quadratic, and placeable is in the thousands on a big build
         Set<BetterBlockPos> placeableSet = new HashSet<>(placeable);
@@ -3368,8 +3370,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
 
-        if (!toPlace.isEmpty()) {
-            return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreak.toArray(new Goal[0])));
+        keepsSteps = !toPlace.isEmpty();
+        if (keepsSteps) { // beside a step that stays we'd stand and do nothing
+            changed.keySet().stream().filter(pos -> toBreakAt.containsKey(pos) && isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)))).forEach(toBreakAt::remove);
+            return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreakAt.values().toArray(new Goal[0])));
         }
         if (toBreak.isEmpty() && !stayOpen.isEmpty()) {
             if (++stayedOpenFor < MAX_TICKS_STAYED_OPEN) {
