@@ -30,6 +30,8 @@ import baritone.api.utils.IPlayerContext;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.path.PathExecutor;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -62,10 +64,14 @@ public class DisconnectOnArrivalTest {
     public void setUp() {
         disconnectOnArrival = TestSettings.get().disconnectOnArrival.value;
         TestSettings.get().disconnectOnArrival.value = true;
+        LocalPlayer player = TestBaritone.allocate(LocalPlayer.class);
+        TestBaritone.set(Entity.class, player, "onGround", true);
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
                 case "playerFeet":
                     return FEET;
+                case "player":
+                    return player;
                 case "world":
                     throw new Disconnected();
                 default:

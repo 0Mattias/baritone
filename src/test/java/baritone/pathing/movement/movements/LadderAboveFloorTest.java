@@ -137,4 +137,12 @@ public class LadderAboveFloorTest {
         assertFalse(drop(5.55, FLOOR + 4.5, false).getInputStates().getOrDefault(Input.MOVE_FORWARD, false));
         assertTrue("still over the edge", drop(5.2, FLOOR + 4.5, false).getInputStates().getOrDefault(Input.MOVE_FORWARD, false));
     }
+
+    /**
+     * The middle of the block is over the edge of the last piece, so it holds us up
+     */
+    @Test
+    public void walksOffTheEdgeOfTheLastPiece() {
+        assertTrue(drop(5.4, FLOOR + 5, true).getInputStates().getOrDefault(Input.MOVE_FORWARD, false));
+    }
 }
