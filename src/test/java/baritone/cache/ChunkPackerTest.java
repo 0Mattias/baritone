@@ -378,7 +378,7 @@ public class ChunkPackerTest {
             world.set(5, 10, 5, Blocks.STONE.defaultBlockState());
             world.set(5, 11, 5, block.defaultBlockState());
             world.set(5, 16, 5, Blocks.OAK_LEAVES.defaultBlockState());
-            CachedChunk packed = ChunkPacker.pack(world.middleSections(), 256, 0, world.middle, world);
+            CachedChunk packed = ChunkPacker.pack(world.middleSections(), 256, 0, world.middle, world, ChunkPackerTest::numbers);
             assertEquals(PathingBlockType.SOLID, typeAt(packed, 5, 10, 5));
             assertEquals(block.toString(), PathingBlockType.AIR, typeAt(packed, 5, 11, 5));
         }
