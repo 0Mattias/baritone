@@ -272,7 +272,9 @@ public class MovementAscend extends Movement {
         }
         MovementHelper.moveTowards(ctx, state, dest);
 
-        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && jumpingOnto.is(Blocks.MAGMA_BLOCK) && !MovementHelper.hasFrostWalker(ctx));
+        // the magma that we jump off burns us too, and once more if we fall back onto it
+        boolean onMagma = (ctx.player().onGround() || ctx.player().getDeltaMovement().y < 0) && MovementHelper.isSteppingOnMagma(ctx);
+        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && (jumpingOnto.is(Blocks.MAGMA_BLOCK) || onMagma) && !MovementHelper.hasFrostWalker(ctx));
 
         // off soul sand, mud or a chest the slab is higher than the 0.6 we can step up
         if (MovementHelper.isBottomSlab(jumpingOnto) && !MovementHelper.isBottomSlab(BlockStateInterface.get(ctx, src.below())) && ctx.player().position().y >= src.y - 0.1) {

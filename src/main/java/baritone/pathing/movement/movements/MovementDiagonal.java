@@ -359,8 +359,7 @@ public class MovementDiagonal extends Movement {
 
     private boolean isOnMagma() {
         if (dest.y < src.y) {
-            // sneaking holds us on the edge, so to get down we have to let go of it while we still touch the magma
-            return ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK);
+            return ctx.world().getBlockState(ctx.player().blockPosition().below()).is(Blocks.MAGMA_BLOCK) || MovementHelper.sneaksToEdgeOfMagma(ctx, src, dest);
         }
         return MovementHelper.steppingOnBlocks(ctx).stream().anyMatch(block -> ctx.world().getBlockState(block).is(Blocks.MAGMA_BLOCK));
     }
