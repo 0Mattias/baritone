@@ -791,4 +791,22 @@ public class FarmProcessTest {
         farm.farm();
         assertTrue(clicksUntilItGoesTo(40, 70, 8) >= 20);
     }
+
+    /**
+     * One item in a hole isn't worth 20 waits while the field is ripe
+     */
+    @Test
+    public void theCropsDoNotWaitForADropBehindSomething() throws Exception {
+        put(20, 69, 8, Blocks.STONE.defaultBlockState());
+        wheat(40, 8, 7);
+        drop(20.5, 8.5);
+        entities.get(0).setId(1);
+        farm.farm();
+        assertTrue(whereTo().isInGoal(20, 70, 8));
+        PathingBehavior pathing = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getPathingBehavior();
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedAtAStep", true);
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedLastTick", true);
+        assertFalse(farm.onTick(true, true).goal.isInGoal(20, 70, 8));
+        assertTrue(farm.isActive());
+    }
 }

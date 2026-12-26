@@ -211,4 +211,35 @@ public class ServerWorldsRestTest {
         assertTrue(has(survival, 0, 3));
         assertTrue(ServerWorlds.rest(survival).isEmpty());
     }
+
+    /**
+     * A virus scanner that holds it, or a network drive that is gone for a moment
+     */
+    @Test
+    public void aFileThatCannotBeReadForAMomentComesTheNextTime() throws IOException {
+        Path from = folder.getRoot().toPath().resolve("overworld_384");
+        Path to = from.resolveSibling("overworld_384_0000000000000002");
+        for (int region = 0; region < 3; region++) {
+            see(from, region, 0, System.currentTimeMillis() - HOUR);
+        }
+        Files.createDirectories(to);
+        Files.createFile(to.resolve("rest." + System.currentTimeMillis() + ".overworld_384"));
+        Path file = from.resolve("cache/r.1.0.bcr");
+        Path away = from.resolve("away");
+        Files.move(file, away);
+        Files.createDirectory(file); // reading it throws
+        bring(to);
+        Files.delete(file);
+        Files.move(away, file);
+        assertTrue(has(to, 0, 0));
+        assertEquals(1, ServerWorlds.rest(to).size());
+        bring(to);
+        assertTrue(has(to, 1, 0));
+    }
+
+    private static void bring(Path world) {
+        CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension());
+        cache.bringTheRest();
+        cache.close();
+    }
 }
