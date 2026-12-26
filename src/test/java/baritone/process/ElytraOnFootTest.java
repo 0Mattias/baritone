@@ -32,7 +32,7 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
@@ -74,7 +74,7 @@ public class ElytraOnFootTest {
         yard.inventory.setItem(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
         TestBaritone.set(Entity.class, yard.me(), "deltaMovement", Vec3.ZERO);
         TestBaritone.set(Entity.class, yard.me(), "chunkPosition", new ChunkPos(0, 0));
-        TestBaritone.set(LivingEntity.class, yard.me(), "attributes", new AttributeMap(DefaultAttributes.getSupplier(EntityType.PLAYER)));
+        TestBaritone.set(LivingEntity.class, yard.me(), "attributes", new AttributeMap(DefaultAttributes.getSupplier(EntityTypes.PLAYER)));
         process = (ElytraProcess) ElytraProcess.create(yard.baritone);
         terrain = new NetherPathfinderContext(yard.settings.elytraNetherSeed.value, null, yard.world());
         TestBaritone.set(ElytraProcess.class, process, "npfContext", terrain);
