@@ -29,8 +29,8 @@ import baritone.behavior.Behavior;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Stream;
+import java.util.stream.IntStream;
 
 /**
  * An interface with the game's control system allowing the ability to
@@ -184,7 +184,8 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
     }
 
     private int countItems() {
-        return Stream.concat(ctx.player().getInventory().items.stream(), ctx.player().getInventory().offhand.stream()).mapToInt(ItemStack::getCount).sum();
+        Inventory bag = ctx.player().getInventory();
+        return IntStream.range(0, bag.getContainerSize()).map(slot -> bag.getItem(slot).getCount()).sum();
     }
 
     /**
