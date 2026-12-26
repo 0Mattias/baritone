@@ -70,7 +70,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkSource;
@@ -1957,7 +1956,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                         if (state.isAir()) {
                             continue;
                         }
-                        treads |= state.getBlock() instanceof FarmBlock || y == 0 && Math.abs(x) <= 1 && Math.abs(z) <= 1 && this.isOnTreetop(state, mut);
+                        treads |= state.is(Blocks.FARMLAND) || y == 0 && Math.abs(x) <= 1 && Math.abs(z) <= 1 && this.isOnTreetop(state, mut);
                         if (hurtsToTouch(state) && !blockState(mut.move(0, 1, 0)).isSolidRender()) {
                             return Flaw.DANGER_AROUND;
                         }
