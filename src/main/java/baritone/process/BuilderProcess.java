@@ -222,6 +222,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_DROP = 3;
     private int ticksToClick; // until the last click on one of them has shown
     private int ticksSetting; // since the last one
+    private static final int TICKS_BETWEEN_TWO = 5;
     private static final int MAX_CLICKS = 3; // somebody or something may want it the other way
     private static final int MAX_TICKS_SETTING = 1200;
     private final Map<BetterBlockPos, Integer> setBehindUs = new HashMap<>(); // how often, see setsOneBehindUs
@@ -1847,6 +1848,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (toFooting != null) {
                     return toFooting;
                 }
+            }
+            if (!part || partOf != null && partOf.isAllOfIt()) { // before that others still go in and out
                 PathingCommand toOneThatIsOpen = setWhatOpens(bcc, calcFailed, isSafeToCancel);
                 if (toOneThatIsOpen != null) {
                     return toOneThatIsOpen;
@@ -2538,6 +2541,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             setsWhatOpens = true;
             ticksSetting = 0;
             ticksToClick = Math.max(10, Baritone.settings().rightClickSpeed.value + 1);
+            if (part) { // several come for the same one, and two clicks at once would leave it as it was
+                ticksToClick += Math.floorMod(ctx.player().getId(), 8) * TICKS_BETWEEN_TWO;
+            }
             calcFailed = false; // that was on the way to something else
         }
         BetterBlockPos feet = ctx.playerFeet();
@@ -2549,7 +2555,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> toClick = left.stream().filter(pos -> opened.get(pos) < MAX_CLICKS).collect(Collectors.toList());
         if (toClick.isEmpty() || calcFailed || ++ticksSetting > MAX_TICKS_SETTING) {
             if (!left.isEmpty()) {
-                logDirect(String.format("Left %s doors, gates or trapdoors open that should be shut, or the other way round. I found no way to them, or they didn't stay", left.size()));
+                say(String.format("Left %s doors, gates or trapdoors open that should be shut, or the other way round. I found no way to them, or they didn't stay", left.size()));
+                if (part) {
+                    left.forEach(pos -> partOf.leaveAsItIs(pos.x, pos.y, pos.z));
+                }
             }
             opened.clear();
             setsWhatOpens = false;
@@ -3999,14 +4008,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
             if (!not.contains(side) && isRightSide(side, desired) && !isBehindUs(bcc, pos, side, desired)
-                    && isToStayFree(bcc, beside) && bcc.mayPlaceAt(beside.x, beside.y, beside.z) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)
+                    && isToStayFree(bcc, beside) && bcc.mayPlaceAt(beside.x, beside.y, beside.z) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi)
                     && (bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock || wouldDoWith(bcc, pos, desired, beside))) {
                 goals.add(new GoalBlock(beside.above()));
             }
         }
         if (!not.contains(Direction.DOWN) && wouldLieDown(bcc, pos, desired)) {
             BetterBlockPos below = pos.below();
-            if (isToStayFree(bcc, below) && !bcc.isPossiblyProtected(below.x, below.y, below.z)) {
+            if (isToStayFree(bcc, below) && bcc.mayPlaceAt(below.x, below.y, below.z)) {
                 goals.add(new GoalBlock(pos)); // with something under our feet
             }
         }
@@ -4513,7 +4522,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether a click makes it what is wanted. What has power goes back by itself, and what is only open because of it can't
      * be left that way
      */
-    private static boolean isOpenOtherwise(BlockState current, BlockState desired) {
+    static boolean isOpenOtherwise(BlockState current, BlockState desired) {
         return opensByHand(desired) && current.getBlock() == desired.getBlock()
                 && !current.getValue(BlockStateProperties.OPEN).equals(desired.getValue(BlockStateProperties.OPEN))
                 && !current.getValue(BlockStateProperties.POWERED) && !desired.getValue(BlockStateProperties.POWERED)

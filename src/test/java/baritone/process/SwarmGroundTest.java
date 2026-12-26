@@ -572,6 +572,40 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Everybody had gone in and out through the door, and nobody shut it when the house was done
+     */
+    @Test
+    public void shutsTheDoorWhenAllOfItIsDone() {
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        final BlockState[][][] two = new BlockState[1][1][2];
+        two[0][0][0] = door;
+        two[0][0][1] = door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+        this.yard.file("door.schem", two);
+        this.yard.put(8, 64, 8, two[0][0][0].setValue(DoorBlock.OPEN, true));
+        this.yard.put(8, 65, 8, two[0][0][1].setValue(DoorBlock.OPEN, true));
+        this.yard.stand(8, 64, 15);
+        final SwarmTask part = SwarmTask.build("w", "door.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 8), null, List.of());
+        assertTrue("others still go through there", this.start(part).done);
+        this.ground.drop();
+        this.ground.quiet();
+        final SwarmTask all = SwarmTask.build("w", "door.schem", new int[]{8, 64, 8}, new SwarmBox(6, 64, 6, 10, 65, 10), null, List.of());
+        final SwarmWork.Progress progress = this.start(all);
+        assertFalse(progress.done);
+        assertEquals(1, progress.extra);
+        boolean goes = false;
+        for (int tick = 0; tick < 100 && !goes; tick++) {
+            final PathingCommand command = this.builderTick(false);
+            assertNotNull("it's done already", command);
+            goes = command.goal != null && command.goal.isInGoal(8, 64, 9);
+        }
+        assertTrue(goes);
+        this.yard.put(8, 64, 8, two[0][0][0]);
+        this.yard.put(8, 65, 8, two[0][0][1]);
+        this.ground.look(all);
+        assertTrue(this.ground.look(all).done);
+    }
+
+    /**
      * A path ends at the edge of its last block, where somebody may still have a leg in the place of what he came to put there
      */
     @Test
