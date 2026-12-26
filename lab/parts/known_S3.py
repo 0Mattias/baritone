@@ -1,0 +1,128 @@
+"""Big builds, whole: known_S3 [castle4,castle1,castle0,hall..,barn..,tower..,temple..,survival..] with "NEW vs OLD" both fly the same.
+Each name is a plan and how: "hall4" is layers of four in creative, "hall4s" the same in survival, where the lab puts more into the bag. Counted: done, right, nothing left, nothing dug beside it, seconds, ticks over 100 ms, searches over 50 ms"""
+import argparse, gzip, pathlib, re, struct, time
+from batch import Batch
+from parts import known_K as K
+from parts.second_look import awake, END
+
+S, C, W, G, R = K.S, K.C, K.W, K.G, K.R
+st = lambda m, f, h="bottom": f"{m}_stairs[facing={f},half={h},shape=straight]"
+HERE = pathlib.Path(__file__).parents[1] / "data"
+
+
+def hall():
+    "20 x 20, three floors with a hole for the stairs, windows, a roof of stairs"
+    B = {}; M = 3; n = 20; at = lambda x, y, z, c: B.__setitem__((x + M, y, z + M), c)
+    for y in range(10):
+        for x in range(n):
+            for z in range(n):
+                edge = x in (0, n - 1) or z in (0, n - 1); i = x if z in (0, n - 1) else z
+                if edge: at(x, y, z, C if y == 0 else G if y % 5 in (2, 3) and i % 4 in (2, 3) and 1 < i < n - 2 else S)
+                elif y in (0, 5): at(x, y, z, W)
+                elif y in (1, 2, 3, 4, 6, 7, 8, 9) and x in (6, 13) and z in (6, 13): at(x, y, z, "spruce_log[axis=y]")
+    for y in (1, 2): B.pop((n // 2 + M, y, M)); B.pop((n // 2 - 1 + M, y, M))
+    for i in range(5):
+        for z in (9, 10): at(3 + i, 1 + i, z, st("spruce", "east"))
+    for x in (3, 4, 5, 6):
+        for z in (9, 10): B.pop((x + M, 5, z + M), None)
+    k, p, q = 0, -1, n
+    while p < q:
+        for x in range(-1, n + 1): at(x, 10 + k, p, st(R, "south")); at(x, 10 + k, q, st(R, "north"))
+        for x in (0, n - 1):
+            for z in range(p + 1, q): at(x, 10 + k, z, W)
+        p += 1; q -= 1; k += 1
+    side = n + 2 * M; return B, (side, max(y for _, y, _ in B) + 3, side)
+
+
+def keep():
+    "A high house, 11 x 11 and 24 up, with a floor every four and a balcony round each, and a flat roof with a rim"
+    B = {}; M = 4; n = 11; at = lambda x, y, z, c: B.__setitem__((x + M, y, z + M), c)
+    for y in range(24):
+        for x in range(n):
+            for z in range(n):
+                edge = x in (0, n - 1) or z in (0, n - 1); i = x if z in (0, n - 1) else z
+                if edge: at(x, y, z, "spruce_log[axis=y]" if x in (0, n - 1) and z in (0, n - 1) else G if y % 4 == 2 and i % 3 == 1 else S)
+                elif y % 4 == 0 and not (y and x in (2, 3) and z in (2, 3)): at(x, y, z, W)
+        if y and y % 8 == 0:
+            for x in range(-1, n + 1):
+                for z in range(-1, n + 1):
+                    if x in (-1, n) or z in (-1, n): at(x, y, z, W); at(x, y + 1, z, "spruce_fence")
+    for y in (1, 2): B.pop((n // 2 + M, y, M))
+    for x in range(-1, n + 1):
+        for z in range(-1, n + 1):
+            at(x, 24, z, C)
+            if (x in (-1, n) or z in (-1, n)) and (x + z) % 2: at(x, 25, z, S)
+    side = n + 2 * M; return B, (side, 29, side)
+
+
+def read(name):
+    "A .schem as cells"
+    d = gzip.decompress((HERE / "plans" / f"{name}.schem").read_bytes()); i = 0
+    def u(f): nonlocal i; v = struct.unpack_from(f, d, i)[0]; i += struct.calcsize(f); return v
+    def txt(): nonlocal i; k = u(">H"); v = d[i:i + k].decode(); i += k; return v
+    def tag(t):
+        nonlocal i
+        if t in (1, 2, 3, 4, 5, 6): return u({1: ">b", 2: ">h", 3: ">i", 4: ">q", 5: ">f", 6: ">d"}[t])
+        if t == 7: k = u(">i"); v = d[i:i + k]; i += k; return v
+        if t == 8: return txt()
+        if t == 9: k = u(">b"); return [tag(k) for _ in range(u(">i"))]
+        if t == 11: return [u(">i") for _ in range(u(">i"))]
+        if t == 12: return [u(">q") for _ in range(u(">i"))]
+        o = {}
+        while (k := u(">b")): m = txt(); o[m] = tag(k)
+        return o
+    k = u(">b"); txt(); r = tag(k); r = r.get("Schematic", r); names = {v: n.replace("minecraft:", "") for n, v in r["Palette"].items()}; w, h, l = r["Width"], r["Height"], r["Length"]; raw = r["BlockData"]; out = {}; j = p = 0
+    while j < len(raw):
+        v = s = 0
+        while True:
+            b = raw[j]; j += 1; v |= (b & 127) << s; s += 7
+            if not b & 128: break
+        if names[v] != "air": out[p % w, p // (w * l), p // w % l] = names[v]
+        p += 1
+    return out, (w, h, l)
+
+
+PLANS = {"castle": K.castle_cells, "hall": hall, "keep": keep, "tower": lambda: K.tower(3, 6, walk=True), "high": lambda: K.tower(4, 18, walk=True), "temple": lambda: read("temple"), "house": lambda: read("house"), "cottage": lambda: read("cottage")}
+
+
+def whole(b, what, seconds):
+    m = re.fullmatch(r"([a-z]+)(\d+)(s?)", what); cells, size = PLANS[m[1]](); layers, survival = int(m[2]), bool(m[3]); w, h, l = size
+    K.SPOT[0] += 1; x, y, z = 8 + 64 * (K.SPOT[0] % 16), -60, K.Z + 100; items = {}
+    for c in cells.values(): items[K.base(c)] = items.get(K.base(c), 0) + 1
+    order = sorted(items, key=lambda i: -items[i])
+    b.clean(*(["#buildInLayers true", f"#layerHeight {layers}"] if layers else []), *(["#allowInventory true"] if survival or len(order) > 8 else []))
+    b.c(f"forceload add {x - 12} {z - 12} {x + w + 12} {z + l + 12}", f"tp @p {x - 6}.5 -60 {z - 6}.5", "(1 s)", "gamerule commandModificationBlockLimit 1000000", *(f"fill {x - 10} {a} {z - 10} {x + w + 9} {a + 7} {z + l + 9} air" for a in range(-60, -12, 8)), f"fill {x - 10} -64 {z - 10} {x + w + 9} -61 {z + l + 9} stone")
+    K.schem(b, what, cells, size)
+    if not survival: b.c("gamemode creative @p")
+    b.c(*(f"give @p {i} 64" for i in order + ([] if "cobblestone" in order else ["dirt"])), *(["give @p diamond_pickaxe", "give @p diamond_axe", "enchant @p efficiency 5"] if survival else []), f"tp @p {x - 4}.5 {y} {z + l // 2}.5 -90 0", "(2 s)"); b.g.do(f"mark {what}"); b.mark(); tick0 = len(b.g.ticks())
+    look = lambda: b.cells(x - 8, y - 1, z - 8, x + w + 7, y + h - 1, z + l + 7); have = lambda now, p: K.base(now.get((p[0] + x, p[1] + y, p[2] + z), "?"))
+    def count():
+        now = look(); miss = [p for p, c in cells.items() if have(now, p) != K.base(c)]; over = [(p[0] - x, p[1] - y, p[2] - z) for p, c in now.items() if p[1] >= y and c not in ("air", "?") and (p[0] - x, p[1] - y, p[2] - z) not in cells]; dug = [(p[0] - x, p[1] - y, p[2] - z) for p, c in now.items() if p[1] == y - 1 and c != "stone"]; return miss, over, dug
+    b.t(f"#build {what}.schem {x} {y} {z}"); t0 = since = time.monotonic(); best = None; idle = 0; line = "no last word"; marks = []
+    while time.monotonic() - t0 < seconds:
+        time.sleep(4); s = b.g.state(); said = b.said(END); miss, over, dug = count(); n = (len(miss), len(over)); t = time.monotonic()
+        if best is None or n < best: best, since = n, t
+        idle = max(idle, t - since)
+        if survival:
+            for i in [*order, "cobblestone" if "cobblestone" in order else "dirt"]:
+                if b.count(i) < 100: b.c(f"give @p {i} 64")
+        if not marks or t - t0 > marks[-1][0] + 60: marks.append((t - t0, len(miss)))
+        if said or s and s["hp"] <= 0: line = said[-1] if said else "died"; break
+        if idle > 260: break
+    secs = time.monotonic() - t0; trace = K.track(b, look, (x, y, z), 25) if line == "no last word" else ""; time.sleep(1); b.t("#stop"); time.sleep(.3); miss, over, dug = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
+    ticks = b.g.ticks()[tick0:]; slow = sum(r[2] > 100 for r in ticks); took = [int(v) for l in b.chat() for v in re.findall(r"Took (\d+)ms", l)]; done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in sorted(ps, key=lambda q: q[1])[:6])
+    good = done and not miss and not over and not dug
+    b.lab.say(f"  {what}: {'done' if done else line.replace('[Baritone] ', '')[:140]} after {secs:.0f} s, {len(miss)} of {len(cells)} missing ({show(miss)}), {len(over)} too many ({show(over)}), {len(dug)} dug ({show(dug)}), {idle:.0f} s without a change, {slow} ticks over 100 ms, {sum(v > 50 for v in took)} of {len(took)} searches over 50 ms (longest {max(took, default=0)}), " + " ".join(f"{a:.0f}s:{n}" for a, n in marks[::2]) + ("\n    " + trace if trace else ""))
+    b.lab.result(what, f"{what}: {len(cells)} blocks", good, f"{'done' if done else 'not done'}, {len(miss)} missing, {len(over)} left, {len(dug)} dug, {secs:.0f} s, longest wait {idle:.0f} s, {slow} ticks over 100 ms, {sum(v > 50 for v in took)} searches over 50 ms", "all")
+
+
+def run(lab, more):
+    p = argparse.ArgumentParser(); p.add_argument("only"); p.add_argument("--seconds", type=int, default=2400); q = p.parse_args(more)
+    for build in ("new", "old"):
+        if not lab.jars[build]: continue
+        if len([j for j in lab.jars.values() if j]) > 1: lab.say(f"===== the {'first' if build == 'new' else 'second'} build named =====")
+        K.SPOT[0] = 0; b = Batch(lab, build); awake(b)
+        for what in q.only.split(","):
+            try: whole(b, what, q.seconds)
+            except Exception as e: lab.say(f"  {what}: the lab stumbled over {type(e).__name__} {e}"); lab.result(what, what, None, f"{type(e).__name__} {e}")
+        b.g.stop(); b.s.stop()
