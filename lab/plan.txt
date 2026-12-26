@@ -1,2 +1,2 @@
 # take-off with #elytra: touched down in snow, hurt, under a ceiling, in a shut room
-B-down*2 | known_B | kB4 vs fork17 | --only down,hurt,roof,shut
+B-down*2 | known_B | kB5 vs fork17 | --only pit,down,hurt,roof,shut
