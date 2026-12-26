@@ -350,7 +350,6 @@ public class BuilderTickTest {
     @After
     public void restore() {
         Collections.reverse(restore); // a test can change what setUp has changed
-        Collections.reverse(restore); // what was set twice has its first value back last
         restore.forEach(Runnable::run);
     }
 
