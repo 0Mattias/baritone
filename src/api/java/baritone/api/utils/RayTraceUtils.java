@@ -52,7 +52,10 @@ public final class RayTraceUtils {
         } else {
             start = entity.getEyePosition(1.0F); // do whatever is correct
         }
-        
+        return rayTraceTowards(entity, start, rotation, blockReachDistance);
+    }
+
+    public static HitResult rayTraceTowards(Entity entity, Vec3 start, Rotation rotation, double blockReachDistance) {
         Vec3 direction = RotationUtils.calcLookDirectionFromRotation(rotation);
         Vec3 end = start.add(
                 direction.x * blockReachDistance,
