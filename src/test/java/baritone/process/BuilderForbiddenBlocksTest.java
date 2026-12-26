@@ -366,6 +366,7 @@ public class BuilderForbiddenBlocksTest {
         TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
         TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", hasThrowaway);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", Arrays.asList(Blocks.OAK_PLANKS.defaultBlockState(), Blocks.WHITE_CARPET.defaultBlockState(), Blocks.OAK_FENCE.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 2D);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 40D);
         return bcc.costOfPlacingAt(0, 64, 0, Blocks.AIR.defaultBlockState());
     }
@@ -527,6 +528,27 @@ public class BuilderForbiddenBlocksTest {
             world.rows[0][0] = block;
             assertFalse("lies on " + block, waits(world, Blocks.SAND, 65));
         }
+    }
+
+    /**
+     * Free is only what stays there when we step on it
+     */
+    @Test
+    public void sandOverLavaIsNoStep() throws Exception {
+        World world = new World(row(Blocks.STONE), row(Blocks.LAVA), row(Blocks.AIR));
+        BuilderCalculationContext bcc = start(world, row(Blocks.STONE), row(Blocks.LAVA), row(Blocks.SAND));
+        carry(Blocks.SAND);
+        assertTrue(isLeft(bcc));
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", false);
+        TestBaritone.set(CalculationContext.class, bcc, "worldBorder", new BetterWorldBorder(new WorldBorder()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeable", List.of(Blocks.SAND.defaultBlockState()));
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "placeIncorrectCost", 2D);
+        lowest = 2; // what's below is nobody's, so it may fall there
+        assertEquals("with nothing but sand", ActionCosts.COST_INF, bcc.costOfPlacingAt(0, 66, 0, Blocks.AIR.defaultBlockState()), 0);
+        TestBaritone.set(CalculationContext.class, bcc, "hasThrowaway", true);
+        assertTrue("dirt does it", bcc.costOfPlacingAt(0, 66, 0, Blocks.AIR.defaultBlockState()) > 0);
+        world.rows[1][0] = Blocks.STONE;
+        assertEquals(0, bcc.costOfPlacingAt(0, 66, 0, Blocks.AIR.defaultBlockState()), 0);
     }
 
     @Test
@@ -740,6 +762,39 @@ public class BuilderForbiddenBlocksTest {
     }
 
     /**
+     * Once that was gone the lake ran into all that was dug out, and there's nothing to be done about running water
+     */
+    @Test
+    public void theGroundThatHoldsBackTheLakeIsLeftStanding() throws Exception {
+        Block[] row = row(Blocks.STONE);
+        World world = new World(row);
+        world.beside = Blocks.WATER;
+        BuilderCalculationContext bcc = clear(world);
+        BetterBlockPos edge = new BetterBlockPos(0, 64, 0);
+        isLeft(bcc); // all of it, and then what's near
+        assertTrue(isLeft(bcc));
+        assertFalse("digs it out", toDo().contains(edge));
+        assertTrue("that has nothing behind it", toDo().contains(new BetterBlockPos(1, 64, 0)));
+        world.beside = Blocks.AIR;
+        assertTrue((boolean) call("takeOutDryDams", bcc));
+        isLeft(bcc);
+        assertTrue("nothing left to hold back", toDo().contains(edge));
+    }
+
+    @Test
+    public void whatWaterRunsThroughHoldsNothingBack() throws Exception {
+        Block[] row = row(Blocks.AIR);
+        World world = new World(row);
+        world.beside = Blocks.WATER;
+        for (Block block : new Block[]{Blocks.TORCH, Blocks.OAK_FENCE, Blocks.SEAGRASS}) {
+            row[0] = block;
+            BuilderCalculationContext bcc = clear(world);
+            assertTrue(isLeft(bcc));
+            assertTrue(block + " stays", toDo().contains(new BetterBlockPos(0, 64, 0)));
+        }
+    }
+
+    /**
      * We only fill in from above, so there's no way to that any more
      */
     @Test
@@ -816,6 +871,9 @@ public class BuilderForbiddenBlocksTest {
             assertTrue(isLeft(bcc));
             row[0] = Blocks.DIRT; // a bridge
             assertTrue(isLeft(bcc));
+            assertTrue(toDo().contains(new BetterBlockPos(0, 64, 0)));
+            row[0] = Blocks.STONE;
+            assertTrue(isLeft(clear(world)));
             assertTrue(toDo().contains(new BetterBlockPos(0, 64, 0)));
         } finally {
             settings.okIfWater.reset();

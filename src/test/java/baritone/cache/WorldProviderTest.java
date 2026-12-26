@@ -57,6 +57,7 @@ import org.junit.rules.TemporaryFolder;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
@@ -298,6 +299,89 @@ public class WorldProviderTest {
         first.cache.save();
         second.cache.tryLoadFromDisk(0, 0);
         assertFalse(second.cache.isCached(0, 0));
+    }
+
+    private static WorldData visit(Path save, int chunk, long time) throws InterruptedException {
+        WorldProvider.forgetIfReplaced(save);
+        WorldData world = WorldProvider.open(save, dimension(), Level.OVERWORLD);
+        world.onOpen();
+        world.cache.tryLoadFromDisk(0, 0);
+        world.cache.getRegion(0, 0).updateCachedChunk(chunk, 0, TestMaps.chunk(chunk, time));
+        world.onClose();
+        for (int wait = 0; wait < 100 && !world.isLeft(); wait++) {
+            Thread.sleep(50);
+        }
+        assertTrue(world.isLeft());
+        return world;
+    }
+
+    private static void copy(Path from, Path to) throws IOException {
+        List<Path> files;
+        try (Stream<Path> all = Files.walk(from)) {
+            files = all.collect(Collectors.toList());
+        }
+        for (Path file : files) {
+            Files.copy(file, to.resolve(from.relativize(file).toString()), StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    @Test
+    public void aBackupInThePlaceOfAWorldHasTheMapOfThatTime() throws IOException, InterruptedException {
+        long now = System.currentTimeMillis();
+        for (boolean overIt : new boolean[]{false, true}) { // instead of deleting the folder before
+            Path save = folder.getRoot().toPath().resolve("New World " + overIt);
+            Path backup = folder.getRoot().toPath().resolve("backup " + overIt);
+            WorldData first = visit(save, 1, now - 2000);
+            Files.createDirectories(backup);
+            copy(save, backup.resolve("saved"));
+            assertSame("nobody has touched it", first, visit(save, 2, now - 1000));
+            first.getWaypoints().addWaypoint(new Waypoint("house", IWaypoint.Tag.HOME, new BetterBlockPos(100, 64, 8)));
+
+            if (overIt) {
+                Files.delete(save.resolve("waypoints").resolve("home.mp4"));
+                Files.list(save.resolve("cache")).forEach(file -> file.toFile().delete());
+                for (Path file : CacheFiles.files(backup.resolve("saved").resolve("cache"))) {
+                    Files.copy(file, save.resolve("cache").resolve(file.getFileName()), StandardCopyOption.COPY_ATTRIBUTES);
+                }
+            } else {
+                delete(save);
+                copy(backup.resolve("saved"), save);
+            }
+            WorldData second = visit(save, 3, now);
+
+            assertNotSame(first, second);
+            assertTrue(second.cache.isCached(1 << 4, 0));
+            assertFalse("that was after the backup", second.cache.isCached(2 << 4, 0));
+            assertTrue(second.getWaypoints().getAllWaypoints().isEmpty());
+            assertFalse(TestMaps.has(save, 0, 2));
+            assertTrue(TestMaps.has(save, 0, 1));
+            assertTrue(TestMaps.has(save, 0, 3));
+        }
+    }
+
+    @Test
+    public void whatCouldNotBeSavedStaysInMemory() throws IOException, InterruptedException {
+        Path save = folder.getRoot().toPath().resolve("New World");
+        WorldData world = visit(save, 1, 1000);
+        Path cache = save.resolve("cache");
+        Files.createDirectory(cache.resolve("r.0.0.bcr.tmp")); // so it can't write there
+        assertSame(world, visit(save, 2, 2000));
+        assertFalse(TestMaps.has(save, 0, 2));
+        Files.delete(cache.resolve("r.0.0.bcr.tmp"));
+        assertSame(world, visit(save, 3, 3000));
+        assertTrue(TestMaps.has(save, 0, 2));
+    }
+
+    @Test
+    public void aWorldThatSomebodyIsInIsNotForgotten() throws IOException {
+        Path save = folder.getRoot().toPath().resolve("New World");
+        WorldData world = WorldProvider.open(save, dimension(), Level.OVERWORLD);
+        world.onOpen();
+        TestMaps.see(save, 0, 1, 1000);
+        world.cache.tryLoadFromDisk(0, 0);
+        TestMaps.see(save, 0, 2, 2000);
+        WorldProvider.forgetIfReplaced(save);
+        assertSame(world, WorldProvider.open(save, dimension(), Level.OVERWORLD));
     }
 
     @Test

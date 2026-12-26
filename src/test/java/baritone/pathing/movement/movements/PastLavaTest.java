@@ -28,6 +28,8 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TripWireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -48,10 +50,14 @@ public class PastLavaTest {
 
     // the way that he looks to walk, 0 is south, -90 east and 180 north
     private static float yaw(Block beside, int up, double x, double z) {
+        return yaw(beside.defaultBlockState(), up, x, z);
+    }
+
+    private static float yaw(BlockState beside, int up, double x, double z) {
         TestWorld world = new TestWorld();
         world.set(5, 60, 5, Blocks.STONE.defaultBlockState());
         world.set(6, 60, 5, Blocks.STONE.defaultBlockState());
-        world.set(6, 61 + up, 6, beside.defaultBlockState());
+        world.set(6, 61 + up, 6, beside);
         world.standAt(x, 61, z);
         MovementState state = new MovementTraverse(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), new BetterBlockPos(6, 61, 5))
                 .updateState(new MovementState().setStatus(MovementStatus.WAITING));
@@ -64,6 +70,16 @@ public class PastLavaTest {
         assertEquals("lava", 180, Math.abs(yaw(Blocks.LAVA, 0, 5.5, 5.94)), 1);
         assertEquals("lava at the head", 180, Math.abs(yaw(Blocks.LAVA, 1, 5.5, 5.94)), 1);
         assertEquals("a cactus", 180, Math.abs(yaw(Blocks.CACTUS, 0, 5.5, 5.94)), 1);
+    }
+
+    /**
+     * The way round it that he digs goes right past it, and whoever touches the wire gets shot at
+     */
+    @Test
+    public void walksToTheMiddleBeforeTheWireOfATrap() {
+        BlockState wire = Blocks.TRIPWIRE.defaultBlockState();
+        assertEquals(180, Math.abs(yaw(wire.setValue(TripWireBlock.ATTACHED, true), 0, 5.5, 5.94)), 1);
+        assertEquals("string that belongs to no trap", -114, yaw(wire, 0, 5.5, 5.94), 1);
     }
 
     @Test
