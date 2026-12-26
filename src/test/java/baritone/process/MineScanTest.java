@@ -68,6 +68,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
@@ -266,6 +267,8 @@ public class MineScanTest {
                     return mc;
                 case "playerController":
                     return TestBaritone.controller(GameType.SURVIVAL);
+                case "entities":
+                    return Collections.emptyList();
                 case "player":
                     return player;
                 case "world":
@@ -407,6 +410,42 @@ public class MineScanTest {
                 return;
             }
             Thread.sleep(10);
+        }
+        fail("never ends");
+    }
+
+    /**
+     * One that lies lower than it may go. It isn't gone to, so waiting for it would be for ever
+     */
+    @Test
+    public void doesNotWaitForADropThatItCannotFetch() throws Exception {
+        set(settings.mineScanDroppedItems, true);
+        set(settings.legitMine, false);
+        set(settings.exploreForBlocks, false);
+        set(settings.mineGoalUpdateInterval, 5);
+        set(settings.maxYLevelWhileMining, 60);
+        set(settings.notificationOnMineFail, false);
+        set(settings.logger, message -> {});
+        set(settings.assumeExternalAutoTool, true); // there is none
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (int y = 32; y < 48; y++) {
+                    put(x, y, z, 1); // instead of the buried ores
+                }
+            }
+        }
+        put(8, 60, 8, 2);
+        MineProcess process = new MineProcess(baritone());
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.COAL_ORE));
+        // stands for the item. what's in one is only known with the mixins
+        TestBaritone.set(MineProcess.class, process, "anticipatedDrops", new HashMap<>(Collections.singletonMap(new BlockPos(3, 62, 3), Long.MAX_VALUE)));
+        assertNotNull(process.onTick(false, true).goal);
+        put(8, 60, 8, 0);
+        for (int tick = 0; tick < 1000; tick++) {
+            if (process.onTick(false, true) == null) {
+                return;
+            }
+            Thread.sleep(2);
         }
         fail("never ends");
     }

@@ -39,6 +39,7 @@ import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.movements.MovementFall;
+import baritone.pathing.path.PathExecutor;
 import baritone.process.elytra.*;
 import baritone.process.elytra.pathfinder.FlightBounds;
 import baritone.utils.BaritoneProcessHelper;
@@ -484,7 +485,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                 logFireworksOutOfReach();
                 return stayDown();
             }
-            if (this.goal == null) {
+            if (this.goal == null || this.goal.isInGoal(ctx.playerFeet())) { // it can be from higher up
                 this.goal = new GoalWayDown(ctx.playerFeet().y);
             }
             final IPathExecutor executor = baritone.getPathingBehavior().getCurrent();
@@ -559,6 +560,18 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     }
 
     /**
+     * Knocked over an edge on the way out, so that it's time for the elytra. fallDistance stays 0 on 1.21.4
+     */
+    private boolean fallsOffTheWay() {
+        if (ctx.player().onGround() || ctx.player().getDeltaMovement().y > -0.7) { // that's more than 3 blocks
+            return false;
+        }
+        final PathExecutor current = baritone.getPathingBehavior().getCurrent();
+        return current == null || current.getPosition() >= current.getPath().movements().size()
+                || !(current.getPath().movements().get(current.getPosition()) instanceof MovementFall);
+    }
+
+    /**
      * Powder snow holds on to whoever stands in it. A jump goes half a block up, and the way to a place to jump off from
      * can't lead out of there, since nothing gets broken on it. So first get out as anybody on foot would
      *
@@ -567,12 +580,12 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private boolean walkOut() {
         final boolean pathing = baritone.getPathingBehavior().getCurrent() != null;
         if (this.wayOut == null) {
-            if (pathing || !this.isStuckInSnow()) {
-                return false;
+            if (!this.isStuckInSnow() || pathing && !baritone.getPathingBehavior().cancelSegmentIfSafe()) {
+                return false; // the path is from before this #elytra, and a search on top of it would fail in here
             }
             logDirect("In powder snow, getting out of it first");
             this.startWalkingOut(WayOut.ofSnow(ctx.playerFeet(), this::isPowderSnow, this.canStand()));
-        } else if (!pathing && this.wayOut.isInGoal(ctx.playerFeet())) {
+        } else if (!pathing && this.wayOut.isInGoal(ctx.playerFeet()) || this.fallsOffTheWay()) {
             this.wayOut = null;
             this.state = State.START_FLYING;
             return false;
@@ -780,7 +793,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.ticksOnGroundWithNowhereToGo = 0; // not in the middle of the snow
             return false;
         }
-        if (this.comingDown && ctx.player().onGround() && Baritone.settings().elytraAutoJump.value) {
+        if (this.comingDown && ctx.player().onGround() && Baritone.settings().elytraAutoJump.value
+                && !ctx.player().isUnderWater() && ctx.playerMotion().multiply(1, 0, 1).length() < 0.05) { // or he'd drown, or slide over an edge
             return true; // see cameDownTooOften
         }
         if (ctx.player().onGround() && this.hasGivenUp() && !Baritone.settings().elytraAutoJump.value
@@ -1272,7 +1286,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return false;
         }
         final ElytraBehavior previous = this.behavior;
+        final boolean hadFlown = previous != null && this.hasFlown;
         this.onLostControl(false);
+        this.hasFlown = hadFlown; // #elytra once more, while it waits to take off again
         this.predictingTerrain = ctx.player().level().dimension() == Level.NETHER && Baritone.settings().elytraPredictTerrain.value;
         this.allowTight = Baritone.settings().elytraAllowTightSpaces.value;
         this.allowAboveBuildLimit = Baritone.settings().elytraAllowAboveBuildLimit.value;
@@ -1710,6 +1726,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             return null;
         }
         if (this.landingSearchState == null || !this.landingSearchState.isCompatible(start, useHeightmap, nearPlayer)) {
+            if (this.landingSearchState != null && nearPlayer && this.landingSearchState.nearPlayer && this.landingSearchState.useHeightmap == useHeightmap) {
+                // we've flown on before it was done, and so on for as long as there's something wrong with every spot. so take that
+                final BetterBlockPos spot = this.landingSearchState.takeBestFlawed();
+                if (spot != null) {
+                    this.landingSearchState = null;
+                    return spot;
+                }
+            }
             // in an emergency, land near where we are instead of near the goal
             this.landingSearchState = new LandingSearchState(start, nearestPathNode, pathEnd, nearPlayer ? start : this.behavior.destination, useHeightmap, nearPlayer);
         } else {
