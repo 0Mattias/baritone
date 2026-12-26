@@ -2092,9 +2092,14 @@ public class BuilderTickTest {
                 }
             }
         }
+        builder.build("pier", new FillSchematic(3, 4, 3, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(11, 61, 11));
         PathingCommand command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, goesInto(command, 12, 64, 12));
-        assertFalse("goes to " + command.goal, goesInto(command, 12, 65, 11));
+        put(11, 64, 12, Blocks.AIR); // we came through there
+        for (int i = 0; i < 3; i++) {
+            command = builder.onTick(false, true);
+            assertTrue("goes to " + command.goal, goesInto(command, 12, 62, 12)); // and not only where that is
+        }
     }
 
     /**
