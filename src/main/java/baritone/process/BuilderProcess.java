@@ -2919,7 +2919,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             } else if (state.getBlock() instanceof AirBlock || isPartOf(state, desired)) {
                 // air where we want air is a block we haven't seen, not one we are missing
                 if (gaveUpOn(pos) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
-                    attempts.get(pos).lookAround(sidesOutside(bcc, pos, desired));
+                    Set<Direction> forNow = sidesToClickOn(bcc, pos, desired);
+                    forNow.removeIf(side -> !isToStayFree(bcc, pos.relative(side)));
+                    attempts.get(pos).lookAround(forNow);
                 }
                 boolean turns = part && !isPartOf(state, desired) && isTurned(desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z);
                 Optional<Goal> stand = !turns ? null : IntStream.range(0, approxPlaceable.size()).anyMatch(slot -> makes(slot, desired)) ? whereToTurn(pos, desired) : Optional.empty();
@@ -3067,8 +3069,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             });
         }
         if (toPlace.isEmpty() && toBreak.isEmpty() && !turnedUnknown && bcc.hasThrowaway) {
-            noStand.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
-            inTheAir.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
+            noStand.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos, Collections.emptySet())));
+            inTheAir.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos, Collections.emptySet())));
         }
         if (toPlace.isEmpty() && toBreak.isEmpty()) {
             // from right beside it there was no way. it may take a step back, or something else to click on
@@ -3079,7 +3081,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
             });
             if (toPlace.isEmpty() && !turnedUnknown && bcc.hasThrowaway) {
-                givenUp.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
+                givenUp.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos, attempts.get(pos).sides))); // every side once
             }
         }
 
@@ -3675,18 +3677,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * round, or nowhere to click on it from. To get on top of the place beside it we have to put something there, and that will do for both.
      * Only where the build wants nothing. As long as it's the only one to click on, it isn't taken out again
      */
-    private List<Goal> goalsToPutSomethingBeside(BuilderCalculationContext bcc, BetterBlockPos pos) {
+    private List<Goal> goalsToPutSomethingBeside(BuilderCalculationContext bcc, BetterBlockPos pos, Set<Direction> not) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
         List<Goal> goals = new ArrayList<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
-            if (isRightSide(side, desired) && !isBehindUs(bcc, pos, side, desired)
+            if (!not.contains(side) && isRightSide(side, desired) && !isBehindUs(bcc, pos, side, desired)
                     && isToStayFree(bcc, beside) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)
                     && (bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock || wouldDoWith(bcc, pos, desired, beside))) {
                 goals.add(new GoalBlock(beside.above()));
             }
         }
-        if (wouldLieDown(bcc, pos, desired)) {
+        if (!not.contains(Direction.DOWN) && wouldLieDown(bcc, pos, desired)) {
             BetterBlockPos below = pos.below();
             if (isToStayFree(bcc, below) && !bcc.isPossiblyProtected(below.x, below.y, below.z)) {
                 goals.add(new GoalBlock(pos)); // with something under our feet
