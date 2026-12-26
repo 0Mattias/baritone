@@ -8,7 +8,7 @@ from parts.second_look import awake, END
 SPOT, N, FIRST = [0], [None], [0]
 Z = 2210
 S, C, W, G, R = "stone_bricks", "cobblestone", "spruce_planks", "glass", "waxed_cut_copper"
-BAG = [f"{S} 64", f"{C} 64", f"{W} 64", f"{G} 64", f"{R} 64", f"{R}_stairs 64", "dirt 64", "diamond_pickaxe"]
+BAG = [f"{S} 64", f"{C} 64", f"{W} 64", f"{G} 64", f"{R} 64", f"{R}_stairs 64", "dirt 64", "diamond_pickaxe", f"{S} 64"]
 
 
 def schem(b, name, cells, size):
