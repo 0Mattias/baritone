@@ -446,7 +446,7 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         outOfReach = without;
         withoutTool.retainAll(without);
         boolean comes = !without.isEmpty() && baritone.getInventoryBehavior().fetch(stack -> isToolForOneOf(without, stack),
-                stack -> filter.blocks().stream().map(BlockOptionalMeta::getBlock).anyMatch(block -> block.defaultBlockState().requiresCorrectToolForDrops() && isToolForOneOf(Collections.singleton(block), stack)));
+                stack -> filter.blocks().stream().map(BlockOptionalMeta::getBlock).anyMatch(block -> isToolForOneOf(Collections.singleton(block), stack)));
         ticksFetching = comes ? ticksFetching + 1 : 0;
         if (any) {
             ticksWithoutTool = 0;
@@ -529,7 +529,8 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
         List<BlockPos> dropped = droppedItemsScan();
         List<BlockPos> locs = searchWorld(context, filter, Baritone.settings().mineMaxOreLocationsCount.value, already, blacklist, dropped, longScan);
         leaveOut(locs, dropped);
-        locs.addAll(dropped);
+        // only those that the next tick will go to, or it waits for ever for one that there's no way to
+        locs.addAll(prune(context, new ArrayList<>(dropped), filter, Integer.MAX_VALUE, blacklist, dropped));
         locs.removeIf(pos -> without.contains(context.bsi.get0(pos).getBlock())); // an item can lie in snow that there's no shovel for
         synchronized (this) {
             if (this.filter != lookedFor) {
