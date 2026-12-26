@@ -102,7 +102,6 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -1225,7 +1224,6 @@ final class TestYard implements AutoCloseable {
 
     @Override
     public void close() {
-        Collections.reverse(restore); // what was set twice has its first value back last
         restore.forEach(Runnable::run);
     }
 }
