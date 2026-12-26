@@ -2639,4 +2639,26 @@ public class BuilderTickTest {
         builder.onTick(false, true);
         assertTrue("goes to " + command.goal, clicksWithinASecond() || !goesInto(builder.onTick(false, true), 11, 66, 5));
     }
+
+    /**
+     * What he stood on when he placed the one above it, with walls around it but for a gap one high
+     */
+    @Test
+    public void takesOutAStepThroughTheGap() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        put(9, 64, 5, Blocks.STONE);
+        put(10, 64, 4, Blocks.STONE);
+        put(10, 64, 6, Blocks.STONE);
+        put(10, 65, 5, Blocks.STONE);
+        put(11, 65, 5, Blocks.STONE);
+        put(10, 64, 5, Blocks.COBBLESTONE);
+        builder.build("hole", new StaticSchematic(new BlockState[][][]{{{air}}}), new Vec3i(10, 64, 5));
+        standAt(14, 64, 9);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 12, 64, 5) && goesInto(command, 13, 64, 5));
+        assertFalse("goes to " + command.goal, goesInto(command, 8, 64, 5) || goesInto(command, 12, 65, 5));
+        put(11, 65, 5, Blocks.AIR);
+        command = builder.onTick(false, true);
+        assertFalse("goes to " + command.goal, goesInto(command, 12, 64, 5));
+    }
 }
