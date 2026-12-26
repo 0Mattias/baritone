@@ -20,7 +20,6 @@ package baritone.pathing.movement;
 import baritone.TestBaritone;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
@@ -31,8 +30,6 @@ import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import org.junit.BeforeClass;
 import org.junit.Test;
-
-import java.lang.reflect.Proxy;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -45,17 +42,10 @@ public class BedsExplodeTest {
         Bootstrap.bootStrap();
     }
 
-    /**
-     * As a client has it. The rule about beds stays on the server, so the dimension type that arrives says nothing of it,
-     * which is the same as the overworld's as far as beds go. What it's called does arrive
-     */
-    @SuppressWarnings("unchecked")
     private static Level world(ResourceKey<Level> dimension, ResourceKey<DimensionType> type) {
-        Holder<DimensionType> overworld = VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD);
         ClientLevel level = TestBaritone.allocate(ClientLevel.class);
         TestBaritone.set(Level.class, level, "dimension", dimension);
-        TestBaritone.set(Level.class, level, "dimensionTypeRegistration", Proxy.newProxyInstance(BedsExplodeTest.class.getClassLoader(), new Class[]{Holder.class}, (proxy, method, args) ->
-                method.getName().equals("is") ? args[0] == type : method.invoke(overworld, args)));
+        TestBaritone.set(Level.class, level, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(type));
         return level;
     }
 

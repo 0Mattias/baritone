@@ -23,7 +23,6 @@ import baritone.api.utils.RotationUtils;
 import baritone.behavior.LookBehavior;
 import baritone.process.ElytraProcess;
 import baritone.process.elytra.pathfinder.Chunk;
-import it.unimi.dsi.fastutil.objects.Object2DoubleArrayMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
@@ -79,7 +78,6 @@ public class LandingBeforeWallTest {
                 terrain.context.insertChunk(x, z, chunk);
             }
         }
-        TestBaritone.set(Entity.class, game.player, "fluidHeight", new Object2DoubleArrayMap<>()); // not in lava
         final OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class);
         TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
         final Options options = TestBaritone.allocate(Options.class);
