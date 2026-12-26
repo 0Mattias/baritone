@@ -221,11 +221,12 @@ goes for them too. **Baritone knows no recipe, no plan and no next step.** It do
 | `drop` | `goods` | Throw these away. It picks them up again if it stays there, so send it at least 8 blocks on afterwards |
 | `eat` | `what` | Eat one. `done` as well when it isn't hungry, with nothing eaten |
 | `throw` | `what`, `look` | Use it once in the air: an ender pearl, an eye of ender, a snowball. `look` is yaw and pitch, and may be left out for wherever it looks |
-| `use` | `what`, `on`, `side` | Click on the block at `on` with it: a bucket on water, flint and steel on obsidian, an eye of ender on a portal frame, or a block, which then stands on that `side`. `side` is `up`, `down`, `north`, `south`, `west` or `east`, and may be left out. Without `what` it uses the block itself, like a lever or a door |
+| `use` | `what`, `on`, `side` | Click on the block at `on` with it: a bucket on water, flint and steel on obsidian, an eye of ender on a portal frame, or a block, which then stands on that `side`. `side` is `up`, `down`, `north`, `south`, `west` or `east`, and may be left out. Without `what` it uses the block itself, like a lever or a door. With a block and without `on` it puts that wherever there is room around it, digs some in a tunnel, and says where before `done`: `{"k":"put","what":...,"at":[x,y,z]}`. Water for the block right under its feet goes wherever it stands when something hits it on the way |
 | `sleep` | `at` | Lie down in the bed there until it's morning. By day it only clicks on it, so that this is where it comes back after dying |
 | `hit` | `id`, `with`, `stay` | Go after what has that number in `near` and hit it until it's gone, with `with` in its hand. With `stay` true it waits where it is, looks it in the eye, and hits it when it comes: that is for endermen, from under a roof. Once one is angry it looks at the ground, because an enderman stands still while somebody stares at it. **It never hits a player**, nor a tame animal, one with a name, or what isn't alive. An item frame is the exception, for what is in it |
 | `respawn` | | Come back after dying. The dead do nothing else, and nobody comes back without this order. It also ends the credits after the End, which count as dead |
 | `step` | `to` | Into the portal block at `to`, of the Nether or the End, and stand in it. Into nothing else |
+| `out` | | Swim out of lava to the nearest place where it can stand, or up to where there is air. No path begins in lava, so `go` can't do that |
 | `shut` | `what` | Put these blocks into every opening around it and over its head, `open` in `me` counts them. Not under its feet, where it stands on something anyway. It needs something to put them against, so out in the open it can't make a roof: dig down 3 first |
 
 - Names are Minecraft's without `minecraft:`. In `blocks` and `grid` one with a `#` in front is a tag, like `#logs` or `#planks`. In `blocks`
@@ -247,10 +248,10 @@ After an eye of ender it says where that went, before `done`: `{"k":"eye","bot":
 `look.what` can also be:
 
 - `{"at":"me"}`. `seen.what` has `of` `me`, `hp`, `food`, `air`, `level`, `burns`, `lava`, `wet`, `ground`, `sleeps`, `day` (ticks into the day, dark from
-  13,000 to 23,000), `deep` (blocks between its feet and the sky), `open` (ways into where it stands, of 10; 0 is shut in), `worn`
+  13,000 to 23,000), `deep` (blocks up to the ground above its feet, 0 when it stands on it or under a tree), `open` (ways into where it stands, of 10; 0 is shut in), `worn`
   (by place: `what`, and `left` for how often it can be used), `bag` (**everything** in its 36 slots, unlike `bag` in `work`) and `tools` (one by one, with `left`). The dead answer too.
 - `{"at":"near","far":24,"blocks":[...],"chunks":true,"most":256}`. `seen.what` has `of` `near` and what is within `far` blocks, 64 at most, the nearest first and at most 64 of each: `alive`
-  (`id`, `what`, `p`, `hp`, `angry`, `holds`, and `owned` for one that is tame or has a name), `lies` (things on the ground: `id`, `what`, `n`, `p`) and `frames` (item frames with something
+  (`id`, `what`, `p`, `hp`, `angry`, `holds`, `sees` when nothing is in between, for up to 32 blocks, and `owned` for one that is tame or has a name), `lies` (things on the ground: `id`, `what`, `n`, `p`) and `frames` (item frames with something
   in them). With `blocks`, up to 8 names, `blocks` has the places of each in all loaded chunks, whatever `far` says: `[x,y,z]`, the nearest `most`, 64 at most. With `chunks` true
   it is one place for each chunk that has any, and how many, `[x,y,z,n]`, 256 chunks at most, and `n` stops at 64. That is a map; the other is for when it is there.
   Players are in neither, they are in `saw`.
