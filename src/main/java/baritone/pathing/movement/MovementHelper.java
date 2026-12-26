@@ -50,6 +50,8 @@ import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.*;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.AABB;
@@ -96,6 +98,12 @@ public interface MovementHelper extends ActionCosts, Helper {
      * Whether a bed blows up in this dimension, as in the Nether and the End
      */
     static boolean bedsExplode(Level world) {
+        // the game keeps this rule on the server. the dimension type that a client has never has it in it, so it says that
+        // beds are safe everywhere. it does know which type that is, and a server can have more than one nether
+        Holder<DimensionType> type = world.dimensionTypeRegistration();
+        if (type.is(BuiltinDimensionTypes.NETHER) || type.is(BuiltinDimensionTypes.END)) {
+            return true;
+        }
         return world.dimensionType().attributes().applyModifier(EnvironmentAttributes.BED_RULE, BedRule.CAN_SLEEP_WHEN_DARK).explodes();
     }
 

@@ -144,7 +144,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             Items.COCOA_BEANS,
             Blocks.SUGAR_CANE.asItem(),
             Blocks.BAMBOO.asItem(),
-            Blocks.CACTUS.asItem()
+            Blocks.CACTUS.asItem(),
+            Blocks.CACTUS_FLOWER.asItem()
     );
 
     public FarmProcess(Baritone baritone) {
@@ -399,6 +400,13 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 }
                 return true;
             }
+        },
+        CACTUS_FLOWER(Blocks.CACTUS_FLOWER, null) {
+            @Override
+            public boolean readyToHarvest(Level world, BlockPos pos, BlockState state) {
+                // a cactus doesn't grow any more with one of those on top. elsewhere it's only there to look nice
+                return world.getBlockState(pos.below()).getBlock() instanceof CactusBlock;
+            }
         };
         public final Block block;
         public final Predicate<BlockState> readyToHarvest;
@@ -524,6 +532,9 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                     continue; // or what isn't farmed could use up the limit
                 }
                 BlockState state = world.getBlockState(pos);
+                if (state.getBlock() == Blocks.CACTUS_FLOWER && !readyForHarvest(world, pos, state)) {
+                    continue; // in a garden. no crop, however long farmWaitForGrowth waits for it
+                }
                 if (state.getBlock() == Blocks.COCOA) {
                     cocoaAround.add(new BlockPos(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2));
                 } else if (COCOA_LOGS.contains(state.getBlock()) && !mayPlantCocoaOn(pos, state.getBlock())) {

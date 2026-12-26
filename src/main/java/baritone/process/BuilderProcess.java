@@ -53,6 +53,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Tuple;
@@ -62,6 +63,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.StandingAndWallBlockItem;
+import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
@@ -167,6 +169,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockStateProperties.ENABLED, BlockStateProperties.OCCUPIED, BlockStateProperties.MOISTURE
             );
 
+    // the same, by name: shelves with a signal join up with those beside them, a creaking heart wakes up at night (and only
+    // one that grew is natural), a dried ghast gets wet in water
+    private static final Set<String> IN_USE_NAMES = ImmutableSet.of("side_chain", "hydration", "creaking_heart_state", "natural");
+
     // what depends on where we stand and what we click on when we place it, and not on the item
     private static final Set<Property<?>> CLICK_PROPS =
             ImmutableSet.of(
@@ -179,7 +185,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     // next one beside it
     private static final List<IntegerProperty> COUNT_PROPS =
             ImmutableList.of(
-                    BlockStateProperties.CANDLES, BlockStateProperties.PICKLES, BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT
+                    BlockStateProperties.CANDLES, BlockStateProperties.PICKLES, BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT,
+                    BlockStateProperties.SEGMENT_AMOUNT // leaf litter
             );
 
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming
@@ -259,6 +266,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int finished;
     private List<BlockState> approxPlaceable = Collections.emptyList(); // nothing we know of before the first tick
     private Set<Block> carried = Collections.emptySet(); // every block we have an item of, whichever way it would be placed
+    private Map<Item, Set<BlockItemStateProperties>> kept = Collections.emptyMap(); // what those keep of their state, for each kind that has any
     private Long2ObjectOpenHashMap<BlockState> hopeless = new Long2ObjectOpenHashMap<>(); // see isHopeless, with what was there when we saw it
     private final Map<BlockState, Integer> missing = new HashMap<>(); // of those, what we don't have
     private final Map<BlockState, Integer> inTheWay = new HashMap<>(); // and what has to stay, as of the last fullRecalc
@@ -1566,7 +1574,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return sneaks; // as we will when we click, whether we already do or not
                 }
             };
-            BlockState wouldBePlaced = block.getStateForPlacement(meme);
+            BlockState wouldBePlaced = withWhatItKeeps(stack, block.getStateForPlacement(meme));
             ctx.player().setYRot(originalYaw);
             ctx.player().setXRot(originalPitch);
             if (wouldBePlaced == null) {
@@ -1696,6 +1704,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 .filter(stack -> stack.getItem() instanceof BlockItem)
                 .map(stack -> ((BlockItem) stack.getItem()).getBlock())
                 .collect(Collectors.toSet());
+        kept = whatItemsKeep(ctx.player().getInventory().getNonEquipmentItems());
         if (baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
             ticks = 5;
         } else {
@@ -2843,7 +2852,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * it to click on, and stairs turn with us
      */
     private boolean isUpToTheClick(BlockStateInterface bsi, BlockPos pos, BlockState desired) {
-        return carries(desired.getBlock()) && canTurnOutAs(desired)
+        return carries(desired.getBlock()) && oneOfOursCanTurnOutAs(desired)
                 && (hasToFace(bsi, pos, desired) || !containsBlockState(approxPlaceable, desired));
     }
 
@@ -4379,13 +4388,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 continue;
             }
             // <toxic cloud>
-            BlockState itemState = ((BlockItem) stack.getItem())
+            BlockState itemState = withWhatItKeeps(stack, ((BlockItem) stack.getItem())
                 .getBlock()
                 .getStateForPlacement(
                     new BlockPlaceContext(
                         new UseOnContext(ctx.world(), ctx.player(), InteractionHand.MAIN_HAND, stack, new BlockHitResult(new Vec3(ctx.player().position().x, ctx.player().position().y, ctx.player().position().z), Direction.UP, ctx.playerFeet(), false)) {}
                     )
-                );
+                ));
             if (itemState != null) {
                 // while we stand in some snow this is one layer more than there is, not what one of them gives elsewhere
                 result.add(itemState.getBlock() instanceof SnowLayerBlock ? itemState.getBlock().defaultBlockState() : itemState);
@@ -4493,6 +4502,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     && !(ignoreConnections && CONNECTION_PROPS.contains(prop))
                     && !(ignoreOpen && prop == BlockStateProperties.OPEN)
                     && !IN_USE_PROPS.contains(prop)
+                    && !IN_USE_NAMES.contains(prop.getName())
                     && !(ignoreWater && prop == BlockStateProperties.WATERLOGGED)
                     && !(ignoreShape && prop == ((BaseRailBlock) first.getBlock()).getShapeProperty())
                     && !(prop == FenceGateBlock.FACING && isTurnedAround(first, second))
@@ -4538,6 +4548,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether the item of this block becomes this, or the first one of it, if it's placed the right way
      */
     static boolean canTurnOutAs(BlockState desired) {
+        return canTurnOutAs(desired, BlockItemStateProperties.EMPTY);
+    }
+
+    static boolean canTurnOutAs(BlockState desired, BlockItemStateProperties kept) {
         if (desired.hasProperty(SlabBlock.TYPE) && desired.getValue(SlabBlock.TYPE) == SlabType.DOUBLE) {
             return false; // that takes two of them
         }
@@ -4554,7 +4568,32 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (count != null) {
             placed = copyValue(count, desired, placed);
         }
-        return sameBlockstate(placed, desired);
+        return sameBlockstate(kept.apply(placed), desired);
+    }
+
+    private boolean oneOfOursCanTurnOutAs(BlockState desired) {
+        Set<BlockItemStateProperties> ours = kept.isEmpty() ? null : kept.get(desired.getBlock().asItem());
+        return ours == null ? canTurnOutAs(desired) : ours.stream().anyMatch(one -> canTurnOutAs(desired, one));
+    }
+
+    /**
+     * An item can keep some of the state that its block had, like the pose of a statue. The game puts that into the block
+     * after everything else
+     */
+    private static BlockItemStateProperties whatItKeeps(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY);
+    }
+
+    static Map<Item, Set<BlockItemStateProperties>> whatItemsKeep(List<ItemStack> stacks) {
+        Map<Item, Set<BlockItemStateProperties>> result = stacks.stream()
+                .filter(stack -> stack.getItem() instanceof BlockItem)
+                .collect(Collectors.groupingBy(ItemStack::getItem, Collectors.mapping(BuilderProcess::whatItKeeps, Collectors.toSet())));
+        result.values().removeIf(ours -> ours.equals(Collections.singleton(BlockItemStateProperties.EMPTY)));
+        return result;
+    }
+
+    private static BlockState withWhatItKeeps(ItemStack stack, BlockState placed) {
+        return placed == null ? null : whatItKeeps(stack).apply(placed);
     }
 
     private static <T extends Comparable<T>> BlockState copyValue(Property<T> prop, BlockState from, BlockState to) {
@@ -4565,7 +4604,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean mayBecome(int slot, BlockState desired) {
         ItemStack stack = ctx.player().getInventory().getNonEquipmentItems().get(slot);
         return valid(approxPlaceable.get(slot), desired, true) || isPartOf(approxPlaceable.get(slot), desired)
-                || stack.getItem() instanceof BlockItem && stack.getItem() == desired.getBlock().asItem() && canTurnOutAs(desired);
+                || stack.getItem() instanceof BlockItem && stack.getItem() == desired.getBlock().asItem() && canTurnOutAs(desired, whatItKeeps(stack));
     }
 
     private static boolean containsBlockState(Collection<BlockState> states, BlockState state) {

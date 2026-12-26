@@ -20,12 +20,16 @@ package baritone.command.defaults;
 import baritone.TestSettings;
 import baritone.api.BaritoneAPI;
 import baritone.api.Settings;
+import baritone.api.command.datatypes.BlockById;
+import baritone.api.command.datatypes.ItemById;
 import baritone.api.command.exception.CommandException;
 import baritone.api.utils.SettingsUtil;
 import baritone.command.argument.ArgConsumer;
 import baritone.command.argument.CommandArguments;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -106,6 +110,25 @@ public class SettingsFileTest {
         gameStartsWith(StandardCharsets.UTF_8, "blocksToAvoidBreaking chest,create:shaft", "settingOfAnotherVersion 7", "allowParkour true");
         set("allowBreak", "false");
         assertEquals(lines("blockstoavoidbreaking chest,create:shaft", "settingofanotherversion 7", "allowparkour true", "allowbreak false"), saved());
+    }
+
+    /**
+     * A chain is an iron chain since 1.21.9
+     */
+    @Test
+    public void whatHasAnotherNameNowIsStillRead() throws Exception {
+        gameStartsWith(StandardCharsets.UTF_8, "blocksToDisallowBreaking chain,chest", "acceptableThrowawayItems minecraft:dirt,minecraft:chain");
+        assertEquals(Arrays.asList(Blocks.IRON_CHAIN, Blocks.CHEST), settings.blocksToDisallowBreaking.value);
+        assertEquals(Arrays.asList(Items.DIRT, Items.IRON_CHAIN), settings.acceptableThrowawayItems.value);
+        assertEquals("nothing to complain about", new ArrayList<>(), chat);
+        settings.blocksToDisallowBreaking.reset();
+        settings.acceptableThrowawayItems.reset();
+    }
+
+    @Test
+    public void whatHasAnotherNameNowIsStillFoundByIt() throws Exception {
+        assertEquals(Blocks.IRON_CHAIN, new ArgConsumer(null, CommandArguments.from("chain")).getDatatypeFor(BlockById.INSTANCE));
+        assertEquals(Items.IRON_CHAIN, new ArgConsumer(null, CommandArguments.from("minecraft:chain")).getDatatypeFor(ItemById.INSTANCE));
     }
 
     @Test

@@ -24,6 +24,7 @@ import baritone.api.utils.TypeUtils;
 import baritone.api.utils.gui.BaritoneToast;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -1367,6 +1368,12 @@ public final class Settings {
     public final Setting<Consumer<Component>> logger = new Setting<>((msg) -> {
         try {
             final GuiMessageTag tag = useMessageTag.value ? Helper.MESSAGE_TAG : null;
+            final LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null && !player.chatAbilities().canReceivePlayerMessages()) {
+                // the chat leaves out what players say, with "Commands Only" for example, and we aren't one
+                Minecraft.getInstance().gui.getChat().addClientSystemMessage(msg);
+                return;
+            }
             Minecraft.getInstance().gui.getChat().addPlayerMessage(msg, null, tag);
         } catch (Throwable t) {
             LOGGER.warn("Failed to log message to chat: " + msg.getString(), t);
