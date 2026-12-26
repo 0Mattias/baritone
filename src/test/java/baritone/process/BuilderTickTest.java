@@ -809,6 +809,28 @@ public class BuilderTickTest {
         assertFalse("says " + chat, builder.isPaused());
     }
 
+    @Test
+    public void doesNotTurnRoundForAStepOnTheWayThere() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.EAST);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(13, 64, 13);
+        builder.build("furnace", new StaticSchematic(new BlockState[][][]{{{furnace}}, {{air}}, {{air}}, {{air}}}), new Vec3i(10, 65, 10));
+        for (int times = 1; times <= 3; times++) {
+            put(13, 65, 10, Blocks.DIRT);
+            ticks(5, i -> { });
+            assertEquals("the " + times + ". time", times == 3, goesInto(builder.onTick(false, true), 9, 66, 10));
+            if (times < 3) {
+                put(13, 65, 10, Blocks.AIR);
+                ticks(5, i -> { });
+            }
+        }
+        assertFalse("says " + chat, builder.isPaused());
+    }
+
     /**
      * We looked that way when it began, and set off to place it from right above, where nothing would have turned it that way
      */
