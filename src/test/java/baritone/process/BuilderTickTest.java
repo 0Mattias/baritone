@@ -2517,6 +2517,34 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void comesBackOnceTheRestIsDone() {
+        goesRound();
+        ticks(1300, i -> standAt(12 + i / 20 % 2, 64, 12));
+        put(0, 71, 1, Blocks.STONE);
+        ticks(3, i -> standAt(0, 72, 3));
+        standAt(9, 64, 9);
+        Goal rest = builder.onTick(false, true).goal;
+        assertFalse("comes back after one", rest.isInGoal(7, 65, 7) || rest.isInGoal(8, 64, 7));
+        put(0, 71, 0, Blocks.STONE);
+        ticks(3, i -> standAt(0, 72, 3));
+        standAt(12, 64, 12);
+        rest = builder.onTick(false, true).goal;
+        assertTrue("comes back once the rest is done", rest.isInGoal(7, 65, 7) || rest.isInGoal(8, 64, 7));
+        ticks(1300, i -> standAt(12 + i / 20 % 2, 64, 12));
+        assertTrue(builder.isPaused());
+        assertSays("back and forth");
+    }
+
+    @Test
+    public void takesThoseItLeftWhenThereIsNoWayWithoutThem() {
+        goesRound();
+        ticks(1300, i -> standAt(12 + i / 20 % 2, 64, 12));
+        builder.onTick(true, true);
+        Goal goal = builder.onTick(true, true).goal;
+        assertTrue(goal.isInGoal(7, 65, 7) || goal.isInGoal(8, 64, 7));
+    }
+
+    @Test
     public void whatComesAndGoesIsNoWork() {
         goesRound();
         standAt(9, 64, 7);

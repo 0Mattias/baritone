@@ -244,7 +244,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BetterBlockPos, Integer> changed = new HashMap<>(); // how often that got better or at least different, see noteGettingOn
     private final Set<BetterBlockPos> beenAt = new HashSet<>(); // since we last got on
     private int ticksGoingRound; // where we've been before, without getting on
-    private final Set<BetterBlockPos> leftForLater = new HashSet<>(); // until we get on
+    private final Set<BetterBlockPos> leftForLater = new HashSet<>(); // until everything else is done
+    private boolean leftSome; // and haven't got on since
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
     private String name;
     private ISchematic realSchematic;
@@ -513,6 +514,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         ticksWithoutPath = 0;
         wrong.clear();
         changed.clear();
+        leftForLater.clear();
         getsOn();
     }
 
@@ -1883,6 +1885,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (bcc.mayBreakKept != mayBreakKept) {
             bcc = new BuilderCalculationContext(); // one more is done, so the next search is to leave the others alone again
         }
+        if (noWayToAny && !leftForLater.isEmpty()) {
+            leftForLater.clear();
+            noWayToAny = false;
+        }
         if (noWayToAny && !part) { // with a part, whoever gave it lets us put our footing further away first
             giveUpWhatDependsOnTheSpot(bcc);
             if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN || ticksWithoutPath >= NO_WAY_TICKS) {
@@ -2038,7 +2044,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
                 }
                 if (!leftForLater.isEmpty()) {
-                    return pauseGoingRound(isSafeToCancel, recursions);
+                    if (leftSome) {
+                        return pauseGoingRound(isSafeToCancel, recursions);
+                    }
+                    leftForLater.clear(); // everything else is done
+                    return onTick(false, isSafeToCancel, recursions + 1);
                 }
                 givesUpWith = "Unable to do it. Pausing. resume to resume, cancel to cancel";
                 return onTick(false, isSafeToCancel, recursions + 1);
@@ -2767,7 +2777,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void getsOn() {
         ticksGoingRound = 0;
         beenAt.clear();
-        leftForLater.clear();
+        leftSome = false;
     }
 
     /**
@@ -2783,27 +2793,34 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Whether there is anything to do further away from here, for as long as we don't get on
+     * Whether there is anything to do further away from here. Those around us wait until all of that is done: if we came back
+     * after the first of them, it would be one block in each of these rounds
      */
     private boolean leavesItForLater(BuilderCalculationContext bcc) {
-        if (!leftForLater.isEmpty()) {
+        if (leftSome) {
             return false;
         }
         BetterBlockPos feet = ctx.playerFeet();
-        incorrectPositions.stream().filter(pos -> pos.distSqr(feet) <= GOING_ROUND_DISTANCE * GOING_ROUND_DISTANCE).forEach(leftForLater::add);
+        Set<BetterBlockPos> here = incorrectPositions.stream().filter(pos -> pos.distSqr(feet) <= GOING_ROUND_DISTANCE * GOING_ROUND_DISTANCE).collect(Collectors.toCollection(HashSet::new));
         changed.forEach((pos, times) -> {
             if (times > CHANGED_TOO_OFTEN) {
-                leftForLater.add(pos);
+                here.add(pos);
             }
         });
+        leftForLater.addAll(here);
         fullRecalc(bcc);
+        if (leftForLater.containsAll(incorrectPositions)) {
+            leftForLater.retainAll(here); // the others are as good a place to go on as any
+        }
         ticksGoingRound = 0;
         beenAt.clear();
+        leftSome = !leftForLater.isEmpty();
         return !leftForLater.containsAll(incorrectPositions);
     }
 
     private PathingCommand pauseGoingRound(boolean isSafeToCancel, int recursions) {
         givesUpWith = "I keep going back and forth here and get nothing more done. Pausing. resume to try once more, cancel to cancel";
+        leftForLater.clear();
         getsOn();
         return onTick(false, isSafeToCancel, recursions + 1);
     }
