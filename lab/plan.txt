@@ -1,5 +1,5 @@
-# helper R3: small dense plans, what is left over in the middle
-R3-seen | known_P | r3c vs g23b | random --seeds 125,117,215,212,223,319,321,303
-R3-random*8 | known_P | r3c vs g23b | random --n 25 --first {i}00
-R3-turned | known_P | r3c vs g23b | turned,air
-R3-houses | together | r3c | 5.2 5.3 --rounds 4
+# helper R3: the head alone, the same seeds that r3c and g23b flew in run 51891791319
+R3d-seen | known_P | r3d | random --seeds 125,117,215,212,223,319,321,303
+R3d-random*8 | known_P | r3d | random --n 25 --first {i}00
+R3d-turned | known_P | r3d | turned,air
+R3d-houses | together | r3d | 5.2 5.3 --rounds 4
