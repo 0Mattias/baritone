@@ -123,6 +123,9 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private static final int FURTHER_FOR_SAFETY = 32;
     // or if it isn't on a tree or beside a field
     private static final int FURTHER_FOR_OPEN_GROUND = 16;
+    // so much further from the goal than land that hasn't come in yet, a spot is worth waiting for a better one
+    private static final int FURTHER_THAN_UNKNOWN_LAND = 16;
+    private static final int MAX_TICKS_WAITING_FOR_LAND = 200;
     // now and then the way down ends on a ledge beside the shaft, this far from the middle of it
     private static final int LANDING_DRIFT = 6;
     private static final int LANDING_DRIFT_DOWN = 2;
@@ -140,6 +143,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private BetterBlockPos landingCandidate;
     private CompletableFuture<UnpackedSegment> landingCandidatePath;
     private boolean landingCandidateForSafety;
+    private boolean waitingForLand; // around the goal, see tooFarFromTheGoal
+    private int ticksWaitingForLand;
     // where we're landing was picked in an emergency, so getting there isn't arriving at the goal
     private boolean landingShort;
     // so the emergency landing message is said once, not every tick
@@ -219,6 +224,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         this.forgetDeadEnd();
         this.landingCandidate = null;
         this.landingCandidatePath = null;
+        this.waitingForLand = false;
+        this.ticksWaitingForLand = 0;
         this.landingShort = false;
         this.waitingOnGround = false;
         this.hasFlown = false;
@@ -371,7 +378,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             // about the end of that path, not the one we were on
             final BetterBlockPos end = this.behavior.pathManager.path.getLast();
             // having given up, or at the end of a path that never got there, it has yet to come down
-            final boolean atDeadEnd = !this.goingToLandingSpot && (this.comingDown || end != null && this.endsShort(end));
+            final boolean atDeadEnd = !this.goingToLandingSpot && (this.comingDown || this.waitingForLand || end != null && this.endsShort(end));
             if (end != null && !atDeadEnd && (ctx.player().position().distanceToSqr(end.getCenter()) < 1 || isInLandingColumn(ctx.player().position()))) {
                 if (Baritone.settings().notificationOnPathComplete.value && !reachedGoal) {
                     logNotification(this.landingShort && !this.landHere ? "Emergency landing" : "Pathing complete", false);
@@ -1053,7 +1060,19 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         }
         final NetherPath path = this.behavior.pathManager.getPath();
         final BetterBlockPos nearest = path.get(Math.min(this.behavior.pathManager.getNear(), path.size() - 1));
-        final BetterBlockPos spot = findSafeLandingSpot(ctx.playerFeet(), nearest, pathEnd, safetyLanding);
+        BetterBlockPos spot = findSafeLandingSpot(ctx.playerFeet(), nearest, pathEnd, safetyLanding);
+        if (safetyLanding) {
+            this.waitingForLand = false;
+        } else if (spot != null) {
+            this.waitingForLand = this.tooFarFromTheGoal(spot);
+        }
+        if (this.waitingForLand) {
+            spot = null;
+            if (++this.ticksWaitingForLand >= MAX_TICKS_WAITING_FOR_LAND) {
+                this.waitingForLand = false;
+                this.landingSearchRest.end();
+            }
+        }
         // if this fails we will just keep orbiting the last node until we run out of rockets or the user intervenes
         if (spot != null) {
             this.landingCandidate = spot;
@@ -1061,6 +1080,22 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.landingCandidateForSafety = safetyLanding;
         }
         this.goingToLandingSpot = false;
+    }
+
+    /**
+     * With a slow server the land around the goal comes in when we're nearly there. Whatever is good enough to land on is
+     * behind us then, so fly on and circle at the goal until the rest is there. It may never come
+     */
+    private boolean tooFarFromTheGoal(BetterBlockPos spot) {
+        final LandingSearchState search = this.landingSearchState;
+        if (this.ticksWaitingForLand >= MAX_TICKS_WAITING_FOR_LAND || search == null || !search.mayBeNearer(spot)) {
+            return false;
+        }
+        if (!isChunkLoaded(search.unloaded)) { // or it has come in meanwhile
+            this.landingSearchRest.foundNothing(search.useHeightmap, search.nearPlayer, search.nanos);
+        }
+        this.landingSearchState = null;
+        return true;
     }
 
     private boolean isThere() {
@@ -1770,6 +1805,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
         private final boolean aroundOrigin;
         // whether it passed over a position because its chunk wasn't loaded yet
         private boolean skippedUnloaded;
+        private BetterBlockPos unloaded; // the nearest of those
+        private double unloadedDistance = Double.MAX_VALUE;
         // spots with something wrong with them, for when there's no better one nearby. the nearest first, and all of them:
         // often there's no way to the first only because the land around it has just come in
         private final Map<Flaw, Deque<FlawedSpot>> flawed = new EnumMap<>(Flaw.class);
@@ -1783,7 +1820,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.useHeightmap = useHeightmap;
             this.nearPlayer = nearPlayer;
 
-            final BetterBlockPos target = isChunkLoaded(dest) ? dest : origin;
+            // the goal is still the place to look around when its chunk is yet to come, unless we only got to a dead end
+            final BetterBlockPos target = nearPlayer || isChunkLoaded(dest) || !endsShort(pathEnd) ? dest : origin;
             this.target = target;
             this.aroundOrigin = target.equals(origin);
             this.queue = new LandingQueue(target.x, target.z);
@@ -1828,7 +1866,8 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     final long next = this.queue.poll();
                     final int x = BlockPos.getX(next);
                     final int z = BlockPos.getZ(next);
-                    if (this.bestFlawed != null && Math.hypot(x - this.target.x, z - this.target.z) > this.bestFlawed.distance + this.bestFlawed.flaw.further) {
+                    final double distance = Math.hypot(x - this.target.x, z - this.target.z);
+                    if (this.bestFlawed != null && distance > this.bestFlawed.distance + this.bestFlawed.flaw.further) {
                         this.visited.remove(next); // for when that spot is refused
                         this.visit(x, BlockPos.getY(next), z);
                         final BetterBlockPos spot = this.takeBestFlawed();
@@ -1839,6 +1878,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     }
                     if (!landingTerrain.isLoaded(x >> 4, z >> 4)) {
                         this.skippedUnloaded = true;
+                        if (distance < this.unloadedDistance) {
+                            this.unloadedDistance = distance;
+                            this.unloaded = new BetterBlockPos(x, BlockPos.getY(next), z);
+                        }
                         continue;
                     }
                     BetterBlockPos landing = this.useHeightmap ? this.advanceHeightmap(x, z) : this.advanceUnderground(x, BlockPos.getY(next), z);
@@ -1852,6 +1895,10 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             final BetterBlockPos spot = this.takeBestFlawed();
             this.exhausted = spot == null;
             return spot;
+        }
+
+        private boolean mayBeNearer(BetterBlockPos spot) {
+            return Math.hypot(spot.x - this.target.x, spot.z - this.target.z) > this.unloadedDistance + FURTHER_THAN_UNKNOWN_LAND;
         }
 
         private BetterBlockPos advanceUnderground(int x, int y, int z) {
