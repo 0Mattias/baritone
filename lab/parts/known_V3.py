@@ -5,7 +5,7 @@ look    chain find bed lines goals chat
 With "NEW vs OLD" both builds fly the same scenes. A scene that this Minecraft has nothing for is left out"""
 import argparse, gzip, math, random, re, struct, time, zlib
 import lab as LAB
-from batch import Batch, each
+from batch import Batch, Slow, each
 from parts import known_E as E
 from parts.batch56 import picture
 from parts.second_look import awake, watch
@@ -93,7 +93,7 @@ def farm(b):
 def geyser(b):
     "V13: goes round a geyser and not through it"
     X, Z, y = 100, 10000, -50; b.c(f"forceload add {X - 16} {Z - 16} {X + 32} {Z + 32}", "(3 s)"); b.walk()
-    b.c(f"fill {X - 4} -58 {Z - 2} {X + 18} {y - 1} {Z + 9} stone", f"fill {X} {y - 3} {Z} {X + 14} {y - 1} {Z + 7} water", f"fill {X + 3} {y - 5} {Z} {X + 11} {y - 5} {Z + 5} magma_block", f"fill {X + 3} {y - 4} {Z} {X + 11} {y - 4} {Z + 5} potent_sulfur", "(4 s)"); state = b.cells(X + 5, y - 4, Z + 2, X + 5, y - 4, Z + 2); inside = thrown = there = 0; notes = [f"the sulfur is {list(state.values())}"]; n = N[0] or 6
+    b.c(f"fill {X - 4} -58 {Z - 2} {X + 18} {y - 1} {Z + 9} stone", f"fill {X} {y - 3} {Z} {X + 14} {y - 1} {Z + 7} water", f"fill {X + 3} {y - 5} {Z} {X + 11} {y - 5} {Z + 5} magma_block", f"fill {X + 3} {y - 4} {Z} {X + 11} {y - 4} {Z + 5} potent_sulfur", *(f"fill {X} {y} {z} {X + 14} {y + 2} {z} stone" for z in (Z - 1, Z + 8)), f"tp @p {X - 2}.5 {y} {Z + 2}.5", "(6 s)"); state = b.cells(X + 5, y - 4, Z + 2, X + 5, y - 4, Z + 2); inside = thrown = there = 0; notes = [f"the sulfur is {list(state.values())}"]; n = N[0] or 6
     for i in range(n):
         x1, x2 = (X - 2, X + 16) if i % 2 == 0 else (X + 16, X - 2); b.c(SAFE, f"tp @p {x1}.5 {y} {Z + 2}.5", "(2 s)"); k = b.g.state()["tick"]; b.t(f"#goto {x2} {y} {Z + 2}"); t = b.near(x2, y, Z + 2, 45); b.t("#stop"); time.sleep(1.1); rows = [r[3] for r in b.g.ticks() if r[0] >= k]
         ticks = sum(X + 3 <= p[0] < X + 12 and Z <= p[2] < Z + 6 and p[1] < y for p in rows); high = max(p[1] for p in rows) - y; inside += ticks > 5; thrown += high > 2; there += t is not None; notes.append(f"{f'{t:.1f} s' if t else 'not there'}, {ticks} ticks in the geyser, {high:.1f} high at most")
@@ -102,11 +102,15 @@ def geyser(b):
 
 
 def bridge(b):
-    "V14: as slow sneaking on two keys as on one"
-    X, Z, y = 100, 11000, -40; b.c(f"forceload add {X - 16} {Z - 16} {X + 32} {Z + 32}", "(3 s)"); r = random.Random(3); there, n = 0, N[0] or 14; first = b.g.state()["tick"]
-    for i in range(n):
-        b.clean("#allowParkour false"); dz = r.randint(-3, 3); b.c(SAFE, "item replace entity @p hotbar.0 with cobblestone 64", f"fill {X - 4} {y - 1} {Z - 8} {X + 14} {y - 1} {Z + 8} air", f"fill {X - 2} {y - 1} {Z - 1} {X} {y - 1} {Z + 1} stone", f"fill {X + 6} {y - 1} {Z + dz - 1} {X + 8} {y - 1} {Z + dz + 1} stone", f"tp @p {X - 2 + r.random() * 2.6:.2f} {y} {Z + r.random():.2f} {r.randint(-180, 179)} 0", "(1 s)"); b.t(f"#goto {X + 7} {y} {Z + dz}"); there += b.near(X + 7, y, Z + dz, 20) is not None
-    b.t("#stop"); time.sleep(1.1); fast, slow = sneaks([x for x in b.g.ticks() if x[0] >= first]); b.check("V14 bridge", bridge.__doc__, None if not slow else not fast and there == n, f"{fast} of {fast + slow} ticks of sneaking were pushed too hard, {there} of {n} got across", "none, and all get across")
+    "V14: as slow sneaking on two keys as on one. The server is 100 ms away, so he has to hold at the edge"
+    X, Z, y = 100, 11000, -40; b.c(f"forceload add {X - 16} {Z - 16} {X + 32} {Z + 32}", "(3 s)"); r = random.Random(3); there, n = 0, N[0] or 24; far = Slow(b.lab, 100)
+    try:
+        b.g.leave(); b.g.join(Slow.address); awake(b); first = b.g.state()["tick"]
+        for i in range(n):
+            b.clean("#allowParkour false"); dz = r.choice((-6, -5, -4, 4, 5, 6)); b.c(SAFE, "item replace entity @p hotbar.0 with cobblestone 64", f"fill {X - 4} {y - 1} {Z - 10} {X + 14} {y - 1} {Z + 10} air", f"fill {X - 2} {y - 1} {Z - 1} {X} {y - 1} {Z + 1} stone", f"fill {X + 6} {y - 1} {Z + dz - 1} {X + 8} {y - 1} {Z + dz + 1} stone", f"tp @p {X - 2 + r.random() * 2.6:.2f} {y} {Z + r.random():.2f} {r.randint(-180, 179)} 0", "(1 s)"); b.t(f"#goto {X + 7} {y} {Z + dz}"); there += b.near(X + 7, y, Z + dz, 40) is not None
+        b.t("#stop"); time.sleep(1.1); fast, slow = sneaks([x for x in b.g.ticks() if x[0] >= first])
+    finally: b.g.leave(); far.close(); b.g.join()
+    b.check("V14 bridge", bridge.__doc__, None if not slow else not fast and there == n, f"{fast} of {fast + slow} ticks of sneaking were pushed too hard, {there} of {n} got across", "none, and all get across")
 
 
 def sneaks(rows):
@@ -114,9 +118,10 @@ def sneaks(rows):
     fast = slow = 0
     for a, b_, c, d in zip(rows, rows[1:], rows[2:], rows[3:]):
         if d[0] - a[0] != 3 or not all("s" in q[10] and "g" in q[10] and "c" not in q[10] and "w" not in q[10] for q in (a, b_, c, d)): continue
+        if math.dist(d[3][::2], c[3][::2]) < .02: continue  # held at an edge
         push = math.hypot(d[3][0] - c[3][0] - c[4][0], d[3][2] - c[3][2] - c[4][2])
-        if .035 < push < .06: fast += 1
-        elif .02 < push <= .035: slow += 1
+        if .039 < push < .045: fast += 1
+        elif .02 < push <= .039: slow += 1
     return fast, slow
 
 
@@ -126,7 +131,8 @@ def fields(b, number, doc, item, prop, seeds, under):
     runs = []
     for seed in seeds:
         r = random.Random(seed); f = r.choice(("north", "south", "east", "west")); say = lambda i, k, n: f"setblock {{x{i}}} {{y}} {{z{k}}} {item}[facing={f},{prop}={n}]"; want = {(i, k): r.randint(1, 4) for i in range(3) for k in range(3)}
-        runs.append(E.job(b, f"{item} {seed}", (3, 1, 3), [say(i, k, n) for (i, k), n in want.items()], [say(i, k, r.randint(1, n)) for (i, k), n in want.items() if under and r.random() < .6], [f"{item} 64", "cobblestone 64", "diamond_pickaxe"], "{x-3}.5 {y} {z1}.5 -90 0", 75))
+        floor = "fill {x-1} {y-1} {z-1} {x3} {y-1} {z3} grass_block"  # petals don't stay on stone
+        runs.append(E.job(b, f"{item} {seed}", (3, 1, 3), [floor, *(say(i, k, n) for (i, k), n in want.items())], [floor, *(say(i, k, r.randint(1, n)) for (i, k), n in want.items() if under and r.random() < .6)], [f"{item} 64", "cobblestone 64", "diamond_pickaxe"], "{x-3}.5 {y} {z1}.5 -90 0", 75))
     E.report(b, number, doc, runs)
 
 
@@ -171,7 +177,7 @@ def heart(b):
 
 def dried(b):
     "V3: a dried ghast that got wet"
-    order(b, "V3 dried", dried.__doc__, (2, 1, 1), ["dried_ghast[facing=north,hydration=0,waterlogged=true]", "cobblestone"], [0, 1], ["setblock {x} {y} {z+1} stone", "setblock {x} {y} {z-1} stone", "setblock {x-1} {y} {z} stone", "setblock {x+1} {y} {z} stone", "setblock {x} {y} {z} dried_ghast[facing=north,hydration=2,waterlogged=true]", "setblock {x+1} {y} {z} air"], ["cobblestone 64", "dried_ghast 8", "diamond_pickaxe", "water_bucket"], "dried_ghast")
+    order(b, "V3 dried", dried.__doc__, (1, 2, 1), ["dried_ghast[facing=north,hydration=0,waterlogged=true]", "cobblestone"], [0, 1], ["setblock {x} {y} {z+1} stone", "setblock {x} {y} {z-1} stone", "setblock {x-1} {y} {z} stone", "setblock {x+1} {y} {z} stone", "setblock {x} {y} {z} dried_ghast[facing=north,hydration=2,waterlogged=true]"], ["cobblestone 64", "dried_ghast 8", "diamond_pickaxe", "water_bucket"], "dried_ghast")
 
 
 def shelf(b):

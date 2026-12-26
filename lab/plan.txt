@@ -1,13 +1,13 @@
-# helper V3: what is new in the newer versions, with its mends (group 24) and without (group 21)
-Vb1.21.5 | known_V3 | p1.21.5 vs o1.21.5 | litter petals heart dried shelf statue candles
-& Vb1.21.5b | known_V3 | p1.21.5 vs o1.21.5 | chain find bed lines goals chat
-Vb1.21.8 | known_V3 | p1.21.8 vs o1.21.8 | litter petals heart dried shelf statue candles
-& Vb1.21.8b | known_V3 | p1.21.8 vs o1.21.8 | chain find bed lines goals chat
-Vb1.21.10 | known_V3 | p1.21.10 vs o1.21.10 | litter petals heart dried shelf statue candles
-& Vb1.21.10b | known_V3 | p1.21.10 vs o1.21.10 | chain find bed lines goals chat
-Vb1.21.11 | known_V3 | p1.21.11 vs o1.21.11 | litter petals heart dried shelf statue candles
-& Vb1.21.11b | known_V3 | p1.21.11 vs o1.21.11 | chain find bed lines goals chat
-Vb26.1 | known_V3 | p26.1 vs o26.1 | litter petals heart dried shelf statue candles
-& Vb26.1b | known_V3 | p26.1 vs o26.1 | chain find bed lines goals chat
-Vb26.2 | known_V3 | p26.2 vs o26.2 | litter petals heart dried shelf statue candles
-& Vb26.2b | known_V3 | p26.2 vs o26.2 | chain find bed lines goals chat
+# helper V3 again, the older build first: petals on grass, a dried ghast in a closed basin, bridges with the server 100 ms away, geysers with walls beside the pool
+Vc1.21.5 | known_V3 | o1.21.5 vs p1.21.5 | petals dried bridge
+& Vc1.21.5b | known_V3 | o1.21.5 vs p1.21.5 | farm forest --n 2
+Vc1.21.8 | known_V3 | o1.21.8 vs p1.21.8 | petals dried bridge
+& Vc1.21.8b | known_V3 | o1.21.8 vs p1.21.8 | farm forest --n 2
+Vc1.21.10 | known_V3 | o1.21.10 vs p1.21.10 | petals dried bridge
+& Vc1.21.10b | known_V3 | o1.21.10 vs p1.21.10 | farm forest --n 2
+Vc1.21.11 | known_V3 | o1.21.11 vs p1.21.11 | petals dried bridge
+& Vc1.21.11b | known_V3 | o1.21.11 vs p1.21.11 | farm forest --n 2
+Vc26.1 | known_V3 | o26.1 vs p26.1 | petals dried bridge
+& Vc26.1b | known_V3 | o26.1 vs p26.1 | farm forest --n 2
+Vc26.2 | known_V3 | o26.2 vs p26.2 | petals dried bridge
+& Vc26.2b | known_V3 | o26.2 vs p26.2 | geyser farm forest
