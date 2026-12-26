@@ -43,6 +43,7 @@ import baritone.pathing.calc.FirstSteps;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.LavaSwim;
 import baritone.pathing.movement.MovementHelper;
+import baritone.pathing.movement.movements.MovementTraverse;
 import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
 import baritone.process.ElytraProcess;
@@ -154,6 +155,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     private BetterBlockPos expectedSegmentStart;
 
+    private boolean holdingOn; // sneaking on top of something that isn't a block
+    private static final int MAX_FALL_OFF_A_CREATURE = 7; // four high itself, and that's two hearts
     private boolean floating; // from when we levitate until we're down again
     private Vec3 lastGround; // where that began
 
@@ -226,9 +229,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
         expectedSegmentStart = pathStart();
         baritone.getPathingControlManager().preTick();
+        if (holdingOn) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false); // if the path wants that it says so again
+        }
         if (!dodgeLava() && (pauseRequestedLastTick || !floatBack())) {
             tickPath();
         }
+        holdOn();
         keepElytraShut();
         ticksElapsedSoFar++;
         dispatchEvents();
@@ -783,8 +790,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     void stopBeforeTheEdge(boolean ended) {
         LocalPlayer player = ctx.player();
         Vec3 speed = player.getDeltaMovement();
-        // the game itself takes anything slower for standing
-        boolean slides = player.onGround() && Math.max(Math.abs(speed.x), Math.abs(speed.z)) >= 0.003D && ticksSliding < 100
+        // the game itself takes anything slower for standing. since 1.21.5 it goes by both directions together
+        boolean slides = player.onGround() && speed.horizontalDistance() >= 0.003D && ticksSliding < 100
                 && !player.getAbilities().flying && !player.isPassenger() && !baritone.getElytraProcess().isActive(); // that one wants to jump off
         if (slides && (ticksSliding > 0 || ended && slidesOverAnEdge(speed))) {
             ticksSliding++;
@@ -793,6 +800,39 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             ticksSliding = 0;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false);
         }
+    }
+
+    /**
+     * We can stand on some creatures, high up on a happy ghast for example, but a search doesn't know of them. It leads over
+     * blocks that nothing is there to place against. Sneaking we can try that, and find another way or give up, without
+     * walking off. Only where the path leads down onto a floor, or jumps to one, we have to let go
+     */
+    void holdOn() {
+        LocalPlayer player = ctx.player();
+        if (current == null || pausedThisTick) {
+            holdingOn &= player.onGround() && player.getDeltaMovement().horizontalDistance() >= 0.003D; // until we stand
+        } else {
+            holdingOn = false;
+            List<IMovement> steps = current.getPath().movements();
+            if (current.getPosition() < steps.size() && player.onGround() && !player.isPassenger() && !player.getAbilities().flying
+                    && !baritone.getElytraProcess().isActive() && !MovementHelper.canWalkOn(ctx, expectedSegmentStart.below())) {
+                IMovement step = steps.get(current.getPosition());
+                holdingOn = (step instanceof MovementTraverse || !MovementHelper.canWalkOn(ctx, step.getDest().below())) && isHighUp();
+            }
+        }
+        if (holdingOn) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
+        }
+    }
+
+    private boolean isHighUp() {
+        BetterBlockPos below = ctx.playerFeet().below();
+        int top = below.y;
+        while (below.y >= ctx.world().getMinY() && MovementHelper.canWalkThrough(ctx, below) && !MovementHelper.isWater(ctx, below)) {
+            below = below.below();
+        }
+        // from the back of a happy ghast that has landed we walk off, that costs half a heart
+        return !MovementHelper.isWater(ctx, below) && (top - below.y > MAX_FALL_OFF_A_CREATURE || !MovementHelper.canWalkOn(ctx, below));
     }
 
     private boolean slidesOverAnEdge(Vec3 speed) {

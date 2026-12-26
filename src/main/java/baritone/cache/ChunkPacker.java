@@ -293,11 +293,20 @@ public final class ChunkPacker {
         // however, this failed in the nether when you were near a nether fortress
         // because fences check their adjacent blocks in the world for their fence connection status to determine AABB shape
         // this caused a nullpointerexception when we saved chunks on unload, because they were unable to check their neighbors
-        if (block instanceof AirBlock || block instanceof TallGrassBlock || block instanceof DoublePlantBlock || block instanceof FlowerBlock) {
+        if (block instanceof AirBlock || block instanceof TallGrassBlock || block instanceof DoublePlantBlock || block instanceof FlowerBlock || isNewPlant(block)) {
             return PathingBlockType.AIR;
         }
 
         return PathingBlockType.SOLID;
+    }
+
+    /**
+     * The plants of 1.21.5, none of which is of one of the classes above. A forest is full of leaf litter, and under its
+     * leaves we would remember stone in place of every bit of it
+     */
+    private static boolean isNewPlant(Block block) {
+        return block == Blocks.LEAF_LITTER || block == Blocks.WILDFLOWERS || block == Blocks.BUSH || block == Blocks.FIREFLY_BUSH
+                || block == Blocks.SHORT_DRY_GRASS || block == Blocks.TALL_DRY_GRASS || block == Blocks.CACTUS_FLOWER;
     }
 
     public static BlockState pathingTypeToBlock(PathingBlockType type, DimensionType dimension, ResourceKey<Level> dimensionId) {

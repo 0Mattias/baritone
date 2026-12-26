@@ -119,6 +119,7 @@ public class ChunkPackerTest {
                 Blocks.SHORT_GRASS.defaultBlockState(),
                 Blocks.TALL_GRASS.defaultBlockState(),
                 Blocks.POPPY.defaultBlockState(),
+                Blocks.LEAF_LITTER.defaultBlockState(),
                 Blocks.CHEST.defaultBlockState(),
                 Blocks.ENDER_CHEST.defaultBlockState(),
                 Blocks.FURNACE.defaultBlockState(),
@@ -250,7 +251,7 @@ public class ChunkPackerTest {
         if (MovementHelper.avoidWalkingInto(state) || MovementHelper.isBottomSlab(state)) {
             return PathingBlockType.AVOID;
         }
-        if (block instanceof AirBlock || block instanceof TallGrassBlock || block instanceof DoublePlantBlock || block instanceof FlowerBlock) {
+        if (block instanceof AirBlock || block instanceof TallGrassBlock || block instanceof DoublePlantBlock || block instanceof FlowerBlock || newPlants().contains(block)) {
             return PathingBlockType.AIR;
         }
 
@@ -305,6 +306,26 @@ public class ChunkPackerTest {
         assertArrayEquals(data.toByteArray(), packed.toByteArray());
         assertArrayEquals(overview, packed.getOverview());
         assertEquals(special, packed.getRelativeBlocks());
+    }
+
+    // the ones of 1.21.5
+    private static List<Block> newPlants() {
+        return Arrays.asList(Blocks.LEAF_LITTER, Blocks.WILDFLOWERS, Blocks.BUSH, Blocks.FIREFLY_BUSH, Blocks.SHORT_DRY_GRASS, Blocks.TALL_DRY_GRASS, Blocks.CACTUS_FLOWER);
+    }
+
+    @Test
+    public void theFloorOfAForestIsAsLowAsItIs() {
+        Block[] plants = newPlants().toArray(new Block[0]);
+        World world = new World(new ChunkPos(3, -5), 256, 0);
+        for (int x = 0; x < plants.length; x++) {
+            world.set(x, 10, 5, Blocks.DIRT.defaultBlockState());
+            world.set(x, 11, 5, plants[x].defaultBlockState());
+            world.set(x, 15, 5, Blocks.OAK_LEAVES.defaultBlockState()); // or else we'd remember the very block
+        }
+        CachedChunk packed = ChunkPacker.pack(world.middleSections(), 256, 0, world.middle, world);
+        for (int x = 0; x < plants.length; x++) {
+            assertEquals(plants[x].toString(), PathingBlockType.AIR, typeAt(packed, x, 11, 5));
+        }
     }
 
     private static BlockState any(Random rand, BlockState[] of) {

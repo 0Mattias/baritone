@@ -48,8 +48,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.PotentSulfurState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.StairsShape;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.*;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.AABB;
@@ -96,6 +99,12 @@ public interface MovementHelper extends ActionCosts, Helper {
      * Whether a bed blows up in this dimension, as in the Nether and the End
      */
     static boolean bedsExplode(Level world) {
+        // the game keeps this rule on the server. the dimension type that a client has never has it in it, so it says that
+        // beds are safe everywhere. it does know which type that is, and a server can have more than one nether
+        Holder<DimensionType> type = world.dimensionTypeRegistration();
+        if (type.is(BuiltinDimensionTypes.NETHER) || type.is(BuiltinDimensionTypes.END)) {
+            return true;
+        }
         return world.dimensionType().attributes().applyModifier(EnvironmentAttributes.BED_RULE, BedRule.CAN_SLEEP_WHEN_DARK).explodes();
     }
 
@@ -424,7 +433,7 @@ public interface MovementHelper extends ActionCosts, Helper {
             if (!up.getFluidState().isEmpty() || up.getBlock() instanceof LilyPadBlock) {
                 return false;
             }
-            return fluidState.getType() instanceof WaterFluid;
+            return fluidState.getType() instanceof WaterFluid && !isOverGeyser(bsi, x, y, z);
         }
 
         if (isLowObstacle(block)) {
@@ -438,6 +447,24 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
 
         return state.isPathfindable(PathComputationType.LAND);
+    }
+
+    /**
+     * Whether the water here is part of a geyser, which now and then throws whoever is in it up to twenty blocks into the
+     * air. That's potent sulfur with magma or lava below it, and up to four blocks of water on top
+     */
+    private static boolean isOverGeyser(BlockStateInterface bsi, int x, int y, int z) {
+        for (int below = 1; below <= 4; below++) {
+            BlockState state = bsi.get0(x, y - below, z);
+            if (state.getBlock() == Blocks.POTENT_SULFUR) {
+                PotentSulfurState sulfur = state.getValue(BlockStateProperties.POTENT_SULFUR_STATE);
+                return sulfur != PotentSulfurState.DRY && sulfur != PotentSulfurState.WET;
+            }
+            if (state.getFluidState().isEmpty()) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /**

@@ -773,6 +773,35 @@ public class FarmProcessTest {
         player.getInventory().setItem(0, new ItemStack(Items.WHEAT_SEEDS, 64));
     }
 
+    /**
+     * A cactus with a flower on it doesn't grow, and at one block high there's nothing else to harvest from it
+     */
+    @Test
+    public void theFlowerIsTakenOffACactus() throws Exception {
+        put(40, 69, 8, Blocks.SAND.defaultBlockState());
+        put(40, 70, 8, Blocks.CACTUS.defaultBlockState());
+        put(40, 71, 8, Blocks.CACTUS_FLOWER.defaultBlockState());
+        put(44, 69, 8, Blocks.GRASS_BLOCK.defaultBlockState()); // somebody's garden
+        put(44, 70, 8, Blocks.CACTUS_FLOWER.defaultBlockState());
+        farm.farm();
+        Goal goal = whereTo();
+        assertTrue(goal.isInGoal(41, 71, 8));
+        assertFalse(goal.isInGoal(45, 70, 8));
+    }
+
+    @Test
+    public void aFlowerInAGardenIsNoCropToWaitFor() throws Exception {
+        settings.farmWaitForGrowth.value = true;
+        put(44, 69, 8, Blocks.GRASS_BLOCK.defaultBlockState());
+        put(44, 70, 8, Blocks.CACTUS_FLOWER.defaultBlockState());
+        farm.farm();
+        long end = System.currentTimeMillis() + 60000;
+        while (TestBaritone.get(FarmProcess.class, farm, "locations") == null && System.currentTimeMillis() < end) {
+            tick();
+        }
+        assertFalse("waits for nothing", farm.isActive());
+    }
+
     // it never gets anywhere in here, as nothing ever gets planted
     private int clicksUntilItGoesTo(int x, int y, int z) throws Exception {
         int clicks = 0;

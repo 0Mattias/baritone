@@ -291,7 +291,7 @@ public final class PathRenderer implements IRenderer {
             boolean batch = Arrays.stream(((GoalComposite) goal).goals()).allMatch(IGoalRenderPos.class::isInstance);
             BufferBuilder buf = bufferBuilder;
             if (batch) {
-                buf = IRenderer.startLines(color, settings.goalRenderLineWidthPixels.value);
+                buf = IRenderer.startLines(color);
             }
             for (Goal g : ((GoalComposite) goal).goals()) {
                 if (inView != null && g instanceof IGoalRenderPos) {
