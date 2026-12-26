@@ -27,6 +27,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
 
@@ -86,6 +88,32 @@ public class ServerWorldsLobbyTest {
         assertEquals("the second one can be another server, all the others have the home of the last one", 1, gone);
     }
 
+    /**
+     * The number is made up when we log in, and stays the same until we leave
+     */
+    @Test
+    public void madeUpOnlyForEachLogin() throws IOException {
+        for (boolean lobby : new boolean[]{false, true}) {
+            parent = folder.getRoot().toPath().resolve("lobby " + lobby);
+            overworld = parent.resolve("minecraft").resolve("overworld_384");
+            Path nether = overworld.resolveSibling("the_nether_128");
+            int gone = 0;
+            for (int evening = 0; evening < 12; evening++) {
+                if (lobby) {
+                    go(42, true);
+                }
+                long seed = random.nextLong();
+                WorldProvider game = new WorldProvider(TestBaritone.with(TestBaritone.context((proxy, method, args) -> null)));
+                Path first = game.folderFor(parent, overworld, Level.OVERWORLD, seed, !lobby);
+                Files.createDirectories(first); // the game does that when it goes there
+                game.folderFor(parent, nether, Level.NETHER, seed, false);
+                assertEquals("evening " + evening, first, game.folderFor(parent, overworld, Level.OVERWORLD, seed, false));
+                gone += homeOf(evening, first) ? 0 : 1;
+            }
+            assertEquals("lobby " + lobby, lobby ? 1 : 0, gone);
+        }
+    }
+
     @Test
     public void afterMoreThanAnyoneKeepsApart() {
         go(42, true);
@@ -107,6 +135,27 @@ public class ServerWorldsLobbyTest {
         for (int realm = 0; realm < 5; realm++) {
             Path folder = ServerWorlds.realm(overworld, 100 + realm);
             assertEquals(realm + 1, new WaypointCollection(folder.resolve("waypoints")).getMostRecentByTag(IWaypoint.Tag.HOME).getLocation().x);
+        }
+    }
+
+    /**
+     * The first evening on a network: hub, survival, the nether and back, creative
+     */
+    @Test
+    public void theNextServerDoesNotHaveTheHomeOfTheLastOne() throws IOException {
+        for (boolean trip : new boolean[]{false, true}) {
+            parent = folder.getRoot().toPath().resolve("network" + trip);
+            overworld = parent.resolve("minecraft").resolve("overworld_384");
+            Path nether = overworld.resolveSibling("the_nether_128");
+            Files.createDirectories(go(1, true));
+            WorldProvider survival = new WorldProvider(TestBaritone.with(TestBaritone.context((proxy, method, args) -> null)));
+            Path home = Files.createDirectories(survival.folderFor(parent, overworld, Level.OVERWORLD, 2, false));
+            homeOf(1, home);
+            if (trip) {
+                Files.createDirectories(survival.folderFor(parent, nether, Level.NETHER, 2, false));
+                assertEquals(home, survival.folderFor(parent, overworld, Level.OVERWORLD, 2, false));
+            }
+            assertEquals(null, new WaypointCollection(go(3, false).resolve("waypoints")).getMostRecentByTag(IWaypoint.Tag.HOME));
         }
     }
 }
