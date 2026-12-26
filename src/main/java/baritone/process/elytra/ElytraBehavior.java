@@ -755,10 +755,10 @@ public final class ElytraBehavior implements Helper {
         if (this.remainingSetBackTicks > 0) {
             this.remainingSetBackTicks--;
         }
-        if (!this.getAttachedFirework().isPresent()) {
-            this.minimumBoostTicks = 0;
-        } else {
+        if (this.getAttachedFirework().isPresent()) {
             this.unansweredFireworkTicks = 0;
+        } else if (this.unansweredFireworkTicks <= 0) { // or it's on its way here, and will burn for that long
+            this.minimumBoostTicks = 0;
         }
 
         // Reset rendered elements
