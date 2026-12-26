@@ -29,6 +29,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.schematic.CompositeSchematic;
 import baritone.api.schematic.FillSchematic;
+import baritone.api.schematic.ISchematic;
 import baritone.api.schematic.ReplaceSchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
@@ -83,6 +84,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
@@ -172,6 +174,11 @@ public class BuilderTickTest {
         }
 
         @Override
+        public boolean isSpectator() {
+            return false;
+        }
+
+        @Override
         public boolean isSwimming() {
             return false;
         }
@@ -232,6 +239,7 @@ public class BuilderTickTest {
     private LevelChunk chunk;
     private TestLevel world;
     private TestPlayer player;
+    private TestPlayer friend; // who isn't us, in the tests that have one
     private BetterBlockPos feet;
     private BlockPos lookingAt;
     private double reach = 4.5;
@@ -335,7 +343,7 @@ public class BuilderTickTest {
                 case "isLookingAt":
                     return args[0].equals(lookingAt);
                 case "entitiesStream":
-                    return Stream.of(player);
+                    return friend == null ? Stream.of(player) : Stream.of(player, friend);
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -2676,5 +2684,84 @@ public class BuilderTickTest {
         builder.build("wall", new FillSchematic(3, 5, 1, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(11, 61, 12));
         PathingCommand command = builder.onTick(false, true);
         assertFalse("goes to " + command.goal, goesInto(command, 12, 62, 12)); // not diving
+    }
+
+    // what it lacks for the first one is missing for good, so that waits, and then there's another one
+    private void buildAfterOneThatWaits(BlockState wanted, BlockState besideIt, ISchematic then, Vec3i at) {
+        standAt(14, 64, 9);
+        builder.build("house", new StaticSchematic(new BlockState[][][]{{{wanted}}, {{besideIt}}, {{Blocks.DIAMOND_BLOCK.defaultBlockState()}}}), new Vec3i(11, 64, 9));
+        for (int tick = 0; tick < 30; tick++) {
+            builder.onTick(false, true);
+        }
+        assertTrue(builder.isPaused());
+        chat.clear();
+        builder.build("other", then, at);
+        for (int tick = 0; tick < 30 && builder.isActive(); tick++) {
+            builder.onTick(false, true);
+        }
+        assertFalse(builder.isActive());
+    }
+
+    /**
+     * The doors of the one before aren't in the next plan, and asking it about them would throw
+     */
+    @Test
+    public void forgetsTheDoorsOfTheBuildBefore() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        put(11, 64, 9, shut.setValue(BlockStateProperties.OPEN, true));
+        BlockState[][][] nothing = {{{null}}, {{air}}};
+        CompositeSchematic area = new CompositeSchematic(0, 0, 0);
+        area.put(new FillSchematic(2, 2, 2, air), 0, 0, 0);
+        buildAfterOneThatWaits(shut, air, new FillSchematic(1, 1, 1, Blocks.STONE.defaultBlockState()), new Vec3i(2, 64, 2));
+        buildAfterOneThatWaits(shut, air, new StaticSchematic(nothing), new Vec3i(11, 64, 9));
+        buildAfterOneThatWaits(shut, air, area, new Vec3i(13, 66, 13));
+    }
+
+    @Test
+    public void forgetsTheChestsOfTheBuildBefore() {
+        BlockState small = Blocks.CHEST.defaultBlockState();
+        put(11, 64, 9, small);
+        put(12, 64, 9, small);
+        buildAfterOneThatWaits(small.setValue(BlockStateProperties.CHEST_TYPE, ChestType.LEFT), small.setValue(BlockStateProperties.CHEST_TYPE, ChestType.RIGHT),
+                new FillSchematic(1, 1, 1, Blocks.STONE.defaultBlockState()), new Vec3i(2, 64, 2));
+        assertFalse("says " + chat, chat.stream().anyMatch(line -> line.contains("small chests")));
+    }
+
+    /**
+     * In creative it's gone at once, and comes out of the hand flat. The server turns it a moment later
+     */
+    @Test
+    public void aCornerThatIsLaidOnceMoreGetsItsTimeToTurn() {
+        put(10, 64, 11, rail(RailShape.EAST_WEST));
+        put(11, 64, 12, rail(RailShape.NORTH_SOUTH));
+        put(11, 64, 11, rail(RailShape.NORTH_WEST));
+        buildACorner();
+        assertTrue(ticksUntil(this::clicks) >= 0);
+        put(11, 64, 11, Blocks.AIR);
+        builder.onTick(false, true);
+        put(11, 64, 11, rail(RailShape.EAST_WEST));
+        assertTrue(ticksUntil(this::clicks) >= 15);
+    }
+
+    /**
+     * A trapdoor in a floor that is to stand open in the end
+     */
+    @Test
+    public void doesNotOpenATrapdoorBelowSomebody() {
+        BlockState shut = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.HALF, Half.TOP);
+        put(11, 63, 9, shut);
+        standAt(12, 64, 9);
+        lookingAt = new BlockPos(11, 63, 9);
+        friend = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.set(Entity.class, friend, "level", world);
+        TestBaritone.set(Entity.class, friend, "bb", new AABB(11.2, 64, 9.2, 11.8, 65.8, 9.8));
+        builder.build("lid", new StaticSchematic(new BlockState[][][]{{{shut.setValue(BlockStateProperties.OPEN, true)}}}), new Vec3i(11, 63, 9));
+        for (int tick = 0; tick < 200; tick++) {
+            builder.onTick(false, true);
+            assertFalse(baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+        }
+        friend = null;
+        assertTrue(ticksUntil(() -> baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) >= 0);
     }
 }
