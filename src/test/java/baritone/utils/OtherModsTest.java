@@ -221,6 +221,57 @@ public class OtherModsTest {
     }
 
     /**
+     * A mod whose process is started again by its own tick handler whenever it isn't active
+     */
+    @Test
+    public void aProcessThatStartsItselfAgainDoesNotEndThePlayersCommand() {
+        Addon stubborn = new Addon();
+        Addon mine = new Addon();
+        stubborn.active = true;
+        manager.preTick();
+        assertSame(stubborn, manager.mostRecentInControl().orElse(null));
+        mine.active = true;
+        for (int i = 0; i < 50; i++) {
+            manager.preTick();
+            assertSame("the command is over", mine, manager.mostRecentInControl().orElse(null));
+            stubborn.active = i % 3 == 0; // and not always in the next tick
+        }
+        // it goes on afterwards
+        mine.active = false;
+        stubborn.active = true;
+        manager.preTick();
+        assertSame(stubborn, manager.mostRecentInControl().orElse(null));
+        // and what is started long after it was pushed aside is something new
+        mine.active = true;
+        for (int i = 0; i < 30; i++) {
+            manager.preTick();
+        }
+        stubborn.active = true;
+        manager.preTick();
+        assertSame(stubborn, manager.mostRecentInControl().orElse(null));
+        assertFalse(mine.active);
+    }
+
+    @Test
+    public void aPauseThatComesAndGoesStillPausesTheNextCommand() {
+        Addon pause = new Addon();
+        pause.temporary = true;
+        Addon mine = new Addon();
+        pause.active = true;
+        manager.preTick();
+        assertSame(pause, manager.mostRecentInControl().orElse(null));
+        mine.active = true;
+        manager.preTick(); // what was told last goes first
+        assertSame(mine, manager.mostRecentInControl().orElse(null));
+        pause.active = false;
+        manager.preTick();
+        pause.active = true;
+        manager.preTick();
+        assertSame("there's something to fight", pause, manager.mostRecentInControl().orElse(null));
+        assertTrue(mine.active);
+    }
+
+    /**
      * A pause that is always active and defers as long as it has nothing to do, like our InventoryPauserProcess
      */
     @Test

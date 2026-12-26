@@ -167,6 +167,25 @@ public class SwarmTripTest {
     }
 
     /**
+     * In a cave it circled against the roof for half a minute, asked for a route, and did the same for another half
+     */
+    @Test
+    public void climbsNoFurtherThanARoof() {
+        for (int high = 12; high <= 72; high += 4) {
+            final SwarmTripTest it = new SwarmTripTest();
+            it.sky.fireworks = 200;
+            it.sky.roof = FLOOR + high;
+            int ticks = 0;
+            for (; ticks < 2000 && !it.stageIs("way"); ticks++) {
+                it.run(1, travel(3000, 80, 0, ""));
+            }
+            assertTrue(high + ": " + ticks + " ticks, " + it.sky.used + " fireworks", ticks < 300 && it.sky.used <= 12);
+            assertEquals(1, it.sky.routesAsked);
+            assertEquals(high + " high", 20, it.sky.health, 0);
+        }
+    }
+
+    /**
      * Under a ledge two blocks up, a real bot jumped for over a minute, each time on the tick after its glide had ended
      */
     @Test

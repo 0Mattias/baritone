@@ -78,6 +78,13 @@ public class WorldData implements IWorldData {
         return players == 0 && saving == 0;
     }
 
+    /**
+     * Whether somebody else has changed the files
+     */
+    final boolean isReplaced() {
+        return cache.isReplaced() || waypoints.isReplaced();
+    }
+
     @Override
     public ICachedWorld getCachedWorld() {
         return this.cache;

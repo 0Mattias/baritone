@@ -135,6 +135,9 @@ public interface MovementHelper extends ActionCosts, Helper {
         // we assume that it's ALWAYS okay to break the block thats ABOVE liquid
         BlockState state = bsi.get0(x, y, z);
         Block block = state.getBlock();
+        if (!directlyAbove && isArmedHookOrWire(state)) {
+            return true; // what drops out of it lands on the wire
+        }
         if (!directlyAbove // it is fine to mine a block that has a falling block directly above, this (the cost of breaking the stacked fallings) is included in cost calculations
                 // therefore if directlyAbove is true, we will actually ignore if this is falling
                 && block instanceof FallingBlock // obviously, this check is only valid for falling blocks
@@ -329,6 +332,43 @@ public interface MovementHelper extends ActionCosts, Helper {
             }
         }
         return result;
+    }
+
+    /**
+     * What it takes to break that
+     */
+    static double costOfGettingLoose(CalculationContext context, BlockStateInterface bsi, BetterBlockPos src, BetterBlockPos dest) {
+        double cost = 0;
+        for (BetterBlockPos pos : whatHoldsUsDown(bsi, src, dest)) {
+            cost += getMiningDurationTicks(context, pos.x, pos.y, pos.z, false);
+        }
+        return cost < COST_INF ? cost : 0;
+    }
+
+    /**
+     * Whether it lies on water, where canWalkThrough says yes to it. We walk over it, but from below it's in the way
+     */
+    static boolean isLidOnWater(Block block) {
+        return block == Blocks.LILY_PAD || block instanceof CarpetBlock;
+    }
+
+    /**
+     * What it takes to get such a lid off the water that we swim up in
+     */
+    static double costOfLid(CalculationContext context, int x, int y, int z, BlockState lid) {
+        return costOfBreaking(context, x, y, z, lid, false);
+    }
+
+    /**
+     * The lid that costOfLid is about, on a way that leads up from src
+     */
+    static List<BetterBlockPos> lidAbove(BlockStateInterface bsi, BetterBlockPos src, BetterBlockPos dest) {
+        BetterBlockPos lid = src.above(2);
+        if (dest.y <= src.y || !isLidOnWater(bsi.get0(lid.x, lid.y, lid.z).getBlock())
+                || !isWater(bsi.get0(src.x, src.y, src.z)) || !isWater(bsi.get0(src.x, src.y + 1, src.z))) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(lid);
     }
 
     /**
@@ -531,6 +571,17 @@ public interface MovementHelper extends ActionCosts, Helper {
      */
     static boolean isArmedTripwire(BlockState state) {
         return state.getBlock() == Blocks.TRIPWIRE && state.getValue(TripWireBlock.ATTACHED);
+    }
+
+    static boolean isArmedHookOrWire(BlockState state) {
+        return isArmedTripwire(state) || state.getBlock() == Blocks.TRIPWIRE_HOOK && state.getValue(TripWireHookBlock.ATTACHED);
+    }
+
+    /**
+     * Whether it's sand or the like with nothing to lie on, so nobody can stand on it there
+     */
+    static boolean fallsAway(BlockState state, BlockState below) {
+        return state.getBlock() instanceof FallingBlock && FallingBlock.isFree(below);
     }
 
     static boolean avoidWalkingInto(BlockState state) {
@@ -1065,7 +1116,7 @@ public interface MovementHelper extends ActionCosts, Helper {
 
     static boolean hurtsToTouch(IPlayerContext ctx, BlockPos pos) {
         BlockState state = BlockStateInterface.get(ctx, pos);
-        return isLava(state) || state.getBlock() instanceof BaseFireBlock || state.is(Blocks.CACTUS);
+        return isLava(state) || state.getBlock() instanceof BaseFireBlock || state.is(Blocks.CACTUS) || isArmedTripwire(state);
     }
 
     /**

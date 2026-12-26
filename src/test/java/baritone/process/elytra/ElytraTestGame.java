@@ -113,6 +113,7 @@ public final class ElytraTestGame implements IPlayerContext {
         TestBaritone.set(Level.class, world, "dimension", dimension);
         TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(type));
+        TestBaritone.set(Entity.class, player, "level", world);
         baritone = TestBaritone.with(this);
     }
 

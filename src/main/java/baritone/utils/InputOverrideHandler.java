@@ -30,6 +30,7 @@ import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,6 +41,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * An interface with the game's control system allowing the ability to
@@ -59,6 +61,13 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
     private final BlockBreakHelper blockBreakHelper;
     private final BlockPlaceHelper blockPlaceHelper;
     private final Refused refused = new Refused();
+
+    // a block that we may not place comes back into the bag as well
+    private static final int TICKS_TO_GET_BACK = 40;
+    private long now;
+    private long placed = -TICKS_TO_GET_BACK;
+    private long gained = Long.MIN_VALUE / 2; // when something last came into the bag
+    private int items; // in the bag
 
     public InputOverrideHandler(Baritone baritone) {
         super(baritone);
@@ -110,6 +119,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         }
         baritone.getSwarmProcess().guardClicks();
         Level world = ctx.world();
+        lookIntoTheBag();
         if (refused.tick(pos -> world.getBlockState(pos), this::hasOtherReason)) {
             Helper.HELPER.logDirect("The server puts back what I break or place here, so I'll leave that alone for five minutes");
         }
@@ -147,19 +157,46 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         blockPlaceHelper.tick(right);
     }
 
-    private void noteChange(Level world, BlockPos pos, BlockState before) {
+    void noteChange(Level world, BlockPos pos, BlockState before) {
         BlockState after = world.getBlockState(pos);
         // a plant that the server doesn't want there says nothing about the place, it can be too dark for it. #farm counts those
         if (after != before && !(after.getBlock() instanceof VegetationBlock)) {
+            if (before.canBeReplaced()) {
+                placed = now;
+            }
+            if (!refused.isWaiting()) {
+                items = countItems();
+            }
             refused.changed(pos, before);
         }
+    }
+
+    void lookIntoTheBag() {
+        now++;
+        if (!refused.isWaiting()) {
+            return;
+        }
+        int count = countItems();
+        if (count > items && now - placed > TICKS_TO_GET_BACK) {
+            gained = now;
+        }
+        items = count;
+    }
+
+    private int countItems() {
+        return Stream.concat(ctx.player().getInventory().getNonEquipmentItems().stream(), ctx.player().getInventory().offhand.stream()).mapToInt(ItemStack::getCount).sum();
     }
 
     /**
      * Whether a block can be back for some reason that has nothing to do with who may build there
      */
     boolean hasOtherReason(BlockPos pos, long ticks) {
-        return wasDroppedAt(pos, ticks) || isSomebodyInTheWay(pos);
+        return wasDroppedAt(pos, ticks) || cameIntoTheBag(pos, ticks) || isSomebodyInTheWay(pos);
+    }
+
+    // a generator or a mine can put the block back before anybody sees a hole, and what it drops right into the bag
+    private boolean cameIntoTheBag(BlockPos pos, long ticks) {
+        return now - gained <= ticks && !ctx.world().getBlockState(pos).canBeReplaced();
     }
 
     private boolean wasDroppedAt(BlockPos pos, long ticks) {

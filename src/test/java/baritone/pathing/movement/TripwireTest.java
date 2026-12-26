@@ -24,6 +24,7 @@ import baritone.pathing.movement.movements.MovementTraverse;
 import baritone.utils.pathing.MutableMoveResult;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.TripWireBlock;
+import net.minecraft.world.level.block.TripWireHookBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -65,6 +66,23 @@ public class TripwireTest {
     public void stringThatBelongsToNoTrapCanGo() {
         assertTrue(cost(wire(false)) < ActionCosts.COST_INF);
         assertFalse(MovementHelper.avoidBreaking(with(wire(false)), 1, FLOOR + 1, 0, wire(false)));
+    }
+
+    /**
+     * A block that he digs beside it drops onto the wire, and that sets off the trap as well
+     */
+    @Test
+    public void nothingIsDugNextToIt() {
+        for (BlockState next : new BlockState[]{wire(true), Blocks.TRIPWIRE_HOOK.defaultBlockState().setValue(TripWireHookBlock.ATTACHED, true)}) {
+            assertEquals(ActionCosts.COST_INF, digBeside(next), 0);
+        }
+        for (BlockState next : new BlockState[]{wire(false), Blocks.TRIPWIRE_HOOK.defaultBlockState()}) {
+            assertTrue(digBeside(next) < ActionCosts.COST_INF);
+        }
+    }
+
+    private static double digBeside(BlockState next) {
+        return MovementTraverse.cost(with(next).with(1, FLOOR + 1, 1, Blocks.STONE).context(), 0, FLOOR + 1, 1, 1, 1);
     }
 
     @Test

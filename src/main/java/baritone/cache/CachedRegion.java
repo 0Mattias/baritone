@@ -238,13 +238,33 @@ public final class CachedRegion implements ICachedRegion {
             CacheFiles.keepCopy(regionFile);
             return;
         }
+        take(saved, Long.MAX_VALUE);
+    }
+
+    /**
+     * @param other A region with the same position that nobody else has
+     * @param until Leaves out what was seen later than that
+     */
+    synchronized final void take(CachedRegion other, long until) {
         for (int x = 0; x < 32; x++) {
             for (int z = 0; z < 32; z++) {
-                CachedChunk theirs = saved.chunks[x][z];
-                if (theirs != null && (chunks[x][z] == null || chunks[x][z].cacheTimestamp < theirs.cacheTimestamp)) {
+                CachedChunk theirs = other.chunks[x][z];
+                if (theirs != null && theirs.cacheTimestamp <= until && (chunks[x][z] == null || chunks[x][z].cacheTimestamp < theirs.cacheTimestamp)) {
                     chunks[x][z] = theirs;
+                    hasUnsavedChanges = true;
                 }
             }
+        }
+    }
+
+    /**
+     * Whether the file isn't the one that was last loaded or saved here
+     */
+    final synchronized boolean isReplaced(String directory) {
+        try {
+            return fileVersion != null && !fileVersion.equals(CacheFiles.version(getRegionFile(Paths.get(directory), this.x, this.z)));
+        } catch (IOException e) {
+            return false;
         }
     }
 

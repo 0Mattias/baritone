@@ -634,6 +634,7 @@ final class TestYard implements AutoCloseable {
     private static final class Chunks extends ClientChunkCache implements IClientChunkProvider {
 
         private LevelChunk chunk;
+        private LevelChunk around; // with nothing in it, once they're loaded too
 
         private Chunks() {
             super(null, 0);
@@ -641,12 +642,12 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
-            return x == 0 && z == 0 ? chunk : null;
+            return x == 0 && z == 0 ? chunk : around;
         }
 
         @Override
         public boolean hasChunk(int x, int z) {
-            return x == 0 && z == 0;
+            return x == 0 && z == 0 || around != null;
         }
 
         @Override
@@ -706,18 +707,10 @@ final class TestYard implements AutoCloseable {
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "gameMode", null));
         restore.add(() -> TestBaritone.set(Minecraft.class, mc, "options", null));
 
-        LevelChunkSection[] sections = new LevelChunkSection[24];
-        for (int i = 0; i < sections.length; i++) {
-            sections[i] = new LevelChunkSection(new PalettedContainer<>(Blocks.AIR.defaultBlockState(), Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null);
-        }
         Chunks chunks = TestBaritone.allocate(Chunks.class);
         ClientLevel world = TestBaritone.allocate(World.class);
-        chunk = TestBaritone.allocate(LevelChunk.class);
+        chunk = emptyChunk(new ChunkPos(0, 0), world);
         chunks.chunk = chunk;
-        TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
-        TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", new ChunkPos(0, 0));
-        TestBaritone.set(ChunkAccess.class, chunk, "levelHeightAccessor", LevelHeightAccessor.create(-64, 384));
-        TestBaritone.set(LevelChunk.class, chunk, "level", world);
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
         TestBaritone.set(ClientLevel.class, world, "players", players);
         TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());
@@ -798,6 +791,8 @@ final class TestYard implements AutoCloseable {
                     return me.position();
                 case "playerFeet":
                     return feet;
+                case "playerMotion":
+                    return me.getDeltaMovement();
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -822,6 +817,26 @@ final class TestYard implements AutoCloseable {
         List<IBaritone> all = (List<IBaritone>) TestBaritone.get(BaritoneProvider.class, BaritoneAPI.getProvider(), "all");
         all.add(baritone);
         restore.add(() -> all.remove(baritone));
+    }
+
+    private static LevelChunk emptyChunk(ChunkPos pos, Level world) {
+        LevelChunkSection[] sections = new LevelChunkSection[24];
+        for (int i = 0; i < sections.length; i++) {
+            sections[i] = new LevelChunkSection(new PalettedContainer<>(Blocks.AIR.defaultBlockState(), Strategy.createForBlockStates(Block.BLOCK_STATE_REGISTRY)), null);
+        }
+        LevelChunk chunk = TestBaritone.allocate(LevelChunk.class);
+        TestBaritone.set(ChunkAccess.class, chunk, "sections", sections);
+        TestBaritone.set(ChunkAccess.class, chunk, "chunkPos", pos);
+        TestBaritone.set(ChunkAccess.class, chunk, "levelHeightAccessor", LevelHeightAccessor.create(-64, 384));
+        TestBaritone.set(LevelChunk.class, chunk, "level", world);
+        return chunk;
+    }
+
+    /**
+     * The chunks around this one are loaded too. There's nothing in them
+     */
+    void surround() {
+        ((Chunks) world().getChunkSource()).around = emptyChunk(new ChunkPos(1, 1), me.level());
     }
 
     /**

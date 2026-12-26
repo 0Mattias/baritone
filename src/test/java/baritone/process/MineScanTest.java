@@ -71,6 +71,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -360,5 +361,52 @@ public class MineScanTest {
             Thread.sleep(10);
         }
         fail("never looked any further");
+    }
+
+    // it digs the ones that it goes to, and picks nothing up
+    private void digsBoth(MineProcess process, int first, int second) throws Exception {
+        int now = first;
+        for (int tick = 0; tick < 1000; tick++) {
+            PathingCommand command = process.onTick(false, true);
+            assertNotNull("ended", command);
+            if (command.goal != null && command.goal.isInGoal(8, now, 8)) {
+                if (now == second) {
+                    return;
+                }
+                put(8, first, 8, 1);
+                put(8, second, 8, 2); // it was too far down on the list, or only came to light now
+                now = second;
+            }
+            Thread.sleep(10);
+        }
+        fail("never goes to the one at " + now);
+    }
+
+    /**
+     * Within a few seconds of a long scan there's no other, and then nothing says that this was the last one
+     */
+    @Test
+    public void theLastOneItKnowsOfIsNotTheLastThereIs() throws Exception {
+        set(settings.allowOnlyExposedOres, true);
+        set(settings.mineScanDroppedItems, false);
+        set(settings.legitMine, false);
+        set(settings.exploreForBlocks, false);
+        set(settings.mineGoalUpdateInterval, 5);
+        set(settings.notificationOnMineFail, false);
+        set(settings.logger, message -> {});
+        set(settings.assumeExternalAutoTool, true); // there is none
+        put(8, 100, 8, 2);
+        MineProcess process = new MineProcess(baritone());
+        process.mine(0, new BlockOptionalMetaLookup(Blocks.COAL_ORE));
+        digsBoth(process, 100, 120);
+        put(8, 120, 8, 1);
+        for (int tick = 0; tick < 1000; tick++) {
+            if (process.onTick(false, true) == null) {
+                assertFalse(process.isActive());
+                return;
+            }
+            Thread.sleep(10);
+        }
+        fail("never ends");
     }
 }
