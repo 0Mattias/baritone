@@ -107,6 +107,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
@@ -871,6 +872,104 @@ public class BuilderTickTest {
         assertTrue(builder.isPaused());
         assertSays("Nobody can place these like that");
         assertSays("1x " + lantern);
+    }
+
+    private void place(BlockState[][][] plan, Vec3i at) {
+        for (int x = 0; x < plan.length; x++) {
+            for (int z = 0; z < plan[x].length; z++) {
+                for (int y = 0; y < plan[x][z].length; y++) {
+                    put(at.getX() + x, at.getY() + y, at.getZ() + z, plan[x][z][y]);
+                }
+            }
+        }
+    }
+
+    /**
+     * It put the outer ones and the upper ones first, and gave up on what was left behind them
+     */
+    @Test
+    public void takesOutWhatClosedTheWayToTheLastOne() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        BlockState[][][] plan = new BlockState[2][4][2];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, stairs));
+        Vec3i at = new Vec3i(11, 64, 9);
+        standAt(9, 64, 11);
+        builder.build("stairs", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(12, 64, 11, Blocks.AIR);
+        for (int i = 0; i < 2000 && wayIn() == null && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+        }
+        assertNotNull("says " + chat, wayIn());
+        @SuppressWarnings("unchecked")
+        Set<BetterBlockPos> out = (Set<BetterBlockPos>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut");
+        assertFalse(out.isEmpty());
+        for (BetterBlockPos pos : out) {
+            assertEquals(stairs, world.getBlockState(pos));
+            put(pos.x, pos.y, pos.z, Blocks.AIR);
+        }
+        BetterBlockPos stand = (BetterBlockPos) TestBaritone.get(wayIn().getClass(), wayIn(), "stand");
+        if (!stand.equals(feet)) {
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue("goes to " + command.goal, goesInto(command, stand.x, stand.y, stand.z) || goesInto(command, 13, 65, 11));
+        }
+        put(12, 64, 11, stairs);
+        PathingCommand command = builder.onTick(false, true);
+        assertNull(wayIn());
+        assertNotNull("puts them back", command.goal);
+        assertFalse(builder.isPaused());
+        place(plan, at);
+        builder.onTick(false, true);
+        assertSays("Done building");
+    }
+
+    @Test
+    public void leavesWhatStoodThereBefore() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        BlockState[][][] plan = new BlockState[2][4][2];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, stairs));
+        Vec3i at = new Vec3i(11, 64, 9);
+        place(plan, at);
+        put(12, 64, 11, Blocks.AIR);
+        standAt(9, 64, 11);
+        builder.build("stairs", new StaticSchematic(plan), at);
+        for (int i = 0; i < 2000 && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+            assertNull(wayIn());
+        }
+        assertSays("found no way to place them like this");
+    }
+
+    private Object wayIn() {
+        return TestBaritone.get(BuilderProcess.class, builder, "wayIn");
+    }
+
+    private void goTo(Goal goal) {
+        if (goal == null || goal.isInGoal(feet.x, feet.y, feet.z)) {
+            return;
+        }
+        for (boolean climbs : new boolean[]{false, true}) {
+            for (BlockPos stand : BlockPos.betweenClosed(feet.offset(-6, -1, -6), feet.offset(6, 2, 6))) {
+                if (!goal.isInGoal(stand.getX(), stand.getY(), stand.getZ()) || !world.getBlockState(stand).isAir() || !world.getBlockState(stand.above()).isAir() || !climbs && world.getBlockState(stand.below()).isAir()) {
+                    continue;
+                }
+                if (climbs) {
+                    put(stand.getX(), stand.getY() - 1, stand.getZ(), Blocks.DIRT);
+                }
+                standAt(stand.getX(), stand.getY(), stand.getZ());
+                return;
+            }
+        }
+        chat.add("no way to " + goal);
     }
 
     private PathingCommand doneWithFooting(BetterBlockPos... footing) {
