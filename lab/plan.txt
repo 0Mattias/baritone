@@ -1,5 +1,1 @@
-# helper Q: hits in the air. First flights in new worlds, flights with the server held back, all routes in both orders
-Q-fresh*3 | known_J | qlook vs olook | --n 8
-Q-hold*3 | known_J | qlook vs olook | --n 1 --again 7 --lag 0.4,0.6
-Q-routes | flights | q vs fork19 | routes --n 1
-Q-routes-swap | flights | fork19 vs q | routes --n 1
+# nothing to fly
