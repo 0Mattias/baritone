@@ -99,3 +99,4 @@ k1 8f04a9669c066c00b66240f135e6974f569d47d9 claude/known-K: says so when a build
 k2 6f8440c5a4922431cf123c37c51b5e0f275ce7ca claude/known-K: k1, and leaves a step that he needs again and again
 kL 32349c8fe3fcba678f4db31168e95bcf85cbb51d known faults L: lands in a low cave over lava
 kL2 1ed063598c29163d4c443f81b0e5544b77a55989 known faults L: and gets out of a pocket in the roof
+M1 aa6f43d2902e00837564be34fa9c40a51cc5a3c0 claude/known-M: g21, waits for the land around the goal, and goes on after a fall on the way to the jump
