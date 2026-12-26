@@ -124,16 +124,17 @@ public final class InventoryBehavior extends Behavior implements Helper {
      * Something that nothing goes on without is in there. Ask again until it's on the hotbar
      *
      * @param wanted What would do
+     * @param stays  What must not go into the bag for it
      * @return Whether there is such a thing, and we may move it
      */
-    public boolean fetch(Predicate<? super ItemStack> wanted) {
+    public boolean fetch(Predicate<? super ItemStack> wanted, Predicate<? super ItemStack> stays) {
         if (!mayMoveItems()) {
             return false;
         }
         NonNullList<ItemStack> items = ctx.player().getInventory().items;
         for (int i = 9; i < items.size(); i++) {
             if (wanted.test(items.get(i))) {
-                attemptToPutOnHotbar(i, slot -> false); // not to the first slot, a pickaxe that is faster on stone would push it out again
+                attemptToPutOnHotbar(i, slot -> stays.test(items.get(slot))); // not to the first slot, a pickaxe that is faster on stone would push it out again
                 return true;
             }
         }
@@ -220,8 +221,8 @@ public final class InventoryBehavior extends Behavior implements Helper {
 
     public boolean selectThrowawayForLocation(boolean select, int x, int y, int z) {
         BlockState belongs = baritone.getBuilderProcess().placeAt(x, y, z, baritone.bsi.get0(x, y, z));
-        // a carpet or a torch wouldn't hold us, and this is about having something to stand on
-        BlockState maybe = belongs == null || MovementHelper.canWalkOnBlockState(belongs) == Ternary.NO ? null : belongs;
+        // a carpet or a torch wouldn't hold us, nor would sand that falls into the lava below, and this is about having something to stand on
+        BlockState maybe = belongs == null || MovementHelper.canWalkOnBlockState(belongs) == Ternary.NO || MovementHelper.fallsAway(belongs, baritone.bsi.get0(x, y - 1, z)) ? null : belongs;
         if (maybe != null && throwaway(select, stack -> stack.getItem() instanceof BlockItem && maybe.equals(((BlockItem) stack.getItem()).getBlock().getStateForPlacement(new BlockPlaceContext(new UseOnContext(ctx.world(), ctx.player(), InteractionHand.MAIN_HAND, stack, new BlockHitResult(new Vec3(ctx.player().position().x, ctx.player().position().y, ctx.player().position().z), Direction.UP, ctx.playerFeet(), false)) {}))))) {
             return true; // gotem
         }

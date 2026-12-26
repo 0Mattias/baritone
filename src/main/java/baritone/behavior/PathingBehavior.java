@@ -101,6 +101,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private Goal failedGoal;
     private IBaritoneProcess failedFor; // and that's the one
     private boolean failedInTick; // and not between two
+    private boolean failedAtAStep; // there is a way, but something on it doesn't let us through
+    private boolean calcFailedAtAStep;
 
     // normally every chunk around the player is there. when one isn't, the server is slow, and a search that failed
     // because of that is tried again for half a minute before the process hears of it
@@ -254,6 +256,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             askedBy = failedFor;
             failedGoal = null;
             failedFor = null;
+            calcFailedAtAStep = failedAtAStep;
+            failedAtAStep = false;
         }
         // that there's no way to one goal says nothing about another one that was given since, or about elytra flight,
         // which has no goal here. nor does it concern a process that has taken over since
@@ -638,6 +642,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     logDirect("I get stuck at the same step again and again, so there's no way on");
                     failedGoal = goal;
                     failedFor = goalFrom;
+                    failedAtAStep = true;
                     current = null;
                     next = null;
                     return;
@@ -648,7 +653,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     triesAtStep.clear();
                     queuePathEvent(PathEvent.AT_GOAL);
                     next = null;
-                    if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards()) { // without a goal we were told to stop, and didn't arrive
+                    if (goal != null && Baritone.settings().disconnectOnArrival.value && !goesOnAfterwards() && !isInTheAir()) { // without a goal we were told to stop, and didn't arrive
                         ctx.world().disconnect();
                     }
                     return;
@@ -1023,6 +1028,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         return calcFailedLastTick;
     }
 
+    /**
+     * Whether that wasn't a search, but the same step over and over
+     */
+    public boolean calcFailedAtAStep() {
+        return calcFailedLastTick && calcFailedAtAStep;
+    }
+
     public void softCancelIfSafe() {
         synchronized (pathPlanLock) {
             getInProgress().ifPresent(AbstractNodeCostSearch::cancel); // only cancel ours
@@ -1146,7 +1158,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
      * Whether we're falling, or levitating, with nothing under us. A path can't start there: it would lead across the drop
      * over blocks that nothing is there to place against
      */
-    private boolean isInTheAir() {
+    public boolean isInTheAir() {
         if (floating) {
             return true;
         }

@@ -37,6 +37,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -367,6 +371,7 @@ public class RefusedTest {
             }
         });
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
                 case "player":
@@ -443,6 +448,54 @@ public class RefusedTest {
         real.set(5, 64, 5, AIR);
         other.setBoundingBox(new AABB(9.2, 64, 5.2, 9.8, 65.8, 5.8));
         assertFalse(input.hasOtherReason(POS, 10));
+    }
+
+    /**
+     * A generator or a mine that puts the block back before anybody has seen a hole, and what it drops into the bag
+     */
+    @Test
+    public void whatGoesRightIntoTheBagWasNotRefused() {
+        TestWorld real = new TestWorld();
+        TestPlayer player = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
+            switch (method.getName()) {
+                case "player":
+                    return player;
+                case "world":
+                    return real.world();
+                case "entitiesStream":
+                    return Stream.empty();
+                default:
+                    throw new UnsupportedOperationException(method.getName());
+            }
+        });
+        for (boolean gives : new boolean[]{true, false}) {
+            for (boolean places : new boolean[]{false, true}) {
+                InputOverrideHandler input = new InputOverrideHandler(TestBaritone.with(ctx));
+                player.getInventory().items.set(3, new ItemStack(Items.COBBLESTONE, 1));
+                for (int i = 0; i < Refused.IN_A_ROW; i++) {
+                    // in a claim what we may not place comes back
+                    if (places) {
+                        real.set(6, 64, 5, STONE);
+                        input.noteChange(real.world(), new BlockPos(6, 64, 5), AIR);
+                        real.set(6, 64, 5, AIR);
+                    }
+                    real.set(5, 64, 5, AIR);
+                    input.noteChange(real.world(), POS, STONE);
+                    real.set(5, 64, 5, STONE);
+                    if (gives || places) {
+                        player.getInventory().items.get(3).grow(1);
+                    }
+                    for (int tick = 0; tick < 6; tick++) {
+                        input.lookIntoTheBag();
+                        input.getRefused().tick(real.world()::getBlockState, input::hasOtherReason);
+                    }
+                }
+                Refused.Known known = input.getRefused().known();
+                assertEquals("gives " + gives + " places " + places, !gives || places, known != null && known.contains(5, 64, 5));
+            }
+        }
     }
 
     private static void isRefusedBy(InputOverrideHandler input) {

@@ -82,4 +82,28 @@ public class HopTest {
         }
         assertEquals(Hop.Action.JUMP, hop.tick(true, true, true, false, LEDGE, () -> true));
     }
+
+    @Test
+    public void healsFirst() {
+        final Hop hop = new Hop();
+        assertEquals(false, hop.waitsToHeal(20, 8, () -> false));
+        for (float health : new float[]{2, 2, 3, 7.5F}) {
+            assertEquals(true, hop.waitsToHeal(health, 8, () -> false));
+        }
+        assertEquals(false, hop.waitsToHeal(8, 8, () -> false));
+    }
+
+    @Test
+    public void doesNotWaitWhereItIsHurt() {
+        final Hop hop = new Hop();
+        assertEquals(true, hop.waitsToHeal(4, 8, () -> false));
+        assertEquals(true, hop.waitsToHeal(5, 8, () -> false));
+        assertEquals("something is after them", false, hop.waitsToHeal(4.5F, 8, () -> false));
+        assertEquals("healing a bit in between is no better place", false, hop.waitsToHeal(5, 8, () -> false));
+        hop.letGo();
+        assertEquals("another place", true, hop.waitsToHeal(3, 8, () -> false));
+        hop.letGo();
+        assertEquals("lava comes", false, hop.waitsToHeal(3, 8, () -> true));
+        assertEquals(false, hop.waitsToHeal(3, 8, () -> false));
+    }
 }

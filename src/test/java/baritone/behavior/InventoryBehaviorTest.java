@@ -37,6 +37,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -132,10 +133,22 @@ public class InventoryBehaviorTest {
      */
     @Test
     public void aCarpetIsNothingToStandOn() {
+        takesTheDirtFor(Blocks.WHITE_CARPET, Blocks.STONE);
+    }
+
+    /**
+     * It falls away before we're there
+     */
+    @Test
+    public void sandOverLavaIsNothingToStandOn() {
+        takesTheDirtFor(Blocks.SAND, Blocks.LAVA);
+    }
+
+    private void takesTheDirtFor(Block wanted, Block below) {
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
         TestBaritone.set(Entity.class, player, "position", new Vec3(0.5, 64, 0.5));
-        player.getInventory().setItem(0, new ItemStack(Items.WHITE_CARPET, 64));
+        player.getInventory().setItem(0, new ItemStack(wanted, 64));
         player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
         Baritone baritone = TestBaritone.with(TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
@@ -152,10 +165,15 @@ public class InventoryBehaviorTest {
         baritone.bsi = new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
             @Override
             protected BlockState getUncached(int x, int y, int z) {
-                return Blocks.AIR.defaultBlockState();
+                return (y <= 63 - minY ? y < 60 - minY ? Blocks.STONE : below : Blocks.AIR).defaultBlockState();
+            }
+
+            @Override
+            public boolean worldContainsLoadedChunk(int blockX, int blockZ) {
+                return true;
             }
         };
-        baritone.getBuilderProcess().build("carpets", new FillSchematic(1, 1, 1, Blocks.WHITE_CARPET.defaultBlockState()), new Vec3i(0, 64, 0));
+        baritone.getBuilderProcess().build("wanted", new FillSchematic(1, 1, 1, wanted.defaultBlockState()), new Vec3i(0, 64, 0));
         InventoryBehavior behavior = new InventoryBehavior(baritone);
         assertTrue(behavior.selectThrowawayForLocation(true, 0, 64, 0));
         assertEquals("the dirt", 1, player.getInventory().selected);
