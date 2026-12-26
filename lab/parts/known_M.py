@@ -6,35 +6,36 @@ from parts.known_B import WINGS, STOPS, flies, ready, table, touch, drop
 from parts.second_look import awake, shown, watch
 
 ARGS = [None]
-WOOL = (20, 580)
+FLOOR = (20, 580)
+SLAB = "smooth_stone_slab[type=bottom]"
 
 
-def wool(b):
-    "Nothing to land on at the goal at x 300, nor anywhere he can see from where he looks for a place, and a flight of stairs up to a ledge"
-    if b.passed("block 300 -61 3120 white_wool"): return
-    for x in range(WOOL[0] - 16, WOOL[1] + 16, 160): b.c(*(f"forceload add {x} {z} {x + 159} {z + 159}" for z in range(2880, 3360, 160)), "(6 s)", *(f"fill {max(x, WOOL[0])} -61 {z} {min(x + 159, WOOL[1])} -61 {z + 79} white_wool" for z in range(2880, 3360, 80)), "forceload remove all")
-    b.c("forceload add 280 3100 330 3130", "(2 s)", *(f"fill {296 + i} -60 3110 {296 + i} {-60 + i} 3112 white_wool" for i in range(13)), "fill 309 -60 3108 316 -48 3114 white_wool")
+def floor(b, y, z0):
+    "Half blocks, which nobody lands on, as far as he can see from where he looks for a place. The goal is at x 300"
+    if b.passed(f"block 300 {y} {z0} smooth_stone_slab"): return
+    for x in range(FLOOR[0] - 16, FLOOR[1] + 16, 160): b.c(*(f"forceload add {x} {z} {x + 159} {z + 159}" for z in range(z0 - 240, z0 + 240, 160)), "(6 s)", *(f"fill {max(x, FLOOR[0])} {y} {z} {min(x + 159, FLOOR[1])} {y} {z + 79} {SLAB}" for z in range(z0 - 240, z0 + 240, 80)), "forceload remove all")
 
 
-def off(b, auto):
+def off(b, auto, z):
     "In the air at once, whatever the build does with elytraAutoJump up there"
-    ready(b, 3120, "#elytraAutoJump false"); b.t("#goal 300 3120"); b.c("tp @p 0.5 100 3120.5 -90 0"); b.t("#elytra"); up = b.g.until(flies, 4) is not None; b.t(f"#elytraAutoJump {auto}"); return up
+    ready(b, z, "#elytraAutoJump false"); b.t(f"#goal 300 {z}"); b.c(f"tp @p 0.5 100 {z}.5 -90 0"); b.t("#elytra"); up = b.g.until(flies, 4) is not None; b.t(f"#elytraAutoJump {auto}"); return up
 
 
 def there(b):
     "At the goal, nowhere to land, elytraAutoJump on: how often does he come down?"
-    wool(b); good, notes, ups = 0, [], 0
+    floor(b, -61, 3120); good, notes, ups = 0, [], 0  # and a flight of stairs up to a ledge to jump off from
+    b.c("forceload add 280 3100 330 3130", "(2 s)", *(f"fill {296 + i} -60 3110 {296 + i} {-60 + i} 3112 white_wool" for i in range(13)), "fill 309 -60 3108 316 -49 3114 white_wool", f"fill 309 -48 3108 316 -48 3114 {SLAB}")
     for i in range(2):
-        b.t("#stop"); b.g.do(f"mark there {i}"); b.c("effect give @p resistance infinite 4 true"); up = off(b, "true"); b.mark(); s = watch(b, 220, r"Stuck|Down near the goal|Done :|Failed"); b.c("(2 s)"); n = len(b.said("gliding down")); again = b.g.until(flies, 8) is not None
+        b.t("#stop"); b.g.do(f"mark there {i}"); b.c("effect give @p resistance infinite 4 true"); up = off(b, "true", 3120); b.mark(); s = watch(b, 220, r"Stuck|Down near the goal|Done :|Failed"); b.c("(2 s)"); n = len(b.said("gliding down")); again = b.g.until(flies, 8) is not None
         ok = bool(up and s.line and "Down near" in s.line and n == 1 and not again); good += ok; ups += up; notes.append(f"glided {up}, {n} times down, up again {again}, {b.g.state()['rockets']} rockets left: {s}; chat {b.chat()[-8:]}"[:1100])
     b.t("#stop"); b.check("M14", there.__doc__, None if not ups else good == 2, f"{good} of 2 came down once and said so", "2", notes)
 
 
 def home(b):
     "Put 600 blocks away while he glides down"
-    wool(b); good, seen, notes = 0, 0, []
+    floor(b, 44, 4200); good, seen, notes = 0, 0, []  # so near below that he looks for dry ground and flies down to it
     for i in range(3):
-        b.t("#stop"); b.g.do(f"mark home {i}"); up = off(b, "false"); b.mark(); down = b.wait("gliding down", 150); time.sleep(1.5); high = b.pos()[1]; seen += bool(down and high > -50); b.mark(); b.c("tp @p -300.5 160 3120.5"); t0 = time.monotonic(); on = b.wait("A long way off the path", 25); t = time.monotonic() - t0
+        b.t("#stop"); b.g.do(f"mark home {i}"); up = off(b, "false", 4200); b.mark(); down = b.wait("gliding down", 150); low = down and b.g.until(lambda s: s["pos"][1] < 62, 12, .05); high = b.pos()[1]; seen += bool(low and high > 47); b.mark(); b.c("tp @p -300.5 160 4200.5"); t0 = time.monotonic(); on = b.wait("A long way off the path", 25); t = time.monotonic() - t0
         ok = bool(down and on and t < 4); good += ok; notes.append(f"glided {up}, on the way down {bool(down)} at y {high:.0f}, " + (f"on to the goal after {t:.1f} s" if on else "nothing for 25 s") + f"; chat {b.chat()[-4:]}"[:500])
     b.t("#stop"); b.check("M34", home.__doc__, None if seen < 2 else good == 3, f"{good} of 3", "looks for a new path within 4 s", notes)
 
