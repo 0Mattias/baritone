@@ -1,60 +1,64 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/banner.gif" alt="Baritone, in pixel letters over a lava lake" width="100%">
+  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/banner.gif" alt="Baritone" width="100%">
 </p>
 
 <p align="center"><b>Google Maps for block game.</b></p>
 
-Baritone is a bot that plays Minecraft for you: tell it where to go, what to mine or what to build, and it does the walking, digging, building and flying. This is a fork of [cabaletta/baritone](https://github.com/cabaletta/baritone) that takes about two to six times less of your game's time and finishes more of what it starts.
+A fork of [cabaletta/baritone](https://github.com/cabaletta/baritone), the Minecraft pathfinder bot. It takes 2 to 6 times less tick time and fails fewer trips.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/flight.webp" alt="A player with an elytra flies out of a canyon of basalt and lava into a blue valley" width="100%">
-  <br><sub><code>#elytra</code> through the Nether, at real speed. Nobody touches the keyboard.</sub>
+  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/flight.webp" alt="#elytra flight through the Nether" width="100%">
+  <br><sub><code>#elytra</code> in the Nether, real speed.</sub>
 </p>
 
-## Where the fork is ahead
+## Compared to upstream
 
 <p align="center">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/0mattias/baritone/media/chart-dark-phone.png">
     <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/0mattias/baritone/media/chart-light-phone.png">
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/0mattias/baritone/media/chart-dark.png">
-    <img src="https://raw.githubusercontent.com/0mattias/baritone/media/chart-light.png" alt="Thirty-eight numbers where the fork is ahead of upstream. Time per game tick: 1.9 to 6.1 times less. Slowest ticks: 1.3 to 5.1 times shorter. Memory thrown away: 2.1 to 16 times less. Work on other cores: 1.4 to 4.4 times less. Waits: 2 to 16 times shorter. Houses finished: 22 of 22, upstream 16. Trips without trouble: 208 of 229, upstream 196." width="100%">
+    <img src="https://raw.githubusercontent.com/0mattias/baritone/media/chart-light.png" alt="Fork compared to upstream. Time per tick: 1.9 to 6.1 times less. Slowest ticks: 1.3 to 5.1 times shorter. Memory per tick: 2.1 to 16 times less. Background CPU: 1.4 to 4.4 times less. Trips without problems: 208 of 229, upstream 196. Houses built: 22 of 22, upstream 16. Nether walks: 19 of 20, upstream 15. Nether flights landed: 72 of 72, upstream 68." width="100%">
   </picture>
 </p>
 
-The times are Baritone's own share, about a thousandth of a second per tick, not your frame rate.
+Tick times are Baritone's own, not FPS.
 
-This is only where it's ahead. **Even:** how fast it walks, mines, farms, builds and flies, how long it looks for a path, and loading the map. **Behind:** drawing a path or a build takes 20 to 45% longer, which is a few hundredths of a millisecond a frame. <a href="https://github.com/0mattias/baritone/tree/media">Every number and how it was measured</a>.
+- **Same:** walking, mining, farming, building and flying speed, path search, map loading.
+- **Slower:** drawing a path or a build, by 20 to 45% (under 0.03 ms per frame).
 
-## What's different
+[All numbers and how they were measured](https://github.com/0mattias/baritone/tree/media)
 
-- **Flying.** `#elytra` finds ways out of caves that are 3 blocks wide or more, takes off again after it touches the ground on the way, and notices when it's circling with nowhere to go.
-- **Staying alive.** It steps away from lava and fire that reach it while it works, and digs itself out of powder snow and cobwebs.
-- **Building.** Slabs go in under water, a floor of stairs or furnaces gets finished, and candles, doors and wall torches go where the plan has them. It can build from a ladder or a vine.
-- **Your things.** It goes around spawners, shulker boxes and turtle eggs where it can, and `#mine` leaves ore alone when no tool in the hotbar gets anything out of it.
-- **Maps and homes.** Worlds behind one server address get their own map and home, unless the server hides its seed.
+## Changes
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/temple.webp" alt="A bot builds a stepped temple of dark stone and copper on a meadow, row by row, with a snowy mountain behind it" width="100%">
-  <br><sub><code>#build</code> with 3,294 blocks, 90 times faster than it really went. The plan has air around it, so the bot takes its own scaffolding down.</sub>
-</p>
-
-Still rough: on tall, thin towers `#build` can get stuck on its own scaffolding. Wide and stepped works best.
-
-## Many bots, one window
+- `#elytra` flies out of caves 3 or more blocks wide and takes off again after touching the ground. After 30 seconds of circling with no way on, it lands, away from lava and water if it can.
+- `#build` places slabs under water, finishes floors of stairs or furnaces, and places candles, doors and wall torches as in the schematic. It can build from ladders and vines.
+- `#mine` skips ore that no tool in the hotbar can harvest.
+- Steps away from lava and fire while working. Digs out of powder snow and cobwebs.
+- Avoids breaking spawners, shulker boxes and turtle eggs.
+- Separate map and home for each world behind one server address, unless the server hides its seed.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/swarm.jpg" alt="Baritone Swarm: Ann, Ben and Cleo fly out of a village, each outlined with a name, with a list of what they do on the left and a timeline along the bottom" width="100%">
-  <br><sub>Three real games in one window, following a fourth. Drag along the bottom to go back in time.</sub>
+  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/temple.webp" alt="#build placing a stepped temple" width="100%">
+  <br><sub><code>#build</code>, 3,294 blocks, 90x speed.</sub>
 </p>
 
-Baritone Swarm leads several players from one window: you type `follow Runner` and watch it live in 3D. **The app isn't out yet.**
+Leave air around the build in the schematic, or scaffolding stays behind. `#build` can get stuck on its own scaffolding on tall, thin towers.
 
-What you can have today is the half that sits in the game. Every jar of this fork can take orders from a program that you run yourself. It's off until you set `swarmPlanner`. [The planner in here](swarm/FIRST-TEST.md) is such a program: it sends a few bots with elytras after a flying player. It needs Rust and one running game per bot.
+## Baritone Swarm
 
-## Get it
+<p align="center">
+  <img src="https://raw.githubusercontent.com/0mattias/baritone/media/swarm.jpg" alt="Baritone Swarm with three bots flying, a bot list and a timeline" width="100%">
+  <br><sub>Three bots following a player.</sub>
+</p>
 
-You need Fabric, Forge or NeoForge installed, and the branch for your Minecraft.
+An app that controls several bots from one window. **Not released yet.**
+
+The jars can already take orders from a planner that you run. Set `swarmPlanner` to its address (off by default). This repo has [a planner](swarm/FIRST-TEST.md) that sends elytra bots after a flying player. It needs Rust and one running game per bot.
+
+## Install
+
+Needs Fabric, Forge or NeoForge.
 
 | Minecraft | Branch | Java | Jars |
 |---|---|---|---|
@@ -66,11 +70,13 @@ You need Fabric, Forge or NeoForge installed, and the branch for your Minecraft.
 | 26.1 | [`26.1`](https://github.com/0mattias/baritone/tree/26.1) | 25 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A26.1+event%3Apush+is%3Asuccess) |
 | 26.2 | [`26.2`](https://github.com/0mattias/baritone/tree/26.2) | 25 | [builds](https://github.com/0mattias/baritone/actions/workflows/gradle_build.yml?query=branch%3A26.2+event%3Apush+is%3Asuccess) |
 
-All seven have the same fixes. 26.3 and everything before 1.21.4 is [upstream's](https://github.com/cabaletta/baritone) only.
+All branches have the same fixes. For 26.3, or anything before 1.21.4, use [upstream](https://github.com/cabaletta/baritone).
 
-**Download.** There are no releases yet. Sign in to GitHub, open the builds of your version in the table, pick the top one and take `Artifacts` at the bottom. It's a zip with the jars for every loader.
+1. Sign in to GitHub, open the builds for your version and pick the top one.
+2. Download `Artifacts` at the bottom and unzip it.
+3. Put the `baritone-standalone` jar for your loader in `mods` and remove any other Baritone. If another mod uses Baritone, take `baritone-api` instead.
 
-**Or build it.** With the Java from the table, and `gradlew.bat` on Windows. The jars end up in `dist`.
+Or build it (`gradlew.bat` on Windows). The jars end up in `dist`.
 
 ```
 git clone -b 1.21.4 --depth 1 https://github.com/0mattias/baritone.git
@@ -78,30 +84,25 @@ cd baritone
 ./gradlew build
 ```
 
-Put the `baritone-standalone` jar for your loader into the `mods` folder of your game, and take any other Baritone out. If another mod talks to Baritone, use the `baritone-api` jar instead.
+To go back, swap in [upstream's jar](https://github.com/cabaletta/baritone/releases). Settings, homes and maps stay, except that only the first world behind a server address keeps them, and some LAN worlds start fresh.
 
-**Going back.** Swap the jar for [upstream's](https://github.com/cabaletta/baritone/releases). Your settings stay, and so do your homes and maps. Where a server has several worlds behind one address, only the first one's stay, and a few LAN worlds start fresh.
+## Commands
 
-## First steps
-
-Type these into the chat:
-
-| Type | What it does |
+| Command | What it does |
 |---|---|
-| `#goto 1000 500` | goes there, and digs or bridges where it has to |
-| `#mine diamond_ore deepslate_diamond_ore` | mines until you say stop, it dies, or no tool in the hotbar fits |
-| `#build house.schem` | builds a file from the `schematics` folder, starting at your feet |
-| `#goal 1000 500`, then `#elytra` | flies there. Wear an elytra, keep more than five fireworks in the hotbar, and jump off something. The first time it shows a notice to read |
-| `#stop` | stops |
+| `#goto 1000 500` | Goes there, digging and bridging where needed. |
+| `#mine diamond_ore deepslate_diamond_ore` | Mines until `#stop`, death, or no tool in the hotbar fits. |
+| `#build house.schem` | Builds a file from `schematics`, starting at your feet. |
+| `#goal 1000 500`, then `#elytra` | Flies there. Needs an elytra and more than five fireworks in the hotbar. Jump off something to start. |
 
-`#set allowInventory true` lets it use your whole bag and not only the hotbar. `#set allowBreak false` keeps it from breaking anything, which also ends `#mine`. `#help` lists every command. The rest is in [USAGE.md](USAGE.md) and [the list of settings](src/api/java/baritone/api/Settings.java).
+`#set allowInventory true` uses the whole inventory, not just the hotbar. `#set allowBreak false` stops it from breaking blocks, which also ends `#mine`.
 
-Many servers don't allow bots. Ask first.
+`#help` lists all commands. More in [USAGE.md](USAGE.md) and [the settings](src/api/java/baritone/api/Settings.java).
 
 ## Credits
 
-Baritone is the work of [leijurv](https://github.com/leijurv), Brady, [ZacSharp](https://github.com/ZacSharp), [wagyourtail](https://github.com/wagyourtail), [Babbaj](https://github.com/babbaj) and [many others](https://github.com/cabaletta/baritone/graphs/contributors). This fork stands on all of it, and what's wrong with the fork is the fork's fault, not theirs. Please report it [here](https://github.com/0mattias/baritone/issues) and not there.
+Baritone is by [leijurv](https://github.com/leijurv), Brady, [ZacSharp](https://github.com/ZacSharp), [wagyourtail](https://github.com/wagyourtail), [Babbaj](https://github.com/babbaj) and [others](https://github.com/cabaletta/baritone/graphs/contributors). Report bugs in this fork [here](https://github.com/0mattias/baritone/issues), not upstream.
 
-Same license as upstream: [LGPL 3.0](LICENSE) with [anime exception](LICENSE-Part-2.jpg).
+License: [LGPL 3.0](LICENSE) with [anime exception](LICENSE-Part-2.jpg).
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
