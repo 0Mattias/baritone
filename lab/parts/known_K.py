@@ -22,6 +22,19 @@ def schem(b, name, cells, size):
 base = lambda s: re.sub(r"\[.*", "", s)
 
 
+def track(b, look, o, seconds=14):
+    "What he does while nothing comes of it: where he is, and each block that comes and goes"
+    old, t0, out, last = look(), time.monotonic(), [], None
+    while time.monotonic() - t0 < seconds:
+        now = look(); s = b.g.state(); t = f"{time.monotonic() - t0:.1f}"
+        for p, c in now.items():
+            if c != old.get(p): out.append(f"{t} [{p[0] - o[0]},{p[1] - o[1]},{p[2] - o[2]} {base(old.get(p, '?'))}>{base(c)}]")
+        at = tuple(round(v - q, 1) for v, q in zip(s["pos"], o))
+        if last is None or math.dist(at, last) > .4: out.append(f"{t} at {at[0]} {at[1]} {at[2]}"); last = at
+        old = now; time.sleep(.1)
+    return " | ".join(out)[:1500] + " ## " + b.tell()[0][-900:]
+
+
 def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, before=(), bag=BAG, up=0, file=None, floor=True, every=1.0, extra=()):
     SPOT[0] += 1; w, h, l = size; x, y, z = 8 + 48 * (SPOT[0] % 24), -60 + up, Z
     b.clean(*(["#buildInLayers true", f"#layerHeight {layers}"] if layers else []), *extra); b.c(f"forceload add {x - 12} {z - 12} {x + w + 12} {z + l + 12}", f"tp @p {x - 6}.5 -60 {z - 6}.5", "(1 s)")
@@ -40,10 +53,10 @@ def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, befor
         if best is None or n < best: best, since = n, t
         idle = max(idle, t - since)
         if said or died: line = said[-1] if said else "died"; break
-    secs = time.monotonic() - t0; time.sleep(.6); end = b.g.state()["pos"]; b.t("#stop"); time.sleep(.3); miss, over = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
+    secs = time.monotonic() - t0; trace = track(b, look, (x, y, z)) if line == "no last word" else ""; time.sleep(.6); end = b.g.state()["pos"]; b.t("#stop"); time.sleep(.3); miss, over = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
     done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in ps[:5]); at_ = " ".join(f"{v - o:.1f}" for v, o in zip(end, (x, y, z)))
     r = dict(name=name, done=done, miss=len(miss), over=len(over), secs=secs, idle=idle, died=died, line=f"{name}: {'done' if done else line.replace('[Baritone] ', '')[:140]} after {secs:.0f} s, {len(miss)} of {len(cells)} missing ({show(miss)}), {len(over)} too many ({show(over)}), {idle:.0f} s without a change, he's at {at_}{', DIED' if died else ''}")
-    b.lab.say("  " + r["line"]); return r
+    b.lab.say("  " + r["line"], *(["    " + trace] if trace else [])); return r
 
 
 def report(b, number, doc, runs):
