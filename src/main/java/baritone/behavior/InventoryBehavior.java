@@ -124,16 +124,17 @@ public final class InventoryBehavior extends Behavior implements Helper {
      * Something that nothing goes on without is in there. Ask again until it's on the hotbar
      *
      * @param wanted What would do
+     * @param stays  What must not go into the bag for it
      * @return Whether there is such a thing, and we may move it
      */
-    public boolean fetch(Predicate<? super ItemStack> wanted) {
+    public boolean fetch(Predicate<? super ItemStack> wanted, Predicate<? super ItemStack> stays) {
         if (!mayMoveItems()) {
             return false;
         }
         NonNullList<ItemStack> items = ctx.player().getInventory().items;
         for (int i = 9; i < items.size(); i++) {
             if (wanted.test(items.get(i))) {
-                attemptToPutOnHotbar(i, slot -> false); // not to the first slot, a pickaxe that is faster on stone would push it out again
+                attemptToPutOnHotbar(i, slot -> stays.test(items.get(slot))); // not to the first slot, a pickaxe that is faster on stone would push it out again
                 return true;
             }
         }

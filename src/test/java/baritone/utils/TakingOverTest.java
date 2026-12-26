@@ -354,6 +354,7 @@ public class TakingOverTest {
         manager.preTick();
         inControl(second);
         assertFalse(first.active);
+        manager.orderGiven(first); // as all of ours do
         first.asks(goal, PathingCommandType.REVALIDATE_GOAL_AND_PATH);
         manager.preTick();
         inControl(first);
