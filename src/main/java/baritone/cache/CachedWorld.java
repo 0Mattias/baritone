@@ -43,10 +43,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * @author Brady
@@ -64,6 +69,8 @@ public final class CachedWorld implements ICachedWorld, Helper {
      */
     private static final int MAX_UNSAVED_REGIONS = 16;
 
+    private static final Pattern REGION_FILE = Pattern.compile("r\\.(-?\\d{1,6})\\.(-?\\d{1,6})\\.bcr");
+
     /**
      * A map of all of the cached regions.
      */
@@ -78,6 +85,11 @@ public final class CachedWorld implements ICachedWorld, Helper {
      * Held while saving. The timer, leaving the world and #saveall can all save at the same time
      */
     private final Object saveLock = new Object();
+
+    /**
+     * Held while the rest of the map is brought here, which can be asked for again before it's done
+     */
+    private final Object restLock = new Object();
 
     /**
      * Regions with a background load already on the way, see tryLoadFromDiskAsync
@@ -175,6 +187,10 @@ public final class CachedWorld implements ICachedWorld, Helper {
             Thread.currentThread().interrupt();
         }
         save();
+    }
+
+    final boolean isReplaced() {
+        return allRegions().stream().anyMatch(region -> region.isReplaced(directory));
     }
 
     final boolean isPacking() {
@@ -286,6 +302,74 @@ public final class CachedWorld implements ICachedWorld, Helper {
         long now = System.nanoTime() / 1000000L;
         System.out.println("World save took " + (now - start) + "ms");
         prune();
+    }
+
+    /**
+     * Whatever of the map was too much to copy when this folder was made, see {@link ServerWorlds.Rest}. It takes about a
+     * second for each region, so not on the game's thread
+     */
+    final void bringTheRest() {
+        if (!Baritone.settings().chunkCaching.value) {
+            return;
+        }
+        synchronized (restLock) {
+            for (ServerWorlds.Rest rest : ServerWorlds.rest(Paths.get(this.directory).getParent())) {
+                Path from = rest.from.resolve("cache");
+                List<Path> files = Collections.emptyList();
+                try {
+                    if (!Files.notExists(from)) {
+                        try (Stream<Path> list = Files.list(from)) { // not to be taken for empty when it can't be read
+                            files = list.collect(Collectors.toList());
+                        }
+                    }
+                    boolean all = true;
+                    for (Path file : files) {
+                        Matcher name = REGION_FILE.matcher(file.getFileName().toString());
+                        if (closed) {
+                            return; // it goes on the next time
+                        }
+                        if (name.matches()) {
+                            all &= bring(from, Integer.parseInt(name.group(1)), Integer.parseInt(name.group(2)), rest.until);
+                        }
+                    }
+                    if (all) {
+                        rest.isDone();
+                    }
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+        }
+    }
+
+    /**
+     * @return Whether all of it is saved here
+     */
+    private boolean bring(Path from, int x, int z, long until) {
+        CachedRegion theirs = new CachedRegion(x, z, dimension);
+        theirs.load(from.toString());
+        CachedRegion open = getRegion(x, z);
+        CachedRegion region = open;
+        if (region == null) { // only for this, the whole map doesn't fit into memory
+            region = new CachedRegion(x, z, dimension);
+            region.load(this.directory);
+        }
+        region.take(theirs, until);
+        if (region.hasUnsavedChanges()) {
+            synchronized (saveLock) {
+                FileChannel lock = CacheFiles.lock(Paths.get(this.directory));
+                try {
+                    region.save(this.directory, lock != null);
+                } finally {
+                    CacheFiles.unlock(lock);
+                }
+            }
+        }
+        open = getRegion(x, z);
+        if (open != null && open != region) {
+            open.take(theirs, until); // it was loaded in the meantime
+        }
+        return !region.hasUnsavedChanges();
     }
 
     /**

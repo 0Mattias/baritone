@@ -66,6 +66,9 @@ final class SwarmTrip {
     // it doesn't get any clearer than that. and the pathfinder takes nobody from above the world
     private static final int CLIMB_TICKS = 600;
     private static final double HIGHEST = 256;
+    // nor in a cave or under a wide ledge, where it has got no higher for this long and there is something this close above it
+    private static final int HELD_TICKS = 60;
+    private static final double HELD_BELOW = 8;
     private static final double CLIMB_UNDER_ROOF = 12;
     // in the air for this long before it asks for a route, so that the route starts clear of the ground
     private static final int TAKE_OFF_TICKS = 20;
@@ -95,6 +98,9 @@ final class SwarmTrip {
     private Vec3 start;
     private long glidingSince = Long.MIN_VALUE;
     private long climbingSince = Long.MIN_VALUE;
+    private double highest;
+    private long highestAt;
+    private boolean highEnough;
     private Vec3 stuckAt;
     private long stuckSince;
     private long asked = Long.MIN_VALUE;
@@ -205,6 +211,7 @@ final class SwarmTrip {
                     return this.fly(Do.FLY_MEANWHILE, "search", new Vec3(this.start.x, pos.y + CLIMB, this.start.z));
                 }
                 this.climbingSince = Long.MIN_VALUE;
+                this.highEnough = false;
                 this.handedOver = true;
                 this.routed = true;
                 this.stage = route == SwarmBot.Route.LANDING ? "down" : "way";
@@ -220,10 +227,16 @@ final class SwarmTrip {
         if (this.climbingSince == Long.MIN_VALUE) {
             this.climbingSince = now;
             this.start = pos; // up from here
+            this.highest = Double.NEGATIVE_INFINITY;
+        }
+        if (pos.y > this.highest + 1) {
+            this.highest = pos.y;
+            this.highestAt = now;
         }
         final long climbing = now - this.climbingSince;
-        if (climbing >= CLIMB_TICKS || pos.y >= HIGHEST) {
-            return false;
+        this.highEnough |= climbing >= CLIMB_TICKS || now - this.highestAt >= HELD_TICKS && body.touches(pos, new Vec3(0, HELD_BELOW, 0));
+        if (this.highEnough || pos.y >= HIGHEST) {
+            return false; // and not once more when the route is there
         }
         return climbing % CLEAR_EVERY != 0 || !this.isClear(body, pos);
     }
@@ -246,6 +259,7 @@ final class SwarmTrip {
     private Do notGliding(final SwarmBot.Body body, final long now, final SwarmBot.Route route, final double left, final boolean roof) {
         this.glidingSince = Long.MIN_VALUE;
         this.climbingSince = Long.MIN_VALUE;
+        this.highEnough = false;
         if (route == SwarmBot.Route.LANDING) {
             return Do.ROUTE; // it sits down, and says when it's done
         }

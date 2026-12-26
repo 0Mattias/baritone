@@ -43,6 +43,9 @@ public class PathingControlManager implements IPathingControlManager {
     private final List<IBaritoneProcess> active;
     private final Set<IBaritoneProcess> ordered = new LinkedHashSet<>(); // told to do something since the last tick, the last one at the end
     private final Set<IBaritoneProcess> repeated = new HashSet<>(); // told the same thing since the last tick that they hear all the time
+    private static final int TICKS_PUSHED_ASIDE = 20; // nobody asks for another thing and then for the first one again that fast
+    private final Map<IBaritoneProcess, Integer> pushedAside = new HashMap<>(); // when they lost control to another one
+    private int ticks;
     private final Set<IBaritoneProcess> deferring = new HashSet<>(); // active, but in their last tick they had nothing to do
     private IBaritoneProcess inControlLastTick;
     private IBaritoneProcess inControlThisTick;
@@ -78,6 +81,7 @@ public class PathingControlManager implements IPathingControlManager {
         inCharge = null;
         command = null;
         active.clear();
+        pushedAside.clear();
         synchronized (ordered) {
             ordered.clear();
             repeated.clear();
@@ -327,7 +331,17 @@ public class PathingControlManager implements IPathingControlManager {
         return held;
     }
 
+    /**
+     * Some processes of other mods go on by themselves when they lose control, and would end what the player has just asked
+     * for. Ours don't, and say so when they are told to do something, see {@link #orderGiven}
+     */
+    private boolean startsItselfAgain(IBaritoneProcess process) {
+        return !(process instanceof BaritoneProcessHelper) && pushedAside.containsKey(process);
+    }
+
     public PathingCommand executeProcesses() {
+        ticks++;
+        pushedAside.values().removeIf(tick -> ticks - tick > TICKS_PUSHED_ASIDE);
         Set<IBaritoneProcess> waiting;
         synchronized (ordered) {
             waiting = repeated.isEmpty() ? Collections.emptySet() : new HashSet<>(repeated);
@@ -335,7 +349,7 @@ public class PathingControlManager implements IPathingControlManager {
         }
         for (IBaritoneProcess process : processes) {
             if (process.isActive()) {
-                if (!active.contains(process) && waiting.contains(process)) {
+                if (!active.contains(process) && (waiting.contains(process) || startsItselfAgain(process))) {
                     active.add(process);
                 } else if (!active.contains(process)) {
                     // put a newly active process at the very front of the queue
@@ -381,7 +395,11 @@ public class PathingControlManager implements IPathingControlManager {
                 if (!proc.isTemporary()) {
                     for (IBaritoneProcess lost : queue.subList(i + 1, queue.size())) {
                         lost.onLostControl();
-                        if (!lost.isTemporary() && !lost.isActive()) {
+                        if (lost.isTemporary()) {
+                            continue; // a pause comes and goes, and is meant to come before what's being done
+                        }
+                        pushedAside.put(lost, ticks);
+                        if (!lost.isActive()) {
                             active.remove(lost); // so that it's newly active if it's given something to do before the next tick
                         }
                     }

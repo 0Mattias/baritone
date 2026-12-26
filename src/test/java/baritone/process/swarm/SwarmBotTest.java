@@ -231,6 +231,36 @@ public class SwarmBotTest {
         assertEquals(0, dead);
     }
 
+    /**
+     * In front of a steep ridge it went up on one tick and down on the next, until all fireworks were gone
+     */
+    @Test
+    public void getsOverARidgeThatItIsStuckInFrontOf() {
+        for (int seed = 0; seed < 40; seed++) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0.5, 110, 0.5));
+            final Random r = new Random(seed);
+            final double steep = 2 + 3 * r.nextDouble();
+            final int s = seed;
+            // as rough as a stony peak, and a valley right in front of the bot
+            sky.ground = (x, z) -> (int) (Math.min(230, 64 + Math.max(0, x - 30 + 0.02 * z * z) * steep) + ((x * 73428767 ^ z * 912931 ^ s * 19349663) * 0x9E3779B1 >>> 16) % 7);
+            sky.gliding = true;
+            sky.motion = new Vec3(1.5, 0, 0);
+            sky.look = new Vec3(1, 0, 0);
+            sky.fireworks = 200;
+            bot.connected();
+            int t = 0;
+            for (; t < 1200 && Math.hypot(sky.pos.x - 250, sky.pos.z) > 30; t++) {
+                if (t % 5 == 0) {
+                    bot.hear(order(t + 1, t + 40, fly(250, 120, 0, 0)), t);
+                }
+                sky.move(bot.tick(sky, t));
+            }
+            assertTrue(seed + ": after " + t + " ticks at " + sky.pos, t < 500);
+            assertEquals(seed + ": hit something", 20, sky.health, 0);
+        }
+    }
+
     @Test
     public void staysWithAPointThatMovesAtItsOwnSpeed() {
         this.sky.pos = new Vec3(150, 80, 40);
@@ -1099,6 +1129,33 @@ public class SwarmBotTest {
                 }
                 assertTrue(from[0] + " up with " + from[1] + " left, way " + way + ": health " + sky.health, sky.landed && sky.health == 20);
             }
+        }
+    }
+
+    /**
+     * With Unbreaking there is time for the gentle way down. Out of a dive that nobody needed it touched the top of a pillar, and
+     * fell as far as all of the dive
+     */
+    @Test
+    public void divesOnlyWhenItsElytraDoesNotLast() {
+        for (int level = 0; level <= 3; level += 3) {
+            final SwarmBot bot = new SwarmBot("a", 1);
+            final SwarmSky sky = new SwarmSky(FLOOR, 400, new Vec3(0, FLOOR + 180, 0));
+            sky.gliding = true;
+            sky.motion = new Vec3(1, 0, 0);
+            sky.elytra = 20;
+            sky.unbreaking = level;
+            sky.wear = 20 * (level + 1);
+            bot.connected();
+            bot.hear(order(1, 9000, fly(0, 200, 0, 0)), 0);
+            bot.hear(order(2, 9000, "{\"do\":\"land\"}"), 0);
+            double deepest = 0;
+            for (int t = 0; t < 4000 && (sky.gliding || !sky.landed); t++) {
+                sky.move(bot.tick(sky, t));
+                deepest = Math.max(deepest, sky.fallen);
+            }
+            assertTrue(sky.landed && sky.health == 20);
+            assertEquals("falls " + deepest, level == 0, deepest > 5);
         }
     }
 

@@ -290,15 +290,11 @@ public class PathExecutor implements IPathExecutor, Helper {
     }
 
     /**
-     * The path knows nothing of what holds us down where it begins. A cobweb takes 20 seconds without a sword or shears, and
+     * The cost of a step knows nothing of what holds us down where the path begins. A cobweb takes 20 seconds without a sword or shears, and
      * giving up before that and starting over never gets us through
      */
     private double costOfGettingLoose(Movement movement) {
-        double cost = 0;
-        for (BetterBlockPos pos : MovementHelper.whatHoldsUsDown(new BlockStateInterface(ctx), movement.getSrc(), movement.getDest())) {
-            cost += MovementHelper.getMiningDurationTicks(behavior.secretInternalGetCalculationContext(), pos.x, pos.y, pos.z, false);
-        }
-        return cost < ActionCosts.COST_INF ? cost : 0;
+        return MovementHelper.costOfGettingLoose(behavior.secretInternalGetCalculationContext(), new BlockStateInterface(ctx), movement.getSrc(), movement.getDest());
     }
 
     /**
