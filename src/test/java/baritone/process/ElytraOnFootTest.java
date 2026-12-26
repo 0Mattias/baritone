@@ -181,6 +181,33 @@ public class ElytraOnFootTest {
     }
 
     /**
+     * A mob or a player can push him, and then the path that he was on ends in mid-air
+     */
+    @Test
+    public void opensTheElytraWhenItFallsOffTheWayToTheJump() {
+        process.state = ElytraProcess.State.GET_TO_JUMP;
+        move(false, new Vec3(0.1, -0.5, 0));
+        tick();
+        assertEquals("a jump over a gap ends like that", ElytraProcess.State.GET_TO_JUMP, process.state);
+        move(false, new Vec3(0.1, -0.7, 0));
+        tick();
+        assertEquals(ElytraProcess.State.START_FLYING, process.state);
+        assertTrue(yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.JUMP));
+    }
+
+    @Test
+    public void looksForAnotherJumpWhenThePathToItIsGone() {
+        move(true, new Vec3(0, -0.0784, 0));
+        assertFalse(tick().goal.isInGoal(8, 64, 8));
+        process.state = ElytraProcess.State.GET_TO_JUMP;
+        yard.stand(8, 31, 8);
+        tick();
+        PathingCommand command = tick();
+        assertEquals(ElytraProcess.State.LOCATE_JUMP, process.state);
+        assertFalse("it's down there already", command.goal.isInGoal(8, 31, 8));
+    }
+
+    /**
      * Whoever fell from high up after the server had refused once held the key down all the way to the ground
      */
     @Test

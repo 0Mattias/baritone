@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.function.IntBinaryOperator;
 import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
@@ -194,6 +195,66 @@ public class SwarmBotTest {
                 assertFalse(wide + " wide, " + side + ": in the lava with " + sky.fireworks + " fireworks", sky.burnt);
                 assertTrue(wide + " wide, " + side + ": " + sky.health + " left", sky.health > 15);
             }
+        }
+    }
+
+    /**
+     * Lands in a cave that is a lake of lava with pillars of rock in it, and every now and then a bank
+     */
+    private static SwarmSky landsUnderALowRoof(final int seed) {
+        final SwarmBot bot = new SwarmBot("a", 1);
+        final Random r = new Random(seed);
+        final int high = 12 + r.nextInt(10);
+        final IntBinaryOperator kind = (x, z) -> ((Math.floorDiv(x, 9) * 73428767 ^ Math.floorDiv(z, 9) * 912931 ^ seed * 19349663) * 0x9E3779B1 >>> 16) % 10;
+        final SwarmSky sky = new SwarmSky(0, 40 + high, new Vec3(4.5, 40 + high / 2., 4.5));
+        sky.ground = (x, z) -> Math.floorDiv(x, 9) == 0 && Math.floorDiv(z, 9) == 0 ? 20 : kind.applyAsInt(x, z) < 2 ? 200 : kind.applyAsInt(x, z) == 9 ? 42 : 20;
+        sky.lava = (x, z) -> 40;
+        sky.gliding = true;
+        sky.burning = r.nextInt(25);
+        final double way = r.nextDouble() * 2 * Math.PI;
+        sky.motion = new Vec3(Math.cos(way), 0, Math.sin(way));
+        sky.look = sky.motion;
+        bot.connected();
+        bot.hear(order(1, 1000, fly(0, 60, 0, 0)), 0);
+        bot.hear(order(2, 1000, "{\"do\":\"land\"}"), 0);
+        for (int t = 0; t < 2400 && bot.busy() && !sky.burnt && sky.health > 0; t++) {
+            sky.move(bot.tick(sky, t));
+        }
+        return sky;
+    }
+
+    /**
+     * The way up along a wall ended at the roof. It pressed itself against that with one firework after another, and would rather
+     * hit a wall for all its health than come out over lava
+     */
+    @Test
+    public void nobodyDiesAtAWallUnderALowRoof() {
+        for (int seed = 30; seed < 50; seed++) {
+            final SwarmSky sky = landsUnderALowRoof(seed);
+            assertTrue(seed + ": " + sky.health + " left at " + sky.pos, sky.health > 0);
+        }
+    }
+
+    /**
+     * It climbed to get higher over the lava than the roof let it, and hung there with one firework after another
+     */
+    @Test
+    public void doesNotHangUnderALowRoof() {
+        int used = 0;
+        for (int seed = 0; seed < 50; seed++) {
+            used += landsUnderALowRoof(seed).used;
+        }
+        assertTrue(used + " fireworks for 50 landings", used < 50 * 8);
+    }
+
+    /**
+     * On its way to a bank that was out of reach it sank into the lava in front of that, so slowly that it didn't count as a fall
+     */
+    @Test
+    public void nobodySinksIntoLavaWithFireworksLeft() {
+        for (int seed = 0; seed < 50; seed++) {
+            final SwarmSky sky = landsUnderALowRoof(seed);
+            assertFalse(seed + ": in the lava with " + sky.fireworks + " fireworks", sky.burnt && sky.fireworks > 0);
         }
     }
 
