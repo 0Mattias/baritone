@@ -35,9 +35,10 @@ def track(b, look, o, seconds=14):
     return " | ".join(out)[:1500] + " ## " + b.tell()[0][-900:]
 
 
-def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, before=(), bag=BAG, up=0, file=None, floor=True, every=1.0, extra=()):
+def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, before=(), bag=BAG, up=0, file=None, floor=True, every=1.0, extra=(), give=True):
     SPOT[0] += 1; w, h, l = size; x, y, z = 8 + 48 * (SPOT[0] % 24), -60 + up, Z
     b.clean(*(["#buildInLayers true", f"#layerHeight {layers}"] if layers else []), *extra); b.c(f"forceload add {x - 12} {z - 12} {x + w + 12} {z + l + 12}", f"tp @p {x - 6}.5 -60 {z - 6}.5", "(1 s)")
+    b.c("gamerule commandModificationBlockLimit 1000000")
     for a in range(-60, -12, 8): b.c(f"fill {x - 10} {a} {z - 10} {x + w + 9} {a + 7} {z + l + 9} air")
     b.c(f"fill {x - 10} -64 {z - 10} {x + w + 9} -61 {z + l + 9} stone")
     at = lambda c: re.sub(r"\{([xyz])([+-]?[\d.]*)\}", lambda m: f"{ {'x': x, 'y': y, 'z': z}[m[1]] + float(m[2] or 0):g}", c)
@@ -52,7 +53,7 @@ def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, befor
         n = len(count()[0]); t = time.monotonic()
         if best is None or n < best: best, since = n, t
         idle = max(idle, t - since)
-        if idle > 200 and seconds > 300: break  # nothing more to see
+        if give and idle > 200 and seconds > 300: break  # nothing more to see
         if said or died: line = said[-1] if said else "died"; break
     secs = time.monotonic() - t0; trace = track(b, look, (x, y, z)) if line == "no last word" else ""; time.sleep(.6); end = b.g.state()["pos"]; b.t("#stop"); time.sleep(.3); miss, over = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
     done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in ps[:5]); at_ = " ".join(f"{v - o:.1f}" for v, o in zip(end, (x, y, z)))
@@ -124,6 +125,14 @@ def pillar(b):
     for (at, layers), c in some(list(itertools.product((((6, 2), 1), ((1, 6), 1), ((6, 2), 0), ((11, 9), 1)), (True, False)))):
         runs.append(job(b, f"pillar at {at[0]} {at[1]}, layers {layers}, {'creative' if c else 'survival'}", B, (13, 14, 13), f"{{x{at[0]}.5}} {{y10}} {{z{at[1]}.5}} 0 0", 120, layers, c, before=["fill {x3} {y} {z6} {x9} {y9} {z6} stone_bricks", f"fill {{x{at[0]}}} {{y}} {{z{at[1]}}} {{x{at[0]}}} {{y9}} {{z{at[1]}}} dirt"]))
     report(b, "pillar", pillar.__doc__, runs)
+
+
+def slow(b):
+    "Honest work that takes its time: obsidian by hand, two ends 200 blocks apart, obsidian behind lava. Has to end with done, and never with a pause"
+    far = {(x, 0, 6): S for x in (3, 4, 5, 100, 101, 196, 197, 198)}; one = {(6, 0, 6): S}; runs = []
+    for name, cells, size, before, bag, secs in some([("obsidian by hand", one, (13, 3, 13), ["setblock {x6} {y1} {z6} obsidian", "setblock {x6} {y2} {z6} obsidian"], [f"{S} 64"], 700), ("far ends", far, (202, 3, 13), [], BAG, 300), ("lava to fill", {(x, 0, z): S for x in range(3, 10) for z in range(3, 10)}, (13, 3, 13), ["fill {x3} {y} {z3} {x9} {y} {z9} lava", "fill {x2} {y} {z2} {x10} {y} {z2} stone", "fill {x2} {y} {z10} {x10} {y} {z10} stone", "fill {x2} {y} {z2} {x2} {y} {z10} stone", "fill {x10} {y} {z2} {x10} {y} {z10} stone"], BAG, 200)]):
+        runs.append(job(b, name, cells, size, "{x6.5} {y} {z0.5} 0 0", secs, 0, False, before=before, bag=bag, give=False))
+    b.lab.result("slow", slow.__doc__, all("Pausing" not in r["line"] and "never" not in r["line"] for r in runs), "; ".join(r["line"][:160] for r in runs), "none pauses")
 
 
 def wall(b):
@@ -231,7 +240,7 @@ def stuck(b):
     report(b, "stuck", stuck.__doc__, [job(b, f"stuck from {i}", B, size, at, 400, 4, bag=CASTLE, before=before, every=5) for i, at in some(list(enumerate(("{x26.5} {y14} {z24.5} 90 40", "{x22.6} {y14} {z21.5} 0 0", "{x-4.5} {y} {z16.5} -90 0"))))])
 
 
-CHECKS = [("tower", towers), ("roof", lids), ("closed", closed), ("pillar", pillar), ("wall", wall), ("stair", stair), ("temple", temple), ("castle", castle), ("stuck", stuck), ("castle1", lambda b: castle(b, 1)), ("castle0", lambda b: castle(b, 0))]
+CHECKS = [("tower", towers), ("roof", lids), ("closed", closed), ("pillar", pillar), ("wall", wall), ("slow", slow), ("stair", stair), ("temple", temple), ("castle", castle), ("stuck", stuck), ("castle1", lambda b: castle(b, 1)), ("castle0", lambda b: castle(b, 0))]
 
 
 def run(lab, more):
