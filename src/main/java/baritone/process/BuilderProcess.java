@@ -1516,14 +1516,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return Optional.empty();
         }
         AABB aabb = shape.bounds();
+        // from where we'll see it when we click. if we sneak now and won't then, that's higher up than now, and what can only be
+        // clicked on from down here would have us stand up and sneak again for ever
+        double eyeHeight = !sneaks && !ctx.player().isShiftKeyDown() ? ctx.player().getEyeHeight() : ctx.player().getEyeHeight(sneaks ? Pose.CROUCHING : Pose.STANDING);
+        Vec3 eyes = new Vec3(ctx.player().getX(), ctx.player().getY() + eyeHeight, ctx.player().getZ());
         for (Vec3 placementMultiplier : whereToClick(shape, side.getOpposite())) {
             double placeX = placeAgainstPos.x + aabb.minX * placementMultiplier.x + aabb.maxX * (1 - placementMultiplier.x);
             double placeY = placeAgainstPos.y + aabb.minY * placementMultiplier.y + aabb.maxY * (1 - placementMultiplier.y);
             double placeZ = placeAgainstPos.z + aabb.minZ * placementMultiplier.z + aabb.maxZ * (1 - placementMultiplier.z);
-            Vec3 eyes = sneaks ? RayTraceUtils.inferSneakingEyePosition(ctx.player()) : ctx.player().getEyePosition(1.0F);
             Rotation rot = RotationUtils.calcRotationFromVec3d(eyes, new Vec3(placeX, placeY, placeZ), ctx.playerRotations());
             Rotation actualRot = baritone.getLookBehavior().getAimProcessor().peekRotation(rot);
-            HitResult result = RayTraceUtils.rayTraceTowards(ctx.player(), actualRot, ctx.playerController().getBlockReachDistance(), sneaks);
+            HitResult result = RayTraceUtils.rayTraceTowards(ctx.player(), eyes, actualRot, ctx.playerController().getBlockReachDistance());
             if (result != null && result.getType() == HitResult.Type.BLOCK && ((BlockHitResult) result).getBlockPos().equals(placeAgainstPos) && ((BlockHitResult) result).getDirection() == side) {
                 OptionalInt hotbar = hasAnyItemThatWouldPlace(toPlace, result, actualRot, 9, sneaks);
                 if (hotbar.isPresent()) {
