@@ -115,7 +115,7 @@ class Yard:
                 while v > 0: things.append(f"{k} {min(v, 64)}"); v -= 64
             s(f"clear {n}", f"effect give {n} instant_health 1 10 true"); n in names and s(*(f"item replace entity {n} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things[:36])))
         far = (x - 8, 60, z - 8, x + w + 7, G + h + 5, z + l + 7); before = self.gs[0].dump(*far); p = control(self.lab, s, None, "--plans", self.plans); p.type(f"wait bots {self.a.bots} 60"); p.wait(f"{self.a.bots}|bots", 40); time.sleep(3); marks = [len(g.ticks()) for g in self.gs]; chat = [g.mark() for g in self.gs]
-        p.type(f"build {name}.schem {x} {G} {z} {'all' if crew == self.a.bots else ','.join(names)}"); t = time.monotonic(); n0 = len(p.lines); needs = 0; at, still, stood, over = {}, collections.defaultdict(list), [], None
+        p.type(f"build {name}.schem {x} {G} {z} {'all' if crew == self.a.bots else ','.join(names)}"); t = time.monotonic(); n0 = len(p.lines); needs = 0; at, still, stood, over, stages = {}, collections.defaultdict(list), [], None, []
         while time.monotonic() - t < self.a.limit + 5:  # every second where each is, and what the controller has him do
             k = len(p.lines); p.type("who"); p.wait(rf"^{self.names[-1]}\s", 3, k); time.sleep(.05); say = who_all(p, k); job = next((q for q in p.lines[k:] if q.startswith("job ")), None); needs = needs + 1 if job and ("It needs" in job or "stands at" in job) else 0
             for g in self.gs[:crew]:
@@ -127,7 +127,9 @@ class Yard:
                     if o and time.monotonic() - o[3] > 4: still[g.name].append((round(time.monotonic() - o[3]), o[4], tuple(round(c - e, 1) for c, e in zip(o[0], (x, G, z)))))
                     at[g.name] = [q["pos"], q["yaw"], q["pitch"], time.monotonic(), say.get(g.name, "?"), False]
                 elif time.monotonic() - o[3] > 12 and not o[5] and say.get(g.name, "").startswith("build") and len(stood) < 3: o[5] = True; stood.append(f"{g.name} still for 12 s at {[round(c - e, 1) for c, e in zip(q['pos'], (x, G, z))]}, looks {q['yaw']:.0f} {q['pitch']:.0f}, does '{say.get(g.name)}': {g.around(q['pos'])}")
-            if job: over = job
+            if job:
+                over = job; now = re.sub(r'\d+ blocks', 'some blocks', job.split(': ', 1)[-1]) if ' 0 blocks' not in job else 'only something to take away'
+                if not stages or stages[-1][1] != now: stages.append((round(time.monotonic() - t), now))
             if needs > 25 or p.p.poll() is not None or not job and time.monotonic() - t > 5: over = next((q for q in reversed(p.lines[n0:k]) if not q.startswith("job ") and not re.match(r"(Runner|Bot\d)\s", q)), over) if not job else over; break
             time.sleep(.8)
         secs = time.monotonic() - t; p.type("stop now"); time.sleep(1.5); p.type("quit now"); p.end(15); time.sleep(.5)
@@ -139,7 +141,7 @@ class Yard:
             hp = [r[7] for r in g.ticks()[m:]]; lost = sum(max(0, a - b) for a, b in zip(hp, hp[1:])); lost and hurt.__setitem__(g.name, round(lost, 1)); q = g.state(); q and shut(now, q["pos"], (x, G, z, x + w - 1, G + h - 1, z + l - 1)) and stuck.append(f"{g.name} at {[round(c - e, 1) for c, e in zip(q['pos'], (x, G, z))]}")
         waits = sum(v[0] for q in still.values() for v in q if v[1].startswith("build")); idle = sum(v[0] for q in still.values() for v in q if not v[1].startswith("build")); whole = not wrong and not left and not dug and not stuck
         line = f"{kind} {seed} ({w}x{h}x{l}, {len(want)}) by {crew}: {'WHOLE' if whole else 'NOT WHOLE'} in {secs:.0f} s, {len(wrong)} wrong {wrong[:5]}, left {len(left)} {[rel(c) + ' ' + brief(now[c]) for c in left[:5]]}, dug {len(dug)} {[rel(c) for c in dug[:5]]}, still while building {waits} s, without a part {idle} s, hurt {hurt}, shut in {stuck}, says: {(over or 'nothing')[:120]}"
-        notes = [f"stood: {sorted(((n, *v) for n, q in still.items() for v in q), key=lambda v: -v[1])[:5]}", *stood] if not whole or waits > 15 else []
+        notes = [f"stood: {sorted(((n, *v) for n, q in still.items() for v in q), key=lambda v: -v[1])[:5]}", *stood, f"went: {'; '.join(f'{a} s {b}' for a, b in stages)[-800:]}"] if not whole or waits > 15 or secs > 90 else []
         if not whole or secs > 200:
             for g, m in zip(self.gs[:crew], chat):
                 c = collections.Counter(re.sub(r"-?\d+", "#", q.replace("[Baritone] ", "")) for q in g.chat(m)); notes.append(f"{g.name} said: " + " | ".join(f"{n} x {q[:130]}" for q, n in c.most_common(5)))
