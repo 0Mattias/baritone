@@ -1141,6 +1141,25 @@ public class BuilderTickTest {
         assertFalse(builder.isActive());
     }
 
+    /**
+     * After 20 s of building he forgot in every tick where he had stood in vain, and stood there in front of it to the end
+     */
+    @Test
+    public void goesWhereItCanSeeWhatItClimbedOn() {
+        BetterBlockPos step = new BetterBlockPos(11, 64, 3);
+        doneWithFooting(step);
+        put(11, 64, 4, Blocks.OBSIDIAN);
+        put(11, 65, 3, Blocks.OBSIDIAN);
+        TestBaritone.set(BuilderProcess.class, builder, "inVainFor", 10000);
+        standAt(11, 64, 5);
+        PathingCommand command = null;
+        for (int tick = 0; tick < 3; tick++) {
+            command = builder.onTick(false, true);
+        }
+        assertFalse("stays where it can't see it", goesInto(command, 11, 64, 5));
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 64, 3));
+    }
+
     private void drop(double x, double y, double z, Item item) {
         Drop drop = TestBaritone.allocate(Drop.class);
         drop.stack = new ItemStack(item);

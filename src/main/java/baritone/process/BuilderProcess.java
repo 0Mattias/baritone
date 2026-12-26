@@ -1808,6 +1808,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         turnedTicks++;
         if (++inVainFor >= IN_VAIN_TICKS) {
             standsInVain.clear();
+            inVainFor = 0; // or they'd be forgotten in every tick from now on
         }
         carried = ctx.player().getInventory().items.stream().limit(usable)
                 .filter(stack -> stack.getItem() instanceof BlockItem)
@@ -2646,6 +2647,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             ticksTakingDown = 0;
             footingLeft = 0;
             standsInVain.clear();
+            inVainFor = 0;
             calcFailed = false; // that was on the way to something else
         }
         if (footing.entrySet().removeIf(there -> bcc.bsi.worldContainsLoadedChunk(there.getKey().x, there.getKey().z) && bcc.bsi.get0(there.getKey()).getBlock() != there.getValue())) {
