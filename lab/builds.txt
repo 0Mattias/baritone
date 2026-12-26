@@ -95,3 +95,6 @@ o1.21.10 fa48036f4ec86ef2f474203a52bd1203ddfd8a2f 1.21.10 claude/fork-next-21-1.
 o1.21.11 949c287c419f65b270aa7f242921d5bc463557a6 1.21.11 claude/fork-next-21-1.21.11
 o26.1 2bdd14dc323ad7d83e3f797afa925e6e9530e97b 26.1.2 claude/fork-next-21-26.1
 o26.2 22ba6522c28bc2bda6dbc768374f96b6a4f3bca4 26.2 claude/fork-next-21-26.2
+q c2625cfb527d4712df0bac6dea23631c8d5c96e3 claude/known-Q: slows down before a landing spot, no firework above a shaft
+qlook bb3271d2a9ccaa9a68a4ef4fa7bddb4701c42f96 q that prints what an elytra flight does, never to be merged
+olook e9e7cc6baaa124e04980dd93507a5747959214ec g21 that prints the same, never to be merged
