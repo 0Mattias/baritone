@@ -1,7 +1,7 @@
 """Builds that never came to an end: known_K [tower,closed,wall,stair,pillar,castle] [--n N] [--first N]
 With "NEW vs OLD" both builds fly the same scenes, one after the other. Every plan is a .schem with air around it, given with #build.
 Counted for every start: done, blocks missing, blocks left where the plan wants air, seconds, and the longest time without anything of the plan placed or cleared"""
-import argparse, gzip, itertools, json, math, pathlib, re, shutil, time
+import argparse, gzip, itertools, json, math, pathlib, random, re, shutil, time
 from batch import Batch, each
 from parts.second_look import awake, END
 
@@ -166,6 +166,24 @@ def temple(b):
     b.lab.result("temple", temple.__doc__, all(r[0] for r in runs), f"{sum(r[0] for r in runs)} of {len(runs)} got going", "all", [r[1] for r in runs if not r[0]])
 
 
+def hill(b):
+    "The same temple on grass, where the ground falls off one before the stair and he stands down there. Only until 25 are there"
+    (b.g.dir / "schematics").mkdir(exist_ok=True); shutil.copy(pathlib.Path(__file__).parents[1] / "data" / "plans" / "temple.schem", b.g.dir / "schematics"); runs = []; b.c("gamerule commandModificationBlockLimit 1000000")
+    for edge, plants, px in some(list(itertools.product((32, 33, 34, 35), ("", "short_grass", "tall_grass"), (17, 17.5)))):
+        SPOT[0] += 1; x, y, z = 8 + 48 * (SPOT[0] % 24), -59, Z; b.clean("#buildInLayers true"); b.c(f"forceload add {x - 12} {z - 12} {x + 47} {z + 47}", f"tp @p {x - 6}.5 -50 {z + 46}.5", "(1 s)", f"fill {x - 10} -60 {z - 10} {x + 44} -30 {z + 44} air", f"fill {x - 10} -64 {z - 10} {x + 44} -61 {z + 44} grass_block", f"fill {x - 10} -60 {z - 10} {x + 44} -60 {z + edge - 1} grass_block")
+        if plants:
+            r = random.Random(edge); spots = [(i, k) for i in range(8, 28) for k in range(26, 40) if r.random() < .35 and (i, k) not in ((16, 36), (17, 36))]
+            b.c(*(c for i, k in spots for c in ([f"setblock {x + i} {y - (k >= edge)} {z + k} short_grass"] if plants == "short_grass" else [f"setblock {x + i} {y - (k >= edge)} {z + k} tall_grass[half=lower]", f"setblock {x + i} {y + 1 - (k >= edge)} {z + k} tall_grass[half=upper]"])))
+        b.c("gamemode creative @p", *(f"item replace entity @p hotbar.{j} with {t} 64" for j, t in enumerate(("deepslate_tiles", "waxed_cut_copper_stairs", "polished_blackstone_bricks", "waxed_cut_copper", "stone_bricks", "shroomlight", "dirt", "cobblestone"))), f"tp @p {x + px:g} -60 {z + 36.5:g} 160 10", "(2 s)")
+        look = lambda: b.cells(x, y, z, x + 34, y + 3, z + 34); count = lambda: sum(base(c) in ("deepslate_tiles", "waxed_cut_copper_stairs", "polished_blackstone_bricks") for c in look().values()); b.g.do("mark hill"); b.mark(); b.t(f"#build temple.schem {x} {y} {z}"); t0 = time.monotonic(); n = 0; first = None
+        while time.monotonic() - t0 < 40 and n < 25:
+            time.sleep(1); n = count(); first = time.monotonic() - t0 if n and first is None else first
+        s = time.monotonic() - t0; p = b.g.state()["pos"]
+        if n < 25: q = [b.g.state() for _ in range(40) if not time.sleep(.05)]; b.lab.say("    looks " + " ".join(f"{r['yaw']:.1f}/{r['pitch']:.1f}{r['flags']}" for r in q)); b.lab.say("    " + track(b, look, (x, y, z), 6))
+        b.t("#stop"); runs.append((n >= 25, f"edge {edge}, {plants or 'bare'}, from {px}: {n} blocks after {s:.0f} s, the first after {first or 0:.0f} s, he's at {p[0] - x:.1f} {p[1] - y:.1f} {p[2] - z:.1f}")); b.lab.say("  " + runs[-1][1])
+    b.lab.result("hill", hill.__doc__, all(r[0] for r in runs), f"{sum(r[0] for r in runs)} of {len(runs)} got going", "all", [r[1] for r in runs if not r[0]])
+
+
 def castle_cells():
     st = lambda m, f: f"{m}_stairs[facing={f},half=bottom,shape=straight]"; B = {}; M, SIDE = 3, 27; L = "spruce_log[axis=y]"
     def put(x, y, z, c): B[x, y, z] = c
@@ -240,7 +258,7 @@ def stuck(b):
     report(b, "stuck", stuck.__doc__, [job(b, f"stuck from {i}", B, size, at, 400, 4, bag=CASTLE, before=before, every=5) for i, at in some(list(enumerate(("{x26.5} {y14} {z24.5} 90 40", "{x22.6} {y14} {z21.5} 0 0", "{x-4.5} {y} {z16.5} -90 0"))))])
 
 
-CHECKS = [("tower", towers), ("roof", lids), ("closed", closed), ("pillar", pillar), ("wall", wall), ("slow", slow), ("stair", stair), ("temple", temple), ("castle", castle), ("stuck", stuck), ("castle1", lambda b: castle(b, 1)), ("castle0", lambda b: castle(b, 0))]
+CHECKS = [("tower", towers), ("roof", lids), ("closed", closed), ("pillar", pillar), ("wall", wall), ("slow", slow), ("stair", stair), ("temple", temple), ("hill", hill), ("castle", castle), ("stuck", stuck), ("castle1", lambda b: castle(b, 1)), ("castle0", lambda b: castle(b, 0))]
 
 
 def run(lab, more):

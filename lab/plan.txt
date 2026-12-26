@@ -1,4 +1,3 @@
-# the castle as it stood when it went round and round
-K-stuck17 | known_K | fork17 | stuck
-K-stuck | known_K | g21 | stuck
-K-stuckN | known_K | k1 | stuck
+# a stair on a grassy slope, and honest slow work
+K-hill | known_K | g21 vs fork17 | hill
+K-slow | known_K | k1 | slow
