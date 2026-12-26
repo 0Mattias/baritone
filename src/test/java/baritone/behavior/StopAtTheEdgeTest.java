@@ -20,11 +20,13 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestWorld;
 import baritone.api.pathing.calc.IPath;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.movement.IMovement;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.movements.MovementDescend;
 import baritone.pathing.movement.movements.MovementTraverse;
 import baritone.pathing.path.PathExecutor;
 import net.minecraft.world.entity.Entity;
@@ -38,6 +40,7 @@ import org.junit.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -89,6 +92,8 @@ public class StopAtTheEdgeTest {
         world.standAt(6.2, 61, 5.5); // held at the edge, with our feet on the last bit of it
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.01, -0.0784, 0));
         assertTrue("lets go while it still slides", sneaks());
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.0027, -0.0784, 0.0027));
+        assertTrue("that's still too fast to stand", sneaks());
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, -0.0784, 0));
         assertFalse(sneaks());
     }
@@ -177,5 +182,64 @@ public class StopAtTheEdgeTest {
         executor.onTick();
         assertTrue(executor.finished());
         assertFalse("what was in the way then is gone", pathing.triedOftenEnough(new MovementTraverse(baritone, at, at.east())));
+    }
+
+    /**
+     * As on a happy ghast: something holds us, and no block is there
+     */
+    private boolean holdsOn(IMovement step) {
+        TestBaritone.set(PathingBehavior.class, pathing, "current", step == null ? null : new PathExecutor(pathing, new IPath() {
+            @Override
+            public List<IMovement> movements() {
+                return Collections.singletonList(step);
+            }
+
+            @Override
+            public List<BetterBlockPos> positions() {
+                return List.of(step.getSrc(), step.getDest());
+            }
+
+            @Override
+            public Goal getGoal() {
+                return null;
+            }
+
+            @Override
+            public int getNumNodesConsidered() {
+                return 0;
+            }
+        }));
+        TestBaritone.set(PathingBehavior.class, pathing, "expectedSegmentStart", pathing.pathStart());
+        baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false);
+        pathing.holdOn();
+        return baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK);
+    }
+
+    @Test
+    public void doesNotWalkOffWhatIsNoBlock() {
+        BetterBlockPos at = new BetterBlockPos(5, 80, 5);
+        IMovement over = new MovementTraverse(baritone, at, at.east());
+        IMovement down = new MovementDescend(baritone, at, at.east().below());
+        world.standAt(5.9, 80, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.07, -0.0784, 0));
+        assertTrue("over nothing", holdsOn(over));
+        world.player().getAbilities().invulnerable = true;
+        assertFalse("no fall hurts in creative", holdsOn(over));
+        world.player().getAbilities().invulnerable = false;
+        assertTrue(holdsOn(over));
+        assertTrue("and as long as it slides", holdsOn(null));
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, -0.0784, 0));
+        assertFalse("but no longer", holdsOn(null));
+        world.set(7, 79, 5, Blocks.STONE.defaultBlockState());
+        assertTrue("a gap", holdsOn(new MovementTraverse(baritone, at, at.east(2))));
+        world.set(7, 79, 5, Blocks.AIR.defaultBlockState());
+        world.set(6, 78, 5, Blocks.STONE.defaultBlockState());
+        assertFalse("down onto a floor", holdsOn(down));
+        world.set(6, 78, 5, Blocks.AIR.defaultBlockState());
+        world.set(5, 72, 5, Blocks.STONE.defaultBlockState());
+        assertFalse("not high up", holdsOn(over));
+        world.set(5, 72, 5, Blocks.AIR.defaultBlockState());
+        world.set(5, 79, 5, Blocks.STONE.defaultBlockState());
+        assertFalse("on a block a bridge works", holdsOn(over));
     }
 }

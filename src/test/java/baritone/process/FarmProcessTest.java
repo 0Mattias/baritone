@@ -436,6 +436,43 @@ public class FarmProcessTest {
         staysAndWaits();
     }
 
+    // it only grows into an empty block, and it has the flower for good
+    @Test
+    public void aFlowerDoesNotStopTheCactus() throws Exception {
+        put(40, 69, 8, Blocks.SAND.defaultBlockState());
+        put(40, 70, 8, Blocks.CACTUS.defaultBlockState());
+        put(40, 71, 8, Blocks.CACTUS_FLOWER.defaultBlockState());
+        farm.farm();
+        Goal goal = whereTo();
+        assertTrue(goal.isInGoal(40, 71, 8));
+        assertFalse("the last cactus stays", goal.isInGoal(40, 68, 8));
+    }
+
+    @Test
+    public void onATallerCactusTheFlowerFallsOffByItself() throws Exception {
+        put(40, 69, 8, Blocks.SAND.defaultBlockState());
+        put(40, 70, 8, Blocks.CACTUS.defaultBlockState());
+        put(40, 71, 8, Blocks.CACTUS.defaultBlockState());
+        put(40, 72, 8, Blocks.CACTUS_FLOWER.defaultBlockState());
+        farm.farm();
+        Goal goal = whereTo();
+        assertTrue(goal.isInGoal(40, 71, 8));
+        assertFalse(goal.isInGoal(40, 72, 8));
+    }
+
+    @Test
+    public void aFlowerSomewhereElseIsNoCrop() throws Exception {
+        settings.farmWaitForGrowth.value = true;
+        put(40, 69, 8, Blocks.SAND.defaultBlockState());
+        put(40, 70, 8, Blocks.CACTUS_FLOWER.defaultBlockState());
+        farm.farm();
+        long end = System.currentTimeMillis() + 60000;
+        while (farm.isActive() && System.currentTimeMillis() < end) {
+            assertNull(tick());
+        }
+        assertFalse("waits for a flower to grow", farm.isActive());
+    }
+
     // logs with unripe pods all around, more than farmMaxScanSize of them
     private void fullCocoaFarm(int chunk) {
         for (int x = chunk * 16 + 1; x < chunk * 16 + 15; x++) {

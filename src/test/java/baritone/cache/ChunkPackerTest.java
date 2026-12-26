@@ -68,6 +68,8 @@ import static org.junit.Assert.assertTrue;
 
 public class ChunkPackerTest {
 
+    private static final Block[] ON_THE_GROUND = {Blocks.LEAF_LITTER, Blocks.WILDFLOWERS, Blocks.BUSH, Blocks.FIREFLY_BUSH, Blocks.SHORT_DRY_GRASS, Blocks.TALL_DRY_GRASS};
+
     private static BlockState air;
     private static BlockState water;
     private static BlockState[] ground;
@@ -253,6 +255,9 @@ public class ChunkPackerTest {
         if (block instanceof AirBlock || block instanceof TallGrassBlock || block instanceof DoublePlantBlock || block instanceof FlowerBlock) {
             return PathingBlockType.AIR;
         }
+        if (Arrays.asList(ON_THE_GROUND).contains(block)) {
+            return PathingBlockType.AIR;
+        }
 
         return PathingBlockType.SOLID;
     }
@@ -364,6 +369,20 @@ public class ChunkPackerTest {
         assertEquals(PathingBlockType.AVOID, typeAt(packed, 5, 0, 5));
         assertEquals(PathingBlockType.WATER, typeAt(packed, 5, 1, 5));
         assertEquals(PathingBlockType.AVOID, typeAt(packed, 6, 1, 5));
+    }
+
+    // the leaves are the top block of the column, so what's below them is only known by its type
+    @Test
+    public void whatLiesUnderATreeIsNotABlockToStandOn() {
+        for (Block block : ON_THE_GROUND) {
+            World world = new World(new ChunkPos(0, 0), 256, 0);
+            world.set(5, 0, 5, Blocks.STONE.defaultBlockState());
+            world.set(5, 1, 5, block.defaultBlockState());
+            world.set(5, 6, 5, Blocks.OAK_LEAVES.defaultBlockState());
+            CachedChunk packed = ChunkPacker.pack(world.middleSections(), 256, 0, world.middle, world);
+            assertEquals(PathingBlockType.SOLID, typeAt(packed, 5, 0, 5));
+            assertEquals(block.toString(), PathingBlockType.AIR, typeAt(packed, 5, 1, 5));
+        }
     }
 
     @Test

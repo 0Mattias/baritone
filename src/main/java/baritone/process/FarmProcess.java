@@ -143,7 +143,8 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
             Items.COCOA_BEANS,
             Blocks.SUGAR_CANE.asItem(),
             Blocks.BAMBOO.asItem(),
-            Blocks.CACTUS.asItem()
+            Blocks.CACTUS.asItem(),
+            Blocks.CACTUS_FLOWER.asItem()
     );
 
     public FarmProcess(Baritone baritone) {
@@ -398,6 +399,15 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 }
                 return true;
             }
+        },
+        // a cactus with a flower on it doesn't grow anymore. a taller one loses it when the cactus under it is harvested
+        CACTUS_FLOWER(Blocks.CACTUS_FLOWER, null) {
+            @Override
+            public boolean readyToHarvest(Level world, BlockPos pos, BlockState state) {
+                return Baritone.settings().replantCrops.value
+                        && world.getBlockState(pos.below()).getBlock() instanceof CactusBlock
+                        && !(world.getBlockState(pos.below(2)).getBlock() instanceof CactusBlock);
+            }
         };
         public final Block block;
         public final Predicate<BlockState> readyToHarvest;
@@ -528,7 +538,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                     }
                 } else if (readyForHarvest(world, pos, state)) {
                     workable.add(pos);
-                } else if (!foundImmatureCrop && !COCOA_LOGS.contains(state.getBlock()) && filter.has(state)) {
+                } else if (!foundImmatureCrop && state.getBlock() != Blocks.CACTUS_FLOWER && !COCOA_LOGS.contains(state.getBlock()) && filter.has(state)) {
                     // farmWaitForGrowth has to know that there is one, however much else there is
                     foundImmatureCrop = true;
                     useful.add(0, pos);
@@ -636,7 +646,7 @@ public final class FarmProcess extends BaritoneProcessHelper implements IFarmPro
                 continue;
             }
             for (Harvest harvest : Harvest.values()) {
-                if (harvest.block == state.getBlock()) {
+                if (harvest.block == state.getBlock() && harvest != Harvest.CACTUS_FLOWER) { // nothing comes of that one
                     hasImmatureCrop = true;
                     break;
                 }
