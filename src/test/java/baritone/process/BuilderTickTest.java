@@ -929,6 +929,43 @@ public class BuilderTickTest {
         assertSays("Done building");
     }
 
+    /**
+     * It dug through the wall that the build leans on
+     */
+    @Test
+    public void digsNoWayInWhileItsOwnCanGo() {
+        BlockState low = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, Half.TOP);
+        BlockState high = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        for (int x = 8; x < 14; x++) {
+            for (int y = 64; y < 67; y++) {
+                put(x, y, 10, Blocks.STONE);
+            }
+        }
+        put(11, 64, 8, Blocks.STONE);
+        put(11, 65, 8, Blocks.STONE);
+        BlockState[][][] plan = {{{low, low, high}}, {{low, low, high}}, {{low, low, high}}};
+        Vec3i at = new Vec3i(10, 64, 9);
+        standAt(11, 64, 7);
+        builder.build("stairs", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(11, 64, 9, Blocks.AIR);
+        for (int i = 0; i < 2000 && wayIn() == null; i++) {
+            PathingCommand command = builder.onTick(false, true);
+            assertFalse("says " + chat, builder.isPaused());
+            for (int y = 64; y < 66 && command.goal != null && wayIn() == null; y++) {
+                assertFalse("goes to " + command.goal, goesInto(command, 11, y, 10));
+            }
+            goTo(command.goal);
+        }
+        assertNotNull(wayIn());
+    }
+
     @Test
     public void leavesWhatStoodThereBefore() {
         BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
