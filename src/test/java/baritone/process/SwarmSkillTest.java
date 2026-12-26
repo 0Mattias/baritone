@@ -510,6 +510,22 @@ public class SwarmSkillTest {
     }
 
     /**
+     * Another bot lit it, and the order was there before the game had heard of that
+     */
+    @Test
+    public void waitsAMomentForAPortalThatIsJustLit() {
+        this.yard.stand(8, 64, 12);
+        final SwarmTask task = SwarmTask.at(SwarmTask.Kind.STEP, "p", new int[]{8, 63, 8});
+        final SwarmSkillProcess process = this.begin(task);
+        for (int tick = 0; tick < 5; tick++) {
+            assertNull(process.onTick(false, true).goal);
+            assertTrue(process.isActive());
+        }
+        this.yard.put(8, 63, 8, Blocks.END_PORTAL);
+        assertNotNull(process.onTick(false, true).goal);
+    }
+
+    /**
      * Nobody can stand on the frames, and all that is around the portal is frames
      */
     @Test
