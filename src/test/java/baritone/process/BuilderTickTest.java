@@ -3270,4 +3270,39 @@ public class BuilderTickTest {
         assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 5));
         assertFalse("goes to " + command.goal, goesInto(command, 10, 67, 4));
     }
+
+    /**
+     * Inside a ring of walls two high he needs a step to get out, and it stays in there. He went back in for it, and put
+     * another one there to get out again, over and over
+     */
+    @Test
+    public void takesTheLastStepOutOfARoomFromTheTopOfItsWall() {
+        BlockState[][][] ring = new BlockState[5][5][2];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                boolean wall = x == 0 || z == 0 || x == 4 || z == 4;
+                Arrays.fill(ring[x][z], (wall ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                for (int y = 64; wall && y < 66; y++) {
+                    put(9 + x, y, 9 + z, Blocks.STONE);
+                }
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        builder.build("ring", new StaticSchematic(ring), new Vec3i(9, 64, 9));
+        put(10, 64, 10, Blocks.DIRT); // so that it isn't done in between
+        standAt(15, 64, 8);
+        for (int times = 1; times <= 3; times++) {
+            put(12, 64, 11, Blocks.DIRT);
+            ticks(3, i -> { });
+            PathingCommand command = builder.onTick(false, true);
+            if (times != 2) {
+                assertEquals("the " + times + ". time from in there", times < 3, goesInto(command, 11, 64, 11));
+                assertEquals("and from the wall: " + command.goal, times == 3, goesInto(command, 13, 66, 11));
+            }
+            if (times < 3) {
+                put(12, 64, 11, Blocks.AIR);
+                ticks(3, i -> { });
+            }
+        }
+    }
 }

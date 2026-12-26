@@ -1332,7 +1332,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * it takes another step to get out again
      */
     private Tuple<BetterBlockPos, Rotation> stepBelow(BuilderCalculationContext bcc, BetterBlockPos feet) {
-        if (rooms == null || rooms.isInRoom(feet.x, feet.y, feet.z)) {
+        if (rooms == null && keepsSteps || !isAboveARoom(bcc, feet)) {
             return null;
         }
         for (int down = 1; down <= MAX_STEP_BELOW; down++) {
@@ -1355,12 +1355,28 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return null;
     }
 
+    /**
+     * Whether what lies below there may be a room and we're outside of it. Alone we don't know the rooms, but on top of a
+     * wall that is right we aren't in one
+     */
+    private boolean isAboveARoom(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        if (rooms != null) {
+            return !rooms.isInRoom(feet.x, feet.y, feet.z);
+        }
+        BlockState wall = bcc.bsi.get0(feet.below());
+        BlockState desired = bcc.getSchematic(feet.x, feet.y - 1, feet.z, wall);
+        return desired != null && !(desired.getBlock() instanceof AirBlock) && valid(wall, desired, false);
+    }
+
     private boolean isStepToTakeOut(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState there = bcc.bsi.get0(pos);
-        if (there.getBlock() instanceof AirBlock || there.getBlock() instanceof LiquidBlock || !rooms.isInRoom(pos.x, pos.y, pos.z)) {
+        if (there.getBlock() instanceof AirBlock || there.getBlock() instanceof LiquidBlock || rooms != null && !rooms.isInRoom(pos.x, pos.y, pos.z)) {
             return false;
         }
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+        if (rooms == null && !isStep(pos, there, desired)) {
+            return false; // the first time it goes on the way
+        }
         return desired != null && desired.getBlock() instanceof AirBlock && !valid(there, desired, false) && mayBreakFor(bcc, pos.x, pos.y, pos.z, there, desired) && !bcc.isPossiblyProtected(pos.x, pos.y, pos.z);
     }
 
@@ -1370,14 +1386,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private List<Goal> standsAbove(BuilderCalculationContext bcc, BetterBlockPos pos) {
         List<Goal> stands = new ArrayList<>();
         BetterBlockPos feet = ctx.playerFeet();
-        if (rooms == null || rooms.isInRoom(feet.x, feet.y, feet.z) || !isStepToTakeOut(bcc, pos)) {
+        if (rooms != null && rooms.isInRoom(feet.x, feet.y, feet.z) || !isStepToTakeOut(bcc, pos)) {
             return stands;
         }
         for (int up = 1; up <= MAX_STEP_BELOW && MovementHelper.fullyPassable(bcc, pos.x, pos.y + up, pos.z); up++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     BlockPos stand = pos.offset(dx, up, dz);
-                    if ((dx != 0 || dz != 0) && !rooms.isInRoom(stand.getX(), stand.getY(), stand.getZ()) && !standsInVain.contains(stand)
+                    if ((dx != 0 || dz != 0) && isAboveARoom(bcc, new BetterBlockPos(stand)) && !standsInVain.contains(stand)
                             && MovementHelper.canWalkOn(bcc.bsi, stand.getX(), stand.getY() - 1, stand.getZ())
                             && MovementHelper.canWalkThrough(bcc.bsi, stand.getX(), stand.getY(), stand.getZ()) && MovementHelper.canWalkThrough(bcc.bsi, stand.getX(), stand.getY() + 1, stand.getZ())) {
                         stands.add(new GoalBlock(stand));
