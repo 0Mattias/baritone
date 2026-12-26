@@ -44,6 +44,7 @@ import baritone.utils.accessor.IFireworkRocketEntity;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
@@ -62,6 +63,9 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
@@ -662,6 +666,17 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     public int elytra() {
         final ItemStack chest = ctx.player().getItemBySlot(EquipmentSlot.CHEST);
         return chest.getItem() == Items.ELYTRA ? chest.getMaxDamage() - chest.getDamageValue() : 0;
+    }
+
+    @Override
+    public int unbreaking() {
+        final ItemEnchantments enchantments = ctx.player().getItemBySlot(EquipmentSlot.CHEST).getEnchantments();
+        for (final Holder<Enchantment> enchantment : enchantments.keySet()) {
+            if (enchantment.is(Enchantments.UNBREAKING)) {
+                return enchantments.getLevel(enchantment);
+            }
+        }
+        return 0;
     }
 
     @Override

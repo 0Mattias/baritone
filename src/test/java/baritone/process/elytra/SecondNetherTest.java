@@ -167,6 +167,54 @@ public class SecondNetherTest {
     }
 
     /**
+     * Right after a portal our own chunk can still be on its way
+     */
+    @Test
+    public void looksAgainWhenItsOwnChunkIsThere() {
+        join(Level.OVERWORLD, BuiltinDimensionTypes.NETHER);
+        roof(false);
+        game.standAt(new Vec3(100.5, 70, 100.5)); // where there is no chunk
+        assertFalse(NetherPathfinderContext.lookForRoof(game));
+        assertEquals("so far it's one with a roof", 128, height());
+        game.standAt(new Vec3(8.5, 70, 8.5));
+        assertTrue(NetherPathfinderContext.lookForRoof(game));
+        assertEquals(256, height());
+        assertFalse("and that's it", NetherPathfinderContext.lookForRoof(game));
+        game.close();
+
+        join(Level.OVERWORLD, BuiltinDimensionTypes.NETHER);
+        game.standAt(new Vec3(100.5, 70, 100.5));
+        assertFalse(NetherPathfinderContext.lookForRoof(game));
+        game.standAt(new Vec3(8.5, 70, 8.5));
+        assertFalse("it was planned like that already", NetherPathfinderContext.lookForRoof(game));
+        assertEquals(128, height());
+    }
+
+    @Test
+    public void aFlightIsPlannedAgainWithoutTheRoof() {
+        join(Level.OVERWORLD, BuiltinDimensionTypes.NETHER);
+        roof(false);
+        game.player.input = new ClientInput();
+        TestBaritone.set(Player.class, game.player, "inventory", new Inventory(game.player));
+        game.standAt(new Vec3(100.5, 70, 100.5));
+        ElytraProcess process = (ElytraProcess) ElytraProcess.create(game.baritone);
+        try {
+            process.pathTo(new BlockPos(1500, 64, 8));
+            assertEquals(128, ((NetherPathfinderContext) TestBaritone.get(ElytraProcess.class, process, "npfContext")).getMaxHeight());
+            game.standAt(new Vec3(8.5, 70, 8.5));
+            try {
+                process.onTick(false, true);
+            } catch (RuntimeException e) {
+                e.printStackTrace(); // there isn't enough of a game for the rest of the tick
+            }
+            assertEquals(256, ((NetherPathfinderContext) TestBaritone.get(ElytraProcess.class, process, "npfContext")).getMaxHeight());
+            assertEquals(new BlockPos(1500, 64, 8), process.currentDestination());
+        } finally {
+            process.onLostControl();
+        }
+    }
+
+    /**
      * Islands in the sky, in a world of the nether's type
      */
     @Test
