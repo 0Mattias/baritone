@@ -25,6 +25,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.SettingsUtil;
 import baritone.pathing.calc.openset.BinaryHeapOpenSet;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.Moves;
 import baritone.utils.pathing.BetterWorldBorder;
 import baritone.utils.pathing.Favoring;
@@ -70,6 +71,9 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
         }
         double bestLastResort = startNode.estimatedCostToGoal;
         PathNode lastResort = startNode; // see below
+        // only where we begin can we be stuck in something, on the way it's broken before we step in
+        BetterBlockPos start = new BetterBlockPos(startX, startY, startZ);
+        double costOfGettingLoose = MovementHelper.costOfGettingLoose(calcContext, calcContext.bsi, start, start.above());
         MutableMoveResult res = new MutableMoveResult();
         BetterWorldBorder worldBorder = calcContext.worldBorder;
         long startTime = System.currentTimeMillis();
@@ -178,6 +182,9 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                         neighbor.favor = favoring.calculate(hashCode);
                     }
                     actionCost *= neighbor.favor;
+                }
+                if (currentNode == startNode && costOfGettingLoose > 0 && (res.y > startY || Math.max(Math.abs(res.x - startX), Math.abs(res.z - startZ)) > 1)) {
+                    actionCost += costOfGettingLoose; // that's a jump
                 }
                 double tentativeCost = currentNode.cost + actionCost;
                 if (neighbor.cost - tentativeCost > minimumImprovement) {

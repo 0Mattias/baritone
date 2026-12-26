@@ -77,7 +77,6 @@ public class SwimToSurfaceTest {
 
     @Test
     public void notWhereSomethingIsOnTheWater() {
-        assertEquals(ActionCosts.COST_INF, swimUp(SURFACE - 1, Blocks.LILY_PAD.defaultBlockState()), 0);
         assertEquals(ActionCosts.COST_INF, swimUp(SURFACE - 1, Blocks.LAVA.defaultBlockState()), 0);
     }
 

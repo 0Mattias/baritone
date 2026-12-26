@@ -26,6 +26,7 @@ import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.pathing.MutableMoveResult;
 import com.google.common.collect.ImmutableSet;
 import java.util.Set;
 import net.minecraft.world.level.block.Block;
@@ -48,12 +49,58 @@ public class MovementDownward extends Movement {
 
     @Override
     public double calculateCost(CalculationContext context) {
-        return cost(context, src.x, src.y, src.z);
+        MutableMoveResult result = new MutableMoveResult();
+        cost(context, src.x, src.y, src.z, result);
+        return result.y == dest.y ? result.cost : COST_INF;
     }
 
     @Override
     protected Set<BetterBlockPos> calculateValidPositions() {
-        return ImmutableSet.of(src, dest);
+        ImmutableSet.Builder<BetterBlockPos> valid = ImmutableSet.builder();
+        for (int y = src.y; y >= dest.y; y--) {
+            valid.add(new BetterBlockPos(src.x, y, src.z));
+        }
+        return valid.build();
+    }
+
+    public static void cost(CalculationContext context, int x, int y, int z, MutableMoveResult res) {
+        res.x = x;
+        res.y = y - 1;
+        res.z = z;
+        res.cost = cost(context, x, y, z);
+        if (res.cost >= COST_INF && context.allowDownward) {
+            dropOffLadder(context, x, y, z, res);
+        }
+    }
+
+    /**
+     * Where a ladder or a vine ends above the floor. It holds us until our feet are below it, so only the rest is a fall
+     */
+    private static void dropOffLadder(CalculationContext context, int x, int y, int z, MutableMoveResult res) {
+        int end = y;
+        double cost = 0;
+        if (MovementHelper.isClimbable(context.getBlock(x, y - 1, z))) {
+            end--;
+            cost = LADDER_DOWN_ONE_COST;
+        } else if (!MovementHelper.isClimbable(context.getBlock(x, y, z))) {
+            return;
+        }
+        for (int fall = 0; fall <= context.maxFallHeightNoWater && end - fall > context.minY; fall++) {
+            BlockState onto = context.get(x, end - fall - 1, z);
+            if (MovementHelper.isBetterNotSteppedOn(onto.getBlock()) || MovementHelper.isBottomSlab(onto)) {
+                return;
+            }
+            if (MovementHelper.canWalkOn(context, x, end - fall - 1, z, onto)) {
+                if (fall > 0) {
+                    res.y = end - fall;
+                    res.cost = cost + FALL_N_BLOCKS_COST[fall] + (onto.getBlock() == Blocks.FARMLAND ? MovementDescend.TRAMPLE_COST : 0);
+                }
+                return;
+            }
+            if (!MovementHelper.canWalkThrough(context, x, end - fall - 1, z, onto)) {
+                return;
+            }
+        }
     }
 
     public static double cost(CalculationContext context, int x, int y, int z) {
@@ -80,7 +127,8 @@ public class MovementDownward extends Movement {
             return state;
         }
 
-        if (ctx.playerFeet().equals(dest)) {
+        boolean drops = dest.y < src.y - 1;
+        if (ctx.playerFeet().equals(dest) && (!drops || ctx.player().onGround() || MovementHelper.isLiquid(ctx, dest) || MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, dest)))) {
             return state.setStatus(MovementStatus.SUCCESS);
         } else if (!playerInValidPosition()) {
             return state.setStatus(MovementStatus.UNREACHABLE);
@@ -92,7 +140,8 @@ public class MovementDownward extends Movement {
         // as long as we're partly over the block next to it, sneaking would keep us there
         state.setInput(Input.SNEAK, ab < 0.2 && BlockStateInterface.getBlock(ctx, dest) == Blocks.SCAFFOLDING);
 
-        if (numTicks++ < 10 && ab < 0.2) {
+        // walking against the ladder would take us up again
+        if ((numTicks++ < 10 || drops) && ab < 0.2) {
             return state;
         }
         MovementHelper.moveTowards(ctx, state, positionsToBreak[0]);

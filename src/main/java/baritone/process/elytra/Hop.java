@@ -33,6 +33,8 @@ public final class Hop {
     static final int MAX_HOPS = 3;
     // it can touch down again right after, and that's still the same place
     static final double AWAY_DISTANCE = 48;
+    // most walls that a flight brushes take less than this
+    public static final float ENOUGH_HEALTH = 8;
 
     public enum Action {
         NOTHING,
@@ -49,6 +51,8 @@ public final class Hop {
     private int hops;
     private boolean inHop;
     private boolean gaveUp;
+    private float healing = -1; // the most health since it began to wait for more, -1 if it doesn't
+    private boolean noPlaceToHeal;
 
     /**
      * @param wanted   Whether the player should be flying from here
@@ -90,10 +94,27 @@ public final class Hop {
         return Action.JUMP;
     }
 
+    /**
+     * Whether the player should get some health back first, down here. Not where something goes on hurting them, or
+     * where lava could come
+     */
+    public boolean waitsToHeal(float health, float enough, BooleanSupplier nearLava) {
+        if (health >= enough) {
+            this.healing = -1;
+            this.noPlaceToHeal = false;
+            return false;
+        }
+        this.noPlaceToHeal |= health < this.healing || this.healing < 0 && nearLava.getAsBoolean();
+        this.healing = Math.max(this.healing, health);
+        return !this.noPlaceToHeal;
+    }
+
     /** The elytra is open, or something else walks the player away from here first */
     public void letGo() {
         this.inHop = false;
         this.ticksStanding = 0;
+        this.healing = -1;
+        this.noPlaceToHeal = false;
     }
 
     public boolean isInHop() {
