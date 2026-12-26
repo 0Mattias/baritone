@@ -120,7 +120,7 @@ public class SwarmShareTest {
         yard.put(0, 70, 0, Blocks.STONE); // or there's nothing left to do
         yard.stand(13, 64, 10);
         yard.lookingAt = new BlockPos(11, 64, 11);
-        yard.inventory.items.set(0, new ItemStack(Items.RAIL, 64));
+        yard.inventory.setItem(0, new ItemStack(Items.RAIL, 64));
         SwarmTask task = SwarmTask.build("w", "c.schem", new int[]{10, 64, 11}, new SwarmBox(10, 64, 11, 11, 64, 11), null, List.of(new SwarmBox(10, 64, 12, 11, 64, 12)));
         assertNull(ground.begin(task));
         look(task);
