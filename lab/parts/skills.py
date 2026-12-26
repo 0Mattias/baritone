@@ -8,7 +8,11 @@ def run(lab, more):
     s = lab.server(props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "difficulty": "normal", "view-distance": 10, "level-seed": 1}).start()
     g = lab.game("Bot1", view=10, settings={"swarmPlanner": "127.0.0.1:4747"}).start().join()
     lab.say("in: " + str(g.state()))
-    p = subprocess.run([sys.executable, "-u", str(lab.src / "swarm/skills.py"), "lab", "--out", str(lab.out / "skills.txt"), *more], stdout=open(lab.out / "skills.log", "w"), stderr=subprocess.STDOUT)
+    script = lab.src / "swarm/skills.py"; tries = 0
+    if "--times" in more:  # each of --only that often. skills.py itself has no such thing
+        i = more.index("--times"); tries = int(more[i + 1]); more = more[:i] + more[i + 2:]
+        script = script.with_name("skills_often.py"); script.write_text(re.sub(r"@trial\(\d+, \d+,", f"@trial({tries}, {tries},", (lab.src / "swarm/skills.py").read_text()))
+    p = subprocess.run([sys.executable, "-u", str(script), "lab", "--out", str(lab.out / "skills.txt"), *more], stdout=open(lab.out / "skills.log", "w"), stderr=subprocess.STDOUT)
     said = (lab.out / "skills.log").read_text()
     print(said)
     lab.say(f"skills.py ended with {p.returncode}")
