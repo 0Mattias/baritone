@@ -1,13 +1,13 @@
 # helper V3: what is new in the newer versions, with its mends (group 24) and without (group 21)
-Va1.21.5 | known_V3 | p1.21.5 vs o1.21.5 | ice ghast pane bridge
-& Va1.21.5b | known_V3 | p1.21.5 vs o1.21.5 | forest farm geyser
-Va1.21.8 | known_V3 | p1.21.8 vs o1.21.8 | ice ghast pane bridge
-& Va1.21.8b | known_V3 | p1.21.8 vs o1.21.8 | forest farm geyser
-Va1.21.10 | known_V3 | p1.21.10 vs o1.21.10 | ice ghast pane bridge
-& Va1.21.10b | known_V3 | p1.21.10 vs o1.21.10 | forest farm geyser
-Va1.21.11 | known_V3 | p1.21.11 vs o1.21.11 | ice ghast pane bridge
-& Va1.21.11b | known_V3 | p1.21.11 vs o1.21.11 | forest farm geyser
-Va26.1 | known_V3 | p26.1 vs o26.1 | ice ghast pane bridge
-& Va26.1b | known_V3 | p26.1 vs o26.1 | forest farm geyser
-Va26.2 | known_V3 | p26.2 vs o26.2 | ice ghast pane bridge
-& Va26.2b | known_V3 | p26.2 vs o26.2 | forest farm geyser
+Vb1.21.5 | known_V3 | p1.21.5 vs o1.21.5 | litter petals heart dried shelf statue candles
+& Vb1.21.5b | known_V3 | p1.21.5 vs o1.21.5 | chain find bed lines goals chat
+Vb1.21.8 | known_V3 | p1.21.8 vs o1.21.8 | litter petals heart dried shelf statue candles
+& Vb1.21.8b | known_V3 | p1.21.8 vs o1.21.8 | chain find bed lines goals chat
+Vb1.21.10 | known_V3 | p1.21.10 vs o1.21.10 | litter petals heart dried shelf statue candles
+& Vb1.21.10b | known_V3 | p1.21.10 vs o1.21.10 | chain find bed lines goals chat
+Vb1.21.11 | known_V3 | p1.21.11 vs o1.21.11 | litter petals heart dried shelf statue candles
+& Vb1.21.11b | known_V3 | p1.21.11 vs o1.21.11 | chain find bed lines goals chat
+Vb26.1 | known_V3 | p26.1 vs o26.1 | litter petals heart dried shelf statue candles
+& Vb26.1b | known_V3 | p26.1 vs o26.1 | chain find bed lines goals chat
+Vb26.2 | known_V3 | p26.2 vs o26.2 | litter petals heart dried shelf statue candles
+& Vb26.2b | known_V3 | p26.2 vs o26.2 | chain find bed lines goals chat
