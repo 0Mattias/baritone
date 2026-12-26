@@ -169,7 +169,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     @Override
     public void onSendPacket(PacketEvent event) {
         if (event.getState() == EventState.PRE && event.getPacket() instanceof ServerboundUseItemOnPacket) {
-            placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
+            BetterBlockPos placed = placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
+            if (placed != null) {
+                baritone.getBuilderProcess().onFooting(placed);
+            }
         }
     }
 
