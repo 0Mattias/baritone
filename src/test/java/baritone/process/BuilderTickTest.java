@@ -41,6 +41,8 @@ import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.path.PathExecutor;
+import baritone.pathing.movement.movements.MovementDescend;
+import baritone.utils.pathing.MutableMoveResult;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
@@ -236,6 +238,7 @@ public class BuilderTickTest {
     private BetterBlockPos feet;
     private BlockPos lookingAt;
     private double reach = 4.5;
+    private GameType gameType = GameType.SURVIVAL;
     private Baritone baritone;
     private BuilderProcess builder;
 
@@ -295,7 +298,7 @@ public class BuilderTickTest {
         IPlayerController controller = (IPlayerController) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPlayerController.class}, (proxy, method, args) -> {
             switch (method.getName()) {
                 case "getGameType":
-                    return GameType.SURVIVAL;
+                    return gameType;
                 case "getBlockReachDistance":
                     return reach;
                 default:
@@ -2582,6 +2585,19 @@ public class BuilderTickTest {
         ticks(5000, i -> { });
         assertTrue(clicks());
         assertFalse(builder.isPaused());
+    }
+
+    @Test
+    public void jumpsDownFromARoofOnlyInCreative() {
+        put(12, 64, 12, Blocks.DIRT);
+        builder.build("clear", new FillSchematic(1, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(12, 64, 12));
+        standAt(7, 72, 7);
+        for (GameType mode : new GameType[]{GameType.SURVIVAL, GameType.CREATIVE}) {
+            gameType = mode;
+            MutableMoveResult down = new MutableMoveResult();
+            MovementDescend.cost(((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext, 7, 72, 7, 8, 7, down);
+            assertEquals(mode + " " + down.cost, mode == GameType.CREATIVE, down.cost < ActionCosts.COST_INF);
+        }
     }
 
     @Test
