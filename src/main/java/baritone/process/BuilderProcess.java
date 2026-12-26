@@ -2774,7 +2774,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * next one leads there again. It goes once there's nothing left to place
      */
     private boolean isStep(BetterBlockPos pos, BlockState current, BlockState desired) {
-        return desired != null && desired.getBlock() instanceof AirBlock && changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN
+        return changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN && isThrowawayInTheWay(current, desired);
+    }
+
+    private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
+        return desired != null && desired.getBlock() instanceof AirBlock
                 && !(current.getBlock() instanceof FallingBlock) && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
     }
 
@@ -3399,6 +3403,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         keepsSteps = !toPlace.isEmpty();
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
             toBreakAt.keySet().removeAll(steps);
+            if (!mayBreakKept) { // nor go down for what we came up on, to put it there again for the next one
+                toBreakAt.keySet().removeIf(pos -> pos.y < feet.y && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+            }
             return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreakAt.values().toArray(new Goal[0])));
         }
         if (toBreak.isEmpty() && !stayOpen.isEmpty()) {

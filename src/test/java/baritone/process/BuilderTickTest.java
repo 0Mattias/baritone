@@ -2659,6 +2659,21 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void doesNotGoDownForWhatItCameUpOn() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("up", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, air, air, air, Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 64, 5));
+        put(10, 64, 5, Blocks.DIRT);
+        standAt(15, 64, 10);
+        assertTrue("takes it out from down there", builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+        standAt(15, 70, 10);
+        assertFalse("goes back down", builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+        put(10, 72, 5, Blocks.STONE);
+        ticks(5, i -> { });
+        assertTrue("and once all is placed it goes", builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+    }
+
+    @Test
     public void digsOnUnderGravelThatKeepsFalling() {
         BlockState air = Blocks.AIR.defaultBlockState();
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
