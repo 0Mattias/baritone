@@ -1359,14 +1359,4 @@ public interface MovementHelper extends ActionCosts, Helper {
     static boolean isSteppingOnMagma(IPlayerContext ctx) {
         return steppingOnBlocks(ctx).stream().anyMatch(block -> ctx.world().getBlockState(block).is(Blocks.MAGMA_BLOCK));
     }
-
-    /**
-     * On the way down off magma. Sneaking holds us at the edge, so we have to let go of it, and we burn if we're still on the
-     * magma after that tick. The first step without it is a bit over 0.1, and our side is 0.3 from the middle
-     */
-    static boolean sneaksToEdgeOfMagma(IPlayerContext ctx, BetterBlockPos src, BetterBlockPos dest) {
-        Vec3 fromSrc = ctx.player().position().subtract(VecUtils.getBlockPosCenter(src));
-        double pastEdge = Math.max(fromSrc.x * (dest.x - src.x), fromSrc.z * (dest.z - src.z)) - 0.5;
-        return ctx.player().onGround() && pastEdge < 0.22 && ctx.player().position().y > src.y - 0.1 && ctx.world().getBlockState(src.below()).is(Blocks.MAGMA_BLOCK);
-    }
 }

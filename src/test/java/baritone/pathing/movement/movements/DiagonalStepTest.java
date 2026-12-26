@@ -109,7 +109,6 @@ public class DiagonalStepTest {
         world.set(6, 60 + dy, 6, Blocks.STONE.defaultBlockState());
         double pos = 5.5 + along;
         world.standAt(pos, 61, pos);
-        TestBaritone.set(Entity.class, world.player(), "onGround", true);
         TestBaritone.set(Entity.class, world.player(), "blockPosition", BlockPos.containing(pos, 61, pos));
         world.player().setBoundingBox(new AABB(pos - 0.3, 61, pos - 0.3, pos + 0.3, 62.8, pos + 0.3));
         MovementState state = new MovementDiagonal(TestBaritone.with(world), new BetterBlockPos(5, 61, 5), Direction.SOUTH, Direction.EAST, dy)
@@ -121,8 +120,7 @@ public class DiagonalStepTest {
     @Test
     public void letsGoOfTheEdgeOfMagma() {
         assertTrue("on it", sneaks(-1, 0.2));
-        assertTrue("over the edge, but not off it with the next step", sneaks(-1, 0.65));
-        assertEquals("over the edge, where sneaking holds us", false, sneaks(-1, 0.75));
+        assertEquals("over the edge, where sneaking holds us", false, sneaks(-1, 0.7));
     }
 
     @Test

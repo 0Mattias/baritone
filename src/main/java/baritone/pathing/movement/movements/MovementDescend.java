@@ -326,10 +326,9 @@ public class MovementDescend extends Movement {
             return state;
         }
 
-        // also in the air, it burns us in the moment we land. but not with something bad behind: sneaking holds us at the edge
-        // until we're nearly over it, and then we speed up right where safe mode has to turn around
-        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value
-                && (ctx.world().getBlockState(ctx.playerFeet().below()).is(Blocks.MAGMA_BLOCK) || MovementHelper.sneaksToEdgeOfMagma(ctx, src, dest))
+        // sneaking holds us at the edge until we're nearly over it, and then we speed up right where safe mode has to turn around.
+        // and it would hold us for ever above magma that we have yet to come down on
+        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && ctx.player().onGround() && ctx.world().getBlockState(ctx.playerFeet().below()).is(Blocks.MAGMA_BLOCK)
                 && !MovementHelper.hasFrostWalker(ctx) && !somethingBadBehindDest());
 
         if (safeMode()) {

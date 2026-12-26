@@ -83,18 +83,7 @@ public class MagmaStepTest {
     public void sneaksOnMagmaAsLongAsNothingIsBehind() {
         assertTrue("on the magma", sneaks(Blocks.MAGMA_BLOCK, Blocks.STONE, Blocks.AIR, 5.7, 62, true));
         assertFalse("on stone", sneaks(Blocks.STONE, Blocks.STONE, Blocks.AIR, 5.7, 62, true));
-    }
-
-    /**
-     * It burns us in the tick we land in, and in every tick that we stand on it without sneaking
-     */
-    @Test
-    public void sneaksUntilOneStepTakesUsOffAndBeforeWeLand() {
-        assertTrue("over the edge", sneaks(Blocks.MAGMA_BLOCK, Blocks.STONE, Blocks.AIR, 6.15, 62, true));
-        assertFalse("nearly off", sneaks(Blocks.MAGMA_BLOCK, Blocks.STONE, Blocks.AIR, 6.23, 62, true));
-        assertTrue("above magma", sneaks(Blocks.STONE, Blocks.MAGMA_BLOCK, Blocks.AIR, 6.5, 61.7, false));
-        assertFalse("above stone", sneaks(Blocks.MAGMA_BLOCK, Blocks.STONE, Blocks.AIR, 6.5, 61.7, false));
-        assertFalse("above magma with lava behind", sneaks(Blocks.STONE, Blocks.MAGMA_BLOCK, Blocks.LAVA, 6.5, 61.7, false));
+        assertFalse("in the air", sneaks(Blocks.MAGMA_BLOCK, Blocks.MAGMA_BLOCK, Blocks.AIR, 6.5, 61.7, false));
     }
 
     @Test
