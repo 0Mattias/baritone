@@ -2585,6 +2585,19 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void saysSoWhenABlockNeverBreaks() {
+        put(8, 64, 9, Blocks.DIRT);
+        builder.build("clear", new FillSchematic(1, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(8, 64, 9));
+        standAt(10, 64, 9);
+        lookingAt = new BlockPos(8, 64, 9);
+        ticks(1000, i -> { });
+        assertFalse(builder.isPaused());
+        ticks(2000, i -> { });
+        assertTrue(builder.isPaused());
+        assertSays("back and forth");
+    }
+
+    @Test
     public void leavesWhatItClimbsOnAgainAndAgain() {
         BlockState stone = Blocks.STONE.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();

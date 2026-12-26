@@ -244,6 +244,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Map<BetterBlockPos, Integer> changed = new HashMap<>(); // how often that got better or at least different, see noteGettingOn
     private final Set<BetterBlockPos> beenAt = new HashSet<>(); // since we last got on
     private int ticksGoingRound; // where we've been before, without getting on
+    private int ticksDigging; // without getting on
+    private double ticksToDig; // for the one that we're at
     private final Set<BetterBlockPos> leftForLater = new HashSet<>(); // until everything else is done
     private boolean leftSome; // and haven't got on since
     private LongOpenHashSet observedCompleted; // positions that are completed even if they're out of render distance and we can't make sure right now
@@ -1934,6 +1936,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             if (ctx.isLookingAt(pos) || !breaksSneaking && ctx.playerRotations().isReallyCloseTo(rot)) {
                 baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
+                double duration = MovementHelper.getMiningDurationTicks(bcc, pos.x, pos.y, pos.z, false);
+                ticksToDig = duration < COST_INF ? duration : 0;
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
@@ -2776,17 +2780,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private void getsOn() {
         ticksGoingRound = 0;
+        ticksDigging = 0;
         beenAt.clear();
         leftSome = false;
     }
 
     /**
      * Whether we've gone back and forth in the same place for long enough. A long way is always somewhere new, and mining
-     * and looking for a way take their time
+     * and looking for a way take their time. But what a server puts back at once could be mined for ever
      */
     private boolean isGoingRound() {
         boolean isSearching = baritone.getPathingBehavior().getCurrent() == null && baritone.getPathingBehavior().getInProgress().isPresent();
-        if (part || beenAt.add(ctx.playerFeet()) || ticks >= 5 || isSearching) {
+        boolean isDigging = ticks >= 5 && ticksDigging++ < GOING_ROUND_TICKS + 2 * ticksToDig;
+        if (part || beenAt.add(ctx.playerFeet()) || isDigging || isSearching) {
             return false;
         }
         return ++ticksGoingRound >= GOING_ROUND_TICKS;
@@ -2813,6 +2819,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             leftForLater.retainAll(here); // the others are as good a place to go on as any
         }
         ticksGoingRound = 0;
+        ticksDigging = 0;
         beenAt.clear();
         leftSome = !leftForLater.isEmpty();
         return !leftForLater.containsAll(incorrectPositions);
