@@ -31,7 +31,9 @@ import baritone.utils.pathing.BetterWorldBorder;
 import baritone.utils.pathing.Favoring;
 import baritone.utils.pathing.MutableMoveResult;
 
+import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The actual A* pathfinding
@@ -49,10 +51,17 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
     public int numNodesConsidered;
     public int numMovementsConsidered;
 
+    // what we can't begin with, because we'd walk into the block that we stand close to
+    private Set<Moves> blockedAtStart = Collections.emptySet();
+
     public AStarPathFinder(BetterBlockPos realStart, int startX, int startY, int startZ, Goal goal, Favoring favoring, CalculationContext context) {
         super(realStart, startX, startY, startZ, goal, context);
         this.favoring = favoring;
         this.calcContext = context;
+    }
+
+    public void setBlockedAtStart(Set<Moves> blockedAtStart) {
+        this.blockedAtStart = blockedAtStart;
     }
 
     @Override
@@ -114,6 +123,9 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                 return Optional.of(new Path(realStart, startNode, currentNode, numNodes, goal, calcContext));
             }
             for (Moves moves : allMoves) {
+                if (currentNode == startNode && blockedAtStart.contains(moves)) {
+                    continue;
+                }
                 int newX = currentNode.x + moves.xOffset;
                 int newZ = currentNode.z + moves.zOffset;
                 if ((newX >> 4 != currentNode.x >> 4 || newZ >> 4 != currentNode.z >> 4) && !calcContext.isLoaded(newX, newZ)) {
