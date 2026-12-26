@@ -303,7 +303,7 @@ public class WorldProviderTest {
 
     private static WorldData visit(Path save, int chunk, long time) throws InterruptedException {
         WorldProvider.forgetIfReplaced(save);
-        WorldData world = WorldProvider.open(save, dimension());
+        WorldData world = WorldProvider.open(save, dimension(), Level.OVERWORLD);
         world.onOpen();
         world.cache.tryLoadFromDisk(0, 0);
         world.cache.getRegion(0, 0).updateCachedChunk(chunk, 0, TestMaps.chunk(chunk, time));
@@ -375,13 +375,13 @@ public class WorldProviderTest {
     @Test
     public void aWorldThatSomebodyIsInIsNotForgotten() throws IOException {
         Path save = folder.getRoot().toPath().resolve("New World");
-        WorldData world = WorldProvider.open(save, dimension());
+        WorldData world = WorldProvider.open(save, dimension(), Level.OVERWORLD);
         world.onOpen();
         TestMaps.see(save, 0, 1, 1000);
         world.cache.tryLoadFromDisk(0, 0);
         TestMaps.see(save, 0, 2, 2000);
         WorldProvider.forgetIfReplaced(save);
-        assertSame(world, WorldProvider.open(save, dimension()));
+        assertSame(world, WorldProvider.open(save, dimension(), Level.OVERWORLD));
     }
 
     @Test
