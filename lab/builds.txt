@@ -100,3 +100,6 @@ k2 6f8440c5a4922431cf123c37c51b5e0f275ce7ca claude/known-K: k1, and leaves a ste
 kL 32349c8fe3fcba678f4db31168e95bcf85cbb51d known faults L: lands in a low cave over lava
 kL2 1ed063598c29163d4c443f81b0e5544b77a55989 known faults L: and gets out of a pocket in the roof
 M1 aa6f43d2902e00837564be34fa9c40a51cc5a3c0 claude/known-M: g21, waits for the land around the goal, and goes on after a fall on the way to the jump
+magmaN 1668a5f586f9c82a462764c5921f1b6b4fa6ca64 magma, vine, on group 21
+headN 44306234169b92433aab128a3e44fc9e2e32f424 helper N's last, on group 21
+lastN abf560c90d1bb98a1dc97a5b0d87cf1eca71cdc7 helper N's head, the way down off magma as before

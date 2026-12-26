@@ -173,6 +173,7 @@ def c11(b):
         waits = 0
         if t is None: b.t("#proc"); time.sleep(.3); waits = len(b.said("Waiting for elytra path"))
         b.t("#stop"); good += t is not None; notes.append(f"{t and round(t, 1)} s, at x {x:.1f}, waiting {waits}"); b.c("(1 s)")
+    b.c("tp @p 18.5 61 2407.5", "(2 s)")  # still up in the air the next check takes his wings and he falls to his death, and walks its first round from the spawn
     b.check("1.11", c11.__doc__, good == 5, f"{good} of 5 glide within 30 s", "5 of 5", notes)
 
 
