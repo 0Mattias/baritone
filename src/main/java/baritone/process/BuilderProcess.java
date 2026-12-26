@@ -259,6 +259,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean onlyNewLayer; // the ones before it have just been gone over in this same tick, all there is to say is in the two above
     private final LongOpenHashSet wet = new LongOpenHashSet(); // where there is to be air, and still water has been seen
     private volatile LongOpenHashSet dams = new LongOpenHashSet(); // of those, what is left standing. replaced and never changed, searches read it
+    private final LongOpenHashSet wentBackTo = new LongOpenHashSet(); // dams out of sight
     private boolean part; // of what several bots build together. see buildPart
     private SwarmPlan rooms; // the plan of that part, once it's nearly done and has rooms without a way out. see closesFromOutside
     private boolean closesFromOutside;
@@ -1036,11 +1037,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private void forgetWater() {
         wet.clear();
+        wentBackTo.clear();
         dams = new LongOpenHashSet();
     }
 
     /**
-     * When everything else is done: a dam with no water behind it, for example because somebody has drained it, can go
+     * When everything else is done: a dam with no water behind it, for example because somebody has drained it, can go. Out
+     * of sight that's as we've last seen it, so go back there once and look
      *
      * @return Whether there is more to do now
      */
@@ -1048,8 +1051,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         LongOpenHashSet needed = new LongOpenHashSet(dams);
         needed.removeIf((long there) -> {
             BlockPos pos = BlockPos.of(there);
-            return bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ())
+            boolean isDry = !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ())
                     && !(bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock); // for as long as the one above it is needed
+            if (!isDry || bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ())) {
+                return isDry;
+            }
+            if (wentBackTo.add(there)) {
+                wet.add(there); // if there's water after all, it becomes one again
+                return true;
+            }
+            return false;
         });
         boolean less = needed.size() < dams.size();
         dams = needed;
@@ -2677,7 +2688,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }
                         continue;
                     }
-                    if (!schematic.inSchematic(x, y, z, seen(bcc.bsi, blockX, blockZ, current)) || isDam(dams, blockX, blockY, blockZ, current)) {
+                    if (!schematic.inSchematic(x, y, z, seen(bcc.bsi, blockX, blockZ, current)) || isDam(dams, blockX, blockY, blockZ, current)
+                            || dams.contains(BlockPos.asLong(blockX, blockY, blockZ)) && !bcc.bsi.worldContainsLoadedChunk(blockX, blockZ)) {
                         continue;
                     }
                     BlockState desired;

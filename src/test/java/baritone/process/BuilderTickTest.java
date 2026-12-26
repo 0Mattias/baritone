@@ -1870,6 +1870,32 @@ public class BuilderTickTest {
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }
 
+    /**
+     * What it had left there to hold back water stayed for good once that was out of sight, whether it held anything back or not
+     */
+    @Test
+    public void goesBackToADamOutOfSight() {
+        standAt(8, 64, 12);
+        builder.build("clear", new FillSchematic(20, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(8, 64, 12));
+        LongOpenHashSet done = new LongOpenHashSet();
+        for (int x = 8; x < 28; x++) {
+            done.add(BetterBlockPos.longHash(x, 64, 12));
+        }
+        TestBaritone.set(BuilderProcess.class, builder, "observedCompleted", done);
+        LongOpenHashSet dams = new LongOpenHashSet(new long[]{BlockPos.asLong(20, 64, 12)});
+        done.remove(BetterBlockPos.longHash(20, 64, 12));
+        TestBaritone.set(BuilderProcess.class, builder, "dams", dams);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("says " + chat, builder.isActive());
+        assertTrue("goes to " + command.goal, goesInto(command, 19, 64, 12));
+        // it's one after all, and then we're here again
+        TestBaritone.set(BuilderProcess.class, builder, "dams", dams);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        builder.onTick(false, true);
+        assertSays("Left 1 blocks standing");
+        assertFalse("doesn't go there for ever", builder.isActive());
+    }
+
     // planks in the middle of a pond, 11 to 13 wide each way
     private PathingCommand buildInAPond(int deep) {
         for (int x = 9; x < 16; x++) {
@@ -1920,9 +1946,7 @@ public class BuilderTickTest {
             assertTrue("doesn't fall in", !walks || baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
         }
         assertTrue(walks);
-        TestBaritone.set(Entity.class, player, "position", new Vec3(12.5, 64, 10.85));
-        TestBaritone.set(Entity.class, player, "bb", new AABB(12.2, 64, 10.55, 12.8, 65.8, 11.15));
-        player.zo = 10.85;
+        leanOver(12, 64, 10);
         assertEquals("places it from there", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
         assertFalse(clicks());
     }
@@ -1977,6 +2001,13 @@ public class BuilderTickTest {
         standAt(11, 64, 9);
         builder.onTick(false, true);
         assertTrue("places it from there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
+
+    // at the edge of that block, looking south
+    private void leanOver(int x, int y, int z) {
+        TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.85));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(x + 0.2, y, z + 0.55, x + 0.8, y + 1.8, z + 1.15));
+        player.zo = z + 0.85;
     }
 
     @Test
