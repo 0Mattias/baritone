@@ -155,6 +155,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     RedStoneWireBlock.NORTH, RedStoneWireBlock.EAST, RedStoneWireBlock.SOUTH, RedStoneWireBlock.WEST
             );
 
+    private static final Set<String> TURNS = ImmutableSet.of("facing", "axis", "half");
+
     // names of what depends on where somebody stands and clicks
     private static final Set<String> TURNED_PROPS = ImmutableSet.of("facing", "axis", "half", "type", "hinge", "rotation", "face", "vertical_direction", "orientation");
     private static final int TURNED_PER_TICK = 4;
@@ -4875,7 +4877,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * through the gap, and doesn't have to dig his way there
      */
     private Stream<Goal> goalsThroughAGap(BuilderCalculationContext bcc, BetterBlockPos pos) {
-        if (part || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> isRoomForUs(bcc, pos.relative(side)) || isRoomForUs(bcc, pos.relative(side).below()))) {
+        if (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> isRoomForUs(bcc, pos.relative(side)) || isRoomForUs(bcc, pos.relative(side).below()))) {
             return null;
         }
         List<Goal> goals = new ArrayList<>();
@@ -5358,6 +5360,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return true;
+    }
+
+    /**
+     * Whether it faces some other way than it should, so that it would have to come out again. What the blocks around it
+     * change by themselves doesn't count
+     */
+    public static boolean isTurnedWrong(BlockState placed, BlockState desired) {
+        if (placed == null || placed.getBlock() != desired.getBlock() || valid(placed, desired, true) || isPartOf(placed, desired)) {
+            return false;
+        }
+        if (placed.getBlock() instanceof SlabBlock) {
+            return true;
+        }
+        return !Baritone.settings().buildIgnoreDirection.value && placed.getProperties().stream()
+                .filter(prop -> TURNS.contains(prop.getName()) && !Baritone.settings().buildIgnoreProperties.value.contains(prop.getName()))
+                .anyMatch(prop -> !Objects.equals(placed.getValue(prop), desired.getValue(prop)))
+                && !isTurnedAround(placed, desired);
     }
 
     /**
