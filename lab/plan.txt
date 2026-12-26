@@ -1,4 +1,6 @@
-# known-F, second run: each scene once or twice, so that the first answer is quick
-F2-doors | known_F | knownF2 | door,rooms,whole,gate,open --n 1
-F2-rails | known_F | knownF2 | rails,slope,big,chests --n 2
-F2-snow | known_F | knownF2 | snow3,snow4 --n 1
+# known-F, third run: doors shut behind him, and what opens is placed where there's room
+F3-doors | known_F | knownF3 | door,rooms,gate,open --n 5
+F3-whole | known_F | knownF3 vs g19 | whole --n 8
+F3-before | known_F | g19 | door,rooms,gate,open,rails,slope,snow3,snow4,chests --n 3
+F3-rest | known_F | knownF3 | rails,slope,big,snow3,snow4,chests --n 4
+F3-build | build | knownF3 vs g19 | C3

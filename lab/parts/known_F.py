@@ -4,7 +4,7 @@ from batch import Batch, each
 Z = 27000
 
 
-def paste(b, box, to, items, start, seconds=240):
+def paste(b, box, to, items, start, seconds=120):
     """Copies box (x1 y1 z1 x2 y2 z2) to where its first corner is to be. What differs in the end, how long it took and what was said"""
     x, y, z, X, Y, W = box; dx, dy, dz = (to[i] - box[i] for i in range(3))
     b.clean("#allowInventory true"); b.c("item replace entity @p hotbar.0 with diamond_pickaxe", "item replace entity @p hotbar.1 with diamond_axe", *(f"give @p {i} 64" for i in items), f"tp @p {start[0]}.5 {start[1]} {start[2]}.5", "(3 s)")
