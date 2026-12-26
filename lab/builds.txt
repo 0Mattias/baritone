@@ -126,3 +126,4 @@ S3a d62d52a3b604d0be63bc4331f972fd9dac6c13f6 claude/known-S3: steps that stay ar
 S3c 7ce95432318e91b9917c76df298e5614e4837357 claude/known-S3: S3a, comes back to what it left only at the end, says so when a block never breaks
 S3d 56caec0ceeac6257bd7daea55779fa2e4bc539e3 claude/known-S3: S3c, and jumps down from any height in creative
 S3e c9b01b37eeed515e05083422a2d306387c7a8b41 claude/known-S3: S3d, and doesn't turn round for a step on the way to the last ones
+S3f 603dbc65971fe38659990495aecfa1236c0e7059 claude/known-S3: S3e, and doesn't go down for what he came up on
