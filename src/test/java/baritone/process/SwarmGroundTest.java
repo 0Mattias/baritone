@@ -654,7 +654,7 @@ public class SwarmGroundTest {
         }
         this.yard.inventory.setItem(1, ItemStack.EMPTY);
         assertTrue("better than falling", this.yard.baritone.getInventoryBehavior().selectThrowawayForLocation(true, 8, 64, 8));
-        assertEquals(0, this.yard.inventory.selected);
+        assertEquals(0, this.yard.inventory.getSelectedSlot());
     }
 
     private int standsOn(BlockState wanted, int x, int y, int z) {
@@ -663,7 +663,7 @@ public class SwarmGroundTest {
         this.yard.baritone.getBuilderProcess().build("one", new StaticSchematic(new BlockState[][][]{{{wanted}}}), new Vec3i(x, y, z));
         this.yard.baritone.bsi = new BlockStateInterface(this.yard.baritone.getPlayerContext());
         assertTrue(this.yard.baritone.getInventoryBehavior().selectThrowawayForLocation(true, x, y, z));
-        return this.yard.inventory.selected;
+        return this.yard.inventory.getSelectedSlot();
     }
 
     /**
