@@ -20,6 +20,8 @@ package baritone.process.elytra;
 import baritone.TestBaritone;
 import baritone.api.event.events.PacketEvent;
 import baritone.api.event.events.type.EventState;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
 import baritone.behavior.LookBehavior;
 import baritone.process.ElytraProcess;
 import baritone.process.elytra.pathfinder.Chunk;
@@ -32,11 +34,19 @@ import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * A firework that takes the flight up against a ceiling, with a wall on one side and room on the other. The firework
@@ -84,6 +94,73 @@ public class BurningUnderACeilingTest {
         flight.destroy();
         terrain.destroy();
         game.close();
+    }
+
+    private void put(final Vec3 pos, final Vec3 motion) {
+        game.standAt(pos);
+        TestBaritone.set(Entity.class, game.player, "deltaMovement", motion);
+        TestBaritone.set(Entity.class, game.player, "bb", new AABB(pos.x - 0.3, pos.y, pos.z - 0.3, pos.x + 0.3, pos.y + 0.6, pos.z + 0.3));
+    }
+
+    private Rotation escape() throws Exception {
+        final Class<?> type = Class.forName(ElytraBehavior.class.getName() + "$SolverContext");
+        final Constructor<?> constructor = type.getDeclaredConstructor(ElytraBehavior.class, boolean.class);
+        constructor.setAccessible(true);
+        final Method solve = ElytraBehavior.class.getDeclaredMethod("solveEscape", type);
+        solve.setAccessible(true);
+        assertTrue(terrain.tryAcquireReadLock());
+        try {
+            final Object solution = solve.invoke(flight, constructor.newInstance(flight, false));
+            if (solution == null) {
+                return null;
+            }
+            final Field field = solution.getClass().getField("rotation");
+            field.setAccessible(true);
+            return (Rotation) field.get(solution);
+        } finally {
+            terrain.releaseReadLock();
+        }
+    }
+
+    /**
+     * Every way up there ended at the ceiling right away, so all were as good, or none at all. It held on to where it was
+     * looking and was pushed along the ceiling into the wall for as long as the firework burnt
+     */
+    @Test
+    public void turnsAwayFromTheWall() throws Exception {
+        game.lightFirework();
+        game.firework.tickCount = 2;
+        TestBaritone.set(ElytraBehavior.class, flight, "minimumBoostTicks", 20);
+        put(new Vec3(0, 60, 8), Vec3.ZERO);
+        game.await(flight.pathManager.pathToDestination());
+        for (final double below : new double[]{0, 0.5, 1.5}) {
+            for (final double away : new double[]{1, 3, 5}) {
+                for (final Vec3 up : new Vec3[]{new Vec3(0.03, 1.2, 0.02), new Vec3(0.6, 0.15, 0.6), new Vec3(1, 0.15, 0)}) {
+                    if (up.x > away / 3) {
+                        continue; // too late
+                    }
+                    Vec3 pos = new Vec3(WALL - 0.3 - away, CEILING - 0.6 - below, 8.5);
+                    Vec3 motion = up;
+                    Rotation rotation = null;
+                    for (int tick = 0; tick < 18; tick++) {
+                        put(pos, motion);
+                        game.firework.tickCount = 2 + tick;
+                        final Rotation next = escape();
+                        rotation = next == null ? rotation : next;
+                        assertNotNull("no way " + below + " below it, " + away + " from the wall, " + up, rotation);
+                        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
+                        motion = ElytraBehavior.step(motion, look, rotation.getPitch());
+                        assertTrue("into the wall " + below + " below it, " + away + " away, " + up + " in tick " + tick, pos.x + 0.3 + motion.x <= WALL);
+                        pos = pos.add(motion);
+                        if (pos.y + 0.6 > CEILING) {
+                            pos = new Vec3(pos.x, CEILING - 0.6, pos.z);
+                            motion = new Vec3(motion.x, 0, motion.z);
+                        }
+                        motion = ElytraBehavior.boost(motion, look);
+                    }
+                }
+            }
+        }
     }
 
     private int minimumBoostTicks() {

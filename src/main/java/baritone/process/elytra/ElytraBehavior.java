@@ -1859,8 +1859,9 @@ public final class ElytraBehavior implements Helper {
 
     /**
      * The last resort, for a tick on which nothing leads to the path without hitting something: the rotation that
-     * keeps the flight clear of blocks the longest. Without it the tick was flown anyway, facing the path, with
-     * nothing checked. A tick later there may be a way to the path again.
+     * keeps the flight clear of walls the longest, and of those the one that stays clear of the ceiling, which does
+     * no harm, the longest. Without it the tick was flown anyway, facing the path, with nothing checked. A tick later
+     * there may be a way to the path again.
      *
      * @return {@code null} if every direction hits something this very tick
      */
@@ -1869,6 +1870,7 @@ public final class ElytraBehavior implements Helper {
         final float heading = RotationUtils.calcRotationFromVec3d(Vec3.ZERO, context.motion, ctx.playerRotations()).getYaw();
         Rotation best = null;
         int bestTicks = 0;
+        int bestBelowCeiling = 0;
         float bestTurn = 0;
         for (int turn = 0; turn <= 180; turn += 20) {
             for (int side = -1; side <= 1; side += 2) {
@@ -1880,11 +1882,17 @@ public final class ElytraBehavior implements Helper {
                     if (Thread.interrupted()) {
                         return null; // cancelled by the game thread
                     }
-                    final int clear = this.clearTicks(context, new Rotation(yaw, pitch), ticks);
+                    final Rotation hold = new Rotation(yaw, pitch);
+                    final int clear = this.clearTicks(context, hold, ticks, true);
+                    if (clear == 0 || clear < bestTicks) {
+                        continue;
+                    }
+                    final int belowCeiling = this.clearTicks(context, hold, ticks, false);
                     // of two that stay clear as long, the one that turns the least
-                    if (clear > bestTicks || (clear == bestTicks && clear > 0 && turn < bestTurn)) {
-                        best = new Rotation(yaw, pitch);
+                    if (clear > bestTicks || belowCeiling > bestBelowCeiling || (belowCeiling == bestBelowCeiling && turn < bestTurn)) {
+                        best = hold;
                         bestTicks = clear;
+                        bestBelowCeiling = belowCeiling;
                         bestTurn = turn;
                     }
                 }
@@ -1994,7 +2002,7 @@ public final class ElytraBehavior implements Helper {
         double bestScore = 0;
         for (int turn = 0; turn < 360; turn += 20) {
             final Rotation level = new Rotation(heading + turn, 0);
-            final int clear = this.clearTicks(context, level, BRAKING_TICKS);
+            final int clear = this.clearTicks(context, level, BRAKING_TICKS, false);
             if (clear < 3) {
                 continue;
             }
@@ -2009,8 +2017,11 @@ public final class ElytraBehavior implements Helper {
         return best;
     }
 
-    // How many ticks the flight stays clear of blocks while it holds this rotation
-    private int clearTicks(final SolverContext context, final Rotation hold, final int ticks) {
+    private static final double CEILING_GAP = 0.05;
+
+    // How many ticks the flight stays clear of blocks while it holds this rotation. With alongCeiling a ceiling
+    // doesn't count, it only takes the way up
+    private int clearTicks(final SolverContext context, final Rotation hold, final int ticks, final boolean alongCeiling) {
         final ITickableAimProcessor aimProcessor = context.aimProcessor.fork();
         Vec3 motion = context.motion;
         AABB hitbox = context.boundingBox;
@@ -2022,8 +2033,15 @@ public final class ElytraBehavior implements Helper {
 
             motion = step(motion, lookDirection, rotation.getPitch());
             // with the usual padding a player that is right up against a block could not move at all, not even away
-            if (!this.canMove(context, hitbox, motion, i == 0 ? 0 : 0.01)) {
-                return i;
+            final double padding = i == 0 ? 0 : 0.01;
+            if (!this.canMove(context, hitbox, motion, padding)) {
+                if (!alongCeiling || motion.y <= 0) {
+                    return i;
+                }
+                motion = new Vec3(motion.x, 0, motion.z);
+                if (!this.canMove(context, hitbox.contract(0, CEILING_GAP, 0), motion, padding)) {
+                    return i;
+                }
             }
             hitbox = hitbox.move(motion);
             if (remainingTicksBoosted-- > 0) {
