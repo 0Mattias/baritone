@@ -107,6 +107,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean aside;
     private CompletableFuture<Read> file;
     private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
+    private final Set<Long> doorsAsTheyAre = new HashSet<>(); // see SwarmPlan.leave
+    private int doorsOpen;
     private static final double NEAR_DROP = 6;
     private static final int MAX_TICKS_TO_PICK_UP = 200;
     private static final int TICKS_FOR_A_SEARCH = 40;
@@ -645,8 +647,11 @@ final class SwarmGround implements SwarmWork.Ground {
                 this.leaveLying.clear();
                 this.building = null;
                 this.scaffolding.clear();
+                this.doorsAsTheyAre.clear();
             }
             this.plan = new SwarmPlan(read.plan, task.corner, task.area, this.scaffolding);
+            this.plan.leave(this.doorsAsTheyAre);
+            this.doorsOpen = 0;
             this.known = this.plan;
             this.comeTo(task, this.plan);
             this.knownIn = this.dimension();
@@ -665,6 +670,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 this.counted.extra = this.count.extra();
                 this.counted.left = this.count.left();
                 this.counted.done = this.counted.left == 0;
+                this.doorsOpen = this.count.open();
                 if (this.counted.left < this.fewest) {
                     this.fewest = this.counted.left;
                     if (this.anyWay) { // that was for one place, and the next may be easier to get to
@@ -688,6 +694,11 @@ final class SwarmGround implements SwarmWork.Ground {
             progress.extra = this.counted.extra;
             progress.left = this.counted.left;
             progress.done = this.counted.done;
+            if (progress.done && this.doorsOpen > 0) { // the last thing of all, it may have gone in there for a drop
+                progress.done = false;
+                progress.extra = this.doorsOpen;
+                progress.left = this.doorsOpen;
+            }
         }
         // something to stand on may have to go further away, on a slope for instance
         progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
@@ -1056,6 +1067,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     continue;
                 }
                 look.plan = new SwarmPlan(read.plan, look.part.corner, look.part.area, this.scaffolding);
+                look.plan.leave(this.doorsAsTheyAre);
                 this.comeTo(look.part, look.plan);
                 look.count = new SwarmPlan.Count(look.plan, this::seen);
             }
@@ -1066,7 +1078,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra() + (look.plan.isAllOfIt() && this.room() > 0 ? (int) this.drops(look.plan).count() : 0));
+                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isAllOfIt() && this.room() > 0 ? (int) this.drops(look.plan).count() : 0));
                     this.answers.add(answer(look.id, what));
                 }
             }
