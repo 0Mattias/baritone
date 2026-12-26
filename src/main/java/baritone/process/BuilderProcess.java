@@ -918,7 +918,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * Where blocks of ours go into water, one above the other. With the top one there first nothing gets to those below it any
      * more, and down there we'd drown. So they go in from the bottom up, from the edge of a block beside them. In the middle
-     * of what's built already there's only the way in from above, and we'd close that behind us to get out again
+     * of what's built already there's only the way in from above, and we'd close that behind us to get out again. That holds
+     * as well when one of the blocks around it is gone, as we may have come through there
      *
      * @return The lowest one, or {@code null} if that can't be done here
      */
@@ -932,7 +933,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             bottom--;
         }
         return top - bottom < MAX_DEPTH_FROM_THE_EDGE && bcc.bsi.get0(x, top + 1, z).getBlock() instanceof AirBlock && canBeClicked(bcc.bsi, new BlockPos(x, bottom - 1, z))
-                && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, x + side.getStepX(), top + 1, z + side.getStepZ())) ? new BetterBlockPos(x, bottom, z) : null;
+                && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, x + side.getStepX(), top + 1, z + side.getStepZ()))
+                && Direction.Plane.HORIZONTAL.stream().noneMatch(side -> isBuilt(bcc, x + side.getStepX(), top + 1, z + side.getStepZ())) ? new BetterBlockPos(x, bottom, z) : null;
+    }
+
+    private boolean isBuilt(BuilderCalculationContext bcc, int x, int y, int z) {
+        BlockState there = bcc.bsi.get0(x, y, z);
+        BlockState desired = bcc.getSchematic(x, y, z, there);
+        return desired != null && !MovementHelper.canWalkThrough(bcc.bsi, x, y, z) && valid(there, desired, false);
     }
 
     private int topOfColumn(BuilderCalculationContext bcc, int x, int y, int z) {
