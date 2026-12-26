@@ -193,6 +193,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
     private WayOut wayOut; // on foot, see walkOut()
     private boolean walkedOutFromUnder; // or tried to, since the last time in the air
     private static final int MIN_TAKEOFF_FALL = 8;
+    private static final double FALL_OFF_THE_WAY_SPEED = 0.6; // after more than two blocks, no step or jump on the way gets there
 
     // see watchForWayOn()
     private int ticksWithWayOn;
@@ -481,6 +482,7 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
             this.state = ctx.player().onGround() && Baritone.settings().elytraAutoJump.value && !this.noJumpFromWater
                     ? State.LOCATE_JUMP
                     : State.START_FLYING;
+            this.goal = null; // down from here, it can be a lot lower than the last time
         }
 
         if (this.state == State.LOCATE_JUMP) {
@@ -527,7 +529,11 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
                     && executor != null
                     && executor.getPath().movements().get(executor.getPosition()) instanceof MovementFall;
 
-            if (canStartFlying) {
+            // knocked off somewhere else, or its path has ended in a fall and nobody else asks for a new one
+            final boolean offTheWay = !ctx.player().onGround() && ctx.player().getDeltaMovement().y < -FALL_OFF_THE_WAY_SPEED
+                    || ctx.player().onGround() && executor == null && baritone.getPathingBehavior().getInProgress().isEmpty();
+
+            if (canStartFlying || offTheWay) {
                 this.state = State.START_FLYING;
             } else {
                 return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
