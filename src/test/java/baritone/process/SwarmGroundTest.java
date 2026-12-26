@@ -521,6 +521,57 @@ public class SwarmGroundTest {
     }
 
     /**
+     * An upper slab on a wall that ends there has nothing at its side to click on, and on top of the wall it would be a lower
+     * one. It stood there until its planner sent somebody else, who did the same
+     */
+    @Test
+    public void putsSomethingBesideAnUpperSlabThatHasNothing() {
+        this.yard.put(8, 63, 8, Blocks.STONE);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_SLAB, 1));
+        PathingCommand command = this.buildOne(slab(SlabType.TOP));
+        for (int tick = 0; tick < 5; tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(8, 65, 9) && command.goal.isInGoal(7, 65, 8));
+        assertFalse("" + command.goal, command.goal.isInGoal(8, 64, 9));
+        this.yard.put(8, 64, 9, Blocks.DIRT);
+        this.ground.isPlacing(new BlockPos(8, 64, 9), new ItemStack(Items.DIRT));
+        this.yard.stand(8, 65, 9);
+        for (int tick = 0; tick < 100; tick++) {
+            this.yard.baritone.getInputOverrideHandler().clearAllKeys();
+            command = this.builderTick(false);
+            assertFalse("takes it out again", this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT));
+        }
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(8, 64, 7) || command.goal.isInGoal(7, 64, 7) || command.goal.isInGoal(8, 64, 6));
+    }
+
+    /**
+     * What it puts there would be in the way of whoever builds the next part
+     */
+    @Test
+    public void putsNothingWhereTheNextPartGoes() {
+        final BlockState[][][] three = new BlockState[1][3][1];
+        three[0][0][0] = Blocks.STONE_BRICKS.defaultBlockState();
+        three[0][1][0] = slab(SlabType.TOP);
+        three[0][2][0] = Blocks.AIR.defaultBlockState();
+        this.yard.file("three.schem", three);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_SLAB, 1));
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("w", "three.schem", new int[]{8, 64, 7}, new SwarmBox(8, 64, 8, 8, 64, 8), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 5; tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(8, 65, 9));
+        assertFalse("" + command.goal, command.goal.isInGoal(8, 65, 7));
+    }
+
+    /**
      * A path ends at the edge of its last block, where somebody may still have a leg in the place of what he came to put there
      */
     @Test

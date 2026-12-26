@@ -327,6 +327,14 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * Whether the building has a block there, no matter whose part that is
+     */
+    boolean isBuiltAt(final int x, final int y, final int z) {
+        final BlockState wanted = this.building.has(x, y, z) ? this.planned(x, y, z, Blocks.AIR.defaultBlockState()) : null;
+        return wanted != null && !wanted.isAir();
+    }
+
+    /**
      * The name of the item that makes this block, without {@code minecraft:}. A block that no item makes has its own name, so
      * that the planner says what is missing
      */
