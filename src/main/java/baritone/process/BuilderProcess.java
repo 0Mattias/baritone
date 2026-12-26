@@ -273,6 +273,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> open = new HashSet<>(); // see isOpen, for this tick
     private final Set<BetterBlockPos> closed = new HashSet<>(); // and what isn't. a room is asked about once for every place in it
     private Set<BetterBlockPos> goingToPlace = Collections.emptySet(); // as of the last tick
+    private List<BetterBlockPos> nothingToClickOn = Collections.emptyList(); // when that's all there is left to place
+    private static final int MAX_STEPS_UP = 8; // he climbs up to those beside it
     private volatile LongOpenHashSet onlyOnesToClickOn = new LongOpenHashSet(); // see findOnlyOnesToClickOn. replaced and never changed, searches read it
     private BetterBlockPos lastOne; // to place, and there's nothing to break either. as of the last tick
     private final Map<BetterBlockPos, Attempts> attempts = new HashMap<>(); // of those, see mayDependOnTheSpot
@@ -1895,7 +1897,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, goingToPlace); // we may only just have put it there
+        onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, goingToPlace, nothingToClickOn); // we may only just have put it there
         Optional<Tuple<BetterBlockPos, Rotation>> toBreak = toBreakNearPlayer(bcc);
         if (toBreak.isPresent() && isSafeToCancel && standsStill()) {
             // we'd like to pause to break this block
@@ -3232,7 +3234,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         isDrying |= !flowingLiquids.isEmpty();
         BetterBlockPos feet = ctx.playerFeet();
         fillsWater = sourceLiquids.stream().anyMatch(pos -> Math.abs(pos.x - feet.x) <= 3 && Math.abs(pos.y - feet.y) <= 3 && Math.abs(pos.z - feet.z) <= 3);
-        onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, placeable);
+        nothingToClickOn = placeable.isEmpty() ? inTheAir : Collections.emptyList();
+        onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, placeable, nothingToClickOn);
         List<Goal> toBreak = new ArrayList<>();
         // all of the top first. through a lid that is on there already we'd drop into a hole, and not get out of it any more
         int openTop = !bcc.hasThrowaway || mayBreakKept ? Integer.MIN_VALUE : sourceLiquids.stream().filter(pos -> isOpenOnTop(bcc, pos)).mapToInt(pos -> pos.y).max().orElse(Integer.MIN_VALUE);
@@ -3793,12 +3796,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * What isn't part of the build, but the only thing there is to click on for a block that has to be turned some way.
      * It has to stay until that is placed: what we'd put there to climb on, we'd dig out and put back for ever
      */
-    private LongOpenHashSet findOnlyOnesToClickOn(BuilderCalculationContext bcc, Collection<BetterBlockPos> placeable) {
+    private LongOpenHashSet findOnlyOnesToClickOn(BuilderCalculationContext bcc, Collection<BetterBlockPos> placeable, Collection<BetterBlockPos> inTheAir) {
         LongOpenHashSet found = new LongOpenHashSet();
         for (BetterBlockPos pos : placeable) {
             BlockState there = bcc.bsi.get0(pos);
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-            if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !staysInTheAir(desired) || !isUpToTheClick(bcc.bsi, pos, desired)) {
+            if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !staysInTheAir(desired)
+                    || !isUpToTheClick(bcc.bsi, pos, desired) && !desired.hasProperty(BlockStateProperties.AXIS)) { // an upright log is how the item says, but not from a side
                 continue; // a torch would only fall off again with it
             }
             Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
@@ -3808,6 +3812,25 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (wanted == null || wanted.getBlock() instanceof AirBlock) {
                     found.add(BetterBlockPos.longHash(against));
                 }
+            }
+        }
+        if (!bcc.hasThrowaway || part) {
+            return found;
+        }
+        // and on the way up to put something beside one that has nothing, what he stands on already
+        for (BetterBlockPos pos : inTheAir) {
+            if (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                continue;
+            }
+            for (Goal goal : goalsToPutSomethingBeside(bcc, pos, Collections.emptySet())) {
+                BetterBlockPos step = BetterBlockPos.from(((GoalBlock) goal).getGoalPos()).below();
+                do {
+                    step = step.below();
+                    if (!isToStayFree(bcc, step) || !Baritone.settings().acceptableThrowawayItems.value.contains(bcc.bsi.get0(step).getBlock().asItem())) {
+                        break;
+                    }
+                    found.add(BetterBlockPos.longHash(step));
+                } while (step.y > pos.y - MAX_STEPS_UP);
             }
         }
         return found;
@@ -4341,6 +4364,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         hopeless = new Long2ObjectOpenHashMap<>();
         attempts.clear();
         goingToPlace = Collections.emptySet();
+        nothingToClickOn = Collections.emptyList();
         onlyOnesToClickOn = new LongOpenHashSet();
         lastOne = null;
         lastHoles = null;
