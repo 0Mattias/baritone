@@ -18,6 +18,7 @@
 package baritone.cache;
 
 import baritone.TestSettings;
+import net.minecraft.world.level.Level;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -100,7 +101,7 @@ public class ServerWorldsRestTest {
     }
 
     private static void bringTheRest(Path world) {
-        CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension());
+        CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension(), Level.OVERWORLD);
         cache.bringTheRest();
         cache.close();
     }
@@ -147,7 +148,7 @@ public class ServerWorldsRestTest {
     public void aGameThatEndsBeforeItIsDoneGoesOnTheNextTime() {
         join(HUB);
         Path survival = moveTo(SURVIVAL);
-        CachedWorld left = new CachedWorld(survival.resolve("cache"), WorldProviderTest.dimension());
+        CachedWorld left = new CachedWorld(survival.resolve("cache"), WorldProviderTest.dimension(), Level.OVERWORLD);
         left.close();
         left.bringTheRest();
         assertFalse(has(survival, 0, 0));
@@ -193,8 +194,8 @@ public class ServerWorldsRestTest {
     public void twoGamesAtOnce() throws InterruptedException {
         join(HUB);
         Path survival = moveTo(SURVIVAL);
-        CachedWorld one = new CachedWorld(survival.resolve("cache"), WorldProviderTest.dimension());
-        CachedWorld two = new CachedWorld(survival.resolve("cache"), WorldProviderTest.dimension());
+        CachedWorld one = new CachedWorld(survival.resolve("cache"), WorldProviderTest.dimension(), Level.OVERWORLD);
+        CachedWorld two = new CachedWorld(survival.resolve("cache"), WorldProviderTest.dimension(), Level.OVERWORLD);
         one.tryLoadFromDisk(0, 0); // it's in memory already, without the old part
         one.getRegion(0, 0).updateCachedChunk(3, 0, TestMaps.chunk(3, now));
         Thread other = new Thread(two::bringTheRest);
