@@ -182,6 +182,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
     private static final int MAX_WAY_TO_THE_MIDDLE = 20;
+    private static final double TO_THE_EDGE = 0.45; // from the middle of a block, and still on it
     private static final int MAX_CUT_FREE = 20; // ticks to break the plant that we stand in, see isBlindedByAPlant
     private static final int TICKS_BETWEEN_ROOMS = 5;
     private static final int MAX_SPOTS = 8;
@@ -258,6 +259,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean onlyNewLayer; // the ones before it have just been gone over in this same tick, all there is to say is in the two above
     private final LongOpenHashSet wet = new LongOpenHashSet(); // where there is to be air, and still water has been seen
     private volatile LongOpenHashSet dams = new LongOpenHashSet(); // of those, what is left standing. replaced and never changed, searches read it
+    private final LongOpenHashSet wentBackTo = new LongOpenHashSet(); // dams out of sight
     private boolean part; // of what several bots build together. see buildPart
     private SwarmPlan rooms; // the plan of that part, once it's nearly done and has rooms without a way out. see closesFromOutside
     private boolean closesFromOutside;
@@ -268,6 +270,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_TICKS_LEFT_OPEN = 200;
     private int stayedOpenFor;
     private static final int MAX_TICKS_STAYED_OPEN = 600;
+    private static final int MAX_DEPTH_FROM_THE_EDGE = 3; // below our feet, and we just get to the ground of it
     private static final int MAX_STEP_BELOW = 4; // from the eyes to the top of it that is less than the reach
     private final Set<BlockPos> standsAboveSteps = new HashSet<>();
     private int ticksUntilRooms;
@@ -817,7 +820,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean room = false;
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos edge = pos.relative(side).above();
-            if (!MovementHelper.isBlockNormalCube(bcc.bsi.get0(edge)) || bcc.bsi.get0(edge.below()).getBlock() instanceof AirBlock) {
+            if (!MovementHelper.isBlockNormalCube(bcc.bsi.get0(edge))) { // open below that it's still too low for us
                 return false;
             }
             room |= isRoomForUs(bcc, edge.above());
@@ -846,7 +849,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             walls += MovementHelper.isBlockNormalCube(bcc.bsi.get0(x + side.getStepX(), y, z + side.getStepZ())) ? 1 : 0;
         }
-        return walls > 1;
+        return walls > 1 || isOnlyGroundToClickOn(bcc, x, y, z);
+    }
+
+    /**
+     * With water all around it that stays. The ground can be seen from the edge
+     */
+    private boolean isOnlyGroundToClickOn(BuilderCalculationContext bcc, int x, int y, int z) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (isToBeFilled(bcc, x + side.getStepX(), y, z + side.getStepZ())) {
+                return false;
+            }
+        }
+        int bottom = y;
+        while (y - bottom < MAX_DEPTH_FROM_THE_EDGE && isToBeFilled(bcc, x, bottom - 1, z)) {
+            bottom--;
+        }
+        return y + 2 - bottom <= MAX_DEPTH_FROM_THE_EDGE && canBeClicked(bcc.bsi, new BlockPos(x, bottom - 1, z));
     }
 
     /**
@@ -886,6 +905,90 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return desired != null && desired.getBlock() instanceof AirBlock && !valid(there, desired, false);
     }
 
+    // and what a block of ours goes right into, that doesn't have to be turned some way
+    private boolean goesIntoWater(BuilderCalculationContext bcc, int x, int y, int z) {
+        BlockState there = bcc.bsi.get0(x, y, z);
+        if (!MovementHelper.isWater(there) || !(there.getBlock() instanceof LiquidBlock) || bcc.isPossiblyProtected(x, y, z)) {
+            return false;
+        }
+        BlockState desired = bcc.getSchematic(x, y, z, there);
+        return desired != null && !valid(there, desired, false) && MovementHelper.isBlockNormalCube(desired) && !isTurned(desired) && carries(desired.getBlock());
+    }
+
+    /**
+     * Where blocks of ours go into water, one above the other. With the top one there first nothing gets to those below it any
+     * more, and down there we'd drown. So they go in from the bottom up, from the edge of a block beside them. In the middle
+     * of what's built already there's only the way in from above, and we'd close that behind us to get out again
+     *
+     * @return The lowest one, or {@code null} if that can't be done here
+     */
+    private BetterBlockPos bottomOfColumn(BuilderCalculationContext bcc, int x, int y, int z) {
+        if (!goesIntoWater(bcc, x, y, z)) {
+            return null;
+        }
+        int top = topOfColumn(bcc, x, y, z);
+        int bottom = y;
+        while (top - bottom < MAX_DEPTH_FROM_THE_EDGE && goesIntoWater(bcc, x, bottom - 1, z)) {
+            bottom--;
+        }
+        return top - bottom < MAX_DEPTH_FROM_THE_EDGE && bcc.bsi.get0(x, top + 1, z).getBlock() instanceof AirBlock && canBeClicked(bcc.bsi, new BlockPos(x, bottom - 1, z))
+                && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, x + side.getStepX(), top + 1, z + side.getStepZ())) ? new BetterBlockPos(x, bottom, z) : null;
+    }
+
+    private int topOfColumn(BuilderCalculationContext bcc, int x, int y, int z) {
+        int top = y;
+        while (top - y < MAX_DEPTH_FROM_THE_EDGE && goesIntoWater(bcc, x, top + 1, z)) {
+            top++;
+        }
+        return top;
+    }
+
+    private boolean closesColumn(BuilderCalculationContext bcc, int x, int y, int z) {
+        BetterBlockPos bottom = bottomOfColumn(bcc, x, bcc.bsi.get0(x, y, z).getBlock() instanceof AirBlock ? y - 1 : y, z);
+        return bottom != null && bottom.y < y;
+    }
+
+    /**
+     * Where to stand to fill in such a column, on all sides of it where there's ground or we may put some
+     */
+    private List<BetterBlockPos> standsBesideColumn(BuilderCalculationContext bcc, BetterBlockPos bottom) {
+        List<BetterBlockPos> stands = new ArrayList<>();
+        int top = topOfColumn(bcc, bottom.x, bottom.y, bottom.z);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            for (int y = top + 1; y <= bottom.y + MAX_DEPTH_FROM_THE_EDGE && bcc.bsi.get0(bottom.x, y, bottom.z).getBlock() instanceof AirBlock; y++) {
+                BetterBlockPos stand = new BetterBlockPos(bottom.x + side.getStepX(), y, bottom.z + side.getStepZ());
+                if (MovementHelper.canWalkThrough(bcc.bsi, stand.x, y, stand.z) && MovementHelper.canWalkThrough(bcc.bsi, stand.x, y + 1, stand.z)) {
+                    if (!MovementHelper.isLiquid(bcc.bsi.get0(stand)) && !standsInVain.contains(stand) && !closesColumn(bcc, stand.x, y - 1, stand.z)) {
+                        stands.add(stand);
+                    }
+                    break;
+                }
+            }
+        }
+        return stands;
+    }
+
+    /**
+     * The column or the pit beside us that we've come for. From the middle of the block we stand on, that is in the way of
+     * its bottom
+     */
+    private Optional<BetterBlockPos> columnBeside(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            for (int down = 1; down < MAX_DEPTH_FROM_THE_EDGE; down++) {
+                BetterBlockPos bottom = bottomOfColumn(bcc, feet.x + side.getStepX(), feet.y - down, feet.z + side.getStepZ());
+                if (bottom != null && closesColumn(bcc, bottom.x, bottom.y + 1, bottom.z) && standsBesideColumn(bcc, bottom).contains(feet)) {
+                    return Optional.of(bottom);
+                }
+            }
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (isPit(bcc, feet.x + side.getStepX(), feet.y - 2, feet.z + side.getStepZ())) {
+                return Optional.of(new BetterBlockPos(feet.x + side.getStepX(), feet.y - 2, feet.z + side.getStepZ()));
+            }
+        }
+        return Optional.empty();
+    }
+
     /**
      * Where the area ends in the middle of still water, what we take out again after filling it in is full of water right
      * away: that comes from outside, and there is no end to it. So what we've filled in next to that stays
@@ -901,7 +1004,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (current.getFluidState().isSource() && !valid(current, desired, false)) {
                 wet.add(pos);
             }
-        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) ? isHeldBack(bcc, x, y, z) : holdsBackTheLake(bcc, x, y, z, current, desired))) {
+        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) ? isHeldBack(bcc, x, y, z) : holdsBackTheLake(bcc, x, y, z, current, desired) || isShutOff(bcc, x, y, z))) {
             LongOpenHashSet more = new LongOpenHashSet(dams);
             more.add(pos);
             // we only fill in from above, and what's below a dam has just lost its way in. so that stays water
@@ -933,6 +1036,28 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
+     * Rock with nothing but dams and the lake around it. There's no way to that without opening one of them
+     */
+    private boolean isShutOff(BuilderCalculationContext bcc, int x, int y, int z) {
+        if (dams.isEmpty()) {
+            return false;
+        }
+        boolean behindDams = false;
+        for (Direction side : Direction.values()) {
+            int sideX = x + side.getStepX();
+            int sideY = y + side.getStepY();
+            int sideZ = z + side.getStepZ();
+            BlockState there = bcc.bsi.get0(sideX, sideY, sideZ);
+            boolean isDam = isDam(dams, sideX, sideY, sideZ, there);
+            if (!isDam && !(bcc.isBeyondTheEdge(sideX, sideY, sideZ) && (there.getFluidState().isSource() || !(there.getBlock() instanceof AirBlock) && MovementHelper.avoidBreaking(bcc.bsi, sideX, sideY, sideZ, there)))) {
+                return false;
+            }
+            behindDams |= isDam;
+        }
+        return behindDams;
+    }
+
+    /**
      * Whether there's still water beside or above it that nobody is going to fill in
      */
     private static boolean isHeldBack(BuilderCalculationContext bcc, int x, int y, int z) {
@@ -957,11 +1082,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private void forgetWater() {
         wet.clear();
+        wentBackTo.clear();
         dams = new LongOpenHashSet();
     }
 
     /**
-     * When everything else is done: a dam with no water behind it, for example because somebody has drained it, can go
+     * When everything else is done: a dam with no water behind it, for example because somebody has drained it, can go. Out
+     * of sight that's as we've last seen it, so go back there once and look
      *
      * @return Whether there is more to do now
      */
@@ -969,8 +1096,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         LongOpenHashSet needed = new LongOpenHashSet(dams);
         needed.removeIf((long there) -> {
             BlockPos pos = BlockPos.of(there);
-            return bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ())
+            boolean isDry = !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ()) && !isShutOff(bcc, pos.getX(), pos.getY(), pos.getZ())
                     && !(bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock); // for as long as the one above it is needed
+            if (!isDry || bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ())) {
+                return isDry;
+            }
+            if (wentBackTo.add(there)) {
+                wet.add(there); // if there's water after all, it becomes one again
+                return true;
+            }
+            return false;
         });
         boolean less = needed.size() < dams.size();
         dams = needed;
@@ -1143,6 +1278,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }
                         if (dy > 0 && wouldKeepUsDown(desired, x, y, z)) {
                             continue; // from beside it
+                        }
+                        if (!mayBreakKept && closesColumn(bcc, x, y, z)) {
+                            continue;
                         }
                         if (waitsForTheOneBelow(bcc.bsi, new BetterBlockPos(x, y, z))) {
                             continue; // with this above it, and others around it, we'd have to dig our way to that one
@@ -1789,7 +1927,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !standsStill() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
             stoodInVain = 0;
             ticksToTheMiddle = 0;
-        } else if (stoodInVain > 1 && ctx.player().onGround() && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(feet)) {
+        } else if (stoodInVain > 1 && ctx.player().onGround() && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(bcc, feet)) {
             ticksToTheMiddle++;
         } else if (++stoodInVain > MAX_STAND_IN_VAIN) {
             if (stoodInVain <= MAX_STAND_IN_VAIN + MAX_CUT_FREE && isBlindedByAPlant(bcc)) {
@@ -1820,12 +1958,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Paths end anywhere in the last block, and at its edge we're in the way of what goes right beside us
+     * Paths end anywhere in the last block, and at its edge we're in the way of what goes right beside us. Only to see the
+     * bottom of a column in the water we have to get there
      *
      * @return Whether we're still on the way
      */
-    private boolean walkToTheMiddle(BetterBlockPos feet) {
-        Vec3 middle = turned.entrySet().stream()
+    private boolean walkToTheMiddle(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        Optional<BetterBlockPos> column = mayBreakKept ? Optional.empty() : columnBeside(bcc, feet);
+        Vec3 middle = column.isPresent() ? VecUtils.getBlockPosCenter(feet).add((column.get().x - feet.x) * TO_THE_EDGE, 0, (column.get().z - feet.z) * TO_THE_EDGE) : turned.entrySet().stream()
                 .filter(place -> isAtTheEdge(feet, place.getKey()) && place.getValue().isPresent() && place.getValue().get().isInGoal(feet.x, feet.y, feet.z) && incorrectPositions.contains(place.getKey()))
                 .map(place -> whereToStandIn(feet, place.getKey())).findFirst().orElseGet(() -> VecUtils.getBlockPosCenter(feet));
         double x = middle.x - ctx.player().getX();
@@ -2505,7 +2645,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             standsInVain.add(new BlockPos(feet));
             inVainFor = 0;
         }
-        if (standsAboveSteps.contains(new BlockPos(feet))) {
+        if (standsAboveSteps.contains(new BlockPos(feet)) || columnBeside(bcc, feet).isPresent()) {
             standsInVain.add(new BlockPos(feet));
             inVainFor = 0;
         }
@@ -2593,7 +2733,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }
                         continue;
                     }
-                    if (!schematic.inSchematic(x, y, z, seen(bcc.bsi, blockX, blockZ, current)) || isDam(dams, blockX, blockY, blockZ, current)) {
+                    if (!schematic.inSchematic(x, y, z, seen(bcc.bsi, blockX, blockZ, current)) || isDam(dams, blockX, blockY, blockZ, current)
+                            || dams.contains(BlockPos.asLong(blockX, blockY, blockZ)) && !bcc.bsi.worldContainsLoadedChunk(blockX, blockZ)) {
                         continue;
                     }
                     BlockState desired;
@@ -2763,7 +2904,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         lastHoles = part || mayShutIn || holes.isEmpty() || holes.size() + breakable.size() > MAX_LAST_HOLES || !sourceLiquids.isEmpty() || !flowingLiquids.isEmpty() ? null : new LastHoles(bcc, holes);
         bcc.leaves = lastHoles != null && breakable.isEmpty() ? lastHoles.roomAround(feet) : null;
         placeable.forEach(pos -> {
-            if (lastHoles != null && lastHoles.waits(pos)) {
+            if (lastHoles != null && lastHoles.waits(pos) || !mayBreakKept && closesColumn(bcc, pos.x, pos.y, pos.z)) {
                 return;
             }
             if (!placeableSet.contains(pos.below()) && !placeableSet.contains(pos.below(2))) {
@@ -2776,6 +2917,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // what is only filled in, from the top down. above one that has water on it we'd be swimming, with nothing to place
         Set<BetterBlockPos> surface = new HashSet<>();
         List<BetterBlockPos> noStand = new ArrayList<>();
+        List<BetterBlockPos> inColumns = new ArrayList<>();
         sourceLiquids.forEach(pos -> {
             int y = pos.y;
             while (isToBeFilled(bcc, pos.x, y, pos.z) && isToBeFilled(bcc, pos.x, y + 1, pos.z)) {
@@ -2787,6 +2929,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             if (isUnderDam(bcc, pos.x, bottom, pos.z)) {
                 toPlace.addAll(goalsUnderDam(bcc, new BetterBlockPos(pos.x, bottom, pos.z)));
+                return;
+            }
+            BetterBlockPos bottomOfColumn = mayBreakKept ? null : bottomOfColumn(bcc, pos.x, pos.y, pos.z);
+            if (bottomOfColumn != null && topOfColumn(bcc, pos.x, pos.y, pos.z) > bottomOfColumn.y) {
+                if (bottomOfColumn.equals(pos)) {
+                    standsBesideColumn(bcc, pos).forEach(stand -> toPlace.add(new GoalBlock(stand)));
+                }
+                inColumns.add(new BetterBlockPos(pos.x, y + 1, pos.z));
                 return;
             }
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
@@ -2819,6 +2969,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             surface.add(new BetterBlockPos(pos.x, y + 1, pos.z));
         });
+        if (toPlace.isEmpty() && toBreak.isEmpty() && surface.isEmpty()) {
+            surface.addAll(inColumns); // no way to stand beside any of them
+        }
         surface.stream().filter(pos -> !anyOpen || !isLid(bcc, pos)).forEach(pos -> toPlace.add(new GoalBlock(pos)));
         if (toPlace.isEmpty() && toBreak.isEmpty()) {
             noRoom.forEach(pos -> {
@@ -4124,7 +4277,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (canPlaceSame(sch) && holdsUs(sch) && !MovementHelper.fallsAway(sch, bsi.get0(x, y - 1, z)) && !wouldFallWrong(x, y, z, sch)) {
-                    if (wouldLieDown(this, new BlockPos(x, y, z), sch)) {
+                    if (wouldLieDown(this, new BlockPos(x, y, z), sch) || !mayBreakKept && closesColumn(this, x, y, z)) {
                         return COST_INF;
                     }
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure

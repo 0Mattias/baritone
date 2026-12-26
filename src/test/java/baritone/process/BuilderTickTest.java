@@ -1870,6 +1870,125 @@ public class BuilderTickTest {
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
     }
 
+    /**
+     * What it had left there to hold back water stayed for good once that was out of sight, whether it held anything back or not
+     */
+    @Test
+    public void goesBackToADamOutOfSight() {
+        standAt(8, 64, 12);
+        builder.build("clear", new FillSchematic(20, 1, 1, Blocks.AIR.defaultBlockState()), new Vec3i(8, 64, 12));
+        LongOpenHashSet done = new LongOpenHashSet();
+        for (int x = 8; x < 28; x++) {
+            done.add(BetterBlockPos.longHash(x, 64, 12));
+        }
+        TestBaritone.set(BuilderProcess.class, builder, "observedCompleted", done);
+        LongOpenHashSet dams = new LongOpenHashSet(new long[]{BlockPos.asLong(20, 64, 12)});
+        done.remove(BetterBlockPos.longHash(20, 64, 12));
+        TestBaritone.set(BuilderProcess.class, builder, "dams", dams);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("says " + chat, builder.isActive());
+        assertTrue("goes to " + command.goal, goesInto(command, 19, 64, 12));
+        // it's one after all, and then we're here again
+        TestBaritone.set(BuilderProcess.class, builder, "dams", dams);
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", null);
+        builder.onTick(false, true);
+        assertSays("Left 1 blocks standing");
+        assertFalse("doesn't go there for ever", builder.isActive());
+    }
+
+    // planks in the middle of a pond, 11 to 13 wide each way
+    private PathingCommand buildInAPond(int deep) {
+        for (int x = 9; x < 16; x++) {
+            for (int z = 9; z < 16; z++) {
+                put(x, 63 - deep, z, Blocks.STONE);
+                for (int y = 64 - deep; y < 64; y++) {
+                    put(x, y, z, Blocks.WATER);
+                }
+            }
+        }
+        set(settings.allowPlace, true);
+        standAt(12, 64, 3); // too far away to reach any of it
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("pier", new FillSchematic(3, deep, 3, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(11, 64 - deep, 11));
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * It dived for the ones at the bottom, and nearly drowned. With the top ones first it never got to the others
+     */
+    @Test
+    public void fillsWaterWithItsBlocksFromBesideIt() {
+        PathingCommand command = buildInAPond(3);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 10) && goesInto(command, 10, 64, 11));
+        for (int y = 61; y <= 64; y++) {
+            assertFalse("gets into the water at " + y, goesInto(command, 11, y, 11) || goesInto(command, 12, y, 12) || y < 64 && goesInto(command, 11, y, 10));
+        }
+        BuilderProcess.BuilderCalculationContext bcc = (BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) command).desiredCalcContext;
+        BlockState water = Blocks.WATER.defaultBlockState();
+        assertTrue("walks out on what closes it", bcc.costOfPlacingAt(11, 63, 11, water) >= ActionCosts.COST_INF);
+        assertTrue(bcc.costOfPlacingAt(11, 63, 10, water) < ActionCosts.COST_INF);
+        put(11, 61, 11, Blocks.OAK_PLANKS);
+        put(11, 62, 11, Blocks.OAK_PLANKS);
+        bcc = (BuilderProcess.BuilderCalculationContext) ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        assertEquals("the last one is for walking on", 0, bcc.costOfPlacingAt(11, 63, 11, water), 0);
+    }
+
+    @Test
+    public void walksToTheEdgeToSeeTheBottom() {
+        buildInAPond(3);
+        put(12, 63, 10, Blocks.STONE);
+        standAt(12, 64, 10);
+        boolean walks = false;
+        for (int tick = 0; tick < 5; tick++) {
+            assertEquals(PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, builder.onTick(false, true).commandType);
+            walks |= baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD);
+            assertTrue("doesn't fall in", !walks || baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+        }
+        assertTrue(walks);
+        leanOver(12, 64, 10);
+        assertEquals("places it from there", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+        assertFalse(clicks());
+    }
+
+    /**
+     * From the edge we don't get to the ground of that, so it's still for diving
+     */
+    @Test
+    public void divesWhereItIsTooDeepForThat() {
+        PathingCommand command = buildInAPond(4);
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 64, 10));
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 11));
+    }
+
+    /**
+     * There's only the way in from above to that, and it broke and placed the block on top of it again and again
+     */
+    @Test
+    public void getsIntoWaterInTheMiddleOfWhatIsBuilt() {
+        buildInAPond(3);
+        for (int x = 11; x < 14; x++) {
+            for (int z = 11; z < 14; z++) {
+                for (int y = 61; y < 65 && (x != 12 || z != 12); y++) {
+                    put(x, y, z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 12, 64, 12));
+        assertFalse("goes to " + command.goal, goesInto(command, 12, 65, 11));
+    }
+
+    /**
+     * When there's no way beside it, any other way will do
+     */
+    @Test
+    public void divesWhenThereIsNoOtherWay() {
+        buildInAPond(3);
+        PathingCommand command = builder.onTick(true, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 62, 11) && goesInto(command, 11, 64, 11));
+    }
+
     // two deep in the ground, to be cleared, from x 11 on
     private PathingCommand clearHoles(Block[]... columns) {
         set(settings.allowPlace, true);
@@ -1902,6 +2021,49 @@ public class BuilderTickTest {
         assertTrue("places it from there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
     }
 
+    /**
+     * There's water behind all four sides of it that stays, so it jumped in for lack of a wall to click on
+     */
+    @Test
+    public void fillsInAPitWithoutWallsFromItsEdge() {
+        clearHoles(new Block[]{Blocks.AIR, Blocks.WATER});
+        put(10, 62, 10, Blocks.WATER);
+        put(12, 62, 10, Blocks.WATER);
+        put(11, 62, 9, Blocks.WATER);
+        put(11, 62, 11, Blocks.WATER);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 63, 10));
+        standAt(11, 64, 9);
+        assertEquals("places it from there", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+    }
+
+    // at the edge of that block, looking south
+    private void leanOver(int x, int y, int z) {
+        TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.85));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(x + 0.2, y, z + 0.55, x + 0.8, y + 1.8, z + 1.15));
+        player.zo = z + 0.85;
+    }
+
+    /**
+     * It dug around below the lake to get at it, and stayed down there
+     */
+    @Test
+    public void leavesRockBehindItsDams() {
+        clearHoles(new Block[]{Blocks.STONE, Blocks.STONE}, new Block[]{Blocks.AIR, Blocks.STONE});
+        // held back by the one above it and the one beside it. the ground on its other sides has the lake behind it too
+        for (BlockPos lake : new BlockPos[]{new BlockPos(11, 63, 9), new BlockPos(13, 62, 10), new BlockPos(9, 62, 10), new BlockPos(11, 62, 8), new BlockPos(11, 62, 12), new BlockPos(10, 61, 10)}) {
+            put(lake.getX(), lake.getY(), lake.getZ(), Blocks.WATER);
+        }
+        standAt(12, 64, 11);
+        for (int tick = 0; tick < 20 && builder.isActive(); tick++) {
+            builder.onTick(false, true);
+            assertFalse("opens a dam", clicks());
+        }
+        assertSays("Left 3 blocks standing");
+        assertFalse(builder.isActive());
+    }
+
     @Test
     public void opensTheLidOfAPitFromAbove() {
         PathingCommand command = clearHoles(new Block[]{Blocks.DIRT, Blocks.WATER});
@@ -1930,6 +2092,22 @@ public class BuilderTickTest {
         lookingAt = new BlockPos(11, 62, 10);
         assertEquals(PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
         assertTrue(clicks());
+    }
+
+    /**
+     * With two such holes it climbed out of one of them and into the other for ever, and left a block behind each time
+     */
+    @Test
+    public void digsUpWhatFillsAPitWithATunnelFromItsEdge() {
+        clearHoles(new Block[]{Blocks.AIR, Blocks.DIRT});
+        put(12, 62, 10, Blocks.AIR); // with something on it, that's too low for us
+        TestBaritone.set(BuilderProcess.class, builder, "dams", new LongOpenHashSet(new long[]{BlockPos.asLong(5, 60, 5)}));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 62, 10));
+        put(13, 62, 10, Blocks.AIR);
+        command = builder.onTick(false, true);
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 62, 10));
     }
 
     /**
