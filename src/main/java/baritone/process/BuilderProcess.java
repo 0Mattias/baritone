@@ -3899,7 +3899,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             BlockState there = bcc.bsi.get0(pos);
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
             if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !staysInTheAir(desired)
-                    || !isUpToTheClick(bcc.bsi, pos, desired) && !(part && isTurned(desired)) && !desired.hasProperty(BlockStateProperties.AXIS)) { // an upright log is how the item says, but not from a side
+                    || !isUpToTheClick(bcc.bsi, pos, desired) && !(part && isTurned(desired) && carries(desired.getBlock())) && !desired.hasProperty(BlockStateProperties.AXIS)) { // an upright log is how the item says, but not from a side
                 continue; // a torch would only fall off again with it
             }
             Set<Direction> sides = sidesToClickOn(bcc, pos, desired);

@@ -546,6 +546,10 @@ public class SwarmGroundTest {
         }
         assertNotNull(command.goal);
         assertTrue("" + command.goal, command.goal.isInGoal(8, 64, 7) || command.goal.isInGoal(7, 64, 7) || command.goal.isInGoal(8, 64, 6));
+        this.yard.inventory.items.set(1, ItemStack.EMPTY);
+        command = this.builderTick(false);
+        assertNotNull("with none left it takes that away", command.goal);
+        assertTrue("" + command.goal, command.goal.toString().contains("GoalBreak"));
     }
 
     /**
