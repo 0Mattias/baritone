@@ -996,6 +996,26 @@ public class BuilderTickTest {
         assertSays("Missing materials");
     }
 
+    /**
+     * That one was dug out of a hole of the plan, and he paused before it had come down to him
+     */
+    @Test
+    public void waitsForTheOneThatItHasJustTakenOut() {
+        BlockState cobble = Blocks.COBBLESTONE.defaultBlockState();
+        put(10, 64, 4, Blocks.COBBLESTONE);
+        put(10, 64, 6, Blocks.COBBLESTONE);
+        standAt(10, 64, 8);
+        lookingAt = new BlockPos(10, 64, 6);
+        builder.build("exact", new StaticSchematic(new BlockState[][][]{{{cobble}, {cobble}, {Blocks.AIR.defaultBlockState()}}}), new Vec3i(10, 64, 4));
+        assertTrue(ticksUntil(this::clicks) >= 0);
+        put(10, 64, 6, Blocks.AIR);
+        builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE));
+        assertTrue(ticksUntil(() -> builder.getApproxPlaceable().contains(cobble) && builder.isActive() && !builder.isPaused()) >= 0);
+        assertEquals("says it's missing", Collections.emptyList(), chat);
+    }
+
     @Test
     public void givesUpOnADropThatItCanNotGetTo() {
         put(12, 64, 3, Blocks.COBBLESTONE);

@@ -225,6 +225,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int lackedBefore = Integer.MAX_VALUE; // when we last did that
     private int ticksTakingBack; // since the last block we climbed on is gone
     private boolean goesToDrops;
+    private int lastBroke = -100; // in turnedTicks
     private final DroppedItems drops = new DroppedItems();
     private static final int TICKS_TO_DROP = 15; // until the client knows of the item
     private static final int MAX_TICKS_TAKING_BACK = 400;
@@ -1732,6 +1733,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 .collect(Collectors.toSet());
         if (baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
             ticks = 5;
+            lastBroke = turnedTicks;
         } else {
             ticks--;
         }
@@ -2518,12 +2520,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Whether what's missing stands beside the build, as we've climbed on it, or lies there. Only while there's less missing
-     * each time, or we'd put the same one down again to get up there, for ever
+     * Whether what's missing stands beside the build, as we've climbed on it, or lies there, or may just have come off
+     * something we broke. Only while there's less missing each time, or we'd put the same one down again to get up there,
+     * for ever
      */
     private boolean mayTakeBackWhatWeLack() {
         return !part && lacks > 0 && lacks < lackedBefore
-                && (Baritone.settings().allowBreak.value && footing.values().stream().anyMatch(lacking::contains) || dropsThatWeLack().findAny().isPresent());
+                && (Baritone.settings().allowBreak.value && footing.values().stream().anyMatch(lacking::contains)
+                || turnedTicks - lastBroke <= TICKS_TO_DROP || dropsThatWeLack().findAny().isPresent());
     }
 
     private Stream<ItemEntity> dropsThatWeLack() {
