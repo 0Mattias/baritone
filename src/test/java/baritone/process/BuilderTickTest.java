@@ -45,6 +45,7 @@ import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
 import baritone.utils.accessor.ILoadedChunks;
 import baritone.utils.schematic.StaticSchematic;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
@@ -1193,6 +1194,15 @@ public class BuilderTickTest {
         PathingCommand command = want(upperSlab(), Items.OAK_SLAB);
         assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1)); // with something under our feet
         assertFalse("swims to " + command.goal, goesInto(command, SIZE + 1, 63, 1) || goesInto(command, SIZE, 63, 2));
+        for (Block grows : new Block[]{Blocks.KELP_PLANT, Blocks.SEAGRASS, Blocks.TUBE_CORAL_FAN}) {
+            for (int x = SIZE; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    put(x, 62, z, grows);
+                }
+            }
+            command = builder.onTick(false, true);
+            assertFalse("swims above " + grows + " to " + command.goal, goesInto(command, SIZE + 1, 63, 1) || goesInto(command, SIZE, 63, 2));
+        }
         for (int x = SIZE; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 put(x, 62, z, Blocks.STONE);
@@ -1674,6 +1684,83 @@ public class BuilderTickTest {
         standAt(6, 64, 10); // and look towards it. from the other side that would be out of the only chunk
         lookingAt = new BlockPos(5, 64, 12);
         assertFalse(mayBreakTheFirst(builder.onTick(false, false)));
+    }
+
+    // two deep in the ground, to be cleared, from x 11 on
+    private PathingCommand clearHoles(Block[]... columns) {
+        set(settings.allowPlace, true);
+        for (int x = 9; x < 16; x++) {
+            for (int z = 8; z < 13; z++) {
+                put(x, 62, z, Blocks.STONE);
+                put(x, 61, z, Blocks.STONE);
+            }
+        }
+        for (int i = 0; i < columns.length; i++) {
+            put(11 + i, 63, 10, columns[i][0]);
+            put(11 + i, 62, 10, columns[i][1]);
+        }
+        standAt(12, 64, 3); // too far away to reach any of it
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        builder.build("clear", new FillSchematic(columns.length, 2, 1, Blocks.AIR.defaultBlockState()), new Vec3i(11, 62, 10));
+        return builder.onTick(false, true);
+    }
+
+    /**
+     * It jumped in there, and with walls all around and too much water to jump from it never got out again
+     */
+    @Test
+    public void fillsInAPitFromItsEdge() {
+        PathingCommand command = clearHoles(new Block[]{Blocks.AIR, Blocks.WATER});
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 63, 10));
+        standAt(11, 64, 9);
+        builder.onTick(false, true);
+        assertTrue("places it from there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
+
+    @Test
+    public void opensTheLidOfAPitFromAbove() {
+        PathingCommand command = clearHoles(new Block[]{Blocks.DIRT, Blocks.WATER});
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("falls in with " + command.goal, goesInto(command, 11, 62, 10) || goesInto(command, 11, 63, 10));
+        standAt(11, 64, 9);
+        lookingAt = new BlockPos(11, 63, 10);
+        assertEquals(PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+        assertTrue(clicks());
+    }
+
+    /**
+     * That took getting in there, and what it put down to climb out was the next thing to dig up, for ever
+     */
+    @Test
+    public void digsUpWhatFillsAPitFromItsEdge() {
+        clearHoles(new Block[]{Blocks.AIR, Blocks.WATER});
+        put(11, 62, 10, Blocks.DIRT);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("on dry land it stays the way it was", goesInto(command, 11, 62, 10));
+        TestBaritone.set(BuilderProcess.class, builder, "dams", new LongOpenHashSet(new long[]{BlockPos.asLong(5, 60, 5)}));
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 62, 10));
+        standAt(11, 64, 9);
+        lookingAt = new BlockPos(11, 62, 10);
+        assertEquals(PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+        assertTrue(clicks());
+    }
+
+    /**
+     * Or it would dig its way into the first hole while the water beside it still runs in from the top
+     */
+    @Test
+    public void fillsInAllOfTheTopBeforeItDigsBelowIt() {
+        PathingCommand command = clearHoles(new Block[]{Blocks.DIRT, Blocks.WATER}, new Block[]{Blocks.DIRT, Blocks.DIRT}, new Block[]{Blocks.WATER, Blocks.WATER});
+        assertTrue("goes to " + command.goal, goesInto(command, 13, 64, 10));
+        for (int x = 11; x <= 13; x++) {
+            assertFalse("goes to " + command.goal, goesInto(command, x, 62, 10) || goesInto(command, x, 63, 10));
+        }
+        // when there's no way to that, the rest is better than nothing
+        command = builder.onTick(true, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
     }
 
     private static boolean mayBreakTheFirst(PathingCommand command) {
