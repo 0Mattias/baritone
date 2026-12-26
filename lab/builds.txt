@@ -96,3 +96,4 @@ o1.21.11 949c287c419f65b270aa7f242921d5bc463557a6 1.21.11 claude/fork-next-21-1.
 o26.1 2bdd14dc323ad7d83e3f797afa925e6e9530e97b 26.1.2 claude/fork-next-21-26.1
 o26.2 22ba6522c28bc2bda6dbc768374f96b6a4f3bca4 26.2 claude/fork-next-21-26.2
 kO1 edc6fb058bd5d6dfd372706242cabb0bbfb900be claude/known-O: fills water with blocks from beside it
+kO2 47a40bbdac5d909e906de7e0f196643fa5abbb05 claude/known-O: and dams out of sight, rock behind dams, holes with water on all sides

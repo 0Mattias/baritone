@@ -1,4 +1,4 @@
-"""Building in and over water: known_O [quay,shallow,rim,wall,base,over] [--times 3]
+"""Building in and over water: known_O [quay,shallow,rim,wall,base,deeper,over,far] [--times 3] [--view 8]
 With "NEW vs OLD" both builds fly the same scenes, one after the other. Counted: done, blocks right, health, air, left beside the build, and how often he turns back"""
 import argparse, re
 from batch import Batch, each
@@ -68,14 +68,31 @@ def over(b):
             several(b, f"over {up} {what}", over.__doc__, [lambda s=s: pond(b, f"over {up} {what}", 1, (2, up, 2, 6, up, 6), what, s, wide=9, seconds=120) for s in [(-1.5, 1, 4.5), (4.5, 0, 4.5), (1.5, 0, 1.5)][:TIMES[0]]])
 
 
-CHECKS = [("quay", quay), ("shallow", shallow), ("rim", rim), ("wall", wall), ("base", base), ("deeper", deeper), ("over", over)]
+def far(b):
+    "A long strip to clear with a lake beside its west end. He has gone on east when somebody drains the lake, and is out of sight of it at the end"
+    for drained in (True, False):
+        runs = []
+        for i in range(TIMES[0]):
+            SPOT[0] += 1; x, z = 10000 + 400 * SPOT[0], 2600; b.clean("#allowInventory false")
+            b.c(f"forceload add {x - 6} {z - 8} {x + 146} {z + 8}", f"tp @p {x - 3}.5 -56 {z + 4}.5", "(3 s)", f"fill {x - 6} -62 {z - 8} {x + 146} -57 {z + 8} stone", f"fill {x - 6} -56 {z - 8} {x + 146} -50 {z + 8} air", f"fill {x} -57 {z} {x + 140} -57 {z + 2} air", f"fill {x} -57 {z - 3} {x + 2} -57 {z + 2} water", f"fill {x + 3} -57 {z} {x + 3} -57 {z + 2} stone", f"fill {x + 140} -57 {z} {x + 140} -57 {z + 2} dirt")
+            b.c("item replace entity @p hotbar.0 with dirt 64", "item replace entity @p hotbar.1 with diamond_pickaxe", "item replace entity @p hotbar.2 with diamond_shovel", f"tp @p {x - 2}.5 -56 {z + 1}.5", "(3 s)"); b.g.do(f"mark far {i}"); b.mark(); b.t(f"#sel 1 {x} -57 {z}", f"#sel 2 {x + 140} -57 {z + 2}", "#sel cleararea"); gone = [False]
+            def look(s, x=x, z=z):
+                if drained and not gone[0] and s["pos"][0] > x + 15: gone[0] = True; b.c(f"fill {x} -57 {z - 3} {x + 2} -57 {z - 1} air")
+                return False
+            s = watch(b, 240, END, also=look); time.sleep(.6); said = b.said("standing at"); b.t("#stop"); far_ = s.end[0] - x; b.c(f"tp @p {x}.5 -55 {z + 5}.5", "(3 s)"); left = {k: c for k, c in b.cells(x, -57, z, x + 3, -57, z + 2).items() if "air" not in c}
+            solid = sum("water" not in c for c in left.values()); wet = len(left) - solid; ok = bool(s.line and "Done" in s.line and wet == 0 and (solid == 0 if drained else 0 < solid <= 6)); runs.append((ok, f"{'drained' if drained else 'left as it is'}: {s}, ends {far_:.0f} blocks east of the lake, there {solid} blocks and {wet} of water left. {' '.join(said)[-90:]}")); b.c(f"forceload remove {x - 6} {z - 8} {x + 146} {z + 8}")
+        for r in runs: b.lab.say("  " + r[1])
+        b.lab.result(f"far {'drained' if drained else 'as it is'}", far.__doc__, all(r[0] for r in runs), f"{sum(r[0] for r in runs)} of {len(runs)}", "drained: nothing left. as it is: the dam stays, and it's dry behind it", [r[1] for r in runs if not r[0]])
+
+
+CHECKS = [("far", far), ("quay", quay), ("shallow", shallow), ("rim", rim), ("wall", wall), ("base", base), ("deeper", deeper), ("over", over)]
 
 
 def run(lab, more):
-    p = argparse.ArgumentParser(); p.add_argument("only", nargs="?", default="quay,shallow,rim,wall,base,over"); p.add_argument("--times", type=int, default=3); q = p.parse_args(more); TIMES[0] = q.times; only = q.only.split(",")
+    p = argparse.ArgumentParser(); p.add_argument("only", nargs="?", default="quay,shallow,rim,wall,base,over"); p.add_argument("--times", type=int, default=3); p.add_argument("--view", type=int, default=8); q = p.parse_args(more); TIMES[0] = q.times; only = q.only.split(",")
     for build in ("new", "old"):
         if not lab.jars[build]: continue
         if len([j for j in lab.jars.values() if j]) > 1: lab.say(f"===== the {'first' if build == 'new' else 'second'} build named =====")
-        b = Batch(lab, build); awake(b); SPOT[0] = 0
+        b = Batch(lab, build, view=q.view); awake(b); SPOT[0] = 0
         for k in only: each(b, [c for c in CHECKS if c[0] == k])
         b.g.stop(); b.s.stop()

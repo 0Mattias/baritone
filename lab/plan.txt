@@ -1,6 +1,6 @@
-# helper O: building in water
-O-pier | second_look | kO1 vs g21 | a2 --times 3
-O-old | second_look | kO1 vs g21 | a,c
-O-water | known_O | kO1 vs g21 | quay,shallow,rim,wall,base
-O-over | known_O | g21 | over
-O-lakes | lakes | kO1 | uneven,even,shaft,hole --n 15
+# helper O, second run: dams out of sight, rock behind dams, holes without walls
+O2-far | known_O | kO2 vs g21 | far --view 4 --times 2
+O2-uneven | lakes | kO2 vs g21 | uneven --n 5 --first 56
+O2-even | lakes | kO2 vs g21 | even --n 5 --first 13
+O2-lakes | lakes | kO2 | uneven --n 45
+O2-rest | lakes | kO2 | even,shaft,hole --n 15
