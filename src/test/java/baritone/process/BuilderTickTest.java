@@ -1809,6 +1809,18 @@ public class BuilderTickTest {
         assertEquals(0, clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true).setValue(BlockStateProperties.POWERED, true), shut, true));
     }
 
+    /**
+     * An open one is only as thick as a board at the edge, but it's placed shut and lies across all of the block then
+     */
+    @Test
+    public void needsRoomForItAsItIsPlaced() {
+        BlockState open = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true); // to the north, so the board is in the south
+        BlockPos pos = new BlockPos(11, 64, 9);
+        assertTrue(builder.placementPlausible(pos, open));
+        world.body = new AABB(11.2, 64, 8.8, 11.8, 65.8, 9.4);
+        assertFalse(builder.placementPlausible(pos, open));
+    }
+
     @Test
     public void saysThatTwoSmallChestsAreNoBigOne() {
         BlockState small = Blocks.CHEST.defaultBlockState(); // it looks north, so the left one goes on to the east

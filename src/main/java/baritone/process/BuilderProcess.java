@@ -196,6 +196,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int ticksSetting; // since the last one
     private static final int MAX_CLICKS = 3; // somebody or something may want it the other way
     private static final int MAX_TICKS_SETTING = 1200;
+    private final Map<BetterBlockPos, Integer> setBehindUs = new HashMap<>(); // how often, see setsOneBehindUs
+    private BetterBlockPos behindUs; // the one that we're turning to for that, we stop for it
+    private int turnsSince; // in turnedTicks
+    private static final int TICKS_TO_LOOK_BACK = 10;
+    private int lastPlaced; // in turnedTicks
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
     private boolean closesHoleAbove; // what we could place in this tick is one of those, and we're below it
     private boolean breaksSneaking; // what we found to break is only in sight from lower down
@@ -449,6 +454,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         bentNow.clear();
         unturned.clear();
         opened.replaceAll((pos, clicks) -> 0);
+        setBehindUs.clear();
+        behindUs = null;
         setsWhatOpens = false;
         undoneTooOften = new LongOpenHashSet();
         noWayRound = 0;
@@ -1142,7 +1149,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     public boolean placementPlausible(BlockPos pos, BlockState state) {
-        VoxelShape voxelshape = state.getCollisionShape(ctx.world(), pos);
+        VoxelShape voxelshape = asPlaced(state).getCollisionShape(ctx.world(), pos);
         return voxelshape.isEmpty() || ctx.world().isUnobstructed(null, voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
     }
 
@@ -1154,7 +1161,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (fillsWater) {
             return placementPlausible(pos, state); // a wall that we're in the middle of is a good place to stop, before we get into the water
         }
-        VoxelShape voxelshape = state.getCollisionShape(ctx.world(), pos);
+        VoxelShape voxelshape = asPlaced(state).getCollisionShape(ctx.world(), pos);
         return voxelshape.isEmpty() || ctx.world().isUnobstructed(ctx.player(), voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
     }
 
@@ -1162,7 +1169,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * We sneak to place things, and an upper slab fits right above us then. But we couldn't stand up any more, or jump
      */
     private boolean wouldKeepUsDown(BlockState state, int x, int y, int z) {
-        VoxelShape voxelshape = state.getCollisionShape(ctx.world(), new BlockPos(x, y, z));
+        VoxelShape voxelshape = asPlaced(state).getCollisionShape(ctx.world(), new BlockPos(x, y, z));
         if (voxelshape.isEmpty()) {
             return false;
         }
@@ -1594,6 +1601,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
 
+        if (!toBreak.isPresent() && !toPlace.isPresent() && ticks <= 0 && isSafeToCancel && standsStill() && setsOneBehindUs(bcc)) {
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
+
         if (Baritone.settings().allowInventory.value || part) {
             ArrayList<Integer> usefulSlots = new ArrayList<>();
             List<BlockState> noValidHotbarOption = new ArrayList<>();
@@ -1747,6 +1758,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         ctx.player().getInventory().selected = placement.hotbarSelection;
         baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, placement.sneaks || isOnLadder());
         if (mayClick(placement, what)) {
+            lastPlaced = turnedTicks;
             baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
         }
     }
@@ -1957,16 +1969,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (isSafeToCancel && standsStill()) {
             for (BetterBlockPos pos : toClick) {
-                if (pos.equals(feet) || pos.equals(feet.above())) {
-                    continue; // it would shut on us
+                if (pos.equals(feet) || pos.equals(feet.above()) || pos.equals(feet.below())) {
+                    continue; // it would shut on us, or open below us
                 }
-                Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
-                if (!rot.isPresent()) {
+                if (!canTurnToClick(pos)) {
                     continue;
                 }
-                baritone.getLookBehavior().updateTarget(rot.get(), true);
-                if (ctx.isLookingAt(pos) && !ctx.player().isShiftKeyDown()) {
-                    baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
+                if (baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) {
                     opened.merge(pos, 1, Integer::sum);
                     ticksToClick = Math.max(10, Baritone.settings().rightClickSpeed.value + 1);
                     ticksSetting = 0;
@@ -1996,6 +2005,59 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         };
         return new PathingCommandContext(new GoalComposite(stands.values().stream().flatMap(List::stream).toArray(Goal[]::new)), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walk);
+    }
+
+    /**
+     * Whether we can reach it from here. Then we look at it, and click once we do
+     */
+    private boolean canTurnToClick(BetterBlockPos pos) {
+        Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
+        if (!rot.isPresent()) {
+            return false;
+        }
+        baritone.getLookBehavior().updateTarget(rot.get(), true);
+        if (ctx.isLookingAt(pos) && !ctx.player().isShiftKeyDown()) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, true);
+        }
+        return true;
+    }
+
+    /**
+     * On the roof in the end there may be no way back to the door that we've left open. So do it on the way too, once our
+     * way doesn't lead through it any more. We may have to come back all the same, so not every time
+     */
+    private boolean setsOneBehindUs(BuilderCalculationContext bcc) {
+        if (behindUs != null) {
+            BlockState there = bcc.bsi.get0(behindUs);
+            BlockState desired = bcc.getSchematic(behindUs.x, behindUs.y, behindUs.z, there);
+            if (turnedTicks - turnsSince < TICKS_TO_LOOK_BACK && desired != null && isOpenOtherwise(there, desired) && canTurnToClick(behindUs)) {
+                return true;
+            }
+            behindUs = null;
+            return false;
+        }
+        IPathExecutor current = baritone.getPathingBehavior().getCurrent();
+        if (part || opened.isEmpty() || current == null || turnedTicks - lastPlaced <= Math.max(5, Baritone.settings().rightClickSpeed.value)) {
+            return false;
+        }
+        List<BetterBlockPos> way = current.getPath().positions();
+        AABB body = ctx.player().getBoundingBox().inflate(0.05);
+        for (BetterBlockPos pos : opened.keySet()) {
+            if (setBehindUs.getOrDefault(pos, 0) >= MAX_CLICKS || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || body.intersects(new AABB(pos.x, pos.y, pos.z, pos.x + 1, pos.y + 2, pos.z + 1))) {
+                continue;
+            }
+            BlockState there = bcc.bsi.get0(pos);
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+            if (desired != null && isOpenOtherwise(there, desired)
+                    && way.subList(Math.min(current.getPosition(), way.size()), way.size()).stream().noneMatch(step -> step.x == pos.x && step.z == pos.z && Math.abs(step.y - pos.y) <= 2)
+                    && canTurnToClick(pos)) {
+                behindUs = pos;
+                turnsSince = turnedTicks;
+                setBehindUs.merge(pos, 1, Integer::sum);
+                return true;
+            }
+        }
+        return false;
     }
 
     // a door from the floor or the step in front of it, a trapdoor also from below and from above
@@ -3377,6 +3439,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private static boolean opensByHand(BlockState state) {
         return opensForUs(state) || state.getBlock() instanceof TrapDoorBlock && state.getBlock() != Blocks.IRON_TRAPDOOR;
+    }
+
+    // where an open one leaves us room, the shut one that comes out of the hand may not
+    private static BlockState asPlaced(BlockState desired) {
+        return opensByHand(desired) ? desired.setValue(BlockStateProperties.OPEN, false) : desired;
     }
 
     /**
