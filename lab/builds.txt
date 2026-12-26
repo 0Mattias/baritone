@@ -124,3 +124,4 @@ p26.1 d93495d2c9d506d1bc53c87546f951bd89f78e53 26.1.2 claude/fork-next-24-26.1
 p26.2 46df19de5b91f1f76b6ff62b33d9cb5f846d2b7e 26.2 claude/fork-next-24-26.2
 G3b feeb37856a7227977917aaa6700851212bf6a822 claude/known-G3: puts something beside what a part can't click on, and shuts the doors in the end
 G3c fddaed83f59924f5c8a6bce4b0569bc4bf669aae claude/known-G3: G3b, places the first step up along a wall, keeps nothing beside what it has run out of
+G3d 1bf3493b1338fca769a8199cfe09c17ca5968d08 claude/known-G3: G3c, and keeps what it climbs on until something is beside that block

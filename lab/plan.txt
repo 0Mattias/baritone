@@ -1,6 +1,6 @@
-# helper G3: several bots build one thing together, with its third mend: houses with stairs inside
-H4c | known_G3 | G3c | --kinds house --crews 4 --n 40 --first 100 --minutes 9 --limit 240
-H4o | known_G3 | g23b | --kinds house --crews 4 --n 40 --first 105 --minutes 9 --limit 240
-H4n | known_G3 | G3c | --kinds house --crews 4 --n 40 --first 105 --minutes 9 --limit 240
-H1c | known_G3 | G3c | --kinds house --crews 1 --bots 1 --n 40 --first 100 --minutes 9 --limit 300
-& M1c | known_G3 | G3c | --kinds mix --crews 1 --bots 1 --n 40 --first 10 --minutes 9 --limit 200
+# helper G3: several bots build one thing together, with all four mends: heaps, and the parts that the builder's change could make worse
+M4d | known_G3 | G3d | --kinds mix --crews 4 --n 40 --minutes 11 --limit 150
+M1d | known_G3 | G3d | --kinds mix --crews 1 --bots 1 --n 40 --minutes 11 --limit 200
+& H1d | known_G3 | G3d | --kinds house --crews 1 --bots 1 --n 40 --first 100 --minutes 11 --limit 300
+Td | together | G3d | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+Bd | batch56 | G3d | 5 6
