@@ -1833,6 +1833,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (toFooting != null) {
                 return toFooting;
             }
+            PathingCommand toOneThatIsOpen = part ? null : setWhatOpens(bcc, calcFailed, isSafeToCancel);
+            if (toOneThatIsOpen != null) {
+                return toOneThatIsOpen;
+            }
             say(givesUpWith);
             givesUpWith = null;
             waitedToPlace = 0;

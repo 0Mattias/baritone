@@ -2474,6 +2474,20 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void shutsTheDoorAlsoWhenItPauses() {
+        BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
+        put(11, 64, 9, shut.setValue(BlockStateProperties.OPEN, true));
+        standAt(12, 64, 9);
+        lookingAt = new BlockPos(11, 64, 9);
+        builder.build("door", new StaticSchematic(new BlockState[][][]{{{shut, Blocks.AIR.defaultBlockState(), Blocks.GOLD_BLOCK.defaultBlockState()}}}), new Vec3i(11, 64, 9));
+        assertTrue(ticksUntil(() -> baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) >= 0);
+        assertFalse(builder.isPaused());
+        put(11, 64, 9, shut);
+        assertTrue(ticksUntil(builder::isPaused) >= 0);
+        assertSays("Missing materials");
+    }
+
+    @Test
     public void leavesADoorWithPowerAlone() {
         BlockState shut = Blocks.OAK_DOOR.defaultBlockState();
         assertEquals(0, clicksUntilDone(shut.setValue(BlockStateProperties.OPEN, true).setValue(BlockStateProperties.POWERED, true), shut, true));
