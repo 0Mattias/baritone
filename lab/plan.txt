@@ -1,13 +1,4 @@
-# helper V3 again, the older build first: petals on grass, a dried ghast in a closed basin, bridges with the server 100 ms away, geysers with walls beside the pool
-Vc1.21.5 | known_V3 | o1.21.5 vs p1.21.5 | petals dried bridge
-& Vc1.21.5b | known_V3 | o1.21.5 vs p1.21.5 | farm forest --n 2
-Vc1.21.8 | known_V3 | o1.21.8 vs p1.21.8 | petals dried bridge
-& Vc1.21.8b | known_V3 | o1.21.8 vs p1.21.8 | farm forest --n 2
-Vc1.21.10 | known_V3 | o1.21.10 vs p1.21.10 | petals dried bridge
-& Vc1.21.10b | known_V3 | o1.21.10 vs p1.21.10 | farm forest --n 2
-Vc1.21.11 | known_V3 | o1.21.11 vs p1.21.11 | petals dried bridge
-& Vc1.21.11b | known_V3 | o1.21.11 vs p1.21.11 | farm forest --n 2
-Vc26.1 | known_V3 | o26.1 vs p26.1 | petals dried bridge
-& Vc26.1b | known_V3 | o26.1 vs p26.1 | farm forest --n 2
-Vc26.2 | known_V3 | o26.2 vs p26.2 | petals dried bridge
-& Vc26.2b | known_V3 | o26.2 vs p26.2 | geyser farm forest
+# helper V3: what is drawn, the older build first: goals with several places while he walks to them, and the chat's own letters
+Vd1.21.11 | known_V3 | o1.21.11 vs p1.21.11 | goals
+Vd26.1 | known_V3 | o26.1 vs p26.1 | goals chat
+Vd26.2 | known_V3 | o26.2 vs p26.2 | goals chat

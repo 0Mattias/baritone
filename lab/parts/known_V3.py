@@ -245,9 +245,9 @@ def dots(f):
     return rows, c
 
 
-def green(b, name):
+def green(b, name, f=None):
     "How many dots are as green as a goal, and how green the greener half of them is"
-    rows, c = dots(picture(b, name)); g = sorted(e for l in rows for i in range(0, len(l), c) if (e := l[i + 1] - max(l[i], l[i + 2])) > 75); return len(g), g[len(g) * 3 // 4] if g else 0
+    rows, c = dots(f or picture(b, name)); g = sorted(e for l in rows for i in range(0, len(l), c) if (e := l[i + 1] - max(l[i], l[i + 2])) > 75); return len(g), g[len(g) * 3 // 4] if g else 0
 
 
 def stage(b, X, Z):
@@ -267,11 +267,16 @@ def lines(b):
 
 def goals(b):
     "V12: the boxes of a goal with several places are as thin as that of a single one"
-    X, Z = 100, 16000; tag = b.lab.jars["new"] == b.g.jar and "new" or "old"; stage(b, X, Z)
+    X, Z = 100, 16000; tag = b.lab.jars["new"] == b.g.jar and "new" or "old"; b.c(f"forceload add {X - 16} {Z - 16} {X + 40} {Z + 16}", "(2 s)", *(f"setblock {X + 28} -60 {Z + k} gold_ore" for k in (-3, 0, 3))); stage(b, X, Z)
     try:
-        b.t(f"#goal {X + 7} -60 {Z}", "(1 s)"); one = green(b, f"{tag}-goals-one.png"); b.t("#goal clear"); b.c(*(f"setblock {X + 9} -60 {Z + k} gold_ore" for k in (-3, 0, 3)), "(1 s)"); b.t("#allowBreak true", "#mine gold_ore"); time.sleep(.35); b.t("#pause"); time.sleep(1); b.g.do("look -90 10"); time.sleep(.5); many = green(b, f"{tag}-goals-many.png"); p = b.g.state()["pos"]
-    finally: b.g.do("render off"); b.t("#resume", "#stop")
+        b.t(f"#goal {X + 10} -60 {Z}", "(1 s)"); one = green(b, f"{tag}-goals-one.png"); b.t("#goal clear", "#allowBreak true", "#mine gold_ore"); b.g.until(lambda s: s["pos"][0] > X + 15, 20, .02); f = picture(b, f"{tag}-goals-many.png"); p = b.g.state()["pos"]; b.t("#stop"); many = green(b, "", f)
+    finally: b.g.do("render off"); b.t("#stop")
     b.check("V12 goals", goals.__doc__, None if one[0] < 100 or many[0] < 100 else many[1] <= one[1] * 1.25, f"one: {one[0]} green dots, {one[1]} of 255 green; several: {many[0]} dots, {many[1]}, he's at {show(p)}", "as green as one")
+
+
+def written(rows, c):
+    "The lower left of a picture, a dot of the game's letters a character, only what's as light as letters are. Two dots of the picture make one of those"
+    h = len(rows); return ["".join("#" if min(rows[y][x * c:x * c + 3]) > 150 else " " for x in range(0, 420, 2)).rstrip() for y in range(h * 5 // 8, h * 15 // 16, 2)]
 
 
 def chat(b):
@@ -281,11 +286,14 @@ def chat(b):
         LAB.OPTIONS["chatVisibility"] = value
         try: b.g.start().join()
         finally: LAB.OPTIONS.pop("chatVisibility")
-        awake(b); stage(b, X, Z); has = re.search("chatVisibility:.*", (b.g.dir / "options.txt").read_text()); b.g.do("look -90 60"); time.sleep(14)
-        try: a = dots(picture(b, f"{tag}-chat-{value}-before.png")); b.t("#version", "(1.5 s)"); c = dots(picture(b, f"{tag}-chat-{value}-after.png"))
+        awake(b); stage(b, X, Z); has = re.search("chatVisibility:.*", (b.g.dir / "options.txt").read_text()); b.c(f"fill {X - 12} -61 {Z - 14} {X + 30} -61 {Z + 14} black_concrete", f"fill {X + 8} -60 {Z - 1} {X + 10} -58 {Z + 1} bedrock"); b.g.do("look -90 60"); b.t("#chatDebug false"); time.sleep(14)
+        try:
+            for what, say in (("asked", "#version"), ("unasked", f"#goto {X + 9} -60 {Z}")):
+                before = written(*dots(picture(b, f"{tag}-chat-{value}-{what}-before.png"))); b.t(say, "(1.5 s)" if what == "asked" else "(8 s)"); after = written(*dots(picture(b, f"{tag}-chat-{value}-{what}-after.png"))); n = sum(l.count("#") for l in after) - sum(l.count("#") for l in before); r[name, what] = n
+                b.lab.say(f"  {name}, {what}: {has and has[0]}, {n} light dots more"); [b.lab.say("    |" + l) for l in after if l]; b.t("#stop"); time.sleep(12)
         finally: b.g.do("render off")
-        h = len(a[0]); r[name] = sum(abs(l[i] - m[i]) > 40 for l, m in zip(a[0][h // 3:h * 19 // 20], c[0][h // 3:h * 19 // 20]) for i in range(0, len(l) // 2, a[1])); b.lab.say(f"  {name}: {has and has[0]}, {r[name]} dots changed"); b.g.stop()
-    b.g.start().join(); b.check("V8 chat", chat.__doc__, None if r["shown"] < 200 else r["commands only"] > r["shown"] * .4, f"dots that changed with a line: {r['shown']} with the chat shown, {r['commands only']} with commands only", "about as many")
+        b.g.stop()
+    b.g.start().join(); b.check("V8 chat", chat.__doc__, None if min(r["shown", w] for w in ("asked", "unasked")) < 60 else all(r["commands only", w] > r["shown", w] * .4 for w in ("asked", "unasked")), f"light dots in the corner of the chat: {r}", "about as many with commands only")
 
 
 ALL = dict(ice=(ice, (1, 21, 5)), ghast=(ghast, (1, 21, 6)), pane=(pane, (1, 21, 4)), forest=(forest, (1, 21, 5)), farm=(farm, (1, 21, 5)), geyser=(geyser, (26, 2)), bridge=(bridge, (1, 21, 5)),
