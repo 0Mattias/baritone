@@ -28,7 +28,11 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 final class CacheFiles {
 
@@ -57,6 +61,18 @@ final class CacheFiles {
         Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
     }
 
+    static List<Path> files(Path directory) {
+        if (!Files.isDirectory(directory)) {
+            return Collections.emptyList();
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.filter(Files::isRegularFile).collect(Collectors.toList());
+        } catch (IOException e) {
+            e.printStackTrace();
+            return Collections.emptyList();
+        }
+    }
+
     /**
      * Something that is different once any game has replaced the file, and that stays when the file is moved. Empty if
      * there is no file.
@@ -78,8 +94,8 @@ final class CacheFiles {
     }
 
     /**
-     * Waits until no other game is saving to this directory. The lock goes away when the channel is closed, or with this
-     * process.
+     * Waits until nobody else is saving to this directory, another game above all. The lock goes away when the channel is
+     * closed, or with this process.
      *
      * @return null if that takes too long or the file system can't do it. Then it's better to save without than not at all
      */
@@ -89,18 +105,26 @@ final class CacheFiles {
             Files.createDirectories(directory);
             channel = FileChannel.open(directory.resolve("save.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
             for (int i = 0; i < 100; i++) {
-                if (channel.tryLock() != null) {
+                if (tryLock(channel)) {
                     return channel;
                 }
                 Thread.sleep(50);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (IOException | OverlappingFileLockException | UnsupportedOperationException e) {
+        } catch (IOException | UnsupportedOperationException e) {
             e.printStackTrace();
         }
         unlock(channel);
         return null;
+    }
+
+    private static boolean tryLock(FileChannel channel) throws IOException {
+        try {
+            return channel.tryLock() != null;
+        } catch (OverlappingFileLockException e) {
+            return false; // this game has it, a map that was left can still be saving when the same one is opened again
+        }
     }
 
     static void unlock(FileChannel lock) {

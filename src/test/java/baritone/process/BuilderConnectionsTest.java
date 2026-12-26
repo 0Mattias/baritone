@@ -141,8 +141,22 @@ public class BuilderConnectionsTest {
         onlyIgnores(Blocks.OAK_DOOR, "open", "powered");
         // those we can't open, or never do
         onlyIgnores(Blocks.IRON_DOOR, "powered");
-        onlyIgnores(Blocks.OAK_TRAPDOOR, "powered");
         onlyIgnores(Blocks.IRON_TRAPDOOR, "powered");
+    }
+
+    /**
+     * It's placed shut. One that stands open is not left to the click at the end, we may not get to it without breaking anything
+     */
+    @Test
+    public void aShutTrapdoorIsOnTheWayToAnOpenOne() throws Exception {
+        BlockState shut = Blocks.OAK_TRAPDOOR.defaultBlockState();
+        BlockState open = shut.setValue(BlockStateProperties.OPEN, true);
+        assertTrue(isRight(shut, open));
+        assertFalse(isRight(open, shut));
+        assertFalse(isRight(shut.cycle(BlockStateProperties.HALF), open));
+        assertFalse(isRight(shut.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST), open));
+        assertTrue(BuilderProcess.canTurnOutAs(open));
+        assertFalse(BuilderProcess.canTurnOutAs(Blocks.IRON_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true)));
     }
 
     @Test

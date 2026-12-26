@@ -24,6 +24,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +32,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -120,6 +122,35 @@ public class CacheFilesTest {
         try (Stream<Path> files = Files.list(dir)) {
             Path copy = files.filter(p -> p.toString().endsWith(".bad")).findFirst().get();
             assertArrayEquals(damaged, Files.readAllBytes(copy));
+        }
+    }
+
+    /**
+     * Two of the same game, too. A map that saves without its turn can lose what the other one has just written
+     */
+    @Test
+    public void theNextOneWaitsForItsTurn() throws Exception {
+        Path dir = folder.getRoot().toPath();
+        FileChannel first = CacheFiles.lock(dir);
+        assertNotNull(first);
+        AtomicBoolean done = new AtomicBoolean();
+        Thread saving = new Thread(() -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            done.set(true);
+            CacheFiles.unlock(first);
+        });
+        saving.start();
+        FileChannel second = CacheFiles.lock(dir);
+        try {
+            assertNotNull("saves without its turn", second);
+            assertTrue("both at once", done.get());
+        } finally {
+            CacheFiles.unlock(second);
+            saving.join();
         }
     }
 }

@@ -29,6 +29,7 @@ final class LongScan {
     private static final long REST = TimeUnit.SECONDS.toNanos(5); // what has been found stays known meanwhile
 
     private volatile boolean due;
+    private volatile boolean putOff;
     private volatile long restsUntil = System.nanoTime();
 
     /**
@@ -39,10 +40,15 @@ final class LongScan {
             due = true;
             return false;
         }
-        return due || System.nanoTime() - restsUntil >= 0;
+        if (due || System.nanoTime() - restsUntil >= 0) {
+            return true;
+        }
+        putOff = true;
+        return false;
     }
 
     void ended() {
+        putOff = false;
         restsUntil = System.nanoTime() + REST;
     }
 
@@ -51,6 +57,27 @@ final class LongScan {
      */
     boolean isDue() {
         return due;
+    }
+
+    /**
+     * Whether there would have been one since the last, but for the rest in between. Then there can be more than is known
+     */
+    boolean isPutOff() {
+        return putOff;
+    }
+
+    /**
+     * To be called when a look at what's nearest was enough
+     */
+    void notNeeded() {
+        putOff = false;
+    }
+
+    /**
+     * For when there's nothing left to do meanwhile
+     */
+    void hurry() {
+        due = true;
     }
 
     /**
