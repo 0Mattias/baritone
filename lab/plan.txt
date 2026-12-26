@@ -1,6 +1,4 @@
-# builds that never ended: helper K's two mends
-K-stuck | known_K | k2 vs g21 | stuck
-K-roof | known_K | k2 vs fork17 | roof --n 3
-K-small | known_K | k2 | closed,pillar,tower --n 6
-K-hill | known_K | k2 vs fork17 | hill
-K-slow | known_K | k2 | slow
+# the castle whole, and whether anything got worse
+K-castleN | known_K | k2 | castle
+K-holes | known_E | k2 | holes,rooms,shell,box
+K-random | known_E | k2 vs g21 | random --n 25 --first 300
