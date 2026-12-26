@@ -129,3 +129,4 @@ m1.21.10 41b5cb1b632a176a484198812b776c119c343938 1.21.10 claude/second-look-21-
 m1.21.11 2780b711566f8ba0a99d0e6fa62ad41d74b4f291 1.21.11 claude/second-look-21-1.21.11
 m26.1 0fb01d4124f765e714a0caa5562c8b81e175e1fc 26.1.2 claude/second-look-21-26.1
 m26.2 e57726c64e4341b29d2127f6afa8ae7c2e3c9211 26.2 claude/second-look-21-26.2
+g25 9f55d65b470186b9ac56edaa17fc99f7636d3a63 claude/fork-next-25: groups 22 and 23 with the review's mends, and the third round of helpers

@@ -1,26 +1,24 @@
-# thirty-sixth run: groups 20 and 21 with the review's mends, building in full, before they go in
-A-34 | batch34 | m21 |
-A-5 | batch56 | m21 | 5
-A-6 | batch56 | m21 | 6
-A-789 | batch789 | m21 |
-A-core | core | m21 |
-A-skills | skills | m21 |
-A-holes | known_E | m21 | holes,rooms,shell,box
-A-random*2 | known_E | m21 vs g21 | random --n 25 --first {i}00
-A-houses | together | m21 | 5.2 5.3 5.4 5.9 --rounds 3
-A-doors | known_F | m21 | door,rooms,gate,open,rails,slope,chests --n 3
-A-water | second_look | m21 | a,a2,c
-A-lakes | lakes | m21 | uneven,even,shaft,hole --n 10
-A-walk | known_G | m21 | wire,lid,ladder,web,walks --times 10
-A-mine | known_H | m21 | --times 3
-A-air | known_B | m21 | --only pit,down,hurt,roof,shut
-A-land | known_A | m21 | leaves,clearing,fire,field,ground,low --n 2
-A-swarm | known_C | m21 | cover worn ridge --rounds 2
-A-map | known_I | m21 | --only bag,logins,level --n 5
-A-routes | flights | m21 | routes --n 1
-A1.21.5 | versions | m1.21.5 | 1 2 5 9 10 11
-A1.21.8 | versions | m1.21.8 | 1 2 5 9 10 11
-A1.21.10 | versions | m1.21.10 | 1 2 5 9 10 11
-A1.21.11 | versions | m1.21.11 | 1 2 5 9 10 11
-A26.1 | versions | m26.1 | 1 2 5 9 10 11
-A26.2 | versions | m26.2 | 1 2 5 9 10 11
+# thirty-seventh run: group 25, all of building, flights with a slow line
+B-random*8 | known_P | g25 | random --n 25 --first {i}00
+B-turned | known_P | g25 | turned,air
+B-castle4 | known_S3 | g25 | castle4
+B-castle1 | known_S3 | g25 | castle1
+B-castle0 | known_S3 | g25 | castle0,keep4
+B-castle4s | known_S3 | g25 | castle4s,high4s
+B-hall | known_S3 | g25 | hall4,hall0
+B-small | known_K | g25 | roof,closed,pillar,tower,wall
+B-house1 | known_G3 | g25 | --kinds house --crews 1 --bots 1 --n 40 --first 100 --minutes 11 --limit 300
+B-house4 | known_G3 | g25 | --kinds house --crews 4 --n 40 --first 100 --minutes 11 --limit 240
+B-heap4 | known_G3 | g25 | --kinds mix --crews 4 --n 40 --minutes 11 --limit 150
+B-crew8 | known_G3 | g25 | --kinds house,mix --crews 8 --bots 8 --small --n 40 --first 200 --minutes 11 --limit 240
+B-houses | together | g25 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+B-5 | batch56 | g25 | 5
+B-6 | batch56 | g25 | 6
+B-holes | known_E | g25 | holes,rooms,shell,box
+B-doors | known_F | g25 | door,rooms,gate,open,rails,slope,chests --n 3
+B-pauses | known_T | g25 | pauses,exact,short --n 5
+B-water | second_look | g25 | a,a2,c
+B-water2 | known_O | g25 | quay,shallow,rim,wall,base
+B-ping-a | known_J | g25 vs m21 | --n 10 --ms 100
+B-ping-b | known_J | m21 vs g25 | --n 10 --ms 100
+B-routes | flights | g25 | routes --ms 100
