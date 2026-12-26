@@ -1,6 +1,4 @@
-# helper O, third run: under the last holes in water one deep, and all of it once more on the last build
-O3-under | known_O | kO3 vs g21 | under
-O3-skills | skills | kO3 |
-O3-batch | batch56 | kO3 | 6
-O3-old | second_look | g21 vs kO3 | a2,a,c
-O3-lakes | lakes | kO3 vs g21 | uneven --n 5 --first 98
+# helper O, fourth run: water in the middle of a building, and the rest once more on the last build
+O4-old | second_look | kO4 | a2,a,c
+O4-water | known_O | kO4 | quay,shallow,rim,wall,base,deeper
+O4-lakes | lakes | kO4 | uneven,even,shaft,hole --n 15
