@@ -219,6 +219,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int GOING_ROUND_TICKS = 1200;
     private static final int CHANGED_TOO_OFTEN = 3;
     private static final int GOING_ROUND_DISTANCE = 8;
+    private static final int STEP_TAKEN_DOWN = 2;
     private final Map<BetterBlockPos, BlockState> wrong = new HashMap<>(); // what was there when we last looked
     private final Map<BetterBlockPos, Integer> changed = new HashMap<>(); // how often that got better or at least different, see noteGettingOn
     private final Set<BetterBlockPos> beenAt = new HashSet<>(); // since we last got on
@@ -1015,6 +1016,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !isRight(bcc, x, y, z, curr, desired) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
+                        if (isStep(pos, desired)) {
+                            continue;
+                        }
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
                         if (rot.isPresent()) {
                             return Optional.of(new Tuple<>(pos, rot.get()));
@@ -2369,6 +2373,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (before != null && before != current && changed.merge(pos, 1, Integer::sum) <= CHANGED_TOO_OFTEN) {
             getsOn();
         }
+    }
+
+    /**
+     * What we've had to climb on more than once already. Taking it down as soon as we see it cancels our way over it, and the
+     * next one leads there again. It goes once there's nothing left to place
+     */
+    private boolean isStep(BetterBlockPos pos, BlockState desired) {
+        return desired.getBlock() instanceof AirBlock && !goingToPlace.isEmpty() && changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN;
     }
 
     private void getsOn() {

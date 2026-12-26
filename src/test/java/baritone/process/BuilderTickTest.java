@@ -2254,4 +2254,26 @@ public class BuilderTickTest {
         assertTrue(clicks());
         assertFalse(builder.isPaused());
     }
+
+    @Test
+    public void leavesWhatItClimbsOnAgainAndAgain() {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("two", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, stone}}}), new Vec3i(10, 64, 5));
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        for (int times = 1; times <= 3; times++) {
+            put(10, 64, 5, Blocks.DIRT);
+            ticks(10, i -> { });
+            assertEquals("takes it down the " + times + ". time", times < 3, clicks());
+            if (times < 3) {
+                put(10, 64, 5, Blocks.AIR);
+                ticks(10, i -> { });
+            }
+        }
+        put(10, 69, 5, Blocks.STONE);
+        ticks(10, i -> { });
+        assertTrue("and once all is placed it goes", clicks());
+    }
 }
