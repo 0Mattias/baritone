@@ -1,7 +1,7 @@
 """Random little builds: known_P [random,never,exact,air,stairs] [--n N] [--first N] [--seeds 117,125]
 random and exact as in known_E, without what can't stand in the game at all (a lantern on a lantern or on air, a carpet on air): those are in never.
 Whole = everything as ordered. Clean = whole, and nothing dug out or left standing beside it"""
-import argparse, itertools, random
+import argparse, itertools, random, threading, time
 from batch import Batch, each
 from parts import known_E as E
 from parts.second_look import awake
@@ -34,6 +34,24 @@ def one(b, seed):
     size, p, kinds, start, before = plan(seed); used = sorted({s.split("[")[0] for s in p.values()})
     return E.job(b, f"seed {seed}, {'x'.join(map(str, size))} {' '.join(kinds)}", size, [f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {s}" for (i, j, k), s in p.items()] or ["setblock {x} {y} {z} cobblestone"], before,
                  [*([f"{u} 64" for u in used][:5] or ["cobblestone 64"]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"], start, 120)
+
+
+def trail(b):
+    "What he does with the builds of --seeds, one at a time: every block that changes, where he stands, and every new line of the chat"
+    from parts import known_K as K
+    real = E.watch
+    def look(b, seconds, end):
+        x = 8 + 32 * (E.SPOT[0] % 40); box = x - 6, -61, E.Z - 6, x + 10, -53, E.Z + 10; old = b.cells(*box); t0 = time.monotonic(); out, seen, at = [], len(b.chat()), None; got = []; th = threading.Thread(target=lambda: got.append(real(b, seconds, end))); th.start()
+        while th.is_alive() and len(out) < 900:
+            now = b.cells(*box); t = f"{time.monotonic() - t0:.1f}"; p = b.g.state()["pos"]; p = tuple(round(v - o, 1) for v, o in zip(p, (x, -60, E.Z)))
+            out += [f"{t} [{q[0] - x},{q[1] + 60},{q[2] - E.Z} {old[q]}>{now[q]}]" for q in now if now[q] != old[q]]; old = now
+            if at is None or sum(abs(a - c) for a, c in zip(p, at)) > .4: out.append(f"{t} at {p[0]} {p[1]} {p[2]}"); at = p
+            c = b.chat(); out += [f"{t} CHAT {l[11:180]}" for l in c[seen:]]; seen = len(c); time.sleep(.05)
+        th.join(); (b.lab.out / f"trail-{E.SPOT[0]}.txt").write_text("\n".join(out)); return got[0]
+    E.watch = look
+    try: runs = [one(b, s) for s in SEEDS[0]]
+    finally: E.watch = real
+    report(b, "trail", trail.__doc__, runs)
 
 
 def report(b, number, doc, runs, whole=lambda r: r["done"] and r["right"] == r["all"]):
@@ -78,7 +96,7 @@ def exact(b):
     E.exact(b)
 
 
-CHECKS = [("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact)]
+CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact)]
 
 
 def run(lab, more):
