@@ -1,4 +1,20 @@
-# the castle whole, and whether anything got worse
-K-castleN | known_K | k2 | castle
-K-holes | known_E | k2 | holes,rooms,shell,box
-K-random | known_E | k2 vs g21 | random --n 25 --first 300
+# thirty-fourth run: groups 22 and 23 joined, against group 21
+X-core | core | g23 |
+X-skills | skills | g23 |
+X-b5 | batch56 | g23 | 5
+X-b6 | batch56 | g23 | 6
+X-houses | together | g23 | 5.2 5.3 5.9 --rounds 4
+X-holes | known_E | g23 | holes,rooms,shell,box
+X-random*3 | known_E | g23 vs g21 | random --n 25 --first {i}00
+X-turned | known_P | g23 | turned,air,never
+X-doors | known_F | g23 | door,rooms,gate,open,rails,slope,chests --n 3
+X-stuck | known_K | g23 | stuck,roof
+X-small | known_K | g23 | closed,pillar,wall,stair,temple
+X-castle | known_K | g23 | castle
+X-water | second_look | g23 | a,a2,c
+X-water2 | known_O | g23 | quay,shallow,rim,wall,base
+X-lakes | lakes | g23 | uneven,even,shaft,hole --n 10
+X-routes | flights | g23 vs g21 | routes --n 1
+X-land | known_A | g23 | leaves,clearing,fire,field,ground,low --n 2
+X-air | known_M | g23 | there,home
+X-corner | known_N | g23 | corner --times 5

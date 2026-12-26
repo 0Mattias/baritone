@@ -88,7 +88,7 @@ lakec 14f3d71533cd6af153ad454a13de0ae23e4dc2ed claude/lakes-c: C23-new, and what
 g19 98ce0cc8ee661ed439c73aca50774439dea481a6 claude/fork-next-19: group 18 and the survival bot's skills as the review has them
 fork19 ad276ba158277d0233591bb2168f404a3d9b08ac the fork with groups 1 to 19
 g20 d5bc939253671cbf8d1192864add456665e8f9bd claude/fork-next-20: walking, mining, maps, take-off and landing
-g21 e698298eb1bc28ca6c280967b82222e8287e7a71 claude/fork-next-21: group 20 and the builder's twelve
+g21 a57bdc27f785667719570d538e3db6184e5bf1e2 claude/fork-next-21: group 20 and the builder's twelve
 o1.21.5 dc4a7c9c0ebd6f6557218e293a3a3a66d14c137f 1.21.5 claude/fork-next-21-1.21.5
 o1.21.8 a5900e051ed4bfa432c6e6c88b6dfc544e39e388 1.21.8 claude/fork-next-21-1.21.8
 o1.21.10 fa48036f4ec86ef2f474203a52bd1203ddfd8a2f 1.21.10 claude/fork-next-21-1.21.10
@@ -112,3 +112,5 @@ p2 f90f34d91650bdde47e776791ec88fa7c2102d9b claude/known-P: p1, upper trapdoors,
 q c2625cfb527d4712df0bac6dea23631c8d5c96e3 claude/known-Q: slows down before a landing spot, no firework above a shaft
 qlook bb3271d2a9ccaa9a68a4ef4fa7bddb4701c42f96 q that prints what an elytra flight does, never to be merged
 olook e9e7cc6baaa124e04980dd93507a5747959214ec g21 that prints the same, never to be merged
+g22 ee671cbd56f0e27e3e96940b487c30267b8808b5 claude/fork-next-22: group 21 and the second round of helpers but for the builder
+g23 3d9089d88cbc89c02b7dbb084ab9c2871c94df8a claude/fork-next-23: group 22 and the builder's
