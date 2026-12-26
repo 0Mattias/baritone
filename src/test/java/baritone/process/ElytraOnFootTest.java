@@ -26,6 +26,7 @@ import baritone.api.utils.input.Input;
 import baritone.process.elytra.ElytraBehavior;
 import baritone.process.elytra.NetherPathfinderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -87,7 +88,7 @@ public class ElytraOnFootTest {
 
     @After
     public void tearDown() {
-        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", null);
+        TestBaritone.set(Gui.class, Minecraft.getInstance().gui, "screen", null);
         process.onLostControl();
         yard.close();
     }
@@ -300,11 +301,11 @@ public class ElytraOnFootTest {
     @Test
     public void doesNotHopWhileSomebodyTypes() {
         touchDown();
-        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", TestBaritone.allocate(ChatScreen.class));
+        TestBaritone.set(Gui.class, Minecraft.getInstance().gui, "screen", TestBaritone.allocate(ChatScreen.class));
         assertFalse(hops(200));
-        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", TestBaritone.allocate(InventoryScreen.class));
+        TestBaritone.set(Gui.class, Minecraft.getInstance().gui, "screen", TestBaritone.allocate(InventoryScreen.class));
         assertFalse(hops(200));
-        TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "screen", TestBaritone.allocate(PauseScreen.class));
+        TestBaritone.set(Gui.class, Minecraft.getInstance().gui, "screen", TestBaritone.allocate(PauseScreen.class));
         assertTrue("it comes up by itself when the window loses focus", hops(60));
     }
 

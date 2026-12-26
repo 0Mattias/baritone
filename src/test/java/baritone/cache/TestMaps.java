@@ -41,7 +41,7 @@ final class TestMaps {
     }
 
     private static CachedRegion load(Path world, int region) {
-        CachedRegion loaded = new CachedRegion(region, 0, WorldProviderTest.dimension());
+        CachedRegion loaded = new CachedRegion(region, 0, WorldProviderTest.dimension(), Level.OVERWORLD);
         loaded.load(world.resolve("cache").toString());
         return loaded;
     }
