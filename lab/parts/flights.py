@@ -3,6 +3,7 @@
 
     flights shaft --n 20 | flights routes --only H1,H7 --n 3 [--view 12] [--set "elytraFindWayOut false"] [--vs]"""
 import argparse, re, json, pathlib, time
+from batch import Slow
 
 ROUTES = json.loads((pathlib.Path(__file__).parent.parent / "data/routes.json").read_text())
 LIMIT = 6000  # ticks, as overnight
@@ -52,19 +53,19 @@ def server(lab, seed, view, name="server"):
 
 def run(lab, more):
     a = argparse.ArgumentParser(); a.add_argument("what", choices=["shaft", "routes"]); a.add_argument("--only", default=""); a.add_argument("--n", type=int, default=1)
-    a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[]); a.add_argument("--vs", action="store_true"); a.add_argument("--fresh", action="store_true"); a.add_argument("--warm", action="store_true")  # warm: one flight more on each route first, which makes the land and doesn't count
+    a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[]); a.add_argument("--vs", action="store_true"); a.add_argument("--fresh", action="store_true"); a.add_argument("--ms", type=int, default=0); a.add_argument("--warm", action="store_true")  # warm: one flight more on each route first, which makes the land and doesn't count
     a = a.parse_args(more); a.set = [x.replace("=", " ") for x in a.set]  # the plan can't have a blank in a word
     if a.what == "shaft": return shaft(lab, a)
     names = list(ROUTES) if a.only in ("", "all") else a.only.split(",")
     tally = {}
     for seed in sorted({ROUTES[n]["seed"] for n in names}):
-        s = server(lab, seed, a.view, f"server-{seed}")
+        s = server(lab, seed, a.view, f"server-{seed}"); far = Slow(lab, a.ms / 2) if a.ms else None  # ms: the server's answers come so much later
         for build in (["new", "old"] if a.vs else ["new"]):
-            g = lab.game(f"{build.capitalize()}{len(lab.games)}", build, view=a.view, heap="3G").start().join()
+            g = lab.game(f"{build.capitalize()}{len(lab.games)}", build, view=a.view, heap="3G").start().join(far and far.address)
             for n in [n for n in names if ROUTES[n]["seed"] == seed]:
                 if a.warm and build == "new": f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set); lab.say(f"to make the land, {n}: {f['end']} after {f['ticks']} ticks, not counted")
                 for i in range(a.n):
-                    if a.fresh and tally: g.stop(); g.start().join()
+                    if a.fresh and tally: g.stop(); g.start().join(far and far.address)
                     f = fly(lab, s, g, ROUTES[n]["goal"], ROUTES[n]["start"], a.set)
                     t = tally.setdefault(build, []); t.append((n, f))
                     lab.say(f"FLIGHT {build} {n} {i + 1}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} health lost in {len(f['hurt'])} hits, {f['off']} from the goal, {f['late']} ticks over 250 ms"
@@ -73,6 +74,7 @@ def run(lab, more):
                     if f["end"] != "LANDED" or f["hurt"]: lab.say("    chat: " + " | ".join([l for l in f["chat"] if not re.search("still moving|cached region", l)][-14:])[:1500] + (f" ; ticks after it began to look for a landing spot, and after it found one: {f['hit']}" + f" ; hurt at {[f['rows'][i][3] for i, _ in f['hurt'][:4]]}, flags {[f['rows'][i][10] for i, _ in f['hurt'][:4]]}, a second before {[(f['rows'][max(0, i - 20)][3], f['rows'][max(0, i - 20)][10]) for i, _ in f['hurt'][:1]]}" if f["hurt"] else ""))
             g.stop()
         s.stop()
+        if far: far.close()
     if a.vs:
         mid = {k: sorted(f["search"] for _, f in t if f["search"] is not None) for k, t in tally.items()}; lab.say(f"search, each flight: {mid}"); mid = {k: v[len(v) // 2] if v else None for k, v in mid.items()}
         lab.result("I5 search", "Ticks from 'searching' to 'Found potential landing spot', the middle one", None if None in mid.values() else mid["new"] <= mid["old"], str(mid), "new no longer than old")

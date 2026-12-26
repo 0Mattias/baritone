@@ -50,7 +50,7 @@ def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, befor
     b.t(f"#build {file or name.split()[0]}.schem {x} {y} {z}"); t0 = time.monotonic(); best = None; since = t0; idle = 0; line = "no last word"; bad = (0, 0, 0); died = False
     while time.monotonic() - t0 < seconds:
         time.sleep(every); s = b.g.state(); died |= bool(s and (s["hp"] <= 0 or "d" in s["flags"])); said = b.said(END)
-        n = len(count()[0]); t = time.monotonic()
+        miss, over = count(); n = (len(miss), len(over)); t = time.monotonic()  # what he climbed on goes at the end of each layer, that's work too
         if best is None or n < best: best, since = n, t
         idle = max(idle, t - since)
         if give and idle > 200 and seconds > 300: break  # nothing more to see
