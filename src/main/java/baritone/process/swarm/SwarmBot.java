@@ -90,6 +90,13 @@ public final class SwarmBot {
          */
         int elytra();
 
+        /**
+         * The level of Unbreaking on the elytra that is worn
+         */
+        default int unbreaking() {
+            return 0;
+        }
+
         List<Other> others();
 
         /**
@@ -270,6 +277,8 @@ public final class SwarmBot {
     // an elytra that lasts longer than this gets down from anywhere. and what it takes to touch down, at the end
     private static final int WORN_ELYTRA = 120;
     private static final int WORN_SPARE_TICKS = 90;
+    // how many times the usual spread it stays below what an elytra with Unbreaking lasts on average. it looks again on every tick
+    private static final double UNLUCKY = 2.5;
     // how far down it looks in that circle when there is no ground that near below. a game that gets through half its ticks was
     // still up there after two minutes. even so it sinks slower than SINK, so there is no fall to stop
     private static final double HIGH_CLIMB = 0.6;
@@ -342,6 +351,12 @@ public final class SwarmBot {
 
     // what one needs to get anywhere from an empty bag. "me" and "near" are things to look at
     private static final String[] SKILLS = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "out", "me", "near"};
+
+    // this long on this few blocks, and not where it's going, it's stuck in front of something
+    private static final int NOOK_TICKS = 60;
+    private static final double NOOK_BLOCKS = 8;
+    private static final double NOOK_THERE = 32;
+    private static final int NOOK_CLIMB_TICKS = 200;
 
     // how far down and up it looks for ground and a roof before it climbs or dives, in steps of this many blocks
     private static final double SOAR_SEARCH = 256;
@@ -431,6 +446,12 @@ public final class SwarmBot {
     private SwarmTrip routeLanding;
     private long routeLandingSince = Long.MIN_VALUE;
     private boolean routeShown;
+    // where it has been for a while, see outOfNook()
+    private Vec3 nook;
+    private long nookSince;
+    private long nookUntil;
+    private double nookFar;
+    private int nookTries;
 
     /**
      * @param sightDelay how many ticks old another player's place is when it shows up on this client
@@ -746,6 +767,7 @@ public final class SwarmBot {
             this.nextFirework = Long.MIN_VALUE;
             this.nextHit = Long.MIN_VALUE;
             this.sights.clear();
+            this.nook = null;
             this.trip = null;
             this.tripFailed = Long.MIN_VALUE;
             this.routeLandingSince = Long.MIN_VALUE;
@@ -1066,12 +1088,14 @@ public final class SwarmBot {
         final Vec3 towards = soaring == null ? SwarmPilot.steer(pos, order, eye, now) : soaring.look;
         // without a firework it would only stall up there
         final Vec3 climb = body.fireworks() == 0 || order.kind == SwarmOrder.Kind.GLIDE || order.kind == SwarmOrder.Kind.SCOUT || this.isWithThem(body, now, order) ? null : this.overUnknown(body, towards);
-        final Vec3 steered = climb == null ? towards : climb;
+        this.nook = waiting ? this.nook : null;
+        final Vec3 out = waiting && body.fireworks() > 0 ? this.outOfNook(body, now, order.told.at) : null;
+        final Vec3 steered = out != null ? out : climb == null ? towards : climb;
         final int late = this.late(body, now);
         final boolean canFire = !body.boosted() && now >= this.nextFirework && body.fireworks() > 0;
         final boolean wantsFirework = canFire && order.kind != SwarmOrder.Kind.GLIDE && (soaring == null || !soaring.coast || climb != null) && (!waiting
                 || Math.sqrt(motion.x * motion.x + motion.z * motion.z) < WAITING_SPEED
-                || order.told.at.y > pos.y + CLIMB_BLOCKS);
+                || order.told.at.y > pos.y + CLIMB_BLOCKS || out != null);
         final boolean falls = this.fallen > FALL_BLOCKS && this.nearGround(body);
         SwarmAir.Way way = null;
         if (wantsFirework) {
@@ -1101,6 +1125,46 @@ public final class SwarmBot {
                 }
             }
         }
+    }
+
+    /**
+     * In front of a steep ridge the nearest way that is clear can be up on one tick and down on the next, and so on until the
+     * fireworks are gone. So one that has been on the same few blocks for a while climbs until it sees over that, and where it can't
+     * climb it goes back or to a side first
+     *
+     * @return where to look, or {@code null} when it gets on, or is there
+     */
+    private Vec3 outOfNook(final Body body, final long now, final Vec3 to) {
+        final Vec3 pos = body.position();
+        final Vec3 way = new Vec3(to.x - pos.x, 0, to.z - pos.z);
+        if (way.length() < NOOK_THERE) {
+            this.nook = null;
+            return null;
+        }
+        final Vec3 ahead = SwarmPilot.unit(way);
+        if (this.nook != null && now < this.nookUntil) {
+            final boolean held = pos.y < this.nook.y + NOOK_BLOCKS;
+            if (this.nookTries % 2 == 0) {
+                final double side = this.nookTries % 4 == 0 ? 1 : -1;
+                return SwarmPilot.unit(new Vec3(-ahead.x - side * ahead.z, 0.3, -ahead.z + side * ahead.x));
+            }
+            if (held ? now - this.nookSince < NOOK_TICKS : body.touches(pos, ahead.scale(NOOK_THERE))) {
+                return SwarmPilot.unit(ahead.scale(0.2).add(0, 1, 0));
+            }
+            this.nookUntil = now;
+        }
+        if (this.nook == null || pos.distanceTo(this.nook) > NOOK_BLOCKS) {
+            this.nook = pos;
+            this.nookSince = now;
+            this.nookUntil = now;
+        } else if (now - this.nookSince >= NOOK_TICKS) {
+            // anew when it has got a good way since the last time
+            this.nookTries = way.length() < this.nookFar - NOOK_THERE ? 1 : this.nookTries + 1;
+            this.nookFar = way.length();
+            this.nookSince = now;
+            this.nookUntil = now + (this.nookTries % 2 == 0 ? NOOK_TICKS : NOOK_CLIMB_TICKS);
+        }
+        return null;
     }
 
     /**
@@ -1479,14 +1543,18 @@ public final class SwarmBot {
 
     /**
      * How fast it has to sink to be down before its elytra is worn out, or it falls the rest of the way. One like that loses a
-     * point of durability a second, and glides on all but the last
+     * point of durability a second, and glides on all but the last. With Unbreaking it only may lose one, so a point lasts longer,
+     * and the fewer are left the less that is to be counted on
      */
     private double hurry(final Body body) {
         if (body.elytra() >= WORN_ELYTRA) {
             return 0;
         }
         final double ground = body.dryGround(body.position());
-        return Double.isNaN(ground) ? 0 : (body.position().y - ground) / Math.max(1, (body.elytra() - 2) * 20 - WORN_SPARE_TICKS);
+        final int points = Math.max(0, body.elytra() - 2);
+        final int level = body.unbreaking();
+        final double seconds = Math.max(points, points * (level + 1) - UNLUCKY * Math.sqrt(points * level * (level + 1)));
+        return Double.isNaN(ground) ? 0 : (body.position().y - ground) / Math.max(1, seconds * 20 - WORN_SPARE_TICKS);
     }
 
     /**

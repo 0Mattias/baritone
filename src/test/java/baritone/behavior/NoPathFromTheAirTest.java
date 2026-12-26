@@ -18,20 +18,28 @@ package baritone.behavior;
 
 import baritone.Baritone;
 import baritone.TestBaritone;
+import baritone.TestSettings;
 import baritone.TestWorld;
 import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.type.EventState;
+import baritone.api.pathing.calc.IPath;
+import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalYLevel;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.path.PathExecutor;
 import baritone.process.CustomGoalProcess;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.PathingControlManager;
 import baritone.utils.pathing.BetterWorldBorder;
+import java.lang.reflect.Proxy;
+import java.util.Collections;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Player;
@@ -59,6 +67,7 @@ public class NoPathFromTheAirTest {
     private TestWorld world;
     private Baritone baritone;
     private PathingBehavior pathing;
+    private Goal goal = new GoalBlock(10, 61, 5);
     private PathingCommandType command = PathingCommandType.SET_GOAL_AND_PATH; // what it says in every tick
 
     @Before
@@ -106,7 +115,7 @@ public class NoPathFromTheAirTest {
 
             @Override
             public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-                return new PathingCommandContext(new GoalBlock(10, 61, 5), command, context);
+                return new PathingCommandContext(goal, command, context);
             }
 
             @Override
@@ -197,6 +206,29 @@ public class NoPathFromTheAirTest {
         assertFalse("doesn't let go", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
     }
 
+    private boolean arrives(double y, boolean onGround) {
+        CustomGoalProcess goals = (CustomGoalProcess) baritone.getCustomGoalProcess();
+        goals.setGoalAndPath(new GoalYLevel((int) y));
+        world.standAt(5.5, y, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "onGround", onGround);
+        goals.onTick(false, true); // asks for a path
+        goals.onTick(false, true);
+        boolean arrived = !goals.isActive();
+        goals.onLostControl();
+        return arrived;
+    }
+
+    /**
+     * Digging down to a level, it can break into a cave there
+     */
+    @Test
+    public void aLevelThatItFallsPastIsNotReached() {
+        assertFalse(arrives(80, false));
+        assertTrue(arrives(61, true));
+        abilities.flying = true;
+        assertTrue(arrives(80, false));
+    }
+
     @Test
     public void aJumpIsNoFall() {
         looksForAPath(true, 62.2, false);
@@ -211,5 +243,41 @@ public class NoPathFromTheAirTest {
     @Test
     public void somethingElseHoldsUsUp() {
         looksForAPath(true, 80, true);
+    }
+
+    /**
+     * The last step of a path is done as soon as the feet are there, and gravel can fall from under them
+     */
+    @Test
+    public void doesNotLogOffInAFall() {
+        TestSettings.get().disconnectOnArrival.value = true;
+        try {
+            goal = new GoalYLevel(80);
+            BetterBlockPos end = new BetterBlockPos(5, 80, 5);
+            world.standAt(5.5, 80.6, 5.5);
+            TestBaritone.set(Entity.class, world.player(), "onGround", false);
+            IPath path = (IPath) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPath.class}, (proxy, method, args) -> {
+                switch (method.getName()) {
+                    case "length":
+                        return 1;
+                    case "positions":
+                        return Collections.singletonList(end);
+                    case "movements":
+                        return Collections.emptyList();
+                    case "getDest":
+                    case "getSrc":
+                        return end;
+                    case "getGoal":
+                        return goal;
+                    default:
+                        throw new UnsupportedOperationException(method.getName());
+                }
+            });
+            TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, path));
+            assertTrue(pathing.isInTheAir());
+            tick(); // this world isn't connected to anything, so it throws when it's told to disconnect
+        } finally {
+            TestSettings.get().disconnectOnArrival.value = false;
+        }
     }
 }
