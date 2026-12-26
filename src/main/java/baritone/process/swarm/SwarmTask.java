@@ -110,7 +110,11 @@ public final class SwarmTask {
         /**
          * Put a block into every opening around it
          */
-        SHUT;
+        SHUT,
+        /**
+         * Out of lava, to the nearest place where it can stand
+         */
+        OUT;
 
         /**
          * Whether it's over at once when it says so. The others count again, because the server may take something back
@@ -438,6 +442,9 @@ public final class SwarmTask {
         return new SwarmTask(Kind.THROW, job, fields);
     }
 
+    /**
+     * @param on {@code null} for a block that may stand anywhere near
+     */
     public static SwarmTask use(final String job, final String what, final int[] on, final String side) {
         final Fields fields = new Fields();
         fields.what = what;
@@ -535,7 +542,7 @@ public final class SwarmTask {
             case "throw":
                 return throwIt(job, act.get("what").getAsString(), act.has("look") ? look(act.getAsJsonArray("look")) : null);
             case "use":
-                return use(job, text(act, "what"), SwarmBox.readSpot(act.getAsJsonArray("on")), text(act, "side"));
+                return use(job, text(act, "what"), act.has("on") || !act.has("what") ? SwarmBox.readSpot(act.getAsJsonArray("on")) : null, text(act, "side"));
             case "sleep":
                 return at(Kind.SLEEP, job, SwarmBox.readSpot(act.getAsJsonArray("at")));
             case "hit":
@@ -544,6 +551,8 @@ public final class SwarmTask {
                 return at(Kind.RESPAWN, job, null);
             case "step":
                 return at(Kind.STEP, job, SwarmBox.readSpot(act.getAsJsonArray("to")));
+            case "out":
+                return at(Kind.OUT, job, null);
             case "shut":
                 return shut(job, act.get("what").getAsString());
             default:
