@@ -1867,7 +1867,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         noWayToAny = false;
         if (isGoingRound()) {
             if (!leavesItForLater(bcc)) {
-                return pauseGoingRound();
+                return pauseGoingRound(isSafeToCancel, recursions);
             }
             logDebug("Got nothing done here for a while, so on with what's further away");
         }
@@ -2009,7 +2009,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE); // the next tick knows more
                 }
                 if (!leftForLater.isEmpty()) {
-                    return pauseGoingRound();
+                    return pauseGoingRound(isSafeToCancel, recursions);
                 }
                 givesUpWith = "Unable to do it. Pausing. resume to resume, cancel to cancel";
                 return onTick(false, isSafeToCancel, recursions + 1);
@@ -2768,11 +2768,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return !leftForLater.containsAll(incorrectPositions);
     }
 
-    private PathingCommand pauseGoingRound() {
-        say("I keep going back and forth here and get nothing more done. Pausing. resume to try once more, cancel to cancel");
+    private PathingCommand pauseGoingRound(boolean isSafeToCancel, int recursions) {
+        givesUpWith = "I keep going back and forth here and get nothing more done. Pausing. resume to try once more, cancel to cancel";
         getsOn();
-        paused = true;
-        return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        return onTick(false, isSafeToCancel, recursions + 1);
     }
 
     /**
