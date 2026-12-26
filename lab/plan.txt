@@ -1,5 +1,6 @@
-# helper S3, third run: what he said "no way" to
-S3c-high*2 | known_S3 | S3c | high4,high0,tower0,keep0
-S3c-castle0 | known_S3 | S3c | castle0
-S3c-castle4 | known_S3 | S3c | castle4
-S3c-castle1 | known_S3 | S3c | castle1
+# helper S3, fourth run: all of it
+S3e-castle4 | known_S3 | S3e | castle4
+S3e-castle4s | known_S3 | S3e | castle4s
+S3e-castle0 | known_S3 | S3e | castle0
+S3e-hall | known_S3 | S3e | hall4,hall0,keep0
+S3e-castle1 | known_S3 | S3e | castle1

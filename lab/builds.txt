@@ -124,3 +124,5 @@ p26.1 d93495d2c9d506d1bc53c87546f951bd89f78e53 26.1.2 claude/fork-next-24-26.1
 p26.2 46df19de5b91f1f76b6ff62b33d9cb5f846d2b7e 26.2 claude/fork-next-24-26.2
 S3a d62d52a3b604d0be63bc4331f972fd9dac6c13f6 claude/known-S3: steps that stay are no place to go to
 S3c 7ce95432318e91b9917c76df298e5614e4837357 claude/known-S3: S3a, comes back to what it left only at the end, says so when a block never breaks
+S3d 56caec0ceeac6257bd7daea55779fa2e4bc539e3 claude/known-S3: S3c, and jumps down from any height in creative
+S3e c9b01b37eeed515e05083422a2d306387c7a8b41 claude/known-S3: S3d, and doesn't turn round for a step on the way to the last ones
