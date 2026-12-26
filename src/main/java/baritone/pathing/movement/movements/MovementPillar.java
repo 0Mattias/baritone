@@ -81,11 +81,12 @@ public class MovementPillar extends Movement {
         BlockState srcUp = null;
         // the last block up to the surface has air above it, or a ladder, a vine or a torch. not with assumeWalkOnWater, we'd have to stand on it then
         boolean roomToSwim = MovementHelper.isWater(toBreak) ? !MovementHelper.isWaterloggedObstacle(toBreak)
-                : !context.assumeWalkOnWater && (toBreakBlock instanceof AirBlock || toBreakBlock != Blocks.LILY_PAD && MovementHelper.canWalkThrough(context, x, y + 2, z, toBreak));
+                : !context.assumeWalkOnWater && (toBreakBlock instanceof AirBlock || MovementHelper.canWalkThrough(context, x, y + 2, z, toBreak));
         if (roomToSwim && MovementHelper.isWater(fromState)) {
             srcUp = context.get(x, y + 1, z);
             if (MovementHelper.isWater(srcUp) && !MovementHelper.isWaterloggedObstacle(srcUp)) {
-                return LADDER_UP_ONE_COST; // allow ascending pillars of water, but only if we're already in one
+                // allow ascending pillars of water, but only if we're already in one
+                return MovementHelper.isLidOnWater(toBreakBlock) ? LADDER_UP_ONE_COST + MovementHelper.costOfLid(context, x, y + 2, z, toBreak) : LADDER_UP_ONE_COST;
             }
         }
         double placeCost = 0;

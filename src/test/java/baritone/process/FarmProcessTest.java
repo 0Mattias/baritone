@@ -26,6 +26,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.api.utils.Rotation;
+import baritone.behavior.PathingBehavior;
 import baritone.api.utils.input.Input;
 import baritone.utils.BaritoneProcessHelper;
 import baritone.utils.Refused;
@@ -405,9 +406,33 @@ public class FarmProcessTest {
 
     @Test
     public void cocoaGrowsOnStrippedLogsAndWoodToo() throws Exception {
+        put(40, 73, 9, Blocks.COCOA.defaultBlockState());
         for (Block log : new Block[]{Blocks.STRIPPED_JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.STRIPPED_JUNGLE_WOOD}) {
             logWithCocoaBeansInTheHotbar(40, log);
         }
+        put(40, 73, 9, Blocks.AIR.defaultBlockState()); // the last pod has been harvested
+        for (int i = 0; i < 50; i++) {
+            Goal goal = tick();
+            assertTrue("no longer a farm", goal != null && goal.isInGoal(39, 70, 8));
+        }
+        farm.farm(10, new BlockPos(40, 70, 8));
+        assertTrue("not even where it's told to", whereTo().isInGoal(39, 70, 8));
+    }
+
+    @Test
+    public void aHouseOfJungleWoodIsNoCocoaFarm() throws Exception {
+        settings.farmWaitForGrowth.value = true;
+        field(0, 2);
+        put(4, 69, 8, Blocks.COCOA.defaultBlockState()); // that one is somewhere else
+        for (int x = 36; x < 44; x++) {
+            for (int y = 70; y < 73; y++) {
+                put(x, y, 4, Blocks.STRIPPED_JUNGLE_LOG.defaultBlockState());
+                put(x, y, 10, (y == 71 ? Blocks.JUNGLE_WOOD : Blocks.STRIPPED_JUNGLE_WOOD).defaultBlockState());
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.COCOA_BEANS, 64));
+        farm.farm();
+        staysAndWaits();
     }
 
     // logs with unripe pods all around, more than farmMaxScanSize of them
@@ -673,6 +698,45 @@ public class FarmProcessTest {
         }
     }
 
+    // walking has ended at the same step over and over, or a search has found no way
+    private void failed(boolean atAStep) {
+        PathingBehavior pathing = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getPathingBehavior();
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedLastTick", true);
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedAtAStep", atAStep);
+    }
+
+    @Test
+    public void whatStandsInTheWayCanBeGoneLater() throws Exception {
+        settings.notificationOnFarmFail.value = false;
+        try {
+            field(0, 2);
+            wheat(8, 8, 7);
+            farm.farm();
+            assertTrue(whereTo().isInGoal(8, 70, 8));
+            int tries = 0;
+            while (tries < 100) {
+                failed(true);
+                farm.onTick(true, true);
+                if (!farm.isActive()) {
+                    break;
+                }
+                tries++;
+                for (int i = 1; i < 600; i++) {
+                    assertNull("walks into it again right away", farm.onTick(false, true).goal);
+                }
+                assertTrue("never tries again", farm.onTick(false, true).goal.isInGoal(8, 70, 8));
+            }
+            assertEquals("some time it has to end", 20, tries);
+            farm.farm();
+            assertTrue(whereTo().isInGoal(8, 70, 8));
+            failed(false);
+            farm.onTick(true, true);
+            assertFalse("there is no way at all", farm.isActive());
+        } finally {
+            settings.notificationOnFarmFail.reset();
+        }
+    }
+
     // the player looks around for real here
     private void standThere() {
         feet = new BetterBlockPos(8, 70, 8);
@@ -724,5 +788,23 @@ public class FarmProcessTest {
         }
         farm.farm();
         assertTrue(clicksUntilItGoesTo(40, 70, 8) >= 20);
+    }
+
+    /**
+     * One item in a hole isn't worth 20 waits while the field is ripe
+     */
+    @Test
+    public void theCropsDoNotWaitForADropBehindSomething() throws Exception {
+        put(20, 69, 8, Blocks.STONE.defaultBlockState());
+        wheat(40, 8, 7);
+        drop(20.5, 8.5);
+        entities.get(0).setId(1);
+        farm.farm();
+        assertTrue(whereTo().isInGoal(20, 70, 8));
+        PathingBehavior pathing = ((Baritone) TestBaritone.get(BaritoneProcessHelper.class, farm, "baritone")).getPathingBehavior();
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedAtAStep", true);
+        TestBaritone.set(PathingBehavior.class, pathing, "calcFailedLastTick", true);
+        assertFalse(farm.onTick(true, true).goal.isInGoal(20, 70, 8));
+        assertTrue(farm.isActive());
     }
 }
