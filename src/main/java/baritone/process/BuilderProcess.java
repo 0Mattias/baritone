@@ -213,6 +213,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean takesFootingDown;
     private int ticksTakingDown; // since the last one
     private int footingLeft;
+    private int ticksLookingPast;
+    private static final int MAX_LOOKING_PAST = 10;
     private String givesUpWith; // what there is to say once that is done
     private static final int MAX_TICKS_TAKING_DOWN = 400;
     private static final int MAX_DROP = 3;
@@ -2425,13 +2427,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BetterBlockPos feet = ctx.playerFeet();
         if (isSafeToCancel && standsStill()) {
             // what is furthest away first, and what we stand on last
-            Optional<BetterBlockPos> next = tops.stream().filter(pos -> pos.y >= feet.y - 1).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(feet.below())))
+            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : tops.stream().filter(pos -> pos.y >= feet.y - 1).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(feet.below())))
                     .filter(pos -> RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance()).isPresent()).findFirst();
             if (next.isPresent()) {
                 baritone.getLookBehavior().updateTarget(RotationUtils.reachable(ctx, next.get(), ctx.playerController().getBlockReachDistance()).get(), true);
                 MovementHelper.switchToBestToolFor(ctx, bcc.get(next.get()));
                 if (ctx.isLookingAt(next.get())) {
+                    ticksLookingPast = 0;
                     baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, true);
+                } else if (++ticksLookingPast > MAX_LOOKING_PAST) { // by a hair, past the edge of another one
+                    logDebug("Can't see " + next.get() + " from " + feet + " after all, there is " + ctx.getSelectedBlock());
+                    ticksLookingPast = 0;
+                    standsInVain.add(new BlockPos(feet));
                 }
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
