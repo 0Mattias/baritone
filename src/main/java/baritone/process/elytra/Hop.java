@@ -53,6 +53,8 @@ public final class Hop {
     private boolean gaveUp;
     private float healing = -1; // the most health since it began to wait for more, -1 if it doesn't
     private boolean noPlaceToHeal;
+    private int ticksNotHealing;
+    static final int NOT_HEALING_TICKS = 200; // on a full stomach it takes 80 for each
 
     /**
      * @param wanted   Whether the player should be flying from here
@@ -104,7 +106,8 @@ public final class Hop {
             this.noPlaceToHeal = false;
             return false;
         }
-        this.noPlaceToHeal |= health < this.healing || this.healing < 0 && nearLava.getAsBoolean();
+        this.ticksNotHealing = health > this.healing ? 0 : this.ticksNotHealing + 1;
+        this.noPlaceToHeal |= health < this.healing || this.healing < 0 && nearLava.getAsBoolean() || this.ticksNotHealing > NOT_HEALING_TICKS;
         this.healing = Math.max(this.healing, health);
         return !this.noPlaceToHeal;
     }
