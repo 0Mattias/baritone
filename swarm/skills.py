@@ -647,9 +647,12 @@ def main():
     lacks = {"mine", "craft", "smelt", "wear", "drop", "eat", "throw", "use", "sleep", "hit", "respawn", "step", "shut", "me", "near"} - set(bot.can)
     if lacks:
         sys.exit(f"this build can't {', '.join(sorted(lacks))}")
-    for c in ("difficulty easy", "gamerule doMobSpawning false", "gamerule doImmediateRespawn false", "gamerule keepInventory false", "gamerule doDaylightCycle true",
-              "gamerule doWeatherCycle false", "gamerule sendCommandFeedback true"):
-        rcon(c)
+    rcon("difficulty easy")
+    # the rules have other names since 1.21.11. a server knows one of the two, and says so about the other
+    for names, value in (("doMobSpawning spawn_mobs", "false"), ("doImmediateRespawn immediate_respawn", "false"), ("keepInventory keep_inventory", "false"), ("doDaylightCycle advance_time", "true"),
+                         ("doWeatherCycle advance_weather", "false"), ("sendCommandFeedback send_command_feedback", "true")):
+        if all("<--[HERE]" in rcon(f"gamerule {name} {value}") for name in names.split()):
+            sys.exit(f"this server has no gamerule {names}")
     if not a.only or "throw" in only:
         if "The nearest" not in rcon("execute in minecraft:overworld run locate structure minecraft:stronghold"):
             sys.exit("this world has no stronghold, see SIXTH-TEST.md")
