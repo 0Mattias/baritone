@@ -438,7 +438,7 @@ def play(b, checks):
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(); a.add_argument("only", nargs="?", default=""); a.add_argument("--build", default="new"); a = a.parse_args(more); only = [x for x in a.only.split(",") if x]
+    a = argparse.ArgumentParser(); a.add_argument("only", nargs="*"); a.add_argument("--build", default="new"); a = a.parse_args(more); only = [x for w in a.only for x in w.split(",") if x]
     checks = [c for c in CHECKS if not only or c[0] in only or c[0].split(".")[0] in only]; lab.dug = None; b = Batch(lab, a.build); play(b, checks)
     if a.build != "new" or not lab.dug: return
     what, mark, t = "The same block of stone in the old build (2.4)", "at most 5% longer than 2.4", lab.dug[0]

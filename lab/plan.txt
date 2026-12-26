@@ -1,15 +1,26 @@
-# thirty-fifth run: the builder's last mends, the newer versions, and ten bots on one machine
-Y-random*4 | known_E | g23b vs g21 | random --n 25 --first {i}00
-Y-turned | known_P | g23b | turned,air
-Y-water | known_O | g23b | quay,shallow,rim,wall,base
-Y-water2 | second_look | g23b | a,a2,c
-Y-holes | known_E | g23b | holes,rooms,shell,box
-Y-houses | together | g23b | 5.2 5.3 5.9 --rounds 4
-Y-b6 | batch56 | g23b vs g21 | 6
-Y-bots | cost | bot | --bots 10 --only what --no-picture --fps 30 --size 320x240 --heap 400M --jvm=-XX:-UseG1GC,-XX:+UseSerialGC,-Xms64M,-Xss512k
-Y1.21.5 | versions | p1.21.5 | 1 2 5 9 10 11
-Y1.21.8 | versions | p1.21.8 | 1 2 5 9 10 11
-Y1.21.10 | versions | p1.21.10 | 1 2 5 9 10 11
-Y1.21.11 | versions | p1.21.11 | 1 2 5 9 10 11
-Y26.1 | versions | p26.1 | 1 2 5 9 10 11
-Y26.2 | versions | p26.2 | 1 2 5 9 10 11
+# thirty-sixth run: groups 20 and 21 with the review's mends, building in full, before they go in
+A-34 | batch34 | m21 |
+A-5 | batch56 | m21 | 5
+A-6 | batch56 | m21 | 6
+A-789 | batch789 | m21 |
+A-core | core | m21 |
+A-skills | skills | m21 |
+A-holes | known_E | m21 | holes,rooms,shell,box
+A-random*2 | known_E | m21 vs g21 | random --n 25 --first {i}00
+A-houses | together | m21 | 5.2 5.3 5.4 5.9 --rounds 3
+A-doors | known_F | m21 | door,rooms,gate,open,rails,slope,chests --n 3
+A-water | second_look | m21 | a,a2,c
+A-lakes | lakes | m21 | uneven,even,shaft,hole --n 10
+A-walk | known_G | m21 | wire,lid,ladder,web,walks --times 10
+A-mine | known_H | m21 | --times 3
+A-air | known_B | m21 | --only pit,down,hurt,roof,shut
+A-land | known_A | m21 | leaves,clearing,fire,field,ground,low --n 2
+A-swarm | known_C | m21 | cover worn ridge --rounds 2
+A-map | known_I | m21 | --only bag,logins,level --n 5
+A-routes | flights | m21 | routes --n 1
+A1.21.5 | versions | m1.21.5 | 1 2 5 9 10 11
+A1.21.8 | versions | m1.21.8 | 1 2 5 9 10 11
+A1.21.10 | versions | m1.21.10 | 1 2 5 9 10 11
+A1.21.11 | versions | m1.21.11 | 1 2 5 9 10 11
+A26.1 | versions | m26.1 | 1 2 5 9 10 11
+A26.2 | versions | m26.2 | 1 2 5 9 10 11

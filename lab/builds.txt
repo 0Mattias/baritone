@@ -122,3 +122,10 @@ p1.21.10 1311e77ae5c890c6ac1d073f80b8cfecd205d2cc 1.21.10 claude/fork-next-24-1.
 p1.21.11 b6ab2ad60d1417bc5161bcf2ed6f4563ca28c01e 1.21.11 claude/fork-next-24-1.21.11
 p26.1 d93495d2c9d506d1bc53c87546f951bd89f78e53 26.1.2 claude/fork-next-24-26.1
 p26.2 46df19de5b91f1f76b6ff62b33d9cb5f846d2b7e 26.2 claude/fork-next-24-26.2
+m21 2095af695a0baaf16fd0623c62ebb2b5e7b397a8 claude/second-look-21: groups 20 and 21 with the review's mends
+m1.21.5 31b2cf79e1a4ccf8c0d8cde43c9cb8f31abdd9fa 1.21.5 claude/second-look-21-1.21.5
+m1.21.8 308ad969d91c195beaa33bd6788e59df51b0f350 1.21.8 claude/second-look-21-1.21.8
+m1.21.10 41b5cb1b632a176a484198812b776c119c343938 1.21.10 claude/second-look-21-1.21.10
+m1.21.11 2780b711566f8ba0a99d0e6fa62ad41d74b4f291 1.21.11 claude/second-look-21-1.21.11
+m26.1 0fb01d4124f765e714a0caa5562c8b81e175e1fc 26.1.2 claude/second-look-21-26.1
+m26.2 e57726c64e4341b29d2127f6afa8ae7c2e3c9211 26.2 claude/second-look-21-26.2

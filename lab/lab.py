@@ -291,7 +291,7 @@ class Lab:
         self.out, self.mc, self.mod, self.jars, self.work = pathlib.Path(out).resolve(), pathlib.Path(mc).resolve(), pathlib.Path(mod).resolve(), jars, pathlib.Path(work).resolve()
         self.out.mkdir(parents=True, exist_ok=True); self.work.mkdir(parents=True, exist_ok=True)
         f = self.mc / "launch.json"; self.version = json.loads(f.read_text()).get("version", minecraft.VERSION) if f.exists() else minecraft.VERSION
-        self.games, self.servers, self.results, self.t0 = [], [], [], time.monotonic()
+        self.games, self.servers, self.results, self.t0, self.nothing_to_judge = [], [], [], time.monotonic(), False  # a part that only measures or looks sets the last one
         self.tr = open(self.out / "trace.txt", "a", encoding="utf-8")
 
     def since(self, *version): return minecraft.num(self.version) >= version

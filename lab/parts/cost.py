@@ -52,6 +52,7 @@ def moves(g, order, limit=20):
 
 
 def run(lab, more):
+    lab.nothing_to_judge = True
     a = argparse.ArgumentParser(); a.add_argument("--view", type=int, default=8); a.add_argument("--heap", default="2500M"); a.add_argument("--draw", action="store_true"); a.add_argument("--fps", type=int, default=120); a.add_argument("--size", default="854x480"); a.add_argument("--no-picture", action="store_true"); a.add_argument("--jvm", default=""); a.add_argument("--bots", type=int, default=1); a.add_argument("--far", type=int, default=250); a.add_argument("--only", default="idle,walk,build,fly"); a.add_argument("--seconds", type=int, default=30); a = a.parse_args([x if x == "--jvm" or not x.startswith("+") else "-XX:" + x for x in more])
     Game.size = tuple(map(int, a.size.split("x"))); OPTIONS["maxFps"] = str(a.fps); only = a.only.split(",")
     s = lab.server("server", props={"level-seed": SEED, "view-distance": a.view, "simulation-distance": 5, "difficulty": "peaceful", "allow-flight": "true"}, heap="4G").start(); s("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set noon", "gamerule keepInventory true", "gamerule fallDamage false")

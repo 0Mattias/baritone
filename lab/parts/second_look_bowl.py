@@ -19,6 +19,7 @@ def scene(b, wide, x):
     return out, round(max(ys) - F, 1), round(far, 1), round(len(rows) / 20, 1)
 
 def run(lab, more):
+    lab.nothing_to_judge = True
     for build in ("new", "old"):
         if lab.jars.get(build):
             b = Batch(lab, build)

@@ -419,7 +419,7 @@ CHECKS = [(f"{part}.{i}", globals()[f"c{part}_{i}"]) for part, n in ((3, 24), (4
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(); a.add_argument("only", nargs="?", default=""); a.add_argument("--build", default="new"); a = a.parse_args(more); only = [x for x in a.only.split(",") if x]; crashed = False
+    a = argparse.ArgumentParser(); a.add_argument("only", nargs="*"); a.add_argument("--build", default="new"); a = a.parse_args(more); only = [x for w in a.only for x in w.split(",") if x]; crashed = False
     b = Batch(lab, a.build)
     for part in "34":
         checks = [c for c in CHECKS if c[0].startswith(part + ".") and (not only or part in only or c[0] in only)]

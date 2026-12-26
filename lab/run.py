@@ -20,5 +20,8 @@ except BaseException:
 finally:
     try: lab.close()
     except Exception: traceback.print_exc()
+if not lab.results and not bad and not lab.nothing_to_judge:
+    bad = 1; lab.say("RESULT nothing flown MISS: this part ended without a single result")
+elif bad and not lab.results: lab.say("RESULT nothing flown MISS: this part broke off before its first result")
 print(f"=== {sum(r['ok'] is True for r in lab.results)} passed, {sum(r['ok'] is False for r in lab.results)} missed, {sum(r['ok'] is None for r in lab.results)} not judged")
 sys.exit(bad)

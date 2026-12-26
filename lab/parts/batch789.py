@@ -375,7 +375,7 @@ CHECKS = [(f"9.{n}", globals()[f"c9_{str(n).lower()}"]) for n in (10, 1, 2, 3, 4
 
 
 def run(lab, more):
-    a = argparse.ArgumentParser(); a.add_argument("only", nargs="?", default=""); a.add_argument("--build", default="new"); a = a.parse_args(more); todo = pick(CHECKS, a.only)
+    a = argparse.ArgumentParser(); a.add_argument("only", nargs="*"); a.add_argument("--build", default="new"); a = a.parse_args(more); todo = pick(CHECKS, ",".join(a.only))
     b = Batch(lab, a.build); b.auto, b.begun, b.single, b.B, b.ready93, b.flat, b.r45 = [], False, False, None, False, None, None
     play(b, [c for c in todo if c[0][0] == "9"]); rest = [c for c in todo if c[0][0] != "9"]
     if rest and (b.begun or b.B): home(b)
