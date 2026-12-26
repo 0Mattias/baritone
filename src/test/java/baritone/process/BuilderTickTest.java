@@ -2661,4 +2661,19 @@ public class BuilderTickTest {
         command = builder.onTick(false, true);
         assertFalse("goes to " + command.goal, goesInto(command, 12, 64, 5));
     }
+
+    /**
+     * In a wall there's always a way in from the front, also with what is beside it in the wall already there
+     */
+    @Test
+    public void fillsTheWaterInAWallBesideWhatIsBuilt() {
+        buildInAPond(3);
+        for (int y = 61; y < 66; y++) {
+            put(11, y, 12, Blocks.OAK_PLANKS);
+            put(13, y, 12, Blocks.OAK_PLANKS);
+        }
+        builder.build("wall", new FillSchematic(3, 5, 1, Blocks.OAK_PLANKS.defaultBlockState()), new Vec3i(11, 61, 12));
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("goes to " + command.goal, goesInto(command, 12, 62, 12)); // not diving
+    }
 }
