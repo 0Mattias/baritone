@@ -28,6 +28,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -294,7 +295,7 @@ final class SwarmPlan implements ISchematic {
         return goes ? Blocks.AIR.defaultBlockState() : null;
     }
 
-    private BlockState planned(final int x, final int y, final int z, final BlockState current) {
+    BlockState planned(final int x, final int y, final int z, final BlockState current) {
         final int px = x - this.building.minX;
         final int py = y - this.building.minY;
         final int pz = z - this.building.minZ;
@@ -460,8 +461,13 @@ final class SwarmPlan implements ISchematic {
 
         private void one(final int x, final int y, final int z, final BlockState current) {
             final BlockState wanted = this.plan.wanted(x, y, z, current);
-            if (wanted == null || isRight(current, wanted)) {
-                this.open += wanted != null && this.plan.isLeftOpen(x, y, z, current) ? 1 : 0;
+            if (wanted == null || isRight(current, wanted) && !this.liesWrong(x, y, z, current, wanted)) {
+                if (wanted != null && !wanted.isAir() && BuilderProcess.isOpenOtherwise(current, wanted) && wanted.getValue(BlockStateProperties.OPEN) && !this.plan.asTheyAre.contains(BlockPos.asLong(x, y, z))) {
+                    this.left++; // it's placed shut, and one more click opens it
+                    this.extra++;
+                } else if (wanted != null && this.plan.isLeftOpen(x, y, z, current)) {
+                    this.open++;
+                }
                 return;
             }
             this.left++;
@@ -481,6 +487,31 @@ final class SwarmPlan implements ISchematic {
                 }
             }
             this.need.merge(name(wanted), items(wanted) - (isPart ? items(current) : 0), Integer::sum);
+        }
+
+        /**
+         * A rail round a corner or up a slope with others at both of its ends, that would have turned to them by now
+         */
+        private boolean liesWrong(final int x, final int y, final int z, final BlockState current, final BlockState wanted) {
+            if (!(wanted.getBlock() instanceof BaseRailBlock) || current.getBlock() != wanted.getBlock() || BuilderProcess.railShape(current) == BuilderProcess.railShape(wanted)
+                    || Baritone.settings().buildIgnoreExisting.value || Baritone.settings().buildIgnoreProperties.value.contains("shape")) {
+                return false;
+            }
+            for (final BlockPos end : BuilderProcess.endsOf(BuilderProcess.railShape(wanted), new BlockPos(x, y, z))) {
+                if (!this.isRailThere(end) && !this.isRailThere(end.below())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private boolean isRailThere(final BlockPos pos) {
+            final BlockState there = this.world.get(pos.getX(), pos.getY(), pos.getZ());
+            if (there == null || !(there.getBlock() instanceof BaseRailBlock)) {
+                return false;
+            }
+            final BlockState wanted = this.plan.planned(pos.getX(), pos.getY(), pos.getZ(), there);
+            return wanted == null || isRight(there, wanted);
         }
 
         /**
