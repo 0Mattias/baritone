@@ -45,7 +45,7 @@ def gate(b):
     return paste(b, (10, -60, Z + 10, 16, -60, Z + 14), (30, -60, Z + 10), ["red_carpet", "oak_fence", "oak_fence_gate", "dirt"], (33, -60, Z + 4))
 def opened(b):
     b.c(f"setblock 10 -60 {Z + 10} oak_door[facing=south,half=lower,open=true]", f"setblock 10 -59 {Z + 10} oak_door[facing=south,half=upper,open=true]", f"setblock 12 -60 {Z + 10} oak_fence_gate[facing=south,open=true]",
-        f"setblock 14 -60 {Z + 10} oak_trapdoor[facing=south,half=bottom,open=true]", f"setblock 16 -60 {Z + 10} spruce_trapdoor[facing=west,half=top,open=true]", f"setblock 18 -60 {Z + 10} barrel[facing=up]", f"fill 10 -60 {Z + 12} 18 -60 {Z + 12} oak_planks", f"setblock 12 -59 {Z + 12} oak_trapdoor[facing=north,half=bottom,open=true]", f"setblock 15 -59 {Z + 12} oak_trapdoor[facing=north,half=bottom,open=false]")
+        f"setblock 14 -60 {Z + 10} oak_trapdoor[facing=south,half=bottom,open=true]", f"setblock 17 -60 {Z + 10} oak_planks", f"setblock 16 -60 {Z + 10} spruce_trapdoor[facing=west,half=top,open=true]", f"setblock 18 -60 {Z + 10} barrel[facing=up]", f"fill 10 -60 {Z + 12} 18 -60 {Z + 12} oak_planks", f"setblock 12 -59 {Z + 12} oak_trapdoor[facing=north,half=bottom,open=true]", f"setblock 15 -59 {Z + 12} oak_trapdoor[facing=north,half=bottom,open=false]")
     return paste(b, (10, -60, Z + 10, 18, -59, Z + 12), (30, -60, Z + 10), ["oak_door", "oak_fence_gate", "oak_trapdoor", "spruce_trapdoor", "barrel", "oak_planks", "dirt"], (33, -60, Z + 6))
 def track(b, cells):
     for _ in range(2): b.c(*(f"setblock {x} {y} {z} {kind}[shape={s}]" for x, y, z, kind, s in cells)) # the second time they stand the way they should

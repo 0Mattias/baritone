@@ -1,6 +1,2 @@
-# known-F, third run: doors shut behind him, and what opens is placed where there's room
-F3-doors | known_F | knownF3 | door,rooms,gate,open --n 5
-F3-whole | known_F | knownF3 vs g19 | whole --n 8
-F3-before | known_F | g19 | door,rooms,gate,open,rails,slope,snow3,snow4,chests --n 3
-F3-rest | known_F | knownF3 | rails,slope,big,snow3,snow4,chests --n 4
-F3-build | build | knownF3 vs g19 | C3
+# known-F, fourth run: the upper trapdoor of the scene has something to hang on now
+F4-open | known_F | knownF3 vs g19 | open --n 6
