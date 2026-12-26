@@ -1909,7 +1909,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             logDebug("Got nothing done here for a while, so on with what's further away");
         }
         if (Baritone.settings().distanceTrim.value) {
-            trim();
+            trim(bcc);
         }
 
         Optional<Tuple<Placement, BlockState>> underDam = searchUnderDam(bcc);
@@ -2685,11 +2685,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return stands.stream().filter(stand -> !standsInVain.contains(stand)).<Goal>map(GoalBlock::new).collect(Collectors.toList());
     }
 
-    private void trim() {
+    private void trim(BuilderCalculationContext bcc) {
         HashSet<BetterBlockPos> copy = new HashSet<>(incorrectPositions);
         copy.removeIf(pos -> pos.distSqr(ctx.player().blockPosition()) > 200);
-        // what we've broken to get through there doesn't count, or we'd turn round and close it before we're through
-        if (!undone.keySet().containsAll(copy)) {
+        // what we've broken to get through there doesn't count, or we'd turn round and close it before we're through. nor does
+        // the first step up to one that is high above us, or we'd take it out and put it back for ever
+        if (copy.stream().anyMatch(pos -> !undone.containsKey(pos) && !isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))) {
             incorrectPositions = copy;
         }
     }

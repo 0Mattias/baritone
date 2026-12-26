@@ -2674,6 +2674,27 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void doesNotTurnRoundForTheFirstStepToOneFarAbove() {
+        set(settings.distanceTrim, true);
+        BlockState[] column = new BlockState[21];
+        Arrays.fill(column, Blocks.AIR.defaultBlockState());
+        column[20] = Blocks.STONE.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("spire", new StaticSchematic(new BlockState[][][]{{column}}), new Vec3i(10, 64, 5));
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        for (int times = 1; times <= 3; times++) {
+            put(10, 64, 5, Blocks.DIRT);
+            ticks(10, i -> { });
+            assertEquals("takes it down the " + times + ". time", times < 3, clicks());
+            if (times < 3) {
+                put(10, 64, 5, Blocks.AIR);
+                ticks(10, i -> { });
+            }
+        }
+    }
+
+    @Test
     public void digsOnUnderGravelThatKeepsFalling() {
         BlockState air = Blocks.AIR.defaultBlockState();
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
