@@ -917,7 +917,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * Where blocks of ours go into water, one above the other. With the top one there first nothing gets to those below it any
-     * more, and down there we'd drown. So they go in from the bottom up, from the edge of a block beside them
+     * more, and down there we'd drown. So they go in from the bottom up, from the edge of a block beside them. In the middle
+     * of what's built already there's only the way in from above, and we'd close that behind us to get out again
      *
      * @return The lowest one, or {@code null} if that can't be done here
      */
@@ -930,8 +931,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         while (top - bottom < MAX_DEPTH_FROM_THE_EDGE && goesIntoWater(bcc, x, bottom - 1, z)) {
             bottom--;
         }
-        return top > bottom && top - bottom < MAX_DEPTH_FROM_THE_EDGE && bcc.bsi.get0(x, top + 1, z).getBlock() instanceof AirBlock
-                && canBeClicked(bcc.bsi, new BlockPos(x, bottom - 1, z)) ? new BetterBlockPos(x, bottom, z) : null;
+        return top - bottom < MAX_DEPTH_FROM_THE_EDGE && bcc.bsi.get0(x, top + 1, z).getBlock() instanceof AirBlock && canBeClicked(bcc.bsi, new BlockPos(x, bottom - 1, z))
+                && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, x + side.getStepX(), top + 1, z + side.getStepZ())) ? new BetterBlockPos(x, bottom, z) : null;
     }
 
     private int topOfColumn(BuilderCalculationContext bcc, int x, int y, int z) {
@@ -943,7 +944,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean closesColumn(BuilderCalculationContext bcc, int x, int y, int z) {
-        BetterBlockPos bottom = bottomOfColumn(bcc, x, y, z);
+        BetterBlockPos bottom = bottomOfColumn(bcc, x, bcc.bsi.get0(x, y, z).getBlock() instanceof AirBlock ? y - 1 : y, z);
         return bottom != null && bottom.y < y;
     }
 
@@ -975,7 +976,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction side : Direction.Plane.HORIZONTAL) {
             for (int down = 1; down < MAX_DEPTH_FROM_THE_EDGE; down++) {
                 BetterBlockPos bottom = bottomOfColumn(bcc, feet.x + side.getStepX(), feet.y - down, feet.z + side.getStepZ());
-                if (bottom != null && standsBesideColumn(bcc, bottom).contains(feet)) {
+                if (bottom != null && closesColumn(bcc, bottom.x, bottom.y + 1, bottom.z) && standsBesideColumn(bcc, bottom).contains(feet)) {
                     return Optional.of(bottom);
                 }
             }
@@ -2903,7 +2904,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         lastHoles = part || mayShutIn || holes.isEmpty() || holes.size() + breakable.size() > MAX_LAST_HOLES || !sourceLiquids.isEmpty() || !flowingLiquids.isEmpty() ? null : new LastHoles(bcc, holes);
         bcc.leaves = lastHoles != null && breakable.isEmpty() ? lastHoles.roomAround(feet) : null;
         placeable.forEach(pos -> {
-            if (lastHoles != null && lastHoles.waits(pos)) {
+            if (lastHoles != null && lastHoles.waits(pos) || !mayBreakKept && closesColumn(bcc, pos.x, pos.y, pos.z)) {
                 return;
             }
             if (!placeableSet.contains(pos.below()) && !placeableSet.contains(pos.below(2))) {
@@ -2931,7 +2932,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return;
             }
             BetterBlockPos bottomOfColumn = mayBreakKept ? null : bottomOfColumn(bcc, pos.x, pos.y, pos.z);
-            if (bottomOfColumn != null) {
+            if (bottomOfColumn != null && topOfColumn(bcc, pos.x, pos.y, pos.z) > bottomOfColumn.y) {
                 if (bottomOfColumn.equals(pos)) {
                     standsBesideColumn(bcc, pos).forEach(stand -> toPlace.add(new GoalBlock(stand)));
                 }

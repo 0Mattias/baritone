@@ -1962,6 +1962,24 @@ public class BuilderTickTest {
     }
 
     /**
+     * There's only the way in from above to that, and it broke and placed the block on top of it again and again
+     */
+    @Test
+    public void getsIntoWaterInTheMiddleOfWhatIsBuilt() {
+        buildInAPond(3);
+        for (int x = 11; x < 14; x++) {
+            for (int z = 11; z < 14; z++) {
+                for (int y = 61; y < 65 && (x != 12 || z != 12); y++) {
+                    put(x, y, z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 12, 64, 12));
+        assertFalse("goes to " + command.goal, goesInto(command, 12, 65, 11));
+    }
+
+    /**
      * When there's no way beside it, any other way will do
      */
     @Test
