@@ -63,6 +63,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -218,6 +219,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int ticksLookingPast;
     private static final int MAX_LOOKING_PAST = 10;
     private String givesUpWith; // what there is to say once that is done
+    private final Set<Block> lacking = new HashSet<>(); // what was missing when we last found nothing more to do
+    private int lacks; // how many of those
+    private boolean takesBack; // see takeBackWhatWeLack
+    private int lackedBefore = Integer.MAX_VALUE; // when we last did that
+    private int ticksTakingBack; // since the last block we climbed on is gone
+    private boolean goesToDrops;
+    private final DroppedItems drops = new DroppedItems();
+    private static final int TICKS_TO_DROP = 15; // until the client knows of the item
+    private static final int MAX_TICKS_TAKING_BACK = 400;
+    private static final int DROP_DISTANCE = 6; // from the build
     private static final int MAX_TICKS_TAKING_DOWN = 400;
     private static final int MAX_DROP = 3;
     private int ticksToClick; // until the last click on one of them has shown
@@ -524,6 +535,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         paused = false;
         takesFootingDown = false;
         givesUpWith = null;
+        takesBack = false;
+        lackedBefore = Integer.MAX_VALUE;
         death.forget(); // whoever says so knows of it
     }
 
@@ -1806,6 +1819,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             realSchematic = null;
         }
         BuilderCalculationContext bcc = new BuilderCalculationContext();
+        if (takesBack) {
+            PathingCommand back = takeBackWhatWeLack(bcc, calcFailed, isSafeToCancel);
+            if (back != null) {
+                return back;
+            }
+            takesBack = false;
+            incorrectPositions = null;
+            return onTick(false, isSafeToCancel, recursions + 1);
+        }
         if (givesUpWith != null) {
             PathingCommand toFooting = takeDownFooting(bcc, calcFailed, isSafeToCancel);
             if (toFooting != null) {
@@ -2013,6 +2035,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         turned.values().removeIf(stand -> !stand.isPresent());
                     }
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                }
+                if (goal == null && mayTakeBackWhatWeLack()) {
+                    takesBack = true;
+                    lackedBefore = lacks;
+                    ticksTakingBack = 0;
+                    goesToDrops = false;
+                    drops.clear();
+                    return onTick(false, isSafeToCancel, recursions + 1);
                 }
                 goal = assemble(bcc, approxPlaceable, !saidItsInTheBackpack);
             }
@@ -2401,6 +2431,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         takesFootingDown = false;
         footingLeft = 0;
         givesUpWith = null;
+        takesBack = false;
+        lackedBefore = Integer.MAX_VALUE;
     }
 
     /**
@@ -2464,7 +2496,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         LongOpenHashSet mayGo = new LongOpenHashSet();
         footing.keySet().forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
-        CalculationContext walk = new CalculationContext(baritone, true) {
+        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo));
+    }
+
+    private CalculationContext walkOnly(LongOpenHashSet mayGo) {
+        return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
                 return COST_INF;
@@ -2475,7 +2511,50 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return mayGo.contains(BetterBlockPos.longHash(x, y, z)) ? super.breakCostMultiplierAt(x, y, z, current) : COST_INF;
             }
         };
-        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walk);
+    }
+
+    /**
+     * Whether what's missing stands beside the build, as we've climbed on it, or lies there. Only while there's less missing
+     * each time, or we'd put the same one down again to get up there, for ever
+     */
+    private boolean mayTakeBackWhatWeLack() {
+        return !part && lacks > 0 && lacks < lackedBefore
+                && (Baritone.settings().allowBreak.value && footing.values().stream().anyMatch(lacking::contains) || dropsThatWeLack().findAny().isPresent());
+    }
+
+    private Stream<ItemEntity> dropsThatWeLack() {
+        AABB near = new AABB(origin.getX(), origin.getY(), origin.getZ(), origin.getX() + schematic.widthX(), origin.getY() + schematic.heightY(), origin.getZ() + schematic.lengthZ()).inflate(DROP_DISTANCE);
+        return ctx.entitiesStream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast)
+                .filter(item -> item.getItem().getItem() instanceof BlockItem && lacking.contains(((BlockItem) item.getItem().getItem()).getBlock()))
+                .filter(item -> near.contains(item.position()) && !drops.givenUp(item.getId()) && DroppedItems.hasRoomFor(ctx.player().getInventory(), item.getItem()));
+    }
+
+    /**
+     * With exactly as much as the plan takes, what we've climbed on is part of that
+     *
+     * @return {@code null} once there's nothing more to get
+     */
+    private PathingCommand takeBackWhatWeLack(BuilderCalculationContext bcc, boolean calcFailed, boolean isSafeToCancel) {
+        if (!footing.isEmpty()) {
+            PathingCommand toFooting = takeDownFooting(bcc, calcFailed, isSafeToCancel);
+            if (toFooting != null) {
+                return toFooting;
+            }
+        }
+        List<ItemEntity> there = dropsThatWeLack().collect(Collectors.toList());
+        if (++ticksTakingBack > MAX_TICKS_TAKING_BACK || goesToDrops && calcFailed || there.isEmpty() && ticksTakingBack > TICKS_TO_DROP) {
+            return null;
+        }
+        if (there.isEmpty()) {
+            return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
+        goesToDrops = true;
+        Goal[] goals = there.stream().map(item -> {
+            BlockPos lies = DroppedItems.whereItLies(ctx.world(), item.position());
+            drops.standsOnFull(item.getId(), lies, ctx.playerFeet(), ctx.player().getInventory(), item.getItem());
+            return new GoalBlock(lies);
+        }).toArray(Goal[]::new);
+        return new PathingCommandContext(new GoalComposite(goals), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(new LongOpenHashSet()));
     }
 
     /**
@@ -3378,6 +3457,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             rooms = null; // nobody can take it out
         }
         stayedOpenFor = 0;
+        lacking.clear();
+        missing.keySet().forEach(state -> lacking.add(state.getBlock()));
+        lacks = missing.values().stream().mapToInt(Integer::intValue).sum();
         if (toBreak.isEmpty()) {
             if (logMissing && !missing.isEmpty()) {
                 say("Missing materials for at least:");

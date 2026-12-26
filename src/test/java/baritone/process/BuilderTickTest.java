@@ -60,6 +60,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -227,7 +228,25 @@ public class BuilderTickTest {
         }
     }
 
+    /**
+     * Never made with this constructor
+     */
+    private static final class Drop extends ItemEntity {
+
+        private ItemStack stack;
+
+        private Drop() {
+            super(null, null);
+        }
+
+        @Override
+        public ItemStack getItem() {
+            return stack;
+        }
+    }
+
     private final List<Runnable> restore = new ArrayList<>();
+    private final List<Entity> drops = new ArrayList<>();
     private final List<String> chat = new ArrayList<>();
     private Settings settings;
     private LevelChunk chunk;
@@ -336,7 +355,7 @@ public class BuilderTickTest {
                 case "isLookingAt":
                     return args[0].equals(lookingAt);
                 case "entitiesStream":
-                    return Stream.of(player);
+                    return Stream.concat(Stream.of(player), drops.stream());
                 default:
                     throw new UnsupportedOperationException(method.getName());
             }
@@ -907,6 +926,85 @@ public class BuilderTickTest {
         builder.onTick(false, true);
         assertSays("Done building");
         assertFalse(builder.isActive());
+    }
+
+    private void drop(double x, double y, double z, Item item) {
+        Drop drop = TestBaritone.allocate(Drop.class);
+        drop.stack = new ItemStack(item);
+        drop.setId(100 + drops.size());
+        TestBaritone.set(Entity.class, drop, "position", new Vec3(x, y, z));
+        TestBaritone.set(Entity.class, drop, "blockPosition", BlockPos.containing(x, y, z));
+        drops.add(drop);
+    }
+
+    // two on the ground, one of them stands, and the only other one we had is what we've climbed on
+    private BetterBlockPos climbsOnTheLastOne() {
+        BetterBlockPos step = new BetterBlockPos(11, 64, 7);
+        put(12, 64, 3, Blocks.COBBLESTONE);
+        builder.build("exact", new StaticSchematic(new BlockState[][][]{{{Blocks.COBBLESTONE.defaultBlockState(), Blocks.COBBLESTONE.defaultBlockState()}}}), new Vec3i(12, 64, 3));
+        put(step.x, step.y, step.z, Blocks.COBBLESTONE);
+        builder.onFooting(step);
+        return step;
+    }
+
+    /**
+     * With exactly as many as the plan takes it gave up and only then took down what it had climbed on, with the last one
+     * lying there
+     */
+    @Test
+    public void takesBackTheLastOneThatItClimbedOn() {
+        BetterBlockPos step = climbsOnTheLastOne();
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 64, 7));
+        put(step.x, step.y, step.z, Blocks.AIR);
+        assertNull("waits for it to fall", builder.onTick(false, true).goal);
+        drop(11.5, 64, 7.5, Items.COBBLESTONE);
+        drop(9.5, 64, 9.5, Items.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.isInGoal(11, 64, 7));
+        assertFalse("wants the dirt", command.goal.isInGoal(9, 64, 9));
+        assertEquals("puts down more", ActionCosts.COST_INF, ((PathingCommandContext) command).desiredCalcContext.costOfPlacingAt(10, 64, 3, Blocks.AIR.defaultBlockState()), 0);
+        drops.remove(0);
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE));
+        for (int i = 0; i < 20; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertFalse("says " + chat, builder.isPaused());
+        assertEquals("says it's missing", Collections.emptyList(), chat);
+        assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalAdjacent{x=12,y=65,z=3}"));
+    }
+
+    @Test
+    public void takesItBackOnlyOnceWhenThatGetsItNoFurther() {
+        BetterBlockPos step = climbsOnTheLastOne();
+        builder.onTick(false, true);
+        assertFalse(builder.isPaused());
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.onTick(false, true);
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE));
+        for (int i = 0; i < 20; i++) {
+            builder.onTick(false, true);
+        }
+        player.getInventory().setItem(0, ItemStack.EMPTY); // up there again with the same one
+        put(step.x, step.y, step.z, Blocks.COBBLESTONE);
+        builder.onFooting(step);
+        builder.onTick(false, true);
+        assertFalse(builder.isPaused());
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.onTick(false, true);
+        assertTrue(builder.isPaused());
+        assertSays("Missing materials");
+    }
+
+    @Test
+    public void givesUpOnADropThatItCanNotGetTo() {
+        put(12, 64, 3, Blocks.COBBLESTONE);
+        drop(11.5, 64, 7.5, Items.COBBLESTONE);
+        builder.build("exact", new StaticSchematic(new BlockState[][][]{{{Blocks.COBBLESTONE.defaultBlockState(), Blocks.COBBLESTONE.defaultBlockState()}}}), new Vec3i(12, 64, 3));
+        assertTrue(builder.onTick(false, true).goal.isInGoal(11, 64, 7));
+        builder.onTick(true, true);
+        assertTrue(builder.isPaused());
+        assertSays("Missing materials");
     }
 
     @Test
