@@ -764,10 +764,14 @@ public class ElytraProcess extends BaritoneProcessHelper implements IBaritonePro
      * place to take off from instead, which can be a way out. But only so often.
      */
     private boolean isStuckOnGround() {
-        if (this.comingDown && ctx.player().onGround() && Baritone.settings().elytraAutoJump.value && this.wayOut == null && !this.isStuckInSnow()) {
+        if (this.wayOut != null || this.isStuckInSnow()) {
+            this.ticksOnGroundWithNowhereToGo = 0; // not in the middle of the snow
+            return false;
+        }
+        if (this.comingDown && ctx.player().onGround() && Baritone.settings().elytraAutoJump.value) {
             return true; // see cameDownTooOften
         }
-        if (ctx.player().onGround() && this.hasGivenUp() && !Baritone.settings().elytraAutoJump.value && !this.isStuckInSnow()
+        if (ctx.player().onGround() && this.hasGivenUp() && !Baritone.settings().elytraAutoJump.value
                 && ctx.playerMotion().multiply(1, 0, 1).length() < 0.05) { // or they walk on by themselves
             this.ticksOnGroundWithNowhereToGo++;
         } else {

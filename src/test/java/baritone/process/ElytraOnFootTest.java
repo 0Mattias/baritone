@@ -234,6 +234,25 @@ public class ElytraOnFootTest {
     }
 
     @Test
+    public void getsOutOfTheSnowBeforeItStops() {
+        touchDown();
+        TestBaritone.set(ElytraProcess.class, process, "landingSearchAnnounced", true); // it has given up
+        fillWithSnow();
+        assertNotNull(tick().goal);
+        yard.put(8, 64, 8, Blocks.AIR);
+        yard.put(8, 65, 8, Blocks.AIR);
+        yard.me().isInPowderSnow = false;
+        for (int i = 0; i < 100; i++) {
+            assertNotNull("stopped in the middle of the pit: " + yard.chat, tick().goal);
+        }
+        yard.stand(10, 64, 8);
+        for (int i = 0; i < 100 && process.isActive(); i++) {
+            tick();
+        }
+        assertTrue(yard.chat.toString(), says("Stuck: found no way on"));
+    }
+
+    @Test
     public void saysThatThereIsNoWayOutOfPowderSnow() {
         fillWithSnow();
         tick();
