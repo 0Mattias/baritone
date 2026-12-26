@@ -324,6 +324,13 @@ public final class CachedWorld implements ICachedWorld, Helper {
                             files = list.collect(Collectors.toList());
                         }
                     }
+                    long size = 0;
+                    for (Path file : files) {
+                        size += Files.size(file);
+                    }
+                    if (size > Files.getFileStore(Paths.get(this.directory)).getUsableSpace() / 10) {
+                        continue; // each server gets one, that must not fill the disk
+                    }
                     boolean all = true;
                     for (Path file : files) {
                         Matcher name = REGION_FILE.matcher(file.getFileName().toString());
@@ -350,6 +357,9 @@ public final class CachedWorld implements ICachedWorld, Helper {
     private boolean bring(Path from, int x, int z, long until) {
         CachedRegion theirs = new CachedRegion(x, z, dimension);
         theirs.load(from.toString());
+        if (theirs.couldNotBeRead(from)) {
+            return false; // again the next time
+        }
         CachedRegion open = getRegion(x, z);
         CachedRegion region = open;
         if (region == null) { // only for this, the whole map doesn't fit into memory
