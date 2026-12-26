@@ -1,4 +1,6 @@
-# the castle as it stood when it went round and round, and the small roof that shows the same
-K-stuck17 | known_K | fork17 | roof,stuck --n 1
-K-stuck | known_K | g21 | stuck
-K-stuckN | known_K | k1 | stuck
+# builds that never ended: helper K's two mends
+K-stuck | known_K | k2 vs g21 | stuck
+K-roof | known_K | k2 vs fork17 | roof --n 3
+K-small | known_K | k2 | closed,pillar,tower --n 6
+K-hill | known_K | k2 vs fork17 | hill
+K-slow | known_K | k2 | slow

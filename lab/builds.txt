@@ -96,3 +96,4 @@ o1.21.11 949c287c419f65b270aa7f242921d5bc463557a6 1.21.11 claude/fork-next-21-1.
 o26.1 2bdd14dc323ad7d83e3f797afa925e6e9530e97b 26.1.2 claude/fork-next-21-26.1
 o26.2 22ba6522c28bc2bda6dbc768374f96b6a4f3bca4 26.2 claude/fork-next-21-26.2
 k1 8f04a9669c066c00b66240f135e6974f569d47d9 claude/known-K: says so when a build goes round
+k2 5ebf75126ceff9ab8da6b504df1dde9f6a975ce3 claude/known-K: k1, and leaves a step that he needs again and again
