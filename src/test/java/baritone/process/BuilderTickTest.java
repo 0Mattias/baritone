@@ -2077,6 +2077,22 @@ public class BuilderTickTest {
     }
 
     /**
+     * With two such holes it climbed out of one of them and into the other for ever, and left a block behind each time
+     */
+    @Test
+    public void digsUpWhatFillsAPitWithATunnelFromItsEdge() {
+        clearHoles(new Block[]{Blocks.AIR, Blocks.DIRT});
+        put(12, 62, 10, Blocks.AIR); // with something on it, that's too low for us
+        TestBaritone.set(BuilderProcess.class, builder, "dams", new LongOpenHashSet(new long[]{BlockPos.asLong(5, 60, 5)}));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 62, 10));
+        put(13, 62, 10, Blocks.AIR);
+        command = builder.onTick(false, true);
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 62, 10));
+    }
+
+    /**
      * Or it would dig its way into the first hole while the water beside it still runs in from the top
      */
     @Test

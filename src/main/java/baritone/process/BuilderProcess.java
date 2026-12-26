@@ -820,7 +820,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean room = false;
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos edge = pos.relative(side).above();
-            if (!MovementHelper.isBlockNormalCube(bcc.bsi.get0(edge)) || bcc.bsi.get0(edge.below()).getBlock() instanceof AirBlock) {
+            if (!MovementHelper.isBlockNormalCube(bcc.bsi.get0(edge))) { // open below that it's still too low for us
                 return false;
             }
             room |= isRoomForUs(bcc, edge.above());
