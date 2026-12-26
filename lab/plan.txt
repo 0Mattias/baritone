@@ -1,5 +1,5 @@
 # known faults L: lands in a low cave over lava, until it's down or dead. twice, the second time with the order swapped
-cave | known_L | kL vs g21 | cave --rounds 12
-swap | known_L | g21 vs kL | cave --rounds 12
-land | bots | kL vs g21 | A5 A7 --rounds 3
-worn | known_C | kL | worn --rounds 3
+cave | known_L | kL2 vs g21 | cave --rounds 12
+swap | known_L | g21 vs kL2 | cave --rounds 12
+land | bots | kL2 vs g21 | A5 A7 --rounds 3
+worn | known_C | kL2 | worn --rounds 3
