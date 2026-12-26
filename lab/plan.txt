@@ -1,6 +1,4 @@
-# four ways in which a build never ended, on the fork they were found on
-K-castle17 | known_K | fork17 | castle
-K-castle1-17 | known_K | fork17 | castle1
-K-castle1 | known_K | g21 | castle1
-K-small17 | known_K | fork17 | closed,pillar,roof --n 6
-K-temple17 | known_K | fork17 | temple
+# the castle as it stood when it went round and round
+K-stuck17 | known_K | fork17 | stuck
+K-stuck | known_K | g21 | stuck
+K-stuckN | known_K | k1 | stuck

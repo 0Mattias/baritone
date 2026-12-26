@@ -1,7 +1,7 @@
 """Builds that never came to an end: known_K [tower,closed,wall,stair,pillar,castle] [--n N] [--first N]
 With "NEW vs OLD" both builds fly the same scenes, one after the other. Every plan is a .schem with air around it, given with #build.
 Counted for every start: done, blocks missing, blocks left where the plan wants air, seconds, and the longest time without anything of the plan placed or cleared"""
-import argparse, gzip, itertools, math, pathlib, re, shutil, time
+import argparse, gzip, itertools, json, math, pathlib, re, shutil, time
 from batch import Batch, each
 from parts.second_look import awake, END
 
@@ -156,8 +156,7 @@ def temple(b):
     b.lab.result("temple", temple.__doc__, all(r[0] for r in runs), f"{sum(r[0] for r in runs)} of {len(runs)} got going", "all", [r[1] for r in runs if not r[0]])
 
 
-def castle(b, height=4):
-    "The castle of the film, whole"
+def castle_cells():
     st = lambda m, f: f"{m}_stairs[facing={f},half=bottom,shape=straight]"; B = {}; M, SIDE = 3, 27; L = "spruce_log[axis=y]"
     def put(x, y, z, c): B[x, y, z] = c
     def one(cx, cz, r, h, roof):
@@ -214,11 +213,24 @@ def castle(b, height=4):
             for z in range(p + 1, q): put(x, KH + k, z, W)
         p += 1; q -= 1; k += 1
     for x in (x0, x1): put(x, KH + 2, (z0 + z1) // 2, G)
-    side = max(max(p[0], p[2]) for p in B) + 1 + M; bag = [f"{S} 64", f"{C} 64", f"{W} 64", f"{G} 64", f"{R} 64", f"{R}_stairs 64", "spruce_log 64", "spruce_fence 64", "orange_wool 64"]
-    r = job(b, f"castle layers {height}", B, (side, max(p[1] for p in B) + 3, side), "{x-4.5} {y} {z16.5} -90 0", 2900, height, bag=bag, every=5); report(b, f"castle{height}", castle.__doc__, [r])
+    side = max(max(p[0], p[2]) for p in B) + 1 + M; return B, (side, max(p[1] for p in B) + 3, side)
 
 
-CHECKS = [("tower", towers), ("roof", lids), ("closed", closed), ("pillar", pillar), ("wall", wall), ("stair", stair), ("temple", temple), ("castle", castle), ("castle1", lambda b: castle(b, 1)), ("castle0", lambda b: castle(b, 0))]
+CASTLE = [f"{S} 64", f"{C} 64", f"{W} 64", f"{G} 64", f"{R} 64", f"{R}_stairs 64", "spruce_log 64", "spruce_fence 64", "orange_wool 64"]
+
+
+def castle(b, height=4):
+    "The castle of the film, whole"
+    B, size = castle_cells(); report(b, f"castle{height}", castle.__doc__, [job(b, f"castle layers {height}", B, size, "{x-4.5} {y} {z16.5} -90 0", 2900, height, bag=CASTLE, every=5)])
+
+
+def stuck(b):
+    "The castle as it stood when he went round and round in the film: on from there"
+    B, size = castle_cells(); runs = json.loads((pathlib.Path(__file__).parents[1] / "data" / "stuck-castle.json").read_text()); before = [f"fill {{x{q[0]}}} {{y{q[1]}}} {{z{q[2]}}} {{x{q[4]}}} {{y{q[1]}}} {{z{q[2]}}} {q[3]}" for q in runs]
+    report(b, "stuck", stuck.__doc__, [job(b, f"stuck from {i}", B, size, at, 400, 4, bag=CASTLE, before=before, every=5) for i, at in some(list(enumerate(("{x26.5} {y14} {z24.5} 90 40", "{x22.6} {y14} {z21.5} 0 0", "{x-4.5} {y} {z16.5} -90 0"))))])
+
+
+CHECKS = [("tower", towers), ("roof", lids), ("closed", closed), ("pillar", pillar), ("wall", wall), ("stair", stair), ("temple", temple), ("castle", castle), ("stuck", stuck), ("castle1", lambda b: castle(b, 1)), ("castle0", lambda b: castle(b, 0))]
 
 
 def run(lab, more):
