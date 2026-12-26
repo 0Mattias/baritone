@@ -97,3 +97,4 @@ o26.1 2bdd14dc323ad7d83e3f797afa925e6e9530e97b 26.1.2 claude/fork-next-21-26.1
 o26.2 22ba6522c28bc2bda6dbc768374f96b6a4f3bca4 26.2 claude/fork-next-21-26.2
 magmaN 1668a5f586f9c82a462764c5921f1b6b4fa6ca64 magma, vine, on group 21
 headN 44306234169b92433aab128a3e44fc9e2e32f424 helper N's last, on group 21
+lastN abf560c90d1bb98a1dc97a5b0d87cf1eca71cdc7 helper N's head, the way down off magma as before
