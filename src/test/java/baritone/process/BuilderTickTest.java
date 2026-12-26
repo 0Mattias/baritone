@@ -2003,6 +2003,23 @@ public class BuilderTickTest {
         assertTrue("places it from there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
     }
 
+    /**
+     * There's water behind all four sides of it that stays, so it jumped in for lack of a wall to click on
+     */
+    @Test
+    public void fillsInAPitWithoutWallsFromItsEdge() {
+        clearHoles(new Block[]{Blocks.AIR, Blocks.WATER});
+        put(10, 62, 10, Blocks.WATER);
+        put(12, 62, 10, Blocks.WATER);
+        put(11, 62, 9, Blocks.WATER);
+        put(11, 62, 11, Blocks.WATER);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 9));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 63, 10));
+        standAt(11, 64, 9);
+        assertEquals("places it from there", PathingCommandType.CANCEL_AND_SET_GOAL, builder.onTick(false, true).commandType);
+    }
+
     // at the edge of that block, looking south
     private void leanOver(int x, int y, int z) {
         TestBaritone.set(Entity.class, player, "position", new Vec3(x + 0.5, y, z + 0.85));

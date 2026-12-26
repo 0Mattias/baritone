@@ -849,7 +849,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             walls += MovementHelper.isBlockNormalCube(bcc.bsi.get0(x + side.getStepX(), y, z + side.getStepZ())) ? 1 : 0;
         }
-        return walls > 1;
+        return walls > 1 || isOnlyGroundToClickOn(bcc, x, y, z);
+    }
+
+    /**
+     * With water all around it that stays. The ground can be seen from the edge
+     */
+    private boolean isOnlyGroundToClickOn(BuilderCalculationContext bcc, int x, int y, int z) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (isToBeFilled(bcc, x + side.getStepX(), y, z + side.getStepZ())) {
+                return false;
+            }
+        }
+        int bottom = y;
+        while (y - bottom < MAX_DEPTH_FROM_THE_EDGE && isToBeFilled(bcc, x, bottom - 1, z)) {
+            bottom--;
+        }
+        return y + 2 - bottom <= MAX_DEPTH_FROM_THE_EDGE && canBeClicked(bcc.bsi, new BlockPos(x, bottom - 1, z));
     }
 
     /**
@@ -952,7 +968,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * The column beside us that we've come for. From the middle of the block we stand on, that is in the way of its bottom
+     * The column or the pit beside us that we've come for. From the middle of the block we stand on, that is in the way of
+     * its bottom
      */
     private Optional<BetterBlockPos> columnBeside(BuilderCalculationContext bcc, BetterBlockPos feet) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -961,6 +978,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (bottom != null && standsBesideColumn(bcc, bottom).contains(feet)) {
                     return Optional.of(bottom);
                 }
+            }
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (isPit(bcc, feet.x + side.getStepX(), feet.y - 2, feet.z + side.getStepZ())) {
+                return Optional.of(new BetterBlockPos(feet.x + side.getStepX(), feet.y - 2, feet.z + side.getStepZ()));
             }
         }
         return Optional.empty();
