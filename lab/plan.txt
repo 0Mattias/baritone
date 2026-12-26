@@ -1,24 +1,20 @@
-# thirty-seventh run: group 25, all of building, flights with a slow line
-B-random*8 | known_P | g25 | random --n 25 --first {i}00
-B-turned | known_P | g25 | turned,air
-B-castle4 | known_S3 | g25 | castle4
-B-castle1 | known_S3 | g25 | castle1
-B-castle0 | known_S3 | g25 | castle0,keep4
-B-castle4s | known_S3 | g25 | castle4s,high4s
-B-hall | known_S3 | g25 | hall4,hall0
-B-small | known_K | g25 | roof,closed,pillar,tower,wall
-B-house1 | known_G3 | g25 | --kinds house --crews 1 --bots 1 --n 40 --first 100 --minutes 11 --limit 300
-B-house4 | known_G3 | g25 | --kinds house --crews 4 --n 40 --first 100 --minutes 11 --limit 240
-B-heap4 | known_G3 | g25 | --kinds mix --crews 4 --n 40 --minutes 11 --limit 150
-B-crew8 | known_G3 | g25 | --kinds house,mix --crews 8 --bots 8 --small --n 40 --first 200 --minutes 11 --limit 240
-B-houses | together | g25 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-B-5 | batch56 | g25 | 5
-B-6 | batch56 | g25 | 6
-B-holes | known_E | g25 | holes,rooms,shell,box
-B-doors | known_F | g25 | door,rooms,gate,open,rails,slope,chests --n 3
-B-pauses | known_T | g25 | pauses,exact,short --n 5
-B-water | second_look | g25 | a,a2,c
-B-water2 | known_O | g25 | quay,shallow,rim,wall,base
-B-ping-a | known_J | g25 vs m21 | --n 10 --ms 100
-B-ping-b | known_J | m21 vs g25 | --n 10 --ms 100
-B-routes | flights | g25 | routes --ms 100
+# thirty-eighth run: group 26 on all versions, with and without a picture, and the controller that keeps pairs together
+C-random*4 | known_P | g26 vs g25 | random --n 25 --first {i}00
+C-house4 | known_G3 | g26 | --kinds house --crews 4 --n 40 --first 100 --minutes 11 --limit 240
+C-heap4 | known_G3 | g26 | --kinds mix --crews 4,1 --n 40 --minutes 11 --limit 150
+C-houses | together | g26 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+C-6 | batch56 | g26 | 6
+C-34 | batch34 | g26 | 4
+C-picture | cost | g26 | --no-picture
+C1.21.5 | versions | q1.21.5 | 1 2 5 9 10 11
+C1.21.8 | versions | q1.21.8 | 1 2 5 9 10 11
+C1.21.10 | versions | q1.21.10 | 1 2 5 9 10 11
+C1.21.11 | versions | q1.21.11 | 1 2 5 9 10 11
+C26.1 | versions | q26.1 | 1 2 5 9 10 11
+C26.2 | versions | q26.2 | 1 2 5 9 10 11
+Cn1.21.5 | cost | q1.21.5 | --no-picture --only idle,walk
+Cn1.21.8 | cost | q1.21.8 | --no-picture --only idle,walk
+Cn1.21.10 | cost | q1.21.10 | --no-picture --only idle,walk
+Cn1.21.11 | cost | q1.21.11 | --no-picture --only idle,walk
+Cn26.1 | cost | q26.1 | --no-picture --only idle,walk
+Cn26.2 | cost | q26.2 | --no-picture --only idle,walk

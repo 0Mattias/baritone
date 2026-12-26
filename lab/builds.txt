@@ -130,3 +130,10 @@ m1.21.11 2780b711566f8ba0a99d0e6fa62ad41d74b4f291 1.21.11 claude/second-look-21-
 m26.1 0fb01d4124f765e714a0caa5562c8b81e175e1fc 26.1.2 claude/second-look-21-26.1
 m26.2 e57726c64e4341b29d2127f6afa8ae7c2e3c9211 26.2 claude/second-look-21-26.2
 g25 9f55d65b470186b9ac56edaa17fc99f7636d3a63 claude/fork-next-25: groups 22 and 23 with the review's mends, and the third round of helpers
+g26 ac9c87744704684bd217d4090b2e35a45ff7a19d claude/fork-next-26: group 25, renderWorld, nothing turned wrong under his feet, steps through a gap for a part
+q1.21.5 10c38cbbefd690158547c48b5b4829de70ecd772 1.21.5 claude/fork-next-26-1.21.5
+q1.21.8 281306f87278aa65e47142575392a2274fd50969 1.21.8 claude/fork-next-26-1.21.8
+q1.21.10 aacf55d5fe72eb5bb5cee3a88e3336d347fc9e38 1.21.10 claude/fork-next-26-1.21.10
+q1.21.11 2ac8720baf7eb3aa59666a8688f7fc248c5b069d 1.21.11 claude/fork-next-26-1.21.11
+q26.1 b000305dc47d75f3a041fcbb15a3566646fca1ff 26.1.2 claude/fork-next-26-26.1
+q26.2 ea0bd20e4e4792b26351fe7b48ae657605581a05 26.2 claude/fork-next-26-26.2
