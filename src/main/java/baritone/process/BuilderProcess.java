@@ -304,6 +304,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_DEPTH_FROM_THE_EDGE = 3; // below our feet, and we just get to the ground of it
     private static final int MAX_STEP_BELOW = 4; // from the eyes to the top of it that is less than the reach
     private final Set<BlockPos> standsAboveSteps = new HashSet<>();
+    private final Set<BlockPos> standsBeforeGaps = new HashSet<>(); // see goalsThroughAGap
     private int ticksUntilRooms;
     private boolean pushedAside; // the part was dropped, and not by whoever wanted it
     private boolean noWayForPart; // not even one that breaks what is kept
@@ -2974,7 +2975,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             standsInVain.add(new BlockPos(feet));
             inVainFor = 0;
         }
-        if (standsAboveSteps.contains(new BlockPos(feet)) || columnBeside(bcc, feet).isPresent()) {
+        if (standsAboveSteps.contains(new BlockPos(feet)) || standsBeforeGaps.contains(new BlockPos(feet)) || columnBeside(bcc, feet).isPresent()) {
             standsInVain.add(new BlockPos(feet));
             inVainFor = 0;
         }
@@ -3159,6 +3160,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> givenUp = new ArrayList<>();
         List<BetterBlockPos> stayOpen = new ArrayList<>();
         standsAboveSteps.clear();
+        standsBeforeGaps.clear();
         incorrectPositions.forEach(pos -> {
             if (leftForLater.contains(pos)) {
                 return;
@@ -4080,7 +4082,30 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
             });
         }
-        return new GoalBreak(pos);
+        Stream<Goal> fromFurtherAway = goalsThroughAGap(bcc, BetterBlockPos.from(pos));
+        return fromFurtherAway == null ? new GoalBreak(pos) : new GoalComposite(Stream.concat(Stream.of(new GoalBreak(pos)), fromFurtherAway).toArray(Goal[]::new));
+    }
+
+    /**
+     * A step that was left under what he built on it has no room beside it any more. A block or two further away he sees it
+     * through the gap, and doesn't have to dig his way there
+     */
+    private Stream<Goal> goalsThroughAGap(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        if (part || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> isRoomForUs(bcc, pos.relative(side)) || isRoomForUs(bcc, pos.relative(side).below()))) {
+            return null;
+        }
+        List<Goal> goals = new ArrayList<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BetterBlockPos at = pos.relative(side);
+            for (int away = 2; away <= 3 && isRoom(bcc, at); away++) {
+                at = at.relative(side);
+                if (!standsInVain.contains(new BlockPos(at)) && isRoomForUs(bcc, at) && MovementHelper.canWalkOn(bcc.bsi, at.x, at.y - 1, at.z)) {
+                    goals.add(new GoalBlock(at));
+                    standsBeforeGaps.add(new BlockPos(at));
+                }
+            }
+        }
+        return goals.isEmpty() ? null : goals.stream();
     }
 
     public static class GoalAdjacent extends GoalGetToBlock {
