@@ -123,6 +123,10 @@ public final class Refused {
         changes.add(new Change(key, before, now));
     }
 
+    boolean isWaiting() {
+        return !changes.isEmpty();
+    }
+
     /**
      * The server says what is here now
      */

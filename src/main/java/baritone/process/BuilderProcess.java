@@ -3387,7 +3387,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return hasThrowaway || pretends ? placeIncorrectCost : COST_INF;
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
-                if (canPlaceSame(sch) && holdsUs(sch) && !wouldFallWrong(x, y, z, sch)) {
+                if (canPlaceSame(sch) && holdsUs(sch) && !MovementHelper.fallsAway(sch, bsi.get0(x, y - 1, z)) && !wouldFallWrong(x, y, z, sch)) {
                     if (wouldLieDown(this, new BlockPos(x, y, z), sch)) {
                         return COST_INF;
                     }
