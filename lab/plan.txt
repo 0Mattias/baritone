@@ -1,3 +1,3 @@
-# helper N, second: #farm with a light in the field's room, and the box that's flooded with lava
-N-box*2 | circling_box | g21 | 14 --only box --n 8
-N-farm2 | known_H | g21 vs fork19 | farm --times 5
+# helper N, third: into a vine on the wall around the corner from a step down, and the skills on foot
+N-corner | known_N | g21 vs headN | corner --times 5
+N-skills | skills | headN |
