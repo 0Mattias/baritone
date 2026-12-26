@@ -192,6 +192,9 @@ public class MovementAscend extends Movement {
         // start with srcUp2 since we already have its state
         // includeFalling isn't needed because of the falling check above -- if srcUp3 is falling we will have already exited with COST_INF if we'd actually have to break it
         totalCost += MovementHelper.getMiningDurationTicks(context, x, y + 2, z, srcUp2, false);
+        if (MovementHelper.isLidOnWater(srcUp2.getBlock()) && MovementHelper.isWater(context.get(x, y + 1, z)) && MovementHelper.isWater(context.get(x, y, z))) {
+            totalCost += MovementHelper.costOfLid(context, x, y + 2, z, srcUp2);
+        }
         if (totalCost >= COST_INF) {
             return COST_INF;
         }
