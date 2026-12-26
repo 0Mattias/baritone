@@ -37,7 +37,7 @@ public final class NoPicture {
         }
         Minecraft mc = Minecraft.getInstance();
         // the screen that is there while we join goes away only once the land around us has been drawn
-        return mc.level != null && mc.getOverlay() == null
-                && (mc.screen == null || mc.screen instanceof ChatScreen || mc.screen instanceof AbstractContainerScreen);
+        return mc.level != null
+                && (mc.gui.screen() == null || mc.gui.screen() instanceof ChatScreen || mc.gui.screen() instanceof AbstractContainerScreen);
     }
 }
