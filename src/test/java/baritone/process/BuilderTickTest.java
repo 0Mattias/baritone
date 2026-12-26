@@ -2908,6 +2908,37 @@ public class BuilderTickTest {
         assertTrue(goal.isInGoal(7, 65, 7) || goal.isInGoal(8, 64, 7));
     }
 
+    private void breaks(int times, BlockState what, int x) {
+        for (int i = 0; i < times; i++) {
+            builder.onBroke(new BetterBlockPos(x, 64, 4 + i % 4), what);
+        }
+        builder.onTick(false, true);
+        builder.onTick(false, true);
+    }
+
+    /**
+     * For a furnace in a closed house he took hundreds of blocks out of its walls, and put them back
+     */
+    @Test
+    public void doesNotBreakALotForOneBlock() {
+        put(7, 71, 7, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        standAt(12, 64, 12);
+        start();
+        builder.onTick(false, true);
+        breaks(100, Blocks.DIRT.defaultBlockState(), 9); // the ground is there to go through
+        breaks(100, Blocks.OAK_PLANKS.defaultBlockState(), 40); // and what's on the way there
+        breaks(100, Blocks.COBBLESTONE.defaultBlockState(), 1); // in the plan it's stone
+        breaks(16, Blocks.OAK_PLANKS.defaultBlockState(), 9);
+        assertFalse("says " + chat, builder.isPaused());
+        breaks(1, Blocks.STONE.defaultBlockState(), 1); // as it should be
+        assertTrue(builder.isPaused());
+        assertSays("without breaking a lot");
+        builder.resume();
+        breaks(16, Blocks.STONE.defaultBlockState(), 1);
+        assertFalse(builder.isPaused());
+    }
+
     @Test
     public void whatComesAndGoesIsNoWork() {
         goesRound();

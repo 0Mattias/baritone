@@ -264,6 +264,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> beenAt = new HashSet<>(); // since we last got on
     private int ticksGoingRound; // where we've been before, without getting on
     private int ticksDigging; // without getting on
+    private static final String GOING_ROUND = "I keep going back and forth here and get nothing more done. Pausing. resume to try once more, cancel to cancel";
+    private static final int MAX_BROKEN_OTHER = 16;
+    private static final int MAX_BROKEN_GROUND = 128;
+    private static final double BESIDE_THE_BUILD = 16; // on the way there from far away he may have to go through hills
+    private int brokenOther; // of what is to stay, see onBroke, since the last one that hadn't been right before
+    private int brokenGround;
+    private final LongOpenHashSet everRight = new LongOpenHashSet();
     private double ticksToDig; // for the one that we're at
     private final Set<BetterBlockPos> leftForLater = new HashSet<>(); // until everything else is done
     private boolean leftSome; // and haven't got on since
@@ -573,6 +580,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         wrong.clear();
         changed.clear();
         leftForLater.clear();
+        everRight.clear();
+        brokenOther = 0;
+        brokenGround = 0;
         getsOn();
     }
 
@@ -2016,11 +2026,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         noWayToAny = false;
-        if (isGoingRound()) {
-            if (!leavesItForLater(bcc)) {
-                return pauseGoingRound(isSafeToCancel, recursions);
+        boolean breaksTooMuch = brokenOther > MAX_BROKEN_OTHER || brokenGround > MAX_BROKEN_GROUND;
+        if (isGoingRound() || breaksTooMuch) {
+            if (!leavesItForLater(bcc) || breaksTooMuch && leftForLater.isEmpty()) {
+                return pauseGoingRound(isSafeToCancel, recursions, breaksTooMuch ? "I can't get to the rest without breaking a lot that is to stay. Pausing. resume to try once more, cancel to cancel" : GOING_ROUND);
             }
             logDebug("Got nothing done here for a while, so on with what's further away");
+            brokenOther = 0;
+            brokenGround = 0;
         }
         if (Baritone.settings().distanceTrim.value) {
             trim(bcc);
@@ -2174,7 +2187,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 if (!leftForLater.isEmpty()) {
                     if (leftSome) {
-                        return pauseGoingRound(isSafeToCancel, recursions);
+                        return pauseGoingRound(isSafeToCancel, recursions, GOING_ROUND);
                     }
                     leftForLater.clear(); // everything else is done
                     return onTick(false, isSafeToCancel, recursions + 1);
@@ -3012,6 +3025,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }
                         if (isRight) {
                             if (incorrectPositions.remove(pos)) {
+                                if (!part && everRight.add(BetterBlockPos.longHash(pos))) {
+                                    brokenOther = 0;
+                                    brokenGround = 0;
+                                }
                                 doneWithOne();
                                 attempts.remove(pos);
                                 if (!(desired.getBlock() instanceof AirBlock)) {
@@ -3123,8 +3140,29 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return !leftForLater.containsAll(incorrectPositions);
     }
 
-    private PathingCommand pauseGoingRound(boolean isSafeToCancel, int recursions) {
-        givesUpWith = "I keep going back and forth here and get nothing more done. Pausing. resume to try once more, cancel to cancel";
+    /**
+     * To be called for every block that we've broken. For one block of the plan it may take a few that are to stay: on the way
+     * there, or for room to stand. But a wall that he put back and broke again cost him hundreds
+     */
+    public void onBroke(BetterBlockPos pos, BlockState was) {
+        if (!isActive() || part || origin == null || footing.containsKey(pos) || was.getDestroySpeed(ctx.world(), pos) == 0
+                || !new AABB(origin.getX(), origin.getY(), origin.getZ(), origin.getX() + schematic.widthX(), origin.getY() + schematic.heightY(), origin.getZ() + schematic.lengthZ()).inflate(BESIDE_THE_BUILD).contains(VecUtils.getBlockPosCenter(pos))) {
+            return;
+        }
+        BlockState desired = schematic.inSchematic(pos.x - origin.getX(), pos.y - origin.getY(), pos.z - origin.getZ(), was)
+                ? schematic.desiredState(pos.x - origin.getX(), pos.y - origin.getY(), pos.z - origin.getZ(), was, approxPlaceable) : null;
+        if (desired != null && !valid(was, desired, false)) {
+            return;
+        }
+        if (desired == null && (GROUND.contains(was.getBlock()) || was.getBlock() instanceof LeavesBlock)) {
+            brokenGround++;
+        } else {
+            brokenOther++;
+        }
+    }
+
+    private PathingCommand pauseGoingRound(boolean isSafeToCancel, int recursions, String why) {
+        givesUpWith = why;
         leftForLater.clear();
         getsOn();
         return onTick(false, isSafeToCancel, recursions + 1);
