@@ -346,12 +346,12 @@ public final class CachedWorld implements ICachedWorld, Helper {
      * @return Whether all of it is saved here
      */
     private boolean bring(Path from, int x, int z, long until) {
-        CachedRegion theirs = new CachedRegion(x, z, dimension);
+        CachedRegion theirs = new CachedRegion(x, z, dimension, dimensionId);
         theirs.load(from.toString());
         CachedRegion open = getRegion(x, z);
         CachedRegion region = open;
         if (region == null) { // only for this, the whole map doesn't fit into memory
-            region = new CachedRegion(x, z, dimension);
+            region = new CachedRegion(x, z, dimension, dimensionId);
             region.load(this.directory);
         }
         region.take(theirs, until);

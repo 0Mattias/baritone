@@ -317,7 +317,7 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
             if (!invert) {
                 return null;
             }
-            long from = ChunkPos.asLong(chunkX, chunkZ);
+            long from = ChunkPos.pack(chunkX, chunkZ);
             if (sorted == null || sortedFrom != from) {
                 sorted = inFilter.longStream().boxed()
                         .sorted(Comparator.comparingLong(chunk -> Math.abs((long) ChunkPos.getX(chunk) - chunkX) + Math.abs((long) ChunkPos.getZ(chunk) - chunkZ)))
