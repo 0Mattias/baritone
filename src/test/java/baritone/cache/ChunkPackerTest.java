@@ -322,7 +322,7 @@ public class ChunkPackerTest {
             world.set(x, 11, 5, plants[x].defaultBlockState());
             world.set(x, 15, 5, Blocks.OAK_LEAVES.defaultBlockState()); // or else we'd remember the very block
         }
-        CachedChunk packed = ChunkPacker.pack(world.middleSections(), 256, 0, world.middle, world);
+        CachedChunk packed = ChunkPacker.pack(world.middleSections(), 256, 0, world.middle, world, ChunkPackerTest::numbers);
         for (int x = 0; x < plants.length; x++) {
             assertEquals(plants[x].toString(), PathingBlockType.AIR, typeAt(packed, x, 11, 5));
         }
