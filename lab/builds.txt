@@ -87,11 +87,11 @@ lakeb 31348fa978172d939df8674027ec754874558b58 claude/lakes-b: the other account
 lakec 14f3d71533cd6af153ad454a13de0ae23e4dc2ed claude/lakes-c: C23-new, and what's beside water that stays counts too
 g19 98ce0cc8ee661ed439c73aca50774439dea481a6 claude/fork-next-19: group 18 and the survival bot's skills as the review has them
 fork19 ad276ba158277d0233591bb2168f404a3d9b08ac the fork with groups 1 to 19
-g20 934710443f79a9ec665a9cf90991213e96a71989 claude/fork-next-20: walking, mining, maps, take-off and landing
-g21 427cacefe0b905edba4c7a743c7dfbb4869f300e claude/fork-next-21: group 20 and the builder's twelve
-o1.21.5 460ef9c5eef302487fe89aa66f027297146969de 1.21.5 claude/fork-next-21-1.21.5
-o1.21.8 2a4fbfafc3933373c4cad6a31bf96e379510bcab 1.21.8 claude/fork-next-21-1.21.8
-o1.21.10 699ef84a49ade09a40a82bdf20c1853654f186ab 1.21.10 claude/fork-next-21-1.21.10
-o1.21.11 b577537a9b10c6544927d71ca3778673d0a65da1 1.21.11 claude/fork-next-21-1.21.11
-o26.1 61cf964741842f1df6ef8fb5e097512a4e1213c8 26.1.2 claude/fork-next-21-26.1
-o26.2 05badd724c1bcdfb85b74d9ba0ed1f424f1b4d48 26.2 claude/fork-next-21-26.2
+g20 d5bc939253671cbf8d1192864add456665e8f9bd claude/fork-next-20: walking, mining, maps, take-off and landing
+g21 e698298eb1bc28ca6c280967b82222e8287e7a71 claude/fork-next-21: group 20 and the builder's twelve
+o1.21.5 dc4a7c9c0ebd6f6557218e293a3a3a66d14c137f 1.21.5 claude/fork-next-21-1.21.5
+o1.21.8 a5900e051ed4bfa432c6e6c88b6dfc544e39e388 1.21.8 claude/fork-next-21-1.21.8
+o1.21.10 fa48036f4ec86ef2f474203a52bd1203ddfd8a2f 1.21.10 claude/fork-next-21-1.21.10
+o1.21.11 949c287c419f65b270aa7f242921d5bc463557a6 1.21.11 claude/fork-next-21-1.21.11
+o26.1 2bdd14dc323ad7d83e3f797afa925e6e9530e97b 26.1.2 claude/fork-next-21-26.1
+o26.2 22ba6522c28bc2bda6dbc768374f96b6a4f3bca4 26.2 claude/fork-next-21-26.2
