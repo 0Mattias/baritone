@@ -840,6 +840,21 @@ public class BuilderTickTest {
     }
 
     /**
+     * It climbed up beside them again and again, and put more there to stand on
+     */
+    @Test
+    public void leavesOutWhatHasNothingToStandOn() {
+        BlockState lantern = Blocks.LANTERN.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.LANTERN, 64));
+        put(12, 64, 12, lantern);
+        builder.build("lanterns", new StaticSchematic(new BlockState[][][]{{{lantern, lantern}}}), new Vec3i(12, 64, 12));
+        builder.onTick(false, true);
+        assertTrue(builder.isPaused());
+        assertSays("Nobody can place these like that");
+        assertSays("1x " + lantern);
+    }
+
+    /**
      * It put something on one side of it after the other, and more to stand on, and then gave up
      */
     @Test
