@@ -127,3 +127,4 @@ S3c 7ce95432318e91b9917c76df298e5614e4837357 claude/known-S3: S3a, comes back to
 S3d 56caec0ceeac6257bd7daea55779fa2e4bc539e3 claude/known-S3: S3c, and jumps down from any height in creative
 S3e c9b01b37eeed515e05083422a2d306387c7a8b41 claude/known-S3: S3d, and doesn't turn round for a step on the way to the last ones
 S3f 603dbc65971fe38659990495aecfa1236c0e7059 claude/known-S3: S3e, and doesn't go down for what he came up on
+S3g 25eb54b50e2f3c2f0fc89fd9d3271be64244fb6e claude/known-S3: S3f, and doesn't turn round for the first step to one far above

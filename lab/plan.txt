@@ -1,6 +1,6 @@
-# helper S3, sixth run: the head, and what else it may have changed, new against old
-S3f-castle0 | known_S3 | S3f | castle0,keep4
-S3f-castle4 | known_S3 | S3f | castle4,castle1
-S3f-castle4s | known_S3 | S3f | castle4s,high4,high4s
-S3f-small | known_K | S3f vs g23b | roof,closed,pillar,tower
-S3f-random | known_E | S3f vs g23b | random --n 25 --first 100
+# helper S3, seventh run: the head, and what else it may have changed, new against old
+S3g-castle0 | known_S3 | S3g | castle0,keep4
+S3g-castle4 | known_S3 | S3g | castle4,castle1
+S3g-castle4s | known_S3 | S3g | castle4s,high4,high4s
+S3g-small | known_K | S3g vs g23b | roof,closed,pillar,tower
+S3g-random | known_E | S3g vs g23b | random --n 25 --first 100
