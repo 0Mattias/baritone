@@ -191,6 +191,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_WAIT_TO_DRY = 150; // water: seven blocks at 5 ticks each. lava: three or four at 30
     private static final int MAX_STAND_IN_VAIN = 10;
     private static final int MAX_WAY_TO_THE_MIDDLE = 20;
+    private static final double LEAN_ON_THE_WALL = 0.3; // with nothing there it's only a step to the side
+    private static final double LEAN_FORWARD = 0.2; // or we'd be in the way of what we place
     private static final double TO_THE_EDGE = 0.45; // from the middle of a block, and still on it
     private static final int MAX_CUT_FREE = 20; // ticks to break the plant that we stand in, see isBlindedByAPlant
     private static final int TICKS_BETWEEN_ROOMS = 5;
@@ -311,6 +313,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int ticksUntilRooms;
     private boolean pushedAside; // the part was dropped, and not by whoever wanted it
     private boolean noWayForPart; // not even one that breaks what is kept
+    private final Map<Long, Map<Long, Vec3>> leans = new HashMap<>(); // where in the block we stand on, for some of those
     private final Map<BetterBlockPos, Optional<Goal>> turned = new HashMap<>(); // for a part: where to stand to place it the right way round
     private final Map<BetterBlockPos, Integer> turnedAt = new HashMap<>(); // when that was worked out
     private int turnedTicks;
@@ -1648,8 +1651,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * The upper half of stairs ends in the middle of their side, so a click there may go past it
      */
-    private static Vec3[] whereToClick(VoxelShape shape, Direction side) {
+    private Vec3[] whereToClick(VoxelShape shape, Direction side) {
         Vec3[] middle = aabbSideMultipliers(side);
+        if (part && side.getAxis().isVertical()) { // the corners too, for what is placed beside a wall, see leansToPlace
+            return Stream.concat(Arrays.stream(middle), Stream.of(0.05, 0.95).flatMap(x -> Stream.of(new Vec3(x, middle[0].y, 0.05), new Vec3(x, middle[0].y, 0.95)))).toArray(Vec3[]::new);
+        }
         if (side.getAxis().isVertical() || Block.isShapeFullBlock(shape)) {
             return middle;
         }
@@ -2096,7 +2102,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean walkToTheMiddle(BuilderCalculationContext bcc, BetterBlockPos feet) {
         Optional<BetterBlockPos> column = mayBreakKept ? Optional.empty() : columnBeside(bcc, feet);
         Vec3 middle = column.isPresent() ? VecUtils.getBlockPosCenter(feet).add((column.get().x - feet.x) * TO_THE_EDGE, 0, (column.get().z - feet.z) * TO_THE_EDGE) : turned.entrySet().stream()
-                .filter(place -> isAtTheEdge(feet, place.getKey()) && place.getValue().isPresent() && place.getValue().get().isInGoal(feet.x, feet.y, feet.z) && incorrectPositions.contains(place.getKey()))
+                .filter(place -> (isAtTheEdge(feet, place.getKey()) || leanFrom(feet, place.getKey()) != null) && place.getValue().isPresent() && place.getValue().get().isInGoal(feet.x, feet.y, feet.z) && incorrectPositions.contains(place.getKey()))
                 .map(place -> whereToStandIn(feet, place.getKey())).findFirst().orElseGet(() -> VecUtils.getBlockPosCenter(feet));
         double x = middle.x - ctx.player().getX();
         double z = middle.z - ctx.player().getZ();
@@ -2176,11 +2182,57 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private Optional<Goal> standsToPlace(BetterBlockPos pos, BlockState desired) {
+        leans.remove(pos.asLong());
         List<Goal> stands = standsToPlace(pos, desired, true);
+        if (stands.isEmpty() && part) {
+            stands = leansToPlace(pos, desired);
+        }
         if (stands.isEmpty() && (part || !(ctx.world().getBlockState(pos).getBlock() instanceof AirBlock))) {
             stands = standsToPlace(pos, desired, false); // it has to put something under its feet first
         }
         return stands.isEmpty() ? Optional.empty() : Optional.of(new GoalComposite(stands.toArray(new Goal[0])));
+    }
+
+    /**
+     * Stairs that go up along a wall away from another one: where to stand for that is in the wall. With our back to it we
+     * look the right way from beside them too, though not from the middle of a block
+     */
+    private List<Goal> leansToPlace(BetterBlockPos pos, BlockState desired) {
+        List<Goal> stands = new ArrayList<>();
+        double eyes = ctx.player().getEyeHeight(Pose.CROUCHING);
+        double reach = ctx.playerController().getBlockReachDistance() - 0.2;
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
+        BlockPos below = pos.below();
+        VoxelShape shape = bsi.get0(below).getShape(ctx.world(), below);
+        if (shape.isEmpty() || !canBeClicked(bsi, below)) {
+            return stands;
+        }
+        AABB aabb = shape.bounds();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos stand = pos.relative(side);
+            if (standsInVain.contains(stand) || !MovementHelper.canWalkOn(bsi, stand.getX(), stand.getY() - 1, stand.getZ())
+                    || !MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY(), stand.getZ()) || !MovementHelper.canWalkThrough(bsi, stand.getX(), stand.getY() + 1, stand.getZ())) {
+                continue;
+            }
+            for (Direction wall : new Direction[]{side.getClockWise(), side.getCounterClockWise()}) {
+                Vec3 lean = Vec3.atBottomCenterOf(stand).add(wall.getStepX() * LEAN_ON_THE_WALL - side.getStepX() * LEAN_FORWARD, 0, wall.getStepZ() * LEAN_ON_THE_WALL - side.getStepZ() * LEAN_FORWARD);
+                Vec3 from = lean.subtract(wall.getStepX() * 0.1, 0, wall.getStepZ() * 0.1).add(0, eyes, 0); // no nearer to it than that
+                for (Vec3 at : whereToClick(shape, Direction.DOWN)) {
+                    Vec3 click = new Vec3(below.getX() + aabb.minX * at.x + aabb.maxX * (1 - at.x), below.getY() + aabb.maxY, below.getZ() + aabb.minZ * at.z + aabb.maxZ * (1 - at.z));
+                    if (canPlaceFrom(ctx.world(), from, click, below, Direction.DOWN, reach, desired)) {
+                        leans.computeIfAbsent(pos.asLong(), there -> new HashMap<>()).put(stand.asLong(), lean);
+                        stands.add(new GoalStand(stand, pos.y));
+                        break;
+                    }
+                }
+            }
+        }
+        return stands;
+    }
+
+    private Vec3 leanFrom(BlockPos stand, BlockPos pos) {
+        Map<Long, Vec3> there = leans.get(pos.asLong());
+        return there == null ? null : there.get(stand.asLong());
     }
 
     private List<Goal> standsToPlace(BetterBlockPos pos, BlockState desired, boolean onGround) {
@@ -2260,7 +2312,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * In the middle of that block, or nearer to such a hole
      */
-    private static Vec3 whereToStandIn(BlockPos stand, BlockPos pos) {
+    private Vec3 whereToStandIn(BlockPos stand, BlockPos pos) {
+        Vec3 lean = leanFrom(stand, pos);
+        if (lean != null) {
+            return lean;
+        }
         Vec3 middle = Vec3.atBottomCenterOf(stand);
         return isAtTheEdge(stand, pos) ? middle.add((pos.getX() - stand.getX()) * LEAN_OVER, 0, (pos.getZ() - stand.getZ()) * LEAN_OVER) : middle;
     }

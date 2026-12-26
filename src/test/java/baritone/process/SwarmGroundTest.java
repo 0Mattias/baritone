@@ -606,6 +606,42 @@ public class SwarmGroundTest {
     }
 
     /**
+     * The first step up along a wall, in a corner of the room. One would have to stand in the other wall to look that way
+     */
+    @Test
+    public void placesTheFirstStepInACorner() {
+        for (int i = 6; i <= 9; i++) {
+            for (int y = 64; y < 67; y++) {
+                this.yard.put(7, y, i, Blocks.OAK_PLANKS);
+                this.yard.put(i, y, 9, Blocks.OAK_PLANKS);
+            }
+        }
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_STAIRS, 1));
+        final BlockState east = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST);
+        final Goal goal = this.buildOne(east).goal;
+        assertNotNull(goal);
+        assertTrue("" + goal, goal.isInGoal(8, 64, 7));
+        this.yard.standAt(8.5, 64, 7.5);
+        boolean walks = false;
+        boolean places = false;
+        double x = 8.5;
+        double z = 7.5;
+        for (int tick = 0; tick < 60 && !places; tick++) {
+            this.yard.baritone.getInputOverrideHandler().clearAllKeys();
+            this.builderTick(false);
+            if (this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD)) {
+                walks = true;
+                x = Math.max(8.3, x - 0.05);
+                z = Math.min(7.7, z + 0.03);
+                this.yard.standAt(x, 64, z);
+            }
+            places = this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK) && !this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD);
+        }
+        assertTrue("leans on the wall", walks);
+        assertTrue("and looks where to click", places);
+    }
+
+    /**
      * A path ends at the edge of its last block, where somebody may still have a leg in the place of what he came to put there
      */
     @Test
