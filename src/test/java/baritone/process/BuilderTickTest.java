@@ -79,6 +79,7 @@ import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
@@ -838,6 +839,23 @@ public class BuilderTickTest {
         PathingCommand command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, goesInto(command, 10, 65, 3) && goesInto(command, 10, 65, 5));
         assertFalse("goes to " + command.goal, goesInto(command, 11, 64, 4));
+    }
+
+    @Test
+    public void putsSomethingWhereAnUpperTrapdoorHangs() {
+        BlockState trapdoor = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.TOP).setValue(TrapDoorBlock.FACING, Direction.EAST);
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_TRAPDOOR, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(3, 64, 14);
+        builder.build("trapdoor", new StaticSchematic(new BlockState[][][]{{{trapdoor}}}), new Vec3i(10, 65, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 9, 66, 10));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 66, 10) || goesInto(command, 10, 66, 9));
+        put(9, 65, 10, Blocks.DIRT);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 65, 10));
     }
 
     /**

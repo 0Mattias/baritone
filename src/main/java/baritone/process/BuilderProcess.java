@@ -2640,6 +2640,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return MovementHelper.canWalkOnBlockState(state) != Ternary.NO;
     }
 
+    // once what it was put against is gone again
+    private static boolean staysInTheAir(BlockState state) {
+        return holdsUs(state) || state.getBlock() instanceof TrapDoorBlock;
+    }
+
     /**
      * Whether it's worth going there with one of those
      */
@@ -2943,11 +2948,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 } else {
                     boolean liesDown = !part && containsBlockState(approxPlaceable, desired) && wouldLieDown(bcc, pos, desired);
                     (liesDown || mayDependOnTheSpot(bcc, pos, desired) || gaveUpOn(pos) && containsBlockState(approxPlaceable, desired) ? noWayToPlace : missing).merge(desired, 1, Integer::sum);
-                    if (!part && (liesDown || isUpToTheClick(bcc.bsi, pos, desired)) && holdsUs(desired) && !gaveUpOn(pos)
+                    if (!part && (liesDown || isUpToTheClick(bcc.bsi, pos, desired)) && staysInTheAir(desired) && !gaveUpOn(pos)
                             && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && sidesToClickOn(bcc, pos, desired).isEmpty()) {
                         inTheAir.add(pos);
                     }
-                    if (!part && gaveUpOn(pos) && isUpToTheClick(bcc.bsi, pos, desired) && holdsUs(desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                    if (!part && gaveUpOn(pos) && isUpToTheClick(bcc.bsi, pos, desired) && staysInTheAir(desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
                         givenUp.add(pos);
                     }
                     if (!part && isUpToTheClick(bcc.bsi, pos, desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !waitsForTheOneBelow(bcc.bsi, pos)
@@ -3530,7 +3535,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (BetterBlockPos pos : placeable) {
             BlockState there = bcc.bsi.get0(pos);
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-            if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !holdsUs(desired) || !isUpToTheClick(bcc.bsi, pos, desired)) {
+            if (!(there.getBlock() instanceof AirBlock) || desired == null || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !staysInTheAir(desired) || !isUpToTheClick(bcc.bsi, pos, desired)) {
                 continue; // a torch would only fall off again with it
             }
             Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
@@ -3560,6 +3565,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             behind = desired.getValue(BlockStateProperties.FACING);
         } else if (block instanceof AbstractFurnaceBlock || block instanceof ChestBlock) {
             behind = desired.getValue(HorizontalDirectionalBlock.FACING);
+        } else if (block instanceof TrapDoorBlock) {
+            return side.getAxis().isHorizontal() && side != desired.getValue(TrapDoorBlock.FACING).getOpposite(); // it hangs on what we click on
         } else {
             return false;
         }
