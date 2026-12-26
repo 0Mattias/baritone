@@ -49,6 +49,7 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
     private IChunkFilter filter;
 
     private int distanceCompleted;
+    private int listCompleted; // the same for a list
 
     private final Death death;
     private final InTheWay inTheWay;
@@ -71,6 +72,7 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
         inTheWay.forget();
         explorationOrigin = new BlockPos(centerX, 0, centerZ);
         distanceCompleted = 0;
+        listCompleted = 0;
     }
 
     @Override
@@ -173,14 +175,18 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
      * When only a few chunks may be explored at all, going round and round until they turn up can take for ever: one can be
      * on the list twice, or be a million blocks away
      */
-    private static Goal[] closestUncachedOf(long[] listed, int chunkX, int chunkZ, IChunkFilter filter) {
+    private Goal[] closestUncachedOf(long[] listed, int chunkX, int chunkZ, IChunkFilter filter) {
         List<Goal> goals = new ArrayList<>();
-        for (long chunk : listed) {
+        for (int i = Math.min(listCompleted, listed.length); i < listed.length; i++) {
+            long chunk = listed[i];
             int x = ChunkPos.getX(chunk);
             int z = ChunkPos.getZ(chunk);
             Status status = filter.isAlreadyExplored(x, z);
             if (status == Status.UNKNOWN) {
                 return null; // awaiting load
+            }
+            if (status == Status.EXPLORED && goals.isEmpty()) {
+                listCompleted = i + 1; // the regions of those can be out of memory again, and there can be a lot of them
             }
             if (status == Status.NOT_EXPLORED) {
                 goals.add(goalBeyond(chunkX, chunkZ, x - chunkX, z - chunkZ));
@@ -188,6 +194,9 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
                     break;
                 }
             }
+        }
+        if (goals.isEmpty()) {
+            listCompleted = 0; // one of the first ones has to be explored again
         }
         return goals.isEmpty() ? null : goals.toArray(new Goal[0]); // the last one can have been cached since we counted them
     }
