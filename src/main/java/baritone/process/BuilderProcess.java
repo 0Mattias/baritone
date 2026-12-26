@@ -278,6 +278,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> closed = new HashSet<>(); // and what isn't. a room is asked about once for every place in it
     private Set<BetterBlockPos> goingToPlace = Collections.emptySet(); // as of the last tick
     private final Set<BetterBlockPos> turning = new HashSet<>(); // the same, with those of a part that have to be turned
+    private boolean keepsFooting; // on the way to put something beside one of those
     private List<BetterBlockPos> nothingToClickOn = Collections.emptyList(); // when that's all there is left to place
     private static final int MAX_STEPS_UP = 8; // he climbs up to those beside it
     private volatile LongOpenHashSet onlyOnesToClickOn = new LongOpenHashSet(); // see findOnlyOnesToClickOn. replaced and never changed, searches read it
@@ -1230,7 +1231,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !isRight(bcc, x, y, z, curr, desired) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
-                        if (isStep(pos, curr, desired)) {
+                        if (isStep(pos, curr, desired) || keepsFooting && isFooting(curr, desired)) {
                             continue;
                         }
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
@@ -2832,6 +2833,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 && !(current.getBlock() instanceof FallingBlock) && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
     }
 
+    private static boolean isFooting(BlockState current, BlockState desired) {
+        return desired.getBlock() instanceof AirBlock && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
+    }
+
     private void getsOn() {
         ticksGoingRound = 0;
         beenAt.clear();
@@ -3333,6 +3338,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         nothingToClickOn = placeable.isEmpty() ? inTheAir : Collections.emptyList();
         turning.addAll(placeable);
         onlyOnesToClickOn = findOnlyOnesToClickOn(bcc, turning, nothingToClickOn);
+        // for a part, what it climbs on to get up there stays for so long. else it would take that down first, and put it there again
+        keepsFooting = part && toTurn.isEmpty() && placeable.isEmpty() && !turnedUnknown && bcc.hasThrowaway && inTheAir.stream().anyMatch(pos -> !goalsToPutSomethingBeside(bcc, pos, Collections.emptySet()).isEmpty());
         List<Goal> toBreak = new ArrayList<>();
         // all of the top first. through a lid that is on there already we'd drop into a hole, and not get out of it any more
         int openTop = !bcc.hasThrowaway || mayBreakKept ? Integer.MIN_VALUE : sourceLiquids.stream().filter(pos -> isOpenOnTop(bcc, pos)).mapToInt(pos -> pos.y).max().orElse(Integer.MIN_VALUE);
@@ -3340,7 +3347,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         breakable.stream()
                 .filter(pos -> pos.y >= openTop && !(anyOpen && isLid(bcc, pos)))
                 .filter(pos -> sourceLiquids.isEmpty() || !waterFirst(bcc, pos.x, pos.y, pos.z))
-                .filter(pos -> !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)))
+                .filter(pos -> !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)) && !(keepsFooting && isFooting(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)))))
                 .forEach(pos -> toBreak.add(breakGoal(pos, bcc)));
         List<Goal> toPlace = new ArrayList<>(toTurn);
         // List.contains for every position was quadratic, and placeable is in the thousands on a big build
@@ -4485,6 +4492,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         attempts.clear();
         goingToPlace = Collections.emptySet();
         turning.clear();
+        keepsFooting = false;
         nothingToClickOn = Collections.emptyList();
         onlyOnesToClickOn = new LongOpenHashSet();
         lastOne = null;

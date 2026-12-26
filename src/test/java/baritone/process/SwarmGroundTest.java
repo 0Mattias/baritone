@@ -553,6 +553,40 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It took down what it had climbed on as soon as it saw that, and climbed up there again, for ever
+     */
+    @Test
+    public void keepsWhatItClimbsOnUntilThatIsThere() {
+        final BlockState[][][] high = new BlockState[1][1][4];
+        Arrays.fill(high[0][0], Blocks.STONE_BRICKS.defaultBlockState());
+        high[0][0][3] = slab(SlabType.TOP);
+        this.yard.file("high.schem", high);
+        for (int y = 64; y < 67; y++) {
+            this.yard.put(8, y, 8, Blocks.STONE_BRICKS);
+        }
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_SLAB, 1));
+        this.yard.stand(9, 64, 10);
+        this.start(SwarmTask.build("w", "high.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 67, 8), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 5; tick++) {
+            command = this.builderTick(false);
+        }
+        this.yard.put(9, 64, 9, Blocks.DIRT);
+        this.yard.put(9, 65, 9, Blocks.DIRT);
+        this.ground.isPlacing(new BlockPos(9, 64, 9), new ItemStack(Items.DIRT));
+        this.ground.isPlacing(new BlockPos(9, 65, 9), new ItemStack(Items.DIRT));
+        for (int tick = 0; tick < 60; tick++) {
+            this.yard.baritone.getInputOverrideHandler().clearAllKeys();
+            command = this.builderTick(false);
+            assertFalse("digs", this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT));
+        }
+        assertNotNull(command.goal);
+        assertFalse("" + command.goal, command.goal.toString().contains("GoalBreak"));
+        assertTrue("" + command.goal, command.goal.isInGoal(8, 68, 9));
+    }
+
+    /**
      * What it puts there would be in the way of whoever builds the next part
      */
     @Test
