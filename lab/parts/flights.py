@@ -53,7 +53,7 @@ def server(lab, seed, view, name="server"):
 def run(lab, more):
     a = argparse.ArgumentParser(); a.add_argument("what", choices=["shaft", "routes"]); a.add_argument("--only", default=""); a.add_argument("--n", type=int, default=1)
     a.add_argument("--view", type=int, default=12); a.add_argument("--set", action="append", default=[]); a.add_argument("--vs", action="store_true"); a.add_argument("--fresh", action="store_true"); a.add_argument("--warm", action="store_true")  # warm: one flight more on each route first, which makes the land and doesn't count
-    a = a.parse_args(more)
+    a = a.parse_args(more); a.set = [x.replace("=", " ") for x in a.set]  # the plan can't have a blank in a word
     if a.what == "shaft": return shaft(lab, a)
     names = list(ROUTES) if a.only in ("", "all") else a.only.split(",")
     tally = {}
@@ -69,6 +69,7 @@ def run(lab, more):
                     t = tally.setdefault(build, []); t.append((n, f))
                     lab.say(f"FLIGHT {build} {n} {i + 1}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} health lost in {len(f['hurt'])} hits, {f['off']} from the goal, {f['late']} ticks over 250 ms"
                             f". Mac, 21 flights: {ROUTES[n]['mac']['ticks_middle']} ticks, {ROUTES[n]['mac']['rockets_middle']} rockets, {ROUTES[n]['mac']['clean']} clean")
+                    if not f["glided"]: lab.say(f"    never glided. Place, speed, flags at the start, after 1, 2, 5 and 30 s: {[(f['rows'][i][3], f['rows'][i][4], f['rows'][i][10]) for i in (0, 20, 40, 100, 600) if i < len(f['rows'])]}")
                     if f["end"] != "LANDED" or f["hurt"]: lab.say("    chat: " + " | ".join([l for l in f["chat"] if not re.search("still moving|cached region", l)][-14:])[:1500] + (f" ; ticks after it began to look for a landing spot, and after it found one: {f['hit']}" + f" ; hurt at {[f['rows'][i][3] for i, _ in f['hurt'][:4]]}, flags {[f['rows'][i][10] for i, _ in f['hurt'][:4]]}, a second before {[(f['rows'][max(0, i - 20)][3], f['rows'][max(0, i - 20)][10]) for i, _ in f['hurt'][:1]]}" if f["hurt"] else ""))
             g.stop()
         s.stop()

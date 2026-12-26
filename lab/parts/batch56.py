@@ -91,8 +91,8 @@ fill 10 -60 3432 18 -56 3432 stone"""); cocoa = [b.fill(f"fill {x} -60 3400 {x} 
 
 
 def c5_5(b):
-    "Cocoa on stripped logs"
-    b.clean(); b.c("tp @p 50.5 -60 3505.5", "(3 s)", "fill 60 -60 3500 60 -60 3504 stripped_jungle_log", "item replace entity @p hotbar.0 with cocoa_beans 64"); b.sees((60, -60, 3500, 60, -60, 3504), "stripped_jungle_log", 5); b.t("#farm", "(60 s)"); n = b.fill("fill 58 -60 3498 62 -60 3506 stone replace cocoa")
+    "Cocoa on stripped logs, with a range: without one, and with no pod near, they could be somebody's house"
+    b.clean(); b.c("tp @p 50.5 -60 3505.5", "(3 s)", "fill 60 -60 3500 60 -60 3504 stripped_jungle_log", "item replace entity @p hotbar.0 with cocoa_beans 64"); b.sees((60, -60, 3500, 60, -60, 3504), "stripped_jungle_log", 5); b.t("#farm 20", "(60 s)"); n = b.fill("fill 58 -60 3498 62 -60 3506 stone replace cocoa")
     judge(b, "5.5", c5_5, n == 12, f"{n} beans planted", "12"); b.t("#stop"); b.c("fill 58 -60 3498 62 -60 3506 air")
 
 

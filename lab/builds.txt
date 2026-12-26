@@ -20,12 +20,6 @@ group1 e586cccae31ce30350a80926f82566300a280ab0  1.21.4 of the fork since Decemb
 g5 0b7989848290e24160cba6e6ed5ea0075447840b  claude/fork-next-5
 all ff8e6db4e5e48f8f97250171caa9c6114f7ce19f  claude/fork-next-5
 six 372c5b6c79bbf89bee8f6adf256eb0b1776fdbdf  claude/fork-next-6, the small group on top
-m1.21.5 20afba4f0e4cfa309c83f0dabb3f967955bd830a 1.21.5 claude/fork-next-6-1.21.5
-m1.21.8 d9e821e473056e63c151d1db311a4a4283ca8423 1.21.8 claude/fork-next-6-1.21.8
-m1.21.10 e7eebdec7f01c369e619c34e4d2cc44489a3741d 1.21.10 claude/fork-next-6-1.21.10
-m1.21.11 4b433acda505b90f4d73f7d81dd951550ea037cc 1.21.11 claude/fork-next-6-1.21.11
-m26.1 1acef2fc882e5d9d958c9e75eb6671bb554af759 26.1.2 claude/fork-next-6-26.1
-m26.2 51565e18d0ca0d11d3b76f714926d10aec8ee3a9 26.2 claude/fork-next-6-26.2
 seven 8129ad2b21ea6c0c359b2ae5100b38452c194f73  claude/fork-next-7, the circling late mends, the step back and powder snow on top
 eight 2bd0488564534f54e92bd65c8fbbe8edecfc8c83  claude/fork-next-8, the company account's finds and the review's two mends on top
 k1.21.5 ce1bc96f1ccc23c973c975767a17f45c6aa20634 1.21.5 claude/fork-next-8-1.21.5
@@ -91,17 +85,13 @@ fork17 746863876767c63feedf60f0326c8f4b0082c361 1.21.4 since group 17
 lakea 870ddb4f6fbe9f567ca397e3ace02a8d7b425238 claude/lakes-a: water below a dam stays as long as the dam
 lakeb 31348fa978172d939df8674027ec754874558b58 claude/lakes-b: the other account's C23-new, a look
 lakec 14f3d71533cd6af153ad454a13de0ae23e4dc2ed claude/lakes-c: C23-new, and what's beside water that stays counts too
-g18 d5303413a954cd7546247dcc3aa11cf7687ac3ce claude/fork-next-18: #mine says that a tool is missing, and shafts below a lake come to an end
-m1.21.5 f21e164be38c33afaae223f0e3bdfad67d779cc2 1.21.5 claude/fork-next-18-1.21.5
-m1.21.8 b74a15082d2492914f8ceaa0adfb90f7f0a80e24 1.21.8 claude/fork-next-18-1.21.8
-m1.21.10 59b8d9ac3948a430d73f40415aef63713fec1a32 1.21.10 claude/fork-next-18-1.21.10
-m1.21.11 e0cf3af722e04115fa8ceca7ec33d8100e2c46d9 1.21.11 claude/fork-next-18-1.21.11
-m26.1 cc49e8ff80073ea45f29b194f2b2f004cb4e9632 26.1.2 claude/fork-next-18-26.1
-m26.2 73903244dd83e381dd8f826579f82bc6baa2bea2 26.2 claude/fork-next-18-26.2
 g19 98ce0cc8ee661ed439c73aca50774439dea481a6 claude/fork-next-19: group 18 and the survival bot's skills as the review has them
-n1.21.5 a0f25b55d0b5c64e9157bc245860dc7412eb404f 1.21.5 claude/fork-next-19-1.21.5
-n1.21.8 a515b74c2e4cd96ae1d40305bdac152597232276 1.21.8 claude/fork-next-19-1.21.8
-n1.21.10 76759a5f2a5ff7ccee00149e8d9580fc8372f1b2 1.21.10 claude/fork-next-19-1.21.10
-n1.21.11 e4f4e409b776fe347f87b8945a3ac2a1a517d75c 1.21.11 claude/fork-next-19-1.21.11
-n26.1 3502f06551c39fa47c5c4ebf14f9f437a2774727 26.1.2 claude/fork-next-19-26.1
-n26.2 e731b5bcc32ebd68e179502a0e9eb61b37ccf449 26.2 claude/fork-next-19-26.2
+fork19 ad276ba158277d0233591bb2168f404a3d9b08ac the fork with groups 1 to 19
+g20 934710443f79a9ec665a9cf90991213e96a71989 claude/fork-next-20: walking, mining, maps, take-off and landing
+g21 427cacefe0b905edba4c7a743c7dfbb4869f300e claude/fork-next-21: group 20 and the builder's twelve
+o1.21.5 460ef9c5eef302487fe89aa66f027297146969de 1.21.5 claude/fork-next-21-1.21.5
+o1.21.8 2a4fbfafc3933373c4cad6a31bf96e379510bcab 1.21.8 claude/fork-next-21-1.21.8
+o1.21.10 699ef84a49ade09a40a82bdf20c1853654f186ab 1.21.10 claude/fork-next-21-1.21.10
+o1.21.11 b577537a9b10c6544927d71ca3778673d0a65da1 1.21.11 claude/fork-next-21-1.21.11
+o26.1 61cf964741842f1df6ef8fb5e097512a4e1213c8 26.1.2 claude/fork-next-21-26.1
+o26.2 05badd724c1bcdfb85b74d9ba0ed1f424f1b4d48 26.2 claude/fork-next-21-26.2
