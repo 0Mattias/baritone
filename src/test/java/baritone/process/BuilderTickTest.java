@@ -2593,4 +2593,52 @@ public class BuilderTickTest {
             ticks(10, i -> { });
         }
     }
+
+    /**
+     * An upright log is how the item says, but it only gets upright from a click on what is below or above it
+     */
+    @Test
+    public void leavesTheOnlyBlockToClickOnForAnUprightLog() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        put(10, 64, 4, Blocks.STONE); // nothing to click on: that would only lay it down
+        builder.build("log", new StaticSchematic(new BlockState[][][]{{{air, Blocks.OAK_LOG.defaultBlockState()}}}), new Vec3i(10, 64, 5));
+        put(10, 64, 5, Blocks.COBBLESTONE); // what he climbed on
+        standAt(12, 64, 5);
+        lookingAt = new BlockPos(10, 64, 5);
+        builder.onTick(false, false); // on the way, and knows by now what there is to place
+        ticks(10, i -> { });
+        assertFalse("takes away what the log has to stand on", clicks());
+        put(10, 65, 5, Blocks.OAK_LOG);
+        ticks(10, i -> { });
+        assertTrue("and once it's there that goes", clicks());
+    }
+
+    /**
+     * To click on for a log that lies there has to be something beside it, two high here. One high he took it out again
+     */
+    @Test
+    public void goesOnUpToPutSomethingBesideIt() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.X);
+        set(settings.allowPlace, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        builder.build("log", new StaticSchematic(new BlockState[][][]{{{air, air}}, {{air, log}}, {{air, air}}}), new Vec3i(9, 64, 5));
+        standAt(11, 64, 5);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 5) && goesInto(command, 9, 66, 5));
+        put(11, 64, 5, Blocks.COBBLESTONE);
+        standAt(11, 65, 5);
+        lookingAt = new BlockPos(11, 64, 5);
+        for (int i = 0; i < 3; i++) {
+            command = builder.onTick(false, true);
+            assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 5));
+            assertFalse("takes out what he stands on", clicks());
+        }
+        put(11, 64, 5, Blocks.DIAMOND_BLOCK); // that's not from him
+        builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, clicksWithinASecond() || !goesInto(builder.onTick(false, true), 11, 66, 5));
+    }
 }
