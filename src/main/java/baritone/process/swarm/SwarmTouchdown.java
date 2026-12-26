@@ -79,6 +79,13 @@ final class SwarmTouchdown {
     }
 
     /**
+     * Whether there's no way up from here, because it has just flown up against something or would touch nothing a little lower
+     */
+    static boolean isUnderRoof(final SwarmBot.Body body) {
+        return Math.abs(body.motion().y) < 1e-3 || !body.touches(body.position().subtract(0, CLEARANCE, 0));
+    }
+
+    /**
      * The health that it takes to hold this look from here on, or more than the most when it is more than that
      */
     private static double harm(final SwarmBot.Body body, final Vec3 look, final boolean boosted, final double fallen, final double most) {
@@ -137,6 +144,9 @@ final class SwarmTouchdown {
         if (ground == 0) {
             // it would fall on. whoever has no speed left and looks up does that, and level it would float down
             harm += Math.max(0, -move.y - SINK) * SINK_COST;
+        }
+        if (harm >= body.health()) {
+            harm += NOWHERE; // or it would rather die at a wall than come out over lava, which it can still leave
         }
         return harm < most ? harm + wet(body, pos, ground > 0) : harm;
     }
