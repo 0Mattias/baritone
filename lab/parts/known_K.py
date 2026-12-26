@@ -58,7 +58,7 @@ def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, befor
     secs = time.monotonic() - t0; trace = track(b, look, (x, y, z)) if line == "no last word" else ""; time.sleep(.6); end = b.g.state()["pos"]; b.t("#stop"); time.sleep(.3); miss, over = count(); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
     done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in ps[:5]); at_ = " ".join(f"{v - o:.1f}" for v, o in zip(end, (x, y, z)))
     r = dict(name=name, done=done, miss=len(miss), over=len(over), secs=secs, idle=idle, died=died, line=f"{name}: {'done' if done else line.replace('[Baritone] ', '')[:140]} after {secs:.0f} s, {len(miss)} of {len(cells)} missing ({show(miss)}), {len(over)} too many ({show(over)}), {idle:.0f} s without a change, he's at {at_}{', DIED' if died else ''}")
-    b.lab.say("  " + r["line"], *(["    " + trace] if trace else [])); return r
+    b.lab.say("  " + r["line"] + ("\n    " + trace if trace else "")); return r
 
 
 def report(b, number, doc, runs):
