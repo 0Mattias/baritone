@@ -2010,6 +2010,25 @@ public class BuilderTickTest {
         player.zo = z + 0.85;
     }
 
+    /**
+     * It dug around below the lake to get at it, and stayed down there
+     */
+    @Test
+    public void leavesRockBehindItsDams() {
+        clearHoles(new Block[]{Blocks.STONE, Blocks.STONE}, new Block[]{Blocks.AIR, Blocks.STONE});
+        // held back by the one above it and the one beside it. the ground on its other sides has the lake behind it too
+        for (BlockPos lake : new BlockPos[]{new BlockPos(11, 63, 9), new BlockPos(13, 62, 10), new BlockPos(9, 62, 10), new BlockPos(11, 62, 8), new BlockPos(11, 62, 12), new BlockPos(10, 61, 10)}) {
+            put(lake.getX(), lake.getY(), lake.getZ(), Blocks.WATER);
+        }
+        standAt(12, 64, 11);
+        for (int tick = 0; tick < 20 && builder.isActive(); tick++) {
+            builder.onTick(false, true);
+            assertFalse("opens a dam", clicks());
+        }
+        assertSays("Left 3 blocks standing");
+        assertFalse(builder.isActive());
+    }
+
     @Test
     public void opensTheLidOfAPitFromAbove() {
         PathingCommand command = clearHoles(new Block[]{Blocks.DIRT, Blocks.WATER});

@@ -981,7 +981,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (current.getFluidState().isSource() && !valid(current, desired, false)) {
                 wet.add(pos);
             }
-        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) ? isHeldBack(bcc, x, y, z) : holdsBackTheLake(bcc, x, y, z, current, desired))) {
+        } else if (!(current.getBlock() instanceof AirBlock) && (wet.remove(pos) ? isHeldBack(bcc, x, y, z) : holdsBackTheLake(bcc, x, y, z, current, desired) || isShutOff(bcc, x, y, z))) {
             LongOpenHashSet more = new LongOpenHashSet(dams);
             more.add(pos);
             // we only fill in from above, and what's below a dam has just lost its way in. so that stays water
@@ -1010,6 +1010,28 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return false;
+    }
+
+    /**
+     * Rock with nothing but dams and the lake around it. There's no way to that without opening one of them
+     */
+    private boolean isShutOff(BuilderCalculationContext bcc, int x, int y, int z) {
+        if (dams.isEmpty()) {
+            return false;
+        }
+        boolean behindDams = false;
+        for (Direction side : Direction.values()) {
+            int sideX = x + side.getStepX();
+            int sideY = y + side.getStepY();
+            int sideZ = z + side.getStepZ();
+            BlockState there = bcc.bsi.get0(sideX, sideY, sideZ);
+            boolean isDam = isDam(dams, sideX, sideY, sideZ, there);
+            if (!isDam && !(bcc.isBeyondTheEdge(sideX, sideY, sideZ) && (there.getFluidState().isSource() || !(there.getBlock() instanceof AirBlock) && MovementHelper.avoidBreaking(bcc.bsi, sideX, sideY, sideZ, there)))) {
+                return false;
+            }
+            behindDams |= isDam;
+        }
+        return behindDams;
     }
 
     /**
@@ -1051,7 +1073,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         LongOpenHashSet needed = new LongOpenHashSet(dams);
         needed.removeIf((long there) -> {
             BlockPos pos = BlockPos.of(there);
-            boolean isDry = !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ())
+            boolean isDry = !isHeldBack(bcc, pos.getX(), pos.getY(), pos.getZ()) && !isShutOff(bcc, pos.getX(), pos.getY(), pos.getZ())
                     && !(bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock); // for as long as the one above it is needed
             if (!isDry || bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ())) {
                 return isDry;
