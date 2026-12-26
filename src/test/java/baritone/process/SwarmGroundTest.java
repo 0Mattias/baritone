@@ -17,6 +17,11 @@
 
 package baritone.process;
 
+import net.minecraft.world.level.block.state.properties.StairsShape;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import baritone.utils.BlockStateInterface;
+import baritone.utils.schematic.StaticSchematic;
 import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.api.pathing.goals.Goal;
@@ -607,6 +612,58 @@ public class SwarmGroundTest {
         assertNotNull(command.goal);
         assertTrue("" + command.goal, command.goal.isInGoal(8, 65, 9));
         assertFalse("" + command.goal, command.goal.isInGoal(8, 65, 7));
+    }
+
+    /**
+     * What somebody had stood on lies under a block of the house, with walls around it but for a gap one high
+     */
+    @Test
+    public void takesOutAStepThroughTheGapOfItsPart() {
+        final BlockState[][][] hole = {{{Blocks.AIR.defaultBlockState()}}};
+        this.yard.file("hole.schem", hole);
+        for (final int[] at : new int[][]{{9, 64, 5}, {10, 64, 4}, {10, 64, 6}, {10, 65, 5}, {11, 65, 5}}) {
+            this.yard.put(at[0], at[1], at[2], Blocks.STONE);
+        }
+        this.yard.put(10, 64, 5, Blocks.COBBLESTONE);
+        this.yard.stand(14, 64, 9);
+        this.start(SwarmTask.build("w", "hole.schem", new int[]{10, 64, 5}, new SwarmBox(10, 64, 5, 10, 64, 5), null, List.of()));
+        final PathingCommand command = this.builderTick(false);
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(12, 64, 5));
+        assertFalse("" + command.goal, command.goal.isInGoal(8, 64, 5));
+    }
+
+    /**
+     * He looks south, so a chest he puts under himself looks north. One that has to look south came out again, chest and
+     * all, and that took longer than some dirt
+     */
+    @Test
+    public void standsOnNothingThatWouldBeTurnedWrong() {
+        this.yard.stand(8, 64, 8);
+        assertEquals("the chest itself", 0, this.standsOn(Blocks.CHEST.defaultBlockState(), 8, 64, 8)); // north
+        assertEquals("dirt", 1, this.standsOn(Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH), 8, 64, 8));
+        assertEquals("an upright one goes under him", 0, this.standsOn(Blocks.OAK_LOG.defaultBlockState(), 8, 64, 8));
+        assertEquals("in front of him it would lie", 1, this.standsOn(Blocks.OAK_LOG.defaultBlockState(), 9, 63, 8));
+        assertEquals("one that lies like that", 0, this.standsOn(Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X), 9, 63, 8));
+        assertEquals("the one beside it makes the corner", 0, this.standsOn(Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH).setValue(StairBlock.SHAPE, StairsShape.INNER_LEFT), 8, 64, 8));
+        this.yard.settings.buildIgnoreDirection.value = true;
+        try {
+            assertEquals(0, this.standsOn(Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH), 8, 64, 8));
+        } finally {
+            this.yard.settings.buildIgnoreDirection.value = false;
+        }
+        this.yard.inventory.items.set(1, ItemStack.EMPTY);
+        assertTrue("better than falling", this.yard.baritone.getInventoryBehavior().selectThrowawayForLocation(true, 8, 64, 8));
+        assertEquals(0, this.yard.inventory.selected);
+    }
+
+    private int standsOn(BlockState wanted, int x, int y, int z) {
+        this.yard.inventory.items.set(0, new ItemStack(wanted.getBlock(), 4));
+        this.yard.inventory.items.set(1, new ItemStack(Items.DIRT, 4));
+        this.yard.baritone.getBuilderProcess().build("one", new StaticSchematic(new BlockState[][][]{{{wanted}}}), new Vec3i(x, y, z));
+        this.yard.baritone.bsi = new BlockStateInterface(this.yard.baritone.getPlayerContext());
+        assertTrue(this.yard.baritone.getInventoryBehavior().selectThrowawayForLocation(true, x, y, z));
+        return this.yard.inventory.selected;
     }
 
     /**
