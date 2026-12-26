@@ -65,11 +65,20 @@ def air(b):
     report(b, "air", air.__doc__, runs)
 
 
+def turned(b):
+    "Upper trapdoors, upper stairs and upper slabs that touch nothing, one or two above the ground"
+    runs = []
+    for (item, state), facing, up in E.some(list(itertools.product((("oak_trapdoor", "oak_trapdoor[half=top,facing=F]"), ("oak_trapdoor", "oak_trapdoor[half=bottom,facing=F]"), ("oak_stairs", "oak_stairs[half=top,facing=F]"), ("oak_slab", "oak_slab[type=top]")), ("east", "west", "north", "south"), (1, 2)))):
+        if item == "oak_slab" and facing != "east": continue
+        runs.append(E.job(b, f"{state.replace('F', facing)}, {up} up", (1, 1 + up, 1), [f"setblock {{x}} {{y{up}}} {{z}} {state.replace('F', facing)}"], [], [f"{item} 8", *E.STONE], "{x-4}.5 {y} {z2}.5 -90 0", 45))
+    report(b, "turned", turned.__doc__, runs)
+
+
 def exact(b):
     E.exact(b)
 
 
-CHECKS = [("random", randoms), ("never", nevers), ("air", air), ("exact", exact)]
+CHECKS = [("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact)]
 
 
 def run(lab, more):

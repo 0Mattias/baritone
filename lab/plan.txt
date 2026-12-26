@@ -1,3 +1,4 @@
-# known faults of the builder, letter P: random little builds
-P-random*2 | known_P | p1 vs g21 | random --n 40 --first {i}00
-P-never | known_P | p1 vs g21 | never,air --n 12
+# known faults of the builder, letter P: what was missed before, and what touches nothing
+P2-missed | known_P | p2 | random --seeds 117,125,130,134,205,212,223,128,116,204,235,238
+P2-turned | known_P | p2 vs g21 | turned,air
+P2-more | known_P | p2 | random --n 25 --first 300
