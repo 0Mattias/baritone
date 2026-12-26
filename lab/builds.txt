@@ -124,3 +124,4 @@ p26.1 d93495d2c9d506d1bc53c87546f951bd89f78e53 26.1.2 claude/fork-next-24-26.1
 p26.2 46df19de5b91f1f76b6ff62b33d9cb5f846d2b7e 26.2 claude/fork-next-24-26.2
 r3a 197bf67616bcc2532d30524f9d8d996e5a21b793 helper R3: ways in to what is left over
 r3b 6ed25b535acd3535bdd9c931d271dba178cf7665 helper R3: digs only when there is no way in
+r3c 8593ab9d3f264697d546487ed88c2ca511203faa helper R3: the third mend

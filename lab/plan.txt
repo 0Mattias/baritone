@@ -1,3 +1,5 @@
 # helper R3: small dense plans, what is left over in the middle
-R3-random*4 | known_P | r3b vs g23b | random --n 25 --first {i}00
-R3-trail | known_P | r3b | trail --seeds 125,117,215,212,223,319,321,303
+R3-seen | known_P | r3c vs g23b | random --seeds 125,117,215,212,223,319,321,303
+R3-random*8 | known_P | r3c vs g23b | random --n 25 --first {i}00
+R3-turned | known_P | r3c vs g23b | turned,air
+R3-houses | together | r3c | 5.2 5.3 --rounds 4
