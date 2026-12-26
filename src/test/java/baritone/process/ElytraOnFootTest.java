@@ -35,6 +35,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -68,8 +69,8 @@ public class ElytraOnFootTest {
         yard.set(yard.settings.notificationOnPathComplete, false);
         yard.set(yard.settings.elytraUseCache, false);
         yard.set(yard.settings.elytraAutoJump, true);
-        yard.inventory.armor.set(2, new ItemStack(Items.ELYTRA));
-        yard.inventory.items.set(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
+        yard.inventory.setItem(Inventory.INVENTORY_SIZE + 2, new ItemStack(Items.ELYTRA));
+        yard.inventory.setItem(0, new ItemStack(Items.FIREWORK_ROCKET, 64));
         TestBaritone.set(Entity.class, yard.me(), "deltaMovement", Vec3.ZERO);
         TestBaritone.set(Entity.class, yard.me(), "chunkPosition", new ChunkPos(0, 0));
         TestBaritone.set(LivingEntity.class, yard.me(), "attributes", new AttributeMap(DefaultAttributes.getSupplier(EntityType.PLAYER)));
