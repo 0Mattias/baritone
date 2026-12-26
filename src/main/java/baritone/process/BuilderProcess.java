@@ -4823,7 +4823,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (tried != null) {
                     not.addAll(tried.from);
                 }
-                return new GoalAdjacent(pos, pos.relative(facing), allowSameLevel, not);
+                // a hole in a floor under a low roof. there is nowhere beside it, and no room to stand on top of it once it's filled
+                boolean onlyFromAbove = MovementHelper.canWalkThrough(bcc.bsi, pos.getX(), pos.getY() + 1, pos.getZ())
+                        && Direction.Plane.HORIZONTAL.stream().noneMatch(side -> isRoomForUs(bcc, BetterBlockPos.from(pos.relative(side))));
+                return new GoalAdjacent(pos, pos.relative(facing), allowSameLevel, onlyFromAbove, not);
             }
         }
         return new GoalPlace(pos);
@@ -4896,16 +4899,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         private boolean allowSameLevel;
         private BlockPos no;
+        private final boolean fromAbove; // also from on top of the blocks around it
         private final Set<BetterBlockPos> not; // deep water, and where we've stood and there was no way
 
         public GoalAdjacent(BlockPos pos, BlockPos no, boolean allowSameLevel) {
-            this(pos, no, allowSameLevel, Collections.emptySet());
+            this(pos, no, allowSameLevel, false, Collections.emptySet());
         }
 
-        private GoalAdjacent(BlockPos pos, BlockPos no, boolean allowSameLevel, Set<BetterBlockPos> not) {
+        private GoalAdjacent(BlockPos pos, BlockPos no, boolean allowSameLevel, boolean fromAbove, Set<BetterBlockPos> not) {
             super(pos);
             this.no = no;
             this.allowSameLevel = allowSameLevel;
+            this.fromAbove = fromAbove;
             this.not = not;
         }
 
@@ -4926,6 +4931,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (!not.isEmpty() && not.contains(new BetterBlockPos(x, y, z))) {
                 return false;
             }
+            if (fromAbove && y == this.y + 1 && Math.abs(x - this.x) + Math.abs(z - this.z) == 1) {
+                return true;
+            }
             return super.isInGoal(x, y, z);
         }
 
@@ -4943,6 +4951,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
             GoalAdjacent goal = (GoalAdjacent) o;
             return allowSameLevel == goal.allowSameLevel
+                    && fromAbove == goal.fromAbove
                     && Objects.equals(no, goal.no)
                     && not.equals(goal.not);
         }

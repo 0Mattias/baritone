@@ -3243,4 +3243,31 @@ public class BuilderTickTest {
         friend = null;
         assertTrue(ticksUntil(() -> baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) >= 0);
     }
+
+    /**
+     * The last plank of a tower's floor with the slope of the roof right above it. Nowhere beside it, and no room on top
+     * of it: he said that the only way goes through what's right already, and left the rest of a castle undone
+     */
+    @Test
+    public void fillsAHoleInAFloorFromTheFloor() {
+        for (int x = 8; x <= 12; x++) {
+            for (int z = 3; z <= 7; z++) {
+                if (x != 10 || z != 5) {
+                    put(x, 66, z, Blocks.STONE);
+                }
+            }
+        }
+        put(10, 65, 5, Blocks.STONE);
+        put(10, 68, 5, Blocks.STONE);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 4));
+        builder.build("plank", new StaticSchematic(new BlockState[][][]{{{Blocks.OAK_PLANKS.defaultBlockState()}}}), new Vec3i(10, 66, 5));
+        standAt(8, 64, 9);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 67, 5) && goesInto(command, 10, 67, 4));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 67, 6));
+        put(11, 66, 5, Blocks.AIR);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 5));
+        assertFalse("goes to " + command.goal, goesInto(command, 10, 67, 4));
+    }
 }
