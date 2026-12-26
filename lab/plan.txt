@@ -1,6 +1,4 @@
 # four ways in which a build never ended, on the base
-K-roof | known_K | g21 | roof --n 6
-K-closed | known_K | g21 | closed
-K-pillar | known_K | g21 | pillar
-K-stair | known_K | g21 | temple,stair --n 6
-K-castle | known_K | g21 | castle
+K-temple | known_K | g21 | temple
+K-stair2 | known_K | g21 | stair --first 6
+K-wall | known_K | g21 | wall --n 6

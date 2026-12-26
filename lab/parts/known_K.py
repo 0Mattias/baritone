@@ -1,7 +1,7 @@
 """Builds that never came to an end: known_K [tower,closed,wall,stair,pillar,castle] [--n N] [--first N]
 With "NEW vs OLD" both builds fly the same scenes, one after the other. Every plan is a .schem with air around it, given with #build.
 Counted for every start: done, blocks missing, blocks left where the plan wants air, seconds, and the longest time without anything of the plan placed or cleared"""
-import argparse, gzip, itertools, math, re, shutil, time
+import argparse, gzip, itertools, math, pathlib, re, shutil, time
 from batch import Batch, each
 from parts.second_look import awake, END
 
@@ -141,7 +141,7 @@ def stair(b):
 
 def temple(b):
     "The stepped temple, begun where he stood and looked at the first stair, only until 60 are there"
-    shutil.copy(b.lab.plans() / "temple.schem", (b.g.dir / "schematics").mkdir(exist_ok=True) or b.g.dir / "schematics"); runs = []
+    shutil.copy(pathlib.Path(__file__).parents[1] / "data" / "plans" / "temple.schem", (b.g.dir / "schematics").mkdir(exist_ok=True) or b.g.dir / "schematics"); runs = []
     for i, at in some(list(enumerate(("17 {} 36.5", "17.5 {} 36.5", "17 {} 36.2", "16.3 {} 36.7", "-3 {} 32")))):
         for up in (1, 0):
             SPOT[0] += 1; x, y, z = 8 + 48 * (SPOT[0] % 24), -60 + up, Z; b.clean("#buildInLayers true"); b.c(f"forceload add {x - 12} {z - 12} {x + 47} {z + 47}", f"tp @p {x - 6}.5 -60 {z - 6}.5", "(1 s)", *(f"fill {x - 10} {a} {z - 10} {x + 44} {a + 9} {z + 44} air" for a in (-60, -50, -40)), f"fill {x - 10} -64 {z - 10} {x + 44} -61 {z + 44} stone", "gamemode creative @p", *(f"item replace entity @p hotbar.{j} with {t} 64" for j, t in enumerate(("deepslate_tiles", "waxed_cut_copper_stairs", "polished_blackstone_bricks", "waxed_cut_copper", "stone_bricks", "shroomlight", "dirt", "cobblestone"))))
@@ -149,7 +149,10 @@ def temple(b):
             while time.monotonic() - t0 < 45 and n < 60:
                 time.sleep(1); n = sum(c not in ("air", "?") for c in b.cells(x, y, z, x + 34, y + 3, z + 34).values())
                 if n and first is None: first = time.monotonic() - t0
-            s = time.monotonic() - t0; p = b.g.state()["pos"]; b.t("#stop"); runs.append((n >= 60, f"temple from {at.format(-up)}: {n} blocks after {s:.0f} s, the first after {first or 0:.0f} s, he's at {p[0] - x:.1f} {p[1] - y:.1f} {p[2] - z:.1f}")); b.lab.say("  " + runs[-1][1])
+            s = time.monotonic() - t0; p = b.g.state()["pos"]
+            if n < 60:
+                q = [b.g.state() for _ in range(40) if not time.sleep(.05)]; b.lab.say("    looks " + " ".join(f"{r['yaw']:.1f}/{r['pitch']:.1f}{r['flags']}" for r in q)); b.lab.say("    " + track(b, lambda: b.cells(x, y - 1, z, x + 34, y + 3, z + 34), (x, y, z), 6))
+            b.t("#stop"); runs.append((n >= 60, f"temple from {at.format(-up)}: {n} blocks after {s:.0f} s, the first after {first or 0:.0f} s, he's at {p[0] - x:.1f} {p[1] - y:.1f} {p[2] - z:.1f}")); b.lab.say("  " + runs[-1][1])
     b.lab.result("temple", temple.__doc__, all(r[0] for r in runs), f"{sum(r[0] for r in runs)} of {len(runs)} got going", "all", [r[1] for r in runs if not r[0]])
 
 
