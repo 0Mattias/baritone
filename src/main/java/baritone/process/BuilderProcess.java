@@ -73,6 +73,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BaseRailBlock;
@@ -81,6 +82,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.CrossCollisionBlock;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -89,6 +91,7 @@ import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.ObserverBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
@@ -100,6 +103,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -1309,7 +1313,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return Optional.empty();
         }
         AABB aabb = shape.bounds();
-        for (Vec3 placementMultiplier : aabbSideMultipliers(side.getOpposite())) {
+        for (Vec3 placementMultiplier : whereToClick(shape, side.getOpposite())) {
             double placeX = placeAgainstPos.x + aabb.minX * placementMultiplier.x + aabb.maxX * (1 - placementMultiplier.x);
             double placeY = placeAgainstPos.y + aabb.minY * placementMultiplier.y + aabb.maxY * (1 - placementMultiplier.y);
             double placeZ = placeAgainstPos.z + aabb.minZ * placementMultiplier.z + aabb.maxZ * (1 - placementMultiplier.z);
@@ -1411,6 +1415,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean isAlsoRight(BlockState placed, BlockState desired, BlockPos pos) {
         return placed.getBlock() == desired.getBlock()
                 && valid(placed, schematic.desiredState(pos.getX() - origin.getX(), pos.getY() - origin.getY(), pos.getZ() - origin.getZ(), placed, approxPlaceable), true);
+    }
+
+    /**
+     * The upper half of stairs ends in the middle of their side, so a click there may go past it
+     */
+    private static Vec3[] whereToClick(VoxelShape shape, Direction side) {
+        Vec3[] middle = aabbSideMultipliers(side);
+        if (side.getAxis().isVertical() || Block.isShapeFullBlock(shape)) {
+            return middle;
+        }
+        double x = side.getStepX() == 0 ? 0.25 : 0;
+        double z = side.getStepZ() == 0 ? 0.25 : 0;
+        return Stream.concat(Arrays.stream(middle), Arrays.stream(middle).flatMap(at -> Stream.of(at.add(x, 0, z), at.subtract(x, 0, z)))).toArray(Vec3[]::new);
     }
 
     private static Vec3[] aabbSideMultipliers(Direction side) {
@@ -1633,8 +1650,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on or to fill in water with, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
                 noWayToAny = false;
                 noWayRound = 0;
-                paused = true;
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return onTick(false, isSafeToCancel, recursions + 1);
             }
         }
         noWayToAny = false;
@@ -1950,7 +1966,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 continue;
             }
             AABB aabb = shape.bounds();
-            for (Vec3 side : aabbSideMultipliers(against)) {
+            for (Vec3 side : whereToClick(shape, against)) {
                 Vec3 click = new Vec3(on.getX() + aabb.minX * side.x + aabb.maxX * (1 - side.x), on.getY() + aabb.minY * side.y + aabb.maxY * (1 - side.y), on.getZ() + aabb.minZ * side.z + aabb.maxZ * (1 - side.z));
                 for (BlockPos stand : free) {
                     Goal goal = new GoalStand(stand, pos.y);
@@ -2056,7 +2072,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 continue;
             }
             AABB aabb = shape.bounds();
-            for (Vec3 side : aabbSideMultipliers(against)) {
+            for (Vec3 side : whereToClick(shape, against)) {
                 Vec3 click = new Vec3(on.getX() + aabb.minX * side.x + aabb.maxX * (1 - side.x), on.getY() + aabb.minY * side.y + aabb.maxY * (1 - side.y), on.getZ() + aabb.minZ * side.z + aabb.maxZ * (1 - side.z));
                 if (canPlaceFrom(world, eyes, click, on, against, reach, desired)) {
                     return true;
@@ -2375,6 +2391,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final Set<Direction> sides = EnumSet.noneOf(Direction.class); // where there has been something outside the build to click on
         private int gaveUp; // how often
         private int waitFor; // how many have to be built before it's worth another look
+        private int lastTries; // from further away, once we had given up
 
         // there may be more to click on once others are there. every time it takes twice as many, as one that we break and
         // place again on every attempt would have us try for ever
@@ -2388,6 +2405,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private void lookAround(Set<Direction> now) {
             if (sides.addAll(now)) {
                 from.clear();
+                waitFor = 0;
             }
         }
     }
@@ -2500,6 +2518,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * We've stood here for a moment and there was no way to place any of it, so try those from another side
      */
     private void notFrom(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        turned.forEach((pos, stands) -> {
+            if (attempts.containsKey(pos) && stands.isPresent() && stands.get().isInGoal(feet.x, feet.y, feet.z)) {
+                attempts.get(pos).lastTries++;
+            }
+        });
         if (turned.values().removeIf(stands -> stands.isPresent() && stands.get().isInGoal(feet.x, feet.y, feet.z))) {
             // from the middle of the block it looked as if it could be done, but only just
             standsInVain.add(new BlockPos(feet));
@@ -2546,6 +2569,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private void giveUpWhatDependsOnTheSpot(BuilderCalculationContext bcc) {
+        attempts.values().stream().filter(tried -> built < tried.waitFor).forEach(tried -> tried.lastTries = MAX_SPOTS);
         for (BetterBlockPos pos : dependingOnTheSpot(bcc)) {
             attempts.computeIfAbsent(pos, p -> new Attempts()).giveUp(built);
         }
@@ -2672,6 +2696,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         Map<BlockState, Integer> noWayToPlace = new HashMap<>();
         List<BetterBlockPos> inTheAir = new ArrayList<>(); // nothing to click on
         List<BetterBlockPos> noRoom = new ArrayList<>(); // to click on it from
+        List<BetterBlockPos> givenUp = new ArrayList<>();
         List<BetterBlockPos> stayOpen = new ArrayList<>();
         standsAboveSteps.clear();
         incorrectPositions.forEach(pos -> {
@@ -2686,6 +2711,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 wouldFall.merge(desired, 1, Integer::sum);
             } else if (state.getBlock() instanceof AirBlock || isPartOf(state, desired)) {
                 // air where we want air is a block we haven't seen, not one we are missing
+                if (gaveUpOn(pos) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                    attempts.get(pos).lookAround(sidesOutside(bcc, pos, desired));
+                }
                 boolean turns = part && !isPartOf(state, desired) && isTurned(desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z);
                 Optional<Goal> stand = !turns ? null : IntStream.range(0, approxPlaceable.size()).anyMatch(slot -> makes(slot, desired)) ? whereToTurn(pos, desired) : Optional.empty();
                 if (!(desired.getBlock() instanceof AirBlock) && waitsToClose(bcc, pos.x, pos.y, pos.z)) {
@@ -2701,7 +2729,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     missing.put(desired, 1 + missing.getOrDefault(desired, 0)); // it would only stand there and not get to place it
                 } else if (waitsForWhatWeLack(bcc, pos, desired)) {
                     missing.merge(desired, 1, Integer::sum);
-                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (part || !wouldLieDown(bcc, pos, desired)) && (turns || holdsUs(desired) && !gaveUpOn(pos) && (!isUpToTheClick(bcc.bsi, pos, desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
+                } else if (desired.getBlock() instanceof AirBlock || containsBlockState(approxPlaceable, desired) && (part || !wouldLieDown(bcc, pos, desired)) && (turns || holdsUs(desired) && !gaveUpOn(pos) && !turnsInTheAir(bcc, pos, desired) && (!isUpToTheClick(bcc.bsi, pos, desired) || !canBeClickedOnWhatStays(bcc, pos, desired) || beside(bcc, pos, desired).isAnywhere()))
                         || !turns && isWorthATry(bcc, pos, desired)) {
                     if (bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
                         placeable.add(pos);
@@ -2716,6 +2744,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (!part && (liesDown || isUpToTheClick(bcc.bsi, pos, desired)) && holdsUs(desired) && !gaveUpOn(pos)
                             && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && sidesToClickOn(bcc, pos, desired).isEmpty()) {
                         inTheAir.add(pos);
+                    }
+                    if (!part && gaveUpOn(pos) && isUpToTheClick(bcc.bsi, pos, desired) && holdsUs(desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                        givenUp.add(pos);
                     }
                     if (!part && isUpToTheClick(bcc.bsi, pos, desired) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !waitsForTheOneBelow(bcc.bsi, pos)
                             && !gaveUpOn(pos) && hasNotBeenTried(pos) && canBeClickedOn(bcc, pos, desired)) {
@@ -2831,6 +2862,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (toPlace.isEmpty() && toBreak.isEmpty() && !turnedUnknown && bcc.hasThrowaway) {
             noStand.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
             inTheAir.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
+        }
+        if (toPlace.isEmpty() && toBreak.isEmpty()) {
+            // from right beside it there was no way. it may take a step back, or something else to click on
+            givenUp.forEach(pos -> {
+                Optional<Goal> stand = attempts.get(pos).lastTries < MAX_SPOTS ? whereToTurn(pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))) : Optional.<Goal>empty();
+                if (stand != null) {
+                    stand.ifPresent(toPlace::add);
+                }
+            });
+            if (toPlace.isEmpty() && !turnedUnknown && bcc.hasThrowaway) {
+                givenUp.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos)));
+            }
         }
 
         if (!toPlace.isEmpty()) {
@@ -3257,16 +3300,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     /**
      * Whether there's a block next to it that we could click on to get it like this
      */
-    private static boolean canBeClickedOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+    private boolean canBeClickedOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
         return !sidesToClickOn(bcc, pos, desired).isEmpty();
     }
 
-    private static Set<Direction> sidesToClickOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+    private Set<Direction> sidesToClickOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
         Set<Direction> sides = EnumSet.noneOf(Direction.class);
         for (Direction side : Direction.values()) {
             BlockPos against = pos.relative(side);
             if (isRightSide(side, desired) && !MovementHelper.isReplaceable(against.getX(), against.getY(), against.getZ(), bcc.bsi.get0(against), bcc.bsi)
-                    && isHighEnough(bcc, against, side, desired)) {
+                    && isHighEnough(bcc, against, side, desired) && !isBehindUs(bcc, pos, side, desired)) {
                 sides.add(side);
             }
         }
@@ -3297,7 +3340,28 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return found;
     }
 
-    private static Set<Direction> sidesOutside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
+    /**
+     * Whether we'd have to look the other way to click on what is on that side. Stairs and observers face where we look,
+     * most others face us
+     */
+    private boolean isBehindUs(BuilderCalculationContext bcc, BlockPos pos, Direction side, BlockState desired) {
+        Block block = desired.getBlock();
+        Direction behind;
+        if (block instanceof StairBlock) {
+            behind = desired.getValue(StairBlock.FACING).getOpposite();
+        } else if (block instanceof ObserverBlock) {
+            behind = desired.getValue(BlockStateProperties.FACING).getOpposite();
+        } else if (block instanceof PistonBaseBlock || block instanceof DispenserBlock || block instanceof BarrelBlock) {
+            behind = desired.getValue(BlockStateProperties.FACING);
+        } else if (block instanceof AbstractFurnaceBlock || block instanceof ChestBlock) {
+            behind = desired.getValue(HorizontalDirectionalBlock.FACING);
+        } else {
+            return false;
+        }
+        return side == behind && hasToFace(bcc.bsi, pos, desired);
+    }
+
+    private Set<Direction> sidesOutside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
         Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
         sides.removeIf(side -> bcc.getSchematic(pos.x + side.getStepX(), pos.y + side.getStepY(), pos.z + side.getStepZ(), bcc.bsi.get0(pos.relative(side))) != null);
         return sides;
@@ -3376,7 +3440,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * With nothing below or above an upright log to click on, we'd put it against the block that we come from, on the way to
      * the place right above it. It lies down then, and we'd dig it out and put it back like that for ever
      */
-    private static boolean wouldLieDown(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+    private boolean wouldLieDown(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
         if (!desired.hasProperty(RotatedPillarBlock.AXIS) || desired.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y
                 || !bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) || !sidesToClickOn(bcc, pos, desired).isEmpty()) {
             return false;
@@ -3385,6 +3449,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockState lying = desired.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
         BlockState then = bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), lying);
         return then == null || !valid(lying, then, false);
+    }
+
+    /**
+     * The same with what has to face some way. We may be looking that way right now, but not any more once we're up there
+     */
+    private boolean turnsInTheAir(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        return !part && bcc.hasThrowaway && bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && canTurnOutAs(desired) && hasToFace(bcc.bsi, pos, desired) && sidesToClickOn(bcc, pos, desired).isEmpty();
     }
 
     /**
@@ -3397,7 +3468,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<Goal> goals = new ArrayList<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
-            if (isRightSide(side, desired) && !(desired.getBlock() instanceof StairBlock && side == desired.getValue(StairBlock.FACING).getOpposite()) // stairs go up away from us
+            if (isRightSide(side, desired) && !isBehindUs(bcc, pos, side, desired)
                     && isToStayFree(bcc, beside) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !bcc.isPossiblyProtected(beside.x, beside.y, beside.z)
                     && (bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock || wouldDoWith(bcc, pos, desired, beside))) {
                 goals.add(new GoalBlock(beside.above()));
@@ -3457,7 +3528,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockState current = ctx.world().getBlockState(pos);
         for (Direction facing : Movement.HORIZONTALS_BUT_ALSO_DOWN_____SO_EVERY_DIRECTION_EXCEPT_UP) {
             //noinspection ConstantConditions
-            if (isRightSide(facing, desired) && MovementHelper.canPlaceAgainst(ctx, pos.relative(facing)) && isFreeButForUs(pos, bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), current))) {
+            if (isRightSide(facing, desired) && !isBehindUs(bcc, pos, facing, desired) && MovementHelper.canPlaceAgainst(ctx, pos.relative(facing)) && isFreeButForUs(pos, bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), current))) {
                 Set<BetterBlockPos> not = new HashSet<>(whereWeWouldSwim(bcc, new BetterBlockPos(pos)));
                 Attempts tried = attempts.get(new BetterBlockPos(pos));
                 if (tried != null) {

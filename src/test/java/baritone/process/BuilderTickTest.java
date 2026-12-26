@@ -70,6 +70,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CarvedPumpkinBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -641,7 +642,9 @@ public class BuilderTickTest {
     public void givesUpWhereItCanNotGet() {
         want(log(Direction.Axis.X), Items.OAK_LOG);
         assertNotNull("may break more now", builder.onTick(true, true).goal);
-        builder.onTick(true, true);
+        for (int i = 0; i < 5 && !builder.isPaused(); i++) { // there may be a way from further off
+            builder.onTick(true, true);
+        }
         assertTrue("instead of searching for ever", builder.isPaused());
         assertSays("found no way to place them");
         builder.resume();
@@ -701,7 +704,9 @@ public class BuilderTickTest {
             assertTrue("never gives up", ++ticks < 200);
         }
         assertTrue("after only " + ticks + " ticks", ticks > 40);
-        builder.onTick(true, true);
+        for (int i = 0; i < 5 && !builder.isPaused(); i++) {
+            builder.onTick(true, true);
+        }
         assertTrue(builder.isPaused());
         assertSays("found no way to place them");
     }
@@ -727,13 +732,13 @@ public class BuilderTickTest {
     }
 
     /**
-     * It goes up away from the cube, so clicking on that never does. Once there is something else to click on, what we've
+     * It looks at the cube, so clicking on that never does. Once there is something else to click on, what we've
      * put there only to climb on for example, the places we've tried are worth another look
      */
     @Test
     public void triesAgainWhenThereIsSomethingNewToClickOn() {
-        standAt(14, 64, 14); // stairs look at all that's around them, and there's no other chunk
-        PathingCommand command = want(Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP), Items.OAK_STAIRS);
+        standAt(14, 64, 14);
+        PathingCommand command = want(Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.WEST), Items.CARVED_PUMPKIN);
         assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
         standAt(SIZE + 1, 64, 1);
         for (int i = 0; i < 15; i++) {
@@ -797,6 +802,41 @@ public class BuilderTickTest {
         command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalBeside"));
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    /**
+     * We looked that way when it began, and set off to place it from right above, where nothing would have turned it that way
+     */
+    @Test
+    public void putsSomethingBesideWhatItCouldPlaceLikeThatRightNow() {
+        BlockState observer = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.SOUTH); // as we look
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OBSERVER, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(3, 64, 14);
+        builder.build("observer", new StaticSchematic(new BlockState[][][]{{{observer}}}), new Vec3i(10, 66, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 67, 11));
+        assertFalse("goes to " + command.goal, goesInto(command, 10, 67, 10) || goesInto(command, 10, 67, 9));
+    }
+
+    /**
+     * The one it stands against is on the wrong side of it: to click there we look west, and it would go up to the west
+     */
+    @Test
+    public void putsSomethingBesideStairsThatGoUpAwayFromTheWall() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        put(9, 64, 4, Blocks.STONE);
+        standAt(14, 64, 14);
+        builder.build("stairs", new StaticSchematic(new BlockState[][][]{{{stairs}}}), new Vec3i(10, 64, 4));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 65, 3) && goesInto(command, 10, 65, 5));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 64, 4));
     }
 
     /**
