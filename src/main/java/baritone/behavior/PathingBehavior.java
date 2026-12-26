@@ -779,8 +779,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     void stopBeforeTheEdge(boolean ended) {
         LocalPlayer player = ctx.player();
         Vec3 speed = player.getDeltaMovement();
-        // the game itself takes anything slower for standing
-        boolean slides = player.onGround() && Math.max(Math.abs(speed.x), Math.abs(speed.z)) >= 0.003D && ticksSliding < 100
+        // the game itself takes anything slower for standing. since 1.21.5 it goes by both directions together
+        boolean slides = player.onGround() && speed.horizontalDistance() >= 0.003D && ticksSliding < 100
                 && !player.getAbilities().flying && !player.isPassenger() && !baritone.getElytraProcess().isActive(); // that one wants to jump off
         if (slides && (ticksSliding > 0 || ended && slidesOverAnEdge(speed))) {
             ticksSliding++;

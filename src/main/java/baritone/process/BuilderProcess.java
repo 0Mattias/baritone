@@ -164,7 +164,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final Set<Property<?>> IN_USE_PROPS =
             ImmutableSet.of(
                     BlockStateProperties.LIT, BlockStateProperties.POWERED, BlockStateProperties.POWER, BlockStateProperties.TRIGGERED,
-                    BlockStateProperties.ENABLED, BlockStateProperties.OCCUPIED, BlockStateProperties.MOISTURE
+                    BlockStateProperties.ENABLED, BlockStateProperties.OCCUPIED, BlockStateProperties.MOISTURE,
+                    CreakingHeartBlock.STATE, CreakingHeartBlock.NATURAL
             );
 
     // what depends on where we stand and what we click on when we place it, and not on the item
@@ -179,7 +180,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     // next one beside it
     private static final List<IntegerProperty> COUNT_PROPS =
             ImmutableList.of(
-                    BlockStateProperties.CANDLES, BlockStateProperties.PICKLES, BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT
+                    BlockStateProperties.CANDLES, BlockStateProperties.PICKLES, BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT,
+                    LeafLitterBlock.AMOUNT
             );
 
     private static final int MAX_WAIT_TO_PLACE = 100; // we never land while flying or swimming

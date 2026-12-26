@@ -89,6 +89,8 @@ public class StopAtTheEdgeTest {
         world.standAt(6.2, 61, 5.5); // held at the edge, with our feet on the last bit of it
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.01, -0.0784, 0));
         assertTrue("lets go while it still slides", sneaks());
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.0027, -0.0784, 0.0027));
+        assertTrue("that's still too fast to stand", sneaks());
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, -0.0784, 0));
         assertFalse(sneaks());
     }
