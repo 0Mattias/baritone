@@ -312,4 +312,26 @@ public class OtherModsTest {
         tick();
         assertSame("doesn't let the pause have its turn", pause, manager.mostRecentInControl().orElse(null));
     }
+
+    /**
+     * #goal alone, which is there until somebody clears it
+     */
+    @Test
+    public void aGoalThatIsOnlyMarkedDoesNotEndTheJobOfAMod() {
+        CustomGoalProcess mark = new CustomGoalProcess(baritone);
+        manager.registerProcess(mark);
+        Addon job = new Addon();
+        job.active = true;
+        manager.preTick();
+        mark.setGoal(new GoalXZ(1000, 0));
+        int worked = 0;
+        for (int i = 0; i < 200; i++) {
+            manager.preTick();
+            if (manager.mostRecentInControl().orElse(null) == job) {
+                worked++;
+            }
+            job.active = true; // it starts itself again
+        }
+        assertTrue("" + worked, worked > 190);
+    }
 }

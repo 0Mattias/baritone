@@ -169,7 +169,9 @@ public class ExploreProcessTest {
         TestBaritone.set(CachedWorld.class, cache, "cachedRegions", new Long2ObjectOpenHashMap<>());
         goal = whereTo();
         assertTrue(goal.isInGoal(5 * 16 + 8, 64, 8));
-        assertTrue(goal.isInGoal(8, 64, 8));
+        assertFalse("it doesn't go through all of the list in every tick", goal.isInGoal(8, 64, 8));
+        explored(5, 0);
+        assertTrue("but comes back to it", whereTo().isInGoal(8, 64, 8));
     }
 
     @Test(timeout = 60_000)
