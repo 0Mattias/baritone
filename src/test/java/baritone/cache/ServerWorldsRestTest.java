@@ -239,7 +239,7 @@ public class ServerWorldsRestTest {
     }
 
     private static void bring(Path world) {
-        CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension());
+        CachedWorld cache = new CachedWorld(world.resolve("cache"), WorldProviderTest.dimension(), net.minecraft.world.level.Level.OVERWORLD);
         cache.bringTheRest();
         cache.close();
     }
