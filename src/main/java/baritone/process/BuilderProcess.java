@@ -4303,6 +4303,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (way.needsSupport) {
                         then.put(pos.relative(way.against), Blocks.STONE.defaultBlockState());
                     }
+                    if (then.getOrDefault(way.stand.below(), bcc.bsi.get0(way.stand.below())).getBlock() instanceof AirBlock) {
+                        then.put(way.stand.below(), Blocks.STONE.defaultBlockState()); // what we'll have put under our feet
+                    }
                     way.takeOut.forEach(out -> then.put(out, Blocks.AIR.defaultBlockState()));
                     return canPutBack(bcc, new ArrayList<>(way.takeOut), then);
                 }).findFirst();
@@ -4403,7 +4406,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             continue;
                         }
                         Set<BetterBlockPos> out = new HashSet<>(body);
-                        BlockGetter world = with(cell -> cell.equals(pos) || out.contains(BetterBlockPos.from(cell)) ? Blocks.AIR.defaultBlockState() : cell.equals(on) ? wouldBe : now.apply(cell));
+                        BlockGetter world = with(cell -> cell.equals(pos) || out.contains(BetterBlockPos.from(cell)) ? Blocks.AIR.defaultBlockState() : cell.equals(on) ? wouldBe : !hasFloor && cell.equals(floor) ? Blocks.STONE.defaultBlockState() : now.apply(cell));
                         BlockHitResult hit = clip(world, eyes, click);
                         while (mayTakeOut && hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(on) && out.size() < MAX_TAKEN_OUT
                                 && !hit.getBlockPos().equals(floor) && mayTakeOut(bcc, BetterBlockPos.from(hit.getBlockPos()), now.apply(hit.getBlockPos()))) {

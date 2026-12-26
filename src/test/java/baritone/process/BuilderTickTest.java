@@ -966,6 +966,50 @@ public class BuilderTickTest {
         assertNotNull(wayIn());
     }
 
+    /**
+     * It went to look past the edge of a block that it had to put under its feet to get there
+     */
+    @Test
+    public void seesItFromWhereItGoes() {
+        BlockState low = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, Half.TOP);
+        BlockState high = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        for (int x = 8; x < 13; x++) {
+            for (int y = 64; y < 68; y++) {
+                put(x, y, 11, Blocks.STONE);
+            }
+        }
+        BlockState[][][] plan = {{{low, low, low}}, {{low, low, high}}};
+        Vec3i at = new Vec3i(10, 64, 10);
+        standAt(11, 64, 8);
+        builder.build("stairs", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        for (int y = 64; y < 66; y++) { // as it had climbed
+            put(11, y, 10, Blocks.AIR);
+            put(11, y, 9, Blocks.DIRT);
+            put(12, y, 10, Blocks.DIRT);
+        }
+        for (int i = 0; i < 2000 && wayIn() == null && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+        }
+        assertNotNull("says " + chat, wayIn());
+        BetterBlockPos stand = (BetterBlockPos) TestBaritone.get(wayIn().getClass(), wayIn(), "stand");
+        ((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).forEach(pos -> put(((BlockPos) pos).getX(), ((BlockPos) pos).getY(), ((BlockPos) pos).getZ(), Blocks.AIR));
+        if (world.getBlockState(stand.below()).isAir()) {
+            put(stand.x, stand.y - 1, stand.z, Blocks.DIRT);
+        }
+        standAt(stand.x, stand.y, stand.z);
+        TestBaritone.set(Entity.class, player, "position", TestBaritone.get(wayIn().getClass(), wayIn(), "spot"));
+        builder.onTick(false, true);
+        assertFalse("not seen from " + stand, baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        assertTrue(baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
+
     @Test
     public void leavesWhatStoodThereBefore() {
         BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
