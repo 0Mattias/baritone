@@ -228,6 +228,7 @@ public class MineScanTest {
 
     @After
     public void restore() {
+        Collections.reverse(restore); // what was set twice has its first value back last
         restore.forEach(Runnable::run);
     }
 
