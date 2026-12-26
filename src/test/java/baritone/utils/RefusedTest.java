@@ -371,7 +371,7 @@ public class RefusedTest {
             }
         });
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
-        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        TestBaritone.giveInventory(player);
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
                 case "player":
@@ -457,7 +457,7 @@ public class RefusedTest {
     public void whatGoesRightIntoTheBagWasNotRefused() {
         TestWorld real = new TestWorld();
         TestPlayer player = TestBaritone.allocate(TestPlayer.class);
-        TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
+        TestBaritone.giveInventory(player);
         IPlayerContext ctx = TestBaritone.context((proxy, method, args) -> {
             switch (method.getName()) {
                 case "player":
