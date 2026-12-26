@@ -1,0 +1,176 @@
+/*
+ * This file is part of Baritone.
+ *
+ * Baritone is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Baritone is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with Baritone.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package baritone.process.elytra;
+
+import baritone.TestBaritone;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
+import baritone.behavior.LookBehavior;
+import baritone.process.ElytraProcess;
+import baritone.process.elytra.pathfinder.Chunk;
+import it.unimi.dsi.fastutil.objects.Object2DoubleArrayMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+public class QSimTest {
+    private ElytraTestGame game; private NetherPathfinderContext terrain; private ElytraBehavior flight; private final java.util.Map<Long, Chunk> chunks = new java.util.HashMap<>();
+    private static final int W = 26; // chunks
+    private static final Vec3 START = new Vec3(8.5, 70, 8.5); private static final BlockPos GOAL = new BlockPos(W * 16 - 24, 60, 8);
+
+    private void make(long seed) throws Exception {
+        game = new ElytraTestGame(Level.NETHER, BuiltinDimensionTypes.NETHER);
+        final ElytraProcess process = (ElytraProcess) ElytraProcess.create(game.baritone);
+        process.state = ElytraProcess.State.FLYING;
+        terrain = new NetherPathfinderContext(1, null, game.world());
+        flight = new ElytraBehavior(game.baritone, process, terrain, GOAL, false);
+        TestBaritone.set(net.minecraft.client.player.LocalPlayer.class, game.player, "input", new net.minecraft.client.player.ClientInput()); game.standAt(START); final java.util.Random r = new java.util.Random(seed);
+        final boolean[] solid = new boolean[(W + 2) * 16 * 128 * 96];
+        final double fill = 0.2 + r.nextDouble() * 0.2;
+        int count = 0, total = solid.length;
+        while (count < fill * total) {
+            int cx = r.nextInt((W + 2) * 16), cy = r.nextInt(128), cz = r.nextInt(96), rx = 3 + r.nextInt(14), ry = 3 + r.nextInt(14), rz = 3 + r.nextInt(14);
+            for (int x = Math.max(0, cx - rx); x < Math.min((W + 2) * 16, cx + rx); x++) for (int y = Math.max(0, cy - ry); y < Math.min(128, cy + ry); y++) for (int z = Math.max(0, cz - rz); z < Math.min(96, cz + rz); z++) {
+                double q = Math.pow((x - cx) / (double) rx, 2) + Math.pow((y - cy) / (double) ry, 2) + Math.pow((z - cz) / (double) rz, 2);
+                int i = (x * 128 + y) * 96 + z;
+                if (q < 1 && !solid[i]) { solid[i] = true; count++; }
+            }
+        }
+        chunks.clear();
+        for (int x = -1; x <= W; x++) for (int z = -3; z < 3; z++) {
+            final Chunk chunk = new Chunk();
+            for (int i = 0; i < 16; i++) for (int k = 0; k < 16; k++) for (int y = 0; y < 128; y++) {
+                int wx = x * 16 + i, wz = z * 16 + k;
+                boolean near = Math.hypot(Math.hypot(wx - 8, wz - 8), y - 70) < 9 || Math.hypot(Math.hypot(wx - GOAL.getX(), wz - GOAL.getZ()), y - 60) < 8;
+                boolean edge = x == -1 && i == 0 || x == W && i == 15 || z == -3 && k == 0 || z == 2 && k == 15 || y < 5 || y > 98;
+                if (edge || !near && solid[((wx + 16) * 128 + y) * 96 + wz + 48]) chunk.setBlock(i, y, k, true);
+            }
+            chunks.put(ChunkPos.asLong(x, z), chunk); terrain.context.insertChunk(x, z, chunk);
+        }
+        TestBaritone.set(Entity.class, game.player, "fluidHeight", new Object2DoubleArrayMap<>());
+        final OptionInstance<?> sensitivity = TestBaritone.allocate(OptionInstance.class); TestBaritone.set(OptionInstance.class, sensitivity, "value", 0.5);
+        final Options options = TestBaritone.allocate(Options.class); TestBaritone.set(Options.class, options, "sensitivity", sensitivity); TestBaritone.set(Minecraft.class, game.minecraft(), "options", options);
+        TestBaritone.set(Class.forName(LookBehavior.class.getName() + "$AbstractAimProcessor"), ((LookBehavior) game.baritone.getLookBehavior()).getAimProcessor(), "ctx", game);
+    }
+    private boolean hit(AABB b) {
+        for (int x = (int) Math.floor(b.minX + 1e-7); x < b.maxX - 1e-7; x++) for (int y = (int) Math.floor(b.minY + 1e-7); y < b.maxY - 1e-7; y++) for (int z = (int) Math.floor(b.minZ + 1e-7); z < b.maxZ - 1e-7; z++) {
+            Chunk c = chunks.get(ChunkPos.asLong(x >> 4, z >> 4)); if (c == null || y < 0 || y > 127 || c.isSolid(x & 15, y, z & 15)) return true;
+        }
+        return false;
+    }
+    private double clip(AABB b, double dx, double dy, double dz) { // how much of it, in small steps
+        double done = 0; int n = Math.max(1, (int) Math.ceil(Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) / 0.02));
+        for (int i = 1; i <= n; i++) { double q = i / (double) n; if (hit(b.move(dx * q, dy * q, dz * q))) return done; done = q; }
+        return 1;
+    }
+    private double hurt; private Vec3 left; 
+    private Vec3 move(AABB b, Vec3 m) { // the game's order; sets what is left of the speed, and the damage
+        double dy = m.y * clip(b, 0, m.y, 0); b = b.move(0, dy, 0); double dx = m.x, dz = m.z;
+        if (Math.abs(m.x) < Math.abs(m.z)) { dz *= clip(b, 0, 0, m.z); b = b.move(0, 0, dz); dx *= clip(b, m.x, 0, 0); } else { dx *= clip(b, m.x, 0, 0); b = b.move(dx, 0, 0); dz *= clip(b, 0, 0, m.z); }
+        left = new Vec3(dx == m.x ? m.x : 0, dy == m.y ? m.y : 0, dz == m.z ? m.z : 0);
+        hurt = dx == m.x && dz == m.z ? 0 : Math.max(0, (Math.hypot(m.x, m.z) - Math.hypot(left.x, left.z)) * 10 - 3);
+        return new Vec3(dx, dy, dz);
+    }
+    private Object call(final String name, final Object... args) throws Exception {
+        for (final Method method : ElytraBehavior.class.getDeclaredMethods()) if (method.getName().equals(name) && method.getParameterCount() == args.length) { method.setAccessible(true); return method.invoke(flight, args); }
+        throw new AssertionError(name);
+    }
+    /** ticks, rockets, own damage, copy's damage, own hits, copy's hits, arrived */
+    private double[] fly(long seed) throws Exception {
+        final java.util.Random r = new java.util.Random(seed * 31);
+        final Class<?> type = Class.forName(ElytraBehavior.class.getName() + "$SolverContext");
+        final Constructor<?> constructor = type.getDeclaredConstructor(ElytraBehavior.class, boolean.class); constructor.setAccessible(true);
+        Vec3 pos = START, motion = new Vec3(0.3, 0, 0); game.firework = null; game.standAt(pos);
+        final double[] out = new double[7]; Rotation rotation = null; int burns = 0, wait = 0, coming = -1;
+        for (int tick = 0; tick < 1500; tick++) {
+            game.standAt(pos); TestBaritone.set(Entity.class, game.player, "deltaMovement", motion); final AABB box = new AABB(pos.x - 0.3, pos.y, pos.z - 0.3, pos.x + 0.3, pos.y + 0.6, pos.z + 0.3); TestBaritone.set(Entity.class, game.player, "bb", box);
+            flight.pathManager.updatePlayerNear();
+            final List<BetterBlockPos> path = flight.pathManager.getPath();
+            if (pos.distanceTo(path.get(path.size() - 1).getCenter()) < 12) { out[6] = 1; break; }
+            assertTrue(terrain.tryAcquireReadLock());
+            Object context, solution; boolean light = false;
+            try {
+                context = constructor.newInstance(flight, false); solution = call("solveAngles", context);
+                if (solution != null) {
+                    final boolean solved = (boolean) get(solution, "solvedPitch"), escape = (boolean) get(solution, "escape");
+                    if (solved || escape || rotation == null) rotation = (Rotation) get(solution, "rotation");
+                    if (solved && --wait <= 0 && coming < 0) {
+                        final Vec3 to = (Vec3) get(solution, "goingTo"); final boolean forced = (boolean) get(solution, "forceUseFirework");
+                        final double vy = pos.y < to.y ? Math.max(0, motion.y) : motion.y;
+                        light = forced || game.firework == null && (pos.y < to.y - 5 || Math.hypot(to.x - pos.x, to.z - pos.z) > 5) && Math.sqrt(motion.x * motion.x + vy * vy + motion.z * motion.z) < 1.2
+                                && !ElytraBehavior.dropsAhead((NetherPath) get(context, "path"), (int) get(context, "playerNear"), pos) && !(boolean) call("fireworkHitsWall", context, rotation);
+                    }
+                }
+            } finally { terrain.releaseReadLock(); }
+            if (rotation == null) rotation = new Rotation(-90, 0);
+            if (light) { coming = 1; wait = 10; out[1]++; }
+            final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
+            motion = ElytraBehavior.step(motion, look, rotation.getPitch());
+            final Vec3 done = move(box, motion); double own = hurt; final Vec3 rest = left; pos = pos.add(done);
+            if (own > 0) { out[2] += own; out[4]++; }
+            move(box.move(done), motion); if (own == 0 && hurt > 0) { out[3] += hurt; out[5]++; }
+            motion = rest;
+            if (coming >= 0 && coming-- == 0) { game.lightFirework(); burns = 20 + r.nextInt(6) + r.nextInt(7); TestBaritone.set(ElytraBehavior.class, flight, "minimumBoostTicks", 20); }
+            if (game.firework != null) { motion = ElytraBehavior.boost(motion, look); if (++game.firework.tickCount >= burns) game.firework = null; }
+            out[0]++;
+        }
+        return out;
+    }
+    private static Object get(Object o, String name) throws Exception { final Field f = o.getClass().getDeclaredField(name); f.setAccessible(true); return f.get(o); }
+
+    @Test
+    public void all() throws Exception {
+        final int[][] variants = {{0, 0}, {0, 1}, {1, 1}, {2, 1}, {3, 1}};
+        final double[][] sum = new double[variants.length][7]; final int[] hurtFlights = new int[variants.length]; final long[] nanos = new long[variants.length]; int n = 0;
+        final long end = System.nanoTime() + Long.getLong("q.seconds", 170) * 1_000_000_000L;
+        for (long seed = 1; System.nanoTime() < end; seed++) {
+            make(seed);
+            try {
+                try { game.await(flight.pathManager.pathToDestination()); } catch (Throwable t) { if (seed < 4) t.printStackTrace(); continue; }
+                final List<BetterBlockPos> path = flight.pathManager.getPath(); if (seed < 5) System.err.println("up path " + path.size() + " " + (path.isEmpty() ? null : path.get(path.size() - 1))); if (path.isEmpty() || path.size() < 20) continue;
+                n++;
+                for (int v = 0; v < variants.length; v++) {
+                    ElytraBehavior.QNEAR = variants[v][0]; ElytraBehavior.QDROP = variants[v][1] == 1; long t = System.nanoTime();
+                    TestBaritone.set(flight.pathManager.getClass(), flight.pathManager, "playerNear", 0);
+                    final double[] f = fly(seed); nanos[v] += System.nanoTime() - t;
+                    for (int i = 0; i < 7; i++) sum[v][i] += f[i]; if (f[2] + f[3] > 0) hurtFlights[v]++;
+                }
+            } finally { flight.destroy(); terrain.destroy(); game.close(); }
+        }
+        for (int v = 0; v < variants.length; v++) System.err.println("up variant " + variants[v][0] + variants[v][1] + " flights " + n + " hurt " + hurtFlights[v] + " ticks/rockets/own/copy/ownhits/copyhits/arrived " + java.util.Arrays.toString(java.util.Arrays.stream(sum[v]).map(q -> Math.round(q * 10) / 10.0).toArray()) + " ms a tick " + nanos[v] / 1e6 / sum[v][0]);
+    }
+}

@@ -109,3 +109,6 @@ kO3 ee1beca9909db1837c673d4cbbf619937aa6063c claude/known-O: and holes with a tu
 kO4 b5eb4390f28fad7312586ba1b129af55f802fdd1 claude/known-O: and water in the middle of a building as before
 p1 44b3c357d98e93ba8901f608508b4fb0d3fde7c2 claude/known-P: turned blocks in the open, what nothing holds, takes its footing down
 p2 f90f34d91650bdde47e776791ec88fa7c2102d9b claude/known-P: p1, upper trapdoors, and every side only once
+q c2625cfb527d4712df0bac6dea23631c8d5c96e3 claude/known-Q: slows down before a landing spot, no firework above a shaft
+qlook bb3271d2a9ccaa9a68a4ef4fa7bddb4701c42f96 q that prints what an elytra flight does, never to be merged
+olook e9e7cc6baaa124e04980dd93507a5747959214ec g21 that prints the same, never to be merged
