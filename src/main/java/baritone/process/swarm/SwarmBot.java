@@ -343,6 +343,8 @@ public final class SwarmBot {
     private static final double STEEP = 0.05;
     // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
     private static final double CATCH_TICKS = 14;
+    // touching lava or water this many ticks before dry ground, the ground is out of reach
+    private static final int SHORE_TICKS = 4;
     // the game pulls on somebody who stands, too, and always this much
     private static final double STANDING_MOTION = -0.0784;
 
@@ -1526,7 +1528,7 @@ public final class SwarmBot {
     private void catchFall(final Body body, final long now, final Move move) {
         final Vec3 motion = body.motion();
         final boolean wet = Double.isNaN(body.dryGround(body.position()));
-        final boolean floats = wet && motion.y < 0 && flat(motion) < STALLED;
+        final boolean floats = wet && motion.y < 0 && (flat(motion) < STALLED || endsWet(body, move.look));
         if (this.dives || move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || !floats && this.fallen <= (wet ? FALL_WET : FALL_BLOCKS)
                 || !body.touches(body.position(), new Vec3(0, Math.min(-FALL_SEARCH, motion.y * CATCH_TICKS), 0))
                 || !floats && SwarmAir.glide(motion, SwarmAir.level(motion, move.look, false, SINK), false).y >= -SINK) {
@@ -1539,6 +1541,25 @@ public final class SwarmBot {
         // not into the same hole again
         this.landingPlace = null;
         this.landingSearch = null;
+    }
+
+    /**
+     * Whether a glide is just about to end in lava or water, short of the ground that it was meant for. That can be much too slow
+     * and gentle for a fall
+     */
+    private static boolean endsWet(final Body body, final Vec3 look) {
+        Vec3 pos = body.position();
+        Vec3 motion = body.motion();
+        int touched = 0;
+        for (int tick = 0; tick < CATCH_TICKS && touched < SHORE_TICKS; tick++) {
+            motion = SwarmAir.glide(motion, look, false);
+            pos = pos.add(motion);
+            if (!Double.isNaN(body.dryGround(pos))) {
+                return false;
+            }
+            touched += touched > 0 || body.touches(pos) ? 1 : 0;
+        }
+        return touched == SHORE_TICKS;
     }
 
     /**

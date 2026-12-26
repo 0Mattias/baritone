@@ -248,6 +248,17 @@ public class SwarmBotTest {
     }
 
     /**
+     * On its way to a bank that was out of reach it sank into the lava in front of that, so slowly that it didn't count as a fall
+     */
+    @Test
+    public void nobodySinksIntoLavaWithFireworksLeft() {
+        for (int seed = 0; seed < 50; seed++) {
+            final SwarmSky sky = landsUnderALowRoof(seed);
+            assertFalse(seed + ": in the lava with " + sky.fireworks + " fireworks", sky.burnt && sky.fireworks > 0);
+        }
+    }
+
+    /**
      * It went back down the same hole after every firework, until none was left
      */
     @Test
