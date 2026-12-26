@@ -1,6 +1,5 @@
-# helper S3, first run: big builds whole on the base, to see where they hang
-S3-castle4s | known_S3 | g23b | castle4s
-S3-castle1 | known_S3 | g23b | castle1
-S3-castle0 | known_S3 | g23b | castle0,high4
-S3-hall | known_S3 | g23b | hall4,keep4,hall0
-S3-temple | known_S3 | g23b | temple1,hall1s
+# helper S3, second run: the first mend
+S3-castle4*2 | known_S3 | S3a | castle4
+S3-castle4s | known_S3 | S3a | castle4s
+S3-hall4 | known_S3 | S3a | hall4,keep4,high4
+S3-castle1 | known_S3 | S3a | castle1
