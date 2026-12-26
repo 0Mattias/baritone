@@ -263,8 +263,8 @@ def flight(b, limit=90, goal="600 0", start="450 60 0 -90 0"):
 def c4_1(b):
     "Landing beside a fire"
     b.clean("#elytraTermsAccepted true"); b.c("fill 570 -61 -30 630 -61 30 magma_block", "fill 599 -61 -1 601 -61 1 netherrack", "fill 607 -61 -1 609 -61 1 netherrack", "setblock 601 -60 0 fire"); good, ready, notes = 0, True, []
-    for _ in range(3): lit = b.passed("block 601 -60 0 fire"); up, done, p, hp, stands = flight(b); b.t("#stop"); ready &= lit and up; good += stands and 606 <= p[0] <= 611 and abs(p[1] + 60) < 1; notes.append(f"fire {lit}, glides {up}, done {done}, at {at(p)}, stands {stands}, health {hp}")
-    b.check("4.1", c4_1.__doc__, None if not ready else good == 3, f"{good} of 3", "all 3 land with x between 606 and 611", notes)
+    for _ in range(3): lit = b.passed("block 601 -60 0 fire"); up, done, p, hp, stands = flight(b); b.t("#stop"); ready &= lit and up; good += done and stands and hp >= 20 and math.hypot(p[0] - 600, p[2]) <= 45 and abs(p[1] + 60) < 1; notes.append(f"fire {lit}, glides {up}, done {done}, at {at(p)}, stands {stands}, health {hp}")
+    b.check("4.1", c4_1.__doc__, None if not ready else good == 3, f"{good} of 3", "all 3 land unhurt, at most 45 off: since group 20 he goes round the magma where he can", notes)
 
 
 def c4_2(b):
@@ -348,7 +348,7 @@ def c4_10(b):
     "Nowhere to land"
     # elytraFindWayOut off: see 4.3
     b.clean("#elytraTermsAccepted true", "#elytraFindWayOut false"); b.c("forceload add 400 14808 527 15191", "forceload add 528 14808 655 15191", "forceload add 656 14808 783 15191", "(10 s)")
-    glass = [b.fill(f"fill {x} -61 {z} {x + 127} -61 {z + 191} glass") for x in (400, 528, 656) for z in (14808, 15000)]; b.c("item replace entity @p armor.chest with elytra", "give @p firework_rocket 640"); b.mark(); b.t("#goal 592 15000"); b.c("tp @p 560 110 15000 -90 0", "(1 s)"); k = now(b); b.t("#elytra")
+    glass = [b.fill(f"fill {x} -61 {z} {x + 127} -61 {z + 191} magma_block") for x in (400, 528, 656) for z in (14808, 15000)]; b.c("item replace entity @p armor.chest with elytra", "give @p firework_rocket 640"); b.mark(); b.t("#goal 592 15000"); b.c("tp @p 560 110 15000 -90 0", "(1 s)"); k = now(b); b.t("#elytra")
     looking, jcmd = b.wait("searching for safe landing spot", 60), shutil.which("jcmd"); n = seen = 0
     if looking and jcmd:
         time.sleep(10); t0 = time.monotonic()
@@ -357,7 +357,7 @@ def c4_10(b):
             if m: seen += 1; n += "findSafeLandingSpot" in m[0]
     e = now(b); b.t("#stop"); landed = sum("g" in r[10] for r in since(b, k) if r[0] <= e) > 0 or bool(b.said(DONE))
     ok = None if None in glass or not looking or seen < 60 and not landed else n <= 9 and not landed
-    b.check("4.10", c4_10.__doc__, ok, f"in {n} of {seen} looks, landed {landed}, searching {bool(looking)}, jcmd {bool(jcmd)}, {sum(g or 0 for g in glass)} blocks of glass", "at most 9 of 60, nothing lands", ["needs the unoptimized jar, which is what the lab builds"])
+    b.check("4.10", c4_10.__doc__, ok, f"in {n} of {seen} looks, landed {landed}, searching {bool(looking)}, jcmd {bool(jcmd)}, {sum(g or 0 for g in glass)} blocks of magma", "at most 9 of 60, nothing lands", ["needs the unoptimized jar, which is what the lab builds"])
 
 
 def c4_11(b):
