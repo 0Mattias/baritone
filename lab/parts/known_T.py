@@ -40,13 +40,23 @@ def shape(seed):
     return w, h, l, [(i, j, k) for j in range(h) for i in range(w) for k in range(l) if r.random() < dense] or [(0, 0, 0)]
 
 
+def hangs(on):
+    "Whether some of it touches nothing that stands on the ground: for that he needs one more than the plan has"
+    on, held = set(on), {p for p in on if p[1] == 0}; todo = list(held)
+    while todo:
+        x, y, z = todo.pop()
+        for q in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z), (x, y, z + 1), (x, y, z - 1)):
+            if q in on and q not in held: held.add(q); todo.append(q)
+    return held != on
+
+
 def exact(b):
     "Little builds of cobbled deepslate with exactly as many as they take"
     runs = []
     for seed in range(E.FIRST[0], E.FIRST[0] + (E.N[0] or 40)):
         w, h, l, on = shape(seed); n = len(on)
-        runs.append(one(b, f"seed {seed}, {n}", (w, h, l), [f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {WHAT}" for i, j, k in on], [f"{WHAT} {min(n, 64)}", *([f"{WHAT} {n - 64}"] if n > 64 else []), "diamond_pickaxe"], "{x-3}.5 {y} {z1}.5 -90 0"))
-    bad = [r["line"] for r in runs if not r["ok"]]; b.lab.result("exact", exact.__doc__, not bad, f"{len(runs) - len(bad)} of {len(runs)} done and right, {sum(r['left'] for r in runs)} left there, {sum(r['dug'] for r in runs)} dug, {sum(r['secs'] for r in runs):.0f} s together", "all", bad)
+        runs.append(one(b, f"seed {seed}, {n}", (w, h, l), [f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {WHAT}" for i, j, k in on], [f"{WHAT} {min(n, 64)}", *([f"{WHAT} {n - 64}"] if n > 64 else []), "diamond_pickaxe"], "{x-3}.5 {y} {z1}.5 -90 0")); runs[-1]["hangs"] = hangs(on)
+    bad = [r["line"] for r in runs if not r["ok"]]; b.lab.result("exact", exact.__doc__, not bad, f"{len(runs) - len(bad)} of {len(runs)} done and right, of those without anything in the air {sum(r['ok'] for r in runs if not r['hangs'])} of {sum(not r['hangs'] for r in runs)}, {sum(r['left'] for r in runs)} left there, {sum(r['dug'] for r in runs)} dug, {sum(r['secs'] for r in runs):.0f} s together", "all", bad)
 
 
 def short(b):

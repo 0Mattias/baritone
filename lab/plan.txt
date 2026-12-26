@@ -1,6 +1,6 @@
-# helper T3: flights with 100 ms to the server, doors of a build that pauses
-T2-ping-a | known_J | T3b vs g23b | --n 10 --ms 100
-T2-ping-b | known_J | g23b vs T3b | --n 10 --ms 100
-T2-routes-new | flights | T3b | routes --ms 100
-T2-routes-old | flights | g23b | routes --ms 100
-T2-doors | known_T | T3b vs g23b | pauses --n 5
+# helper T3: exactly enough blocks once more, and what may not get worse
+T3-exact-a | known_T | T3c vs g23b | exact --n 40 --first 24
+T3-exact-b | known_T | g23b vs T3c | exact,short --n 40 --first 100
+T3-random-a | known_E | T3c vs g23b | random --n 25 --first 300
+T3-random-b | known_E | g23b vs T3c | random --n 25 --first 340
+T3-routes | flights | T3c | routes
