@@ -82,7 +82,21 @@ def read(name):
     return out, (w, h, l)
 
 
-PLANS = {"castle": K.castle_cells, "hall": hall, "keep": keep, "tower": lambda: K.tower(3, 6, walk=True), "high": lambda: K.tower(4, 18, walk=True), "temple": lambda: read("temple"), "house": lambda: read("house"), "cottage": lambda: read("cottage")}
+PLANS = {"castle": K.castle_cells, "late": K.castle_cells, "hall": hall, "keep": keep, "tower": lambda: K.tower(3, 6, walk=True), "high": lambda: K.tower(4, 18, walk=True), "temple": lambda: read("temple"), "house": lambda: read("house"), "cottage": lambda: read("cottage")}
+
+
+LATE = {(5, 13, 2), (6, 13, 2), (7, 13, 2), (24, 13, 8), (24, 13, 24), (28, 13, 28), (5, 14, 2), (6, 14, 2), (7, 14, 2)}  # what he couldn't get to, run of Dec 26, 11:33 PM
+
+
+def begun(cells, x, y, z, high, but):
+    "Commands that put up what is there already: all below that height"
+    out = []; todo = {p: c for p, c in cells.items() if p[1] < high and p not in but}
+    for p in sorted(todo, key=lambda p: (p[1], p[2], p[0])):
+        if p not in todo: continue
+        c = todo[p]; e = p[0]
+        while todo.get((e, p[1], p[2])) == c: del todo[e, p[1], p[2]]; e += 1
+        out.append(f"fill {x + p[0]} {y + p[1]} {z + p[2]} {x + e - 1} {y + p[1]} {z + p[2]} {c}")
+    return out
 
 
 def whole(b, what, seconds):
@@ -93,6 +107,7 @@ def whole(b, what, seconds):
     b.clean(*(["#buildInLayers true", f"#layerHeight {layers}"] if layers else []), *(["#allowInventory true"] if survival or len(order) > 8 else []))
     b.c(f"forceload add {x - 12} {z - 12} {x + w + 12} {z + l + 12}", f"tp @p {x - 6}.5 -60 {z - 6}.5", "(1 s)", "gamerule commandModificationBlockLimit 1000000", *(f"fill {x - 10} {a} {z - 10} {x + w + 9} {a + 7} {z + l + 9} air" for a in range(-60, -12, 8)), f"fill {x - 10} -64 {z - 10} {x + w + 9} -61 {z + l + 9} stone")
     K.schem(b, what, cells, size)
+    if m[1] == "late": b.c(*begun(cells, x, y, z, 16, LATE))  # the last of the castle, which takes 20 minutes to get to
     if not survival: b.c("gamemode creative @p")
     b.c(*(f"give @p {i} 64" for i in order + ([] if "cobblestone" in order else ["dirt"])), *(["give @p diamond_pickaxe", "give @p diamond_axe", "enchant @p efficiency 5"] if survival else []), f"tp @p {x - 4}.5 {y} {z + l // 2}.5 -90 0", "(2 s)"); b.g.do(f"mark {what}"); b.mark(); tick0 = len(b.g.ticks())
     look = lambda: b.cells(x - 8, y - 1, z - 8, x + w + 7, y + h - 1, z + l + 7); have = lambda now, p: K.base(now.get((p[0] + x, p[1] + y, p[2] + z), "?"))

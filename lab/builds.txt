@@ -137,3 +137,4 @@ q1.21.10 aacf55d5fe72eb5bb5cee3a88e3336d347fc9e38 1.21.10 claude/fork-next-26-1.
 q1.21.11 2ac8720baf7eb3aa59666a8688f7fc248c5b069d 1.21.11 claude/fork-next-26-1.21.11
 q26.1 b000305dc47d75f3a041fcbb15a3566646fca1ff 26.1.2 claude/fork-next-26-26.1
 q26.2 ea0bd20e4e4792b26351fe7b48ae657605581a05 26.2 claude/fork-next-26-26.2
+f26.1 c73e914e50c3f63a25c31deb790a1dca17991f10 26.1.2 the fork's 26.1 before groups 20 and 21

@@ -1,20 +1,3 @@
-# thirty-eighth run: group 26 on all versions, with and without a picture, and the controller that keeps pairs together
-C-random*4 | known_P | g26 vs g25 | random --n 25 --first {i}00
-C-house4 | known_G3 | g26 | --kinds house --crews 4 --n 40 --first 100 --minutes 11 --limit 240
-C-heap4 | known_G3 | g26 | --kinds mix --crews 4,1 --n 40 --minutes 11 --limit 150
-C-houses | together | g26 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-C-6 | batch56 | g26 | 6
-C-34 | batch34 | g26 | 4
-C-picture | cost | g26 | --no-picture
-C1.21.5 | versions | q1.21.5 | 1 2 5 9 10 11
-C1.21.8 | versions | q1.21.8 | 1 2 5 9 10 11
-C1.21.10 | versions | q1.21.10 | 1 2 5 9 10 11
-C1.21.11 | versions | q1.21.11 | 1 2 5 9 10 11
-C26.1 | versions | q26.1 | 1 2 5 9 10 11
-C26.2 | versions | q26.2 | 1 2 5 9 10 11
-Cn1.21.5 | cost | q1.21.5 | --no-picture --only idle,walk
-Cn1.21.8 | cost | q1.21.8 | --no-picture --only idle,walk
-Cn1.21.10 | cost | q1.21.10 | --no-picture --only idle,walk
-Cn1.21.11 | cost | q1.21.11 | --no-picture --only idle,walk
-Cn26.1 | cost | q26.1 | --no-picture --only idle,walk
-Cn26.2 | cost | q26.2 | --no-picture --only idle,walk
+# thirty-ninth run: into a portal of the Nether 40 times on 26.1, since it missed once
+D-new*2 | skills | m26.1 | --only step_nether --times 40
+D-old*2 | skills | f26.1 | --only step_nether --times 40
