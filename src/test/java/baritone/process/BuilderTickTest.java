@@ -4413,6 +4413,18 @@ public class BuilderTickTest {
      */
     @Test
     public void fromTopToBottomADoorATorchAndSandComeWithTheLayerBelow() {
+        fromTopToBottom(Blocks.AIR);
+    }
+
+    /**
+     * It stood on dirt that the next layer digs out, and fell off again
+     */
+    @Test
+    public void fromTopToBottomADoorWaitsForItsOwnFloor() {
+        fromTopToBottom(Blocks.DIRT);
+    }
+
+    private void fromTopToBottom(Block floor) {
         set(settings.allowPlace, true);
         set(settings.buildInLayers, true);
         set(settings.layerOrder, true);
@@ -4430,7 +4442,7 @@ public class BuilderTickTest {
         for (int x = 0; x < 5; x++) {
             put(4 + x, 66, 4, x == 0 || x == 4 ? Blocks.STONE : Blocks.AIR);
             put(4 + x, 65, 4, Blocks.AIR);
-            put(4 + x, 64, 4, Blocks.AIR);
+            put(4 + x, 64, 4, floor);
         }
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
         player.getInventory().setItem(1, new ItemStack(Items.OAK_DOOR, 64));
