@@ -1265,6 +1265,57 @@ public class BuilderTickTest {
         assertTrue("goes to " + command.goal, command.goal.toString().contains("GoalAdjacent{x=12,y=65,z=3}"));
     }
 
+    /**
+     * It placed the one on the ground first, and then had none to place the other one against
+     */
+    @Test
+    public void startsWithWhatHangsWhileItHasTwo() {
+        BlockState stone = Blocks.COBBLESTONE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int has = 2; has < 4; has++) {
+            for (int x = 9; x < 14; x++) {
+                put(x, 65, 3, Blocks.AIR);
+                put(x, 64, 3, Blocks.AIR);
+            }
+            set(settings.allowPlace, true);
+            set(settings.allowBreak, true);
+            player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, has));
+            standAt(12, 64, 1);
+            put(10, 64, 3, Blocks.COBBLESTONE);
+            put(10, 65, 3, Blocks.COBBLESTONE);
+            builder.build("exact", new StaticSchematic(new BlockState[][][]{{{stone, stone}}, {{stone, air}}, {{air, stone}}}), new Vec3i(10, 64, 3));
+            for (int i = 0; i < 5; i++) {
+                builder.onTick(false, true);
+            }
+            if (has > 2) {
+                assertNull("it has one to spare", wayIn());
+                continue;
+            }
+            assertNotNull(wayIn());
+            assertEquals(new BetterBlockPos(12, 65, 3), TestBaritone.get(wayIn().getClass(), wayIn(), "pos"));
+            builder.onLostControl();
+        }
+    }
+
+    /**
+     * It put its last one down to climb on for a place that it could see from the ground
+     */
+    @Test
+    public void placesTheLastOneFromTheGround() {
+        BlockState stone = Blocks.COBBLESTONE.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE));
+        standAt(8, 64, 1);
+        put(11, 64, 3, Blocks.COBBLESTONE);
+        put(11, 65, 3, Blocks.COBBLESTONE);
+        builder.build("exact", new StaticSchematic(new BlockState[][][]{{{Blocks.AIR.defaultBlockState(), stone}}, {{stone, stone}}}), new Vec3i(10, 64, 3));
+        builder.onTick(false, true);
+        builder.onTick(false, true);
+        assertNotNull("says " + chat, wayIn());
+        assertEquals(64, ((BetterBlockPos) TestBaritone.get(wayIn().getClass(), wayIn(), "stand")).y);
+    }
+
     @Test
     public void takesItBackOnlyOnceWhenThatGetsItNoFurther() {
         BetterBlockPos step = climbsOnTheLastOne();
