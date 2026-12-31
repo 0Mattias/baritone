@@ -3305,4 +3305,32 @@ public class BuilderTickTest {
             }
         }
     }
+
+    /**
+     * Round the top of a tower he went on steps beside it. With nothing below those he went down for them through the wall
+     */
+    @Test
+    public void takesWhatHangsOnAWallFromTheTopOfIt() {
+        BlockState[][][] wall = new BlockState[3][3][8];
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                Arrays.fill(wall[x][z], (z == 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                for (int y = 64; z == 1 && y < 72; y++) {
+                    put(9 + x, y, 9 + z, Blocks.STONE);
+                }
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        builder.build("wall", new StaticSchematic(wall), new Vec3i(9, 64, 9));
+        put(10, 71, 9, Blocks.DIRT);
+        standAt(15, 64, 8);
+        ticks(3, i -> { });
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 72, 10));
+        put(10, 70, 9, Blocks.DIRT);
+        put(10, 69, 9, Blocks.DIRT);
+        ticks(3, i -> { });
+        command = builder.onTick(false, true);
+        assertFalse("a pillar is a way down: " + command.goal, goesInto(command, 10, 72, 10));
+    }
 }

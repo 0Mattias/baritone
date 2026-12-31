@@ -1374,10 +1374,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return false;
         }
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        if (rooms == null && !isStep(pos, there, desired)) {
+        if (rooms == null && !isStep(pos, there, desired) && !hangsOnTheWall(bcc, pos, there, desired)) {
             return false; // the first time it goes on the way
         }
         return desired != null && desired.getBlock() instanceof AirBlock && !valid(there, desired, false) && mayBreakFor(bcc, pos.x, pos.y, pos.z, there, desired) && !bcc.isPossiblyProtected(pos.x, pos.y, pos.z);
+    }
+
+    /**
+     * What we've put beside the top of a wall to get round there. From below it there's nothing to stand on, so that we went
+     * down through the wall for it. A pillar or stairs stay, that's a way down
+     */
+    private boolean hangsOnTheWall(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState there, BlockState desired) {
+        return !part && !keepsSteps && isThrowawayInTheWay(there, desired)
+                && Direction.Plane.HORIZONTAL.stream().map(side -> pos.relative(side).below()).noneMatch(next -> isThrowawayInTheWay(bcc.bsi.get0(next), bcc.getSchematic(next.x, next.y, next.z, bcc.bsi.get0(next))))
+                && IntStream.rangeClosed(1, MAX_DROP).noneMatch(down -> MovementHelper.canWalkOn(bcc.bsi, pos.x, pos.y - down, pos.z));
     }
 
     /**
