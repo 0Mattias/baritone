@@ -50,7 +50,7 @@ public class FireworkBeforeDropTest {
     }
 
     private static boolean drops(final int[]... legs) {
-        return ElytraBehavior.dropsAhead(path(legs), 0, new Vec3(0, 100, 0));
+        return ElytraBehavior.dropsAhead(path(legs), 0, new Vec3(0, 100, 0), new Vec3(8, 96, 0));
     }
 
     @Test
@@ -73,7 +73,14 @@ public class FireworkBeforeDropTest {
     @Test
     public void looksOnlyAtWhatIsAhead() {
         final NetherPath path = path(new int[]{0, -40}, new int[]{60, 0});
-        assertFalse(ElytraBehavior.dropsAhead(path, 9, new Vec3(0, 62, 0)));
-        assertFalse(ElytraBehavior.dropsAhead(path, path.size() - 1, new Vec3(60, 60, 0)));
+        assertFalse(ElytraBehavior.dropsAhead(path, 9, new Vec3(0, 62, 0), new Vec3(0, 60, 0)));
+        assertFalse(ElytraBehavior.dropsAhead(path, path.size() - 1, new Vec3(60, 60, 0), new Vec3(60, 59, 0)));
+    }
+
+    @Test
+    public void overAMountainWithADropBehindIt() {
+        // the solver aims at its top, and the glide alone would hang before it for seconds
+        assertFalse(ElytraBehavior.dropsAhead(path(new int[]{8, 6}, new int[]{0, -50}), 0, new Vec3(0, 100, 0), new Vec3(8, 106, 0)));
+        assertTrue(ElytraBehavior.dropsAhead(path(new int[]{8, 6}, new int[]{0, -50}), 0, new Vec3(0, 100, 0), new Vec3(8, 60, 0)));
     }
 }

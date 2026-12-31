@@ -18,6 +18,7 @@
 package baritone.pathing.calc;
 
 import baritone.TestBaritone;
+import baritone.TestSettings;
 import baritone.TestWorld;
 import baritone.api.utils.BetterBlockPos;
 import baritone.pathing.movement.Moves;
@@ -40,6 +41,10 @@ import static org.junit.Assert.assertTrue;
  * Close to a window our feet are in the pane's block already, and a path from there would lead out through the glass
  */
 public class FirstStepsTest {
+
+    static {
+        TestSettings.get(); // before anything of the game is touched
+    }
 
     private static final BlockState PANE = Blocks.GLASS_PANE.defaultBlockState().setValue(IronBarsBlock.EAST, true).setValue(IronBarsBlock.WEST, true);
     private static final BlockState TRAPDOOR = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true); // at the south end
@@ -114,5 +119,34 @@ public class FirstStepsTest {
     public void offABed() {
         world.set(5, 61, 5, Blocks.RED_BED.defaultBlockState());
         assertEquals(EnumSet.noneOf(Moves.class), blockedAt(5.5, 61.5625, 5.5));
+    }
+
+    /**
+     * The pane and the floor behind us would hold us over the hole, and nothing goes where the pane is
+     */
+    @Test
+    public void notDownUnderThePane() {
+        inTheMiddle(PANE);
+        Set<Moves> blocked = blockedAt(5.5, 61, 5.1);
+        assertTrue(blocked.contains(Moves.DOWNWARD));
+        assertTrue(blocked.contains(Moves.PILLAR));
+        world.set(5, 61, 5, Blocks.AIR.defaultBlockState());
+        world.set(5, 62, 5, Blocks.AIR.defaultBlockState());
+        assertFalse(blockedAt(5.5, 61, 5.1).contains(Moves.DOWNWARD));
+    }
+
+    @Test
+    public void startsFromTheBlockThatMostOfUsIsOver() {
+        inTheMiddle(PANE);
+        blockedAt(5.5, 61, 5.1);
+        BetterBlockPos feet = new BetterBlockPos(5, 61, 5);
+        assertEquals(new BetterBlockPos(5, 61, 4), FirstSteps.beside(world, feet));
+        blockedAt(5.5, 61, 5.9);
+        assertEquals(new BetterBlockPos(5, 61, 6), FirstSteps.beside(world, feet));
+        world.set(5, 60, 6, Blocks.AIR.defaultBlockState());
+        assertEquals("nothing to stand on there", feet, FirstSteps.beside(world, feet));
+        inTheMiddle(TRAPDOOR); // on its open side
+        blockedAt(5.5, 61, 5.4);
+        assertEquals(feet, FirstSteps.beside(world, feet));
     }
 }
