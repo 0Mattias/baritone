@@ -94,6 +94,8 @@ pub struct Desk<'a> {
     far: Vec<Pos>,
     /// The bots that this job may have, if not all.
     pub who: Option<&'a BTreeSet<String>>,
+    /// Bots that another job needs, and nobody else will do there. They get nothing new here.
+    pub called: &'a BTreeSet<String>,
 }
 impl Desk<'_> {
     pub fn task(&mut self) -> Task { *self.next += 1; *self.next }
@@ -150,6 +152,8 @@ pub struct Plan {
 pub trait Job: Send {
     /// How many bots it can use right now.
     fn room(&self, desk: &Desk) -> usize;
+    /// How many of those really help. More only get one another's way, so they go to another job first.
+    fn enough(&self) -> usize { usize::MAX }
     /// Lower is better, None is unfit.
     fn fits(&self, bot: &Bot, desk: &Desk) -> Option<f64>;
     /// Bots that nobody else can stand in for. They come from a job that goes on for ever, too.
@@ -209,6 +213,11 @@ impl Boss {
     /// This bot works on that job and on no other, or on none. Only for jobs that were given with a list of bots.
     pub fn only(&mut self, bot: &str, job: Option<JobId>) {
         for r in &mut self.jobs { if let Some(w) = &mut r.who { if Some(r.id) == job { w.insert(bot.into()); } else { w.remove(bot); } } }
+        self.planned = None;
+    }
+    /// This bot works on that job too.
+    pub fn also(&mut self, bot: &str, job: JobId) {
+        if let Some(w) = self.jobs.iter_mut().find(|r| r.id == job).and_then(|r| r.who.as_mut()) { w.insert(bot.into()); }
         self.planned = None;
     }
     /// Ends one job. Its bots halt, unless another job takes them.
@@ -294,10 +303,12 @@ impl Boss {
             // Somebody out of reach may still be at work for a job that is over. Until that is certain, nothing new starts.
             let late = self.leases.iter().any(|(t, l)| l.job != 0 && self.jobs.iter().any(|r| r.id == l.job && r.stage.over()) && !cold(*t, &self.leases, &self.bots, &self.rules, now));
             let (mut shoo, mut far) = (vec![], vec![]);
+            let calls: Vec<(JobId, BTreeSet<String>)> = self.jobs.iter().filter(|r| !r.stage.over()).map(|r| (r.id, r.job.calls().into_iter().collect())).collect();
             for r in self.jobs.iter_mut().filter(|r| !r.stage.over()) {
                 if late { r.stage = Stage::Waiting("a bot out of reach still has a moment left on its last order".into()); continue; }
                 let crew: Vec<String> = self.bots.values().filter(|b| b.job == Some(r.id)).map(|b| b.id.clone()).collect();
-                let mut desk = Desk { now, bots: &self.bots, stores: &mut self.stores, rules: &self.rules, leases: &self.leases, next: &mut self.next, looks: vec![], looked: &mut self.looked, job: r.id, far: vec![], who: r.who.as_ref() };
+                let called = calls.iter().filter(|(id, _)| *id != r.id).flat_map(|(_, b)| b.iter().cloned()).collect();
+                let mut desk = Desk { called: &called, now, bots: &self.bots, stores: &mut self.stores, rules: &self.rules, leases: &self.leases, next: &mut self.next, looks: vec![], looked: &mut self.looked, job: r.id, far: vec![], who: r.who.as_ref() };
                 let mut p = r.job.plan(&mut desk, &crew);
                 // Nobody who is here can do it, so it would wait for ever.
                 let here: Vec<&Bot> = self.bots.values().filter(|b| b.here() && r.who.as_ref().is_none_or(|w| w.contains(&b.id))).collect();
@@ -343,29 +354,32 @@ impl Boss {
         }
     }
 
-    /// Gives free bots to jobs. Every job gets one before any gets a second, and after that the first job takes what it can use.
+    /// Gives free bots to jobs. Every job gets one before any gets a second. After that the first job takes as many as help, then
+    /// the next one, and whoever is left goes where there is still something to do.
     fn hand_out(&mut self, now: i64) {
         let ids: Vec<(usize, JobId)> = self.jobs.iter().enumerate().filter(|(_, r)| !r.stage.over()).map(|(i, r)| (i, r.id)).collect();
         for &(i, id) in &ids {
             for b in self.jobs[i].job.calls() {
-                let Some(from) = self.bots.get(&b).filter(|b| b.here() && !b.barred.contains_key(&id)).and_then(|b| b.job) else { continue };
+                let Some(bot) = self.bots.get_mut(&b).filter(|b| b.here() && !b.barred.contains_key(&id)) else { continue };
+                let Some(from) = bot.job else { if ids.len() > 1 && self.jobs[i].who.as_ref().is_none_or(|w| w.contains(&b)) { bot.job = Some(id); } continue };
                 if let Some(j) = self.jobs.iter().position(|r| r.id == from && from != id && r.job.endless()) { self.jobs[j].job.left(&b); self.bots.get_mut(&b).expect("found above").job = Some(id); }
             }
         }
-        for round in 0..2 {
+        let nobody = BTreeSet::new();
+        for round in 0..3 {
             for &(i, id) in &ids {
-                let desk = Desk { now, bots: &self.bots, stores: &mut self.stores, rules: &self.rules, leases: &self.leases, next: &mut self.next, looks: vec![], looked: &mut self.looked, job: id, far: vec![], who: self.jobs[i].who.as_ref() };
+                let desk = Desk { called: &nobody, now, bots: &self.bots, stores: &mut self.stores, rules: &self.rules, leases: &self.leases, next: &mut self.next, looks: vec![], looked: &mut self.looked, job: id, far: vec![], who: self.jobs[i].who.as_ref() };
                 let r = &self.jobs[i];
                 let room = r.job.room(&desk);
                 let have = self.bots.values().filter(|b| b.job == Some(id)).count();
-                let most = if round == 0 { room.min(1) } else { room };
+                let most = match round { 0 => room.min(1), 1 => room.min(r.job.enough()), _ => room };
                 let who = |b: &Bot| b.here() && r.who.as_ref().is_none_or(|w| w.contains(&b.id)) && !b.barred.contains_key(&id) && b.spare.get(&id).is_none_or(|t| *t <= now);
                 let mut free: Vec<(f64, String)> = self.bots.values().filter(|b| b.job.is_none() && who(b)).filter_map(|b| Some((r.job.fits(b, &desk)?, b.id.clone()))).collect();
                 // Nobody is free: take one from a job that goes on for ever, if that leaves somebody there. A later one, or any if
                 // this job has nobody at all, or it would never get its first. Not too often, or they would only walk to and fro.
                 let mut from = None;
                 if free.is_empty() && have < most && now - self.pulled > 100 {
-                    from = ids.iter().rev().filter(|(j, _)| (*j > i && round == 1 || *j != i && have == 0) && self.jobs[*j].job.endless()).find_map(|(j, other)| {
+                    from = ids.iter().rev().filter(|(j, _)| (*j > i && round > 0 || *j != i && have == 0) && self.jobs[*j].job.endless()).find_map(|(j, other)| {
                         if self.bots.values().filter(|b| b.job == Some(*other)).count() < 2 { return None; }
                         let b = self.bots.values().filter(|b| b.job == Some(*other) && who(b)).filter_map(|b| Some((r.job.fits(b, &desk)?, b.id.clone()))).min_by(|a, b| a.0.total_cmp(&b.0))?;
                         Some((*j, b))

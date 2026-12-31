@@ -27,6 +27,8 @@ pub trait Walkers: Send {
     fn start(&mut self, goal: &Goal, bots: usize, instead: &[u32]) -> Result<u32, String>;
     /// This bot now works on that job and on no other.
     fn take(&mut self, bot: &str, job: u32);
+    /// It works on that job too, and still on those that it has.
+    fn also(&mut self, bot: &str, job: u32);
     /// This bot isn't its any more. It may still be busy with its last order until that runs out or it says something newer.
     fn leave(&mut self, bot: &str);
     fn end(&mut self, job: u32);
@@ -186,7 +188,7 @@ impl Fleet {
     /// Build, farm or fish. The last word counts, as in the air: whoever is called leaves what it did before.
     pub(crate) fn work(&mut self, mut goal: Goal, from: &str) -> Result<String, String> {
         let (who, act, text) = match &mut goal {
-            Goal::Build { file, x, y, z, who } => {
+            Goal::Build { file, x, y, z, who, .. } => {
                 // It names a file on every bot's computer, and goals don't only come from people.
                 if file.is_empty() || file.len() > 100 || file.starts_with('.') || file.contains(['/', '\\', ':']) || file.chars().any(char::is_control) { return Err(format!("{file:?} is no file name. It has to be in Baritone's schematics folder, so leave out the path")); }
                 place([*x, *y, *z])?;
@@ -206,15 +208,19 @@ impl Fleet {
         let lost = self.move_to(&crew)?;
         let Some(f) = &mut self.feet else { return Err(NOBODY.into()) };
         // From here on nothing can go wrong, so nobody is taken off anything for nothing.
-        let instead: Vec<u32> = self.works.iter().filter(|w| w.over.is_none() && w.shared.lock().crew.iter().all(|b| crew.contains(b))).filter_map(|w| f.jobs.get(&w.id).copied()).collect();
+        // Those who build already stay with that too, if they are asked to.
+        let builds = |b: &String| self.works.iter().any(|w| w.over.is_none() && matches!(w.goal, Goal::Build { .. }) && w.shared.lock().crew.contains(b));
+        let stay: BTreeSet<String> = if matches!(goal, Goal::Build { also: true, .. }) { crew.iter().filter(|b| builds(b)).cloned().collect() } else { BTreeSet::new() };
+        let instead: Vec<u32> = self.works.iter().filter(|w| w.over.is_none() && !w.shared.lock().crew.iter().any(|b| stay.contains(b)) && w.shared.lock().crew.iter().all(|b| crew.contains(b))).filter_map(|w| f.jobs.get(&w.id).copied()).collect();
         let job = f.crew.start(&goal, crew.len(), &instead)?;
         // Whoever walks already is halted by `free`.
         for b in &crew { if !self.walks(b) { self.halt(b); } }
-        let crew = self.free(crew);
+        self.free(crew.iter().filter(|b| !stay.contains(*b)).cloned().collect());
         let n = crew.len();
         for b in &crew {
-            if let Some(k) = self.known.get_mut(b) { k.walks = Some(STANDING); }
-            if let Some(f) = &mut self.feet { f.crew.take(b, job); }
+            let on = stay.contains(b);
+            if !on && let Some(k) = self.known.get_mut(b) { k.walks = Some(STANDING); }
+            if let Some(f) = &mut self.feet { if on { f.crew.also(b, job); } else { f.crew.take(b, job); } }
         }
         let s = Shared::new(crew);
         let id = self.start(goal, from, s.clone(), OnFoot(s));
@@ -252,11 +258,11 @@ mod tests {
 
     /// Gives everybody who is on a job the same order over and over. A `rude` one ignores stops and orders strangers about.
     #[derive(Default)]
-    struct Fake { rude: bool, stopped: bool, jobs: u32, n: u64, on: BTreeMap<String, Option<u32>>, stages: BTreeMap<u32, Stage>, log: Arc<Mutex<Vec<String>>> }
+    struct Fake { rude: bool, /** Has every file. */ any: bool, stopped: bool, jobs: u32, n: u64, on: BTreeMap<String, Option<u32>>, stages: BTreeMap<u32, Stage>, log: Arc<Mutex<Vec<String>>> }
     impl Fake { fn note(&self, s: String) { self.log.lock().unwrap().push(s); } }
     impl Walkers for Fake {
         fn start(&mut self, goal: &Goal, _: usize, instead: &[u32]) -> Result<u32, String> {
-            if let Goal::Build { file, .. } = goal { return Err(format!("there is no {file}")); }
+            if let Goal::Build { file, .. } = goal && !self.any { return Err(format!("there is no {file}")); }
             if self.stopped { return Err("stopped".into()); }
             self.jobs += 1;
             if !instead.is_empty() { self.note(format!("{} instead of {instead:?}", self.jobs)); }
@@ -264,6 +270,7 @@ mod tests {
             Ok(self.jobs)
         }
         fn take(&mut self, bot: &str, job: u32) { self.note(format!("take {bot} {job}")); self.on.insert(bot.into(), Some(job)); }
+        fn also(&mut self, bot: &str, job: u32) { self.note(format!("also {bot} {job}")); }
         fn leave(&mut self, bot: &str) { self.note(format!("leave {bot}")); if !self.rude { self.on.remove(bot); } }
         fn end(&mut self, job: u32) { self.note(format!("end {job}")); self.on.values_mut().filter(|j| **j == Some(job)).for_each(|j| *j = None); self.stages.remove(&job); }
         fn stage(&self, job: u32) -> Option<Stage> { self.stages.get(&job).cloned() }
@@ -455,6 +462,22 @@ mod tests {
         assert_eq!(t.fleet.snapshot().jobs[1].going, Going::Stopped);
     }
 
+    #[test]
+    fn a_second_house_takes_nobody_off_the_first() {
+        let mut t = Try::new(&["Alpha", "Bravo", "Charlie"], 0, false);
+        t.fleet.feet.as_mut().unwrap().crew = Box::new(Fake { any: true, log: t.log.clone(), ..Fake::default() });
+        t.say("build a.schem 0 64 0 Alpha,Bravo");
+        t.log.lock().unwrap().clear();
+        t.say("also build b.schem 40 64 0 all");
+        let log = t.log.lock().unwrap().clone();
+        for l in ["also Alpha 2", "also Bravo 2", "take Charlie 2"] { assert!(log.iter().any(|x| x == l), "{l}: {log:?}"); }
+        assert!(!log.iter().any(|l| l.starts_with("leave Alpha") || l.contains("instead")), "{log:?}");
+        let on = |t: &Try| t.fleet.works.iter().filter(|w| w.over.is_none()).map(|w| w.shared.lock().crew.len()).collect::<Vec<_>>();
+        assert_eq!(on(&t), [2, 3]);
+        // The last word still counts where nobody says also.
+        t.say("build c.schem 80 64 0 all");
+        assert_eq!(on(&t), [3]);
+    }
     #[test]
     fn whoever_drops_out_for_a_while_goes_on_with_it() {
         let mut t = Try::new(&["Alpha"], 0, false);

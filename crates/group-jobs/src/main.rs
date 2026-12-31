@@ -26,6 +26,54 @@ fn main() {
             let got = spread(jobs, |(b, s)| { let (t, y, _) = build_time(d, b, s, Wire::default(), &cut, vec![]); (b, s, t, y.clashes.len(), y.bots.iter().fold([0; 4], |a, b| [a[0] + b.time.walk, a[1] + b.time.work, a[2] + b.time.chest, a[3] + b.time.wait])) });
             for b in 1..=n { let r: Vec<_> = got.iter().filter(|g| g.0 == b).collect(); println!("{b}: {:?} clashes {} walk/work/chest/wait of the first {:?}", r.iter().map(|g| g.2.map_or(-1, |t| t / 20)).collect::<Vec<_>>(), r.iter().map(|g| g.3).sum::<usize>(), r[0].4); }
         }
+        // Houses from files, each bot with everything in its bag, cut as the controller cuts them. Says how long it took, and how
+        // much of the time somebody had no part. With SHOW a line for each bot, a letter for each second.
+        Some("crew") => {
+            let seeds: u64 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
+            let show = std::env::var("SHOW").is_ok();
+            let texts: Vec<(String, String)> = a.iter().skip(3).map(|f| (f.clone(), if ["cottage", "hall", "tower"].contains(&f.as_str()) { String::new() } else { std::fs::read_to_string(f).expect("a file") })).collect();
+            let jobs: Vec<(usize, u64)> = (0..texts.len()).flat_map(|f| (0..seeds).map(move |s| (f, s + 11))).collect();
+            let got = spread(jobs, |(f, seed)| {
+                let (mut y, s) = stocked(|o| if texts[f].1.is_empty() { design(Some(&texts[f].0))(o) } else { designs::read(o, &texts[f].1) }, n, seed, Wire::default());
+                y.warm_up();
+                let id = y.boss.add("build", group_jobs::plan::build::Build::new(s.clone(), Cut::for_crew(s.want.len(), n)), None).expect("not stopped");
+                let (from, mut idle, mut rows, mut says, mut first) = (y.now, 0, vec![String::new(); n], vec![], None);
+                y.run(12_000, |y| {
+                    idle += y.bots.iter().filter(|b| !matches!(letter(b), 'b' | 'f')).count() as i64;
+                    if first.is_none() && y.boss.stage(id).is_some_and(|s| s.text().contains("look it all over")) { first = Some((y.now - from, idle)); }
+                    if (y.now - from) % 20 == 0 { for (r, b) in rows.iter_mut().zip(&y.bots) { r.push(letter(b)); } if let Some(t) = y.boss.stage(id).map(|s| s.text().to_string()) && says.last().is_none_or(|(_, l)| *l != t) { says.push(((y.now - from) / 20, t)); } }
+                    over(y, id)
+                });
+                (f, (y.now - from) / 20, idle / 20, over(&y, id) && right(&y, &s), y.clashes.len(), rows, says, first.unwrap_or_default())
+            });
+            let (mut secs, mut idle, mut good) = (0, 0, 0);
+            for g in &got {
+                secs += g.1; idle += g.2; good += usize::from(g.3);
+                if show { println!("{} {} s, {} s without a part{}", texts[g.0].0, g.1, g.2, if g.3 { "" } else { ", NOT RIGHT" }); for r in &g.5 { println!("   {r}"); } println!("   {}", g.6.iter().map(|(t, s)| format!("{t} {s}")).collect::<Vec<_>>().join("; ")); }
+            }
+            println!("{n} bots: {:.1} s each, {:.1} bot-seconds without a part of {:.1}, right {good} of {}, clashes {}; until the first look {:.1} s with {:.1}", secs as f64 / got.len() as f64, idle as f64 / got.len() as f64, (secs * n as i64) as f64 / got.len() as f64, got.len(), got.iter().map(|g| g.4).sum::<usize>(), got.iter().map(|g| g.7.0).sum::<i64>() as f64 / 20. / got.len() as f64, got.iter().map(|g| g.7.1).sum::<i64>() as f64 / 20. / got.len() as f64);
+        }
+        // N bots and all of these houses at once: how long until the last one stands.
+        Some("town") => {
+            let seeds: u64 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
+            let texts: Vec<String> = a.iter().skip(3).map(|f| std::fs::read_to_string(f).expect("a file")).collect();
+            let got = spread((11..11 + seeds).collect(), |seed| {
+                let made: Vec<_> = texts.iter().map(|t| move |o| designs::read(o, t)).collect();
+                let (mut y, sites) = town(&made.iter().map(|d| d as &dyn Fn(group_jobs::Pos) -> _).collect::<Vec<_>>(), n, seed, Wire::default());
+                y.warm_up();
+                let ids: Vec<u32> = sites.iter().map(|s| y.boss.add("build", group_jobs::plan::build::Build::new(s.clone(), Cut::for_crew(s.want.len(), n)), None).expect("not stopped")).collect();
+                let (from, mut idle, mut ends) = (y.now, 0, vec![0; ids.len()]);
+                y.run(40_000, |y| {
+                    idle += y.bots.iter().filter(|b| !matches!(letter(b), 'b' | 'f')).count() as i64;
+                    for (e, id) in ends.iter_mut().zip(&ids) { if *e == 0 && over(y, *id) { *e = (y.now - from) / 20; } }
+                    !ends.contains(&0)
+                });
+                if std::env::var("SHOW").is_ok() { for (s, id) in sites.iter().zip(&ids) { let (need, extra) = yard::bot::Bot::compare(&y.world, &yard::way::Grid::new(s), s.area); println!("{seed} {:?}: {:?} missing {:?} wrong {:?}", s.area, y.boss.stage(*id), &need[..need.len().min(4)], &extra[..extra.len().min(4)]); } }
+                ((y.now - from) / 20, idle / 20, sites.iter().all(|s| right(&y, s)), y.clashes.len(), ends)
+            });
+            let sum = |f: &dyn Fn(&(i64, i64, bool, usize, Vec<i64>)) -> i64| got.iter().map(f).sum::<i64>() as f64 / got.len() as f64;
+            println!("{n} bots, {} houses: {:.0} s, {:.0} bot-seconds without a part of {:.0}, right {} of {}, clashes {}, a house stands after {:.0} s in the middle, first {:?}", texts.len(), sum(&|g| g.0), sum(&|g| g.1), sum(&|g| g.0 * n as i64), got.iter().filter(|g| g.2).count(), got.len(), sum(&|g| g.3 as i64), sum(&|g| g.4.iter().sum::<i64>() / g.4.len() as i64), got[0].4);
+        }
         Some("farm") => {
             let size: i32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(27);
             let plot: i32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(9);
@@ -101,7 +149,7 @@ fn main() {
         // Tries settings at random, for three to six bots.
         Some("tune") => {
             let mut d = yard::dice::Dice::new(5);
-            let cuts: Vec<Cut> = (0..n).map(|i| if i == 0 { Cut::default() } else { Cut { blocks: *d.one(&[18, 24, 30, 36, 48, 60]), high: *d.one(&[4, 5, 6, 8, 10, 20]), wide: d.chance(0.3), apart: *d.one(&[0., 6., 12., 20.]), low: *d.one(&[0., 1., 2.]), all: false } }).collect();
+            let cuts: Vec<Cut> = (0..n).map(|i| if i == 0 { Cut::default() } else { Cut { blocks: *d.one(&[18, 24, 30, 36, 48, 60]), high: *d.one(&[4, 5, 6, 8, 10, 20]), wide: d.chance(0.3), apart: *d.one(&[0., 6., 12., 20.]), low: *d.one(&[0., 1., 2.]), ..Cut::default() } }).collect();
             let designs: [Design; 3] = [designs::cottage, designs::hall, designs::tower];
             let jobs: Vec<(usize, usize, usize, u64)> = (0..n).flat_map(|c| (0..3).flat_map(move |d| [3, 4, 6].into_iter().flat_map(move |b| [101, 102, 103].map(|s| (c, d, b, s))))).collect();
             let got = spread(jobs, |(c, d, b, s)| (c, d, build_time(designs[d], b, s, Wire::default(), &cuts[c], vec![]).0));
