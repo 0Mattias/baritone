@@ -106,6 +106,7 @@ import net.minecraft.world.level.block.SnowyDirtBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -1750,6 +1751,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (waitsForAGap(bcc, new BetterBlockPos(x, y, z))) {
                             continue;
                         }
+                        if (hangsOnWhatComesOut(bcc, new BetterBlockPos(x, y, z), desired)) {
+                            continue;
+                        }
                         if (waitsForTheOneBelow(bcc.bsi, new BetterBlockPos(x, y, z))) {
                             continue; // with this above it, and others around it, we'd have to dig our way to that one
                         }
@@ -1950,6 +1954,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return false;
+    }
+
+    /**
+     * Dirt behind a ladder that is still to become stone. With the ladder on it he doesn't see it any more, and a door would
+     * fall off
+     */
+    private boolean hangsOnWhatComesOut(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
+        Direction holder = desired.getBlock() instanceof LadderBlock || desired.getBlock() instanceof WallTorchBlock ? desired.getValue(HorizontalDirectionalBlock.FACING).getOpposite()
+                : isHalf(desired, DoubleBlockHalf.LOWER) && desired.getBlock() instanceof DoorBlock ? Direction.DOWN : whatHolds(desired);
+        if (holder == null || !Baritone.settings().allowBreak.value) {
+            return false;
+        }
+        BetterBlockPos on = pos.relative(holder);
+        BlockState there = bcc.bsi.get0(on);
+        BlockState wanted = bcc.getSchematic(on.x, on.y, on.z, there);
+        return wanted != null && !(wanted.getBlock() instanceof AirBlock) && !MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi) && !isRight(bcc, on.x, on.y, on.z, there, wanted)
+                && !isPartOf(there, wanted) && mayBreakFor(bcc, on.x, on.y, on.z, there, wanted) && carries(wanted.getBlock()) && !leftForLater.contains(on);
     }
 
     private boolean waitsForTheOneBelow(BlockStateInterface bsi, BetterBlockPos pos) {
@@ -4839,6 +4860,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 wouldFall.merge(desired, 1, Integer::sum);
             } else if (state.getBlock() instanceof AirBlock || isPartOf(state, desired)) {
                 // air where we want air is a block we haven't seen, not one we are missing
+                if (hangsOnWhatComesOut(bcc, pos, desired)) {
+                    return;
+                }
                 if (gaveUpOn(pos) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
                     Set<Direction> forNow = sidesToClickOn(bcc, pos, desired);
                     forNow.removeIf(side -> !isToStayFree(bcc, pos.relative(side)));
@@ -6026,7 +6050,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private Optional<WayIn> findWayToAStep(BuilderCalculationContext bcc, BetterBlockPos pos) {
         Set<BetterBlockPos> room = closedRoom(bcc, pos);
-        if (room.isEmpty() || room.contains(ctx.playerFeet()) || room.contains(ctx.playerFeet().above())) {
+        if (room.isEmpty() && !looksForAll || room.contains(ctx.playerFeet()) || room.contains(ctx.playerFeet().above())) {
             return Optional.empty();
         }
         double reach = ctx.playerController().getBlockReachDistance() - 0.3;

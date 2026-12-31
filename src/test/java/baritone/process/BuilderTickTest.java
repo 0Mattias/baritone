@@ -4451,6 +4451,31 @@ public class BuilderTickTest {
     }
 
     /**
+     * Dirt was where the wall comes, and he hung the ladder on it. Behind that he didn't see the dirt any more
+     */
+    @Test
+    public void hangsNoLadderOnDirtThatIsStillToComeOut() throws ReflectiveOperationException {
+        set(settings.allowPlace, true);
+        BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH);
+        BlockState[][][] plan = {{{Blocks.STONE.defaultBlockState()}, {ladder}}};
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.LADDER, 64));
+        put(4, 65, 4, Blocks.DIRT);
+        standAt(4, 64, 6);
+        builder.build("wall", new StaticSchematic(plan), new Vec3i(4, 65, 4));
+        ticks(1, i -> { });
+        assertTrue(hangsOnWhatComesOut(ladder));
+        put(4, 65, 4, Blocks.STONE);
+        assertFalse(hangsOnWhatComesOut(ladder));
+    }
+
+    private boolean hangsOnWhatComesOut(BlockState ladder) throws ReflectiveOperationException {
+        Method hangs = BuilderProcess.class.getDeclaredMethod("hangsOnWhatComesOut", BuilderProcess.BuilderCalculationContext.class, BetterBlockPos.class, BlockState.class);
+        hangs.setAccessible(true);
+        return (boolean) hangs.invoke(builder, builder.new BuilderCalculationContext(), new BetterBlockPos(4, 65, 5), ladder);
+    }
+
+    /**
      * In a tower with a round roof. He went up to it and down again for ever
      */
     @Test
