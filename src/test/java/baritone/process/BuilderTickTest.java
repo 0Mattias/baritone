@@ -3338,6 +3338,34 @@ public class BuilderTickTest {
         assertTrue("goes to " + command.goal, goesInto(command, 10, 85, 5));
     }
 
+    /**
+     * Up there we'd have to climb again for them once the others are done
+     */
+    @Test
+    public void takesTheColumnDownBeforeItGoesOnToTheNextSpire() {
+        set(settings.distanceTrim, true);
+        set(settings.allowPlace, true);
+        BlockState[][][] two = new BlockState[21][1][21];
+        for (BlockState[][] slice : two) {
+            Arrays.fill(slice[0], Blocks.AIR.defaultBlockState());
+        }
+        two[0][0][20] = Blocks.STONE.defaultBlockState();
+        two[20][0][20] = Blocks.STONE.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("spires", new StaticSchematic(two), new Vec3i(10, 64, 5));
+        standAt(13, 64, 5);
+        ticks(3, i -> { });
+        put(10, 84, 5, Blocks.STONE);
+        for (int y = 74; y < 84; y++) {
+            put(10, y, 5, Blocks.DIRT);
+            builder.onFooting(new BetterBlockPos(10, y, 5));
+        }
+        standAt(10, 85, 5);
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("goes to " + command.goal, goesInto(command, 30, 85, 5));
+    }
+
     @Test
     public void digsOnUnderGravelThatKeepsFalling() {
         BlockState air = Blocks.AIR.defaultBlockState();
