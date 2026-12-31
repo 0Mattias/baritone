@@ -3396,4 +3396,34 @@ public class BuilderTickTest {
         builder.onTick(false, true);
         assertSays("Done building");
     }
+
+    /**
+     * Two steps to take down in different places, and to get from one to the other he put up each of them again, for ever
+     */
+    @Test
+    public void looksForAnotherWayThanOverTheSameStepsAgain() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState[][][] nothing = new BlockState[1][1][10];
+        Arrays.fill(nothing[0][0], air);
+        put(10, 73, 10, Blocks.DIRT);
+        standAt(5, 64, 10);
+        builder.build("nothing", new StaticSchematic(nothing), new Vec3i(10, 64, 10));
+        double before = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext.costOfPlacingAt(9, 64, 10, air);
+        double last = before;
+        for (int times = 1; times <= 5; times++) {
+            put(10, 64, 10, Blocks.DIRT);
+            ticks(3, i -> { });
+            put(10, 64, 10, Blocks.AIR);
+            ticks(3, i -> { });
+            CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+            double now = way.costOfPlacingAt(9, 64, 10, air);
+            assertEquals("after " + times + " times " + now, times > 2, now > last);
+            assertEquals("further away", before, way.costOfPlacingAt(6, 64, 10, air), 0);
+            last = now;
+        }
+        assertTrue("not at all any more", last < ActionCosts.COST_INF);
+    }
 }
