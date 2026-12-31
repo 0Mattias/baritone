@@ -255,6 +255,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int fewestLeftWith = -1;
     private int ticksFewestLeft;
     private static final int MAX_TICKS_TO_A_STEP = 900; // across a big castle and up its tower
+    private static final int TICKS_TO_THE_NEXT_STEP = 200; // there are mostly more of them in there
+    private boolean hasShutStepsIn;
     private int ticksNothingNew; // what's put back into a hole he has made isn't, see lacksFew
     private int builtBefore;
     private static final int TOO_LONG = 600;
@@ -646,6 +648,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.newBefore = 0;
         this.ticksNothingNew = 0;
         this.fewestLeftWith = -1;
+        this.hasShutStepsIn = false;
         this.ours.clear();
         this.furnacesToCome.clear();
         this.newFurnaces.clear();
@@ -3403,7 +3406,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             fewestLeft = incorrectPositions.size();
             ticksFewestLeft = 0;
         }
-        return ++ticksFewestLeft > MAX_TICKS_TO_A_STEP && noWayInWith != built && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER && incorrectPositions.stream()
+        return ++ticksFewestLeft > (hasShutStepsIn ? TICKS_TO_THE_NEXT_STEP : MAX_TICKS_TO_A_STEP) && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER && incorrectPositions.stream()
                 .allMatch(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
     }
 
@@ -6097,7 +6100,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             Set<BetterBlockPos> between = new HashSet<>();
             BlockGetter world = with(cell -> between.contains(BetterBlockPos.from(cell)) ? Blocks.AIR.defaultBlockState() : bcc.bsi.get0(cell));
             BlockHitResult hit = clip(world, eyes, to);
-            while (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(pos) && between.size() < 2 && mayTakeOut(bcc, BetterBlockPos.from(hit.getBlockPos()), bcc.bsi.get0(hit.getBlockPos()))) {
+            while (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(pos) && between.size() < MAX_TAKEN_OUT && mayTakeOut(bcc, BetterBlockPos.from(hit.getBlockPos()), bcc.bsi.get0(hit.getBlockPos()))) {
                 between.add(BetterBlockPos.from(hit.getBlockPos()));
                 hit = clip(world, eyes, to);
             }
@@ -6188,6 +6191,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
         boolean isStepThere = desired != null && (isStepInItsPlace(there, desired) || isThrowawayInTheWay(there, desired));
         if (desired != null && desired.getBlock() instanceof AirBlock && there.getBlock() instanceof AirBlock) {
+            hasShutStepsIn = true;
             return null; // that was what he had climbed on, see findWayToAStep
         }
         if (desired == null || !(there.getBlock() instanceof AirBlock) && !isStepThere || calcFailed && ticksOnTheWayIn > 0 || ++ticksOnTheWayIn > (desired.getBlock() instanceof AirBlock ? 6 : 1) * MAX_TICKS_ON_THE_WAY_IN || ticksAtTheWayIn > MAX_TICKS_AT_THE_WAY_IN) {
