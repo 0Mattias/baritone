@@ -8,7 +8,7 @@ from parts.second_look import awake
 H, S = "lantern[hanging=true]", "lantern"
 # at his feet, at his head, above that
 CASES = {"lantern-fence": (H, "oak_fence", "air"), "lantern-chain": (H, "chain", "stone"), "lantern-wall": (H, "cobblestone_wall", "air"), "lantern-bars": (H, "iron_bars", "air"), "lantern-roof": ("air", H, "stone"), "lantern-chain-roof": ("air", H, "chain"),
-         "lantern-stands": (S, "air", "air"), "lantern-stands-low": (S, "air", "stone"), "chain": ("chain", "chain", "stone"), "chain-roof": ("air", "chain", "stone"), "candle": ("candle[candles=4]", "air", "air"), "head": ("skeleton_skull", "air", "air"),
+         "lantern-stands": (S, "air", "air"), "lantern-stands-low": (S, "air", "stone"), "pot-low": ("flower_pot", "air", "stone"), "head-low": ("skeleton_skull", "air", "stone"), "candle-low": ("candle[candles=4]", "air", "stone"), "repeater-low": ("repeater", "air", "stone"), "chain": ("chain", "chain", "stone"), "chain-roof": ("air", "chain", "stone"), "candle": ("candle[candles=4]", "air", "air"), "head": ("skeleton_skull", "air", "air"),
          "pot": ("flower_pot", "air", "air"), "rod": ("end_rod[facing=up]", "end_rod[facing=down]", "stone"), "fence": ("oak_fence", "air", "air"), "fence-lantern": ("oak_fence", S, "air"), "wall-lantern": ("cobblestone_wall", S, "air"), "cake": ("cake", "air", "air"),
          "stand": ("brewing_stand", "air", "air"), "bell": ("bell[attachment=floor]", "air", "air"), "bell-roof": ("air", "bell[attachment=ceiling]", "stone"), "lectern": ("lectern", "air", "air"), "anvil": ("anvil[facing=east]", "air", "air"), "bamboo": ("bamboo", "bamboo", "bamboo"), "dripstone": ("pointed_dripstone[vertical_direction=up]", "air", "air"),
          "grindstone": ("grindstone[face=floor,facing=east]", "air", "air"), "hung-head": ("skeleton_wall_skull[facing=south]", "air", "air"), "cocoa": ("air", "cocoa[facing=north,age=2]", "air")}
@@ -45,7 +45,7 @@ def run(lab, more):
                     out, bad = [], 0
                     for w in a.ways.split(","):
                         y = scene(b, x, z, case, floor, shut); b.clean(f"#allowBreak {str(a.breaks).lower()}", "#allowPlace false"); at = press(b, x, y, z, shut); inside = math.floor(at[2]) == z and math.floor(at[0]) == x
-                        gx, gz = x + WAY[w][0], z + WAY[w][1]; gy = y if floor == "full" else -60; b.mark(); b.t(f"#goto {gx} {gy} {gz}"); t = b.near(gx, gy, gz, a.limit, .6, .8); s = b.g.state()["pos"]; hp = b.hp()
+                        gx, gz = x + WAY[w][0], z + WAY[w][1]; gy = y; b.mark(); b.t(f"#goto {gx} {gy} {gz}"); t = b.near(gx, gy, gz, a.limit, .6, .8); s = b.g.state()["pos"]; hp = b.hp()
                         out.append(f"{w} from {at[0] - x:.2f},{at[1] - y:.3f},{at[2] - z:.3f}{'' if inside else '(beside)'}: " + (f"{t:.1f} s" if t else f"NOT, at {s[0] - x:.2f},{s[1] - y:.3f},{s[2] - z:.3f}")); bad += not t
                         if not t: lab.say(f"  MISS {floor} {shut} {case} {w}: " + " | ".join(l[11:180] for l in b.chat()[-14:]))
                     n += 1; lab.result(f"{floor}/{shut}/{case}", "away from a small block", not bad, f"{len(out) - bad} of {len(out)}: " + "; ".join(out), "all")

@@ -152,3 +152,4 @@ g30 884465587096c73d7af9fcd876fc532868b09917 claude/fork-next-30: group 29 and t
 g31 9caea50a260a83b3a2950aefe6a3a92f751ef7ce claude/fork-next-31: group 30 with the mends of its reader and two of ours (planks closed in, back from the edge, a crash)
 e7a ccece67690f6f7b834e4c3cc0d51e3c8d960d0fb claude/known-E7: g31, a row taken down from its ends, and B6's two
 e7b 35d1033cf652ad42560ef71cf81c2045eef05933 claude/known-E7: e7a, and several blocks back at once along a row
+e7c ca351fd905a61176de1cad4fb6802fe7494161bb claude/known-E7: e7b, and not over a lantern under a low ceiling

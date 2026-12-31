@@ -1,3 +1,3 @@
-# Helper E7: little builds and houses, to see that nothing got worse
-E7b-random*2 | known_P | e7b | random --n 66 --first {i}100
-E7b-one | known_G4 | e7b | --kinds house --crews 1 --bots 1 --n 8 --first 10 --minutes 32
+# Helper E7: small blocks under a low ceiling, and on slabs
+E7c-low | known_E7 | e7c vs g31 | --only lantern-stands-low,pot-low,head-low,candle-low,repeater-low,lantern-fence --shut open,door,niche --ways N,E,S,W
+E7c-slab | known_E7 | e7c | --floor slab,full --ways N,E,S
