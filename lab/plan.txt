@@ -1,4 +1,4 @@
-# helper D7: stairs in a whole build three times each, four bots, random builds the other way round
-D7s | known_D7 | d7b vs g31 | one --only stairsout,stairsup,stairsupfrom,slabsup --modes whole --n 3
-D7k | known_D7 | d7b | crew --only log3up,log9,log9wall,stairsup,stairsupfrom,stairsalong,slabsup --modes edge --crew 4 --n 2
-D7r2 | known_P | g31 vs d7b | random --n 40 --first 1100
+# helper D7: the edge of the roof is stairs or upper slabs
+D7e | known_D7 | d7b vs g31 | one --only eaveto,eavefrom,eaveslab,eavelog,eavetopto,eavetopfrom,eavetopslab,eavetoplog --modes edge,creative
+D7f | known_D7 | d7b | crew --only eaveto,eavefrom,eaveslab,eavelog,eavetopto,eavetopfrom,eavetopslab,eavetoplog --modes edge --crew 4
+D7g | known_D7 | g31 | crew --only eaveto,eavefrom,eaveslab,eavelog,eavetopto,eavetopfrom,eavetopslab,eavetoplog --modes edge --crew 4

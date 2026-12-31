@@ -27,10 +27,16 @@ SCENES = {
     "slabs": (4, row(4, 1, "oak_slab[type=top]")), "slabsup": (7, row(7, 1, "oak_slab[type=top]")), "slabsout": (7, row(7, 0, "oak_slab[type=top]")),
 }
 
+# the edge of the roof itself is stairs or upper slabs, and ends right above them
+EDGE = {}
+for kind, over in (("eave", "oak_stairs[facing=east]"), ("eavetop", "stone_brick_slab[type=top]")):
+    for n, what in (("to", "oak_stairs[facing=east,half=top]"), ("from", "oak_stairs[facing=west,half=top]"), ("slab", "oak_slab[type=top]"), ("log", "oak_log[axis=y]")):
+        SCENES[kind + n] = (6, {(1, 5, k): what for k in range(7)}); EDGE[kind + n] = {(i, 6, k): over if i else "air" for i in range(2) for k in range(7)}
+
 
 def one(b, name, mode):
     h, hangs = SCENES[name]; put = lambda c: [f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {s}" for (i, j, k), s in c.items()]
-    stands = [f"fill {{x2}} {{y}} {{z2}} {{x4}} {{y{h}}} {{z4}} {WALL}", f"fill {{x}} {{y{h}}} {{z}} {{x6}} {{y{h}}} {{z6}} {WALL}"]; thing = next(iter(hangs.values())).split("[")[0]
+    stands = [f"fill {{x2}} {{y}} {{z2}} {{x4}} {{y{h}}} {{z4}} {WALL}", f"fill {{x}} {{y{h}}} {{z}} {{x6}} {{y{h}}} {{z6}} {WALL}", *put(EDGE.get(name, {}))]; thing = next(iter(hangs.values())).split("[")[0]
     before = ([] if mode == "whole" else stands) + (["gamemode creative @p"] if mode == "creative" else [])
     return E.job(b, f"{name} {mode}", (7, h + 1, 7), [*stands, *put(hangs)], before, [f"{thing} 64", "cobblestone 64", f"{WALL} 64", f"{WALL} 64", f"{WALL} 64", "dirt 32", "diamond_pickaxe", "diamond_axe"], "{x-4}.5 {y} {z3}.5 -90 0", 200 if mode == "whole" else 90)
 
@@ -53,13 +59,13 @@ class Yard(G4.Yard):
     def plan(self, kind, seed):
         r = super().plan(kind, seed)
         if self.edge:
-            x = 40 * (self.spot + 1); self.s(f"forceload add {x - 10} -10 {x + 20} 20", "(1 s)", *(f"setblock {x + p[0]} {G4.G + p[1]} {p[2]} {s}" for p, s in roof(SCENES[kind][0]).items()))
+            x = 40 * (self.spot + 1); self.s(f"forceload add {x - 10} -10 {x + 20} 20", "(1 s)", *(f"setblock {x + p[0]} {G4.G + p[1]} {p[2]} {s}" for p, s in (roof(SCENES[kind][0]) | EDGE.get(kind, {})).items()))
         return r
 
 
 def crew(lab, a):
     names = [n for n in SCENES if not a.only or n in a.only.split(",")]
-    for n in names: G4.KINDS[n] = lambda seed, n=n: roof(SCENES[n][0]) | SCENES[n][1]
+    for n in names: G4.KINDS[n] = lambda seed, n=n: {p: s for p, s in (roof(SCENES[n][0]) | EDGE.get(n, {}) | SCENES[n][1]).items() if s != "air"}
     a.bots, a.limit, a.small = a.crew, 150, a.crew > 4; y = Yard(lab, a); t = time.monotonic(); runs = []
     for mode in a.modes.split(","):
         y.edge = mode == "edge"; runs = []
