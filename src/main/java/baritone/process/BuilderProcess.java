@@ -6890,7 +6890,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         private boolean isRightBeside(int x, int y, int z) {
-            return y >= originY && y <= originY + schematic.heightY() && x >= originX - 1 && z >= originZ - 1 && x <= originX + schematic.widthX() && z <= originZ + schematic.lengthZ();
+            return y >= originY && y <= originY + schematic.heightY() && x >= originX - 1 && z >= originZ - 1 && x <= originX + schematic.widthX() && z <= originZ + schematic.lengthZ()
+                    && isBeyondTheEdge(x, y, z); // in there it's up to isKept
         }
 
         private boolean isRightBelow(int x, int y, int z) {
