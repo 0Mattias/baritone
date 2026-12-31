@@ -52,6 +52,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import org.junit.After;
 import org.junit.Test;
@@ -693,6 +694,71 @@ public class SwarmGroundTest {
         assertNotNull(command.goal);
         assertTrue("" + command.goal, command.goal.isInGoal(12, 64, 5));
         assertFalse("" + command.goal, command.goal.isInGoal(8, 64, 5));
+    }
+
+    /**
+     * The last hole in the ceiling waits until nothing that somebody has stood on is left below it. Where an upright log
+     * goes it's clicked onto just that, so it was put there and taken away again for ever
+     */
+    @Test
+    public void putsSomethingInARoomForTheLogAboveIt() {
+        final BlockState[][][] room = new BlockState[3][3][3];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 3; y++) {
+                for (int z = 0; z < 3; z++) {
+                    final boolean middle = x == 1 && z == 1;
+                    room[x][y][z] = (middle ? y == 2 ? Blocks.OAK_LOG : Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    this.yard.put(8 + x, 64 + y, 8 + z, middle ? Blocks.AIR : Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("room.schem", room);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_LOG, 1));
+        this.yard.stand(9, 64, 9);
+        this.start(SwarmTask.build("w", "room.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 66, 10), null, List.of()));
+        for (int y = 64; y < 66; y++) {
+            this.yard.stand(9, y, 9);
+            for (int tick = 0; tick < 50; tick++) {
+                final PathingCommand command = this.builderTick(false);
+                assertFalse(y + ": digs after " + tick, this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT));
+                if (tick > 5) { // it takes a few to look for places to stand
+                    assertNotNull(y + " after " + tick, command.goal);
+                    assertTrue(y + ": " + command.goal, command.goal.isInGoal(9, 66, 9));
+                }
+            }
+            this.yard.put(9, y, 9, Blocks.DIRT);
+        }
+    }
+
+    /**
+     * The others had built all around the one that was left. A build of its own opened a way in, a part said that it can't be done
+     */
+    @Test
+    public void opensAWayToWhatOthersHaveClosedIn() {
+        final BlockState[][][] cube = new BlockState[3][3][3];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 3; y++) {
+                for (int z = 0; z < 3; z++) {
+                    cube[x][y][z] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(8 + x, 64 + y, 8 + z, x == 1 && y == 1 && z == 1 ? Blocks.AIR : Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        cube[1][1][1] = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        this.yard.file("cube.schem", cube);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_STAIRS, 1));
+        this.yard.stand(1, 64, 9);
+        this.start(SwarmTask.build("w", "cube.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 66, 10), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertFalse("gives up", this.builder.isPaused());
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(6, 64, 9) || command.goal.isInGoal(7, 65, 9) || command.goal.isInGoal(9, 67, 9));
     }
 
     /**
