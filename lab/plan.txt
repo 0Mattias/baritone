@@ -1,5 +1,5 @@
-# several houses for eight bots, "also build" against a crew named for each, and what the new cut could break: heaps, chests, the other jobs
-T8a | known_C4 | g27 | town --n 3 --first 100 --rounds 2
-T8b | known_C4 | g27 | town --n 3 --first 106 --rounds 2
-M4 | known_C4 | g27 | --kinds mix --crews 4 --bots 4 --n 9 --minutes 14 --limit 150
-D4 | together | g27 | 5.3 5.4 5.6 5.7 5.9 5.10 5.12 --rounds 2
+# more houses with the new controller; the same plan flies with the old one (4636fe285) after it
+N5a | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 5 --first 112 --minutes 14 --limit 240
+N5b | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 5 --first 117 --minutes 14 --limit 240
+N5c | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 5 --first 122 --minutes 14 --limit 240
+N5d | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 104 --minutes 14 --limit 240
