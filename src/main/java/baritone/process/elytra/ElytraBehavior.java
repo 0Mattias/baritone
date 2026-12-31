@@ -971,12 +971,17 @@ public final class ElytraBehavior implements Helper {
         final int[][] passes = landingMode
                 ? new int[][]{{0, 0}, {1, 0}, {2, 0}, {3, 0}}
                 : context.pushedMotion == null
-                ? new int[][]{{0, 2}, {0, 1}, {0, 0}, {1, 1}, {1, 0}, {2, 0}, {3, 0}}
-                : new int[][]{{0, 2, 1}, {0, 1, 1}, {0, 0, 1}, {1, 1, 1}, {1, 0, 1}, {0, 0}, {1, 0}, {2, 0}, {3, 0}};
+                ? new int[][]{{0, 2}, {0, 0}, {0, 1}, {1, 1}, {1, 0}, {2, 0}, {3, 0}}
+                : new int[][]{{0, 2, 1}, {0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}, {0, 0}, {1, 0}, {2, 0}, {3, 0}};
+        Solution strict = null; // the one of {0, 0}, unless {0, 1} right after it has another
+        nextPass:
         for (final int[] pass : passes) {
             final boolean pushed = pass.length > 2;
             final int attempt = pass[0];
             final int copyTicks = pass[1];
+            if (attempt == 0 && copyTicks == 1 && strict == null) {
+                continue; // with nothing for the player alone there's nothing for the copy as well, and it's a long search
+            }
             if (landingMode && attempt == 1) {
                 final Rotation brake = this.solveLandingBrake(context);
                 if (brake != null) {
@@ -1088,10 +1093,17 @@ public final class ElytraBehavior implements Helper {
                         final Solution found = new Solution(context, new Rotation(yaw, pitch.pitch), dest, true, pitch.forceUseFirework);
                         if (mustFollow && !landingMode) {
                             found.plan = this.planOf(context, i, dest, pitch.pitch);
+                            if (copyTicks == 0 && pushed == (context.pushedMotion != null)) {
+                                strict = found;
+                                continue nextPass;
+                            }
                         }
                         return found;
                     }
                 }
+            }
+            if (strict != null) {
+                return strict;
             }
             if (longest != null) {
                 return longest;

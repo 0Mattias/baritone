@@ -289,7 +289,8 @@ public class MovementDiagonal extends Movement {
                 return;
             }
             boolean overX = optionA != 0; // the way that we lean out before we're past the corner
-            if (fromDownBlock instanceof StairBlock && !MovementHelper.canWalkOn(context, overX ? destX : x, y - 1, overX ? z : destZ, overX ? cuttingOver2 : cuttingOver1)
+            // where we go one down anyway the low side is only halfway there
+            if (!descend && fromDownBlock instanceof StairBlock && !MovementHelper.canWalkOn(context, overX ? destX : x, y - 1, overX ? z : destZ, overX ? cuttingOver2 : cuttingOver1)
                     && !MovementHelper.isFullAtTheEdge(fromDown, overX ? destX - x : 0, overX ? 0 : destZ - z)) {
                 return; // we'd step down on the low side of the stairs, and from there into the hole
             }
