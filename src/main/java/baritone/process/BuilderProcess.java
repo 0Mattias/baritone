@@ -82,12 +82,15 @@ import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.CarpetBlock;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DropperBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -372,6 +375,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private BetterBlockPos lastOne; // to place, and there's nothing to break either. as of the last tick
     private final Map<BetterBlockPos, Attempts> attempts = new HashMap<>(); // of those, see mayDependOnTheSpot
     private final LongOpenHashSet ours = new LongOpenHashSet(); // what has been placed since the start
+    private final LongOpenHashSet furnacesToCome = new LongOpenHashSet(); // we've seen that there was none yet
+    private final LongOpenHashSet newFurnaces = new LongOpenHashSet(); // nobody can have put anything in there since
+    private int lookedAfterFurnaces; // when
     private WayIn wayIn; // to one that was left over, see opensAWayIn
     private volatile LongOpenHashSet takenOut; // for that, null if there's none. replaced and never changed, searches read it
     private final Map<BetterBlockPos, Integer> waysIn = new HashMap<>(); // how often there was one to that block
@@ -382,6 +388,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_WAYS_IN = 3;
     private static final int MAX_THROUGH = 2;
     private static final int MAX_TAKEN_OUT = 3;
+    private static final int TICKS_AWAY = 20;
+    private static final double NEAR_ENOUGH_TO_USE = 8; // and a few steps
     private static final int MAX_LEFT_OVER = 12; // to look for a way in to at a time
     private static final int MAX_TO_CHOOSE = 3;
     private static final int MAX_LOOKS = 12; // at what would follow
@@ -611,6 +619,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.allStepsStay = false;
         this.ticksNothingBuilt = 0;
         this.ours.clear();
+        this.furnacesToCome.clear();
+        this.newFurnaces.clear();
         this.waysIn.clear();
         this.wentThrough.clear();
         this.noWaysIn.clear();
@@ -2119,7 +2129,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             noWayAround++;
         }
         onlyNewLayer = false;
+        lookAfterFurnaces();
         return onTick(calcFailed, isSafeToCancel, 0);
+    }
+
+    /**
+     * Whoever plays may have put something in there while we weren't at it, and so may anybody who was near enough
+     */
+    private void lookAfterFurnaces() {
+        int now = ctx.player().tickCount;
+        if (paused || Math.abs(now - lookedAfterFurnaces) > TICKS_AWAY || ctx.player().containerMenu != ctx.player().inventoryMenu) {
+            newFurnaces.clear();
+        }
+        lookedAfterFurnaces = now;
+        if (!newFurnaces.isEmpty()) {
+            ctx.world().players().stream().filter(player -> player != ctx.player() && !player.isSpectator())
+                    .forEach(player -> newFurnaces.removeIf((long pos) -> player.distanceToSqr(Vec3.atCenterOf(BlockPos.of(pos))) < NEAR_ENOUGH_TO_USE * NEAR_ENOUGH_TO_USE));
+        }
     }
 
     private PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel, int recursions) {
@@ -3779,6 +3805,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }
                         if (!part) {
                             noteGettingOn(pos, current, isRight);
+                        }
+                        if (desired.getBlock() instanceof AbstractFurnaceBlock) {
+                            noteFurnace(pos, current);
                         }
                         if (isRight) {
                             if (incorrectPositions.remove(pos)) {
@@ -5616,6 +5645,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean isInItsPlace = wayIn.needsSupport && wayIn.takeOut.contains(on); // what we click on, where something else belongs
         List<BetterBlockPos> inTheWay = wayIn.takeOut.stream().filter(out -> !MovementHelper.isReplaceable(out.x, out.y, out.z, bcc.bsi.get0(out), bcc.bsi)
                 && !(isInItsPlace && out.equals(on) && isHighEnough(bcc, on, wayIn.against, desired))).collect(Collectors.toList());
+        if (inTheWay.stream().anyMatch(out -> bcc.bsi.get0(out).hasBlockEntity() && !isNewFurnace(bcc, out, bcc.bsi.get0(out)))) {
+            return null; // somebody has been at it since
+        }
         LongOpenHashSet mayGo = new LongOpenHashSet(takenOut);
         if (isStepThere) {
             mayGo.add(BetterBlockPos.longHash(pos));
@@ -5803,7 +5835,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean mayTakeOut(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState there) {
-        if (!part && !ours.contains(BetterBlockPos.longHash(pos)) || wentThrough.getOrDefault(pos, 0) >= MAX_THROUGH || there.hasBlockEntity() && !isNewFurnace(pos, there) || there.getBlock() instanceof FallingBlock
+        if (!part && !ours.contains(BetterBlockPos.longHash(pos)) || wentThrough.getOrDefault(pos, 0) >= MAX_THROUGH || there.hasBlockEntity() && !isNewFurnace(bcc, pos, there) || there.getBlock() instanceof FallingBlock
                 || bcc.bsi.get0(pos.above()).getBlock() instanceof FallingBlock || !there.getFluidState().isEmpty() || MovementHelper.getMiningDurationTicks(bcc, pos.x, pos.y, pos.z, there, false) >= COST_INF) {
             return false;
         }
@@ -5821,9 +5853,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return true;
     }
 
-    // nobody has had it long enough to put anything in. a chest is another matter
-    private boolean isNewFurnace(BetterBlockPos pos, BlockState there) {
-        return there.getBlock() instanceof AbstractFurnaceBlock && !there.getValue(AbstractFurnaceBlock.LIT) && ours.contains(BetterBlockPos.longHash(pos));
+    private void noteFurnace(BetterBlockPos pos, BlockState there) {
+        if (!(there.getBlock() instanceof AbstractFurnaceBlock)) {
+            newFurnaces.remove(pos.asLong());
+            furnacesToCome.add(pos.asLong());
+        } else if (furnacesToCome.remove(pos.asLong())) {
+            newFurnaces.add(pos.asLong());
+        }
+    }
+
+    // a chest is another matter, those are there to put something in
+    private boolean isNewFurnace(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState there) {
+        return there.getBlock() instanceof AbstractFurnaceBlock && !there.getValue(AbstractFurnaceBlock.LIT) && newFurnaces.contains(pos.asLong())
+                && Arrays.stream(Direction.values()).map(side -> bcc.bsi.get0(pos.relative(side)).getBlock()).noneMatch(beside -> beside instanceof HopperBlock || beside instanceof DropperBlock || beside instanceof CrafterBlock);
     }
 
     /**
