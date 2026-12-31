@@ -150,3 +150,10 @@ r26.2 00be37eef899738a340fcc5bbe19fd89b1340ded 26.2 claude/fork-next-27-26.2
 g29 76e29f4137866e7af058712ef9b08b99c8454121 claude/fork-next-29: group 28 with a second reading's mends, castles, exact builds, heaps, walls in survival, a flight pressed against a wall
 g30 884465587096c73d7af9fcd876fc532868b09917 claude/fork-next-30: group 29 and the review's mends for groups 22 to 27
 g31 9caea50a260a83b3a2950aefe6a3a92f751ef7ce claude/fork-next-31: group 30 with the mends of its reader and two of ours (planks closed in, back from the edge, a crash)
+y27 04b6c71d3f238bbd23a83f7234798647b505323f claude/fork-ready-27: groups 22 to 27 with the review's mends and one for a crash
+y1.21.5 9b5e321763daef89236dffe0ba7efa85f5709487 1.21.5 claude/fork-ready-27-1.21.5
+y1.21.8 590e785a9bdc32187b389dd16c990be5243b0ca8 1.21.8 claude/fork-ready-27-1.21.8
+y1.21.10 e6977a65fb861bbc549442386012fb8714a356aa 1.21.10 claude/fork-ready-27-1.21.10
+y1.21.11 2f3a44cb673f2c7a184ddd9b97bc267e53fecce4 1.21.11 claude/fork-ready-27-1.21.11
+y26.1 455f7fde8e36f22f529ae328e54c13e10509e86c 26.1.2 claude/fork-ready-27-26.1
+y26.2 aae819c58e4cd864ba7ab943fe49a656b46994d7 26.2 claude/fork-ready-27-26.2
