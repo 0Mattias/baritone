@@ -3004,6 +3004,37 @@ public class BuilderTickTest {
         assertTrue("tries again when told to", mayBreak(builder.onTick(false, true), SIZE - 1, 64, 1));
     }
 
+    /**
+     * In a keep he went through the same few blocks of the walls for hundreds of others. Then each was shut for good, and he gave
+     * up with 65 of his steps left
+     */
+    @Test
+    public void goesThroughTheSameWallAgainAsLongAsHeGetsOn() {
+        put(0, 71, 2, Blocks.AIR);
+        doesNotBreakAndPlaceTheSameBlockForEver();
+        for (int i = 0; i < 4; i++) {
+            getThroughAndClose(SIZE - 1, 64, 1);
+        }
+        put(0, 71, 2, Blocks.STONE);
+        standAt(2, 72, 2); // close enough to see that
+        builder.onTick(false, true);
+        standAt(SIZE + 1, 64, 1);
+        PathingCommand command = builder.onTick(false, true);
+        assertFalse("another way first", mayBreak(command, SIZE - 1, 64, 1));
+        for (int i = 0; i < 6 && !mayBreak(command, SIZE - 1, 64, 1); i++) {
+            command = builder.onTick(true, true);
+            assertFalse(builder.isPaused());
+        }
+        assertTrue("got on since", mayBreak(command, SIZE - 1, 64, 1));
+        for (int i = 0; i < 4; i++) {
+            getThroughAndClose(SIZE - 1, 64, 1);
+        }
+        for (int i = 0; i < 6; i++) {
+            builder.onTick(true, true);
+        }
+        assertTrue("and not since then", builder.isPaused());
+    }
+
     @Test
     public void saysSoWhenTheOnlyWayGoesThroughWhatIsRight() {
         doesNotBreakAndPlaceTheSameBlockForEver();
