@@ -926,7 +926,7 @@ public class BuilderTickTest {
         builder.build("logs", new StaticSchematic(new BlockState[][][]{{{log, log, log}}}), new Vec3i(10, 65, 4));
         PathingCommand command = builder.onTick(false, true);
         assertTrue("goes to " + command.goal, goesInto(command, 10, 65, 4) && goesInto(command, 11, 65, 4));
-        assertFalse("goes to " + command.goal, goesInto(command, 10, 68, 4));
+        assertFalse("goes to " + command.goal, goesInto(command, 10, 68, 4) || goesInto(command, 11, 67, 4) || goesInto(command, 11, 68, 4));
         put(10, 64, 4, Blocks.DIRT);
         standAt(10, 65, 4); // two below the uppermost
         ticks(10, i -> { });
