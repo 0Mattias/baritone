@@ -2994,8 +2994,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * Each layer would wait until everything is gone that we've climbed on for the one before, and to get up there for that
-     * takes more of them, for ever, or until the next layer needs the same ones again. So what has nothing of the plan above
-     * it stays until the end, and goes with what stands beside the build. In survival there may not be enough blocks for that
+     * takes more of them, for ever, or until the next layer needs the same ones again. Without layers it's the same up on a
+     * roof. So what has nothing of the plan above it stays until the end, and goes with what stands beside the build. In
+     * survival there may not be enough blocks for that
      */
     private boolean staysForNow(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState current, BlockState desired) {
         return stepsStay && !part && footing.containsKey(pos) && isThrowawayInTheWay(current, desired) && isStill(current.getBlock(), footing.get(pos))
@@ -3003,7 +3004,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean keepsStepsInPlan() {
-        return stepsStay && !part && inLayers() && !Baritone.settings().layerOrder.value && ctx.playerController().getGameType().isCreative();
+        return stepsStay && !part && !(inLayers() && Baritone.settings().layerOrder.value) && ctx.playerController().getGameType().isCreative();
     }
 
     private boolean isOpenAbove(int x, int y, int z) {
