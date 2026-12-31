@@ -75,6 +75,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
@@ -3757,6 +3758,157 @@ public class BuilderTickTest {
             ticks(3, t -> { });
             assertTrue("goes up to the next one without taking down what it stands on: " + chat, clicks());
             put(9, 83, 2 + 6 * i, Blocks.AIR);
+        }
+    }
+
+    /**
+     * In creative no fall hurts, but over nothing he fell out of the world with the last block he had stood on
+     */
+    @Test
+    public void leavesTheLastStepOverTheVoid() {
+        gameType = GameType.CREATIVE;
+        set(settings.allowPlace, true);
+        for (int y = 63; y >= 60; y--) {
+            for (int x = 9; x <= 11; x++) {
+                put(x, y, 3, Blocks.AIR);
+            }
+        }
+        BetterBlockPos step = new BetterBlockPos(10, 64, 3);
+        standAt(10, 65, 3);
+        lookingAt = step;
+        doneWithFooting(step);
+        for (int i = 0; i < 5 && builder.isActive(); i++) {
+            builder.onTick(false, true);
+            assertFalse("digs away what it stands on", clicks());
+        }
+        assertSays("Left 1 blocks standing");
+    }
+
+    /**
+     * On the way up to an old column he ran out of blocks, and left the new one standing as well
+     */
+    @Test
+    public void takesDownAtLeastWhatItHasClimbedOnInVain() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        standAt(5, 64, 3);
+        BetterBlockPos low = new BetterBlockPos(11, 64, 3);
+        doneWithFooting(IntStream.range(0, 9).mapToObj(up -> new BetterBlockPos(low.x, low.y + up, low.z)).toArray(BetterBlockPos[]::new));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 3));
+        builder.onTick(false, true);
+        builder.onTick(true, true);
+        for (int up = 0; up < 3; up++) {
+            put(8, 64 + up, 3, Blocks.DIRT);
+            builder.onFooting(new BetterBlockPos(8, 64 + up, 3));
+        }
+        standAt(5, 64, 3);
+        player.getInventory().setItem(1, ItemStack.EMPTY);
+        builder.onTick(false, true);
+        PathingCommand command = builder.onTick(true, true);
+        assertTrue("gives up on all of it: " + chat, builder.isActive() && command.goal != null);
+        assertTrue("goes to " + command.goal, goesInto(command, 7, 65, 3));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 73, 3));
+        for (int up = 2; up >= 0; up--) {
+            put(8, 64 + up, 3, Blocks.AIR);
+            builder.onTick(false, true);
+        }
+        assertSays("Left 9 blocks standing");
+    }
+
+    /**
+     * A house without its roof and nothing but planks. He tried to get in to one block after the other for minutes, and never
+     * said that something to climb on is what he lacks
+     */
+    @Test
+    public void saysSoonThatItHasNothingToClimbOn() {
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        set(settings.allowPlace, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        BlockState[][][] plan = new BlockState[5][5][6];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 6; y++) {
+                    plan[x][z][y] = y == 5 || x == 0 || z == 0 || x == 4 || z == 4 ? planks : Blocks.AIR.defaultBlockState();
+                }
+            }
+        }
+        Vec3i at = new Vec3i(6, 64, 6);
+        standAt(2, 64, 2);
+        place(plan, at);
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                put(6 + x, 69, 6 + z, Blocks.AIR);
+            }
+        }
+        builder.build("house", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        int ticks = 0;
+        while (ticks < 1000 && !builder.isPaused()) {
+            builder.onTick(true, true);
+            ticks++;
+        }
+        assertTrue("after " + ticks + " ticks " + chat, ticks < 600);
+        assertSays("nothing on the hotbar to climb on");
+    }
+
+    /**
+     * In layers he goes up over the same step again and again, and gets on each time. That's no reason to go another way
+     */
+    @Test
+    public void mayUseTheSameStepAgainWhileItGetsOn() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.OAK_PLANKS, 64));
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState[][][] plan = new BlockState[1][3][12];
+        Arrays.fill(plan[0][0], air);
+        Arrays.fill(plan[0][1], air);
+        Arrays.fill(plan[0][2], Blocks.OAK_PLANKS.defaultBlockState());
+        standAt(7, 64, 10);
+        builder.build("tower", new StaticSchematic(plan), new Vec3i(10, 64, 8));
+        double before = -1;
+        for (int layer = 0; layer < 6; layer++) {
+            put(10, 64, 8, Blocks.DIRT);
+            ticks(3, i -> { });
+            put(10, 64 + layer, 10, Blocks.OAK_PLANKS); // one more is done
+            ticks(3, i -> { });
+            put(10, 64, 8, Blocks.AIR);
+            ticks(3, i -> { });
+            PathingCommand command = builder.onTick(false, true);
+            for (int i = 0; i < 40 && !(command instanceof PathingCommandContext); i++) {
+                command = builder.onTick(false, true);
+            }
+            assertTrue("after " + layer + " " + command + chat, command instanceof PathingCommandContext);
+            double now = ((PathingCommandContext) command).desiredCalcContext.costOfPlacingAt(9, 64, 8, air);
+            assertEquals("after " + layer, layer == 0 ? now : before, now, 0);
+            before = now;
+        }
+    }
+
+    /**
+     * Neither is water that rises and falls
+     */
+    @Test
+    public void waterIsNoStepThatComesBack() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.OAK_PLANKS, 64));
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState[][][] plan = new BlockState[1][1][10];
+        Arrays.fill(plan[0][0], air);
+        plan[0][0][9] = Blocks.OAK_PLANKS.defaultBlockState();
+        standAt(6, 64, 10);
+        builder.build("pool", new StaticSchematic(plan), new Vec3i(10, 64, 10));
+        double before = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext.costOfPlacingAt(9, 65, 10, air);
+        for (int time = 0; time < 9; time++) {
+            put(10, 64, 10, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, time % 2));
+            builder.onTick(false, true);
+            PathingCommand command = builder.onTick(false, true);
+            if (command instanceof PathingCommandContext) {
+                assertEquals("after " + time, before, ((PathingCommandContext) command).desiredCalcContext.costOfPlacingAt(9, 65, 10, air), 0);
+            }
         }
     }
 

@@ -297,6 +297,32 @@ public class SwarmGroundTest {
     }
 
     /**
+     * One step that can't go hid from them that they got on with the others, so they put up new ones after 20 seconds
+     */
+    @Test
+    public void getsOnWithTheOtherStepsWhenOneCanNotGo() {
+        this.fill(new SwarmBox(0, 64, 0, 1, 66, 3));
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask part = build(LEFT);
+        this.start(part);
+        for (final BlockPos step : new BlockPos[]{new BlockPos(1, 66, 4), new BlockPos(1, 66, 5), new BlockPos(1, 66, 6), new BlockPos(4, 67, 0)}) {
+            this.ground.isPlacing(step, new ItemStack(Items.DIRT));
+            this.yard.put(step.getX(), step.getY(), step.getZ(), Blocks.DIRT);
+        }
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(part);
+        for (int tick = 1; tick <= 650; tick++) {
+            this.builderTick(false);
+            if (tick % 300 == 0) {
+                this.yard.put(1, 66, 7 - tick / 300, Blocks.AIR);
+            }
+            assertFalse("after " + tick, (Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "footingInVain"));
+        }
+    }
+
+    /**
      * On a roof with a bridge that goes out from it. If he took what is next to him first, he couldn't get at the rest
      */
     @Test
