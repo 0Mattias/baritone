@@ -109,6 +109,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
     private final Set<Long> doorsAsTheyAre = new HashSet<>(); // see SwarmPlan.leave
     private int doorsOpen;
+    private SwarmWork.Progress beforeDoors; // how the last look ends, once it has shut the doors
     private static final double NEAR_DROP = 6;
     private static final int MAX_TICKS_TO_PICK_UP = 200;
     private static final int TICKS_FOR_A_SEARCH = 40;
@@ -313,6 +314,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.picksUp = 0;
         this.count = null;
         this.counted = null;
+        this.beforeDoors = null;
         this.file = null;
         if (task.kind == SwarmTask.Kind.BUILD) {
             this.file = this.load(task.file);
@@ -392,20 +394,20 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
             return ONLY_WALK; // nobody digs through somebody's barn for some wheat
         }
+        final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
         if (this.anyWay) {
-            return new SwarmLimits(task.off, null, null);
+            return new SwarmLimits(task.off, null, null).sparing(building == null ? null : building::isGround);
         }
         if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept
             return new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
         }
-        final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
             return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
                     || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || building != null && building.isRightThere(x, y, z, current));
         }
-        return building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
+        return building == null ? null : new SwarmLimits(task.off, building.site, (x, y, z, current) -> building.isRightThere(x, y, z, current) || building.isGround(x, y, z, current));
     }
 
     private boolean isOff(final BlockPos pos) {
@@ -658,6 +660,16 @@ final class SwarmGround implements SwarmWork.Ground {
             this.update(task);
             this.build(task);
         }
+        if (this.beforeDoors != null) {
+            if (!this.builder().isBuildingPart()) {
+                return this.beforeDoors;
+            }
+            progress.counted = true;
+            progress.extra = this.doorsOpen;
+            progress.left = this.doorsOpen;
+            progress.busy = true; // the builder tries it only for so long
+            return progress;
+        }
         if (this.count == null) {
             this.count = new SwarmPlan.Count(this.plan, this::seen);
         }
@@ -703,6 +715,12 @@ final class SwarmGround implements SwarmWork.Ground {
         // something to stand on may have to go further away, on a slope for instance
         progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
         progress.gaveUp = this.builder().isBuildingPart() && this.builder().isPaused();
+        if (this.doorsOpen > 0 && !this.builder().wasPushedAside() && (progress.noWay || progress.gaveUp || this.isOutOf(progress))) {
+            this.beforeDoors = progress;
+            this.plan.onlyDoors();
+            this.build(task);
+            return this.lookAtBuild(task);
+        }
         if (!progress.done && !this.builder().isBuildingPart() && !this.builder().wasPushedAside() && --this.again <= 0) {
             this.build(task);
         }
@@ -712,12 +730,16 @@ final class SwarmGround implements SwarmWork.Ground {
         return progress;
     }
 
+    private boolean isOutOf(final SwarmWork.Progress progress) {
+        return progress.counted && !progress.done && progress.extra == 0 && progress.need.keySet().stream().noneMatch(this.bag()::containsKey);
+    }
+
     /**
      * When all of it is built, what has fallen down while it took away what it stood on goes back into its bag. Not for ever:
      * some of it nobody gets to
      */
     private boolean isPickingUp(final SwarmTask task) {
-        final ItemEntity drop = this.counted.left == 0 && this.room() > 0 ? this.plan.isAllOfIt() ? this.nearestDrop() : this.nearestInside() : null;
+        final ItemEntity drop = this.counted.left == 0 && this.room() > 0 ? this.plan.isLastLook() ? this.nearestDrop() : this.nearestInside() : null;
         final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
         if (drop == null) {
             if (this.picksUp != 0) {
@@ -1078,7 +1100,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isAllOfIt() && this.room() > 0 ? (int) this.drops(look.plan).count() : 0));
+                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).count() : 0));
                     this.answers.add(answer(look.id, what));
                 }
             }

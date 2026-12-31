@@ -17,6 +17,7 @@
 
 package baritone.pathing.movement.movements;
 
+import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.TestWorld;
@@ -24,7 +25,9 @@ import baritone.api.Settings;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
+import baritone.behavior.Behavior;
 import baritone.pathing.movement.MovementState;
+import baritone.utils.BlockStateInterface;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -74,6 +77,7 @@ public class MovementFallTest {
 
     @After
     public void restore() {
+        TestWorld.leaveGame();
         Settings settings = TestSettings.get();
         settings.allowPlace.value = allowPlace;
         settings.allowSprint.value = allowSprint;
@@ -130,6 +134,36 @@ public class MovementFallTest {
 
     private static boolean presses(MovementState state, Input input) {
         return state.getInputStates().getOrDefault(input, false);
+    }
+
+    /**
+     * Where it's too far down, he puts a step at the wall below him, and doesn't go over the edge before it's there
+     */
+    @Test
+    public void putsAStepThereFromTheEdge() {
+        world.joinGame();
+        world.set(4, 69, 5, Blocks.STONE.defaultBlockState());
+        world.set(4, 68, 5, Blocks.STONE.defaultBlockState());
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        world.player().getInventory().getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        Baritone baritone = TestBaritone.with(world);
+        baritone.bsi = new BlockStateInterface(world);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", world);
+        fall = new MovementFall(baritone, SRC, new BetterBlockPos(5, 69, 5));
+        MovementState state = tick(4.5, 71, 0, 0);
+        assertTrue(presses(state, Input.SNEAK) && presses(state, Input.MOVE_FORWARD));
+        assertTrue(fall.safeToCancel(state));
+        state = tick(4.95, 71, 0.05, 0);
+        assertFalse("a tick later he hangs over the edge", fall.safeToCancel(state));
+        state = tick(5.27, 71, 0, 0);
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        assertTrue(presses(state, Input.SNEAK));
+        assertFalse(presses(state, Input.MOVE_FORWARD));
+        assertTrue("looks down at the wall", state.getTarget().getRotation().get().getPitch() > 80);
+        world.set(5, 68, 5, Blocks.DIRT.defaultBlockState());
+        state = tick(5.27, 71, 0, 0);
+        assertTrue("and down on it", presses(state, Input.MOVE_FORWARD));
+        assertFalse(presses(state, Input.SNEAK));
     }
 
     @Test
