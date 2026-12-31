@@ -1,4 +1,3 @@
-# helper R5: what he does on group 28 with those that miss
-R5a-exact | known_P | g28 | exacttrail --seeds 1,13,26,27,30,34,38,39,40,42,46,12,16
-R5a-trail1 | known_P | g28 | trail --seeds 1311,1269,704,117,1356
-R5a-trail2 | known_P | g28 | trail --seeds 1241,1325,1336,1203,1207,611
+# helper R5: the 198 little builds and exact
+R5b-random*3 | known_P | r5b | random --n 66 --first 1{i}00
+R5b-exact | known_P | r5b | exact --n 50
