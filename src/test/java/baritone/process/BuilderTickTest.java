@@ -4423,6 +4423,33 @@ public class BuilderTickTest {
         assertFalse(layers.inSchematic(1, 1, 0, air));
     }
 
+    /**
+     * In a hill, where there's still dirt at its upper half
+     */
+    @Test
+    public void inLayersADoorsUpperHalfComesWithTheLowerOne() {
+        set(settings.allowPlace, true);
+        set(settings.buildInLayers, true);
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState[][][] plan = {{{stone, door, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)}}, {{stone, stone, stone}}};
+        put(4, 64, 4, Blocks.STONE);
+        put(5, 64, 4, Blocks.STONE);
+        put(4, 65, 4, Blocks.AIR);
+        put(4, 66, 4, Blocks.DIRT);
+        put(5, 65, 4, Blocks.STONE);
+        put(5, 66, 4, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.OAK_DOOR, 64));
+        standAt(4, 64, 8);
+        builder.build("wall", new StaticSchematic(plan), new Vec3i(4, 64, 4));
+        ticks(5, i -> { });
+        assertFalse("says " + chat, builder.isPaused());
+        ISchematic layers = (ISchematic) TestBaritone.get(BuilderProcess.class, builder, "schematic");
+        assertTrue("the dirt goes first", layers.inSchematic(0, 2, 0, Blocks.DIRT.defaultBlockState()));
+        assertFalse(layers.inSchematic(1, 2, 0, Blocks.AIR.defaultBlockState()));
+    }
+
     @Test
     public void saysSoWhenABlockNeverBreaks() {
         put(8, 64, 9, Blocks.DIRT);
