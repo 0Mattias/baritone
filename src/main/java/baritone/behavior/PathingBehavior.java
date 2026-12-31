@@ -171,7 +171,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     public void onSendPacket(PacketEvent event) {
         if (event.getState() == EventState.PRE && event.getPacket() instanceof ServerboundUseItemOnPacket) {
             BetterBlockPos placed = placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
-            if (placed != null) {
+            if (placed != null && isPathing()) { // or it's the player who clicks, during a pause
                 baritone.getBuilderProcess().onFooting(placed);
             }
         }
@@ -222,6 +222,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             startToSwimOutOfLava();
         }
 
+        baritone.getBuilderProcess().forgetLostFooting();
         expectedSegmentStart = FirstSteps.beside(ctx, pathStart());
         baritone.getPathingControlManager().preTick();
         if (!dodgeLava() && (pauseRequestedLastTick || !floatBack())) {
