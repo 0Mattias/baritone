@@ -140,3 +140,4 @@ q26.2 ea0bd20e4e4792b26351fe7b48ae657605581a05 26.2 claude/fork-next-26-26.2
 f26.1 c73e914e50c3f63a25c31deb790a1dca17991f10 26.1.2 the fork's 26.1 before groups 20 and 21
 wall d07cd887c0da39bec0a59ac2f54f95af2f74e054 claude/look-wall: g27 that prints what an elytra flight does, never to be merged
 g27 6425ee42cda651d84823c13450992fd617c56bc1 claude/fork-next-27: group 26, holes under a low roof, the last step out of a room
+g4a d899e48cf56f4296f53b059be8517b1d852eca7d claude/known-G4: doors of large houses built by several
