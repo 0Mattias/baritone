@@ -151,3 +151,4 @@ g29 76e29f4137866e7af058712ef9b08b99c8454121 claude/fork-next-29: group 28 with 
 g30 884465587096c73d7af9fcd876fc532868b09917 claude/fork-next-30: group 29 and the review's mends for groups 22 to 27
 g31 9caea50a260a83b3a2950aefe6a3a92f751ef7ce claude/fork-next-31: group 30 with the mends of its reader and two of ours (planks closed in, back from the edge, a crash)
 s7a 04babb4cf5d0cb883a96dc9341180c106a28e94a claude/known-S7: g31, the hole that the way leads through stays open, ground under a build costs more
+s7b 75f3115c1f95fe5f4a7bb1684203ea564716dd1e claude/known-S7: s7a and he stays up on his steps for what hangs above them

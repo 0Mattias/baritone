@@ -1,4 +1,4 @@
-# helper S7: big builds in survival, the first two mends
-S7a-castle4s | known_S7 | s7a | castle4s
-S7a-keep4s | known_S7 | s7a | keep4s,high4s
-S7a-random | known_P | s7a | random --n 66 --first 1100
+# helper S7: with the third mend, and in creative
+S7b-high4s | known_S7 | s7b | high4s,castle4s
+S7b-creative | known_B5 | s7b | keep4,castle4
+S7b-random | known_P | s7b | random --n 66 --first 1200
