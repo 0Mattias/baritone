@@ -152,3 +152,4 @@ g30 884465587096c73d7af9fcd876fc532868b09917 claude/fork-next-30: group 29 and t
 g31 9caea50a260a83b3a2950aefe6a3a92f751ef7ce claude/fork-next-31: group 30 with the mends of its reader and two of ours (planks closed in, back from the edge, a crash)
 s7a 04babb4cf5d0cb883a96dc9341180c106a28e94a claude/known-S7: g31, the hole that the way leads through stays open, ground under a build costs more
 s7b 75f3115c1f95fe5f4a7bb1684203ea564716dd1e claude/known-S7: s7a and he stays up on his steps for what hangs above them
+s7c e514d68f5d119857b7d2c62d64dd11b9b3e36536 trial: s7b with claude/known-E7's three (ccece6769), and in survival too steps stay until the last layer

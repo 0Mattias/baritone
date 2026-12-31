@@ -1,4 +1,4 @@
-# helper S7: with the third mend, and in creative
-S7b-high4s | known_S7 | s7b | high4s,castle4s
-S7b-creative | known_B5 | s7b | keep4,castle4
-S7b-random | known_P | s7b | random --n 66 --first 1200
+# helper S7: a trial, steps stay in survival as well
+S7c-high4s | known_S7 | s7c | high4s,castle4s
+S7c-keep4s | known_S7 | s7c | keep4s
+S7c-random | known_P | s7c | random --n 66 --first 1300
