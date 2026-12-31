@@ -5766,7 +5766,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean mayTakeOut(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState there) {
-        if (!part && !ours.contains(BetterBlockPos.longHash(pos)) || wentThrough.getOrDefault(pos, 0) >= MAX_THROUGH || there.hasBlockEntity() || there.getBlock() instanceof FallingBlock
+        if (!part && !ours.contains(BetterBlockPos.longHash(pos)) || wentThrough.getOrDefault(pos, 0) >= MAX_THROUGH || there.hasBlockEntity() && !isNewFurnace(pos, there) || there.getBlock() instanceof FallingBlock
                 || bcc.bsi.get0(pos.above()).getBlock() instanceof FallingBlock || !there.getFluidState().isEmpty() || MovementHelper.getMiningDurationTicks(bcc, pos.x, pos.y, pos.z, there, false) >= COST_INF) {
             return false;
         }
@@ -5782,6 +5782,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return true;
+    }
+
+    // nobody has had it long enough to put anything in. a chest is another matter
+    private boolean isNewFurnace(BetterBlockPos pos, BlockState there) {
+        return there.getBlock() instanceof AbstractFurnaceBlock && !there.getValue(AbstractFurnaceBlock.LIT) && ours.contains(BetterBlockPos.longHash(pos));
     }
 
     /**
