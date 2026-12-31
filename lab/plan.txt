@@ -1,4 +1,5 @@
-# S8, second run: what mustn't get worse
-S8b-exact | known_P | s8a | exact --n 50
-S8b-turned | known_P | s8a vs b32 | turned,air
-S8b-castle0 | known_B5 | s8a | castle0
+# S9: what must not dig more than the base
+S9a-r11 | known_P | s9a | random --n 66 --first 1100
+S9a-r12 | known_P | s9a | random --n 66 --first 1200
+S9a-r21x | known_P | s9a | random,exact50 --n 66 --first 2100
+S9a-eaves | known_S9 | b32 vs s9a | eaves
