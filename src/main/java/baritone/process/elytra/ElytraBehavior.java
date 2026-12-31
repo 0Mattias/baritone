@@ -1592,6 +1592,8 @@ public final class ElytraBehavior implements Helper {
         }
     }
 
+    private static final int FORCED_FIREWORK_TICKS = 8;
+
     private SolvedPitch solvePitch(final SolverContext context, final Vec3 goal, final int relaxation, final int followFrom,
                                    final int copyTicks, final boolean bySurvival, final boolean pushed) {
         final boolean desperate = relaxation == 2;
@@ -1633,9 +1635,12 @@ public final class ElytraBehavior implements Helper {
         // If we used a firework would we be able to get out of the current situation??? perhaps
         if (desperate) {
             final List<IntTriple> testsBoost = new ArrayList<>();
-            testsBoost.add(new IntTriple(ticks, 10, 3));
-            testsBoost.add(new IntTriple(ticks, 10, 2));
-            testsBoost.add(new IntTriple(ticks, 10, 1));
+            // it burns for a second and more, and a few ticks of that say little about what it flies into
+            for (final int lookahead : new int[]{FORCED_FIREWORK_TICKS, ticks}) {
+                for (int delay = 3; delay > 0; delay--) {
+                    testsBoost.add(new IntTriple(lookahead, 10, delay));
+                }
+            }
 
             final Optional<PitchResult> resultBoost = testsBoost.stream()
                     .map(i -> solve.apply(i.first, i.second, i.third))
@@ -1715,6 +1720,9 @@ public final class ElytraBehavior implements Helper {
                 }
             }
 
+            if (ticksBoosted > 0 && !context.boost.isBoosted() && this.fireworkHitsWall(context, new Rotation(yaw, result.pitch))) {
+                continue;
+            }
             if (pushed && this.pushedIntoWall(context, new Rotation(yaw, result.pitch))) {
                 continue;
             }
