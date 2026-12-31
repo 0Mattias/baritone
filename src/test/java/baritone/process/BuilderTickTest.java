@@ -2215,6 +2215,35 @@ public class BuilderTickTest {
     }
 
     /**
+     * There were two ways to the last brick of a wall, and up on the first step to one of them the other was the shorter one
+     */
+    @Test
+    public void opensAWayInWhenItHasGoneRoundTheLastOneForLongEnough() {
+        set(settings.allowPlace, true);
+        BlockState[][][] block = new BlockState[3][3][3];
+        for (int i = 0; i < 27; i++) {
+            block[i / 9][i / 3 % 3][i % 3] = Blocks.STONE.defaultBlockState();
+            put(10 + i / 9, 64 + i % 3, 8 + i / 3 % 3, Blocks.STONE);
+        }
+        put(11, 65, 9, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("block", new StaticSchematic(block), new Vec3i(10, 64, 8));
+        LongOpenHashSet ours = (LongOpenHashSet) TestBaritone.get(BuilderProcess.class, builder, "ours");
+        for (int i = 0; i < 27; i++) {
+            ours.add(BetterBlockPos.longHash(10 + i / 9, 64 + i % 3, 8 + i / 3 % 3));
+        }
+        for (int i = 0; i < 1250; i++) {
+            builder.onTick(false, true);
+        }
+        assertNull("there may be a way", TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+        for (int i = 0; i < 30; i++) {
+            builder.onTick(false, true);
+        }
+        assertNotNull("goes round it for ever " + chat, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+    }
+
+    /**
      * He has dug his way in through the wall and the lid, and is half through. If it went on it would be in the water, fill in
      * what is above that, and have to break the next wall to get back down
      */
@@ -2400,6 +2429,13 @@ public class BuilderTickTest {
         assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
         assertTrue(walksThrough(command, 1, 69, 3));
         assertFalse("he hasn't placed that", walksThrough(command, 0, 69, 3));
+        put(1, 69, 3, Blocks.AIR); // half way out. the wall may be thicker than that
+        command = builder.onTick(false, true);
+        assertTrue("goes on to " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
+        assertTrue(walksThrough(command, 1, 69, 3));
+        standAt(14, 64, 12);
+        command = builder.onTick(false, true);
+        assertFalse("closes it from outside, not " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
     }
 
     private static boolean walksThrough(PathingCommand command, int x, int y, int z) {
@@ -5317,6 +5353,39 @@ public class BuilderTickTest {
             assertFalse("digs away what it stands on", clicks());
         }
         assertSays("Left 1 blocks standing");
+    }
+
+    /**
+     * What was left of a row along a wall hung up there with nothing below it, and stayed. It can go while he's not on it
+     */
+    @Test
+    public void takesOutWhatHangsHighFromBesideIt() {
+        set(settings.allowPlace, true);
+        BetterBlockPos near = new BetterBlockPos(10, 70, 3);
+        BetterBlockPos far = new BetterBlockPos(12, 70, 3);
+        standAt(10, 71, 3);
+        lookingAt = far;
+        doneWithFooting(near, far);
+        assertTrue(ticksUntilItClicks());
+        put(far.x, far.y, far.z, Blocks.AIR);
+        lookingAt = near;
+        assertFalse("falls", ticksUntilItClicks());
+        assertTrue(chat.toString(), chat.isEmpty() && builder.isActive());
+        for (int y = 64; y < 70; y++) {
+            put(9, y, 3, Blocks.STONE);
+        }
+        standAt(9, 70, 3);
+        assertTrue("it could go from there", ticksUntilItClicks());
+    }
+
+    private boolean ticksUntilItClicks() {
+        for (int i = 0; i < 5; i++) {
+            builder.onTick(false, true);
+            if (clicks()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
