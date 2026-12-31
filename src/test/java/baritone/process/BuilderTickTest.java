@@ -41,6 +41,7 @@ import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
 import baritone.pathing.movement.movements.MovementDescend;
 import baritone.utils.pathing.MutableMoveResult;
@@ -3039,6 +3040,37 @@ public class BuilderTickTest {
             MovementDescend.cost(((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext, 7, 72, 7, 8, 7, down);
             assertEquals(mode + " " + down.cost, mode == GameType.CREATIVE, down.cost < ActionCosts.COST_INF);
         }
+    }
+
+    /**
+     * Up on his own wall in survival, with no way down but to dig through it
+     */
+    @Test
+    public void putsAStepAtTheWallToGetDown() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        for (int y = 64; y < 74; y++) {
+            put(7, y, 7, Blocks.STONE);
+        }
+        builder.build("wall", new FillSchematic(1, 11, 1, Blocks.STONE.defaultBlockState()), new Vec3i(7, 64, 7));
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        for (int top : new int[]{67, 68, 69, 74}) {
+            standAt(15, 64, 15);
+            CalculationContext context = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+            MutableMoveResult down = new MutableMoveResult();
+            MovementDescend.cost(context, 7, top, 7, 8, 7, down);
+            assertEquals("from " + top, top == 67 ? 64 : top - 2, down.y);
+            double through = MovementHelper.getMiningDurationTicks(context, 7, top - 1, 7, false) + MovementHelper.getMiningDurationTicks(context, 7, top - 2, 7, false);
+            assertTrue(down.cost + ", through the wall " + through, down.cost < through);
+        }
+        assertEquals("elsewhere he doesn't", ActionCosts.COST_INF, new Object() {
+            private double cost() {
+                MutableMoveResult down = new MutableMoveResult();
+                MovementDescend.cost(new CalculationContext(baritone), 7, 74, 7, 8, 7, down);
+                return down.cost;
+            }
+        }.cost(), 0);
     }
 
     @Test

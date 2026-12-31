@@ -88,9 +88,10 @@ public class CalculationContext {
     private static final int NO_FALL_DAMAGE = 1000;
     public final int maxFallHeightBucket;
     public final double waterWalkSpeed;
-    public final double breakBlockAdditionalCost;
+    public double breakBlockAdditionalCost;
     public double backtrackCostFavoringCoefficient;
     public double jumpPenalty;
+    public boolean mayPutStepsBelow; // where it's too far down to fall, one at the wall below us
     public final double walkOnWaterOnePenalty;
     public final boolean allowWalkOnMagmaBlocks;
     public final BetterWorldBorder worldBorder;
