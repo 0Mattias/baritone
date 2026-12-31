@@ -177,3 +177,11 @@ a1.21.10 e38bd7acff550d68f8a9a50ecf7c3478a13dc88c 1.21.10 claude/fork-next-33-1.
 a1.21.11 31ba19133ac666364665e934892c8d416ff37d64 1.21.11 claude/fork-next-33-1.21.11
 a26.1 99a09086ff9afda1f3919863bbd6cf5c0f89284b 26.1.2 claude/fork-next-33-26.1
 a26.2 04bfe54a75be03c81c287c1d90173d15959d5e50 26.2 claude/fork-next-33-26.2
+g39 f8e09baa2132537f56033b377e0b77c47dac796b claude/second-look-32: what goes into the fork, groups 22 to 32
+g40 baa77791f87aceacc91011b1d8d9aa077e7c9bd5 claude/fork-next-33, the review joined
+b1.21.5 4b4f546573311bbd2dd7b8f9da42abe3d70a16d0 1.21.5 claude/second-look-32-1.21.5
+b1.21.8 c377a5a29c80d817185a1556a3075763ba2349a3 1.21.8 claude/second-look-32-1.21.8
+b1.21.10 527ea1ac303abd2f708786f41f4fd964ea4d8a9f 1.21.10 claude/second-look-32-1.21.10
+b1.21.11 ea99d1d0e2520e21f935fb6c8995600c2b71cc51 1.21.11 claude/second-look-32-1.21.11
+b26.1 e8dd429a58a25047b323afa59aa3e67f2ef6cd1a 26.1.2 claude/second-look-32-26.1
+b26.2 ac1b6059fd3e57f030151abfefb0ec0f1713dd9c 26.2 claude/second-look-32-26.2
