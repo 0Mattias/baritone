@@ -5031,6 +5031,39 @@ public class BuilderTickTest {
     }
 
     /**
+     * What was left of a row along a wall hung up there with nothing below it, and stayed. It can go while he's not on it
+     */
+    @Test
+    public void takesOutWhatHangsHighFromBesideIt() {
+        set(settings.allowPlace, true);
+        BetterBlockPos near = new BetterBlockPos(10, 70, 3);
+        BetterBlockPos far = new BetterBlockPos(12, 70, 3);
+        standAt(10, 71, 3);
+        lookingAt = far;
+        doneWithFooting(near, far);
+        assertTrue(ticksUntilItClicks());
+        put(far.x, far.y, far.z, Blocks.AIR);
+        lookingAt = near;
+        assertFalse("falls", ticksUntilItClicks());
+        assertTrue(chat.toString(), chat.isEmpty() && builder.isActive());
+        for (int y = 64; y < 70; y++) {
+            put(9, y, 3, Blocks.STONE);
+        }
+        standAt(9, 70, 3);
+        assertTrue("it could go from there", ticksUntilItClicks());
+    }
+
+    private boolean ticksUntilItClicks() {
+        for (int i = 0; i < 5; i++) {
+            builder.onTick(false, true);
+            if (clicks()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * On the way up to an old column he ran out of blocks, and left the new one standing as well
      */
     @Test
