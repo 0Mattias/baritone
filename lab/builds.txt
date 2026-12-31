@@ -142,3 +142,4 @@ wall d07cd887c0da39bec0a59ac2f54f95af2f74e054 claude/look-wall: g27 that prints 
 g27 6425ee42cda651d84823c13450992fd617c56bc1 claude/fork-next-27: group 26, holes under a low roof, the last step out of a room
 b4a 00b40ebc093d9283001115bca24f796dad5498dc claude/known-B4: a step out of a hole in a roof from above, the step to what is higher up stays
 b4b 8964e2bf341d93b2ddca86c3fbdbda30e15386b7 claude/known-B4: b4a, and climbs up again to what is left beside the build, and looks for another way than over the same steps
+b4c ee1fbb48a63b82a0b0464e479fc69a14d920c3f0 claude/known-B4: b4b, and out of a room without a door through the wall

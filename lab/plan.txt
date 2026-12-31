@@ -1,6 +1,6 @@
-# big castles, whole: the step in the roof under a tower's tip
-B4b-late | known_S3 | b4b | late4,hall0
-B4b-castle4 | known_S3 | b4b | castle4,hall4
-B4b-castle1 | known_S3 | b4b | castle1
-B4b-castle0 | known_S3 | b4b | castle0,keep4
-B4b-random | known_P | b4b vs g27 | random --n 25 --first 500
+# big castles, whole: with the way out of a room without a door
+B4c-castle0 | known_S3 | b4c | castle0
+B4c-castle4 | known_S3 | b4c | castle4,keep4
+B4c-castle1 | known_S3 | b4c | castle1
+B4c-hall | known_S3 | b4c | hall4,hall0
+B4c-random | known_P | g27 vs b4c | random --n 25 --first 500
