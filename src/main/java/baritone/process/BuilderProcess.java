@@ -268,6 +268,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int CHANGED_TOO_OFTEN = 3;
     private static final int GOING_ROUND_DISTANCE = 8;
     private static final int STEP_TAKEN_DOWN = 2;
+    private static final int HIGH_ABOVE = 4;
     private boolean keepsSteps; // as of the last tick, there was something to place then
     private List<BetterBlockPos> goFirst = Collections.emptyList(); // to break as of the last tick, see waitsForOneAbove
     private volatile Long2IntOpenHashMap comesBack = new Long2IntOpenHashMap(); // see noteWhatComesBack. replaced and never changed, searches read it
@@ -3232,9 +3233,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         copy.removeIf(pos -> pos.distSqr(ctx.player().blockPosition()) > 200);
         // what we've broken to get through there doesn't count, or we'd turn round and close it before we're through. nor does
         // the first step up to one that is high above us, or we'd take it out and put it back for ever
-        if (copy.stream().anyMatch(pos -> !undone.containsKey(pos) && !isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))) {
-            incorrectPositions = copy;
+        copy.removeIf(pos -> undone.containsKey(pos) || isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+        if (!copy.isEmpty() && !isOnlyTheWayUp(bcc, copy)) {
+            incorrectPositions.removeIf(pos -> pos.distSqr(ctx.player().blockPosition()) > 200);
         }
+    }
+
+    /**
+     * Whether those are only what we've put down to climb on, and all that's left to place is high above. Each new one is
+     * put there twice before it's a step, so a column of twenty would go up and down forty times
+     */
+    private boolean isOnlyTheWayUp(BuilderCalculationContext bcc, Set<BetterBlockPos> near) {
+        if (part || !near.stream().allMatch(pos -> footing.containsKey(pos) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))) {
+            return false;
+        }
+        int lowest = near.stream().mapToInt(pos -> pos.y).min().getAsInt();
+        OptionalInt next = incorrectPositions.stream().filter(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock).mapToInt(pos -> pos.y).min();
+        return next.isPresent() && next.getAsInt() > lowest + HIGH_ABOVE;
     }
 
     private void recalcNearby(BuilderCalculationContext bcc) {
