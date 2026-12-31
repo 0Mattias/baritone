@@ -3593,7 +3593,7 @@ public class BuilderTickTest {
     @Test
     public void whatStaysHoldsWhatGoesOnTop() {
         set(settings.allowPlace, true);
-        for (Block thing : new Block[]{Blocks.TORCH, Blocks.RED_CARPET}) {
+        for (Block thing : new Block[]{Blocks.TORCH, Blocks.CARPET.red()}) {
             put(11, 64, 9, Blocks.DIRT);
             player.getInventory().setItem(0, new ItemStack(thing, 64));
             set(settings.buildIgnoreExisting, true);
