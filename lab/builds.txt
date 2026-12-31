@@ -149,3 +149,4 @@ r26.1 6bfe68f3292b26a105fe67766586ef12412f9216 26.1.2 claude/fork-next-27-26.1
 r26.2 00be37eef899738a340fcc5bbe19fd89b1340ded 26.2 claude/fork-next-27-26.2
 r5b 661b8516578ba1c107123370c56f06aae74529a9 claude/known-R5: logs under others, exact, no hole, an earlier look
 r5a 7e66592425c3ede59a4c6ed018ca06884785ad51 claude/known-R5 without the earlier look
+r5c dd7b1432a7dc2dfb58e1462169c9699839534188 claude/known-R5: r5b, and a step closed in where another block goes
