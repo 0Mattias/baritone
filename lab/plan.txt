@@ -1,4 +1,4 @@
-# S8: little random builds that had one block left or never ended
-S8a-r11 | known_P | s8a | random --n 66 --first 1100
-S8a-r21 | known_P | s8a | random --n 66 --first 2100
-S8a-r12 | known_P | s8a vs b32 | random --n 66 --first 1200
+# S8, second run: what mustn't get worse
+S8b-exact | known_P | s8a | exact --n 50
+S8b-turned | known_P | s8a vs b32 | turned,air
+S8b-castle0 | known_B5 | s8a | castle0
