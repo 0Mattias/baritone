@@ -1,7 +1,4 @@
-# fortieth run: into walls in the Nether with twenty chunks of view, every tick printed; the castle and houses on group 27
-W-h1*4 | known_J | wall | --n 9 --view 20
-W-h1n*2 | known_J | wall | --n 9 --view 12
-W-routes*2 | flights | wall | routes --view 20
-W-castle4 | known_S3 | g27 | castle4
-W-high4s | known_S3 | g27 | high4s
-W-random*3 | known_P | g27 | random --n 25 --first {i}300
+# into walls in the Nether: the last plan kept, and the server's copy for two ticks, against group 27
+W4-a*2 | known_J | w4 vs wall | --n 9 --view 20
+W4-b*2 | known_J | wall vs w4 | --n 9 --view 20
+W4-r20 | flights | w4 vs wall | routes --view 20
