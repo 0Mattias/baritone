@@ -226,6 +226,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean climbsToFooting; // there was no other way to it
     private boolean keepsRows; // see FootingRows. until there's no way up onto one, or along it
     private boolean goesByRows; // that's why it didn't go to the nearest one
+    private final Set<BetterBlockPos> stepsBackTo = new HashSet<>(); // along the row, before it takes the next few
     private final Set<BetterBlockPos> climbedOn = new HashSet<>(); // on that way. it goes last
     private int climbs;
     private static final int MAX_CLIMBS = 8;
@@ -3153,6 +3154,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             climbsToFooting = false;
             keepsRows = !part;
             goesByRows = false;
+            stepsBackTo.clear();
             climbedOn.clear();
             climbs = 0;
             climbedOnBefore = 0;
@@ -3175,6 +3177,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             calcFailed = false;
         } else if (calcFailed && goesByRows) {
             keepsRows = false;
+            stepsBackTo.clear();
             calcFailed = false;
         }
         Set<BetterBlockPos> tops = topsOfFooting();
@@ -3216,9 +3219,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BetterBlockPos below = feet.below();
         Set<BetterBlockPos> first = tops;
         List<BetterBlockPos> standsOn = new ArrayList<>();
-        boolean stepsBack = false;
+        boolean stepsBack = keepsRows && !stepsBackTo.isEmpty() && !stepsBackTo.contains(below) && footing.keySet().containsAll(stepsBackTo) && below.y >= tops.stream().mapToInt(pos -> pos.y).max().orElse(0) - 1;
         boolean leadsOn = false;
-        if (keepsRows) {
+        if (stepsBack) {
+            standsOn.addAll(stepsBackTo); // or it would stop after each step for the one behind it
+            first = Collections.emptySet();
+        } else if (keepsRows) {
+            stepsBackTo.clear();
             FootingRows rows = new FootingRows(tops, climbedOn);
             first = rows.first();
             leadsOn = rows.leadsToOne(below);
@@ -3236,7 +3243,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
             comesDownAgain &= climbedOn.contains(below);
-            if (!next.isPresent() && comesDownAgain && !leadsOn && mayTakeDown(bcc, below) && seenFromHere(below).isPresent()) {
+            if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && mayTakeDown(bcc, below) && seenFromHere(below).isPresent()) {
                 next = Optional.of(below); // or there'd be a new one standing for each that goes
             }
             if (next.isPresent()) {
@@ -3262,6 +3269,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         goesByRows = first.size() < tops.size() || stepsBack;
         if (stepsBack) {
             stands.clear();
+            stepsBackTo.addAll(standsOn);
         }
         standsOn.forEach(pos -> stands.add(new GoalBlock(pos.above())));
         LongOpenHashSet mayGo = new LongOpenHashSet();
