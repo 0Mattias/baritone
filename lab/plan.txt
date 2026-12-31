@@ -1,11 +1,9 @@
-# forty-seventh run: the last steps of group 32
-W-castle0*3 | known_B5 | g34 | castle0
-W-castle1 | known_B5 | g34 | castle1
-W-castle4 | known_B5 | g34 | castle4
-W-hall | known_B5 | g34 | hall4,keep4
-W-hall0*2 | known_B5 | g34 | hall0
-W-castle4s | known_S7 | g34 | castle4s
-W-corner | known_S9 | g34 | corner
-W-seed | known_S9 | g34 | corner --seeds 1316,1316,1316,1316,1316
-W-random | known_P | g34 | random --n 66 --first 1100
-W-34 | batch34 | g34 | 4
+# forty-eighth run: big builds in survival
+X-keep4s*4 | known_S7 | g35 | keep4s
+X-high4s*2 | known_S7 | g35 | high4s
+X-castle4s*2 | known_S7 | g35 | castle4s --seconds 3300
+X-castle0 | known_B5 | g35 | castle0
+X-hall0 | known_B5 | g35 | hall0
+X-keep4 | known_B5 | g35 | keep4,castle4
+X-random*2 | known_P | g35 | random --n 66 --first 1{i}00
+X-exact | known_P | g35 | exact --n 50
