@@ -108,8 +108,12 @@ public class MovementFall extends Movement {
         if (state.getStatus() != MovementStatus.RUNNING) {
             return state;
         }
-        if (!isStepThere() && !putStepBelow(state)) {
+        if (lacksTheStep()) {
+            putStepBelow(state);
             return state;
+        }
+        if (isStepUncertain()) {
+            return state.setInput(Input.SNEAK, true);
         }
 
         BlockPos playerFeet = ctx.playerFeet();
@@ -197,28 +201,29 @@ public class MovementFall extends Movement {
         return state;
     }
 
-    private boolean isStepThere() {
-        return dest.y != src.y - 2 || ctx.playerFeet().y != src.y || !ctx.player().onGround()
-                || !(ctx.world().getBlockState(positionToPlace).getBlock() instanceof AirBlock) && !((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks().mustWaitFor(positionToPlace);
+    private boolean lacksTheStep() {
+        return dest.y == src.y - 2 && ctx.playerFeet().y == src.y && ctx.player().onGround() && ctx.world().getBlockState(positionToPlace).getBlock() instanceof AirBlock;
+    }
+
+    /**
+     * Not while only we say so. The server may still take it back, and we'd better be up here then
+     */
+    private boolean isStepUncertain() {
+        return dest.y == src.y - 2 && ctx.playerFeet().y == src.y && ctx.player().onGround() && ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks().mustWaitFor(positionToPlace);
     }
 
     /**
      * From as far out over the edge as we get while sneaking
-     *
-     * @return Whether we can go on
      */
-    private boolean putStepBelow(MovementState state) {
+    private void putStepBelow(MovementState state) {
         PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
         state.setInput(Input.SNEAK, true);
-        if (!(ctx.world().getBlockState(positionToPlace).getBlock() instanceof AirBlock)) {
-            return false; // the server may still take it back
-        }
         if (isRefused(positionToPlace) || !((Baritone) baritone).getInventoryBehavior().selectThrowawayForLocation(true, positionToPlace.x, positionToPlace.y, positionToPlace.z)) {
             state.setStatus(MovementStatus.UNREACHABLE);
-            return false;
+            return;
         }
         if (placedBlocks.mustWaitOn(src.below(), positionToPlace)) {
-            return false;
+            return;
         }
         placedBlocks.aboutToPlace(positionToPlace);
         double out = howFarOut();
@@ -226,7 +231,7 @@ public class MovementFall extends Movement {
         double aside = Math.abs(dest.x == src.x ? pos.x - src.x - 0.5 : pos.z - src.z - 0.5);
         if (out < FAR_OUT || aside > 0.2) {
             MovementHelper.moveTowards(ctx, state, dest);
-            return false;
+            return;
         }
         for (Direction side : Direction.values()) {
             BetterBlockPos against = positionToPlace.relative(side);
@@ -242,14 +247,13 @@ public class MovementFall extends Movement {
                     if (ctx.player().isCrouching() && isOn(ctx.objectMouseOver(), against, side.getOpposite())) {
                         state.setInput(Input.CLICK_RIGHT, true);
                     }
-                    return false;
+                    return;
                 }
             }
         }
         if (++ticksInVain > MAX_IN_VAIN) {
             state.setStatus(MovementStatus.UNREACHABLE);
         }
-        return false;
     }
 
     private double howFarOut() {
@@ -360,7 +364,7 @@ public class MovementFall extends Movement {
         // if we haven't started walking off the edge yet, or if we're in the process of breaking blocks before doing the fall
         // then it's safe to cancel this
         // whoever asks may only do it a tick later, and by then we'd be out over the edge where the step goes
-        return ctx.playerFeet().equals(src) && (dest.y != src.y - 2 || howFarOut() < 0.2) || state.getStatus() != MovementStatus.RUNNING;
+        return ctx.playerFeet().equals(src) && (!lacksTheStep() || howFarOut() < 0.2) || state.getStatus() != MovementStatus.RUNNING;
     }
 
     private static BetterBlockPos[] buildPositionsToBreak(BetterBlockPos src, BetterBlockPos dest) {
