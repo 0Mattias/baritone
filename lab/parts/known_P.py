@@ -110,7 +110,23 @@ def exact(b):
     E.exact(b)
 
 
-CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact), ("exacttrail", exacttrail), ("boxtrail", boxtrail)]
+def exactfive(b):
+    "Five times each of --seeds with exactly as many as they take"
+    n, first = E.N[0], E.FIRST[0]; runs = []; real = E.report; E.report = lambda b, number, doc, got, *more: runs.extend(got)
+    try:
+        for s in SEEDS[0] * 5: E.FIRST[0], E.N[0] = s, 1; E.exact(b)
+    finally: E.report = real; E.N[0], E.FIRST[0] = n, first
+    real(b, "exactfive", exactfive.__doc__, runs)
+
+
+def exact50(b):
+    "exact, whatever --n and --first say"
+    n, first = E.N[0], E.FIRST[0]; E.N[0], E.FIRST[0] = 50, 0
+    try: E.exact(b)
+    finally: E.N[0], E.FIRST[0] = n, first
+
+
+CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact), ("exactfive", exactfive), ("exact50", exact50), ("exacttrail", exacttrail), ("boxtrail", boxtrail)]
 
 
 def run(lab, more):
