@@ -4476,10 +4476,19 @@ public class BuilderTickTest {
     }
 
     /**
-     * In a tower with a round roof. He went up to it and down again for ever
+     * The searches ran out of time, and each took him to wherever it had got to. So there was never a word of no way at all
      */
     @Test
-    public void opensTheWallForAStepThatHeHasShutIn() {
+    public void opensTheWallWhenNoWayEverGetsHimToTheStep() {
+        shutsAStepIn();
+        for (int i = 0; i < 1000 && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
+            standAt(2, 64, 4 + i / 30 % 5);
+            builder.onTick(false, true);
+        }
+        assertNotNull("no way to it: " + chat, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+    }
+
+    private void shutsAStepIn() {
         set(settings.allowPlace, true);
         BlockState[][][] box = new BlockState[5][5][5];
         LongOpenHashSet ours = (LongOpenHashSet) TestBaritone.get(BuilderProcess.class, builder, "ours");
@@ -4505,6 +4514,14 @@ public class BuilderTickTest {
                 }
             }
         }
+    }
+
+    /**
+     * In a tower with a round roof. He went up to it and down again for ever
+     */
+    @Test
+    public void opensTheWallForAStepThatHeHasShutIn() {
+        shutsAStepIn();
         for (int i = 0; i < 300 && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
             builder.onTick(true, true);
         }
