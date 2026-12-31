@@ -1,16 +1,13 @@
-# forty-third run: group 30
-Q-routes | flights | y27 | routes --view 20
-Q-routesn | flights | y27 | routes --n 1
-Q-random*2 | known_P | y27 | random --n 66 --first 1{i}00
-Q-exact | known_P | y27 | exact --n 50
-Q-castle4 | known_B5 | y27 | castle4
-Q-hall | known_B5 | y27 | hall4,keep4
-Q-houses | together | y27 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-Q-34 | batch34 | y27 | 4
-Q-6 | batch56 | y27 | 6
-Q-1.21.5 | versions | y1.21.5 | start 1 3 10
-Q-1.21.8 | versions | y1.21.8 | start 1 3 10
-Q-1.21.10 | versions | y1.21.10 | start 1 3 10
-Q-1.21.11 | versions | y1.21.11 | start 1 3 10
-Q-26.1 | versions | y26.1 | start 1 3 10
-Q-26.2 | versions | y26.2 | start 1 3 10
+# forty-fifth run: group 31
+R-routes | flights | h31 | routes --view 20
+R-routesn | flights | h31 | routes --n 1
+R-random*2 | known_P | h31 | random --n 66 --first 1{i}00
+R-random21 | known_P | h31 | random --n 66 --first 2100
+R-exact | known_P | h31 | exact --n 50
+R-castle4 | known_B5 | h31 | castle4
+R-castle0 | known_B5 | h31 | castle0
+R-hall | known_B5 | h31 | hall4,keep4
+R-hall2 | known_B5 | h31 | hall4,hall0
+R-houses | together | h31 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+R-34 | batch34 | h31 | 4
+R-6 | batch56 | h31 | 6
