@@ -98,14 +98,15 @@ public class FarmlandEdgeTest {
     }
 
     /**
-     * A chest is lower still. And from the low side of stairs he stepped down half a block, and jumped off
+     * A chest is lower still. And from the low side of stairs he stepped down half a block, and jumped or slid off
      */
     @Test
     public void norAgainstAChestOrTheLowSideOfStairs() {
         BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState();
         for (BlockState low : new BlockState[]{Blocks.CHEST.defaultBlockState(), Blocks.ENCHANTING_TABLE.defaultBlockState(), stairs.setValue(StairBlock.FACING, Direction.WEST)}) {
             assertEquals(low.toString(), ActionCosts.COST_INF, bridgeCost(low, Blocks.AIR), 0);
-            assertTrue(low.toString(), bridgeCost(low, Blocks.STONE) < ActionCosts.COST_INF);
+            // sneaking holds him at the edge of a chest until he has clicked on the wall, on the high side of stairs it doesn't
+            assertEquals(low.toString(), !(low.getBlock() instanceof StairBlock), bridgeCost(low, Blocks.STONE) < ActionCosts.COST_INF);
         }
         BlockState upsideDown = stairs.setValue(StairBlock.HALF, Half.TOP);
         for (BlockState high : new BlockState[]{stairs.setValue(StairBlock.FACING, Direction.EAST), upsideDown.setValue(StairBlock.FACING, Direction.WEST), Blocks.GLASS.defaultBlockState(), Blocks.OAK_LEAVES.defaultBlockState()}) {
