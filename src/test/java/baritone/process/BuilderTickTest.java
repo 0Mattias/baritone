@@ -21,6 +21,7 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.TestWorld;
+import java.util.HashSet;
 import baritone.api.Settings;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
@@ -1008,6 +1009,53 @@ public class BuilderTickTest {
         }
         assertNotNull("says " + chat, wayIn());
         assertFalse(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+    }
+
+    /**
+     * The look for a way takes several ticks, and only in the first of them he knew that there's none to the planks either
+     */
+    @Test
+    public void goesOnLookingForAWayToPlanksInTheNextTicks() {
+        TestBaritone.set(BuilderProcess.class, builder, "nanosToLook", 1L);
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        BlockState[][][] plan = new BlockState[5][3][2];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, planks));
+        Vec3i at = new Vec3i(10, 64, 9);
+        standAt(8, 64, 10);
+        builder.build("planks", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(11, 64, 10, Blocks.AIR);
+        put(13, 64, 10, Blocks.AIR);
+        boolean searched = true; // each search fails
+        for (int i = 0; i < 1000 && wayIn() == null && !builder.isPaused(); i++) {
+            searched = builder.onTick(searched, true).goal != null;
+        }
+        assertNotNull("says " + chat, wayIn());
+    }
+
+    /**
+     * With few blocks left in hand: a chunk comes into sight, and there's nothing of what was to be replaced
+     */
+    @Test
+    public void looksForWhatHangsOnlyInThePlan() {
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        set(settings.incorrectSize, 5);
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 5));
+        player.getInventory().setItem(1, new ItemStack(Items.OAK_PLANKS, 64));
+        standAt(14, 64, 14);
+        ISchematic planks = new FillSchematic(3, 1, 3, Blocks.OAK_PLANKS.defaultBlockState());
+        builder.build("replace", new ReplaceSchematic(planks, new BlockOptionalMetaLookup(new BlockOptionalMeta(Blocks.DIRT))), new Vec3i(9, 64, 1));
+        Set<BetterBlockPos> unseen = new HashSet<>();
+        IntStream.range(0, 9).forEach(n -> unseen.add(new BetterBlockPos(9 + n / 3, 64, 1 + n % 3)));
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", unseen);
+        TestBaritone.set(BuilderProcess.class, builder, "observedCompleted", new LongOpenHashSet());
+        builder.onTick(false, true);
     }
 
     /**
