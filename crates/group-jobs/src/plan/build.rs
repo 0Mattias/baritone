@@ -31,13 +31,13 @@ const ALONE: usize = 1000;
 const STOREY: i32 = 4;
 /// A storey isn't cut into parts of fewer blocks than this, only to have one for everybody.
 const SMALL: usize = 12;
-/// How many bots a building of so many blocks keeps busy: four on a house. In simulation eight build a cottage no faster, and a
-/// hall of 1500 blocks in 150 seconds instead of 190.
-fn enough(blocks: usize) -> usize { blocks.div_ceil(100).clamp(2, 4).max(blocks / 250) }
+/// How many bots a building of so many blocks keeps busy: four on a house. In simulation more build a cottage hardly any faster,
+/// but eight build a hall of 900 blocks in 150 seconds and four in 193.
+fn enough(blocks: usize) -> usize { blocks.div_ceil(100).clamp(2, 4).max(blocks / 110) }
 impl Cut {
     /// One bot alone has nobody to share with, and is fastest when it sees all of it. Several get low parts, so that nobody
     /// puts a roof over the place where somebody else still has to go, three for each two of them in all and one for each in
-    /// every storey. In simulation four bots took 68 seconds for a house of about 350 blocks that way, over 40 houses, and 85
+    /// every storey. In simulation four bots took 66 seconds for a house of about 350 blocks that way, over 40 houses, and 81
     /// with storeys of three and no more parts than that. Much smaller ones cost more in walks than they save.
     pub fn for_crew(blocks: usize, bots: usize) -> Cut {
         let bots = bots.min(enough(blocks));
