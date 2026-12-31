@@ -5823,6 +5823,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
             this.jumpPenalty += 10;
             this.backtrackCostFavoringCoefficient = 1;
+            if (!part && !ctx.playerController().getGameType().isCreative()) {
+                this.mayPutStepsBelow = hasThrowaway;
+                this.breakBlockAdditionalCost += 8; // with a good tool it was quicker to go down through the wall and mend that
+            }
         }
 
         private BlockState getSchematic(int x, int y, int z, BlockState current) {
