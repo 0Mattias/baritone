@@ -253,7 +253,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean allStepsStay; // see turnsToHisSteps
     private int ticksNothingBuilt;
     private int newBefore;
-    private int fewestLeft; // since so many are built, see getsToNoMoreSteps
+    private int fewestLeft; // since so many were right, see getsToNoMoreSteps
     private int fewestLeftWith = -1;
     private int ticksFewestLeft;
     private static final int MAX_TICKS_TO_A_STEP = 900; // across a big castle and up its tower
@@ -3402,8 +3402,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (part || takesBack || takesFootingDown || looksOn || wayIn != null) {
             return false;
         }
-        if (built != fewestLeftWith) {
-            fewestLeftWith = built;
+        if (everRight.size() != fewestLeftWith) { // what he puts back into a hole in the wall isn't new
+            fewestLeftWith = everRight.size();
             fewestLeft = Integer.MAX_VALUE;
         }
         if (incorrectPositions.size() < fewestLeft) {
