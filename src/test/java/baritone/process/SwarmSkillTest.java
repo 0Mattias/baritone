@@ -510,6 +510,21 @@ public class SwarmSkillTest {
     }
 
     /**
+     * One of a hundred portals had no way to it, because the land around it wasn't there yet
+     */
+    @Test
+    public void looksForAWayToAPortalMoreThanOnce() {
+        this.yard.stand(8, 64, 12);
+        this.yard.put(8, 63, 8, Blocks.END_PORTAL);
+        final SwarmSkillProcess process = this.begin(SwarmTask.at(SwarmTask.Kind.STEP, "p", new int[]{8, 63, 8}));
+        process.onTick(true, true);
+        process.onTick(true, true);
+        assertFalse(process.pollNoWay());
+        process.onTick(true, true);
+        assertTrue(process.pollNoWay());
+    }
+
+    /**
      * Another bot lit it, and the order was there before the game had heard of that
      */
     @Test
@@ -517,7 +532,7 @@ public class SwarmSkillTest {
         this.yard.stand(8, 64, 12);
         final SwarmTask task = SwarmTask.at(SwarmTask.Kind.STEP, "p", new int[]{8, 63, 8});
         final SwarmSkillProcess process = this.begin(task);
-        for (int tick = 0; tick < 5; tick++) {
+        for (int tick = 0; tick < 60; tick++) {
             assertNull(process.onTick(false, true).goal);
             assertTrue(process.isActive());
         }
