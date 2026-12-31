@@ -2884,9 +2884,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private List<Goal> standsToDigFor(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
         List<Goal> stands = new ArrayList<>();
+        boolean sparesGround = closedItOurselves(bcc, pos);
         for (Direction side : Direction.Plane.HORIZONTAL) {
             for (int y = pos.y - 1; y <= pos.y + 1; y++) {
                 BetterBlockPos stand = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
+                if (sparesGround && Stream.of(stand, stand.above()).anyMatch(cell -> !isRoom(bcc, cell) && bcc.getSchematic(cell.x, cell.y, cell.z, bcc.bsi.get0(cell)) == null)) {
+                    continue;
+                }
                 if (standsInVain.contains(stand) || !canMakeRoom(bcc, stand) || !canMakeRoom(bcc, stand.above()) || isDeep(bcc, stand) || !MovementHelper.canWalkOn(bcc.bsi, stand.x, stand.y - 1, stand.z)) {
                     continue;
                 }
@@ -2976,6 +2980,21 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return ctx.world().getMinY();
             }
         };
+    }
+
+    /**
+     * Whether there would be room beside it without what we've built. Nobody wants the hill behind it dug up for that
+     */
+    private boolean closedItOurselves(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            for (int y = pos.y - 1; y <= pos.y + 1; y++) {
+                BetterBlockPos stand = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
+                if (Stream.of(stand, stand.above()).allMatch(cell -> isRoom(bcc, cell) || ours.contains(BetterBlockPos.longHash(cell)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean canMakeRoom(BuilderCalculationContext bcc, BetterBlockPos pos) {
