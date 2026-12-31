@@ -45,6 +45,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -221,6 +222,50 @@ public class BurningUnderACeilingTest {
             final Vec3 copy = ElytraBehavior.step(ElytraBehavior.boost(pushed, look), look, rotation.getPitch());
             assertTrue("the server's copy hits the wall " + away + " away, looking " + rotation, next.x + 0.3 + copy.x <= WALL);
         }
+    }
+
+    /**
+     * When nothing but a firework helps any more it was looked at for three ticks, of which one was with the speed of it. In
+     * a narrow shaft that lit one with the wall right ahead
+     */
+    @Test
+    public void lightsNoFireworkIntoTheWallBesideIt() throws Exception {
+        put(new Vec3(0, 60, 8), Vec3.ZERO);
+        game.await(flight.pathManager.pathToDestination());
+        final Class<?> type = Class.forName(ElytraBehavior.class.getName() + "$SolverContext");
+        final Constructor<?> constructor = type.getDeclaredConstructor(ElytraBehavior.class, boolean.class);
+        constructor.setAccessible(true);
+        final Method solve = ElytraBehavior.class.getDeclaredMethod("solvePitch", type, Vec3.class, int.class, int.class, int.class, boolean.class, boolean.class);
+        solve.setAccessible(true);
+        int lit = 0;
+        for (double away = 0.5; away < 6; away += 0.25) {
+            for (double above = 0.5; above < 2; above += 0.1) {
+                final Vec3 pos = new Vec3(WALL - 0.3 - away, GROUND + above, 8.5);
+                final Vec3 motion = new Vec3(0.05, -0.45, 0);
+                put(pos, motion);
+                final Vec3 goal = new Vec3(WALL - 0.5, GROUND + 4, 8.5);
+                assertTrue(terrain.tryAcquireReadLock());
+                final Object solved;
+                try {
+                    solved = solve.invoke(flight, constructor.newInstance(flight, false), goal, 2, -1, 0, false, false);
+                } finally {
+                    terrain.releaseReadLock();
+                }
+                if (solved == null || !(Boolean) field(solved, "forceUseFirework")) {
+                    continue;
+                }
+                lit++;
+                final Rotation rotation = new Rotation(-90, (Float) field(solved, "pitch"));
+                assertFalse("lit " + away + " from the wall, looking " + rotation, ElytraBehavior.fireworkHitsWall(game.player.getBoundingBox(), motion, motion, rotation, 0, (x, y, z) -> x < WALL));
+            }
+        }
+        assertTrue("it lights some", lit > 0);
+    }
+
+    private static Object field(final Object object, final String name) throws Exception {
+        final Field field = object.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(object);
     }
 
     private int minimumBoostTicks() {
