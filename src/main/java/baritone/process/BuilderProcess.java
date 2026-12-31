@@ -229,6 +229,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> stepsDown = new HashSet<>(); // of those, what we've put at a wall below us
     private boolean takesFootingDown;
     private boolean climbsToFooting; // there was no other way to it
+    private boolean opensToGetOut; // see isShutIn. until we're out of there
     private boolean keepsRows; // see FootingRows. until there's no way up onto one, or along it
     private boolean goesByRows; // that's why it didn't go to the nearest one
     private final Set<BetterBlockPos> stepsBackTo = new HashSet<>(); // along the row, before it takes the next few
@@ -2382,6 +2383,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (tidiesUp != null) {
                 return tidiesUp;
             }
+            if (!incorrectPositions.isEmpty()) { // there was no way out after all, so close it again
+                opensToGetOut = false;
+                return onTick(false, isSafeToCancel, recursions + 1);
+            }
             if (leftSteps) {
                 leftSteps = false;
                 stepsStay = false;
@@ -3096,7 +3101,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean recalc(BuilderCalculationContext bcc) {
         if (incorrectPositions != null && (setsWhatOpens || takesFootingDown && !part)) { // looking at all of it every tick would freeze the game
             recalcNearby(bcc);
-            if (incorrectPositions.isEmpty()) {
+            opensToGetOut &= takesFootingDown && !bcc.isBeyondTheEdge(ctx.playerFeet().x, ctx.playerFeet().y, ctx.playerFeet().z);
+            // closed as soon as it's open, a wall two thick would never let us out
+            if (incorrectPositions.isEmpty() || opensToGetOut && undone.keySet().containsAll(incorrectPositions)) {
                 return false;
             }
             setsWhatOpens = false;
@@ -3347,6 +3354,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return null;
             }
             takesFootingDown = true;
+            opensToGetOut = false;
             ticksTakingDown = 0;
             footingLeft = 0;
             leftFooting.clear();
@@ -3486,7 +3494,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         standsOn.forEach(pos -> stands.add(new GoalBlock(pos.above())));
         LongOpenHashSet mayGo = new LongOpenHashSet();
         footing.keySet().forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
-        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null, climbsToFooting && isShutIn(bcc, feet)));
+        opensToGetOut |= climbsToFooting && isShutIn(bcc, feet);
+        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null, opensToGetOut));
     }
 
     /**

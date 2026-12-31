@@ -2399,6 +2399,13 @@ public class BuilderTickTest {
         assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
         assertTrue(walksThrough(command, 1, 69, 3));
         assertFalse("he hasn't placed that", walksThrough(command, 0, 69, 3));
+        put(1, 69, 3, Blocks.AIR); // half way out. the wall may be thicker than that
+        command = builder.onTick(false, true);
+        assertTrue("goes on to " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
+        assertTrue(walksThrough(command, 1, 69, 3));
+        standAt(14, 64, 12);
+        command = builder.onTick(false, true);
+        assertFalse("closes it from outside, not " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
     }
 
     private static boolean walksThrough(PathingCommand command, int x, int y, int z) {
