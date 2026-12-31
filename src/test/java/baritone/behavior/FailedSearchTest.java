@@ -18,6 +18,10 @@
 package baritone.behavior;
 
 import baritone.Baritone;
+import net.minecraft.core.BlockPos;
+import baritone.api.utils.BetterBlockPos;
+import baritone.api.pathing.movement.IMovement;
+import baritone.api.pathing.calc.IPath;
 import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.TestWorld;
@@ -47,6 +51,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -293,6 +298,51 @@ public class FailedSearchTest {
         assertFalse(pathing.getInProgress().isPresent());
         // the next one is searched for as always
         isHeardOf(false);
+    }
+
+    /**
+     * While we're still on the way to the end of a path that doesn't get us all the way there
+     */
+    @Test
+    public void looksForTheNextPathAgainOnlyAfterASecond() throws Exception {
+        BetterBlockPos end = new BetterBlockPos(5, 61, 5);
+        TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, new IPath() {
+            @Override
+            public List<IMovement> movements() {
+                return new ArrayList<>();
+            }
+
+            @Override
+            public List<BetterBlockPos> positions() {
+                return List.of(end);
+            }
+
+            @Override
+            public Goal getGoal() {
+                return FIRST;
+            }
+
+            @Override
+            public int getNumNodesConsidered() {
+                return 0;
+            }
+        }));
+        TestBaritone.set(PathingBehavior.class, pathing, "goal", FIRST);
+        assertFalse(pathing.foundNoWayAhead(FIRST, end));
+        Method search = PathingBehavior.class.getDeclaredMethod("findPathInNewThread", BlockPos.class, boolean.class, CalculationContext.class);
+        search.setAccessible(true);
+        synchronized (TestBaritone.get(PathingBehavior.class, pathing, "pathCalcLock")) {
+            search.invoke(pathing, end, false, hole(baritone));
+        }
+        fail();
+        assertTrue("searches again in every tick", pathing.foundNoWayAhead(FIRST, end));
+        assertFalse(pathing.foundNoWayAhead(SECOND, end));
+        assertFalse(pathing.foundNoWayAhead(FIRST, end.above()));
+        TestBaritone.set(PathingBehavior.class, pathing, "current", null);
+        for (int i = 0; i < 20; i++) {
+            tick();
+        }
+        assertFalse("never looks again", pathing.foundNoWayAhead(FIRST, end));
     }
 
     private void isNotTheFailureOfTheNextGoal(boolean inTheTick, int ticksBefore) {
