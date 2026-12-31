@@ -241,5 +241,7 @@ public class StopAtTheEdgeTest {
         world.set(5, 72, 5, Blocks.AIR.defaultBlockState());
         world.set(5, 79, 5, Blocks.STONE.defaultBlockState());
         assertFalse("on a block a bridge works", holdsOn(over));
+        world.set(5, 79, 5, Blocks.POWDER_SNOW.defaultBlockState());
+        assertFalse("we'd sink into that", holdsOn(over));
     }
 }
