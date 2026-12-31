@@ -18,6 +18,7 @@
 package baritone.pathing.movement.movements;
 
 import baritone.TestBaritone;
+import baritone.TestSettings;
 import baritone.TestWorld;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
@@ -38,6 +39,10 @@ import static org.junit.Assert.assertTrue;
  * One step down to the east, out of a vine and in under a roof that is three above the lower floor.
  */
 public class VineAtTheStepTest {
+
+    static {
+        TestSettings.get(); // before anything of the game is touched
+    }
 
     private static boolean walks(Block at, double x, double y, boolean onGround) {
         TestWorld world = new TestWorld();
