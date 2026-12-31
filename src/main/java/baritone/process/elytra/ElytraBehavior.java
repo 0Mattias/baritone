@@ -1080,8 +1080,12 @@ public final class ElytraBehavior implements Helper {
      *
      * @param near  The index of the point of the path that is closest to the player
      * @param start Where the player is
+     * @param aim   Where the flight goes now. Below a mountain with a drop behind it that's up, and it takes a firework
      */
-    static boolean dropsAhead(final NetherPath path, final int near, final Vec3 start) {
+    static boolean dropsAhead(final NetherPath path, final int near, final Vec3 start, final Vec3 aim) {
+        if (aim.y >= start.y) {
+            return false;
+        }
         Vec3 last = start;
         double length = 0;
         double flat = 0;
@@ -1120,7 +1124,7 @@ public final class ElytraBehavior implements Helper {
                 && useOnDescend
                 && !this.process.canGlideToLandingSpot()
                 && !this.process.aboutToReachLandingSpot()
-                && !dropsAhead(context.path, context.playerNear, context.start)
+                && !dropsAhead(context.path, context.playerNear, context.start, goingTo)
                 && (ctx.player().position().y < goingTo.y - 5 || context.start.distanceTo(new Vec3(goingTo.x + 0.5, ctx.player().position().y, goingTo.z + 0.5)) > 5) // UGH!!!!!!!
                 && currentSpeed < elytraFireworkSpeed * elytraFireworkSpeed))
         ) {
