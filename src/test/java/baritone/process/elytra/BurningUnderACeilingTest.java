@@ -207,8 +207,8 @@ public class BurningUnderACeilingTest {
         put(new Vec3(0, 60, 8), Vec3.ZERO);
         game.await(flight.pathManager.pathToDestination());
         TestBaritone.set(ElytraBehavior.class, flight, "unansweredFireworkTicks", 40);
-        final Vec3 pushed = new Vec3(0.9, 0.3, 0.2);
-        for (double away = 0.7; away < 1.5; away += 0.1) {
+        final Vec3 pushed = new Vec3(1.5, 0.3, 0.2);
+        for (double away = 0.4; away < 1.5; away += 0.1) {
             final Vec3 pos = new Vec3(WALL - 0.3 - away, 60, 8.5);
             final Vec3 motion = new Vec3(0, 1.2, 0.2);
             put(pos, motion);
