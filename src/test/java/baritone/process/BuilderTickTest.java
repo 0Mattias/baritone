@@ -2672,6 +2672,38 @@ public class BuilderTickTest {
     }
 
     /**
+     * Steps hung inside a tower, one above the other. Each time he had taken out those that he saw from his own column he
+     * took that down too, and put it up again for the next ones
+     */
+    @Test
+    public void staysUpForWhatHangsAbove() {
+        set(settings.allowPlace, true);
+        BlockState[][][] nothing = new BlockState[5][1][12];
+        for (BlockState[][] row : nothing) {
+            Arrays.fill(row[0], Blocks.AIR.defaultBlockState());
+        }
+        standAt(14, 64, 12);
+        builder.build("nothing", new StaticSchematic(nothing), new Vec3i(8, 64, 10));
+        put(8, 75, 10, Blocks.DIRT);
+        ticks(3, i -> { });
+        for (int y = 64; y < 67; y++) {
+            put(10, y, 10, Blocks.DIRT);
+            builder.onFooting(new BetterBlockPos(10, y, 10));
+        }
+        standAt(10, 67, 10);
+        ticks(3, i -> { });
+        for (int i = 0; i < 5; i++) {
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue("goes on up to it, not to " + command.goal, command.goal != null && goesInto(command, 9, 75, 10));
+            assertFalse("goes down for the one below him", goesInto(command, 10, 66, 10) || goesInto(command, 11, 64, 10));
+        }
+        put(8, 75, 10, Blocks.AIR);
+        ticks(3, i -> { });
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("then it goes", command.goal == null || goesInto(command, 10, 66, 10));
+    }
+
+    /**
      * It can't place for a few ticks after it has broken something, like what it stood on. If it set off again in the
      * meantime, it would close the hole from above, and break the next one to get back down for what it climbed on
      */
