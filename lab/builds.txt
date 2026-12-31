@@ -170,3 +170,10 @@ g34 695ca2bc132fa3fd13f9bd56b2fb60333b0c8a45 claude/fork-next-32: the last steps
 g35 d226a3b6de4679641469a67008ea1ce6a3801612 claude/fork-next-32: the last brick of a wall, steps that hang high
 g36 73ae7f58c4dadd2d22e9ea732ba3b29d713cdfe1 claude/fork-next-32: leaves a wall open until he is through
 g37 38bbcd7d4597b0cd4a0d226cf456c58071c46021 claude/fork-next-32: several bots jump off a high roof
+g38 f4039ee5babbf6c85d693571e2f32c9bf3ff7174 claude/fork-next-33: group 33 on top of the review of 32
+a1.21.5 8cf163eb76ed456ecf03b7f2c46e5dd494bc54cb 1.21.5 claude/fork-next-33-1.21.5
+a1.21.8 9ad9a5c45f2ebe6a51c9a3f5d1a58908e5650899 1.21.8 claude/fork-next-33-1.21.8
+a1.21.10 e38bd7acff550d68f8a9a50ecf7c3478a13dc88c 1.21.10 claude/fork-next-33-1.21.10
+a1.21.11 31ba19133ac666364665e934892c8d416ff37d64 1.21.11 claude/fork-next-33-1.21.11
+a26.1 99a09086ff9afda1f3919863bbd6cf5c0f89284b 26.1.2 claude/fork-next-33-26.1
+a26.2 04bfe54a75be03c81c287c1d90173d15959d5e50 26.2 claude/fork-next-33-26.2
