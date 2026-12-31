@@ -1544,8 +1544,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             for (int y = pos.y - 1; y <= pos.y + 1; y++) {
                 BetterBlockPos stand = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
                 if (isRoomForUs(bcc, stand) && MovementHelper.canWalkOn(bcc.bsi, stand.x, stand.y - 1, stand.z)) {
-                    if (canWalkOut(bcc, stand, without)) {
-                        return false;
+                    if (stand.y > pos.y || canWalkOut(bcc, stand, without)) {
+                        return false; // on a level with its top that's no hole, but a walkway high up for instance
                     }
                     hasRoom = true;
                 }
