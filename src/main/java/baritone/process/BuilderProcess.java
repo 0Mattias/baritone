@@ -2207,6 +2207,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (noWayToAny && !part) { // with a part, whoever gave it lets us put our footing further away first
             giveUpWhatDependsOnTheSpot(bcc);
             if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN || ticksWithoutPath >= NO_WAY_TICKS) {
+                if (opensAWayIn(bcc)) {
+                    noWayToAny = false;
+                    noWayRound = 0;
+                    ticksWithoutPath = 0;
+                    return onTick(false, isSafeToCancel, recursions + 1);
+                }
                 givesUpWith = (!undoneTooOften.isEmpty() ? "The only way to the rest goes through what's already right, and I'd break and place that again and again. Pausing. resume to try once more, cancel to cancel"
                         : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on or to fill in water with, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
                 noWayToAny = false;
@@ -4746,7 +4752,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> leftOver = incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && bcc.bsi.get0(pos).getBlock() instanceof AirBlock
                 && waysIn.getOrDefault(pos, 0) < MAX_WAYS_IN).filter(pos -> {
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
-            return desired != null && carries(desired.getBlock()) && mayDependOnTheSpot(bcc, pos, desired) && staysInTheAir(desired);
+            return desired != null && carries(desired.getBlock()) && (noWayToAny || mayDependOnTheSpot(bcc, pos, desired)) && staysInTheAir(desired);
         }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList());
         standsInVain.clear();
         Map<BetterBlockPos, WayIn> ways = new LinkedHashMap<>();
