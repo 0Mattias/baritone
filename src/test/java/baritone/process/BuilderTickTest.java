@@ -22,6 +22,7 @@ import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.TestWorld;
 import java.util.HashSet;
+import baritone.behavior.LookBehavior;
 import baritone.api.Settings;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
@@ -634,6 +635,49 @@ public class BuilderTickTest {
         baritone.getInputOverrideHandler().clearAllKeys();
         builder.onTick(false, true);
         assertFalse("still walks", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+    }
+
+    /**
+     * He leaned out over a hole from the stairs behind it, and was where he wanted to be with that. So he went on to the
+     * middle of it, fell in, climbed out over the same stairs, and so on for ever
+     */
+    @Test
+    public void goesBackOntoTheBlockWhenItOnlyHangsOverTheEdge() {
+        set(settings.allowPlace, true);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        put(SIZE, 64, 1, Blocks.STONE);
+        put(SIZE + 1, 64, 1, Blocks.AIR);
+        put(SIZE + 1, 64, 2, Blocks.STONE);
+        world.body = new AABB(SIZE + 0.2, 65, 1.2, SIZE + 0.8, 66.8, 1.8); // so that nothing can be placed
+        standAt(SIZE + 1, 65, 1);
+        TestBaritone.set(Entity.class, player, "position", new Vec3(SIZE + 1.5, 65, 1.9));
+        TestBaritone.set(Entity.class, player, "bb", new AABB(SIZE + 1.2, 65, 1.6, SIZE + 1.8, 66.8, 2.2));
+        player.zo = 1.9;
+        builder.build("one", new FillSchematic(1, 1, 1, Blocks.STONE.defaultBlockState()), new Vec3i(SIZE, 65, 1));
+        PathingCommand command = null;
+        for (int i = 0; i < 4; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertTrue("goes to " + command.goal, command.goal.isInGoal(SIZE + 1, 65, 1));
+        assertTrue("walks", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
+        Rotation look = (Rotation) TestBaritone.get(TestBaritone.get(LookBehavior.class, baritone.getLookBehavior(), "target").getClass(), TestBaritone.get(LookBehavior.class, baritone.getLookBehavior(), "target"), "rotation");
+        assertEquals("to the south", 0, Rotation.normalizeYaw(look.getYaw()), 1);
+    }
+
+    /**
+     * What it had climbed on was gone, and nothing lay there. The game went down with that
+     */
+    @Test
+    public void goesOnWhenWhatItClimbedOnIsGoneForGood() {
+        BetterBlockPos step = climbsOnTheLastOne();
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 64, 7));
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.forgetLostFooting();
+        for (int i = 0; i < 200 && !builder.isPaused(); i++) {
+            builder.onTick(false, true);
+        }
+        assertTrue("says " + chat, builder.isPaused() && chat.toString().contains("Missing materials"));
     }
 
     @Test

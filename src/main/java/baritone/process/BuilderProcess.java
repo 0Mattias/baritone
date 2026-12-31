@@ -2506,10 +2506,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         saidItsInTheBackpack = false;
         lookForStandsAgain |= part && !turnedUnknown; // somebody else may put something there to place it against, too far away for us to notice
         BetterBlockPos feet = ctx.playerFeet();
+        // leaning out over the edge he is there already, and nobody leads him there over a step. so back onto the block first
+        BetterBlockPos standsOn = baritone.getPathingBehavior().pathStart();
+        boolean hangsOver = ctx.player().onGround() && !standsOn.equals(feet) && !goal.isInGoal(standsOn.x, standsOn.y, standsOn.z);
         if (toBreak.isPresent() || toPlace.isPresent() || ticks > 0 || !standsStill() || !goal.isInGoal(feet.x, feet.y, feet.z)) {
             stoodInVain = 0;
             ticksToTheMiddle = 0;
-        } else if (stoodInVain > 1 && ctx.player().onGround() && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && walkToTheMiddle(bcc, feet)) {
+        } else if (stoodInVain > 1 && ctx.player().onGround() && ticksToTheMiddle < MAX_WAY_TO_THE_MIDDLE && (hangsOver ? walkTo(VecUtils.getBlockPosCenter(standsOn), 0.15) : walkToTheMiddle(bcc, feet))) {
             ticksToTheMiddle++;
         } else if (++stoodInVain > MAX_STAND_IN_VAIN) {
             if (stoodInVain <= MAX_STAND_IN_VAIN + MAX_CUT_FREE && isBlindedByAPlant(bcc)) {
@@ -2879,7 +2882,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean recalc(BuilderCalculationContext bcc) {
-        if (setsWhatOpens || takesFootingDown && !part) { // looking at all of it every tick would freeze the game
+        if (incorrectPositions != null && (setsWhatOpens || takesFootingDown && !part)) { // looking at all of it every tick would freeze the game
             recalcNearby(bcc);
             if (incorrectPositions.isEmpty()) {
                 return false;
@@ -3160,7 +3163,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * @return {@code null} once there's nothing more to get
      */
     private PathingCommand takeBackWhatWeLack(BuilderCalculationContext bcc, boolean calcFailed, boolean isSafeToCancel) {
-        if (!footing.isEmpty()) {
+        if (!footing.isEmpty() || takesFootingDown) { // with the last one gone that ends in there
             PathingCommand toFooting = takeDownFooting(bcc, calcFailed, isSafeToCancel);
             if (toFooting != null) {
                 return toFooting;
