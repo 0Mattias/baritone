@@ -1,4 +1,4 @@
-# helper D7: what hangs under the edge of a roof, the mend
-D7a | known_D7 | d7a | one --modes edge --look
-D7b | known_D7 | d7a | one --modes creative,whole
-D7c | known_D7 | d7a | crew --modes edge,whole --crew 4
+# helper D7: hanging logs with the second mend, and what must not get worse
+D7l | known_D7 | d7b | one --only log1,log3,log3up,log9,log3wall,log9wall --modes edge,creative,whole --look
+D7r | known_P | d7b vs g31 | random --n 40 --first 1200
+D7x | known_P | d7b vs g31 | exact --n 50
