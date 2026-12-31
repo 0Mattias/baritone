@@ -225,6 +225,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> stepsDown = new HashSet<>(); // of those, what we've put at a wall below us
     private boolean takesFootingDown;
     private boolean climbsToFooting; // there was no other way to it
+    private boolean keepsRows; // see FootingRows. until there's no way up onto one, or along it
+    private boolean goesByRows; // that's why it didn't go to the nearest one
     private final Set<BetterBlockPos> climbedOn = new HashSet<>(); // on that way. it goes last
     private int climbs;
     private static final int MAX_CLIMBS = 8;
@@ -3073,6 +3075,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             ticksTakingDown = 0;
             footingLeft = 0;
             climbsToFooting = false;
+            keepsRows = !part;
+            goesByRows = false;
             climbedOn.clear();
             climbs = 0;
             climbedOnBefore = 0;
@@ -3091,6 +3095,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (calcFailed && !part && !climbsToFooting && !takesBack && ++climbs <= MAX_CLIMBS) {
             climbsToFooting = true;
+            keepsRows = true;
+            calcFailed = false;
+        } else if (calcFailed && goesByRows) {
+            keepsRows = false;
             calcFailed = false;
         }
         Set<BetterBlockPos> tops = topsOfFooting();
@@ -3123,13 +3131,30 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return null;
         }
         BetterBlockPos feet = ctx.playerFeet();
+        BetterBlockPos below = feet.below();
+        Set<BetterBlockPos> first = tops;
+        List<BetterBlockPos> standsOn = new ArrayList<>();
+        boolean stepsBack = false;
+        boolean leadsOn = false;
+        if (keepsRows) {
+            FootingRows rows = new FootingRows(tops, climbedOn);
+            first = rows.first();
+            leadsOn = rows.leadsToOne(below);
+            if (first.contains(below)) {
+                standsOn.addAll(rows.stepsBack(below));
+                stepsBack = !standsOn.isEmpty() && first.remove(below);
+            }
+            if (climbsToFooting && !stepsBack) { // all the way up, once for the whole row
+                rows.inLongRowsButNotAt(below).stream().filter(pos -> MovementHelper.canWalkThrough(bcc.bsi, pos.x, pos.y + 1, pos.z) && MovementHelper.canWalkThrough(bcc.bsi, pos.x, pos.y + 2, pos.z)).forEach(standsOn::add);
+                first.removeAll(standsOn);
+            }
+        }
         if (isSafeToCancel && standsStill()) {
             // what is furthest away first, and what we stand on last
-            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : tops.stream().filter(pos -> pos.y >= feet.y - 1).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(feet.below())))
+            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
-            BetterBlockPos below = feet.below();
             comesDownAgain &= climbedOn.contains(below);
-            if (!next.isPresent() && comesDownAgain && mayTakeDown(bcc, below) && seenFromHere(below).isPresent()) {
+            if (!next.isPresent() && comesDownAgain && !leadsOn && mayTakeDown(bcc, below) && seenFromHere(below).isPresent()) {
                 next = Optional.of(below); // or there'd be a new one standing for each that goes
             }
             if (next.isPresent()) {
@@ -3148,10 +3173,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
         }
-        List<Goal> stands = tops.stream().map(pos -> new GoalInReach(pos, new HashSet<>(standsInVain))).collect(Collectors.toList());
+        List<Goal> stands = first.stream().map(pos -> new GoalInReach(pos, new HashSet<>(standsInVain))).collect(Collectors.toList());
         if (isSafeToCancel && standsStill() && stands.stream().anyMatch(goal -> goal.isInGoal(feet.x, feet.y, feet.z))) {
             standsInVain.add(new BlockPos(feet)); // it can't be seen from there
         }
+        goesByRows = first.size() < tops.size() || stepsBack;
+        if (stepsBack) {
+            stands.clear();
+        }
+        standsOn.forEach(pos -> stands.add(new GoalBlock(pos.above())));
         LongOpenHashSet mayGo = new LongOpenHashSet();
         footing.keySet().forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
         return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null));
