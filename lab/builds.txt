@@ -151,3 +151,4 @@ r5b 661b8516578ba1c107123370c56f06aae74529a9 claude/known-R5: logs under others,
 r5a 7e66592425c3ede59a4c6ed018ca06884785ad51 claude/known-R5 without the earlier look
 r5c dd7b1432a7dc2dfb58e1462169c9699839534188 claude/known-R5: r5b, and a step closed in where another block goes
 r5d d6477b999121411da1f6c318dbbcdd54964813aa claude/known-R5, the head: r5c, and a quicker look
+r5e 6209e7625c245192f41505b78df36bf85e95c92b claude/known-R5, the head
