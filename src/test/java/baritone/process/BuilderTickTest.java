@@ -4447,6 +4447,38 @@ public class BuilderTickTest {
     }
 
     /**
+     * The roof was whole, and the walkway below it was in the way of what stood outside. He gave up on both, then took down
+     * the walkway like all that is wrong in the build, and had forgotten the columns outside by then
+     */
+    @Test
+    public void comesBackForWhatStandsBesideTheBuild() {
+        set(settings.buildInLayers, false);
+        climbsOn(GameType.CREATIVE, new BetterBlockPos(12, 64, 5));
+        standAt(2, 64, 13); // out of reach of both
+        BetterBlockPos outside = new BetterBlockPos(15, 64, 3);
+        put(outside.x, outside.y, outside.z, Blocks.DIRT);
+        builder.onFooting(outside);
+        put(10, 65, 5, Blocks.STONE);
+        put(10, 66, 5, Blocks.STONE);
+        put(14, 66, 5, Blocks.STONE);
+        PathingCommand command = builder.onTick(false, true);
+        for (int i = 0; i < 40 && !goalOf(command).contains("GoalBreak{x=12,y=64,z=5}"); i++) {
+            command = builder.onTick(true, true);
+        }
+        assertTrue("goes to " + goalOf(command), goalOf(command).contains("GoalBreak{x=12,y=64,z=5}"));
+        put(12, 64, 5, Blocks.AIR);
+        for (int i = 0; i < 5; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=15,y=64,z=3"));
+        assertEquals(Collections.emptyList(), chat);
+    }
+
+    private static String goalOf(PathingCommand command) {
+        return command == null ? "nothing" : String.valueOf(command.goal);
+    }
+
+    /**
      * There's no way to that later on
      */
     @Test
