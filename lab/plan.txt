@@ -1,16 +1,4 @@
-# forty-sixth run: group 32
-U-castle4 | known_B5 | g32 | castle4
-U-castle0 | known_B5 | g32 | castle0
-U-castle1 | known_B5 | g32 | castle1
-U-hall | known_B5 | g32 | hall4,keep4
-U-hall0 | known_B5 | g32 | hall0
-U-castle4s | known_S7 | g32 | castle4s
-U-keep4s | known_S7 | g32 | keep4s,high4s
-U-random*2 | known_P | g32 | random --n 66 --first 1{i}00
-U-random21 | known_P | g32 | random --n 66 --first 2100
-U-exact | known_P | g32 | exact --n 50
-U-log | known_D7 | g32 | one --only log1,log3,log3up,log9,log3wall,log9wall --modes edge,creative,whole
-U-log4 | known_D7 | g32 | crew --only log9wall --modes whole --crew 4 --n 5
-U-houses | together | g32 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-U-34 | batch34 | g32 | 4
-U-6 | batch56 | g32 | 6
+# S8: little random builds that had one block left or never ended
+S8a-r11 | known_P | s8a | random --n 66 --first 1100
+S8a-r21 | known_P | s8a | random --n 66 --first 2100
+S8a-r12 | known_P | s8a vs b32 | random --n 66 --first 1200

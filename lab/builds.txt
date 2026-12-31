@@ -159,3 +159,5 @@ y26.1 455f7fde8e36f22f529ae328e54c13e10509e86c 26.1.2 claude/fork-ready-27-26.1
 y26.2 aae819c58e4cd864ba7ab943fe49a656b46994d7 26.2 claude/fork-ready-27-26.2
 h31 fbb08cd93f3ef927b77397186c00494fb2ce7955 claude/fork-next-31: nor does he count himself as in the way of what he'd place from somewhere else (the big hall)
 g32 babd36b5e650589ff61ce00608d73ef1642a7579 claude/fork-next-32: group 31, big builds in survival, a wall he walks along taken down from its ends, a log under the edge of a roof, and who took a hit
+b32 f17c9d28b655186272c5a702542977b5e14a70bb claude/fork-next-32: group 32 with the reviews mends
+s8a 5f36c2e6cfc363141afa130a81c465a0bd384e61 claude/known-S8: a way through new furnaces and carpets, no walk round what cannot be placed from there, the lowest first
