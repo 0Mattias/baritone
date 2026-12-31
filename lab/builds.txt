@@ -185,3 +185,9 @@ b1.21.10 527ea1ac303abd2f708786f41f4fd964ea4d8a9f 1.21.10 claude/second-look-32-
 b1.21.11 ea99d1d0e2520e21f935fb6c8995600c2b71cc51 1.21.11 claude/second-look-32-1.21.11
 b26.1 e8dd429a58a25047b323afa59aa3e67f2ef6cd1a 26.1.2 claude/second-look-32-26.1
 b26.2 ac1b6059fd3e57f030151abfefb0ec0f1713dd9c 26.2 claude/second-look-32-26.2
+c1.21.5 828c00f89c35223c9728a620a2bf7fb41fecebd8 1.21.5 claude/fork-next-33-1.21.5, with the review joined
+c1.21.8 4cf5b6649cff15d3979a11b4ef2d54cc492d1d1c 1.21.8 claude/fork-next-33-1.21.8, with the review joined
+c1.21.10 99e903951f82beb87cc911655377dfa1161a390c 1.21.10 claude/fork-next-33-1.21.10, with the review joined
+c1.21.11 06eb3e661c1a1cf25c2bdccc432ccc385d124bd0 1.21.11 claude/fork-next-33-1.21.11, with the review joined
+c26.1 66243c2ebac39c4807c3d9c81a3cc25d27ac0980 26.1.2 claude/fork-next-33-26.1, with the review joined
+c26.2 19cf34a0ef58b9193864bd501215bf59ac4e3c83 26.2 claude/fork-next-33-26.2, with the review joined

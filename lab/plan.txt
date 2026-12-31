@@ -1,22 +1,22 @@
-# fifty-second run: groups 22 to 32 as the review has them, before they go into the fork
-B-castle0*2 | known_B5 | g39 | castle0 --seconds 3300
-B-keep4s*2 | known_S7 | g39 | keep4s
-B-high4s | known_S7 | g39 | high4s
-B-castle4s | known_S7 | g39 | castle4s --seconds 3300
-B-hall0 | known_B5 | g39 | hall0,hall4
-B-keep4 | known_B5 | g39 | keep4,castle4
-B-random*2 | known_P | g39 | random --n 66 --first 2{i}00
-B-exact | known_P | g39 | exact --n 50
-B-log | known_D7 | g39 | one --only log1,log9,log9wall --modes whole --n 3
-B-1.21.4 | versions | g39 | start 1 3 10
-B-1.21.5 | versions | b1.21.5 | start 1 3 10
-B-1.21.8 | versions | b1.21.8 | start 1 3 10
-B-1.21.10 | versions | b1.21.10 | start 1 3 10
-B-1.21.11 | versions | b1.21.11 | start 1 3 10
-B-26.1 | versions | b26.1 | start 1 3 10
-B-26.2 | versions | b26.2 | start 1 3 10
-B-routes | flights | g39 | routes --view 20
-B-routesn | flights | g39 | routes --n 1
-B-houses | together | g39 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-B-holes | known_E | g39 | holes,rooms,shell,box
-B-log4 | known_D7 | g39 | crew --only log9wall --modes whole --crew 4 --n 5
+# fifty-third run: groups 22 to 33, the last flights before they go into the fork
+C-routes | flights | g40 | routes --view 20
+C-routesn | flights | g40 | routes --n 1
+C-1.21.4 | versions | g40 | start 1 3 10
+C-1.21.5 | versions | c1.21.5 | start 1 3 10
+C-1.21.8 | versions | c1.21.8 | start 1 3 10
+C-1.21.10 | versions | c1.21.10 | start 1 3 10
+C-1.21.11 | versions | c1.21.11 | start 1 3 10
+C-26.1 | versions | c26.1 | start 1 3 10
+C-26.2 | versions | c26.2 | start 1 3 10
+C-houses | together | g40 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+C-holes | known_E | g40 | holes,rooms,shell,box
+C-hall0 | known_B5 | g40 | hall0,hall4
+C-keep4 | known_B5 | g40 | keep4,castle4
+C-castle0*2 | known_B5 | g40 | castle0 --seconds 3300
+C-keep4s*3 | known_S7 | g40 | keep4s
+C-high4s | known_S7 | g40 | high4s
+C-castle4s | known_S7 | g40 | castle4s --seconds 3300
+C-random*2 | known_P | g40 | random --n 66 --first 2{i}00
+C-exact | known_P | g40 | exact --n 50
+C-log | known_D7 | g40 | one --only log1,log9,log9wall --modes whole --n 3
+C-log4 | known_D7 | g40 | crew --only log9wall --modes whole --crew 4 --n 5
