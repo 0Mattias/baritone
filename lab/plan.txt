@@ -1,4 +1,4 @@
-# B6: castles whole, steps that stay until the last layer
-B6a-c1 | known_B5 | b6a | castle1,castle4:14 --seconds 2700
-B6a-c4 | known_B5 | b6a | castle4,keep4
-B6a-keep | known_B5 | b6a | keep4,hall4
+# B6: castles whole, open steps stay until everything is placed
+B6b-c0 | known_B5 | b6b | castle0,castle0:16
+B6b-c0h | known_B5 | b6b | castle0,hall0
+B6b-random | known_P | g30 vs b6b | random --n 50
