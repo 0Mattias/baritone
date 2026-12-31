@@ -147,3 +147,4 @@ r1.21.10 aec4fac5a61dc2ccf3cf45c55a0c169bf69046e3 1.21.10 claude/fork-next-27-1.
 r1.21.11 80093c572f36374ad99acd922f7d0c88a03b2cf3 1.21.11 claude/fork-next-27-1.21.11
 r26.1 6bfe68f3292b26a105fe67766586ef12412f9216 26.1.2 claude/fork-next-27-26.1
 r26.2 00be37eef899738a340fcc5bbe19fd89b1340ded 26.2 claude/fork-next-27-26.2
+g5a 2b8408b5f94697ac04f2ca9916083158d46f0d97 claude/known-G5: a way in for a part, a log above a room

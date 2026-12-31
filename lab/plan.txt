@@ -1,20 +1,5 @@
-# forty-first run: group 28
-J-h1*2 | known_J | g28 | --n 9 --view 20
-J-h1n | known_J | g28 | --n 9 --view 12
-J-routes | flights | g28 | routes --view 20
-J-routesn | flights | g28 | routes --n 1
-J-castle0 | known_S3 | g28 | castle0
-J-castle1 | known_S3 | g28 | castle1
-J-castle4 | known_S3 | g28 | castle4,keep4
-J-hall | known_S3 | g28 | hall4,hall0,late4
-J-random*3 | known_P | g28 | random --n 66 --first 1{i}00
-J-randomv*2 | known_P | g28 vs g27 | random --n 25 --first {i}00
-J-exact | known_P | g28 | exact --n 50
-J-house*2 | known_G4 | g28 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32 --limit 300
-J-mix | known_G4 | g28 | --kinds mix --crews 4,1 --n 12 --first 0 --minutes 32 --limit 180
-J-mix8 | known_G4 | g28 | --kinds mix,house --crews 8 --bots 8 --small --n 6 --first 200 --minutes 30 --limit 240
-J-one | known_G4 | g28 | --kinds house --crews 1 --bots 1 --n 8 --first 10 --minutes 32
-J-houses | together | g28 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-J-holes | known_E | g28 | holes,rooms,shell,box
-J-34 | batch34 | g28 | 4
-J-6 | batch56 | g28 | 6
+# heaps by one bot and by four, as g28 and g5a do them
+G5one | known_G5 | g5a | --seeds 0,3,4,6,9,1,2,5,7,8,0,3,9 --crews 1 --limit 180 --minutes 32
+G5four | known_G5 | g5a | --seeds 0,3,4,6,9,1,2,5,7,8,0,3,9 --crews 4 --bots 4 --limit 180 --minutes 32
+G5eight | known_G5 | g5a | --kinds mix,house --seeds 204,200,201,202,203,205 --crews 8 --bots 8 --small --limit 240 --minutes 30
+G5h | known_G4 | g5a | --kinds house --crews 4 --n 10 --first 10 --minutes 32 --limit 300
