@@ -241,6 +241,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int RUNS_LOW = 32;
     private static final int ENOUGH_AGAIN = 96;
     private boolean leftSteps; // of those, when we took them down
+    private boolean allStepsStay; // see turnsToHisSteps
+    private int ticksNothingBuilt;
+    private int builtBefore;
+    private static final int TOO_LONG = 600;
     private final Map<Long, Integer> planTops = new ConcurrentHashMap<>(); // of the plan, by column, see isOpenAbove
     private int ticksLookingPast;
     private final Map<BlockPos, Boolean> getsAway = new HashMap<>(); // by column, see getsAwayFrom
@@ -604,6 +608,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.hopeless = new Long2ObjectOpenHashMap<>();
         this.attempts.clear();
         this.built = 0;
+        this.allStepsStay = false;
+        this.ticksNothingBuilt = 0;
         this.ours.clear();
         this.waysIn.clear();
         this.wentThrough.clear();
@@ -2226,6 +2232,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             realSchematic = null;
         }
         BuilderCalculationContext bcc = new BuilderCalculationContext();
+        if (recursions == 0) {
+            turnsToHisSteps(bcc);
+        }
         if (cameFrom == null) {
             cameFrom = ctx.playerFeet();
         }
@@ -3058,7 +3067,26 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private boolean staysForNow(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState current, BlockState desired) {
         return stepsStay && !part && footing.containsKey(pos) && isThrowawayInTheWay(current, desired) && isStill(current.getBlock(), footing.get(pos))
-                && keepsStepsInPlan() && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && isOpenAbove(pos.x, pos.y, pos.z);
+                && keepsStepsInPlan() && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && (allStepsStay || isOpenAbove(pos.x, pos.y, pos.z));
+    }
+
+    /**
+     * On the way up to what's missing he came past his last steps and took those out first, as they were nearer. So he had to
+     * put up new ones, for ever. When he hasn't placed anything for that long all of them stay, and when that doesn't help
+     * either it's the other way round again
+     */
+    private void turnsToHisSteps(BuilderCalculationContext bcc) {
+        if (built != builtBefore) {
+            builtBefore = built;
+            ticksNothingBuilt = 0;
+        } else if (!part && !takesBack && !takesFootingDown && !looksOn && incorrectPositions != null && ++ticksNothingBuilt > TOO_LONG) {
+            ticksNothingBuilt = 0;
+            if (allStepsStay || incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)).map(pos -> bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))).anyMatch(desired -> desired != null && !(desired.getBlock() instanceof AirBlock))) {
+                allStepsStay = !allStepsStay;
+                logDebug("Nothing placed for a long time. What he has climbed on " + (allStepsStay ? "stays" : "goes"));
+                incorrectPositions = null;
+            }
+        }
     }
 
     private boolean keepsStepsInPlan() {
