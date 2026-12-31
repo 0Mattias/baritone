@@ -3305,4 +3305,32 @@ public class BuilderTickTest {
             }
         }
     }
+
+    /**
+     * What he climbed on to put the tip on a tower stands in a hole of the roof under it. Beside it there's only what is
+     * right, so he can only take it out from above. He stood there and went down again to look for another way
+     */
+    @Test
+    public void takesAStepOutOfAHoleInARoofFromAbove() {
+        BlockState[][][] roof = new BlockState[3][3][2];
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                Arrays.fill(roof[x][z], Blocks.STONE.defaultBlockState());
+                put(10 + x, 64, 10 + z, Blocks.STONE);
+                put(10 + x, 65, 10 + z, Blocks.STONE);
+            }
+        }
+        roof[1][1][1] = Blocks.AIR.defaultBlockState();
+        put(11, 65, 11, Blocks.DIRT);
+        standAt(5, 64, 11);
+        builder.build("roof", new StaticSchematic(roof), new Vec3i(10, 64, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 66, 10));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 66, 11));
+        TestBaritone.set(ClientLevel.class, player.level(), "players", Collections.singletonList(player));
+        standAt(11, 66, 10);
+        ticks(5, i -> { });
+        assertNull("does nothing about it", builder.onTick(false, true).goal);
+        assertTrue("doesn't look down there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
 }
