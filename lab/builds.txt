@@ -140,3 +140,10 @@ q26.2 ea0bd20e4e4792b26351fe7b48ae657605581a05 26.2 claude/fork-next-26-26.2
 f26.1 c73e914e50c3f63a25c31deb790a1dca17991f10 26.1.2 the fork's 26.1 before groups 20 and 21
 wall d07cd887c0da39bec0a59ac2f54f95af2f74e054 claude/look-wall: g27 that prints what an elytra flight does, never to be merged
 g27 6425ee42cda651d84823c13450992fd617c56bc1 claude/fork-next-27: group 26, holes under a low roof, the last step out of a room
+g28 3ba24be75cdc2a539683b66981468c085d44226e claude/fork-next-28: group 27, the walls in the Nether, steps and rooms of a castle, several bots' doors and steps, gaps under logs
+r1.21.5 8caec53bf977c2081b20798c67455a7d5cd9828d 1.21.5 claude/fork-next-27-1.21.5
+r1.21.8 46f2be8cb35bfaa299f5ede0d7f8a6fc499e70f6 1.21.8 claude/fork-next-27-1.21.8
+r1.21.10 aec4fac5a61dc2ccf3cf45c55a0c169bf69046e3 1.21.10 claude/fork-next-27-1.21.10
+r1.21.11 80093c572f36374ad99acd922f7d0c88a03b2cf3 1.21.11 claude/fork-next-27-1.21.11
+r26.1 6bfe68f3292b26a105fe67766586ef12412f9216 26.1.2 claude/fork-next-27-26.1
+r26.2 00be37eef899738a340fcc5bbe19fd89b1340ded 26.2 claude/fork-next-27-26.2
