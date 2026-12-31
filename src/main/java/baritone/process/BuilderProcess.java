@@ -2625,7 +2625,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean recalc(BuilderCalculationContext bcc) {
-        if (setsWhatOpens || takesFootingDown) { // looking at all of it every tick would freeze the game
+        if (incorrectPositions != null && (setsWhatOpens || takesFootingDown)) { // looking at all of it every tick would freeze the game
             recalcNearby(bcc);
             if (incorrectPositions.isEmpty()) {
                 return false;
@@ -2821,7 +2821,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * @return {@code null} once there's nothing more to get
      */
     private PathingCommand takeBackWhatWeLack(BuilderCalculationContext bcc, boolean calcFailed, boolean isSafeToCancel) {
-        if (!footing.isEmpty()) {
+        if (!footing.isEmpty() || takesFootingDown) { // with the last one gone that ends in there
             PathingCommand toFooting = takeDownFooting(bcc, calcFailed, isSafeToCancel);
             if (toFooting != null) {
                 return toFooting;
