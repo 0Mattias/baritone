@@ -223,6 +223,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Long2IntOpenHashMap bent = new Long2IntOpenHashMap(); // how often a rail turned to the one beside it, see staysBent
     private final LongOpenHashSet bentNow = new LongOpenHashSet();
     private volatile LongOpenHashSet undoneTooOften = new LongOpenHashSet(); // replaced and never changed, searches read it
+    private volatile LongOpenHashSet laidWrong = new LongOpenHashSet(); // on our way, where something else goes. replaced and never changed, searches read it
     private static final int UNDONE_TOO_OFTEN = 4;
     private final Long2IntOpenHashMap unturned = new Long2IntOpenHashMap(); // since when a rail lies wrong though both ends have another one, see waitsForItsTurn
     private static final int TICKS_TO_TURN = 20; // only the server turns it
@@ -314,6 +315,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int ticksWithoutPath; // and without anything done
     private static final int GOING_ROUND_TICKS = 1200;
     private static final int CHANGED_TOO_OFTEN = 3;
+    private static final int LAID_WRONG = 3; // there, gone and there again
     private static final int GOING_ROUND_DISTANCE = 8;
     private static final int STEP_TAKEN_DOWN = 2;
     private static final int HIGH_ABOVE = 4;
@@ -705,6 +707,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         behindUs = null;
         setsWhatOpens = false;
         undoneTooOften = new LongOpenHashSet();
+        laidWrong = new LongOpenHashSet();
         noWayRound = 0;
         ticksWithoutPath = 0;
         wrong.clear();
@@ -4243,6 +4246,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             }
                             observedCompleted.add(BetterBlockPos.longHash(pos));
                         } else {
+                            if (!laidWrong.contains(BetterBlockPos.longHash(pos)) && !(desired.getBlock() instanceof AirBlock)
+                                    && (current.getBlock() == desired.getBlock() ? hasToFace(bcc.bsi, pos, desired) : !(current.getBlock() instanceof AirBlock) && changed.getOrDefault(pos, 0) >= LAID_WRONG)) {
+                                // walking over there we'd lay it like that again. from beside it we see which way it turns out
+                                LongOpenHashSet more = new LongOpenHashSet(laidWrong);
+                                more.add(BetterBlockPos.longHash(pos));
+                                laidWrong = more;
+                            }
                             if (isHopeless(bcc, x, y, z, current, desired)) {
                                 incorrectPositions.remove(pos);
                             } else {
@@ -6120,7 +6130,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<WayIn> ways = new ArrayList<>();
         for (BlockPos at : BlockPos.betweenClosed(pos.offset(-4, -5, -4), pos.offset(4, 3, 4))) {
             BetterBlockPos stand = BetterBlockPos.from(at);
-            if (room.contains(stand) || room.contains(stand.above()) || noWaysIn.contains(stand) || !bcc.bsi.worldContainsLoadedChunk(stand.x, stand.z)
+            if (stand.below().equals(pos) || room.contains(stand) || room.contains(stand.above()) || noWaysIn.contains(stand) || !bcc.bsi.worldContainsLoadedChunk(stand.x, stand.z)
                     || !Stream.of(stand, stand.above()).allMatch(part -> MovementHelper.canWalkThrough(bcc.bsi, part.x, part.y, part.z, bcc.bsi.get0(part)) && bcc.bsi.get0(part).getFluidState().isEmpty())) {
                 continue;
             }
@@ -6138,7 +6148,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 between.add(BetterBlockPos.from(hit.getBlockPos()));
                 hit = clip(world, eyes, to);
             }
-            if (hit.getBlockPos().equals(pos) && (!between.isEmpty() || seesThroughAHole(bcc, eyes, to))) {
+            if (hit.getBlockPos().equals(pos) && !between.contains(stand.below()) && (!between.isEmpty() || seesThroughAHole(bcc, eyes, to))) {
                 ways.add(new WayIn(pos, stand, new Vec3(eyes.x, stand.y, eyes.z), Direction.DOWN, false, null, between, between.size() * 10 + (hasFloor ? 0 : 3) + eyes.distanceTo(to), false));
             }
         }
@@ -6235,7 +6245,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (desired != null && desired.getBlock() instanceof AirBlock && there.getBlock() instanceof AirBlock) {
             hasShutStepsIn = true; // that was what he had climbed on, see findWayToAStep
             WayIn from = wayIn;
-            Optional<BetterBlockPos> next = incorrectPositions.stream().filter(step -> !step.equals(pos) && isThrowawayInTheWay(bcc.bsi.get0(step), bcc.getSchematic(step.x, step.y, step.z, bcc.bsi.get0(step)))
+            Optional<BetterBlockPos> next = incorrectPositions.stream().filter(step -> !step.equals(pos) && !step.equals(from.stand.below()) /* he stands on it, and went off it and back for ever */ && isThrowawayInTheWay(bcc.bsi.get0(step), bcc.getSchematic(step.x, step.y, step.z, bcc.bsi.get0(step)))
                     && waysIn.getOrDefault(step, 0) < MAX_WAYS_IN && seenFromHere(step).isPresent()).findFirst();
             if (!ctx.playerFeet().equals(from.stand) || !next.isPresent()) {
                 return null;
@@ -7539,7 +7549,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (canPlaceSame(sch) && holdsUs(sch) && !MovementHelper.fallsAway(sch, bsi.get0(x, y - 1, z)) && !wouldFallWrong(x, y, z, sch)) {
-                    if (wouldLieDown(this, new BlockPos(x, y, z), sch) || !mayBreakKept && closesWater(this, x, y, z) || waitsForAGap(this, new BetterBlockPos(x, y, z))) {
+                    if (wouldLieDown(this, new BlockPos(x, y, z), sch) || laidWrong.contains(BetterBlockPos.longHash(x, y, z)) || !mayBreakKept && closesWater(this, x, y, z) || waitsForAGap(this, new BetterBlockPos(x, y, z))) {
                         return COST_INF;
                     }
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
@@ -7555,7 +7565,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // we want it to be something that we don't have
                 // even more of a pain to place something wrong
-                return placeIncorrectCost * 1.5;
+                return placeIncorrectCost * (laidWrong.contains(BetterBlockPos.longHash(x, y, z)) ? 15 : 1.5); // we've taken it out again already
             } else {
                 if (hasThrowaway) {
                     return Math.min(placeBlockCost + costOfOneMore(x, y, z), COST_INF);
