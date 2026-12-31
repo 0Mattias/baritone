@@ -4735,6 +4735,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<Goal> closedIn = new ArrayList<>(); // it would have to be got out of there again
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
+            if (part && !isRoomForUs(bcc, beside.above())) {
+                continue; // nobody gets on top of it past what is right, see opensAWayIn
+            }
             if (!not.contains(side) && isRightSide(side, desired) && !isBehindUs(bcc, pos, side, desired)
                     && isToStayFree(bcc, beside) && bcc.mayPlaceAt(beside.x, beside.y, beside.z) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi)
                     && (part || noWayInWith == built || isRoomForUs(bcc, beside.above())) // or a look for a way in comes first
