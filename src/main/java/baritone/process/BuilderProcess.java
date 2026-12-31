@@ -377,10 +377,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int hangingLookedAt = -1; // with so many built and so many in hand, see startsWithWhatHangs
     private static final int MAX_HANGING = 16; // looking for a way to them takes a moment
     private static final int MAX_ON_FOOT = 4096;
-    private static final long NANOS_TO_LOOK = 25_000_000; // in a tick
+    private long nanosToLook = 25_000_000; // in a tick
     private final Map<List<BetterBlockPos>, Optional<WayIn>> lookedFor = new HashMap<>(); // the one, and which one is there by then
     private boolean looksOn; // for that, in the next tick
+    private boolean lookedOnce; // in this tick, so that it gets somewhere on a slow computer too
     private boolean looksForHanging; // see startsWithWhatHangs
+    private boolean looksForAll; // when it began there was no way to any of them
+    private int noWayToAllWith = -1; // like noWayInWith, once such a look is over
     private int lookedAt; // in turnedTicks
     private static final double ROUGHLY = 0.06; // as near as we get to it
     private static final double ASIDE = 0.2; // from the middle of a block, and in nobody's way yet
@@ -592,6 +595,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.noWaysIn.clear();
         this.noWayInWith = -1;
         this.noStepsInWith = -1;
+        noWayToAllWith = -1;
         this.hangingLookedAt = -1;
         this.closesWayIn();
         this.forgetStands();
@@ -654,7 +658,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         wentThrough.clear();
         noWaysIn.clear();
         noWayInWith = -1;
+        hangingLookedAt = -1;
         noStepsInWith = -1;
+        noWayToAllWith = -1;
         closesWayIn();
         forgetUndone();
         mayPretend = true;
@@ -1588,7 +1594,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * With only something to take out left there are no holes, until we've just broken one to get in there
      */
     private LastHoles holesOnTheWayIn(BuilderCalculationContext bcc) {
-        Map<Boolean, List<BetterBlockPos>> isHole = incorrectPositions.stream().collect(Collectors.partitioningBy(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock));
+        Map<Boolean, List<BetterBlockPos>> isHole = incorrectPositions.stream().filter(pos -> !leftForLater.contains(pos)).collect(Collectors.partitioningBy(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock));
         return isHole.get(true).isEmpty() || isHole.get(false).isEmpty() || isHole.get(false).stream().anyMatch(pos -> !bcc.bsi.get0(pos).getFluidState().isEmpty())
                 ? null : new LastHoles(bcc, new HashSet<>(isHole.get(true)), isHole.get(false));
     }
@@ -2289,12 +2295,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 ticksWithoutPath = 0;
                 return onTick(false, isSafeToCancel, recursions + 1);
             }
+            if (looksOn) {
+                noWayToAny = false;
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN || ticksWithoutPath >= NO_WAY_TICKS) {
-                if (opensAWayIn(bcc)) {
+                if (noWayToAllWith != built && opensAWayIn(bcc)) {
                     noWayToAny = false;
                     noWayRound = 0;
                     ticksWithoutPath = 0;
                     return onTick(false, isSafeToCancel, recursions + 1);
+                }
+                if (looksOn) {
+                    noWayToAny = false;
+                    return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
                 givesUpWith = (!undoneTooOften.isEmpty() ? "The only way to the rest goes through what's already right, and I'd break and place that again and again. Pausing. resume to try once more, cancel to cancel"
                         : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on or to fill in water with, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
@@ -5052,6 +5066,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private boolean opensAWayIn(BuilderCalculationContext bcc) {
         noWayInWith = built;
+        looksForAll = looksOn && !looksForHanging ? looksForAll : noWayToAny;
         if (looksForHanging || !looksOn && turnedTicks != lookedAt) { // or we've only just found out that there's none
             lookedFor.clear();
         }
@@ -5065,14 +5080,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return true;
         }
         lookedAt = turnedTicks;
-        long started = System.nanoTime();
         BetterBlockPos feet = ctx.playerFeet();
         List<BetterBlockPos> leftOver = incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && (bcc.bsi.get0(pos).getBlock() instanceof AirBlock || isClosedInStep(bcc, pos))
                 && waysIn.getOrDefault(pos, 0) < MAX_WAYS_IN).filter(pos -> {
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
-            return desired != null && carries(desired.getBlock()) && (noWayToAny || !(bcc.bsi.get0(pos).getBlock() instanceof AirBlock) || mayDependOnTheSpot(bcc, pos, desired)) && staysInTheAir(desired);
+            return desired != null && carries(desired.getBlock()) && (looksForAll || !(bcc.bsi.get0(pos).getBlock() instanceof AirBlock) || mayDependOnTheSpot(bcc, pos, desired)) && staysInTheAir(desired);
         }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList());
-        return opensAWayIn(bcc, leftOver, null, started);
+        if (opensAWayIn(bcc, leftOver, null, System.nanoTime())) {
+            return true;
+        }
+        if (looksForAll && !looksOn) {
+            noWayToAllWith = built;
+        }
+        return false;
     }
 
     /**
@@ -5096,8 +5116,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         looksOn = false;
         looksForHanging = true;
-        long started = System.nanoTime();
-        List<BetterBlockPos> all = incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && bcc.bsi.get0(pos).getBlock() instanceof AirBlock).collect(Collectors.toList());
+        List<BetterBlockPos> all = incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && bcc.bsi.get0(pos).getBlock() instanceof AirBlock
+                && waysIn.getOrDefault(pos, 0) < MAX_WAYS_IN && bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)) != null).collect(Collectors.toList());
         all.forEach(pos -> spare.computeIfPresent(bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)).getBlock().asItem(), (item, count) -> count - 1));
         if (spare.values().stream().anyMatch(count -> count > 0)) {
             return false;
@@ -5133,7 +5153,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return opensAWayIn(bcc, (has == 1 ? all : hanging).stream().filter(pos -> {
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
             return spare.containsKey(desired.getBlock().asItem()) && carries(desired.getBlock()) && staysInTheAir(desired);
-        }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList()), onFoot, started);
+        }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList()), onFoot, System.nanoTime());
     }
 
     /**
@@ -5183,6 +5203,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private boolean opensAWayIn(BuilderCalculationContext bcc, List<BetterBlockPos> leftOver, Set<BetterBlockPos> onFoot, long started) {
         standsInVain.clear();
+        lookedOnce = false;
         Map<BetterBlockPos, WayIn> ways = new LinkedHashMap<>();
         for (BetterBlockPos pos : leftOver) {
             if (ways.size() < MAX_TO_CHOOSE) {
@@ -5229,10 +5250,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> which = Arrays.asList(pos, before);
         Optional<WayIn> way = lookedFor.get(which);
         if (way == null) {
-            if (looksOn || System.nanoTime() - started > NANOS_TO_LOOK) { // the game stands still for as long as this takes
+            if (looksOn || lookedOnce && System.nanoTime() - started > nanosToLook) { // the game stands still for as long as this takes
                 looksOn = true;
                 return Optional.empty();
             }
+            lookedOnce = true;
             way = findWayIn(bcc, pos, before == null ? Collections.emptyMap() : Collections.singletonMap(before, bcc.getSchematic(before.x, before.y, before.z, bcc.bsi.get0(before))), onFoot);
             lookedFor.put(which, way);
         }
@@ -5331,7 +5353,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             ticksAtTheWayIn++;
             if (lacksSupport) {
                 Optional<Placement> support = supportOn(on, wayIn.supportOn, bcc.bsi);
-                if (!support.isPresent()) {
+                if (support.isPresent() && support.get().hotbarSelection >= 9) {
+                    baritone.getInventoryBehavior().attemptToPutOnHotbar(support.get().hotbarSelection, slot -> false);
+                } else if (!support.isPresent()) {
                     walkTo(wayIn.spot, 0.05);
                 } else if (ticks <= 0) {
                     place(support.get(), Block.byItem(ctx.player().getInventory().getItem(support.get().hotbarSelection).getItem()).defaultBlockState());
@@ -5371,7 +5395,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private Optional<Placement> supportOn(BetterBlockPos pos, Direction against, BlockStateInterface bsi) {
-        OptionalInt slot = IntStream.range(0, 9).filter(i -> Baritone.settings().acceptableThrowawayItems.value.contains(ctx.player().getInventory().getItem(i).getItem())).findFirst();
+        OptionalInt slot = IntStream.range(0, slotsToPlaceFrom()).filter(i -> Baritone.settings().acceptableThrowawayItems.value.contains(ctx.player().getInventory().getItem(i).getItem())).findFirst();
         BetterBlockPos on = pos.relative(against);
         Vec3 eyes = ctx.player().position().add(0, ctx.player().getEyeHeight(Pose.CROUCHING), 0);
         return !slot.isPresent() ? Optional.empty() : clickInSight(ctx.world(), eyes, on, bsi.get0(on), against, ctx.playerController().getBlockReachDistance())
