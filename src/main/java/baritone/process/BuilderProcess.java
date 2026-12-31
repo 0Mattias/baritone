@@ -261,6 +261,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int GOING_ROUND_DISTANCE = 8;
     private static final int STEP_TAKEN_DOWN = 2;
     private boolean keepsSteps; // as of the last tick, there was something to place then
+    private List<BetterBlockPos> goFirst = Collections.emptyList(); // to break as of the last tick, see waitsForOneAbove
+    private boolean stepsWait = true; // until there's no way to those
+    private boolean someStepsWait;
     private final Map<BetterBlockPos, BlockState> wrong = new HashMap<>(); // what was there when we last looked
     private final Map<BetterBlockPos, Integer> changed = new HashMap<>(); // how often that got better or at least different, see noteGettingOn
     private final Set<BetterBlockPos> beenAt = new HashSet<>(); // since we last got on
@@ -1304,7 +1307,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !isRight(bcc, x, y, z, curr, desired) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
-                        if (keepsSteps && isStep(pos, curr, desired) || keepsFooting && isFooting(curr, desired)) {
+                        if (keepsSteps && isStep(pos, curr, desired) || waitsForOneAbove(pos, curr, desired) || keepsFooting && isFooting(curr, desired)) {
                             continue;
                         }
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
@@ -2031,6 +2034,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (noWayToAny && !leftForLater.isEmpty()) {
             leftForLater.clear();
+            noWayToAny = false;
+        }
+        if (noWayToAny && someStepsWait) {
+            stepsWait = false;
             noWayToAny = false;
         }
         if (noWayToAny && !part) { // with a part, whoever gave it lets us put our footing further away first
@@ -3102,6 +3109,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return changed.getOrDefault(pos, 0) >= STEP_TAKEN_DOWN && isThrowawayInTheWay(current, desired);
     }
 
+    /**
+     * What we've put down again each time we took it away is on the way to something higher up, that is to go as well. So that
+     * goes first
+     */
+    private boolean waitsForOneAbove(BetterBlockPos pos, BlockState current, BlockState desired) {
+        return stepsWait && changed.getOrDefault(pos, 0) >= CHANGED_TOO_OFTEN && isThrowawayInTheWay(current, desired) && goFirst.stream().anyMatch(other -> other.y > pos.y);
+    }
+
     private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
         return desired != null && desired.getBlock() instanceof AirBlock
                 && !(current.getBlock() instanceof FallingBlock) && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
@@ -3777,6 +3792,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
 
         keepsSteps = !toPlace.isEmpty();
+        stepsWait |= keepsSteps;
+        goFirst = keepsSteps ? Collections.emptyList() : toBreakAt.keySet().stream().filter(pos -> changed.getOrDefault(pos, 0) < CHANGED_TOO_OFTEN).collect(Collectors.toList());
+        someStepsWait = toBreakAt.keySet().removeIf(pos -> waitsForOneAbove(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
             toBreakAt.keySet().removeAll(steps);
             if (!mayBreakKept) { // nor go down for what we came up on, to put it there again for the next one

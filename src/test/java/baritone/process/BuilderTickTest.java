@@ -3333,4 +3333,32 @@ public class BuilderTickTest {
         assertNull("does nothing about it", builder.onTick(false, true).goal);
         assertTrue("doesn't look down there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
     }
+
+    /**
+     * He needs a step to get up to the last one there is to take down, and took that out again as soon as he saw it
+     */
+    @Test
+    public void keepsTheStepToOneThatIsToGoHigherUp() {
+        BlockState[][][] nothing = new BlockState[1][1][10];
+        Arrays.fill(nothing[0][0], Blocks.AIR.defaultBlockState());
+        put(10, 73, 10, Blocks.DIRT);
+        standAt(5, 64, 10);
+        builder.build("nothing", new StaticSchematic(nothing), new Vec3i(10, 64, 10));
+        for (int times = 0; times <= 3; times++) {
+            put(10, 64, 10, Blocks.DIRT);
+            ticks(3, i -> { });
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue("goes to " + command.goal, goesInto(command, 9, 73, 10));
+            assertEquals("after " + times + " times", times < 3, goesInto(command, 9, 64, 10));
+            if (times < 3) {
+                put(10, 64, 10, Blocks.AIR);
+                ticks(3, i -> { });
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            builder.onTick(true, true);
+        }
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("does nothing without a way up there: " + command.goal, goesInto(command, 9, 64, 10));
+    }
 }
