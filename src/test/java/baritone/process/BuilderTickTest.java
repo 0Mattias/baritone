@@ -3316,6 +3316,28 @@ public class BuilderTickTest {
         }
     }
 
+    /**
+     * The same with a whole column: he took down each new block of it twice before he went on up
+     */
+    @Test
+    public void doesNotTurnRoundForAnyOfTheColumnUpToOneFarAbove() {
+        set(settings.distanceTrim, true);
+        set(settings.allowPlace, true);
+        BlockState[] column = new BlockState[21];
+        Arrays.fill(column, Blocks.AIR.defaultBlockState());
+        column[20] = Blocks.STONE.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("spire", new StaticSchematic(new BlockState[][][]{{column}}), new Vec3i(10, 64, 5));
+        standAt(13, 64, 5);
+        ticks(3, i -> { });
+        put(10, 64, 5, Blocks.DIRT);
+        builder.onFooting(new BetterBlockPos(10, 64, 5));
+        standAt(10, 65, 5);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 85, 5));
+    }
+
     @Test
     public void digsOnUnderGravelThatKeepsFalling() {
         BlockState air = Blocks.AIR.defaultBlockState();
