@@ -403,6 +403,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int ticksOnTheWayIn;
     private int ticksAtTheWayIn;
     private static final int MAX_WAYS_IN = 3;
+    private static final int MAX_CLOSED_ROOM = 4000;
     private static final int MAX_THROUGH = 2;
     private static final int MAX_TAKEN_OUT = 3;
     private static final int TICKS_AWAY = 20;
@@ -5859,6 +5860,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (opensAWayIn(bcc, leftOver, null, System.nanoTime())) {
             return true;
         }
+        if (!part && !looksOn && Baritone.settings().allowBreak.value) {
+            Optional<WayIn> way = incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && waysIn.getOrDefault(pos, 0) < MAX_WAYS_IN)
+                    .filter(pos -> isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))
+                    .sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).map(pos -> findWayToAStep(bcc, pos)).filter(Optional::isPresent).map(Optional::get).findFirst();
+            if (way.isPresent()) {
+                setsOff(way.get());
+                return true;
+            }
+        }
         if (looksForAll && !looksOn) {
             noWayToAllWith = built;
         }
@@ -5998,8 +6008,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (wayIn == null) {
             return false;
         }
-        noWayInWith = -1;
         logDebug("Goes to " + wayIn.stand + " to place " + wayIn.pos + ", and takes out " + wayIn.takeOut + " for that");
+        setsOff(wayIn);
+        return true;
+    }
+
+    private void setsOff(WayIn way) {
+        wayIn = way;
+        noWayInWith = -1;
         LongOpenHashSet out = new LongOpenHashSet();
         wayIn.takeOut.forEach(pos -> {
             out.add(BetterBlockPos.longHash(pos));
@@ -6009,7 +6025,76 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         takenOut = out;
         ticksOnTheWayIn = 0;
         ticksAtTheWayIn = 0;
-        return true;
+    }
+
+    /**
+     * Something that he has climbed on was still in there when he put the last block into the round roof of a tower. He went up
+     * to it and down again for ever. Now he takes a block out of the wall where he sees it from outside, and puts that back
+     */
+    private Optional<WayIn> findWayToAStep(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        Set<BetterBlockPos> room = closedRoom(bcc, pos);
+        if (room.isEmpty() || room.contains(ctx.playerFeet()) || room.contains(ctx.playerFeet().above())) {
+            return Optional.empty();
+        }
+        double reach = ctx.playerController().getBlockReachDistance() - 0.3;
+        List<WayIn> ways = new ArrayList<>();
+        for (BlockPos at : BlockPos.betweenClosed(pos.offset(-4, -5, -4), pos.offset(4, 3, 4))) {
+            BetterBlockPos stand = BetterBlockPos.from(at);
+            if (room.contains(stand) || room.contains(stand.above()) || noWaysIn.contains(stand) || !bcc.bsi.worldContainsLoadedChunk(stand.x, stand.z)
+                    || !Stream.of(stand, stand.above()).allMatch(part -> MovementHelper.canWalkThrough(bcc.bsi, part.x, part.y, part.z, bcc.bsi.get0(part)) && bcc.bsi.get0(part).getFluidState().isEmpty())) {
+                continue;
+            }
+            BlockState floor = bcc.bsi.get0(stand.below());
+            boolean hasFloor = MovementHelper.canWalkOn(bcc.bsi, stand.x, stand.y - 1, stand.z, floor);
+            Vec3 eyes = new Vec3(stand.x + 0.5, stand.y + ctx.player().getEyeHeight(Pose.STANDING), stand.z + 0.5);
+            Vec3 to = Vec3.atCenterOf(pos);
+            if (eyes.distanceTo(to) > reach || !hasFloor && !canPutFooting(bcc, stand.below(), floor)) {
+                continue;
+            }
+            Set<BetterBlockPos> between = new HashSet<>();
+            for (double part = 0; part < 1; part += 0.02) {
+                BetterBlockPos through = BetterBlockPos.from(BlockPos.containing(eyes.lerp(to, part)));
+                if (!through.equals(pos) && !(bcc.bsi.get0(through).getBlock() instanceof AirBlock)) {
+                    between.add(through);
+                }
+            }
+            if (!between.isEmpty() && between.size() <= 2 && between.stream().allMatch(out -> mayTakeOut(bcc, out, bcc.bsi.get0(out)))) {
+                ways.add(new WayIn(pos, stand, new Vec3(eyes.x, stand.y, eyes.z), Direction.DOWN, false, null, between, between.size() * 10 + (hasFloor ? 0 : 3) + eyes.distanceTo(to), false));
+            }
+        }
+        return ways.stream().sorted(Comparator.comparingDouble(way -> way.cost)).limit(MAX_LOOKS).filter(way -> hasEnoughFor(bcc, way.takeOut)).filter(way -> {
+            Map<BetterBlockPos, BlockState> then = new HashMap<>();
+            then.put(pos, Blocks.AIR.defaultBlockState());
+            if (bcc.bsi.get0(way.stand.below()).getBlock() instanceof AirBlock) {
+                then.put(way.stand.below(), Blocks.STONE.defaultBlockState());
+            }
+            way.takeOut.forEach(out -> then.put(out, Blocks.AIR.defaultBlockState()));
+            return canPutBack(bcc, new ArrayList<>(way.takeOut), then);
+        }).findFirst();
+    }
+
+    /**
+     * Everywhere that we'd get to from there in the air, or nothing if that isn't closed all around
+     */
+    private Set<BetterBlockPos> closedRoom(BuilderCalculationContext bcc, BetterBlockPos from) {
+        Set<BetterBlockPos> room = new HashSet<>();
+        Deque<BetterBlockPos> next = new ArrayDeque<>();
+        room.add(from);
+        next.add(from);
+        while (!next.isEmpty()) {
+            BetterBlockPos pos = next.poll();
+            if (room.size() > MAX_CLOSED_ROOM || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
+                return Collections.emptySet();
+            }
+            for (Direction side : Direction.values()) {
+                BetterBlockPos beside = pos.relative(side);
+                if (!room.contains(beside) && MovementHelper.canWalkThrough(bcc.bsi, beside.x, beside.y, beside.z, bcc.bsi.get0(beside))) {
+                    room.add(beside);
+                    next.add(beside);
+                }
+            }
+        }
+        return room;
     }
 
     private int slotsToPlaceFrom() {
@@ -6048,8 +6133,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BetterBlockPos pos = wayIn.pos;
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        boolean isStepThere = desired != null && isStepInItsPlace(there, desired);
-        if (desired == null || !(there.getBlock() instanceof AirBlock) && !isStepThere || calcFailed && ticksOnTheWayIn > 0 || ++ticksOnTheWayIn > MAX_TICKS_ON_THE_WAY_IN || ticksAtTheWayIn > MAX_TICKS_AT_THE_WAY_IN) {
+        boolean isStepThere = desired != null && (isStepInItsPlace(there, desired) || isThrowawayInTheWay(there, desired));
+        if (desired != null && desired.getBlock() instanceof AirBlock && there.getBlock() instanceof AirBlock) {
+            return null; // that was what he had climbed on, see findWayToAStep
+        }
+        if (desired == null || !(there.getBlock() instanceof AirBlock) && !isStepThere || calcFailed && ticksOnTheWayIn > 0 || ++ticksOnTheWayIn > (desired.getBlock() instanceof AirBlock ? 6 : 1) * MAX_TICKS_ON_THE_WAY_IN || ticksAtTheWayIn > MAX_TICKS_AT_THE_WAY_IN) {
             if (there.getBlock() instanceof AirBlock || isStepThere) {
                 noWaysIn.add(wayIn.stand);
                 noStepsInWith = bcc.hasThrowaway ? -1 : built;
