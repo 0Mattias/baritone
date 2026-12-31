@@ -25,8 +25,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -55,6 +57,13 @@ public final class SwarmBot {
         float[] rotation();
 
         float health();
+
+        /**
+         * Ticks for which it stays red after a hit, as the game counts them down
+         */
+        default int red() {
+            return 0;
+        }
 
         boolean gliding();
 
@@ -203,12 +212,21 @@ public final class SwarmBot {
         public final Vec3 at;
         public final boolean gliding;
         public final boolean inReach;
+        /**
+         * Like {@link Body#red()}
+         */
+        public final int red;
 
         public Other(final String name, final Vec3 at, final boolean gliding, final boolean inReach) {
+            this(name, at, gliding, inReach, 0);
+        }
+
+        public Other(final String name, final Vec3 at, final boolean gliding, final boolean inReach, final int red) {
             this.name = name;
             this.at = at;
             this.gliding = gliding;
             this.inReach = inReach;
+            this.red = red;
         }
     }
 
@@ -406,6 +424,9 @@ public final class SwarmBot {
     private SwarmWave wave = new SwarmWave();
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
+    // how red each was on the last tick, and who took a hit that isn't said yet
+    private final Map<String, Integer> reds = new HashMap<>();
+    private final Set<String> hits = new HashSet<>();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
     /**
@@ -510,6 +531,8 @@ public final class SwarmBot {
         if (ticks != this.sightDelay) {
             this.sightDelay = ticks;
             this.sights.clear();
+            this.reds.clear();
+            this.hits.clear();
         }
     }
 
@@ -1680,15 +1703,32 @@ public final class SwarmBot {
 
     private void look(final Body body, final long now) {
         for (final Other other : body.others()) {
-            if (this.sights.computeIfAbsent(other.name, x -> new SwarmSight(this.sightDelay)).see(other.at, now)) {
-                final SwarmFix fix = this.sights.get(other.name).fix();
+            this.watch(other.name, other.red);
+            final SwarmSight sight = this.sights.computeIfAbsent(other.name, x -> new SwarmSight(this.sightDelay));
+            final boolean moved = sight.see(other.at, now);
+            // who stands still in a fire is hurt as well. then it's the old place once more
+            if (moved || this.hits.contains(other.name) && sight.fix() != null) {
+                final SwarmFix fix = sight.fix();
                 final JsonObject saw = this.line("saw");
                 saw.addProperty("t", fix.time - this.setBack);
                 saw.addProperty("other", other.name);
                 saw.add("p", vec(fix.at));
                 saw.addProperty("gliding", other.gliding);
+                if (this.hits.remove(other.name)) {
+                    saw.addProperty("hurt", true);
+                }
                 this.out.add(saw.toString());
             }
+        }
+    }
+
+    /**
+     * A hit starts the count of red ticks over, whoever it came from and whatever it cost. It's said with the next line about them
+     */
+    private void watch(final String who, final int red) {
+        final Integer before = this.reds.put(who, red);
+        if (red > (before == null ? 0 : before)) {
+            this.hits.add(who);
         }
     }
 
@@ -1703,6 +1743,10 @@ public final class SwarmBot {
         }
         state.add("look", look);
         state.addProperty("hp", body.health());
+        this.watch(this.name, body.red());
+        if (this.hits.remove(this.name)) {
+            state.addProperty("hurt", true);
+        }
         state.addProperty("gliding", body.gliding());
         state.addProperty("rockets", body.fireworks());
         // for a scout the others count as well, because it puts them on in the air
