@@ -63,6 +63,11 @@ def exacttrail(b):
     trail(b, fly)
 
 
+def boxtrail(b):
+    "The same with the closed houses of known_E: --first 10 --n 1 is the last of them"
+    trail(b, E.box)
+
+
 def report(b, number, doc, runs, whole=lambda r: r["done"] and r["right"] == r["all"]):
     good = [r for r in runs if whole(r)]; clean = [r for r in good if not r["dug"] and not r["left"]]
     for r in runs: b.lab.say("  " + r["line"])
@@ -105,7 +110,7 @@ def exact(b):
     E.exact(b)
 
 
-CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact), ("exacttrail", exacttrail)]
+CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact), ("exacttrail", exacttrail), ("boxtrail", boxtrail)]
 
 
 def run(lab, more):
