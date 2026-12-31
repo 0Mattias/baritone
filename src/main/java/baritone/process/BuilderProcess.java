@@ -1218,6 +1218,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return top;
     }
 
+    private boolean closesWater(BuilderCalculationContext bcc, int x, int y, int z) {
+        return closesColumn(bcc, x, y, z) || closesStream(bcc, x, y, z);
+    }
+
+    /**
+     * With that there, nobody gets to where a stream runs through below it any more. We don't walk in running water, so that
+     * is filled in from above. It may still dry up as well
+     */
+    private boolean closesStream(BuilderCalculationContext bcc, int x, int y, int z) {
+        BlockState below = bcc.bsi.get0(x, y - 1, z);
+        if (part || !(below.getBlock() instanceof LiquidBlock) || !MovementHelper.isWater(below) || below.getFluidState().isSource() || !MovementHelper.possiblyFlowing(below) || !(bcc.bsi.get0(x, y, z).getBlock() instanceof AirBlock)) {
+            return false;
+        }
+        BlockState desired = bcc.getSchematic(x, y - 1, z, below);
+        return desired != null && carries(desired.getBlock()) && containsBlockState(approxPlaceable, desired) && !gaveUpOn(new BetterBlockPos(x, y - 1, z));
+    }
+
     private boolean closesColumn(BuilderCalculationContext bcc, int x, int y, int z) {
         BetterBlockPos bottom = bottomOfColumn(bcc, x, bcc.bsi.get0(x, y, z).getBlock() instanceof AirBlock ? y - 1 : y, z);
         return bottom != null && bottom.y < y;
@@ -1605,7 +1622,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (dy > 0 && wouldKeepUsDown(desired, x, y, z)) {
                             continue; // from beside it
                         }
-                        if (!mayBreakKept && closesColumn(bcc, x, y, z)) {
+                        if (!mayBreakKept && closesWater(bcc, x, y, z)) {
                             continue;
                         }
                         if (waitsForAGap(bcc, new BetterBlockPos(x, y, z))) {
@@ -4710,7 +4727,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 waiting.add(pos);
                 return;
             }
-            if (!mayBreakKept && closesColumn(bcc, pos.x, pos.y, pos.z)) {
+            if (!mayBreakKept && closesWater(bcc, pos.x, pos.y, pos.z)) {
                 return;
             }
             if (digsFor.contains(pos)) { // the first bit of room on the way isn't where it can be placed from
@@ -7008,7 +7025,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (canPlaceSame(sch) && holdsUs(sch) && !MovementHelper.fallsAway(sch, bsi.get0(x, y - 1, z)) && !wouldFallWrong(x, y, z, sch)) {
-                    if (wouldLieDown(this, new BlockPos(x, y, z), sch) || !mayBreakKept && closesColumn(this, x, y, z) || waitsForAGap(this, new BetterBlockPos(x, y, z))) {
+                    if (wouldLieDown(this, new BlockPos(x, y, z), sch) || !mayBreakKept && closesWater(this, x, y, z) || waitsForAGap(this, new BetterBlockPos(x, y, z))) {
                         return COST_INF;
                     }
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure

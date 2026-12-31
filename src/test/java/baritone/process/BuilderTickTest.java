@@ -2997,6 +2997,32 @@ public class BuilderTickTest {
     }
 
     /**
+     * What comes on top of a hole that a stream runs through waits until that is closed, and he goes there to close it
+     */
+    @Test
+    public void closesTheHoleInAStreamBeforeWhatIsAboveIt() {
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        put(8, 64, 7, Blocks.STONE);
+        put(8, 65, 7, Blocks.STONE);
+        put(8, 64, 9, Blocks.STONE);
+        put(8, 65, 9, Blocks.STONE);
+        for (int x = 7; x <= 9; x++) {
+            put(x, 64, 8, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 5));
+        }
+        builder.build("wall", new FillSchematic(1, 2, 3, Blocks.STONE.defaultBlockState()), new Vec3i(8, 64, 7));
+        standAt(1, 64, 8);
+        assertNull("it may dry up", builder.onTick(false, true).goal);
+        Goal goal = null;
+        for (int i = 0; i < 400 && goal == null && !builder.isPaused(); i++) {
+            goal = builder.onTick(false, true).goal;
+        }
+        assertFalse(builder.isPaused());
+        assertNotNull(goal);
+        assertTrue(goal.toString(), goal.isInGoal(8, 65, 8));
+        assertFalse("that's where the other one is placed from " + goal, goal.isInGoal(8, 66, 8));
+    }
+
+    /**
      * He filled a wall in a stream from on top of it and came past one hole too late, with the one above it in by then. He
      * waited for that to dry, which it never does, and stopped
      */
