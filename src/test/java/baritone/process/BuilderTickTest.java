@@ -2191,6 +2191,35 @@ public class BuilderTickTest {
     }
 
     /**
+     * There were two ways to the last brick of a wall, and up on the first step to one of them the other was the shorter one
+     */
+    @Test
+    public void opensAWayInWhenItHasGoneRoundTheLastOneForLongEnough() {
+        set(settings.allowPlace, true);
+        BlockState[][][] block = new BlockState[3][3][3];
+        for (int i = 0; i < 27; i++) {
+            block[i / 9][i / 3 % 3][i % 3] = Blocks.STONE.defaultBlockState();
+            put(10 + i / 9, 64 + i % 3, 8 + i / 3 % 3, Blocks.STONE);
+        }
+        put(11, 65, 9, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.build("block", new StaticSchematic(block), new Vec3i(10, 64, 8));
+        LongOpenHashSet ours = (LongOpenHashSet) TestBaritone.get(BuilderProcess.class, builder, "ours");
+        for (int i = 0; i < 27; i++) {
+            ours.add(BetterBlockPos.longHash(10 + i / 9, 64 + i % 3, 8 + i / 3 % 3));
+        }
+        for (int i = 0; i < 1250; i++) {
+            builder.onTick(false, true);
+        }
+        assertNull("there may be a way", TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+        for (int i = 0; i < 30; i++) {
+            builder.onTick(false, true);
+        }
+        assertNotNull("goes round it for ever " + chat, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+    }
+
+    /**
      * He has dug his way in through the wall and the lid, and is half through. If it went on it would be in the water, fill in
      * what is above that, and have to break the next wall to get back down
      */
