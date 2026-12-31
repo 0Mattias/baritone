@@ -151,3 +151,6 @@ g29 76e29f4137866e7af058712ef9b08b99c8454121 claude/fork-next-29: group 28 with 
 g30 884465587096c73d7af9fcd876fc532868b09917 claude/fork-next-30: group 29 and the review's mends for groups 22 to 27
 b6a 9d811242e0f661020987f698f6ef1465cd3fd718 claude/known-B6: in layers, in creative, open steps stay until the last one
 b6b c7bfc0474da7375feee626d27210e806e76f3828 claude/known-B6: b6a, and the same without layers
+h1 889039744e98ce8be7fff3b7aa1c8cc02131ac82 group 29 up to the stairs' edge, to find what broke hall4
+h2 c50e60b1095dbb868d38e0c71a1f7956cff11324 the same and the spires' steps
+h3 72e3a595028125586068e0a131d4b605988a98e3 the same and the second reading's mends

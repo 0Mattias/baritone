@@ -1,4 +1,3 @@
-# B6: castles whole, open steps stay until everything is placed
-B6b-c0 | known_B5 | b6b | castle0,castle0:16
-B6b-c0h | known_B5 | b6b | castle0,hall0
-B6b-random | known_P | g30 vs b6b | random --n 50
+# B6: which commit of group 29 broke hall4 (whole on g28 and b5c, 1502 missing on g30)
+B6h-1 | known_B5 | h1 vs h2 | hall4 --seconds 330
+B6h-2 | known_B5 | h3 vs g29 | hall4 --seconds 330
