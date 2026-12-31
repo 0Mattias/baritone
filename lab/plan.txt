@@ -1,7 +1,4 @@
-# fortieth run: into walls in the Nether with twenty chunks of view, every tick printed; the castle and houses on group 27
-W-h1*4 | known_J | wall | --n 9 --view 20
-W-h1n*2 | known_J | wall | --n 9 --view 12
-W-routes*2 | flights | wall | routes --view 20
-W-castle4 | known_S3 | g27 | castle4
-W-high4s | known_S3 | g27 | high4s
-W-random*3 | known_P | g27 | random --n 25 --first {i}300
+# the little builds that don't come out whole on g27, one by one, and 200 seeds nobody has looked at
+R4a-trail | known_P | g27 | trail --seeds 116,831,518,704,611,415,117,223,319,513
+R4a-exact | known_P | g27 | exact --n 50
+R4a-random*3 | known_P | g27 | random --n 66 --first 1{i}00
