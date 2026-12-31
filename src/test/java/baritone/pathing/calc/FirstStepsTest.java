@@ -174,4 +174,20 @@ public class FirstStepsTest {
         assertFalse(blocked.contains(Moves.TRAVERSE_SOUTH));
         assertEquals(new BetterBlockPos(5, 61, 6), FirstSteps.beside(world, new BetterBlockPos(5, 61, 5)));
     }
+
+    /**
+     * Under a ceiling two high there's no room to step up onto it
+     */
+    @Test
+    public void notOverALanternUnderALowCeiling() {
+        world.set(5, 61, 5, Blocks.LANTERN.defaultBlockState());
+        assertEquals("over it", EnumSet.noneOf(Moves.class), blockedAt(5.5, 61, 5.9875));
+        world.set(5, 63, 5, Blocks.STONE.defaultBlockState());
+        Set<Moves> blocked = blockedAt(5.5, 61, 5.9875);
+        assertTrue(blocked.contains(Moves.TRAVERSE_NORTH));
+        assertFalse(blocked.contains(Moves.TRAVERSE_SOUTH));
+        assertFalse(blocked.contains(Moves.TRAVERSE_EAST));
+        world.set(5, 61, 5, Blocks.REPEATER.defaultBlockState()); // low enough
+        assertEquals(EnumSet.noneOf(Moves.class), blockedAt(5.5, 61, 5.9875));
+    }
 }
