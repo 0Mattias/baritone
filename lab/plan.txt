@@ -1,4 +1,3 @@
-# helper S7: a trial, steps stay in survival as well
-S7c-high4s | known_S7 | s7c | high4s,castle4s
-S7c-keep4s | known_S7 | s7c | keep4s
-S7c-random | known_P | s7c | random --n 66 --first 1300
+# helper S7: two small builds that weren't whole, against the base
+S7d-1 | known_P | s7b vs g31 | trail --seeds 1221,1256,1221,1256
+S7d-2 | known_P | g31 vs s7a | trail --seeds 1221,1256,1221,1256
