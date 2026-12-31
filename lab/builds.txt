@@ -169,3 +169,4 @@ z26.2 2c91ae3f8f5d7beb3c9c338bcd05c35d9169888c 26.2 claude/fork-next-32-26.2
 g34 695ca2bc132fa3fd13f9bd56b2fb60333b0c8a45 claude/fork-next-32: the last steps out of a hole, a hall and a tower
 g35 d226a3b6de4679641469a67008ea1ce6a3801612 claude/fork-next-32: the last brick of a wall, steps that hang high
 g36 73ae7f58c4dadd2d22e9ea732ba3b29d713cdfe1 claude/fork-next-32: leaves a wall open until he is through
+g37 38bbcd7d4597b0cd4a0d226cf456c58071c46021 claude/fork-next-32: several bots jump off a high roof

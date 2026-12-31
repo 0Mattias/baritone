@@ -58,7 +58,7 @@ def whole(b, what, seconds):
         if not marks or t - t0 > marks[-1][0] + 60: marks.append((t - t0, *n, int(far), sum(steps.values()), sum(undone.values())))
         talk = b.g.log.since(tried); tried += len(talk.encode()); done = [l for l in re.findall(r"\[CHAT\] (.*)", talk) if re.search(END, l)]
         if done or s["hp"] <= 0: line = done[-1] if done else "died"; break
-        if t - since > 200: idle = max(idle, t - since); break
+        if t - since > (200 if len(miss) > 5 else 500): idle = max(idle, t - since); break
     secs = time.monotonic() - t0
     if time.monotonic() - since > LONG and len(rows) - start > 2: tell(start, len(rows))
     elif rows and (rows[-1][3] or rows[-1][4]): tell(max(0, len(rows) - 60), len(rows))  # how it came to be left
