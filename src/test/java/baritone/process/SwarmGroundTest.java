@@ -295,6 +295,38 @@ public class SwarmGroundTest {
         assertTrue(this.ground.look(go).noWay);
     }
 
+    /**
+     * It dug a way in from below to a step in the middle of a heap, through the ground
+     */
+    @Test
+    public void digsTheGroundBesideTheHouseLastOfAll() {
+        final BlockState stone = Blocks.STONE.defaultBlockState();
+        final BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        this.fill(new SwarmBox(0, 64, 0, 3, 66, 3));
+        this.yard.put(0, 64, 0, Blocks.AIR);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        final SwarmTask task = build(LEFT);
+        this.start(task);
+        final CalculationContext before = (CalculationContext) ((PathingCommandContext) this.builderTick(false)).desiredCalcContext;
+        assertEquals(COST_INF, before.breakCostMultiplierAt(1, 62, 1, stone), 0);
+        assertEquals(1, before.breakCostMultiplierAt(1, 62, 15, stone), 0);
+        this.builderTick(true);
+        final CalculationContext then = (CalculationContext) ((PathingCommandContext) this.builderTick(false)).desiredCalcContext;
+        assertTrue(then.breakCostMultiplierAt(1, 62, 1, stone) < COST_INF);
+        assertTrue("a block of the house is put back", then.breakCostMultiplierAt(1, 64, 1, planks) < then.breakCostMultiplierAt(1, 62, 1, stone));
+
+        this.ground.drop();
+        this.ground.quiet();
+        final SwarmTask go = SwarmTask.go("g", new int[]{0, 64, 12}, 2);
+        assertNull(this.ground.begin(go));
+        assertEquals(COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(1, 62, 1, stone), 0);
+        this.walk.onTick(true, true);
+        this.ground.look(go);
+        final CalculationContext out = new CalculationContext(this.yard.baritone);
+        assertTrue(out.breakCostMultiplierAt(1, 62, 1, stone) < COST_INF);
+        assertTrue(out.breakCostMultiplierAt(1, 64, 1, planks) < out.breakCostMultiplierAt(1, 62, 1, stone));
+    }
+
     @Test
     public void aBotInNoSwarmHasNoLimits() {
         assertNull(this.yard.baritone.getSwarmProcess().limits());

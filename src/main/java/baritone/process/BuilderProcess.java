@@ -5513,6 +5513,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean keepsAll; // not only what isKept, but everything that's right
         private final boolean pretends; // to have something to place
         private final double placeIncorrectCost;
+        private final SwarmPlan buildsTogether = partOf;
         private final LongOpenHashSet takenOut = BuilderProcess.this.takenOut;
         private LongOpenHashSet leaves; // the room we're in, when it's about to be closed. what we'd climb on in there would stay
 
@@ -5649,6 +5650,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // TODO allow breaking blocks that we have a tool to harvest and immediately place back?
             } else if (!mayBreakKept && (leaves != null || schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current)))) {
                 return COST_INF; // not under the wall either, there's nothing to put back in the ground
+            } else if (buildsTogether != null && buildsTogether.isGround(x, y, z, current)) {
+                return mayBreakKept ? SwarmLimits.SPARED : COST_INF;
             } else {
                 return 1; // why not lol
             }
