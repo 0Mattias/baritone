@@ -1800,6 +1800,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return voxelshape.isEmpty() || ctx.world().isUnobstructed(null, voxelshape.move(pos.getX(), pos.getY(), pos.getZ()));
     }
 
+    private boolean isRoomFor(BlockPos pos, BlockState state, AABB us) {
+        if (us == null) {
+            return placementPlausible(pos, state);
+        }
+        VoxelShape voxelshape = asPlaced(state).getCollisionShape(ctx.world(), pos).move(pos.getX(), pos.getY(), pos.getZ());
+        return voxelshape.isEmpty() || ctx.world().isUnobstructed(ctx.player(), voxelshape) && voxelshape.toAabbs().stream().noneMatch(us::intersects);
+    }
+
     /**
      * The same, but we're on our way from there. If we counted, it would be another goal each time we climb past it, and we'd
      * go back down to dig up what we've just climbed on
@@ -1894,10 +1902,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private OptionalInt hasAnyItemThatWouldPlace(BlockState desired, HitResult result, Rotation rot, int slots, boolean sneaks) {
-        return hasAnyItemThatWouldPlace(desired, result, rot, slots, sneaks, false);
+        return hasAnyItemThatWouldPlace(desired, result, rot, slots, sneaks, false, null);
     }
 
-    private OptionalInt hasAnyItemThatWouldPlace(BlockState desired, HitResult result, Rotation rot, int slots, boolean sneaks, boolean onceItIsFree) {
+    /**
+     * @param us What we'd take up there, null for where we are. What we're in the middle of on our way there will be free by
+     *           then. If we counted, it would be another goal each time we jump, and we'd dig up what we've just climbed on
+     */
+    private OptionalInt hasAnyItemThatWouldPlace(BlockState desired, HitResult result, Rotation rot, int slots, boolean sneaks, boolean onceItIsFree, AABB us) {
         for (int i = 0; i < slots; i++) {
             ItemStack stack = ctx.player().getInventory().getNonEquipmentItems().get(i);
             if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem)) {
@@ -1945,7 +1957,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     boolean top = side == Direction.DOWN || side != Direction.UP && result.getLocation().y - Math.floor(result.getLocation().y) > 0.5D;
                     wouldBePlaced = wouldBePlaced.setValue(SlabBlock.TYPE, top ? SlabType.TOP : SlabType.BOTTOM);
                 }
-            } else if (!meme.canPlace() || connectsByItself(wouldBePlaced) && !placementPlausible(meme.getClickedPos(), wouldBePlaced)) {
+            } else if (!meme.canPlace() || connectsByItself(wouldBePlaced) && !isRoomFor(meme.getClickedPos(), wouldBePlaced, us)) {
                 continue; // a fence reaches over to what we stand on, and half a block up beside us
             }
             if (staysAnotherChest(wouldBePlaced, desired, meme.getClickedPos())) {
@@ -2746,8 +2758,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return false; // that side can't be seen from there
         }
         BlockHitResult hit = world.clip(new ClipContext(eyes, click.add(way.scale(0.02)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, ctx.player()));
+        AABB us = ctx.player().getDimensions(Pose.CROUCHING).makeBoundingBox(eyes.subtract(0, ctx.player().getEyeHeight(Pose.CROUCHING), 0));
         return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(on) && hit.getDirection() == against.getOpposite()
-                && hasAnyItemThatWouldPlace(desired, hit, RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations()), 36, true).isPresent();
+                && hasAnyItemThatWouldPlace(desired, hit, RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations()), 36, true, false, us).isPresent();
     }
 
     /**
@@ -5546,7 +5559,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (way.x * against.getStepX() + way.y * against.getStepY() + way.z * against.getStepZ() <= 0 || way.length() > reach) {
                             continue;
                         }
-                        if (!hasAnyItemThatWouldPlace(desired, new BlockHitResult(click, against.getOpposite(), on, false), RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations()), slots, true, true).isPresent()) {
+                        if (!hasAnyItemThatWouldPlace(desired, new BlockHitResult(click, against.getOpposite(), on, false), RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations()), slots, true, true, null).isPresent()) {
                             continue;
                         }
                         Set<BetterBlockPos> out = new HashSet<>(body);
@@ -5564,7 +5577,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (ways.containsKey(out) && ways.get(out).cost <= all || !Stream.of(new Vec3(ROUGHLY, 0, 0), new Vec3(-ROUGHLY, 0, 0), new Vec3(0, 0, ROUGHLY), new Vec3(0, 0, -ROUGHLY)).allMatch(off -> {
                             BlockHitResult about = clip(world, eyes.add(off), click);
                             return about.getType() == HitResult.Type.BLOCK && about.getBlockPos().equals(on) && about.getDirection() == against.getOpposite()
-                                    && hasAnyItemThatWouldPlace(desired, about, RotationUtils.calcRotationFromVec3d(eyes.add(off), click, ctx.playerRotations()), slots, true, true).isPresent();
+                                    && hasAnyItemThatWouldPlace(desired, about, RotationUtils.calcRotationFromVec3d(eyes.add(off), click, ctx.playerRotations()), slots, true, true, null).isPresent();
                         }) || !canGetTo(bcc, stand, world)) {
                             continue;
                         }
