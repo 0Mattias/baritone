@@ -1,7 +1,4 @@
-# fortieth run: into walls in the Nether with twenty chunks of view, every tick printed; the castle and houses on group 27
-W-h1*4 | known_J | wall | --n 9 --view 20
-W-h1n*2 | known_J | wall | --n 9 --view 12
-W-routes*2 | flights | wall | routes --view 20
-W-castle4 | known_S3 | g27 | castle4
-W-high4s | known_S3 | g27 | high4s
-W-random*3 | known_P | g27 | random --n 25 --first {i}300
+# survival castles, first look at S4's first mend
+S4a-high4s | known_S4 | S4a | high4s
+S4a-castle4s | known_S4 | S4a | castle4s
+S4a-tower | known_K | S4a | tower
