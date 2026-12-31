@@ -273,7 +273,7 @@ public class MovementAscend extends Movement {
         MovementHelper.moveTowards(ctx, state, dest);
 
         // the magma that we jump off burns us too, and once more if we fall back onto it
-        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value
+        state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && !ctx.player().isInWater() // there it takes the lift of the jump away
                 && (jumpingOnto.is(Blocks.MAGMA_BLOCK) || (ctx.player().onGround() || ctx.player().getDeltaMovement().y < 0) && MovementHelper.isSteppingOnMagma(ctx))
                 && !MovementHelper.hasFrostWalker(ctx));
 
