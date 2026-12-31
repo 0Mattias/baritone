@@ -187,10 +187,10 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
-     * From now on it only wants its doors, gates and trapdoors the way they should be, and leaves all else as it is
+     * Whether from now on it only wants its doors, gates and trapdoors the way they should be, and leaves all else as it is
      */
-    void onlyDoors() {
-        this.onlyDoors = true;
+    void onlyDoors(final boolean only) {
+        this.onlyDoors = only;
     }
 
     private static boolean isUpperHalf(final BlockState wanted) {
@@ -393,11 +393,12 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
-     * Whether that's the ground below or beside the building. Also what somebody else has put there to stand on, from here
+     * Whether that's the ground below the building or beside its lowest layer. Further up beside a cellar he has to be able to
+     * dig, or he doesn't get at its walls and corners. Also what somebody else has put there to stand on, from here
      * nobody can tell that from the ground
      */
     boolean isGround(final int x, final int y, final int z, final BlockState current) {
-        return current != null && !current.isAir() && !this.building.has(x, y, z) && y <= this.building.maxY && y >= this.building.minY - GROUND_BELOW
+        return current != null && !current.isAir() && !this.building.has(x, y, z) && y <= this.building.minY && y >= this.building.minY - GROUND_BELOW
                 && x >= this.building.minX - AROUND && x <= this.building.maxX + AROUND && z >= this.building.minZ - AROUND && z <= this.building.maxZ + AROUND
                 && !this.scaffolding.contains(BlockPos.asLong(x, y, z));
     }
