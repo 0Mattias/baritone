@@ -414,6 +414,7 @@ impl Job for Build {
     fn parts(&self) -> Vec<(String, Area)> { self.parts.iter().filter_map(|p| Some((p.by.as_ref()?.0.clone(), p.area))).filter(|(b, _)| self.hands.contains_key(b)).collect() }
     fn area(&self) -> Area { self.site.area }
     fn ground(&self) -> Option<Area> { Some(self.site.area) }
+    fn soon(&self) -> bool { self.round == 0 && !self.swept && self.site.want.len() > LARGE && self.parts.iter().any(|p| p.by.is_none() && p.need.as_ref().is_none_or(|n| !n.is_empty())) }
 
     fn plan(&mut self, desk: &mut Desk, crew: &[String]) -> Plan {
         self.crew = crew.iter().cloned().collect();
@@ -690,6 +691,17 @@ mod tests {
             assert_eq!(b.open(0, &Goods::new()).len(), 2);
             b.parts[0].by = Some(("a".into(), 1));
             assert_eq!(b.open(0, &Goods::new()), if both { vec![1] } else { vec![] }, "{wide}");
+        }
+    }
+    /// Whoever had finished his part of a keep walked down all of it, and climbed up again for the last of the roof.
+    #[test]
+    fn at_a_big_build_nobody_goes_down_for_a_moment_without_work() {
+        for (wide, big) in [(10, false), (30, true)] {
+            let site = designs::read(crate::place::at(5, 3, 5), &(0..wide * 30).map(|i| format!("{} {} 0 stone_bricks\n", i % wide, i / wide)).collect::<String>());
+            let mut b = Build::new(site, Cut { blocks: 48, high: STOREY, ..Cut::default() });
+            assert_eq!(b.soon(), big, "{wide}");
+            for p in &mut b.parts { p.need = Some(Goods::new()); }
+            assert!(!b.soon(), "nothing is missing any more");
         }
     }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
