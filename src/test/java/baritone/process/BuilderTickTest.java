@@ -4419,8 +4419,9 @@ public class BuilderTickTest {
         BlockState air = Blocks.AIR.defaultBlockState();
         assertTrue("has gone on to the next layer " + chat, layers.inSchematic(0, 1, 0, air));
         for (int x = 1; x < 4; x++) {
-            assertTrue("and those come now", layers.inSchematic(x, 2, 0, air));
+            assertEquals("and those come now, but the door has no floor yet", x > 1, layers.inSchematic(x, 2, 0, air));
         }
+        assertFalse(layers.inSchematic(1, 1, 0, air));
     }
 
     @Test
