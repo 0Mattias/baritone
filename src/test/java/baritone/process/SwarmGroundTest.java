@@ -317,7 +317,7 @@ public class SwarmGroundTest {
             }
         }
         this.yard.file("box.schem", box);
-        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
         this.yard.stand(12, 64, 12);
         final SwarmTask floor = SwarmTask.build("w", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 64, 4, 7, 64, 7), null, List.of());
         this.start(floor);
@@ -764,8 +764,8 @@ public class SwarmGroundTest {
         }
         hanging.forEach((state, item) -> {
             this.yard.file("hangs.schem", new BlockState[][][]{{{state}}});
-            this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
-            this.yard.inventory.items.set(20, new ItemStack(item, 1));
+            this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+            this.yard.inventory.getNonEquipmentItems().set(20, new ItemStack(item, 1));
             this.yard.stand(1, 64, 1);
             this.start(SwarmTask.build("w", "hangs.schem", new int[]{8, 66, 8}, new SwarmBox(8, 66, 8, 8, 66, 8), null, List.of()));
             PathingCommand command = null;
@@ -785,8 +785,8 @@ public class SwarmGroundTest {
     public void climbsOnNothingWrongInAWall() {
         final BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
         this.yard.file("wall.schem", new BlockState[][][]{{{planks, planks, slab(SlabType.BOTTOM)}, {planks, planks, slab(SlabType.BOTTOM)}}});
-        this.yard.inventory.items.set(0, new ItemStack(Items.COBBLESTONE, 5));
-        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_SLAB, 2));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.COBBLESTONE, 5));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_SLAB, 2));
         this.yard.put(8, 64, 8, Blocks.OAK_PLANKS);
         this.yard.put(8, 65, 8, Blocks.OAK_PLANKS);
         this.yard.stand(8, 64, 6);
