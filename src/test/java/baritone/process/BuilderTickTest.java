@@ -680,6 +680,32 @@ public class BuilderTickTest {
         assertTrue("says " + chat, builder.isPaused() && chat.toString().contains("Missing materials"));
     }
 
+    /**
+     * Four stairs hung in the air. While it jumped it was in the middle of one of them, which then couldn't be placed from
+     * anywhere. So it put a block down to climb on, took it away again, and so on for ever
+     */
+    @Test
+    public void knowsWhereToClimbWhileItJumps() {
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, facing).setValue(StairBlock.HALF, Half.TOP);
+            Set<String> goals = new HashSet<>();
+            for (double[] at : new double[][]{{10.5, 64, 11.5}, {10.5, 64.7, 11.5}, {10.5, 65.2, 11.2}, {10.2, 64.7, 11.2}}) {
+                put(10, 63, 11, Blocks.COBBLESTONE);
+                standAt(10, 64, 11);
+                world.body = new AABB(at[0] - 0.3, at[1], at[2] - 0.3, at[0] + 0.3, at[1] + 1.8, at[2] + 0.3);
+                builder.build("hangs", new StaticSchematic(new BlockState[][][]{{{stairs, stairs}, {air, air}}, {{air, air}, {stairs, stairs}}}), new Vec3i(9, 64, 10));
+                ticks(3, i -> { });
+                goals.add(String.valueOf(builder.onTick(false, true).goal));
+            }
+            assertEquals(facing + " " + goals, 1, goals.size());
+        }
+    }
+
     @Test
     public void doesNotStandWithItsHeadWhereABlockGoes() {
         Goal goal = new BuilderProcess.GoalAdjacent(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0), true);
