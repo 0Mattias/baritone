@@ -3024,6 +3024,28 @@ public class BuilderTickTest {
     }
 
     /**
+     * On the way up to one high above he turned round for the steps he was up on as soon as he was two blocks away from them,
+     * and turned back when he was beside them, for ever
+     */
+    @Test
+    public void goesOnUpWhenHeIsAStepAwayFromWhatHeCameUpOn() throws ReflectiveOperationException {
+        BetterBlockPos cameUpOn = new BetterBlockPos(10, 66, 9);
+        doneWithFooting(cameUpOn);
+        TestBaritone.set(BuilderProcess.class, builder, "goFirst", Collections.singletonList(new BetterBlockPos(9, 74, 12)));
+        Method waits = BuilderProcess.class.getDeclaredMethod("waitsForOneAbove", BetterBlockPos.class, BlockState.class, BlockState.class);
+        waits.setAccessible(true);
+        Object[] step = {cameUpOn, Blocks.DIRT.defaultBlockState(), Blocks.AIR.defaultBlockState()};
+        standAt(11, 69, 11);
+        assertEquals("he didn't come up there", false, waits.invoke(builder, step));
+        standAt(11, 68, 10);
+        assertEquals(true, waits.invoke(builder, step));
+        standAt(11, 69, 11);
+        assertEquals("turns round", true, waits.invoke(builder, step));
+        standAt(11, 64, 10);
+        assertEquals("down there he may take it out", false, waits.invoke(builder, step));
+    }
+
+    /**
      * In a tower without a door he took out what he had climbed on, and put it there again to get out through a window high
      * up, for ever. Through the wall at the bottom it takes no steps
      */
