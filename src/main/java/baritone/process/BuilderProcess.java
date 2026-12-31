@@ -5574,6 +5574,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return x < originX || y < originY || z < originZ || x >= originX + schematic.widthX() || y >= originY + schematic.heightY() || z >= originZ + schematic.lengthZ();
         }
 
+        private boolean isRightBelow(int x, int y, int z) {
+            return y < originY && y >= originY - 3 && x >= originX && z >= originZ && x < originX + schematic.widthX() && z < originZ + schematic.lengthZ();
+        }
+
         private boolean wouldFallWrong(int x, int y, int z, BlockState state) {
             return state.getBlock() instanceof FallingBlock
                     && BuilderProcess.this.wouldFallWrong(bsi, schematic, new Vec3i(originX, originY, originZ), x, y, z, state);
@@ -5666,6 +5670,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // TODO allow breaking blocks that we have a tool to harvest and immediately place back?
             } else if (!mayBreakKept && (leaves != null || schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current)))) {
                 return COST_INF; // not under the wall either, there's nothing to put back in the ground
+            } else if (!part && isRightBelow(x, y, z) && GROUND.contains(current.getBlock())) {
+                return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value; // nobody fills in the hole under the wall again
             } else {
                 return 1; // why not lol
             }

@@ -3001,6 +3001,21 @@ public class BuilderTickTest {
     }
 
     /**
+     * Into a tower without a door he dug his way under the wall, and the holes stayed
+     */
+    @Test
+    public void ratherClimbsOverAWallThanDigsUnderIt() {
+        put(12, 64, 12, Blocks.DIRT);
+        builder.build("clear", new FillSchematic(3, 1, 3, Blocks.AIR.defaultBlockState()), new Vec3i(12, 64, 12));
+        standAt(7, 64, 7);
+        CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        assertEquals("under it", 10, way.breakCostMultiplierAt(13, 63, 13, stone), 0);
+        assertEquals("beside it", 1, way.breakCostMultiplierAt(15, 63, 13, stone), 0);
+        assertEquals("far below", 1, way.breakCostMultiplierAt(13, 50, 13, stone), 0);
+    }
+
+    /**
      * Down through seven of the wall and mend that, or lose two hearts. But not from lower down, and never with few of them
      */
     @Test
