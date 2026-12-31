@@ -312,6 +312,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int ticksWithoutPath; // and without anything done
     private static final int GOING_ROUND_TICKS = 1200;
     private static final int CHANGED_TOO_OFTEN = 3;
+    private static final int STAYS_OPEN = 4; // so much more for what isn't in the plan than for what is, which he puts back
     private static final int LAID_WRONG = 3; // there, gone and there again
     private static final int GOING_ROUND_DISTANCE = 8;
     private static final int STEP_TAKEN_DOWN = 2;
@@ -7614,9 +7615,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return mayBreakKept ? SwarmLimits.SPARED : COST_INF;
             } else if (!part && GROUND.contains(current.getBlock()) && (isRightBelow(x, y, z) || isRightBeside(x, y, z)) && !steps.contains(BlockPos.asLong(x, y, z))) {
                 // nobody fills in the hole under the wall again, or in the hill beside it. what we break of our own does get back
-                return isRightBelow(x, y, z) && !mayBreakKept && hasBuilt ? COST_INF : Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
+                return isRightBelow(x, y, z) && !mayBreakKept && hasBuilt ? COST_INF : Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * STAYS_OPEN;
             } else if (!part && isNear(x, y, z) && isSomebodys(current)) {
-                return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value; // or he'd go through that instead
+                return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value * STAYS_OPEN; // or he'd go through that instead
             } else {
                 return 1; // why not lol
             }
