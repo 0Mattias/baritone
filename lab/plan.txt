@@ -1,2 +1,4 @@
-# little builds with exactly as many as they take that miss one, though nothing hangs in the air
-R4c-exact | known_P | g27 | exacttrail --seeds 12,16,35
+# the little builds that didn't come out whole on r4b or g27, and those with exactly as many as they take
+R4d-trail | known_P | r4d | trail --seeds 117,704,611,1207,1241,1269
+R4d-exact | known_P | r4d | exact --n 50
+R4d-random*3 | known_P | r4d | random --n 66 --first 1{i}00
