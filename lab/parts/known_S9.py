@@ -6,6 +6,9 @@ from parts import known_E as E, known_P as P
 from parts.second_look import awake
 
 
+SEEDS = list(range(1300, 1320))
+
+
 def roof(n, high):
     out = []
     for y in range(high):
@@ -28,7 +31,7 @@ def eaves(b):
 def corner(b):
     "20 of the random builds in the corner of a hill of dirt and stone, one higher than they are"
     runs = []
-    for seed in range(1300, 1320):
+    for seed in SEEDS:
         (w, h, l), p, kinds, _, _ = P.plan(seed); bad = P.never(p); used = sorted({s.split("[")[0] for c, s in p.items() if c not in bad})
         hill = [f"fill {{x{w}}} {{y}} {{z-2}} {{x{w + 3}}} {{y{h}}} {{z{l + 3}}} stone", f"fill {{x-2}} {{y}} {{z{l}}} {{x{w + 3}}} {{y{h}}} {{z{l + 3}}} dirt"]
         runs.append(E.job(b, f"seed {seed}, {w}x{h}x{l} {' '.join(kinds)}", (w, h, l), [f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {s}" for (i, j, k), s in p.items() if (i, j, k) not in bad] or ["setblock {x} {y} {z} cobblestone"], hill,
@@ -40,7 +43,7 @@ CHECKS = [("eaves", eaves), ("corner", corner)]
 
 
 def run(lab, more):
-    p = argparse.ArgumentParser(); p.add_argument("only", nargs="?", default="eaves"); q = p.parse_args(more)
+    p = argparse.ArgumentParser(); p.add_argument("only", nargs="?", default="eaves"); p.add_argument("--seeds"); q = p.parse_args(more); SEEDS[:] = map(int, q.seeds.split(",")) if q.seeds else SEEDS
     for build in ("new", "old"):
         if not lab.jars[build]: continue
         E.SPOT[0] = 0; b = Batch(lab, build); awake(b)

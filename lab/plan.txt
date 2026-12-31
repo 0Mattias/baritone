@@ -1,25 +1,11 @@
-# forty-sixth run: group 32
-V-castle0*3 | known_B5 | g33 | castle0
-V-castle1 | known_B5 | g33 | castle1
-V-castle4 | known_B5 | g33 | castle4
-V-hall | known_B5 | g33 | hall4,keep4
-V-hall0 | known_B5 | g33 | hall0
-V-castle4s | known_S7 | g33 | castle4s
-V-keep4s | known_S7 | g33 | keep4s,high4s
-V-random*2 | known_P | g33 | random --n 66 --first 1{i}00
-V-random21 | known_P | g33 | random --n 66 --first 2100
-V-exact | known_P | g33 | exact --n 50
-V-corner | known_S9 | g33 | corner
-V-log | known_D7 | g33 | one --only log1,log3,log3up,log9,log3wall,log9wall --modes edge,creative,whole
-V-log4 | known_D7 | g33 | crew --only log9wall --modes whole --crew 4 --n 5
-V-houses | together | g33 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-V-34 | batch34 | g33 | 4
-V-6 | batch56 | g33 | 6
-V-routes | flights | g33 | routes --view 20
-V-routesn | flights | g33 | routes --n 1
-V-1.21.5 | versions | z1.21.5 | start 1 3 10
-V-1.21.8 | versions | z1.21.8 | start 1 3 10
-V-1.21.10 | versions | z1.21.10 | start 1 3 10
-V-1.21.11 | versions | z1.21.11 | start 1 3 10
-V-26.1 | versions | z26.1 | start 1 3 10
-V-26.2 | versions | z26.2 | start 1 3 10
+# forty-seventh run: the last steps of group 32
+W-castle0*3 | known_B5 | g34 | castle0
+W-castle1 | known_B5 | g34 | castle1
+W-castle4 | known_B5 | g34 | castle4
+W-hall | known_B5 | g34 | hall4,keep4
+W-hall0*2 | known_B5 | g34 | hall0
+W-castle4s | known_S7 | g34 | castle4s
+W-corner | known_S9 | g34 | corner
+W-seed | known_S9 | g34 | corner --seeds 1316,1316,1316,1316,1316
+W-random | known_P | g34 | random --n 66 --first 1100
+W-34 | batch34 | g34 | 4

@@ -166,3 +166,4 @@ z1.21.10 7f3edb25606619ed396a684ab6935df483ba7133 1.21.10 claude/fork-next-32-1.
 z1.21.11 5541dc78cc94be7cf5bc2396af91a30e660fd19c 1.21.11 claude/fork-next-32-1.21.11
 z26.1 285ff2186573d6369ffb817fbb421cd5179ca995 26.1.2 claude/fork-next-32-26.1
 z26.2 f558f3947a07e5f30d8f18f57cd95cade5ba6a23 26.2 claude/fork-next-32-26.2
+g34 695ca2bc132fa3fd13f9bd56b2fb60333b0c8a45 claude/fork-next-32: the last steps out of a hole, a hall and a tower

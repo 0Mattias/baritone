@@ -280,7 +280,7 @@ def c4_3(b):
     # elytraFindWayOut is on by default since JOINED-TEST, whose part 7 says to turn it off where this list doesn't name it
     b.walk("#elytraTermsAccepted true", "#elytraChatSpam true", "#elytraAutoJump false", "#elytraFindWayOut false"); b.c("effect give @p resistance infinite 4 true", "item replace entity @p armor.chest with elytra[unbreakable={}]", "fill 103 99 2403 108 104 2408 stone hollow"); good, ready, notes = 0, True, []
     for _ in range(3):
-        b.c("item replace entity @p hotbar.0 with firework_rocket 64", "tp @p 106.0 100 2406.0", "(3 s)"); b.t("#goal 400 2408", "#elytra", "(3 s)"); b.mark(); b.t("#elytra", "(2 s)"); failed = bool(b.said("Failed to compute path to destination")); b.mark(); t0 = time.monotonic(); b.c("tp @p 106.0 220 2406.0")
+        b.c("item replace entity @p hotbar.0 with firework_rocket 64", "tp @p 106.0 100 2406.0", "(3 s)"); b.t("#goal 3000 2408", "#elytra", "(3 s)"); b.mark(); b.t("#elytra", "(2 s)"); failed = bool(b.said("Failed to compute path to destination")); b.mark(); t0 = time.monotonic(); b.c("tp @p 106.0 220 2406.0")
         path = bool(b.wait("Computed (path|segment)", 3)); time.sleep(max(0, 10 - time.monotonic() + t0)); p, glides, n = b.pos(), "f" in b.g.state()["flags"], b.count("firework_rocket"); b.t("#stop"); ready &= failed; good += path and glides and p[1] > 120 and n < 64; notes.append(f"the search failed first {failed}, a path within 3 s {path}, at {at(p)}, glides {glides}, {n} rockets left")
     b.c("fill 103 99 2403 108 104 2408 air"); b.check("4.3", c4_3.__doc__, None if not ready else good == 3, f"{good} of 3", "3 of 3: a path within 3 s, glides above y 120, at least 1 rocket gone", notes)
 
