@@ -908,6 +908,20 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void buildsALogUnderARoofFromTheGroundUp() {
+        set(settings.allowPlace, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        put(10, 68, 4, Blocks.STONE);
+        standAt(14, 64, 14);
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        builder.build("logs", new StaticSchematic(new BlockState[][][]{{{log, log, log, log}}}), new Vec3i(10, 64, 4));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 64, 4));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 66, 4));
+    }
+
+    @Test
     public void doesNotTurnRoundForAStepOnTheWayThere() {
         BlockState furnace = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.EAST);
         BlockState air = Blocks.AIR.defaultBlockState();
