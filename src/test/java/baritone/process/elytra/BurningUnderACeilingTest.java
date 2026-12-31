@@ -68,6 +68,7 @@ public class BurningUnderACeilingTest {
         final ElytraProcess process = (ElytraProcess) ElytraProcess.create(game.baritone);
         terrain = new NetherPathfinderContext(1, null, game.world());
         flight = new ElytraBehavior(game.baritone, process, terrain, new BlockPos(-40, 60, 8), false);
+        TestBaritone.set(ElytraBehavior.class, flight, "timeLastCacheCull", System.currentTimeMillis()); // while it culls, it misses ticks
         for (int x = -4; x < 3; x++) {
             for (int z = -2; z < 3; z++) {
                 final Chunk chunk = ElytraTestGame.ground(GROUND);
