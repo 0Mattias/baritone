@@ -1040,6 +1040,37 @@ public class BuilderTickTest {
     }
 
     /**
+     * It had put dirt there to climb on, others closed that in, and it dug up the ground to get at it from below
+     */
+    @Test
+    public void takesOutAStepThatIsClosedInFromAbove() {
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        for (int x = 9; x < 14; x++) {
+            for (int z = 8; z < 13; z++) {
+                put(x, 63, z, Blocks.STONE);
+            }
+        }
+        BlockState[][][] plan = new BlockState[3][3][2];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, planks));
+        Vec3i at = new Vec3i(10, 64, 9);
+        standAt(8, 64, 10);
+        builder.build("planks", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(11, 64, 10, Blocks.DIRT);
+        for (int i = 0; i < 10 && wayIn() == null; i++) {
+            builder.onTick(false, true);
+        }
+        assertNotNull(wayIn());
+        assertEquals(new BetterBlockPos(11, 64, 10), TestBaritone.get(wayIn().getClass(), wayIn(), "pos"));
+        assertFalse(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+    }
+
+    /**
      * It dug through the wall that the build leans on
      */
     @Test
