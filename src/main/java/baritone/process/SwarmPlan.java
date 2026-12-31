@@ -66,6 +66,7 @@ final class SwarmPlan implements ISchematic {
      */
     static final int AROUND = 3;
     static final int ABOVE = 2;
+    private static final int GROUND_BELOW = 8;
 
     private final IStaticSchematic plan;
     /**
@@ -86,6 +87,8 @@ final class SwarmPlan implements ISchematic {
      */
     private volatile List<SwarmBox> off = Collections.emptyList();
     private Set<Long> asTheyAre = new HashSet<>();
+    private Integer top; // the highest layer with anything in it
+    private volatile boolean onlyDoors;
 
     SwarmPlan(final IStaticSchematic plan, final int[] corner, final SwarmBox area, final Set<Long> scaffolding) {
         this.plan = plan;
@@ -154,18 +157,40 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
-     * Whether this isn't one of its parts but all of it with what is around it, which comes last
+     * Whether this isn't one of its parts but the look at it that comes last. That takes in what is around it or above it too:
+     * a large building is looked over by several, each at one side of it
      */
-    boolean isAllOfIt() {
-        return this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ;
+    boolean isLastLook() {
+        if (this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ) {
+            return true;
+        }
+        if (this.top == null) {
+            int y = this.plan.heightY() - 1;
+            while (y > 0 && this.isEmptyLayer(y)) {
+                y--;
+            }
+            this.top = this.building.minY + y;
+        }
+        return this.area.maxY > this.top;
+    }
+
+    private boolean isEmptyLayer(final int y) {
+        for (int x = 0; x < this.plan.widthX(); x++) {
+            for (int z = 0; z < this.plan.lengthZ(); z++) {
+                final BlockState there = this.plan.getDirect(x, y, z);
+                if (there != null && !there.isAir()) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
-     * The same for one of the tiles that a larger building is looked over in at the end. They reach up to above
-     * its roof, and the parts it's built in end at the last block of theirs
+     * From now on it only wants its doors, gates and trapdoors the way they should be, and leaves all else as it is
      */
-    boolean isLastLook() {
-        return this.isAllOfIt() || this.area.maxY > this.building.maxY;
+    void onlyDoors() {
+        this.onlyDoors = true;
     }
 
     private static boolean isUpperHalf(final BlockState wanted) {
@@ -296,6 +321,10 @@ final class SwarmPlan implements ISchematic {
      * @param current what is there, or {@code null} if it isn't loaded
      */
     BlockState wanted(final int x, final int y, final int z, final BlockState current) {
+        if (this.onlyDoors) {
+            final BlockState door = current != null && current.hasProperty(BlockStateProperties.OPEN) && this.area.has(x, y, z) && this.building.has(x, y, z) ? this.planned(x, y, z, current) : null;
+            return door != null && isRight(current, door) ? door : null;
+        }
         if (this.area.has(x, y, z) && this.building.has(x, y, z)) {
             return this.planned(x, y, z, current);
         }
@@ -361,6 +390,16 @@ final class SwarmPlan implements ISchematic {
         }
         final BlockState wanted = this.planned(x, y, z, current);
         return wanted != null && !isUpperHalf(wanted) && isRight(current, wanted) && BuilderProcess.isOpenOtherwise(current, wanted);
+    }
+
+    /**
+     * Whether that's the ground below or beside the building. Also what somebody else has put there to stand on, from here
+     * nobody can tell that from the ground
+     */
+    boolean isGround(final int x, final int y, final int z, final BlockState current) {
+        return current != null && !current.isAir() && !this.building.has(x, y, z) && y <= this.building.maxY && y >= this.building.minY - GROUND_BELOW
+                && x >= this.building.minX - AROUND && x <= this.building.maxX + AROUND && z >= this.building.minZ - AROUND && z <= this.building.maxZ + AROUND
+                && !this.scaffolding.contains(BlockPos.asLong(x, y, z));
     }
 
     /**

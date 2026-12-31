@@ -52,6 +52,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import org.junit.After;
 import org.junit.Test;
@@ -281,7 +282,7 @@ public class SwarmGroundTest {
         context = new CalculationContext(this.yard.baritone);
         assertEquals(COST_INF, context.breakCostMultiplierAt(1, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()), 0);
         assertTrue("that's no part of it", context.breakCostMultiplierAt(1, 64, 1, Blocks.DIRT.defaultBlockState()) < COST_INF);
-        assertTrue(context.breakCostMultiplierAt(5, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF);
+        assertTrue(context.breakCostMultiplierAt(9, 64, 1, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF);
         // unless it has walled itself in
         this.walk.onTick(true, true);
         assertFalse(this.ground.look(go).noWay);
@@ -293,6 +294,91 @@ public class SwarmGroundTest {
         this.wait(40);
         this.walk.onTick(true, true);
         assertTrue(this.ground.look(go).noWay);
+    }
+
+    /**
+     * One step that can't go hid from them that they got on with the others, so they put up new ones after 20 seconds
+     */
+    @Test
+    public void getsOnWithTheOtherStepsWhenOneCanNotGo() {
+        this.fill(new SwarmBox(0, 64, 0, 1, 66, 3));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask part = build(LEFT);
+        this.start(part);
+        for (final BlockPos step : new BlockPos[]{new BlockPos(1, 66, 4), new BlockPos(1, 66, 5), new BlockPos(1, 66, 6), new BlockPos(4, 67, 0)}) {
+            this.ground.isPlacing(step, new ItemStack(Items.DIRT));
+            this.yard.put(step.getX(), step.getY(), step.getZ(), Blocks.DIRT);
+        }
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(part);
+        for (int tick = 1; tick <= 650; tick++) {
+            this.builderTick(false);
+            if (tick % 300 == 0) {
+                this.yard.put(1, 66, 7 - tick / 300, Blocks.AIR);
+            }
+            assertFalse("after " + tick, (Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "footingInVain"));
+        }
+    }
+
+    /**
+     * On a roof with a bridge that goes out from it. If he took what is next to him first, he couldn't get at the rest
+     */
+    @Test
+    public void takesAwayABridgeFromTheFarEnd() {
+        this.fill(new SwarmBox(0, 64, 0, 1, 66, 3));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        final SwarmTask part = build(LEFT);
+        this.start(part);
+        for (int z = 4; z <= 6; z++) {
+            this.ground.isPlacing(new BlockPos(1, 66, z), new ItemStack(Items.DIRT));
+            this.yard.put(1, 66, z, Blocks.DIRT);
+        }
+        this.yard.stand(12, 64, 12);
+        this.ground.drop();
+        this.ground.quiet();
+        assertEquals(3, this.start(part).left);
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertEquals("nothing new to climb on", COST_INF, ((PathingCommandContext) command).desiredCalcContext.costOfPlacingAt(2, 66, 5, Blocks.AIR.defaultBlockState()), 0);
+        assertTrue("" + command.goal, command.goal.isInGoal(1, 67, 5));
+    }
+
+    /**
+     * It dug a way in from below to a step in the middle of a heap, through the ground
+     */
+    @Test
+    public void digsTheGroundBesideTheHouseLastOfAll() {
+        final BlockState stone = Blocks.STONE.defaultBlockState();
+        final BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        this.fill(new SwarmBox(0, 64, 0, 3, 66, 3));
+        this.yard.put(0, 64, 0, Blocks.AIR);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_PLANKS, 64));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask task = build(LEFT);
+        this.start(task);
+        final CalculationContext before = (CalculationContext) ((PathingCommandContext) this.builderTick(false)).desiredCalcContext;
+        assertEquals(COST_INF, before.breakCostMultiplierAt(1, 62, 1, stone), 0);
+        assertEquals(1, before.breakCostMultiplierAt(1, 62, 15, stone), 0);
+        this.builderTick(true);
+        final CalculationContext then = (CalculationContext) ((PathingCommandContext) this.builderTick(false)).desiredCalcContext;
+        assertTrue(then.breakCostMultiplierAt(1, 62, 1, stone) < COST_INF);
+        assertTrue("a block of the house is put back", then.breakCostMultiplierAt(1, 64, 1, planks) < then.breakCostMultiplierAt(1, 62, 1, stone));
+
+        this.ground.drop();
+        this.ground.quiet();
+        final SwarmTask go = SwarmTask.go("g", new int[]{0, 64, 12}, 2);
+        assertNull(this.ground.begin(go));
+        assertEquals(COST_INF, new CalculationContext(this.yard.baritone).breakCostMultiplierAt(1, 62, 1, stone), 0);
+        this.walk.onTick(true, true);
+        this.ground.look(go);
+        final CalculationContext out = new CalculationContext(this.yard.baritone);
+        assertTrue(out.breakCostMultiplierAt(1, 62, 1, stone) < COST_INF);
+        assertTrue(out.breakCostMultiplierAt(1, 64, 1, planks) < out.breakCostMultiplierAt(1, 62, 1, stone));
     }
 
     @Test
@@ -553,8 +639,10 @@ public class SwarmGroundTest {
         assertTrue("" + command.goal, command.goal.isInGoal(8, 64, 7) || command.goal.isInGoal(7, 64, 7) || command.goal.isInGoal(8, 64, 6));
         this.yard.inventory.getNonEquipmentItems().set(1, ItemStack.EMPTY);
         command = this.builderTick(false);
-        assertNotNull("with none left it takes that away", command.goal);
-        assertTrue("" + command.goal, command.goal.toString().contains("GoalBreak"));
+        assertNull("" + command.goal, command.goal);
+        this.yard.lookingAt = new BlockPos(8, 64, 9);
+        this.builderTick(false);
+        assertTrue("with none left it takes that away", this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT));
     }
 
     /**
@@ -589,6 +677,30 @@ public class SwarmGroundTest {
         assertNotNull(command.goal);
         assertFalse("" + command.goal, command.goal.toString().contains("GoalBreak"));
         assertTrue("" + command.goal, command.goal.isInGoal(8, 68, 9));
+    }
+
+    /**
+     * There was a chest above the place, and it looked for a way to get up into that until its time was over
+     */
+    @Test
+    public void putsNothingBelowWhatIsRight() {
+        final BlockState[][][] log = new BlockState[1][2][2];
+        log[0][0][0] = Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
+        log[0][0][1] = log[0][1][0] = Blocks.AIR.defaultBlockState();
+        log[0][1][1] = Blocks.OAK_PLANKS.defaultBlockState();
+        this.yard.file("below.schem", log);
+        this.yard.put(8, 65, 9, Blocks.OAK_PLANKS);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(20, new ItemStack(Items.OAK_LOG, 1));
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("w", "below.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 9), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 5; tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(8, 65, 7));
+        assertFalse("" + command.goal, command.goal.isInGoal(8, 65, 9));
     }
 
     /**
@@ -627,10 +739,112 @@ public class SwarmGroundTest {
         this.yard.put(10, 64, 5, Blocks.COBBLESTONE);
         this.yard.stand(14, 64, 9);
         this.start(SwarmTask.build("w", "hole.schem", new int[]{10, 64, 5}, new SwarmBox(10, 64, 5, 10, 64, 5), null, List.of()));
-        final PathingCommand command = this.builderTick(false);
+        assertNotNull(this.builderTick(false).goal);
+        final PathingCommand command = this.builderTick(true); // nor can he just walk there
         assertNotNull(command.goal);
         assertTrue("" + command.goal, command.goal.isInGoal(12, 64, 5));
         assertFalse("" + command.goal, command.goal.isInGoal(8, 64, 5));
+    }
+
+    /**
+     * The last hole in the ceiling waits until nothing that somebody has stood on is left below it. Where an upright log
+     * goes it's clicked onto just that, so it was put there and taken away again for ever
+     */
+    @Test
+    public void putsSomethingInARoomForTheLogAboveIt() {
+        final BlockState[][][] room = new BlockState[3][3][3];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 3; y++) {
+                for (int z = 0; z < 3; z++) {
+                    final boolean middle = x == 1 && z == 1;
+                    room[x][z][y] = (middle ? y == 2 ? Blocks.OAK_LOG : Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    this.yard.put(8 + x, 64 + y, 8 + z, middle ? Blocks.AIR : Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("room.schem", room);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_LOG, 1));
+        this.yard.stand(9, 64, 9);
+        this.start(SwarmTask.build("w", "room.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 66, 10), null, List.of()));
+        for (int y = 64; y < 66; y++) {
+            this.yard.stand(9, y, 9);
+            for (int tick = 0; tick < 50; tick++) {
+                final PathingCommand command = this.builderTick(false);
+                assertFalse(y + ": digs after " + tick, this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT));
+                if (tick > 5) { // it takes a few to look for places to stand
+                    assertNotNull(y + " after " + tick, command.goal);
+                    assertTrue(y + ": " + command.goal, command.goal.isInGoal(9, 66, 9));
+                }
+            }
+            this.yard.put(9, y, 9, Blocks.DIRT);
+        }
+    }
+
+    /**
+     * The others had built all around the one that was left. A build of its own opened a way in, a part said that it can't be done
+     */
+    @Test
+    public void opensAWayToWhatOthersHaveClosedIn() {
+        final BlockState[][][] cube = new BlockState[3][3][3];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 3; y++) {
+                for (int z = 0; z < 3; z++) {
+                    cube[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(8 + x, 64 + y, 8 + z, x == 1 && y == 1 && z == 1 ? Blocks.AIR : Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        cube[1][1][1] = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        this.yard.file("cube.schem", cube);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.getNonEquipmentItems().set(20, new ItemStack(Items.OAK_STAIRS, 1));
+        this.yard.stand(1, 64, 9);
+        this.start(SwarmTask.build("w", "cube.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 66, 10), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertFalse("gives up", this.builder.isPaused());
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(6, 64, 9) || command.goal.isInGoal(7, 65, 9) || command.goal.isInGoal(9, 67, 9));
+    }
+
+    /**
+     * What it takes to click on has a block above it, so nobody gets on top of that to put it there
+     */
+    @Test
+    public void putsSomethingUnderACeilingToClickOn() {
+        final BlockState[][][] heap = new BlockState[3][3][4];
+        for (final BlockState[][] slice : heap) {
+            for (final BlockState[] column : slice) {
+                Arrays.fill(column, Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        heap[0][1][1] = heap[2][1][1] = heap[2][1][0] = heap[1][1][2] = Blocks.AIR.defaultBlockState();
+        heap[1][0][1] = heap[1][1][0] = slab(SlabType.BOTTOM);
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 3; z++) {
+                    this.yard.put(8 + x, 64 + y, 8 + z, heap[x][z][y]);
+                }
+            }
+        }
+        heap[1][1][1] = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.HALF, Half.TOP);
+        this.yard.put(9, 65, 9, Blocks.AIR);
+        this.yard.file("heap.schem", heap);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.getNonEquipmentItems().set(20, new ItemStack(Items.OAK_STAIRS, 1));
+        this.yard.stand(1, 64, 9);
+        this.start(SwarmTask.build("w", "heap.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 67, 10), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertFalse("gives up", this.builder.isPaused());
+        assertNotNull(command.goal);
     }
 
     /**
@@ -703,6 +917,100 @@ public class SwarmGroundTest {
     /**
      * The first step up along a wall, in a corner of the room. One would have to stand in the other wall to look that way
      */
+    /**
+     * A door at 2, 64, 8 with a wall 11 long beside it, of which the far end is missing
+     */
+    private void leaveADoorOpen() {
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        final BlockState[][][] wall = new BlockState[12][1][2];
+        for (int x = 0; x < 12; x++) {
+            wall[x][0][0] = x == 0 ? door : Blocks.STONE_BRICKS.defaultBlockState();
+            wall[x][0][1] = x == 0 ? door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER) : Blocks.STONE_BRICKS.defaultBlockState();
+            if (x < 11) {
+                this.yard.put(2 + x, 64, 8, x == 0 ? door.setValue(DoorBlock.OPEN, true) : wall[x][0][0]);
+                this.yard.put(2 + x, 65, 8, x == 0 ? wall[x][0][1].setValue(DoorBlock.OPEN, true) : wall[x][0][1]);
+            }
+        }
+        this.yard.file("wall.schem", wall);
+        this.yard.stand(2, 64, 15);
+    }
+
+    private boolean goesToTheDoor(final SwarmTask task) {
+        for (int tick = 0; tick < 100; tick++) {
+            this.ground.look(task);
+            final PathingCommand command = this.builder.isActive() ? this.builderTick(false) : null;
+            if (command != null && command.goal != null && command.goal.isInGoal(2, 64, 9)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What comes last is cut in pieces no wider than ten
+     */
+    @Test
+    public void shutsTheDoorOfALargeBuilding() {
+        this.leaveADoorOpen();
+        final SwarmTask part = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(2, 64, 8, 8, 65, 8), null, List.of());
+        assertTrue("others still go through there", this.start(part).done);
+        this.ground.drop();
+        this.ground.quiet();
+        final SwarmTask side = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(0, 64, 6, 8, 67, 10), null, List.of());
+        assertEquals(1, this.start(side).extra);
+        assertTrue(this.goesToTheDoor(side));
+    }
+
+    @Test
+    public void shutsTheDoorBeforeItSaysThatItIsOutOfBlocks() {
+        this.leaveADoorOpen();
+        final SwarmTask all = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(0, 64, 6, 15, 67, 10), null, List.of());
+        this.start(all);
+        assertTrue(this.goesToTheDoor(all));
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        this.yard.put(2, 64, 8, door);
+        this.yard.put(2, 65, 8, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        for (int tick = 0; tick < 100 && this.builder.isActive(); tick++) {
+            this.builderTick(false);
+        }
+        final SwarmWork.Progress end = this.ground.look(all);
+        assertFalse(end.done);
+        assertFalse(end.busy);
+        assertEquals(0, end.extra);
+        assertEquals("{stone_bricks=2}", end.need.toString());
+    }
+
+    /**
+     * The last hole in a ceiling waits for the step below it, but nobody may break anything
+     */
+    @Test
+    public void closesARoomInTheEndThoughAStepIsLeftInThere() {
+        final BlockState[][][] box = new BlockState[3][3][4];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 3; z++) {
+                    final boolean isWall = x != 1 || z != 1 || y == 0 || y == 3;
+                    box[x][z][y] = (isWall ? Blocks.STONE_BRICKS : Blocks.AIR).defaultBlockState();
+                    if (isWall && !(x == 1 && y == 3 && z == 1)) {
+                        this.yard.put(6 + x, 64 + y, 6 + z, Blocks.STONE_BRICKS);
+                    }
+                }
+            }
+        }
+        this.yard.put(7, 65, 7, Blocks.DIRT);
+        this.yard.file("box.schem", box);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.STONE_BRICKS, 8));
+        this.yard.stand(12, 64, 12);
+        this.yard.set(this.yard.settings.allowBreak, false);
+        this.start(SwarmTask.build("w", "box.schem", new int[]{6, 64, 6}, new SwarmBox(6, 64, 6, 8, 67, 8), null, List.of()));
+        boolean goes = false;
+        for (int tick = 0; tick < 700 && !goes; tick++) {
+            final PathingCommand command = this.builderTick(false);
+            goes = command != null && command.goal != null && !command.goal.isInGoal(12, 64, 12);
+        }
+        assertTrue(goes);
+    }
+
     @Test
     public void placesTheFirstStepInACorner() {
         for (int i = 6; i <= 9; i++) {

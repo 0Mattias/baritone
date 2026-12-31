@@ -714,6 +714,9 @@ public class PathExecutor implements IPathExecutor, Helper {
         if (!movement.toBreakCached.isEmpty()) {
             return null; // it's breaking
         }
+        if (movement.toPlaceCached != null && !movement.toPlaceCached.isEmpty()) {
+            return null; // nothing to land on yet
+        }
         Vec3i flatDir = new Vec3i(dir.getX(), 0, dir.getZ());
         int i;
         outer:
