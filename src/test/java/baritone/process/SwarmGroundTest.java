@@ -809,6 +809,34 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Stairs under the edge of a roof, and somebody else has yet to build the wall behind them. Done from the ground right
+     * away they closed that in, and nobody got to it any more
+     */
+    @Test
+    public void doesNotHangItBeforeAWallThatIsStillMissing() {
+        for (int z = 6; z < 11; z++) {
+            for (int y = 64; y < 67; y++) {
+                if (y != 66 || z != 8) {
+                    this.yard.put(9, y, z, Blocks.STONE_BRICKS);
+                }
+            }
+            this.yard.put(8, 67, z, Blocks.STONE_BRICKS); // the roof
+            this.yard.put(9, 67, z, Blocks.STONE_BRICKS);
+        }
+        this.yard.file("before.schem", new BlockState[][][]{{{Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.HALF, Half.TOP).setValue(StairBlock.FACING, Direction.NORTH)}}, {{Blocks.STONE_BRICKS.defaultBlockState()}}});
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(20, new ItemStack(Items.OAK_STAIRS, 1));
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("w", "before.schem", new int[]{8, 66, 8}, new SwarmBox(8, 66, 8, 8, 66, 8), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 10 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull("still from a step", command.goal);
+        assertFalse("" + command.goal, command.goal.isInGoal(8, 64, 8));
+    }
+
+    /**
      * What it puts there would be in the way of whoever builds the next part
      */
     @Test
