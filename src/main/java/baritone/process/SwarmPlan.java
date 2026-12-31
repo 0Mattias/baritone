@@ -160,6 +160,18 @@ final class SwarmPlan implements ISchematic {
         return this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ;
     }
 
+    /**
+     * The same for one of the tiles that a larger building is looked over in at the end. They reach up to above
+     * its roof, and the parts it's built in end at the last block of theirs
+     */
+    boolean isLastLook() {
+        return this.isAllOfIt() || this.area.maxY > this.building.maxY;
+    }
+
+    private static boolean isUpperHalf(final BlockState wanted) {
+        return wanted.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && wanted.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER;
+    }
+
     boolean isNear(final ItemEntity drop) {
         final BlockPos at = drop.blockPosition();
         return at.getX() >= this.building.minX - AROUND && at.getX() <= this.building.maxX + AROUND && at.getZ() >= this.building.minZ - AROUND && at.getZ() <= this.building.maxZ + AROUND;
@@ -344,12 +356,11 @@ final class SwarmPlan implements ISchematic {
      * all of it is about that
      */
     boolean isLeftOpen(final int x, final int y, final int z, final BlockState current) {
-        if (!current.hasProperty(BlockStateProperties.OPEN) || !this.isAllOfIt() || !this.building.has(x, y, z) || this.asTheyAre.contains(BlockPos.asLong(x, y, z))) {
+        if (!current.hasProperty(BlockStateProperties.OPEN) || !this.isLastLook() || !this.area.has(x, y, z) || !this.building.has(x, y, z) || this.asTheyAre.contains(BlockPos.asLong(x, y, z))) {
             return false;
         }
         final BlockState wanted = this.planned(x, y, z, current);
-        return wanted != null && !(wanted.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && wanted.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER)
-                && isRight(current, wanted) && BuilderProcess.isOpenOtherwise(current, wanted);
+        return wanted != null && !isUpperHalf(wanted) && isRight(current, wanted) && BuilderProcess.isOpenOtherwise(current, wanted);
     }
 
     /**
@@ -462,7 +473,7 @@ final class SwarmPlan implements ISchematic {
         private void one(final int x, final int y, final int z, final BlockState current) {
             final BlockState wanted = this.plan.wanted(x, y, z, current);
             if (wanted == null || isRight(current, wanted) && !this.liesWrong(x, y, z, current, wanted)) {
-                if (wanted != null && !wanted.isAir() && BuilderProcess.isOpenOtherwise(current, wanted) && wanted.getValue(BlockStateProperties.OPEN) && !this.plan.asTheyAre.contains(BlockPos.asLong(x, y, z))) {
+                if (wanted != null && !wanted.isAir() && !isUpperHalf(wanted) && BuilderProcess.isOpenOtherwise(current, wanted) && wanted.getValue(BlockStateProperties.OPEN) && !this.plan.asTheyAre.contains(BlockPos.asLong(x, y, z))) {
                     this.left++; // it's placed shut, and one more click opens it
                     this.extra++;
                 } else if (wanted != null && this.plan.isLeftOpen(x, y, z, current)) {
