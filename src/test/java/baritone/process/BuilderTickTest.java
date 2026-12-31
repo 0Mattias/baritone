@@ -1108,6 +1108,46 @@ public class BuilderTickTest {
      */
     @Test
     public void takesOutAFurnaceThatItHasJustPlaced() {
+        closesInAFurnace();
+        for (int i = 0; i < 2000 && wayIn() == null && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+        }
+        assertNotNull("says " + chat, wayIn());
+        assertFalse(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+    }
+
+    /**
+     * While the build was paused somebody may have put something in there
+     */
+    @Test
+    public void leavesFurnacesThatMayHoldSomethingAlone() {
+        closesInAFurnace();
+        builder.onTick(false, true);
+        builder.pause();
+        builder.onTick(false, true);
+        builder.resume();
+        for (int i = 0; i < 2000 && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+            assertTrue(wayIn() == null || ((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+        }
+        assertSays("Unable to do it");
+    }
+
+    @Test
+    public void leavesFurnacesBesideAHopperAlone() {
+        closesInAFurnace();
+        for (int x = 11; x < 13; x++) {
+            for (int z = 9; z < 13; z++) {
+                put(x, 66, z, Blocks.HOPPER);
+            }
+        }
+        for (int i = 0; i < 2000 && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+            assertTrue(wayIn() == null || ((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).stream().noneMatch(out -> ((BlockPos) out).getY() == 65));
+        }
+    }
+
+    private void closesInAFurnace() {
         BlockState furnace = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.WEST);
         set(settings.allowPlace, true);
         set(settings.allowBreak, true);
