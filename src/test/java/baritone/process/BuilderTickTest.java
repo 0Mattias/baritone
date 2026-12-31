@@ -1075,6 +1075,37 @@ public class BuilderTickTest {
     }
 
     /**
+     * One door in a hillside, and a whole house waited for it
+     */
+    @Test
+    public void oneBlockWithNoWayInDoesNotStopTheNextLayers() {
+        set(settings.allowPlace, true);
+        set(settings.buildInLayers, true);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (int x = 3; x < 6; x++) {
+            for (int y = 64; y < 67; y++) {
+                for (int z = 3; z < 6; z++) {
+                    put(x, y, z, x == 4 && y == 65 && z == 4 ? Blocks.AIR : Blocks.BEDROCK);
+                }
+            }
+        }
+        put(4, 67, 4, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.OAK_LOG, 64));
+        standAt(4, 64, 8);
+        BlockState rock = Blocks.BEDROCK.defaultBlockState();
+        builder.build("pocket", new StaticSchematic(new BlockState[][][]{{{log(Direction.Axis.X), rock, stone}}}), new Vec3i(4, 65, 4));
+        for (int i = 0; i < 40 && chat.stream().noneMatch(line -> line.contains("goes on with the next layer")); i++) {
+            builder.onTick(true, true); // no path there
+        }
+        assertSays("goes on with the next layer");
+        assertFalse("says " + chat, builder.isPaused());
+        put(4, 67, 4, Blocks.STONE);
+        ticks(20, i -> { });
+        assertTrue("says " + chat, builder.isPaused());
+    }
+
+    /**
      * Over a lake, layer by layer. He stopped at the first one, with all of the walls still to build
      */
     @Test
