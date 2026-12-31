@@ -4476,6 +4476,32 @@ public class BuilderTickTest {
     }
 
     /**
+     * It has to be placed from outside, and he had only tried it from in here
+     */
+    @Test
+    public void goesOutForADoorThatFacesTheOtherWay() {
+        set(settings.allowPlace, true);
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+        BlockState[][][] plan = {{{door, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)}}};
+        BlockPos.betweenClosed(3, 64, 3, 9, 68, 9).forEach(pos -> put(pos.getX(), pos.getY(), pos.getZ(), Blocks.AIR));
+        for (int z = 5; z <= 7; z++) {
+            for (int y = 64; y <= 66; y++) {
+                if (z != 6 || y == 66) {
+                    put(6, y, z, Blocks.STONE);
+                }
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_DOOR, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        standAt(7, 64, 6);
+        builder.build("door", new StaticSchematic(plan), new Vec3i(6, 64, 6));
+        for (int i = 0; i < 300 && !builder.isPaused() && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
+            builder.onTick(true, true);
+        }
+        assertNotNull("says " + chat, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+    }
+
+    /**
      * The searches ran out of time, and each took him to wherever it had got to. So there was never a word of no way at all
      */
     @Test
