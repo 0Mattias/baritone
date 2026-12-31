@@ -707,7 +707,7 @@ public class SwarmGroundTest {
             for (int y = 0; y < 3; y++) {
                 for (int z = 0; z < 3; z++) {
                     final boolean middle = x == 1 && z == 1;
-                    room[x][y][z] = (middle ? y == 2 ? Blocks.OAK_LOG : Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    room[x][z][y] = (middle ? y == 2 ? Blocks.OAK_LOG : Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
                     this.yard.put(8 + x, 64 + y, 8 + z, middle ? Blocks.AIR : Blocks.OAK_PLANKS);
                 }
             }
@@ -740,7 +740,7 @@ public class SwarmGroundTest {
         for (int x = 0; x < 3; x++) {
             for (int y = 0; y < 3; y++) {
                 for (int z = 0; z < 3; z++) {
-                    cube[x][y][z] = Blocks.OAK_PLANKS.defaultBlockState();
+                    cube[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
                     this.yard.put(8 + x, 64 + y, 8 + z, x == 1 && y == 1 && z == 1 ? Blocks.AIR : Blocks.OAK_PLANKS);
                 }
             }
