@@ -44,6 +44,17 @@ pub fn pond(bots: usize, seed: u64, wire: Wire, rods: u32) -> (Yard, Area) {
 pub fn over(y: &Yard, id: u32) -> bool { y.boss.stage(id).is_some_and(Stage::over) }
 pub fn right(y: &Yard, s: &Site) -> bool { let g = super::way::Grid::new(s); let (n, e) = super::bot::Bot::compare(&y.world, &g, s.area); n.is_empty() && e.is_empty() }
 
+/// The same with nothing in the chest: every bot has all that the building takes and half as much again.
+pub fn stocked(design: impl Fn(Pos) -> Arc<Site>, bots: usize, seed: u64, wire: Wire) -> (Yard, Arc<Site>) {
+    let s = design(HOUSE_AT);
+    let far = s.area.max;
+    let mut y = Yard::new(World::flat(far.x + 12, far.y + 10, far.z + 12, seed), bots, at(3, 3, 3), wire);
+    for b in &mut y.bots { b.bag = designs::bill(&s).into_iter().map(|(k, n)| (k, n + n / 2 + 2)).chain([("dirt".into(), 32)]).collect(); }
+    (y, s)
+}
+/// What each of them does right now, in a letter: builds, fetches or puts away, walks out of the way, or has nothing to do.
+pub fn letter(b: &super::bot::Bot) -> char { match b.doing() { "building" => if b.report.how == How::Going { 'b' } else { ',' }, "fetching" | "storing" => 'f', "making room" => 'w', _ => '.' } }
+
 /// Ticks to build it, from the order to the last look, or None if it wasn't right in time.
 pub fn build_time(design: Design, bots: usize, seed: u64, wire: Wire, cut: &Cut, trouble: Vec<(i64, Trouble)>) -> (Option<i64>, Yard, Arc<Site>) {
     let (mut y, s) = site(design, bots, seed, wire);

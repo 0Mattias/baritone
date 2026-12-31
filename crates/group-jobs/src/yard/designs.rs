@@ -67,6 +67,13 @@ pub fn tower(o: Pos) -> Arc<Site> {
     m.done("tower")
 }
 
+/// A house from a file with a block in each line: x y z name. Only to try it with, so what is wrong in there ends it.
+pub fn read(o: Pos, text: &str) -> Arc<Site> {
+    let mut m = Draw { o, want: BTreeMap::new() };
+    for l in text.lines() { let w: Vec<&str> = l.split_whitespace().collect(); let n = |i: usize| w[i].parse().expect("a number"); m.put(n(0), n(1), n(2), w[3]); }
+    m.done("file")
+}
+
 /// A floor, one block thick.
 pub fn floor(o: Pos, w: i32, d: i32) -> Arc<Site> {
     let mut m = Draw { o, want: BTreeMap::new() };

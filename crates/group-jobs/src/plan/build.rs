@@ -20,8 +20,27 @@ pub struct Cut {
     pub low: f64,
     /// Everybody works on everything, as without a planner. Only there to compare with.
     pub all: bool,
+    /// So many parts in each storey, unless they would get too small. Somebody without one has nothing to do until the storey stands.
+    pub each: usize,
 }
-impl Default for Cut { fn default() -> Self { Cut { blocks: 48, high: 10, wide: false, apart: 12., low: 2., all: false } } }
+impl Default for Cut { fn default() -> Self { Cut { blocks: 48, high: 10, wide: false, apart: 12., low: 2., all: false, each: 1 } } }
+
+/// As much as one bot builds without looking up. About what fits into its bag, with room for its tools.
+const ALONE: usize = 1000;
+/// How high the parts of several bots are, unless a floor is one higher or lower.
+const STOREY: i32 = 4;
+/// A storey isn't cut into parts of fewer blocks than this, only to have one for everybody.
+const SMALL: usize = 12;
+impl Cut {
+    /// One bot alone has nobody to share with, and is fastest when it sees all of it. Several get low parts, so that nobody
+    /// puts a roof over the place where somebody else still has to go, three for each two of them in all and one for each in
+    /// every storey. In simulation four bots took 68 seconds for a house of about 350 blocks that way, over 40 houses, and 85
+    /// with storeys of three and no more parts than that. Much smaller ones cost more in walks than they save.
+    pub fn for_crew(blocks: usize, bots: usize) -> Cut {
+        if bots <= 1 { return Cut { blocks: ALONE, high: 48, ..Cut::default() }; }
+        Cut { blocks: (2 * blocks).div_ceil(3 * bots).clamp(16, Cut::default().blocks), each: bots, high: STOREY, ..Cut::default() }
+    }
+}
 
 #[derive(Clone, Debug)]
 struct Part {
@@ -486,14 +505,16 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
     let pairs = pairs(&site.want);
     let mut y = whole.min.y;
     while y <= whole.max.y {
+        let next = floor_at(&site.want, y, cut.high, whole.max.y);
         // A storey lower where that keeps both halves of a door in one.
         let doors: Vec<i32> = pairs.iter().filter(|(a, b)| a.x == b.x && a.z == b.z).map(|(a, _)| a.y).collect();
-        let next = if cut.high > 1 && doors.contains(&(y + cut.high - 1)) && !doors.contains(&(y + cut.high - 2)) { y + cut.high - 1 } else { y + cut.high };
+        let next = if next - y > 1 && doors.contains(&(next - 1)) && !doors.contains(&(next - 2)) { next - 1 } else { next };
         let mut todo: Vec<Vec<Pos>> = vec![site.want.keys().copied().filter(|p| (y..next).contains(&p.y)).collect()];
+        let most = cut.blocks.min((todo[0].len() / cut.each.max(1)).max(SMALL)).max(1);
         while let Some(mut g) = todo.pop() {
             let Some(a) = Area::round(g.iter().copied()) else { continue };
             let [x, _, z] = a.size();
-            if g.len() <= cut.blocks && x.max(z) <= LONGEST || x.max(z) < 4 { groups.push(g); continue; }
+            if g.len() <= most && x.max(z) <= LONGEST || x.max(z) < 4 { groups.push(g); continue; }
             let along = |p: &Pos| if x >= z { p.x } else { p.z };
             g.sort_by_key(along);
             let middle = along(&g[g.len() / 2]);
@@ -526,6 +547,14 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
         }
         Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None }
     }).collect()
+}
+
+/// Where the next storey begins: right over a floor if one is about as high, and `high` further up if not.
+fn floor_at(want: &BTreeMap<Pos, Item>, y: i32, high: i32, top: i32) -> i32 {
+    let count = |y: i32| want.keys().filter(|p| p.y == y).count();
+    let flat = |y: i32| 2 * count(y) > 3 * count(y - 1).max(count(y + 1)).max(1);
+    if !(3..=5).contains(&high) { return y + high; }
+    [high, high + 1, high - 1].into_iter().map(|h| y + h).find(|n| *n > y + 1 && *n <= top && flat(n - 1)).unwrap_or(y + high)
 }
 
 /// Blocks that only come out right when the same bot places both: the halves of a door, a bed or a big chest, and the corner of
@@ -575,6 +604,19 @@ mod tests {
             for (a, b) in pairs(&site.want) { assert!(parts.iter().any(|p| p.area.has(a) && p.area.has(b)), "{blocks} {high} {a:?} {b:?}"); }
             for p in site.want.keys() { assert_eq!(parts.iter().filter(|q| q.area.has(*p)).count(), 1); }
         } }
+    }
+    #[test]
+    fn everybody_has_a_part_in_every_storey() {
+        // Two storeys of walls, 9 by 7, with a floor between them three blocks up and a roof.
+        let mut want: BTreeMap<Pos, Item> = BTreeMap::new();
+        for x in 0..9 { for z in 0..7 { for y in 0..8 { if [0, 3, 7].contains(&y) || x % 8 == 0 || z % 6 == 0 { want.insert(crate::place::at(x, y, z), "stone".into()); } } } }
+        let parts = |high| { let s = Site { name: "two".into(), area: Area::round(want.keys().copied()).unwrap(), want: want.clone() }; split(&s, &Cut { high, ..Cut::for_crew(want.len(), 4) }) };
+        for high in [3, 4, 5] {
+            let p = parts(high);
+            let begins: BTreeSet<i32> = p.iter().map(|p| p.area.min.y).collect();
+            assert_eq!(begins.iter().nth(1), Some(&4), "{high}: the second storey begins on the floor");
+            for y in [0, 4] { assert!(p.iter().filter(|p| p.area.min.y == y).count() >= 4, "{high}"); }
+        }
     }
     #[test]
     fn every_block_belongs_to_one_part() {

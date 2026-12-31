@@ -21,10 +21,6 @@ fn own(g: &Goods) -> plan::Goods { g.iter().map(|(k, n)| (k.as_str().into(), *n)
 /// The fleet's own `halt` has a `job` without a number, which is no task.
 fn task(job: &str) -> u64 { job.strip_prefix('w').and_then(|n| n.parse().ok()).unwrap_or(0) }
 
-/// As much as one bot builds without looking up. About what fits into its bag, with room for its tools.
-const ALONE: usize = 1000;
-/// How high the parts of several bots are.
-const STOREY: i32 = 3;
 /// Older reports than this say nothing about now. Bots send one every 10 ticks.
 const FRESH: i64 = 40;
 
@@ -51,11 +47,7 @@ impl Walkers for Crew {
                 let want: BTreeMap<Pos, plan::Item> = blocks.into_iter().map(|(p, b)| (pos(p).add(*x, *y, *z), b.as_str().into())).collect();
                 // A rim of air, so that scaffolding beside it is taken away.
                 let area = Box3::round(want.keys().copied()).ok_or_else(|| format!("{file} is empty"))?.grow(2, 0, 2);
-                // One bot alone has nobody to share with, and is fastest when it sees all of it. Several get low parts, so that nobody
-                // puts a roof over the place where somebody else still has to go, and three for each two of them. In simulation that
-                // took 31 seconds for a house of 226 blocks and 46 for a cottage. With twice as many it was 48 for the house, for all
-                // the walks in between, and with fewer 57 and more for the cottage, since some ran out of work.
-                let cut = if bots <= 1 { Cut { blocks: ALONE, high: 48, ..Cut::default() } } else { Cut { blocks: (2 * want.len()).div_ceil(3 * bots).clamp(16, Cut::default().blocks), high: STOREY, ..Cut::default() } };
+                let cut = Cut::for_crew(want.len(), bots);
                 let site = Arc::new(Site { name: file.clone(), area, want });
                 let id = self.add(file, Build::new(site.clone(), cut), instead)?;
                 self.sites.push((site, [*x, *y, *z], sum));
