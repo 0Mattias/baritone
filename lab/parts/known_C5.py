@@ -59,7 +59,7 @@ def run(lab, more):
     known_G4.control, known_G4.who_all, Yard.plan = control, seen, planned
     def shown(self, kind, seed, crew):
         r = build(self, kind, seed, crew); rows, says = tracks(held[-1].lines, self.names[:crew]); n = max(map(len, rows.values()), default=0) or 1
-        r["none"] = sum(v.count(".") for v in rows.values()) * r["secs"] / n; k = next((k for k, t in says if "look" in t), n); tail = sum(v[k:].count(".") for v in rows.values()) * r["secs"] / n; sums[0] += r["none"]; sums[1] += tail; sums[2] += (n - k) * r["secs"] / n
+        r["none"] = sum(v.count(".") for v in rows.values()) * r["secs"] / n; k = next((k for k, t in says if re.search("look it all|looking it all|climbed on", t)), n); tail = sum(v[k:].count(".") for v in rows.values()) * r["secs"] / n; sums[0] += r["none"]; sums[1] += tail; sums[2] += (n - k) * r["secs"] / n
         lab.say(f"  {kind} {seed}: no part {r['none']:.0f} of {r['secs'] * crew:.0f} bot-seconds, {tail:.0f} of them in the {(n - k) * r['secs'] / n:.0f} s after the first look\n" + "\n".join(f"      {b:<7}{v}" for b, v in rows.items()) + "\n      " + "; ".join(f"{a} {b}" for a, b in says)[:1800] + f"\n      wrong at the first look: {len(held[-1].first or [])} {held[-1].first}"[:1500])
         return r
     Yard.build = shown

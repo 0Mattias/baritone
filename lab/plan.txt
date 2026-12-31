@@ -1,5 +1,5 @@
-# everybody takes its own steps away before the first look
-S5h0 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 100 --minutes 32 --limit 300
-S5h1 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 110 --minutes 32 --limit 300
-S5h2 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 10 --minutes 32 --limit 300
-S5h3 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 20 --minutes 32 --limit 300
+# the controller as it is now: three houses for eight, heaps, and eight bots on one thing
+T5c | known_C5 | g28 | town --first 100 --rounds 2
+T5d | known_C5 | g28 | town --first 106 --rounds 2 --limit 500
+M5 | known_C5 | g28 | --kinds mix --crews 4,1 --n 12 --first 0 --minutes 32 --limit 180
+M58 | known_C5 | g28 | --kinds mix,house --crews 8 --bots 8 --small --n 6 --first 200 --minutes 30 --limit 240
