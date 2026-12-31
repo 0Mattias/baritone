@@ -5179,12 +5179,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return !sidesToClickOn(bcc, pos, desired).isEmpty();
     }
 
+    // the second half of a slab goes to the first one, not above or below it
+    private static boolean wouldJoin(BlockState there, Direction side, BlockState desired) {
+        return there.getBlock() instanceof SlabBlock && there.getBlock() == desired.getBlock()
+                && (side == Direction.UP && there.getValue(SlabBlock.TYPE) == SlabType.TOP || side == Direction.DOWN && there.getValue(SlabBlock.TYPE) == SlabType.BOTTOM);
+    }
+
     private Set<Direction> sidesToClickOn(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
         Set<Direction> sides = EnumSet.noneOf(Direction.class);
         for (Direction side : Direction.values()) {
             BlockPos against = pos.relative(side);
             if (isRightSide(side, desired) && !MovementHelper.isReplaceable(against.getX(), against.getY(), against.getZ(), bcc.bsi.get0(against), bcc.bsi)
-                    && isHighEnough(bcc, against, side, desired) && !isBehindUs(bcc, pos, side, desired)) {
+                    && !wouldJoin(bcc.bsi.get0(against), side, desired) && isHighEnough(bcc, against, side, desired) && !isBehindUs(bcc, pos, side, desired)) {
                 sides.add(side);
             }
         }
@@ -5928,7 +5934,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 // a carpet is too low to click on, so something else has to be there for a moment
                 boolean isTooLow = mayTakeOut && bcc.hasThrowaway && !on.equals(floor) && !MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi) && !isHighEnough(bcc, on, against, desired) && mayTakeOut(bcc, on, there);
                 boolean needsSupport = isTooLow || MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi);
-                if (isPartOf(there, desired) || needsSupport && (!mayPutBeside || body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !isTooLow && !canPutFooting(bcc, on, there))) {
+                if (isPartOf(there, desired) || wouldJoin(there, against, desired) || needsSupport && (!mayPutBeside || body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !isTooLow && !canPutFooting(bcc, on, there))) {
                     continue;
                 }
                 Set<BetterBlockPos> gone = isTooLow ? Stream.concat(body.stream(), Stream.of(on)).collect(Collectors.toSet()) : body;
