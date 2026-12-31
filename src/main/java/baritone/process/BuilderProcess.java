@@ -237,6 +237,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int footingLeft;
     private final Map<BetterBlockPos, Block> leftFooting = new HashMap<>(); // the same ones, beside the build
     private boolean stepsStay = true; // see staysForNow. until that's what keeps us from getting on
+    private boolean enoughToClimbOn; // in survival, without those that stand there already
+    private static final int RUNS_LOW = 32;
+    private static final int ENOUGH_AGAIN = 96;
     private boolean leftSteps; // of those, when we took them down
     private final Map<Long, Integer> planTops = new ConcurrentHashMap<>(); // of the plan, by column, see isOpenAbove
     private int ticksLookingPast;
@@ -2119,6 +2122,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         int usable = Baritone.settings().allowInventory.value || part ? 36 : 9; // without it, nothing gets to the hotbar
         approxPlaceable = approxPlaceable(usable);
+        int toClimbOn = ctx.player().getInventory().items.stream().limit(usable).filter(stack -> Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())).mapToInt(ItemStack::getCount).sum();
+        enoughToClimbOn = toClimbOn >= (enoughToClimbOn ? RUNS_LOW : ENOUGH_AGAIN);
         turnedThisTick = 0;
         turnedWasUnknown = turnedUnknown; // most of the time goes to those then
         turnedUnknown = false;
@@ -3049,7 +3054,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Each layer would wait until everything is gone that we've climbed on for the one before, and to get up there for that
      * takes more of them, for ever, or until the next layer needs the same ones again. Without layers it's the same up on a
      * roof. So what has nothing of the plan above it stays until the end, and goes with what stands beside the build. In
-     * survival there may not be enough blocks for that
+     * survival only in layers, and for as long as there are enough blocks for it
      */
     private boolean staysForNow(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState current, BlockState desired) {
         return stepsStay && !part && footing.containsKey(pos) && isThrowawayInTheWay(current, desired) && isStill(current.getBlock(), footing.get(pos))
@@ -3057,7 +3062,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean keepsStepsInPlan() {
-        return stepsStay && !part && !(inLayers() && Baritone.settings().layerOrder.value) && ctx.playerController().getGameType().isCreative();
+        return stepsStay && !part && !(inLayers() && Baritone.settings().layerOrder.value) && (ctx.playerController().getGameType().isCreative() || inLayers() && enoughToClimbOn);
     }
 
     private boolean isOpenAbove(int x, int y, int z) {
