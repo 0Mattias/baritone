@@ -251,6 +251,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean leftSteps; // of those, when we took them down
     private boolean allStepsStay; // see turnsToHisSteps
     private int ticksNothingBuilt;
+    private int newBefore;
+    private int ticksNothingNew; // what's put back into a hole he has made isn't, see lacksFew
     private int builtBefore;
     private static final int TOO_LONG = 600;
     private final Map<Long, Integer> planTops = new ConcurrentHashMap<>(); // of the plan, by column, see isOpenAbove
@@ -628,6 +630,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.allStepsStay = false;
         this.lookedOnceMore = false;
         this.ticksNothingBuilt = 0;
+        this.newBefore = 0;
+        this.ticksNothingNew = 0;
         this.ours.clear();
         this.furnacesToCome.clear();
         this.newFurnaces.clear();
@@ -2294,6 +2298,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BuilderCalculationContext bcc = new BuilderCalculationContext();
         if (recursions == 0) {
             turnsToHisSteps(bcc);
+            countNothingNew();
         }
         if (cameFrom == null) {
             cameFrom = ctx.playerFeet();
@@ -2474,8 +2479,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         closesGaps |= noWayToAny;
         noWayToAny = false;
+        boolean goesRound = isGoingRound(bcc);
+        if ((goesRound || ticksNothingNew > 2 * TOO_LONG + TICKS_ON_NEW_GROUND) && lacksFew(bcc)) {
+            ticksNothingNew = 0;
+            noWayToAny = true; // none that he'd get anywhere on, so it looks for all of them
+            boolean opens = opensAWayIn(bcc);
+            noWayToAny = false;
+            if (opens) {
+                getsOn();
+                return onTick(false, isSafeToCancel, recursions + 1);
+            }
+            if (looksOn) {
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
+        }
         boolean breaksTooMuch = brokenOther > MAX_BROKEN_OTHER || brokenGround > MAX_BROKEN_GROUND;
-        if (isGoingRound(bcc) || breaksTooMuch) {
+        if (goesRound || breaksTooMuch) {
             if (!breaksTooMuch && takesStepsNow(bcc)) {
                 getsOn();
                 return onTick(false, isSafeToCancel, recursions + 1);
@@ -3177,6 +3196,27 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 incorrectPositions = null;
             }
         }
+    }
+
+    private void countNothingNew() {
+        if (everRight.size() != newBefore) {
+            newBefore = everRight.size();
+            ticksNothingNew = 0;
+        } else if (!part && !takesBack && !takesFootingDown && !looksOn && wayIn == null) {
+            ticksNothingNew++;
+        }
+    }
+
+    /**
+     * The last brick of a wall, with others all around it. There were ways to it, one over the wall and one through it, and up
+     * on the first step to one of them the other was the shorter one. A whole keep waited for that brick
+     */
+    private boolean lacksFew(BuilderCalculationContext bcc) {
+        if (part || noWayInWith == built) {
+            return false;
+        }
+        long missing = incorrectPositions.stream().filter(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock).limit(MAX_LEFT_OVER + 1).count();
+        return missing > 0 && missing <= MAX_LEFT_OVER;
     }
 
     private boolean keepsStepsInPlan() {
@@ -5879,7 +5919,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private Optional<WayIn> findWayIn(BuilderCalculationContext bcc, BetterBlockPos pos, Map<BetterBlockPos, BlockState> before, Set<BetterBlockPos> onFoot) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
-        Function<BlockPos, BlockState> now = at -> before.getOrDefault(BetterBlockPos.from(at), ctx.world().getBlockState(at));
+        Function<BlockPos, BlockState> now = at -> before.getOrDefault(BetterBlockPos.from(at), bcc.bsi.get0(at));
         return waysIn(bcc, pos, desired, now, onFoot == null, false, onFoot).stream().sorted(Comparator.comparingDouble(way -> way.cost)).limit(MAX_LOOKS)
                 .filter(way -> hasEnoughFor(bcc, way.takeOut)).filter(way -> {
                     Map<BetterBlockPos, BlockState> then = new HashMap<>(before);
