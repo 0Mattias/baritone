@@ -4856,7 +4856,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean isClosedInStep(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        return desired != null && isStepInItsPlace(there, desired) && carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)
+        return desired != null && isStepInItsPlace(there, desired) && carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && bcc.breakCostMultiplierAt(pos.x, pos.y, pos.z, there) < COST_INF
                 && Arrays.stream(Direction.values()).map(pos::relative).noneMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, side.x, side.y, side.z, bcc.bsi.get0(side)));
     }
 
