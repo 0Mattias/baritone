@@ -5580,7 +5580,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         BetterBlockPos feet = ctx.playerFeet();
         boolean canStop = isSafeToCancel && standsStill();
-        List<BetterBlockPos> inTheWay = wayIn.takeOut.stream().filter(out -> !MovementHelper.isReplaceable(out.x, out.y, out.z, bcc.bsi.get0(out), bcc.bsi)).collect(Collectors.toList());
+        BetterBlockPos on = pos.relative(wayIn.against);
+        boolean isInItsPlace = wayIn.needsSupport && wayIn.takeOut.contains(on); // what we click on, where something else belongs
+        List<BetterBlockPos> inTheWay = wayIn.takeOut.stream().filter(out -> !MovementHelper.isReplaceable(out.x, out.y, out.z, bcc.bsi.get0(out), bcc.bsi)
+                && !(isInItsPlace && out.equals(on) && isHighEnough(bcc, on, wayIn.against, desired))).collect(Collectors.toList());
         LongOpenHashSet mayGo = new LongOpenHashSet(takenOut);
         if (isStepThere) {
             mayGo.add(BetterBlockPos.longHash(pos));
@@ -5596,8 +5599,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             incorrectPositions.stream().filter(step -> isThrowawayInTheWay(bcc.bsi.get0(step), bcc.getSchematic(step.x, step.y, step.z, bcc.bsi.get0(step)))).forEach(step -> mayGo.add(BetterBlockPos.longHash(step)));
         }
         if (wayIn.needsSupport) { // or he'd take it out on the way down from it, and put it there again, for ever
-            BetterBlockPos support = pos.relative(wayIn.against);
-            mayGo.remove(BetterBlockPos.longHash(support));
+            mayGo.remove(BetterBlockPos.longHash(on));
+            staysFree.remove(BetterBlockPos.longHash(on));
         }
         CalculationContext walk = new BuilderCalculationContext() {
             @Override
@@ -5635,9 +5638,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walk);
         }
-        BetterBlockPos on = pos.relative(wayIn.against);
         boolean lacksSupport = wayIn.needsSupport && MovementHelper.isReplaceable(on.x, on.y, on.z, bcc.bsi.get0(on), bcc.bsi);
-        if (wayIn.supportOn != null && !lacksSupport) {
+        if (wayIn.supportOn != null && !lacksSupport && !isInItsPlace) {
             onFooting(on);
         }
         if (lacksSupport && wayIn.supportOn == null) {
@@ -5823,23 +5825,26 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             for (Direction against : Direction.values()) {
                 BetterBlockPos on = pos.relative(against);
                 BlockState there = body.contains(on) ? Blocks.AIR.defaultBlockState() : now.apply(on);
-                boolean needsSupport = MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi);
-                if (isPartOf(there, desired) || needsSupport && (!mayPutBeside || body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !canPutFooting(bcc, on, there))) {
+                // a carpet is too low to click on, so something else has to be there for a moment
+                boolean isTooLow = mayTakeOut && bcc.hasThrowaway && !on.equals(floor) && !MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi) && !isHighEnough(bcc, on, against, desired) && mayTakeOut(bcc, on, there);
+                boolean needsSupport = isTooLow || MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi);
+                if (isPartOf(there, desired) || needsSupport && (!mayPutBeside || body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !isTooLow && !canPutFooting(bcc, on, there))) {
                     continue;
                 }
+                Set<BetterBlockPos> gone = isTooLow ? Stream.concat(body.stream(), Stream.of(on)).collect(Collectors.toSet()) : body;
                 boolean fromOnTop = needsSupport && Arrays.stream(Direction.values()).map(on::relative).noneMatch(beside -> !beside.equals(pos)
                         && (!hasFloor && beside.equals(floor) || MovementHelper.canPlaceAgainst(bcc.bsi, beside.x, beside.y, beside.z, now.apply(beside))));
                 double cost = (hasFloor ? 0 : 3) + (needsSupport ? 4 : 0) + (fromOnTop ? 1 : 0) + Math.sqrt(stand.distSqr(pos)) / 4; // from on top of it, or others would look cheaper until the very end
                 WayIn withoutTakingOut = ways.get(Collections.<BetterBlockPos>emptySet());
-                if (withoutTakingOut != null && withoutTakingOut.cost <= cost + body.size() * 10 // it won't be that one
+                if (withoutTakingOut != null && withoutTakingOut.cost <= cost + gone.size() * 10 // it won't be that one
                         || needsSupport && onFoot != null && Arrays.stream(Direction.values()).map(on::relative).noneMatch(beside -> !beside.equals(pos) && MovementHelper.canPlaceAgainst(bcc.bsi, beside.x, beside.y, beside.z, now.apply(beside)))) {
                     continue;
                 }
                 BlockState wouldBe = needsSupport ? Blocks.STONE.defaultBlockState() : there;
                 List<Vec3> clicks = clicksOn(on, wouldBe.getShape(ctx.world(), on), against);
                 // the same goes for one with nothing in the way that he can't walk away from. from the middle he sees whether there's something
-                int spots = withoutTakingOut != null && withoutTakingOut.cost <= cost + body.size() * 10 + LEAVES_A_STEP
-                        && withoutTakingOut.cost <= cost + body.size() * 10 + stepOut.computeIfAbsent(body, gone -> stepOutOf(bcc, stand, pos, desired, gone, now)) ? 1 : 9;
+                int spots = withoutTakingOut != null && withoutTakingOut.cost <= cost + gone.size() * 10 + LEAVES_A_STEP
+                        && withoutTakingOut.cost <= cost + gone.size() * 10 + stepOut.computeIfAbsent(gone, without -> stepOutOf(bcc, stand, pos, desired, without, now)) ? 1 : 9;
                 for (int spot = 0; spot < spots; spot++) {
                     Vec3 feet = new Vec3(stand.x + 0.5 + (spot / 3 + 1) % 3 * ASIDE - ASIDE, stand.y, stand.z + 0.5 + (spot % 3 + 1) % 3 * ASIDE - ASIDE); // the middle first
                     Vec3 eyes = feet.add(0, eyeHeight, 0);
@@ -5848,8 +5853,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (way.x * against.getStepX() + way.y * against.getStepY() + way.z * against.getStepZ() <= 0 || way.length() > reach) {
                             continue;
                         }
-                        Set<BetterBlockPos> out = new HashSet<>(body);
-                        BlockGetter world = with(cell -> cell.equals(pos) || out.contains(BetterBlockPos.from(cell)) ? Blocks.AIR.defaultBlockState() : cell.equals(on) ? wouldBe : !hasFloor && cell.equals(floor) ? Blocks.STONE.defaultBlockState() : now.apply(cell));
+                        Set<BetterBlockPos> out = new HashSet<>(gone);
+                        BlockGetter world = with(cell -> cell.equals(on) ? wouldBe : cell.equals(pos) || out.contains(BetterBlockPos.from(cell)) ? Blocks.AIR.defaultBlockState() : !hasFloor && cell.equals(floor) ? Blocks.STONE.defaultBlockState() : now.apply(cell));
                         BlockHitResult hit = clip(world, eyes, click);
                         while (mayTakeOut && hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(on) && out.size() < MAX_TAKEN_OUT
                                 && !hit.getBlockPos().equals(floor) && mayTakeOut(bcc, BetterBlockPos.from(hit.getBlockPos()), now.apply(hit.getBlockPos()))) {
@@ -5860,7 +5865,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             continue;
                         }
                         double all = cost + out.size() * 10 + (spot == 0 ? 0 : 0.1);
-                        if (ways.containsKey(out) && (ways.get(out).cost <= all || ways.get(out).cost <= all + stepOut.computeIfAbsent(out, gone -> stepOutOf(bcc, stand, pos, desired, gone, now)))
+                        if (ways.containsKey(out) && (ways.get(out).cost <= all || ways.get(out).cost <= all + stepOut.computeIfAbsent(out, without -> stepOutOf(bcc, stand, pos, desired, without, now)))
                                 || !hasAnyItemThatWouldPlace(desired, new BlockHitResult(click, against.getOpposite(), on, false), RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations()), slots, true, true, null).isPresent() || !Stream.of(new Vec3(ROUGHLY, 0, 0), new Vec3(-ROUGHLY, 0, 0), new Vec3(0, 0, ROUGHLY), new Vec3(0, 0, -ROUGHLY)).allMatch(off -> {
                             BlockHitResult about = clip(world, eyes.add(off), click);
                             return about.getType() == HitResult.Type.BLOCK && about.getBlockPos().equals(on) && about.getDirection() == against.getOpposite()
@@ -5881,7 +5886,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                                 continue;
                             }
                         }
-                        all += (needsSupport && supportOn == null && !fromOnTop ? 1 : 0) + stepOut.computeIfAbsent(out, gone -> stepOutOf(bcc, stand, pos, desired, gone, now));
+                        all += (needsSupport && supportOn == null && !fromOnTop ? 1 : 0) + stepOut.computeIfAbsent(out, without -> stepOutOf(bcc, stand, pos, desired, without, now));
                         if (!ways.containsKey(out) || ways.get(out).cost > all) {
                             ways.put(out, new WayIn(pos, stand, feet, against, needsSupport, supportOn, out, all, onFoot != null));
                         }
