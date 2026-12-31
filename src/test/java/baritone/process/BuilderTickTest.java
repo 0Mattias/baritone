@@ -4450,6 +4450,58 @@ public class BuilderTickTest {
         assertFalse(layers.inSchematic(1, 2, 0, Blocks.AIR.defaultBlockState()));
     }
 
+    /**
+     * In a tower with a round roof. He went up to it and down again for ever
+     */
+    @Test
+    public void opensTheWallForAStepThatHeHasShutIn() {
+        set(settings.allowPlace, true);
+        BlockState[][][] box = new BlockState[5][5][5];
+        LongOpenHashSet ours = (LongOpenHashSet) TestBaritone.get(BuilderProcess.class, builder, "ours");
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 5; y++) {
+                    boolean isWall = x == 0 || z == 0 || y == 0 || x == 4 || z == 4 || y == 4;
+                    box[x][z][y] = (isWall ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        Vec3i at = new Vec3i(4, 64, 4);
+        place(box, at);
+        put(5, 65, 6, Blocks.COBBLESTONE);
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.STONE, 64));
+        standAt(2, 64, 6);
+        builder.build("box", new StaticSchematic(box), at);
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 5; y++) {
+                    ours.add(BetterBlockPos.longHash(4 + x, 64 + y, 4 + z));
+                }
+            }
+        }
+        for (int i = 0; i < 300 && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
+            builder.onTick(true, true);
+        }
+        assertNotNull("no way to it: " + chat, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+        assertFalse(builder.isPaused());
+        LongOpenHashSet out = (LongOpenHashSet) TestBaritone.get(BuilderProcess.class, builder, "takenOut");
+        assertEquals("only what's in between", 1, out.size());
+        BlockPos opened = null;
+        for (BlockPos pos : BlockPos.betweenClosed(4, 65, 4, 8, 68, 8)) {
+            opened = out.contains(BetterBlockPos.longHash(pos.getX(), pos.getY(), pos.getZ())) ? pos.immutable() : opened;
+        }
+        assertNotNull("in the wall or the roof", opened);
+        put(opened.getX(), opened.getY(), opened.getZ(), Blocks.AIR); // it's out now, so he sees it
+        builder.onTick(false, true);
+        assertNotNull(TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+        put(5, 65, 6, Blocks.AIR);
+        PathingCommand closes = builder.onTick(false, true);
+        assertEquals(null, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+        assertFalse("and closes it again", builder.isPaused());
+        assertTrue(builder.isActive());
+    }
+
     @Test
     public void saysSoWhenABlockNeverBreaks() {
         put(8, 64, 9, Blocks.DIRT);
