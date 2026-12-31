@@ -1507,6 +1507,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean swimming = MovementHelper.isLiquid(bcc.bsi.get0(center)); // there's no climbing out through what we close above us
         boolean climbing = isClimbing() && !isLastOneAbove(center); // or that's what we'd climb up there for
         closesHoleAbove = false;
+        if (lastHoles == null && !part && !mayShutIn && incorrectPositions.size() <= MAX_LAST_HOLES) {
+            lastHoles = holesOnTheWayIn(bcc);
+        }
         for (int dx = -5; dx <= 5; dx++) {
             for (int dy = -5; dy <= 5; dy++) {
                 for (int dz = -5; dz <= 5; dz++) {
@@ -1557,6 +1560,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * With only something to take out left there are no holes, until we've just broken one to get in there
+     */
+    private LastHoles holesOnTheWayIn(BuilderCalculationContext bcc) {
+        Map<Boolean, List<BetterBlockPos>> isHole = incorrectPositions.stream().collect(Collectors.partitioningBy(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock));
+        return isHole.get(true).isEmpty() || isHole.get(false).isEmpty() || isHole.get(false).stream().anyMatch(pos -> !bcc.bsi.get0(pos).getFluidState().isEmpty())
+                ? null : new LastHoles(bcc, new HashSet<>(isHole.get(true)), isHole.get(false));
     }
 
     /**
@@ -4045,7 +4057,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         lastOne = placeable.size() == 1 && toTurn.isEmpty() && toBreak.isEmpty() && sourceLiquids.isEmpty() ? placeable.get(0) : null;
         Set<BetterBlockPos> holes = new HashSet<>(noRoom);
         holes.addAll(placeable);
-        lastHoles = part || mayShutIn || holes.isEmpty() || holes.size() + breakable.size() > MAX_LAST_HOLES || !sourceLiquids.isEmpty() || !flowingLiquids.isEmpty() ? null : new LastHoles(bcc, holes);
+        lastHoles = part || mayShutIn || holes.isEmpty() || holes.size() + breakable.size() > MAX_LAST_HOLES || !sourceLiquids.isEmpty() || !flowingLiquids.isEmpty() ? null : new LastHoles(bcc, holes, breakable);
         bcc.leaves = lastHoles != null && breakable.isEmpty() ? lastHoles.roomAround(feet) : null;
         digsFor.removeIf(pos -> !incorrectPositions.contains(pos) || gaveUpOn(pos));
         List<BetterBlockPos> waiting = new ArrayList<>();
@@ -4249,10 +4261,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final Map<BetterBlockPos, Boolean> known = new HashMap<>();
         private final boolean hasWorkInside;
 
-        private LastHoles(BuilderCalculationContext bcc, Set<BetterBlockPos> holes) {
+        private LastHoles(BuilderCalculationContext bcc, Set<BetterBlockPos> holes, List<BetterBlockPos> breakable) {
             this.bcc = bcc;
             this.holes = holes;
-            this.hasWorkInside = holes.stream().anyMatch(pos -> hasRoomBeside(pos, true) && !hasRoomBeside(pos, false));
+            // but not what we've climbed on. to get out again we'd put it there once more
+            this.hasWorkInside = Stream.concat(holes.stream(), breakable.stream().filter(pos -> !footing.containsKey(pos))).anyMatch(pos -> hasRoomBeside(pos, true) && !hasRoomBeside(pos, false));
         }
 
         /**

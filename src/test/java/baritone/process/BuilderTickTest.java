@@ -3644,6 +3644,40 @@ public class BuilderTickTest {
     }
 
     /**
+     * Dirt in a closed room, and he's on its roof. Each time he had broken a hole to get in there, he closed it again right
+     * away
+     */
+    @Test
+    public void leavesTheHoleOpenUntilItHasTakenOutWhatIsInThere() {
+        BlockState[][][] room = new BlockState[5][5][4];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 4; y++) {
+                    room[x][z][y] = (x == 0 || z == 0 || y == 0 || x == 4 || z == 4 || y == 3 ? Blocks.COBBLESTONE : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        Vec3i at = new Vec3i(8, 64, 8);
+        place(room, at);
+        put(10, 65, 9, Blocks.DIRT);
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        standAt(10, 68, 10);
+        builder.build("room", new StaticSchematic(room), at);
+        ticks(5, i -> { });
+        put(11, 67, 9, Blocks.AIR);
+        for (int i = 0; i < 10; i++) {
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue("closes it again", command.goal != null && goesInto(command, 11, 65, 9));
+        }
+        put(10, 65, 9, Blocks.AIR);
+        boolean closes = false;
+        for (int i = 0; i < 10; i++) {
+            closes |= builder.onTick(false, true).goal == null;
+        }
+        assertTrue("leaves it open", closes);
+    }
+
+    /**
      * What he climbed on to put the tip on a tower stands in a hole of the roof under it. Beside it there's only what is
      * right, so he can only take it out from above. He stood there and went down again to look for another way
      */
