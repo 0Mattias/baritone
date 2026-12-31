@@ -1135,6 +1135,19 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void leavesFurnacesAloneThatSomebodyStandsAt() {
+        closesInAFurnace();
+        TestPlayer somebody = TestBaritone.allocate(TestPlayer.class);
+        TestBaritone.set(Entity.class, somebody, "position", new Vec3(11.5, 64, 7.5));
+        TestBaritone.set(ClientLevel.class, player.level(), "players", Arrays.asList(player, somebody));
+        for (int i = 0; i < 2000 && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+            assertTrue(wayIn() == null || ((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+        }
+        assertSays("Unable to do it");
+    }
+
+    @Test
     public void leavesFurnacesBesideAHopperAlone() {
         closesInAFurnace();
         for (int x = 11; x < 13; x++) {
