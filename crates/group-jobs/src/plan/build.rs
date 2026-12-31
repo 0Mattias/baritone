@@ -461,6 +461,8 @@ impl Job for Build {
             let first = self.round == 0 && !self.cut.all && !std::mem::replace(&mut self.swept, true) && self.climbed.len() > 1;
             let stage = if first {
                 self.sweep(desk);
+                // Whoever can't get to one of them is asked again at the end, so nobody waits long for that now.
+                for p in &mut self.parts { p.tries = TRIES - 1; }
                 Stage::Going("looking for what they climbed on".into())
             }
             else if (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2) {
