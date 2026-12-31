@@ -1,5 +1,6 @@
-# the same houses with the old controller (4636fe285), to compare with the run before
-H5a | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 5 --first 112 --minutes 14 --limit 240
-H5b | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 5 --first 117 --minutes 14 --limit 240
-H5c | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 5 --first 122 --minutes 14 --limit 240
-H5d | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 104 --minutes 14 --limit 240
+# the corrected cut (bcbbd4c5f): the houses of the runs before, more of them, and three houses for eight bots
+P4a | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 100 --minutes 14 --limit 240
+P4b | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 104 --minutes 14 --limit 240
+P4c | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 108 --minutes 14 --limit 240
+P5a | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 5 --first 112 --minutes 14 --limit 240
+T9a | known_C4 | g27 | town --n 3 --first 100 --rounds 2
