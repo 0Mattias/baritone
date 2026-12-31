@@ -263,6 +263,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean breaksSneaking; // what we found to break is only in sight from lower down
     private int noWayRound; // those, in a row
     private static final int NO_WAY_TICKS = 200; // it may only be for a moment, like in water that still runs
+    private static final int NO_WAY_YET_TICKS = 60;
     private int ticksWithoutPath; // and without anything done
     private static final int GOING_ROUND_TICKS = 1200;
     private static final int CHANGED_TOO_OFTEN = 3;
@@ -2211,6 +2212,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (noWayToAny && !part) { // with a part, whoever gave it lets us put our footing further away first
             giveUpWhatDependsOnTheSpot(bcc);
+            if ((!undoneTooOften.isEmpty() || ticksWithoutPath >= NO_WAY_YET_TICKS) && noWayInWith != built && opensAWayIn(bcc)) { // the next searches would take as long, and find no more
+                noWayToAny = false;
+                noWayRound = 0;
+                ticksWithoutPath = 0;
+                return onTick(false, isSafeToCancel, recursions + 1);
+            }
             if (!undoneTooOften.isEmpty() && ++noWayRound >= UNDONE_TOO_OFTEN || ticksWithoutPath >= NO_WAY_TICKS) {
                 if (opensAWayIn(bcc)) {
                     noWayToAny = false;
@@ -2269,7 +2276,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
-        if (startsWithWhatHangs(bcc)) {
+        if (startsWithWhatHangs(bcc) || goesThroughAgain(bcc) && opensAWayIn(bcc)) {
             return onTick(false, isSafeToCancel, recursions + 1);
         }
         List<BlockState> desirableOnHotbar = new ArrayList<>();
@@ -4810,6 +4817,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
             return spare.containsKey(desired.getBlock().asItem()) && carries(desired.getBlock()) && staysInTheAir(desired);
         }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList()), onFoot, started);
+    }
+
+    /**
+     * Whether we've been through the same block twice to get to one of the last few, and it's back in its place
+     */
+    private boolean goesThroughAgain(BuilderCalculationContext bcc) {
+        return !part && noWayInWith != built && incorrectPositions.size() <= MAX_LEFT_OVER && undone.entrySet().stream().anyMatch(there -> there.getValue() - wentThrough.getOrDefault(there.getKey(), 0) >= 2)
+                && undone.keySet().stream().noneMatch(incorrectPositions::contains);
     }
 
     private Map<Item, Integer> throwaways(int slots) {
