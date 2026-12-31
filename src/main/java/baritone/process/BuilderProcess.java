@@ -4614,7 +4614,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (toPlace.isEmpty() && onlySteps && !turnedUnknown && bcc.hasThrowaway) {
             noStand.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos, Collections.emptySet())));
-            nearestWithGoals(inTheAir, pos -> goalsToPutSomethingBeside(bcc, pos, Collections.emptySet()), toPlace);
+            // what is right above another one of them would close that in
+            Set<BetterBlockPos> all = new HashSet<>(inTheAir);
+            nearestWithGoals(inTheAir.stream().filter(pos -> !all.contains(pos.below())).collect(Collectors.toList()), pos -> goalsToPutSomethingBeside(bcc, pos, Collections.emptySet()), toPlace);
+            if (toPlace.isEmpty()) {
+                nearestWithGoals(inTheAir, pos -> goalsToPutSomethingBeside(bcc, pos, Collections.emptySet()), toPlace);
+            }
         }
         if (toPlace.isEmpty() && onlySteps) {
             // from right beside it there was no way. it may take a step back, or something else to click on
