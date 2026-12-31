@@ -2,4 +2,4 @@
 G5b1 | known_G5 | g5b | --seeds 9,3,4,6,0,10,11,12,13,14,15,9,3 --crews 1 --limit 180 --minutes 32
 G5b4 | known_G5 | g5b | --seeds 9,3,4,6,0,10,11,9,3 --crews 4 --bots 4 --limit 180 --minutes 30
 G5bh | known_G4 | g5b | --kinds house --crews 4 --n 10 --first 20 --minutes 32 --limit 300
-G5br*2 | known_P | g5b vs g28 | random --n 25 --first {i}500
+G5br | known_P | g5b vs g28 | random --n 50 --first 1500
