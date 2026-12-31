@@ -1,5 +1,4 @@
-# waits of big castles, second by second
-B5-c0 | known_B5 | g28 | castle0
-B5-c1 | known_B5 | g28 | castle1
-B5-c4 | known_B5 | g28 | castle4,keep4
-B5-hall | known_B5 | g28 | hall4,hall0,late4
+# the ends of the castles, without waiting for the rest
+B5a-end1 | known_B5 | b5a vs g28 | castle1:20,castle1:14 --seconds 700
+B5a-end0 | known_B5 | g28 vs b5a | castle0:16,castle4:16 --seconds 700
+B5a-c1 | known_B5 | b5a | castle1
