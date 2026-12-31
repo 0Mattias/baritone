@@ -1,7 +1,4 @@
-# fortieth run: into walls in the Nether with twenty chunks of view, every tick printed; the castle and houses on group 27
-W-h1*4 | known_J | wall | --n 9 --view 20
-W-h1n*2 | known_J | wall | --n 9 --view 12
-W-routes*2 | flights | wall | routes --view 20
-W-castle4 | known_S3 | g27 | castle4
-W-high4s | known_S3 | g27 | high4s
-W-random*3 | known_P | g27 | random --n 25 --first {i}300
+# what four bots on one house wait for, with the controller as it is (4636fe285)
+H4a | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 100 --minutes 12 --limit 240
+H4b | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 104 --minutes 12 --limit 240
+H4c | known_C4 | g27 | --kinds house --crews 4 --bots 4 --n 4 --first 108 --minutes 12 --limit 240
