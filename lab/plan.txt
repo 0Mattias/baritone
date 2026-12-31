@@ -1,5 +1,4 @@
-# S5: does anything get worse. Creative big ones and little ones, against group 28
-S5c-random-1 | known_P | s5c vs g28 | random --n 25 --first 3100
-S5c-random-2 | known_P | g28 vs s5c | random --n 25 --first 3200
-S5c-keep4 | known_S3 | s5c | keep4
-S5c-high4s | known_S5 | s5c vs g28 | high4s
+# S5: with room for a fence that joins up, and what could get worse from that
+S5d-castle4s | known_S5 | s5d | castle4s
+S5d-random*2 | known_P | s5d vs g28 | random --n 25 --first 3{i}00
+S5d-castle4 | known_S3 | s5d | castle4
