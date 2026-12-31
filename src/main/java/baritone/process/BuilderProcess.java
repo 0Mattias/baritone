@@ -448,6 +448,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int wentThroughAt;
     private static final int TICKS_TO_GO_ON = 40;
     private static final int FROM_THERE = 5;
+    private LongOpenHashSet waitsForBelow; // see waitsForTheLayerBelow
+    private int waitsAt;
+    private ISchematic waitsIn;
     private List<Goal> onlyToBreak = Collections.emptyList(); // where we've been going as of the last tick, when there's nothing to place
     private boolean onlyFromOutside; // as of the last tick, some of the last holes
     private boolean mayShutIn; // there was no way that would have left us outside
@@ -589,6 +592,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             z -= this.schematic.lengthZ() - 1;
         }
         this.origin = new Vec3i(x, y, z);
+        this.waitsForBelow = null;
         if (onlySelection) { // once we know where everything ends up
             this.schematic = new SelectionSchematic(this.schematic, this.origin, baritone.getSelectionManager().getSelections());
         }
@@ -992,6 +996,35 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         hopeless.put(hash, there);
         return true;
+    }
+
+    /**
+     * From top to bottom, the upper half of a door, a torch or sand would come before what it stands on. It pauses then, with
+     * everything below still to build. So those come with the next layer
+     */
+    private LongOpenHashSet waitsForTheLayerBelow(ISchematic plan, int bottom) {
+        if (!Baritone.settings().layerOrder.value || bottom <= 0) {
+            return new LongOpenHashSet();
+        }
+        if (waitsForBelow != null && waitsAt == bottom && waitsIn == plan) {
+            return waitsForBelow;
+        }
+        LongOpenHashSet waits = new LongOpenHashSet();
+        for (int x = 0; x < plan.widthX(); x++) {
+            for (int z = 0; z < plan.lengthZ(); z++) {
+                BlockPos pos = new BlockPos(origin.getX() + x, origin.getY() + bottom, origin.getZ() + z);
+                BlockState current = ctx.world().getBlockState(pos);
+                BlockState desired = plan.inSchematic(x, bottom, z, current) ? plan.desiredState(x, bottom, z, current, approxPlaceable) : null;
+                if (desired != null && !(desired.getBlock() instanceof AirBlock) && (!desired.canSurvive(ctx.world(), pos)
+                        || desired.getBlock() instanceof FallingBlock && FallingBlock.isFree(ctx.world().getBlockState(pos.below())))) {
+                    waits.add(BetterBlockPos.longHash(x, bottom, z));
+                }
+            }
+        }
+        waitsForBelow = waits;
+        waitsAt = bottom;
+        waitsIn = plan;
+        return waits;
     }
 
     // where the only block is that keeps it from falling off, for some of those that do
@@ -2285,6 +2318,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 maxYInclusive = layer * layerHeight() - 1;
                 minYInclusive = 0;
             }
+            LongOpenHashSet waits = waitsForTheLayerBelow(realSchematic, minYInclusive);
             schematic = new ISchematic() {
                 @Override
                 public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
@@ -2293,7 +2327,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
                 @Override
                 public boolean inSchematic(int x, int y, int z, BlockState currentState) {
-                    return ISchematic.super.inSchematic(x, y, z, currentState) && y >= minYInclusive && y <= maxYInclusive && realSchematic.inSchematic(x, y, z, currentState);
+                    return ISchematic.super.inSchematic(x, y, z, currentState) && y >= minYInclusive && y <= maxYInclusive
+                            && !(y == minYInclusive && waits.contains(BetterBlockPos.longHash(x, y, z))) && realSchematic.inSchematic(x, y, z, currentState);
                 }
 
                 @Override
@@ -2444,6 +2479,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             // build repeat time
             layer = 0;
             origin = new BlockPos(origin).offset(repeat);
+            waitsForBelow = null;
             planTops = null;
             forgetUndone(); // it may want something else in the same place
             if (!Baritone.settings().buildRepeatSneaky.value) {
