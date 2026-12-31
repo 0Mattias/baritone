@@ -77,6 +77,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
@@ -5030,6 +5031,29 @@ public class BuilderTickTest {
         assertSays("Left 1 blocks standing");
     }
 
+    @Test
+    public void takesOutWhatStandsBesideALantern() {
+        set(settings.allowPlace, true);
+        BetterBlockPos step = new BetterBlockPos(11, 64, 3);
+        put(11, 64, 4, Blocks.LANTERN.defaultBlockState());
+        standAt(9, 64, 3);
+        lookingAt = step;
+        doneWithFooting(step);
+        assertTrue(chat.toString(), ticksUntilItClicks());
+    }
+
+    @Test
+    public void leavesWhatHoldsATorch() {
+        set(settings.allowPlace, true);
+        BetterBlockPos step = new BetterBlockPos(11, 64, 3);
+        put(11, 64, 4, Blocks.WALL_TORCH.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH));
+        standAt(9, 64, 3);
+        lookingAt = step;
+        doneWithFooting(step);
+        assertFalse(ticksUntilItClicks());
+        assertSays("Left 1 blocks standing");
+    }
+
     /**
      * What was left of a row along a wall hung up there with nothing below it, and stayed. It can go while he's not on it
      */
@@ -5054,7 +5078,7 @@ public class BuilderTickTest {
     }
 
     private boolean ticksUntilItClicks() {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 5 && builder.isActive(); i++) {
             builder.onTick(false, true);
             if (clicks()) {
                 return true;
