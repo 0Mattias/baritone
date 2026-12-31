@@ -1097,21 +1097,26 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static boolean hasNothingToHoldIt(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
         boolean hangs = desired.getBlock() instanceof LanternBlock && desired.getValue(LanternBlock.HANGING);
         boolean isCarpet = desired.getBlock() instanceof CarpetBlock;
-        Direction from = whatHolds(desired);
+        boolean isDoor = desired.getBlock() instanceof DoorBlock;
+        if (isDoor && isHalf(desired, DoubleBlockHalf.UPPER)) {
+            BlockState lower = bcc.getSchematic(pos.getX(), pos.getY() - 1, pos.getZ(), bcc.bsi.get0(pos.below()));
+            return lower != null && lower.getBlock() == desired.getBlock() && isHalf(lower, DoubleBlockHalf.LOWER) && hasNothingToHoldIt(bcc, pos.below(), lower);
+        }
+        Direction from = isDoor ? Direction.DOWN : whatHolds(desired);
         if (from == null) {
             return false;
         }
         BlockPos holder = pos.relative(from);
         BlockState there = bcc.bsi.get0(holder);
         BlockState wanted = bcc.getSchematic(holder.getX(), holder.getY(), holder.getZ(), there);
-        if (wanted == null) {
-            return false; // that may be anything
+        if (wanted == null) { // he doesn't put anything there, and over a lake nothing else would build then either
+            return bcc.bsi.worldContainsLoadedChunk(holder.getX(), holder.getZ()) && (there.getBlock() instanceof AirBlock || there.getBlock() instanceof LiquidBlock);
         }
         if (!(there.getBlock() instanceof AirBlock) && valid(there, wanted, false)) {
             wanted = there; // buildIgnoreExisting and the like leave that as it is
         }
         return isCarpet ? wanted.getBlock() instanceof AirBlock || hasNothingToHoldIt(bcc, holder, wanted)
-                : !wanted.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, hangs ? Direction.DOWN : Direction.UP, SupportType.CENTER);
+                : !wanted.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, hangs ? Direction.DOWN : Direction.UP, isDoor ? SupportType.FULL : SupportType.CENTER);
     }
 
     /**
@@ -3262,7 +3267,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (incorrectPositions == null) {
             fullRecalc(bcc);
-            if (incorrectPositions.isEmpty() && missing.isEmpty() && inTheWay.isEmpty() && wouldNotStay.isEmpty() && outsideWorld == 0) {
+            if (!isLackingAnything()) {
                 return false;
             }
         }
@@ -3270,7 +3275,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (incorrectPositions.isEmpty()) {
             fullRecalc(bcc);
         }
-        return !incorrectPositions.isEmpty() || !missing.isEmpty() || !inTheWay.isEmpty() || !wouldNotStay.isEmpty() || outsideWorld > 0;
+        return isLackingAnything();
+    }
+
+    // what nobody can place doesn't keep the next layer from being built, he says so once all of them are done
+    private boolean isLackingAnything() {
+        return !incorrectPositions.isEmpty() || !missing.isEmpty() || !inTheWay.isEmpty()
+                || (!wouldNotStay.isEmpty() || outsideWorld > 0) && !(inLayers() && layer * layerHeight() < stopAtHeight);
     }
 
     // on the way through it, or as it was placed. far away we don't see it any more, so remember it
