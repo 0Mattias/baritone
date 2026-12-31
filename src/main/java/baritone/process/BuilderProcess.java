@@ -6179,6 +6179,19 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return mayGo.contains(BetterBlockPos.longHash(x, y, z)) ? super.breakCostMultiplierAt(x, y, z, current) : COST_INF;
             }
         };
+        if (desired.getBlock() instanceof AirBlock) { // all of it from that one place, he sees the step from there and hardly from any other
+            if (!canStop || !feet.equals(wayIn.stand)) {
+                return new PathingCommandContext(new GoalBlock(wayIn.stand), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walk);
+            }
+            inTheWay.add(pos);
+            Optional<BetterBlockPos> next = inTheWay.stream().filter(out -> seenFromHere(out).isPresent()).findFirst();
+            if (!next.isPresent()) {
+                ticksAtTheWayIn++;
+                walkTo(wayIn.spot, 0.05);
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
+            inTheWay = Collections.singletonList(next.get());
+        }
         if (!inTheWay.isEmpty()) {
             if (canStop) {
                 for (BetterBlockPos out : inTheWay) {
