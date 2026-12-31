@@ -785,7 +785,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.update(task);
         }
         if (walk.state() == SwarmWalkProcess.State.NO_WAY && this.jumpHelps(drop.blockPosition().getY())) {
-            this.jumpsDown = true;
+            this.jumpDown(drop.blockPosition().getY());
             this.update(task);
             walk.drop();
         }
