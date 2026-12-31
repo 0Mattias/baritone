@@ -107,6 +107,8 @@ pub struct Build {
     gone: BTreeSet<String>,
     /// Who has worked on it, and may still carry some of its material when it's done.
     helped: BTreeSet<String>,
+    /// Whether everybody has taken its own steps away before the first look.
+    swept: bool,
     /// What they have taken to climb with, which may be nothing that the building is made of.
     lent: BTreeSet<Item>,
     /// Since when they bring that back.
@@ -140,7 +142,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -342,6 +344,17 @@ impl Build {
         out.extend(own);
         self.parts = out;
     }
+    /// Everybody who has climbed takes away what is left of that, all of them at once. Nobody else sees which dirt beside it was
+    /// put there to climb on. Says whether there is somebody to ask.
+    fn sweep(&mut self, desk: &Desk) -> bool {
+        let (climbed, away): (Vec<String>, Vec<String>) = std::mem::take(&mut self.climbed).into_iter().partition(|b| desk.bots.get(b).is_some_and(|b| b.here()));
+        for b in &climbed { self.gone.remove(b); }
+        self.gone.extend(away);
+        if climbed.is_empty() { return false; }
+        self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None }).collect();
+        self.joined = true;
+        true
+    }
     /// Asks for a look at every part that nobody has looked at. Says whether some are still open.
     fn look(&mut self, desk: &mut Desk) -> bool {
         let mut open = false;
@@ -444,7 +457,13 @@ impl Job for Build {
             let steps = self.parts.iter().filter(|p| p.only.is_some()).map(|p| p.extra).sum::<u32>();
             let short = self.missing(&got);
             if self.better.is_none() { self.short = short.clone(); }
-            let stage = if (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2) {
+            // Whoever looks first sees only its own steps, and the others' would come to light one round after the other.
+            let first = self.round == 0 && !self.cut.all && !std::mem::replace(&mut self.swept, true) && self.climbed.len() > 1;
+            let stage = if first {
+                self.sweep(desk);
+                Stage::Going("looking for what they climbed on".into())
+            }
+            else if (self.round == 0 || self.worked) && self.round < ROUNDS && (lost == 0 || self.round < 2) {
                 // Look at all of it once more, in tiles that reach from the ground to the top.
                 self.round += 1;
                 self.worked = false;
@@ -462,17 +481,9 @@ impl Job for Build {
             else if self.parts.iter().any(|p| p.extra > 0) { Stage::Off("built, but something keeps going wrong".into()) }
             else if !left.is_empty() { self.waiting = true; Stage::Waiting(format!("everything else is built. It needs {}{}", say(&left), desk.stores.out_of_reach())) }
             else {
-                // Nobody sees which dirt beside it was put there to climb on, but whoever has done that.
-                let (climbed, away): (Vec<String>, Vec<String>) = std::mem::take(&mut self.climbed).into_iter().partition(|b| desk.bots.get(b).is_some_and(|b| b.here()));
-                for b in &climbed { self.gone.remove(b); }
-                self.gone.extend(away);
-                if self.cut.all || climbed.is_empty() && self.gone.is_empty() { Stage::Done("built and looked over".into()) }
-                else if climbed.is_empty() || self.round >= ROUNDS { Stage::Done("built and looked over, but something that they climbed on may still be there".into()) }
-                else {
-                    self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None }).collect();
-                    self.joined = true;
-                    Stage::Going("looking for what they climbed on".into())
-                }
+                if self.cut.all || self.climbed.is_empty() && self.gone.is_empty() { Stage::Done("built and looked over".into()) }
+                else if self.round < ROUNDS && self.sweep(desk) { Stage::Going("looking for what they climbed on".into()) }
+                else { Stage::Done("built and looked over, but something that they climbed on may still be there".into()) }
             };
             // Whoever had nothing to do any more was let go with what it had left.
             let stage = match stage {
@@ -598,6 +609,20 @@ mod tests {
             for (a, b) in pairs(&site.want) { assert!(parts.iter().any(|p| p.area.has(a) && p.area.has(b)), "{blocks} {high} {a:?} {b:?}"); }
             for p in site.want.keys() { assert_eq!(parts.iter().filter(|q| q.area.has(*p)).count(), 1); }
         } }
+    }
+    #[test]
+    fn everybody_takes_its_own_steps_away_before_the_first_look() {
+        use crate::yard::{Wire, plays};
+        for seed in 1..5 {
+            let (mut y, s) = plays::site(designs::hall, 4, seed, Wire::default());
+            y.warm_up();
+            let id = y.boss.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 4)), None).unwrap();
+            assert!(y.run(plays::MOST, |y| plays::over(y, id)).is_some(), "{seed}: hangs");
+            assert!(plays::right(&y, &s), "{seed}: {:?}", y.boss.stage(id));
+            let said = |what: &str| y.notes.iter().position(|n| matches!(&n.1, Note::Job { stage: Stage::Going(t), .. } if t == what));
+            let (steps, look) = (said("looking for what they climbed on"), said("looking it all over"));
+            assert!(steps.is_some() && steps < look, "{seed}: {steps:?} {look:?}");
+        }
     }
     #[test]
     fn twelve_bots_share_three_houses() {

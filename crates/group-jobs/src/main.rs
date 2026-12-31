@@ -38,12 +38,17 @@ fn main() {
                 y.warm_up();
                 let id = y.boss.add("build", group_jobs::plan::build::Build::new(s.clone(), Cut::for_crew(s.want.len(), n)), None).expect("not stopped");
                 let (from, mut idle, mut rows, mut says, mut first) = (y.now, 0, vec![String::new(); n], vec![], None);
-                y.run(12_000, |y| {
+                // So many blocks are gone when it is looked over, as it goes in the game.
+                let gone: usize = std::env::var("GONE").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+                let mut watch = |y: &Yard, until_look: bool| {
                     idle += y.bots.iter().filter(|b| !matches!(letter(b), 'b' | 'f')).count() as i64;
                     if first.is_none() && y.boss.stage(id).is_some_and(|s| s.text().contains("look it all over")) { first = Some((y.now - from, idle)); }
                     if (y.now - from) % 20 == 0 { for (r, b) in rows.iter_mut().zip(&y.bots) { r.push(letter(b)); } if let Some(t) = y.boss.stage(id).map(|s| s.text().to_string()) && says.last().is_none_or(|(_, l)| *l != t) { says.push(((y.now - from) / 20, t)); } }
-                    over(y, id)
-                });
+                    over(y, id) || until_look && first.is_some()
+                };
+                y.run(12_000, |y| watch(y, true));
+                if gone > 0 { y.trouble.push((y.now, Trouble::Break { blocks: gone })); }
+                y.run(12_000, |y| watch(y, false));
                 (f, (y.now - from) / 20, idle / 20, over(&y, id) && right(&y, &s), y.clashes.len(), rows, says, first.unwrap_or_default())
             });
             let (mut secs, mut idle, mut good) = (0, 0, 0);

@@ -75,12 +75,14 @@ pub struct Bot {
     chest: Option<(i64, Vec<(Item, u32)>)>,
     line: Line,
     dice: super::dice::Dice,
+    /// The earth that it has put somewhere to climb on. To everybody else that is ground, as in Baritone.
+    steps: HashSet<Pos>,
     pub said: Vec<Up>,
 }
 
 impl Bot {
     pub fn new(id: &str, k: usize, at: Pos, seed: u64) -> Bot {
-        Bot { id: id.into(), k, at, to: at, spawn: at, hp: 20., bag: Goods::new(), rod: 0, online: true, frozen_until: 0, order: None, n: 0, report: Report::default(), time: Time::default(), sites: vec![], busy: 0, owed: 0., step: None, way: VecDeque::new(), placing: false, hold: 0, vain: HashMap::new(), blocked: None, best: (u32::MAX, 0), chest: None, line: Line::In, dice: super::dice::Dice::new(seed), said: vec![] }
+        Bot { id: id.into(), k, at, to: at, spawn: at, hp: 20., bag: Goods::new(), rod: 0, online: true, frozen_until: 0, order: None, n: 0, report: Report::default(), time: Time::default(), sites: vec![], busy: 0, owed: 0., step: None, way: VecDeque::new(), placing: false, hold: 0, vain: HashMap::new(), blocked: None, best: (u32::MAX, 0), chest: None, line: Line::In, dice: super::dice::Dice::new(seed), steps: HashSet::new(), said: vec![] }
     }
     pub fn body(&self) -> Body { Body { id: self.id.clone(), at: self.at, to: self.to } }
     pub fn room(&self) -> u32 { SLOTS.saturating_sub(slots(&self.bag)) }
@@ -236,6 +238,7 @@ impl Bot {
             // Somebody was faster, or stands there.
             if !w.free(p) || have(&self.bag, &name) == 0 || others.iter().any(|o| o.in_block(p)) { return back(self); }
             w.set(p, b);
+            if b == Block::Dirt { self.steps.insert(p); }
             self.take(&name, 1);
             self.did(deeds, now, Did::Place, p);
         }
@@ -289,10 +292,15 @@ impl Bot {
         (need, extra)
     }
 
+    fn sees(&self, w: &World, g: &Grid, area: Area) -> (Vec<(Pos, Block)>, Vec<Pos>) {
+        let (need, mut extra) = Bot::compare(w, g, area);
+        extra.retain(|p| w.get(*p) != Block::Dirt || self.steps.contains(p) || g.want(*p).is_some_and(|b| b.solid()));
+        (need, extra)
+    }
     #[allow(clippy::too_many_arguments)]
     fn build(&mut self, w: &mut World, others: &[Body], now: i64, site: &std::sync::Arc<Site>, area: Area, off: &[Area], deeds: &mut Vec<Deed>) {
         let grid = self.sites.iter().find(|(s, _)| std::sync::Arc::ptr_eq(s, site)).expect("heard with the order").1.clone();
-        let (need, extra) = Bot::compare(w, &grid, area);
+        let (need, extra) = self.sees(w, &grid, area);
         self.report.need = Goods::new();
         for (_, b) in &need { *self.report.need.entry(b.name().into()).or_default() += 1; }
         // What is wrong but still has to be replaced is needed too.
@@ -496,7 +504,7 @@ impl Bot {
         match what {
             Glance::Build { site, area } => {
                 let grid = match self.sites.iter().find(|(s, _)| std::sync::Arc::ptr_eq(s, site)) { Some((_, g)) => g.clone(), None => { let g = Rc::new(Grid::new(site)); self.sites.push((site.clone(), g.clone())); g } };
-                let (n, extra) = Bot::compare(w, &grid, *area);
+                let (n, extra) = self.sees(w, &grid, *area);
                 let mut need = Goods::new();
                 for (_, b) in n { *need.entry(b.name().into()).or_default() += 1; }
                 for p in &extra { if let Some(b) = grid.want(*p).filter(|b| b.solid()) { *need.entry(b.name().into()).or_default() += 1; } }

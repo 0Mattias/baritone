@@ -170,7 +170,9 @@ impl Yard {
     /// Never before what was sent earlier.
     fn arrives(&mut self, last: Option<i64>) -> i64 { (self.now + self.wire.ticks + self.world.dice.between(0, self.wire.late)).max(last.unwrap_or(0)) }
     fn look_for_clashes(&mut self) {
-        let parts: Vec<(usize, Area)> = self.bots.iter().enumerate().filter_map(|(k, b)| Some((k, b.part(self.now)?))).collect();
+        // Whoever takes away its own steps may do that everywhere.
+        let all = |b: &Bot| matches!(&b.order, Some(Order { act: Act::Build { site, area, .. }, .. }) if *area == site.area);
+        let parts: Vec<(usize, Area)> = self.bots.iter().enumerate().filter(|(_, b)| !all(b)).filter_map(|(k, b)| Some((k, b.part(self.now)?))).collect();
         for (i, (a, x)) in parts.iter().enumerate() { for (b, y) in &parts[..i] { if x.meets(y) { self.clashes.push((self.now, self.bots[*a].id.clone(), self.bots[*b].id.clone(), *x)); } } }
     }
 
