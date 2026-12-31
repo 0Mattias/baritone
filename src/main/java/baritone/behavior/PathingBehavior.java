@@ -227,7 +227,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             startToSwimOutOfLava();
         }
 
-        expectedSegmentStart = pathStart();
+        expectedSegmentStart = FirstSteps.beside(ctx, pathStart());
         baritone.getPathingControlManager().preTick();
         if (holdingOn) {
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false); // if the path wants that it says so again
