@@ -1658,4 +1658,65 @@ public class SwarmGroundTest {
         assertEquals("has no plan called house.txt", this.ground.begin(SwarmTask.build("w", "house.txt", CORNER, LEFT, null, List.of())));
         assertFalse(this.ground.isWorking());
     }
+
+    // a door in the north west corner of a building that is so wide
+    private static BlockState[][][] withADoor(final int wide, final BlockState door) {
+        final BlockState[][][] plan = new BlockState[wide][1][2];
+        for (final BlockState[][] x : plan) {
+            Arrays.fill(x[0], Blocks.AIR.defaultBlockState());
+        }
+        plan[0][0][0] = door;
+        plan[0][0][1] = door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+        return plan;
+    }
+
+    private void putDoor(final BlockState door, final boolean open) {
+        this.yard.put(8, 64, 8, door.setValue(DoorBlock.OPEN, open));
+        this.yard.put(8, 65, 8, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER).setValue(DoorBlock.OPEN, open));
+    }
+
+    /**
+     * From 7 blocks on a building is looked over in several tiles, and none of them is all of it
+     */
+    @Test
+    public void shutsTheDoorOfAWideHouseToo() {
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        this.yard.file("wide.schem", withADoor(7, door));
+        this.putDoor(door, true);
+        this.yard.stand(8, 64, 13);
+        final SwarmTask tile = SwarmTask.build("w", "wide.schem", new int[]{8, 64, 8}, new SwarmBox(6, 64, 6, 10, 67, 10), null, List.of());
+        assertFalse("nobody shuts the door", this.start(tile).done);
+        boolean goes = false;
+        for (int tick = 0; tick < 100 && !goes; tick++) {
+            final PathingCommand command = this.builderTick(false);
+            assertNotNull("it's done already", command);
+            goes = command.goal != null && command.goal.isInGoal(8, 64, 9);
+        }
+        assertTrue(goes);
+        this.putDoor(door, false);
+        this.ground.look(tile);
+        assertTrue(this.ground.look(tile).done);
+    }
+
+    /**
+     * Its lower half was left as it is, and the upper one counted for ever
+     */
+    @Test
+    public void aDoorThatIsToStandOpenAndThatNobodyGetsToIsLeft() {
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.OPEN, true);
+        this.yard.file("open.schem", withADoor(1, door));
+        this.putDoor(door, false);
+        this.yard.stand(8, 64, 15);
+        final SwarmTask part = SwarmTask.build("w", "open.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 8), null, List.of());
+        assertFalse(this.start(part).done);
+        boolean done = false;
+        for (int tick = 0; tick < 3000 && !done; tick++) {
+            if (this.builder.isActive()) {
+                this.builderTick(tick % 30 == 29); // no way
+            }
+            this.ground.tick();
+            done = this.ground.look(part).done;
+        }
+        assertTrue("goes on for ever", done);
+    }
 }
