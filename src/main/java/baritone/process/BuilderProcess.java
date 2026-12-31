@@ -6831,6 +6831,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final double placeIncorrectCost;
         private final SwarmPlan buildsTogether = partOf;
         private final LongOpenHashSet takenOut = BuilderProcess.this.takenOut;
+        private final boolean hasBuilt = !ours.isEmpty();
+        private final LongOpenHashSet steps = new LongOpenHashSet(); // those of dirt go like any other
         private LongOpenHashSet leaves; // the room we're in, when it's about to be closed. what we'd climb on in there would stay
 
         public BuilderCalculationContext() {
@@ -6850,6 +6852,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     .anyMatch(block -> !mayBreak(this, block.defaultBlockState()));
             // what we may not break again would spoil the build, so only when there's no other way at all
             this.placeIncorrectCost = placeBlockCost * Baritone.settings().placeIncorrectBlockPenaltyMultiplier.value * (forGood ? 10 : 1);
+
+            if (!part) {
+                footing.keySet().forEach(pos -> steps.add(pos.asLong()));
+            }
 
             this.jumpPenalty += 10;
             this.backtrackCostFavoringCoefficient = 1;
@@ -6877,6 +6883,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // not what the schematic only leaves out in its middle
         private boolean isBeyondTheEdge(int x, int y, int z) {
             return x < originX || y < originY || z < originZ || x >= originX + schematic.widthX() || y >= originY + schematic.heightY() || z >= originZ + schematic.lengthZ();
+        }
+
+        private boolean isRightBeside(int x, int y, int z) {
+            return y >= originY && y <= originY + schematic.heightY() && x >= originX - 1 && z >= originZ - 1 && x <= originX + schematic.widthX() && z <= originZ + schematic.lengthZ();
         }
 
         private boolean isRightBelow(int x, int y, int z) {
@@ -6985,8 +6995,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return COST_INF; // not under the wall either, there's nothing to put back in the ground
             } else if (buildsTogether != null && buildsTogether.isGround(x, y, z, current)) {
                 return mayBreakKept ? SwarmLimits.SPARED : COST_INF;
-            } else if (!part && isRightBelow(x, y, z) && GROUND.contains(current.getBlock())) {
-                return Baritone.settings().breakCorrectBlockPenaltyMultiplier.value; // nobody fills in the hole under the wall again
+            } else if (!part && GROUND.contains(current.getBlock()) && (isRightBelow(x, y, z) || isRightBeside(x, y, z)) && !steps.contains(BlockPos.asLong(x, y, z))) {
+                // nobody fills in the hole under the wall again, or in the hill beside it. what we break of our own does get back
+                return isRightBelow(x, y, z) && !mayBreakKept && hasBuilt ? COST_INF : Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
             } else {
                 return 1; // why not lol
             }
