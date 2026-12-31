@@ -1,4 +1,5 @@
-# survival castles, first look at S4's first mend
-S4a-high4s | known_S4 | S4a | high4s
-S4a-castle4s | known_S4 | S4a | castle4s
-S4a-tower | known_K | S4a | tower
+# survival castles with three mends, and the random little builds against group 27
+S4c-high4s | known_S4 | S4c | high4s
+S4c-castle4s | known_S4 | S4c | castle4s
+S4c-hall4s | known_S4 | S4c | hall4s,keep4s
+S4c-random*2 | known_P | S4c vs g27 | random --n 25 --first {i}300
