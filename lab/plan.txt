@@ -1,5 +1,5 @@
-# several houses for one crowd ("also build", with the old cut), and what is wrong when a house is first looked over
-T5a | known_C5 | g28 | town --first 100 --rounds 2
-T5b | known_C5 | g28 | town --first 106 --rounds 2
-B5h0 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 100 --minutes 32 --limit 300
-B5h1 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 110 --minutes 32 --limit 300
+# everybody takes its own steps away before the first look
+S5h0 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 100 --minutes 32 --limit 300
+S5h1 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 110 --minutes 32 --limit 300
+S5h2 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 10 --minutes 32 --limit 300
+S5h3 | known_C5 | g28 | --kinds house --crews 4 --n 10 --first 20 --minutes 32 --limit 300
