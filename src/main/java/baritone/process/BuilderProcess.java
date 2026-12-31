@@ -1880,8 +1880,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     boolean top = side == Direction.DOWN || side != Direction.UP && result.getLocation().y - Math.floor(result.getLocation().y) > 0.5D;
                     wouldBePlaced = wouldBePlaced.setValue(SlabBlock.TYPE, top ? SlabType.TOP : SlabType.BOTTOM);
                 }
-            } else if (!meme.canPlace()) {
-                continue;
+            } else if (!meme.canPlace() || connectsByItself(wouldBePlaced) && !placementPlausible(meme.getClickedPos(), wouldBePlaced)) {
+                continue; // a fence reaches over to what we stand on, and half a block up beside us
             }
             if (staysAnotherChest(wouldBePlaced, desired, meme.getClickedPos())) {
                 continue; // it has to be placed against that one

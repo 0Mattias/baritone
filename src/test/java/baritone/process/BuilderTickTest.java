@@ -2826,6 +2826,24 @@ public class BuilderTickTest {
         assertFalse(builder.placementPlausible(pos, open));
     }
 
+    /**
+     * It joins up with what he stands on, and is half a block higher. He clicked for it for a minute, half over the edge
+     */
+    @Test
+    public void needsRoomForAFenceThatReachesOverToUs() {
+        for (double north : new double[]{0, 0.35}) {
+            put(12, 64, 8, Blocks.STONE);
+            put(11, 64, 9, Blocks.STONE);
+            standAt(11, 65, 9);
+            world.body = new AABB(11.2, 65, 9.2 - north, 11.8, 66.8, 9.8 - north);
+            player.getInventory().setItem(0, new ItemStack(Items.SPRUCE_FENCE, 64));
+            builder.build("fence", new StaticSchematic(new BlockState[][][]{{{Blocks.SPRUCE_FENCE.defaultBlockState()}}}), new Vec3i(11, 64, 8));
+            ticks(3, i -> { });
+            PathingCommand command = builder.onTick(false, true);
+            assertEquals(north + " to the north he goes to " + command.goal, north == 0, command.goal == null); // null while he places it from here
+        }
+    }
+
     @Test
     public void saysThatTwoSmallChestsAreNoBigOne() {
         BlockState small = Blocks.CHEST.defaultBlockState(); // it looks north, so the left one goes on to the east
