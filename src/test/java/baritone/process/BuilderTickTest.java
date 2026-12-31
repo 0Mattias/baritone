@@ -1185,13 +1185,13 @@ public class BuilderTickTest {
     @Test
     public void putsSomethingWhereACarpetGoesForUpperStairs() {
         BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
-        BlockState carpet = Blocks.RED_CARPET.defaultBlockState();
+        BlockState carpet = Blocks.CARPET.red().defaultBlockState();
         BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
         set(settings.allowPlace, true);
         set(settings.allowBreak, true);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
         player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
-        player.getInventory().setItem(1, new ItemStack(Items.RED_CARPET, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.CARPET.red(), 64));
         player.getInventory().setItem(2, new ItemStack(Items.OAK_PLANKS, 64));
         player.getInventory().setItem(3, new ItemStack(Items.DIRT, 64));
         BlockState[][][] plan = {{{planks}, {carpet}, {stairs}, {carpet}, {planks}}, {{planks}, {planks}, {carpet}, {planks}, {planks}}};
