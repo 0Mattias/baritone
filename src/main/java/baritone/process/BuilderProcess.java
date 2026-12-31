@@ -6524,6 +6524,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (!hasThrowaway) {
                     return COST_INF;
                 }
+                if (part && !mayBreakKept) {
+                    return COST_INF; // somebody else comes with the right one, and digs ours out. in a house without a door it then lies inside for good
+                }
                 // we want it to be something that we don't have
                 // even more of a pain to place something wrong
                 return placeIncorrectCost * 1.5;
