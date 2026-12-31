@@ -1,25 +1,4 @@
-# forty-third run: group 30
-T-s1 | known_W5 | g30 vs g28 | --n 5
-T-s2 | known_W5 | g28 vs g30 | --n 5
-T-l | known_W5 | g30 vs g28 | --only L1,L2 --n 2 --again 3
-T-routes | flights | g30 | routes --view 20
-T-routesn | flights | g30 | routes --n 1
-T-castle0 | known_B5 | g30 | castle0
-T-castle1 | known_B5 | g30 | castle1 --seconds 3300
-T-castle4 | known_B5 | g30 | castle4
-T-keep | known_B5 | g30 | keep4,hall4
-T-castle4s | known_S5 | g30 | castle4s
-T-high4s | known_S5 | g30 | high4s,keep4s
-T-hall4s | known_S5 | g30 | hall4s
-T-random*3 | known_P | g30 | random --n 66 --first 1{i}00
-T-exact | known_P | g30 | exact --n 50
-T-trail | known_P | g30 | trail --seeds 1325,1241,1269,1311,704,1163,1140,1356,611,1207
-T-house*2 | known_G4 | g30 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32 --limit 300
-T-one | known_G4 | g30 | --kinds house --crews 1 --bots 1 --n 8 --first 10 --minutes 32
-T-heap1 | known_G5 | g30 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 1 --limit 180 --minutes 34
-T-heap4 | known_G5 | g30 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-T-heap8 | known_G4 | g30 | --kinds mix,house --crews 8 --bots 8 --small --n 6 --first 200 --minutes 30 --limit 240
-T-houses | together | g30 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-T-holes | known_E | g30 | holes,rooms,shell,box
-T-34 | batch34 | g30 | 4
-T-6 | batch56 | g30 | 6
+# B6: castles whole, steps that stay until the last layer
+B6a-c1 | known_B5 | b6a | castle1,castle4:14 --seconds 2700
+B6a-c4 | known_B5 | b6a | castle4,keep4
+B6a-keep | known_B5 | b6a | keep4,hall4

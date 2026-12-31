@@ -149,3 +149,4 @@ r26.1 6bfe68f3292b26a105fe67766586ef12412f9216 26.1.2 claude/fork-next-27-26.1
 r26.2 00be37eef899738a340fcc5bbe19fd89b1340ded 26.2 claude/fork-next-27-26.2
 g29 76e29f4137866e7af058712ef9b08b99c8454121 claude/fork-next-29: group 28 with a second reading's mends, castles, exact builds, heaps, walls in survival, a flight pressed against a wall
 g30 884465587096c73d7af9fcd876fc532868b09917 claude/fork-next-30: group 29 and the review's mends for groups 22 to 27
+b6a 9d811242e0f661020987f698f6ef1465cd3fd718 claude/known-B6: in layers, in creative, open steps stay until the last one
