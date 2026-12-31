@@ -226,7 +226,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> climbedOn = new HashSet<>(); // on that way. it goes last
     private int climbs;
     private static final int MAX_CLIMBS = 8;
-    private static final int MAX_CLIMBED_ON = 32; // for one of them
+    private boolean comesDownAgain; // from what we climbed on
+    private int climbedOnBefore; // when the last one was gone
+    private static final int MAX_CLIMBED_ON = 32; // for the next one
     private int ticksTakingDown; // since the last one
     private int footingLeft;
     private int ticksLookingPast;
@@ -2887,18 +2889,25 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             climbsToFooting = false;
             climbedOn.clear();
             climbs = 0;
+            climbedOnBefore = 0;
+            comesDownAgain = false;
             standsInVain.clear();
             inVainFor = 0;
             calcFailed = false; // that was on the way to something else
         }
         Set<BetterBlockPos> gone = footing.entrySet().stream().filter(there -> bcc.bsi.worldContainsLoadedChunk(there.getKey().x, there.getKey().z) && bcc.bsi.get0(there.getKey()).getBlock() != there.getValue()).map(Map.Entry::getKey).collect(Collectors.toSet());
-        if (footing.keySet().removeAll(gone) && !climbedOn.containsAll(gone)) {
+        boolean fewer = footing.keySet().removeAll(gone) && !climbedOn.containsAll(gone);
+        climbedOn.retainAll(footing.keySet());
+        if (fewer) {
             ticksTakingDown = 0;
             standsInVain.clear();
+            climbedOnBefore = climbedOn.size();
+            comesDownAgain = true;
         }
-        climbedOn.retainAll(footing.keySet());
+        climbedOnBefore = Math.min(climbedOnBefore, climbedOn.size());
         if (climbedOn.size() == footing.size()) {
             climbedOn.clear();
+            climbedOnBefore = 0;
             climbsToFooting = false;
         }
         if (calcFailed && !part && !climbsToFooting && !takesBack && ++climbs <= MAX_CLIMBS) {
@@ -2910,7 +2919,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         while (footing.keySet().removeAll(tops.stream().filter(pos -> !mayTakeDown(bcc, pos)).peek(pos -> footingLeft++).collect(Collectors.toList()))) {
             tops = topsOfFooting();
         }
-        if (footing.isEmpty() || calcFailed || climbedOn.size() > MAX_CLIMBED_ON || !Baritone.settings().allowBreak.value || ++ticksTakingDown > (climbsToFooting ? 3 : 1) * MAX_TICKS_TAKING_DOWN) {
+        if (footing.isEmpty() || calcFailed || climbedOn.size() > climbedOnBefore + MAX_CLIMBED_ON || !Baritone.settings().allowBreak.value || ++ticksTakingDown > (climbsToFooting ? 3 : 1) * MAX_TICKS_TAKING_DOWN) {
             footingLeft += footing.size();
             if (footingLeft > 0) {
                 say(String.format("Left %s blocks standing that I climbed on, I can't take them down from here", footingLeft));
@@ -2925,6 +2934,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             // what is furthest away first, and what we stand on last
             Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : tops.stream().filter(pos -> pos.y >= feet.y - 1).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(feet.below())))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
+            BetterBlockPos below = feet.below();
+            comesDownAgain &= climbedOn.contains(below);
+            if (!next.isPresent() && comesDownAgain && mayTakeDown(bcc, below) && seenFromHere(below).isPresent()) {
+                next = Optional.of(below); // or there'd be a new one standing for each that goes
+            }
             if (next.isPresent()) {
                 Tuple<Rotation, Boolean> look = seenFromHere(next.get()).get();
                 baritone.getLookBehavior().updateTarget(look.getA(), true);
