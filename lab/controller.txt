@@ -1,1 +1,1 @@
-9a38f437479122d3323ede2c359268494e15298c claude/building-lab-controller-3, several houses for one crowd
+4636fe28564147196bc233a5f00d33dcaed8abaa claude/building-lab-controller-2, version 4.3 without its window, pairs stay in one part
