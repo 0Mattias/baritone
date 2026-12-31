@@ -4515,6 +4515,38 @@ public class BuilderTickTest {
         assertNotNull("no way to it: " + chat, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
     }
 
+    /**
+     * He took out one, went off, and came back for the next with another hole
+     */
+    @Test
+    public void takesAllTheStepsOutThroughTheSameHole() throws ReflectiveOperationException {
+        shutsAStepIn();
+        put(5, 65, 7, Blocks.COBBLESTONE);
+        for (int i = 0; i < 300 && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
+            builder.onTick(true, true);
+        }
+        Object wayIn = TestBaritone.get(BuilderProcess.class, builder, "wayIn");
+        assertNotNull("no way to it: " + chat, wayIn);
+        BetterBlockPos first = (BetterBlockPos) field(wayIn, "pos");
+        BetterBlockPos stand = (BetterBlockPos) field(wayIn, "stand");
+        for (Object out : (Set<?>) field(wayIn, "takeOut")) {
+            put(((BetterBlockPos) out).x, ((BetterBlockPos) out).y, ((BetterBlockPos) out).z, Blocks.AIR);
+        }
+        put(first.x, first.y, first.z, Blocks.AIR);
+        standAt(stand.x, stand.y, stand.z);
+        builder.onTick(false, true);
+        Object next = TestBaritone.get(BuilderProcess.class, builder, "wayIn");
+        assertNotNull("goes off with the other one still in there", next);
+        assertEquals(stand, field(next, "stand"));
+        assertEquals(first.z == 6 ? 7 : 6, ((BetterBlockPos) field(next, "pos")).z);
+    }
+
+    private static Object field(Object of, String name) throws ReflectiveOperationException {
+        java.lang.reflect.Field field = of.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(of);
+    }
+
     private void shutsAStepIn() {
         set(settings.allowPlace, true);
         BlockState[][][] box = new BlockState[5][5][5];
