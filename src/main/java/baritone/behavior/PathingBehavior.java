@@ -773,7 +773,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     /**
      * On ice we slide on for two or three blocks after we've arrived. Sneaking doesn't stop that, but it keeps us from
-     * going over an edge
+     * going over an edge. The same when a movement that leans out over one is cancelled there
      *
      * @param ended Whether a path has just ended. At any other time it's the player who walks there
      */
@@ -783,13 +783,18 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         // the game itself takes anything slower for standing. since 1.21.5 it goes by both directions together
         boolean slides = player.onGround() && speed.horizontalDistance() >= 0.003D && ticksSliding < 100
                 && !player.getAbilities().flying && !player.isPassenger() && !baritone.getElytraProcess().isActive(); // that one wants to jump off
-        if (slides && (ticksSliding > 0 || ended && slidesOverAnEdge(speed))) {
+        if (slides && (ticksSliding > 0 || ended && (hangsOverAnEdge() || slidesOverAnEdge(speed)))) {
             ticksSliding++;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
         } else if (ticksSliding > 0) {
             ticksSliding = 0;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false);
         }
+    }
+
+    private boolean hangsOverAnEdge() {
+        BetterBlockPos below = ctx.playerFeet().below();
+        return !MovementHelper.canWalkOn(ctx, below) && PlacedBlocks.hurtsToFallPast(ctx, below);
     }
 
     private boolean slidesOverAnEdge(Vec3 speed) {

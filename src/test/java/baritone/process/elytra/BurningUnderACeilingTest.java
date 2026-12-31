@@ -68,6 +68,7 @@ public class BurningUnderACeilingTest {
         final ElytraProcess process = (ElytraProcess) ElytraProcess.create(game.baritone);
         terrain = new NetherPathfinderContext(1, null, game.world());
         flight = new ElytraBehavior(game.baritone, process, terrain, new BlockPos(-40, 60, 8), false);
+        TestBaritone.set(ElytraBehavior.class, flight, "timeLastCacheCull", System.currentTimeMillis()); // while it culls, it misses ticks
         for (int x = -4; x < 3; x++) {
             for (int z = -2; z < 3; z++) {
                 final Chunk chunk = ElytraTestGame.ground(GROUND);
@@ -160,6 +161,41 @@ public class BurningUnderACeilingTest {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Too close to the wall at too much speed, every direction hits it in the next tick. It went on looking into the wall
+     * then, and the firework pushed it in again on every tick
+     */
+    @Test
+    public void leavesTheWallItIsPushedAgainst() throws Exception {
+        game.lightFirework();
+        TestBaritone.set(ElytraBehavior.class, flight, "minimumBoostTicks", 20);
+        put(new Vec3(0, 60, 8), Vec3.ZERO);
+        game.await(flight.pathManager.pathToDestination());
+        for (final double away : new double[]{0, 0.05, 0.3}) {
+            Vec3 pos = new Vec3(WALL - 0.3 - away, 60, 8.5);
+            Vec3 motion = new Vec3(0.85, -0.05, 0.14);
+            int hits = 0;
+            for (int tick = 0; tick < 12; tick++) {
+                put(pos, motion);
+                game.firework.tickCount = 2 + tick;
+                final Rotation rotation = escape();
+                assertNotNull("no way " + away + " from the wall in tick " + tick, rotation);
+                final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
+                motion = ElytraBehavior.step(motion, look, rotation.getPitch());
+                if (pos.x + 0.3 + motion.x > WALL) {
+                    hits++;
+                    pos = new Vec3(WALL - 0.3, pos.y + motion.y, pos.z + motion.z);
+                    motion = new Vec3(0, motion.y, motion.z);
+                } else {
+                    pos = pos.add(motion);
+                }
+                motion = ElytraBehavior.boost(motion, look);
+            }
+            assertEquals(away + " from the wall", 1, hits);
+            assertTrue("still there", pos.distanceTo(new Vec3(WALL - 0.3 - away, 60, 8.5)) > 5);
         }
     }
 
