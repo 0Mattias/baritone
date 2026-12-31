@@ -152,6 +152,9 @@ public class MovementFallTest {
         fall = new MovementFall(baritone, SRC, new BetterBlockPos(5, 69, 5));
         MovementState state = tick(4.5, 71, 0, 0);
         assertTrue(presses(state, Input.SNEAK) && presses(state, Input.MOVE_FORWARD));
+        assertTrue(fall.safeToCancel(state));
+        state = tick(4.95, 71, 0.05, 0);
+        assertFalse("a tick later he hangs over the edge", fall.safeToCancel(state));
         state = tick(5.27, 71, 0, 0);
         assertEquals(MovementStatus.RUNNING, state.getStatus());
         assertTrue(presses(state, Input.SNEAK));

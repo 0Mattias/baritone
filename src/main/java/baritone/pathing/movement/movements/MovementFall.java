@@ -221,8 +221,8 @@ public class MovementFall extends Movement {
             return false;
         }
         placedBlocks.aboutToPlace(positionToPlace);
+        double out = howFarOut();
         Vec3 pos = ctx.player().position();
-        double out = (pos.x - src.x - 0.5) * (dest.x - src.x) + (pos.z - src.z - 0.5) * (dest.z - src.z);
         double aside = Math.abs(dest.x == src.x ? pos.x - src.x - 0.5 : pos.z - src.z - 0.5);
         if (out < FAR_OUT || aside > 0.2) {
             MovementHelper.moveTowards(ctx, state, dest);
@@ -250,6 +250,11 @@ public class MovementFall extends Movement {
             state.setStatus(MovementStatus.UNREACHABLE);
         }
         return false;
+    }
+
+    private double howFarOut() {
+        Vec3 pos = ctx.player().position();
+        return (pos.x - src.x - 0.5) * (dest.x - src.x) + (pos.z - src.z - 0.5) * (dest.z - src.z);
     }
 
     private static boolean isOn(HitResult hit, BlockPos pos, Direction side) {
@@ -354,7 +359,8 @@ public class MovementFall extends Movement {
     public boolean safeToCancel(MovementState state) {
         // if we haven't started walking off the edge yet, or if we're in the process of breaking blocks before doing the fall
         // then it's safe to cancel this
-        return ctx.playerFeet().equals(src) || state.getStatus() != MovementStatus.RUNNING;
+        // whoever asks may only do it a tick later, and by then we'd be out over the edge where the step goes
+        return ctx.playerFeet().equals(src) && (dest.y != src.y - 2 || howFarOut() < 0.2) || state.getStatus() != MovementStatus.RUNNING;
     }
 
     private static BetterBlockPos[] buildPositionsToBreak(BetterBlockPos src, BetterBlockPos dest) {
