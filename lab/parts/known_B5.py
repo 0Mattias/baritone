@@ -34,7 +34,7 @@ def whole(b, what, seconds):
     def look(): return {at(p): K.base(c) for p, c in b.cells(*box).items()}
     plan = {p: K.base(c) for p, c in cells.items()}
     def count(now): return [p for p, c in plan.items() if now.get(p) != c], [p for p, c in now.items() if p[1] >= 0 and c not in ("air", "?") and p not in plan], [p for p, c in now.items() if p[1] == -1 and c != "stone"]
-    b.t(f"#build {what}.schem {x} {y} {z}"); t0 = since = time.monotonic(); best = None; line = "no last word"; old = look(); rows = []; start = 0; waits = []; marks = []; steps = {}; hops = {}; undone = {}; far = idle = 0; tried = b.g.mark()
+    b.t(f"#build {what}.schem {x} {y} {z}"); t0 = since = time.monotonic(); best = tidy = None; line = "no last word"; old = look(); rows = []; start = 0; waits = []; marks = []; steps = {}; hops = {}; undone = {}; far = idle = 0; tried = b.g.mark()
     def tell(a, z_):
         "A wait: rows a to z_"
         part = rows[a:z_]; b.lab.say(f"  WAIT {what} {part[0][0]:.0f} to {part[-1][0]:.0f} s, {part[0][3]} missing {part[0][4]} too many"); out, last = [], None
@@ -50,6 +50,7 @@ def whole(b, what, seconds):
         miss, over, dug = count(now); n = (len(miss), len(over)); pos = [a - o for a, o in zip(s["pos"], (x, y, z))]
         if rows: far += math.dist(pos, rows[-1][1])
         rows.append((t - t0, pos, changes, *n, b.g.mark())); old = now
+        if best and len(miss) < 6 and (tidy is None or sum(n) < tidy): tidy = sum(n); n = min(n, (best[0], best[1] - 1))  # a step less, also while a block is out for the way
         if best is None or n < best:
             if t - since > LONG: waits.append((since - t0, t - since)); tell(start, len(rows))
             if best: idle = max(idle, t - since)

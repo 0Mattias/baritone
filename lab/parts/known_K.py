@@ -47,11 +47,12 @@ def job(b, name, cells, size, start, seconds=120, layers=0, creative=True, befor
     look = lambda: b.cells(x, y, z, x + w - 1, y + h - 1, z + l - 1)
     def count():
         now = look(); miss = [p for p, c in cells.items() if base(now.get((p[0] + x, p[1] + y, p[2] + z), "?")) != base(c)]; over = [(p[0] - x, p[1] - y, p[2] - z) for p, c in now.items() if c not in ("air", "?") and (p[0] - x, p[1] - y, p[2] - z) not in cells]; return miss, over
-    b.t(f"#build {file or name.split()[0]}.schem {x} {y} {z}"); t0 = time.monotonic(); best = None; since = t0; idle = 0; line = "no last word"; bad = (0, 0, 0); died = False
+    b.t(f"#build {file or name.split()[0]}.schem {x} {y} {z}"); t0 = time.monotonic(); best = tidy = None; since = t0; idle = 0; line = "no last word"; bad = (0, 0, 0); died = False
     while time.monotonic() - t0 < seconds:
         time.sleep(every); s = b.g.state(); died |= bool(s and (s["hp"] <= 0 or "d" in s["flags"])); said = b.said(END)
         miss, over = count(); n = (len(miss), len(over)); t = time.monotonic()  # what he climbed on goes at the end of each layer, that's work too
         if best is None or n < best: best, since = n, t
+        if len(miss) < 6 and (tidy is None or sum(n) < tidy): tidy, since = sum(n), t  # a step less, also while a block is out for the way
         idle = max(idle, t - since)
         if give and idle > 200 and seconds > 300: break  # nothing more to see
         if said or died: line = said[-1] if said else "died"; break
