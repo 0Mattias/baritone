@@ -2762,7 +2762,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return false; // that side can't be seen from there
         }
         BlockHitResult hit = world.clip(new ClipContext(eyes, click.add(way.scale(0.02)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, ctx.player()));
-        AABB us = ctx.player().getDimensions(Pose.CROUCHING).makeBoundingBox(eyes.subtract(0, ctx.player().getEyeHeight(Pose.CROUCHING), 0));
+        AABB us = ctx.player().getDimensions(Pose.CROUCHING).makeBoundingBox(eyes.subtract(0, ctx.player().getEyeHeight(Pose.CROUCHING), 0)).deflate(0.01); // we lean right up to it
         return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(on) && hit.getDirection() == against.getOpposite()
                 && hasAnyItemThatWouldPlace(desired, hit, RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations()), 36, true, false, us).isPresent();
     }
