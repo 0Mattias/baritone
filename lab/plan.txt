@@ -1,13 +1,16 @@
-# forty-fifth run: group 31
-R-routes | flights | h31 | routes --view 20
-R-routesn | flights | h31 | routes --n 1
-R-random*2 | known_P | h31 | random --n 66 --first 1{i}00
-R-random21 | known_P | h31 | random --n 66 --first 2100
-R-exact | known_P | h31 | exact --n 50
-R-castle4 | known_B5 | h31 | castle4
-R-castle0 | known_B5 | h31 | castle0
-R-hall | known_B5 | h31 | hall4,keep4
-R-hall2 | known_B5 | h31 | hall4,hall0
-R-houses | together | h31 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-R-34 | batch34 | h31 | 4
-R-6 | batch56 | h31 | 6
+# forty-sixth run: group 32
+U-castle4 | known_B5 | g32 | castle4
+U-castle0 | known_B5 | g32 | castle0
+U-castle1 | known_B5 | g32 | castle1
+U-hall | known_B5 | g32 | hall4,keep4
+U-hall0 | known_B5 | g32 | hall0
+U-castle4s | known_S7 | g32 | castle4s
+U-keep4s | known_S7 | g32 | keep4s,high4s
+U-random*2 | known_P | g32 | random --n 66 --first 1{i}00
+U-random21 | known_P | g32 | random --n 66 --first 2100
+U-exact | known_P | g32 | exact --n 50
+U-log | known_D7 | g32 | one --only log1,log3,log3up,log9,log3wall,log9wall --modes edge,creative,whole
+U-log4 | known_D7 | g32 | crew --only log9wall --modes whole --crew 4 --n 5
+U-houses | together | g32 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+U-34 | batch34 | g32 | 4
+U-6 | batch56 | g32 | 6
