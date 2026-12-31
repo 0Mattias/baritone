@@ -307,6 +307,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> closed = new HashSet<>(); // and what isn't. a room is asked about once for every place in it
     private Set<BetterBlockPos> goingToPlace = Collections.emptySet(); // as of the last tick
     private final Set<BetterBlockPos> turning = new HashSet<>(); // the same, with those of a part that have to be turned
+    private boolean footingInVain; // for a part, see isOnlyFooting
     private boolean keepsFooting; // on the way to put something beside one of those
     private List<BetterBlockPos> nothingToClickOn = Collections.emptyList(); // when that's all there is left to place
     private static final int MAX_STEPS_UP = 8; // he climbs up to those beside it
@@ -1797,7 +1798,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     @Override
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
-        noWayToAny = calcFailed && mayBreakKept;
+        boolean onlyWalked = part && takesFootingDown; // that found no way says nothing about the others
+        noWayToAny = calcFailed && mayBreakKept && !onlyWalked;
         if (noWayToAny) {
             noWayForPart = true;
             rooms = null; // then it has to be from in there after all
@@ -1815,7 +1817,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 && rooms.isShutIn(player.getBlockX(), Mth.floor(player.getY() + 0.1251), player.getBlockZ()));
         ticksLeftOpen = isSomebodyInThere ? ticksLeftOpen + 1 : 0;
         leavesAWayOut = isSomebodyInThere && ticksLeftOpen < MAX_TICKS_LEFT_OPEN;
-        if (calcFailed && !mayBreakKept && !(part && baritone.getSwarmProcess().jumpsDownFirst())) {
+        if (calcFailed && !mayBreakKept && !onlyWalked && !(part && baritone.getSwarmProcess().jumpsDownFirst())) {
             logDebug("Found no way that leaves everything else as it is");
             mayBreakKept = true;
             noWayAround++;
@@ -2025,6 +2027,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             logDirect("Repeating build in vector " + repeat + ", new origin is " + new BetterBlockPos(origin.getX(), origin.getY(), origin.getZ()));
             return onTick(calcFailed, isSafeToCancel, recursions + 1);
+        }
+        if (part) {
+            int before = footing.size();
+            if (!isOnlyFooting(bcc)) {
+                footing.clear();
+                takesFootingDown = false;
+                footingInVain = false;
+            } else if (!footingInVain) {
+                if (footing.size() < before) {
+                    ticksTakingDown = 0;
+                    standsInVain.clear();
+                }
+                PathingCommand toFooting = takeDownFooting(bcc, calcFailed, isSafeToCancel);
+                if (toFooting != null) {
+                    return toFooting;
+                }
+                footingInVain = true; // it takes something else to stand on, or a way through a wall
+            }
         }
         if (bcc.mayBreakKept != mayBreakKept) {
             bcc = new BuilderCalculationContext(); // one more is done, so the next search is to leave the others alone again
@@ -2591,7 +2611,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private boolean recalc(BuilderCalculationContext bcc) {
-        if (setsWhatOpens || takesFootingDown) { // looking at all of it every tick would freeze the game
+        if (setsWhatOpens || takesFootingDown && !part) { // looking at all of it every tick would freeze the game
             recalcNearby(bcc);
             if (incorrectPositions.isEmpty()) {
                 return false;
@@ -2652,8 +2672,29 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
     }
 
+    /**
+     * For a part, whether all there's left to do is to take away what somebody has climbed on. If each of those went on its
+     * own, the near ones first, he'd have to climb on new ones to get at those further out, for ever
+     */
+    private boolean isOnlyFooting(BuilderCalculationContext bcc) {
+        footing.clear();
+        for (BetterBlockPos pos : incorrectPositions) {
+            BlockState there = bcc.bsi.get0(pos);
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+            if (desired == null || there.getBlock() instanceof AirBlock && desired.getBlock() instanceof AirBlock) {
+                continue;
+            }
+            if (!isFooting(there, desired)) {
+                return false;
+            }
+            footing.put(pos, there.getBlock());
+        }
+        return !footing.isEmpty();
+    }
+
     private void forgetFooting() {
         footing.clear();
+        footingInVain = false;
         takesFootingDown = false;
         footingLeft = 0;
         givesUpWith = null;
@@ -2669,9 +2710,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private PathingCommand takeDownFooting(BuilderCalculationContext bcc, boolean calcFailed, boolean isSafeToCancel) {
         if (!takesFootingDown) {
-            footing.keySet().removeIf(pos -> bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)) != null);
-            if (part || footing.isEmpty()) {
-                footing.clear();
+            if (!part) {
+                footing.keySet().removeIf(pos -> bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)) != null);
+            }
+            if (footing.isEmpty()) {
                 return null;
             }
             takesFootingDown = true;
@@ -2686,13 +2728,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             standsInVain.clear();
         }
         Set<BetterBlockPos> tops = topsOfFooting();
+        footingLeft = part ? 0 : footingLeft; // all of them are looked at again in every tick
         while (footing.keySet().removeAll(tops.stream().filter(pos -> !mayTakeDown(bcc, pos)).peek(pos -> footingLeft++).collect(Collectors.toList()))) {
             tops = topsOfFooting();
         }
         if (footing.isEmpty() || calcFailed || !Baritone.settings().allowBreak.value || ++ticksTakingDown > MAX_TICKS_TAKING_DOWN) {
             footingLeft += footing.size();
             if (footingLeft > 0) {
-                logDirect(String.format("Left %s blocks standing that I climbed on, I can't take them down from here", footingLeft));
+                say(String.format("Left %s blocks standing that I climbed on, I can't take them down from here", footingLeft));
             }
             footing.clear();
             takesFootingDown = false;
