@@ -348,6 +348,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private ResourceKey<Level> dimension; // the one that origin is in, from the first tick on
     private int ticks;
     private int waitedToDry;
+    private List<BetterBlockPos> wetNow = Collections.emptyList(); // as of the last look, see isDrying
+    private final Set<BetterBlockPos> staysWet = new HashSet<>(); // of those, what a stream runs through however long we wait
     private List<Item> hotbarThatLacksIt; // while we wait for something that is only in the backpack
     private boolean saidItsInTheBackpack;
     private boolean fillsWater; // there was some to fill in right around us, when we last looked for something to do
@@ -1356,6 +1358,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void forgetWater() {
         wet.clear();
         wentBackTo.clear();
+        staysWet.clear();
         dams = new LongOpenHashSet();
     }
 
@@ -2565,6 +2568,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 goal = assemble(bcc, approxPlaceable);
                 if (goal == null && isDrying && waitedToDry++ < MAX_WAIT_TO_DRY) {
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                }
+                if (goal == null && isDrying && staysWet.addAll(wetNow)) {
+                    goal = assemble(bcc, approxPlaceable);
                 }
                 if (goal == null && (turnedUnknown || lookForStandsAgain)) {
                     if (!turnedUnknown) { // or it would look at the same few again in the next tick, and never get to the others
@@ -4650,6 +4656,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         // falling water stays for as long as its source does, which can be outside of the build. what goes
                         // there can be placed right into it, but there's nothing to do about it where we want air
                         sourceLiquids.add(pos);
+                    } else if (staysWet.contains(pos) && carries(desired.getBlock()) && containsBlockState(approxPlaceable, desired) && !gaveUpOn(pos)) {
+                        placeable.add(pos); // that pushes the water away
                     } else {
                         flowingLiquids.add(pos);
                     }
@@ -4660,6 +4668,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         });
         incorrectPositions.removeAll(outOfBounds);
         isDrying |= !flowingLiquids.isEmpty();
+        wetNow = flowingLiquids;
         BetterBlockPos feet = ctx.playerFeet();
         fillsWater = sourceLiquids.stream().anyMatch(pos -> Math.abs(pos.x - feet.x) <= 3 && Math.abs(pos.y - feet.y) <= 3 && Math.abs(pos.z - feet.z) <= 3);
         nothingToClickOn = placeable.isEmpty() ? inTheAir : Collections.emptyList();
@@ -6194,7 +6203,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             // dig for it only when there's nowhere else
             return new GoalStack(pos, fromAbove, room.isEmpty() ? Collections.emptySet() : not);
         }
-        if (!(ctx.world().getBlockState(pos).getBlock() instanceof AirBlock)) {  // TODO can this even happen?
+        if (!(ctx.world().getBlockState(pos).getBlock() instanceof AirBlock) && !staysWet.contains(BetterBlockPos.from(pos))) {  // TODO can this even happen?
             return new GoalPlace(pos);
         }
         boolean allowSameLevel = !(ctx.world().getBlockState(pos.above()).getBlock() instanceof AirBlock);
