@@ -718,6 +718,11 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     @Override
+    public int red() {
+        return ctx.player().hurtTime;
+    }
+
+    @Override
     public List<SwarmBot.Other> others() {
         final List<SwarmBot.Other> others = new ArrayList<>();
         for (final Player player : ctx.world().players()) {
@@ -728,7 +733,7 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
             final Vec3 at = player.getPositionCodec().decode(0, 0, 0);
             final AABB box = player.getBoundingBox().move(at.subtract(player.position()));
             final double reach = ctx.player().entityInteractionRange();
-            others.add(new SwarmBot.Other(player.getGameProfile().name(), at, player.isFallFlying(), box.distanceToSqr(ctx.player().getEyePosition()) < reach * reach));
+            others.add(new SwarmBot.Other(player.getGameProfile().name(), at, player.isFallFlying(), box.distanceToSqr(ctx.player().getEyePosition()) < reach * reach, player.hurtTime));
         }
         return others;
     }
