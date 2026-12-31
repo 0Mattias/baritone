@@ -1075,6 +1075,32 @@ public class BuilderTickTest {
         assertSays("1x " + lantern);
     }
 
+    /**
+     * Over a lake, layer by layer. He stopped at the first one, with all of the walls still to build
+     */
+    @Test
+    public void leavesOutADoorWithNothingUnderIt() {
+        set(settings.allowPlace, true);
+        set(settings.buildInLayers, true);
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState();
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        put(4, 64, 4, Blocks.AIR);
+        put(4, 65, 4, Blocks.AIR);
+        put(4, 66, 4, Blocks.AIR);
+        put(5, 65, 4, Blocks.STONE);
+        put(5, 66, 4, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_DOOR, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.STONE, 64));
+        standAt(4, 64, 8);
+        builder.build("over a lake", new StaticSchematic(new BlockState[][][]{{{door, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)}}, {{stone, stone}}}), new Vec3i(4, 65, 4));
+        ticks(5, i -> { });
+        assertSays("Nobody can place these like that");
+        assertFalse("says " + chat, builder.isPaused());
+        put(5, 66, 4, Blocks.STONE);
+        ticks(5, i -> { });
+        assertTrue(builder.isPaused());
+    }
+
     private void place(BlockState[][][] plan, Vec3i at) {
         for (int x = 0; x < plan.length; x++) {
             for (int z = 0; z < plan[x].length; z++) {
