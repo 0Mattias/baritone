@@ -81,6 +81,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -4380,6 +4381,46 @@ public class BuilderTickTest {
         builder.onTick(false, true);
         builder.onTick(false, true);
         assertFalse("says " + chat, builder.isPaused());
+    }
+
+    /**
+     * With the layer of a door's upper half it paused, "Missing materials", and all below was still to be built
+     */
+    @Test
+    public void fromTopToBottomADoorATorchAndSandComeWithTheLayerBelow() {
+        set(settings.allowPlace, true);
+        set(settings.buildInLayers, true);
+        set(settings.layerOrder, true);
+        BlockState[][][] plan = new BlockState[5][1][3];
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH);
+        for (int x = 0; x < 5; x++) {
+            Arrays.fill(plan[x][0], stone);
+        }
+        plan[1][0][1] = door;
+        plan[1][0][2] = door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+        plan[2][0][2] = Blocks.TORCH.defaultBlockState();
+        plan[3][0][2] = Blocks.SAND.defaultBlockState();
+        Vec3i at = new Vec3i(4, 64, 4);
+        for (int x = 0; x < 5; x++) {
+            put(4 + x, 66, 4, x == 0 || x == 4 ? Blocks.STONE : Blocks.AIR);
+            put(4 + x, 65, 4, Blocks.AIR);
+            put(4 + x, 64, 4, Blocks.AIR);
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.OAK_DOOR, 64));
+        player.getInventory().setItem(2, new ItemStack(Items.TORCH, 64));
+        player.getInventory().setItem(3, new ItemStack(Items.SAND, 64));
+        standAt(6, 64, 9);
+        builder.build("wall", new StaticSchematic(plan), at);
+        ticks(20, i -> { });
+        assertFalse("says " + chat, builder.isPaused());
+        ISchematic layers = (ISchematic) TestBaritone.get(BuilderProcess.class, builder, "schematic");
+        BlockState air = Blocks.AIR.defaultBlockState();
+        assertTrue("has gone on to the next layer " + chat, layers.inSchematic(0, 1, 0, air));
+        for (int x = 1; x < 4; x++) {
+            assertTrue("and those come now", layers.inSchematic(x, 2, 0, air));
+        }
     }
 
     @Test
