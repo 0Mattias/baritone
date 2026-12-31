@@ -136,6 +136,8 @@ public final class ElytraBehavior implements Helper {
     private Solution pendingSolution;
     // The rotation of the last solution, to hold on a tick that has none
     private Rotation lastRotation;
+    // Where the last solution would look on the ticks after it, see followTicks
+    private List<Rotation> plan = Collections.emptyList();
     private boolean solveNextTick;
 
     private long timeLastCacheCull = 0L;
@@ -824,6 +826,8 @@ public final class ElytraBehavior implements Helper {
             solution = null;
         }
 
+        this.plan = solution != null ? solution.plan : this.plan.isEmpty() ? this.plan : this.plan.subList(1, this.plan.size());
+
         if (this.deployedFireworkLastTick) {
             this.nextTickBoostCounter[solverContext.boost.isBoosted() ? 1 : 0]++;
             this.deployedFireworkLastTick = false;
@@ -931,6 +935,7 @@ public final class ElytraBehavior implements Helper {
         final NetherPath path = context.path;
         final int playerNear = landingMode ? path.size() - 1 : context.playerNear;
         final Vec3 start = context.start;
+        final List<Rotation> plan = this.plan;
         Solution solution = null;
 
         // first try for a strict solution that the flight can also carry on from (see canFollowPath), then for any
@@ -955,6 +960,19 @@ public final class ElytraBehavior implements Helper {
             final boolean bySurvival = attempt == 1 && !landingMode;
             Solution longest = null;
             int longestTicks = -1;
+            // slower than that it needs a firework, and not the rest of a glide
+            if (bySurvival && !plan.isEmpty() && (context.boost.isBoosted() || context.motion.length() >= Baritone.settings().elytraFireworkSpeed.value)) {
+                // the last solution had a way on from here. it can lead round a corner to where nothing can be aimed at yet
+                final int planTicks = this.planSurvival(context, plan, copyClear);
+                if (planTicks >= MIN_PLAN_TICKS) {
+                    longestTicks = planTicks;
+                    longest = new Solution(context, plan.get(0), null, false, false, true);
+                    longest.plan = plan.subList(1, plan.size());
+                    if (planTicks >= Baritone.settings().elytraSimulationTicks.value) {
+                        return longest;
+                    }
+                }
+            }
             final int relaxation = Math.max(attempt - 1, 0);
             final boolean mustFollow = attempt == 0;
             int[] heights = context.boost.isBoosted() ? new int[]{20, 10, 5, 0} : new int[]{0}; // attempt to gain height, if we can, so as not to waste the boost
@@ -1033,12 +1051,17 @@ public final class ElytraBehavior implements Helper {
                             if (pitch.survival > longestTicks) {
                                 longestTicks = pitch.survival;
                                 longest = new Solution(context, new Rotation(yaw, pitch.pitch), dest, true, pitch.forceUseFirework);
+                                longest.plan = this.planOf(context, i, dest, pitch.pitch);
                             }
                             continue;
                         }
 
                         // A solution was found with yaw AND pitch, so just immediately return it.
-                        return new Solution(context, new Rotation(yaw, pitch.pitch), dest, true, pitch.forceUseFirework);
+                        final Solution found = new Solution(context, new Rotation(yaw, pitch.pitch), dest, true, pitch.forceUseFirework);
+                        if (mustFollow && !landingMode) {
+                            found.plan = this.planOf(context, i, dest, pitch.pitch);
+                        }
+                        return found;
                     }
                 }
             }
@@ -1338,6 +1361,8 @@ public final class ElytraBehavior implements Helper {
 
     // How far ahead along the path canFollowPath aims
     private static final double FOLLOW_PATH_DISTANCE = 8;
+    // With less than this left of the last solution's plan, what only looks a few ticks ahead is as good
+    private static final int MIN_PLAN_TICKS = 5;
     // How many of a destination's pitches are tried for how long the flight could carry on from them, and how far
     // apart in the order they come in
     private static final int SURVIVAL_PITCHES = 10;
@@ -1381,6 +1406,8 @@ public final class ElytraBehavior implements Helper {
         public final boolean forceUseFirework;
         // a rotation from solveEscape, which leads nowhere but keeps the flight clear of blocks
         public final boolean escape;
+        // where it would look on the ticks after this one
+        public List<Rotation> plan = Collections.emptyList();
 
         public Solution(SolverContext context, Rotation rotation, Vec3 goingTo, boolean solvedPitch, boolean forceUseFirework) {
             this(context, rotation, goingTo, solvedPitch, forceUseFirework, false);
@@ -2066,17 +2093,35 @@ public final class ElytraBehavior implements Helper {
     // For how many ticks the flight could carry on along the path, as in canFollowPath, before it hits something
     private int followSurvival(final SolverContext context, final int index, final Vec3 dest, final float pitch, final boolean clearOfServerCopy) {
         if (!context.boost.isBoosted()) {
-            return this.followTicks(context, index, dest, pitch, 0, clearOfServerCopy);
+            return this.followTicks(context, index, dest, pitch, 0, clearOfServerCopy, Collections.emptyList(), null);
         }
         // a firework steers far better than a glide at the same speed, and when it burns out isn't known in advance.
         // whichever tick that is, the flight has to cope
         final int guaranteed = context.boost.getGuaranteedBoostTicks();
         final int maximum = context.boost.getMaximumBoostTicks();
-        final int ticks = this.followTicks(context, index, dest, pitch, guaranteed, clearOfServerCopy);
-        return maximum == guaranteed ? ticks : Math.min(ticks, this.followTicks(context, index, dest, pitch, maximum, clearOfServerCopy));
+        final int ticks = this.followTicks(context, index, dest, pitch, guaranteed, clearOfServerCopy, Collections.emptyList(), null);
+        return maximum == guaranteed ? ticks : Math.min(ticks, this.followTicks(context, index, dest, pitch, maximum, clearOfServerCopy, Collections.emptyList(), null));
     }
 
-    private int followTicks(final SolverContext context, final int index, final Vec3 dest, final float pitch, final int ticksBoosted, final boolean clearOfServerCopy) {
+    // Where the flight would look on the ticks after the next one, as followSurvival flew it
+    private List<Rotation> planOf(final SolverContext context, final int index, final Vec3 dest, final float pitch) {
+        final List<Rotation> looks = new ArrayList<>();
+        this.followTicks(context, index, dest, pitch, context.boost.getGuaranteedBoostTicks(), false, Collections.emptyList(), looks);
+        return looks.isEmpty() ? looks : looks.subList(1, looks.size());
+    }
+
+    // For how many ticks the flight could carry on with the plan of the last solution, and along the path after that
+    private int planSurvival(final SolverContext context, final List<Rotation> plan, final boolean clearOfServerCopy) {
+        final Vec3 near = context.path.getVec(context.playerNear);
+        final int guaranteed = context.boost.getGuaranteedBoostTicks();
+        final int maximum = context.boost.getMaximumBoostTicks();
+        final int ticks = this.followTicks(context, context.playerNear, near, 0, guaranteed, clearOfServerCopy, plan, null);
+        return maximum == guaranteed ? ticks : Math.min(ticks, this.followTicks(context, context.playerNear, near, 0, maximum, clearOfServerCopy, plan, null));
+    }
+
+    // held is where it looks for the first ticks, whatever dest is, and looks takes down where it looked on each
+    private int followTicks(final SolverContext context, final int index, final Vec3 dest, final float pitch, final int ticksBoosted, final boolean clearOfServerCopy,
+                            final List<Rotation> held, final List<Rotation> looks) {
         final NetherPath path = context.path;
         final int last = path.size() - 1;
         final int ticks = Baritone.settings().elytraSimulationTicks.value;
@@ -2086,7 +2131,7 @@ public final class ElytraBehavior implements Helper {
         AABB hitbox = context.boundingBox;
         int remainingTicksBoosted = ticksBoosted;
         // first towards dest with the pitch that was solved for, as simulate did, then along the path
-        boolean aiming = true;
+        boolean aiming = held.isEmpty();
         int next = index;
         Vec3 target = dest;
 
@@ -2102,12 +2147,16 @@ public final class ElytraBehavior implements Helper {
                 }
                 target = path.getVec(next);
                 delta = target.subtract(pos);
-                if (delta.lengthSqr() < 1) {
+                if (delta.lengthSqr() < 1 && i >= held.size()) {
                     break; // the end of the path
                 }
             }
-            final Rotation toTarget = RotationUtils.calcRotationFromVec3d(Vec3.ZERO, delta, ctx.playerRotations());
-            final Rotation rotation = aimProcessor.nextRotation(aiming ? toTarget.withPitch(pitch) : toTarget);
+            final Rotation toTarget = i < held.size() ? held.get(i) : RotationUtils.calcRotationFromVec3d(Vec3.ZERO, delta, ctx.playerRotations());
+            final Rotation look = aiming ? toTarget.withPitch(pitch) : toTarget;
+            if (looks != null) {
+                looks.add(look);
+            }
+            final Rotation rotation = aimProcessor.nextRotation(look);
             final Vec3 lookDirection = RotationUtils.calcLookDirectionFromRotation(rotation);
 
             motion = step(motion, lookDirection, rotation.getPitch());

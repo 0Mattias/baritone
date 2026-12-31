@@ -140,8 +140,8 @@ public class SimulatedFireworkTest {
     public void whatComesAfterIsFlownWithTheFireworkToo() throws Exception {
         final Vec3 dest = START.add(60, 0, 0); // straight at the wall
         final int near = flight.pathManager.getNear();
-        final int glide = (int) call("followTicks", context(), near, dest, 0F, 0, false);
-        final int boosted = (int) call("followTicks", context(), near, dest, 0F, 20, false);
+        final int glide = (int) call("followTicks", context(), near, dest, 0F, 0, false, List.of(), null);
+        final int boosted = (int) call("followTicks", context(), near, dest, 0F, 20, false, List.of(), null);
         assertTrue("with a firework it's at the wall sooner: " + boosted + " and " + glide, boosted < glide);
     }
 }
