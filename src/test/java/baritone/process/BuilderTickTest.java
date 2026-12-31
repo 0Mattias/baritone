@@ -2220,6 +2220,44 @@ public class BuilderTickTest {
     }
 
     /**
+     * The same between the floor inside and a walkway outside, with a fence on that. A keep stopped with two of those
+     */
+    @Test
+    public void opensAWayInToABrickBetweenAFloorAndAWalkway() {
+        set(settings.allowPlace, true);
+        gameType = GameType.SURVIVAL;
+        BlockState[][][] keep = new BlockState[8][9][7];
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 9; z++) {
+                for (int y = 0; y < 7; y++) {
+                    keep[x][z][y] = (x == 1 ? Blocks.STONE_BRICKS : y == 2 ? Blocks.SPRUCE_PLANKS : x == 0 && y == 3 ? Blocks.SPRUCE_FENCE : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        Vec3i at = new Vec3i(4, 64, 4);
+        place(keep, at);
+        put(5, 66, 8, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE_BRICKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        player.getInventory().setItem(2, new ItemStack(Items.SPRUCE_PLANKS, 64));
+        player.getInventory().setItem(3, new ItemStack(Items.SPRUCE_FENCE, 64));
+        standAt(9, 67, 8);
+        builder.build("keep", new StaticSchematic(keep), at);
+        LongOpenHashSet ours = (LongOpenHashSet) TestBaritone.get(BuilderProcess.class, builder, "ours");
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 9; z++) {
+                for (int y = 0; y < 7; y++) {
+                    ours.add(BetterBlockPos.longHash(4 + x, 64 + y, 4 + z));
+                }
+            }
+        }
+        for (int i = 0; i < 1300 && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
+            builder.onTick(false, true);
+        }
+        assertNotNull("goes round it for ever " + chat, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+    }
+
+    /**
      * He has dug his way in through the wall and the lid, and is half through. If it went on it would be in the water, fill in
      * what is above that, and have to break the next wall to get back down
      */
@@ -2979,6 +3017,18 @@ public class BuilderTickTest {
      */
     @Test
     public void leavesTheWallOpenUntilHeIsThrough() {
+        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT);
+    }
+
+    /**
+     * It was the same with a brick to place on the other side. A keep stopped for that, with 433 to go
+     */
+    @Test
+    public void leavesTheWallOpenOnTheWayToWhatIsMissing() {
+        leavesTheWallOpen(Blocks.COBBLESTONE, Blocks.AIR);
+    }
+
+    private void leavesTheWallOpen(Block wanted, Block there) {
         BlockState[][][] tower = new BlockState[8][8][3];
         for (int x = 0; x < 8; x++) {
             for (int z = 0; z < 8; z++) {
@@ -2987,9 +3037,10 @@ public class BuilderTickTest {
                 }
             }
         }
+        tower[7][7][0] = wanted.defaultBlockState();
         Vec3i at = new Vec3i(8, 64, 8);
         place(tower, at);
-        put(15, 64, 15, Blocks.DIRT); // out of reach
+        put(15, 64, 15, there); // out of reach
         player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         standAt(10, 64, 10);
         builder.build("tower", new StaticSchematic(tower), at);
@@ -3011,7 +3062,7 @@ public class BuilderTickTest {
             assertFalse("goes to " + goalOf(command), command.goal != null && (command.goal.isInGoal(11, 64, 10) || !command.goal.isInGoal(14, 64, 15)));
             assertFalse("closes it again", baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
         }
-        put(15, 64, 15, Blocks.AIR); // with nothing else to do he goes back and closes it
+        put(15, 64, 15, wanted); // with nothing else to do he goes back and closes it
         standAt(14, 64, 15);
         ticks(2, i -> { });
         standAt(13, 64, 10);
