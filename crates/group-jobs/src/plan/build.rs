@@ -25,6 +25,8 @@ impl Default for Cut { fn default() -> Self { Cut { blocks: 48, high: 10, wide: 
 
 /// As much as one bot builds without looking up. About what fits into its bag, with room for its tools.
 const ALONE: usize = 1000;
+/// From how many blocks on it's no house any more.
+const LARGE: usize = 600;
 /// How high the parts of several bots are.
 const STOREY: i32 = 3;
 /// How many bots a building of so many blocks keeps busy: four on a house, more on a hall.
@@ -36,7 +38,9 @@ impl Cut {
     /// the walks in between, and with fewer 57 and more for the cottage, since some ran out of work.
     pub fn for_crew(blocks: usize, bots: usize) -> Cut {
         if bots <= 1 { return Cut { blocks: ALONE, high: 48, ..Cut::default() }; }
-        Cut { blocks: (2 * blocks).div_ceil(3 * bots).clamp(16, Cut::default().blocks), high: STOREY, ..Cut::default() }
+        // Of a hall more than half was on hold for the last part of the storey below, so there each of them is half as big.
+        let most = if blocks > LARGE { Cut::default().blocks / 2 } else { Cut::default().blocks };
+        Cut { blocks: (2 * blocks).div_ceil(3 * bots).clamp(16, most), high: STOREY, ..Cut::default() }
     }
 }
 
@@ -147,10 +151,13 @@ impl Build {
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
     fn settled(&self, i: usize, got: &Goods) -> bool { let p = &self.parts[i]; p.done() || p.tries >= TRIES || p.need.as_ref().is_some_and(|n| p.extra == 0 && both(n, got).is_empty()) }
+    /// Whether others can go on with what comes on top of it: all of it is there, and at most somebody still takes away what it
+    /// has climbed on.
+    fn stands(&self, i: usize, got: &Goods) -> bool { self.settled(i, got) || self.round == 0 && self.parts[i].need.as_ref().is_some_and(|n| both(n, got).is_empty()) }
     fn ready(&self, i: usize, got: &Goods) -> bool {
         let p = &self.parts[i];
-        let holds = |h: &Vec<usize>| h.is_empty() || h.iter().any(|u| self.settled(*u, got));
-        p.under.iter().all(|u| self.settled(*u, got)) && (p.hold.iter().all(holds) || self.loose)
+        let holds = |h: &Vec<usize>| h.is_empty() || h.iter().any(|u| self.stands(*u, got));
+        p.under.iter().all(|u| self.stands(*u, got)) && (p.hold.iter().all(holds) || self.loose)
     }
     fn open(&self, now: i64, got: &Goods) -> Vec<usize> { if self.round > 0 && !self.joined { return vec![]; } (0..self.parts.len()).filter(|i| { let p = &self.parts[*i]; p.need.is_some() && (self.cut.all || p.by.is_none()) && p.not_before <= now && !self.settled(*i, got) && self.ready(*i, got) }).collect() }
     /// Everything that there is for this building: in chests, and in the bags of those who are on it or free.
@@ -547,7 +554,7 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
     }
     let owner: BTreeMap<Pos, usize> = groups.iter().enumerate().flat_map(|(i, g)| g.iter().map(move |p| (*p, i))).collect();
     let areas: Vec<Area> = groups.iter().map(|g| Area::round(g.iter().copied()).expect("not empty")).collect();
-    groups.iter().enumerate().map(|(i, g)| {
+    let mut parts: Vec<Part> = groups.iter().enumerate().map(|(i, g)| {
         let under = (0..areas.len()).filter(|j| *j != i && areas[*j].max.y < areas[i].min.y && { let a = areas[*j].grow(i32::from(cut.wide), 0, 0); a.min.x <= areas[i].max.x && areas[i].min.x <= a.max.x && a.min.z <= areas[i].max.z && areas[i].min.z <= a.max.z }).collect();
         // Pieces of it that don't touch each other each need something of their own to hold on to.
         let mut left: BTreeSet<Pos> = g.iter().copied().collect();
@@ -561,7 +568,20 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
             hold.push(if ground { vec![] } else { to.into_iter().collect() });
         }
         Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None }
-    }).collect()
+    }).collect();
+    begin_somewhere(&mut parts);
+    parts
+}
+
+/// Two parts can each have nothing but the other to hold on to, like a floor that hangs free in a hall. Everything over them would
+/// wait for the end of all the rest, when somebody begins anyway. So the lowest of them may begin as soon as what is under it stands.
+fn begin_somewhere(parts: &mut [Part]) {
+    let mut can = vec![false; parts.len()];
+    loop {
+        while let Some(i) = (0..parts.len()).find(|i| !can[*i] && parts[*i].under.iter().all(|u| can[*u]) && parts[*i].hold.iter().all(|h| h.is_empty() || h.iter().any(|u| can[*u]))) { can[i] = true; }
+        let Some(i) = (0..parts.len()).filter(|i| !can[*i] && parts[*i].under.iter().all(|u| can[*u])).min_by_key(|i| parts[*i].area.min.y) else { return };
+        for h in parts[i].hold.iter_mut().filter(|h| !h.iter().any(|u| can[*u])) { h.clear(); }
+    }
 }
 
 /// Blocks that only come out right when the same bot places both: the halves of a door, a bed or a big chest, and the corner of
@@ -640,6 +660,34 @@ mod tests {
             for (s, id) in sites.iter().zip(&ids) { assert!(plays::right(&y, s), "{seed}: {:?}", y.boss.stage(*id)); }
             assert!(y.clashes.is_empty());
         }
+    }
+    /// Everything over a floor that hangs free waited until nobody had anything else to do.
+    #[test]
+    fn a_floor_that_hangs_free_keeps_nobody_waiting() {
+        let mut t = String::new();
+        for x in 0..16 { for z in 0..8 {
+            if x == 0 || z == 0 || x == 15 || z == 7 { for y in 0..9 { t += &format!("{x} {y} {z} stone_bricks\n"); } }
+            else if (2..14).contains(&x) && (2..6).contains(&z) { t += &format!("{x} 4 {z} oak_planks\n"); }
+            t += &format!("{x} 9 {z} bricks\n");
+        } }
+        let site = designs::read(crate::place::at(5, 3, 5), &t);
+        let parts = split(&site, &Cut { blocks: 24, high: STOREY, ..Cut::default() });
+        let mut done = vec![false; parts.len()];
+        while let Some(i) = (0..parts.len()).find(|i| !done[*i] && parts[*i].under.iter().all(|u| done[*u]) && parts[*i].hold.iter().all(|h| h.is_empty() || h.iter().any(|u| done[*u]))) { done[i] = true; }
+        assert!(done.iter().all(|d| *d), "{:?}", parts.iter().zip(&done).filter(|(_, d)| !**d).map(|(p, _)| p.area).collect::<Vec<_>>());
+    }
+    /// The next part began only when the last cobblestone that somebody had climbed on was gone.
+    #[test]
+    fn others_go_on_while_somebody_takes_its_own_steps_away() {
+        let site = designs::read(crate::place::at(5, 3, 5), &(0..40).map(|i| format!("{} {} 0 stone_bricks\n", i % 8, i / 8)).collect::<String>());
+        let mut b = Build::new(site, Cut { blocks: 48, high: STOREY, ..Cut::default() });
+        let (low, high) = (b.parts.iter().position(|p| p.under.is_empty()).unwrap(), b.parts.iter().position(|p| !p.under.is_empty()).unwrap());
+        for p in &mut b.parts { p.need = Some(Goods::from([("stone_bricks".into(), 5)])); }
+        let got = Goods::from([("stone_bricks".into(), 64)]);
+        assert!(!b.ready(high, &got));
+        (b.parts[low].need, b.parts[low].extra) = (Some(Goods::new()), 7);
+        assert!(b.ready(high, &got));
+        assert!(!b.settled(low, &got), "and it still has to take them away");
     }
     #[test]
     fn every_block_belongs_to_one_part() {
