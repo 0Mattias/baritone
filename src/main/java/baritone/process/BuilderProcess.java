@@ -445,7 +445,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int wentThroughAt;
     private static final int TICKS_TO_GO_ON = 40;
     private static final int FROM_THERE = 5;
-    private LongOpenHashSet waitsForBelow; // see waitsForTheLayerBelow
+    private LongOpenHashSet waitsForBelow; // see waitsForTheLayerBelow, and comesWithTheLayerBelow when it goes up
     private int waitsAt;
     private ISchematic waitsIn;
     private List<Goal> onlyToBreak = Collections.emptyList(); // where we've been going as of the last tick, when there's nothing to place
@@ -1003,28 +1003,71 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (!Baritone.settings().layerOrder.value || bottom <= 0) {
             return new LongOpenHashSet();
         }
-        if (waitsForBelow != null && waitsAt == bottom && waitsIn == plan) {
+        if (waitsForBelow != null && waitsAt == ~bottom && waitsIn == plan) {
             return waitsForBelow;
         }
         LongOpenHashSet waits = new LongOpenHashSet();
         for (int x = 0; x < plan.widthX(); x++) {
             for (int z = 0; z < plan.lengthZ(); z++) {
                 // and what stands on one of those, up to the first that doesn't
-                for (int y = bottom; y < plan.heightY() && hasNoStand(plan, x, y, z); y++) {
+                for (int y = bottom; y < plan.heightY() && hasNoStand(plan, x, y, z, bottom); y++) {
                     waits.add(BetterBlockPos.longHash(x, y, z));
                 }
             }
         }
         waitsForBelow = waits;
-        waitsAt = bottom;
+        waitsAt = ~bottom; // the other way it's the highest one, as it is
         waitsIn = plan;
         return waits;
     }
 
-    private boolean hasNoStand(ISchematic plan, int x, int y, int z) {
+    /**
+     * From bottom to top, a door needs room for its upper half too. In a hill there was still dirt in it, which was to go only
+     * with the next layer
+     */
+    private LongOpenHashSet comesWithTheLayerBelow(ISchematic plan, int top) {
+        if (Baritone.settings().layerOrder.value || top < 0 || top + 1 >= plan.heightY()) {
+            return new LongOpenHashSet();
+        }
+        if (waitsForBelow != null && waitsAt == top && waitsIn == plan) {
+            return waitsForBelow;
+        }
+        LongOpenHashSet along = new LongOpenHashSet();
+        for (int x = 0; x < plan.widthX(); x++) {
+            for (int z = 0; z < plan.lengthZ(); z++) {
+                BlockState lower = desiredAt(plan, x, top, z);
+                BlockState upper = lower == null || !isHalf(lower, DoubleBlockHalf.LOWER) ? null : desiredAt(plan, x, top + 1, z);
+                if (upper != null && upper.getBlock() == lower.getBlock() && isHalf(upper, DoubleBlockHalf.UPPER)) {
+                    along.add(BetterBlockPos.longHash(x, top + 1, z));
+                }
+            }
+        }
+        waitsForBelow = along;
+        waitsAt = top;
+        waitsIn = plan;
+        return along;
+    }
+
+    private boolean isInSight(BlockPos pos) {
+        return ctx.world().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    private static boolean isHalf(BlockState state, DoubleBlockHalf half) {
+        return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == half;
+    }
+
+    private BlockState desiredAt(ISchematic plan, int x, int y, int z) {
         BlockPos pos = new BlockPos(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
-        BlockState current = ctx.world().getBlockState(pos);
-        BlockState desired = plan.inSchematic(x, y, z, current) ? plan.desiredState(x, y, z, current, approxPlaceable) : null;
+        BlockState current = isInSight(pos) ? ctx.world().getBlockState(pos) : Blocks.AIR.defaultBlockState();
+        return plan.inSchematic(x, y, z, current) ? plan.desiredState(x, y, z, current, approxPlaceable) : null;
+    }
+
+    private boolean hasNoStand(ISchematic plan, int x, int y, int z, int bottom) {
+        BlockPos pos = new BlockPos(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
+        BlockState desired = desiredAt(plan, x, y, z);
+        if (desired != null && !isInSight(pos)) {
+            return isHalf(desired, DoubleBlockHalf.UPPER) || !desired.canOcclude() && y == bottom && !(desired.getBlock() instanceof AirBlock);
+        }
         return desired != null && !(desired.getBlock() instanceof AirBlock) && (!desired.canSurvive(ctx.world(), pos)
                 || desired.getBlock() instanceof FallingBlock && FallingBlock.isFree(ctx.world().getBlockState(pos.below())));
     }
@@ -2320,6 +2363,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 minYInclusive = 0;
             }
             LongOpenHashSet waits = waitsForTheLayerBelow(realSchematic, minYInclusive);
+            LongOpenHashSet comesAlong = comesWithTheLayerBelow(realSchematic, maxYInclusive);
             schematic = new ISchematic() {
                 @Override
                 public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
@@ -2328,7 +2372,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
                 @Override
                 public boolean inSchematic(int x, int y, int z, BlockState currentState) {
-                    return ISchematic.super.inSchematic(x, y, z, currentState) && y >= minYInclusive && y <= maxYInclusive
+                    return ISchematic.super.inSchematic(x, y, z, currentState) && y >= minYInclusive
+                            && (y <= maxYInclusive || y == maxYInclusive + 1 && comesAlong.contains(BetterBlockPos.longHash(x, y, z)))
                             && !waits.contains(BetterBlockPos.longHash(x, y, z)) && realSchematic.inSchematic(x, y, z, currentState);
                 }
 
