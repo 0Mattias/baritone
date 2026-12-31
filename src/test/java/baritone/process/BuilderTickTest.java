@@ -4446,6 +4446,23 @@ public class BuilderTickTest {
     }
 
     /**
+     * On the way up to the last blocks under the eaves of a castle he took out the steps that he had put up for it, as they
+     * were nearer, for 200 seconds
+     */
+    @Test
+    public void leavesHisStepsWhenHePlacesNothingForALongTime() {
+        set(settings.buildInLayers, false);
+        lookingAt = climbsOn(GameType.CREATIVE, new BetterBlockPos(14, 64, 5));
+        ticks(3, i -> { });
+        assertTrue(clicks());
+        ticks(600, i -> { });
+        ticks(20, i -> { });
+        assertFalse("still takes it out", clicks());
+        ticks(600, i -> { });
+        assertTrue("when that's no good either", clicks());
+    }
+
+    /**
      * The roof was whole, and the walkway below it was in the way of what stood outside. He gave up on both, then took down
      * the walkway like all that is wrong in the build, and had forgotten the columns outside by then
      */
