@@ -1,4 +1,5 @@
-# the ends of the castles, without waiting for the rest
-B5b-end1 | known_B5 | b5b vs g28 | castle1:20,castle4:16 --seconds 700
-B5b-end0 | known_B5 | g28 vs b5b | castle0:16,castle1:20 --seconds 700
-B5b-c1 | known_B5 | b5b | castle1
+# columns beside the build, whole castles, and little builds that must not get worse
+B5c-keep | known_B5 | b5c | keep4,hall4
+B5c-castle4 | known_B5 | b5c | castle4
+B5c-castle0 | known_B5 | b5c | castle0
+B5c-random | known_P | g28 vs b5c | random --n 50 --first 4300

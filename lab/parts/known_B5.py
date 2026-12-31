@@ -16,7 +16,7 @@ def said(b, a, z):
         if re.match(r"Favoring|Path ends|Sprinting|Path almost|Finished finding|A\* cost|Even with", l): continue
         l = re.sub(r"BetterBlockPos\{x=(-?\d+),y=(-?\d+),z=(-?\d+)\}", r"\1,\2,\3", l); l = re.sub(r"\{x=(-?\d+),y=(-?\d+),z=(-?\d+)", r"{\1,\2,\3", l)
         l = re.sub(r"movements considered", "", l)
-        if l[:60] != last: out.append(f"{m[1][3:]} {l[:420]}"); last = l[:60]
+        if re.sub(r'-?\d+', '', l[:60]) != last or l.startswith('S'): out.append(f"{m[1][3:]} {l[:420]}"); last = re.sub(r'-?\d+', '', l[:60])
     return out
 
 
@@ -60,6 +60,7 @@ def whole(b, what, seconds):
         if t - since > 200: idle = max(idle, t - since); break
     secs = time.monotonic() - t0
     if time.monotonic() - since > LONG and len(rows) - start > 2: tell(start, len(rows))
+    elif rows and (rows[-1][3] or rows[-1][4]): tell(max(0, len(rows) - 60), len(rows))  # how it came to be left
     b.t("#stop"); time.sleep(.5); miss, over, dug = count(look()); b.c(f"forceload remove {x - 12} {z - 12} {x + w + 12} {z + l + 12}")
     ticks = b.g.ticks()[tick0:]; slow = sum(r[2] > 100 for r in ticks); took = [int(v) for l in b.chat() for v in re.findall(r"Took (\d+)ms", l)]; done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in sorted(ps, key=lambda q: q[1])[:20]); top = lambda d: " ".join("%d,%d,%d:%d" % (*p, k) for p, k in sorted(d.items(), key=lambda q: -q[1])[:12])
     still = sum(math.dist(a[3], c[3]) < .02 for a, c in zip(ticks, ticks[1:])) / 20

@@ -149,3 +149,4 @@ r26.1 6bfe68f3292b26a105fe67766586ef12412f9216 26.1.2 claude/fork-next-27-26.1
 r26.2 00be37eef899738a340fcc5bbe19fd89b1340ded 26.2 claude/fork-next-27-26.2
 b5a 4090a8cc17ff468360eb2016995bdb3a050f1081 claude/known-B5: g28 and no turning round for the steps to a spire
 b5b 21f8c0b64bd7ac8df023a30ddaea8397e5773c50 claude/known-B5: b5a, and the steps go before the next spire
+b5c 4561f792f169c5c42927f115592fb50dcd00d33b claude/known-B5: b5b, and he comes down from a new column before the next old one
