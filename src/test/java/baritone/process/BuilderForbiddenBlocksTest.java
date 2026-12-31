@@ -27,6 +27,7 @@ import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerController;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.precompute.PrecomputedData;
 import baritone.process.BuilderProcess.BuilderCalculationContext;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.Refused;
@@ -201,6 +202,7 @@ public class BuilderForbiddenBlocksTest {
         TestBaritone.set(BuilderProcess.class, builder, "approxPlaceable", Collections.emptyList());
         BuilderCalculationContext bcc = TestBaritone.allocate(BuilderCalculationContext.class);
         TestBaritone.set(CalculationContext.class, bcc, "bsi", world);
+        TestBaritone.set(CalculationContext.class, bcc, "precomputedData", PrecomputedData.forCurrentSettings());
         TestBaritone.set(BuilderCalculationContext.class, bcc, "this$0", builder);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "schematic", schematic);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originX", 0);

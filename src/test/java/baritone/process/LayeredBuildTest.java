@@ -93,6 +93,11 @@ public class LayeredBuildTest {
         }
 
         @Override
+        public float getHealth() {
+            return 20;
+        }
+
+        @Override
         public boolean onGround() {
             return true;
         }

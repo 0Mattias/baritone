@@ -1334,14 +1334,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * it takes another step to get out again
      */
     private Tuple<BetterBlockPos, Rotation> stepBelow(BuilderCalculationContext bcc, BetterBlockPos feet) {
-        if (rooms == null && keepsSteps || !isAboveARoom(bcc, feet)) {
+        if (rooms == null && keepsSteps) {
             return null;
         }
         for (int down = 1; down <= MAX_STEP_BELOW; down++) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     BetterBlockPos pos = new BetterBlockPos(feet.x + dx, feet.y - down, feet.z + dz);
-                    if (dx == 0 && dz == 0 || !isStepToTakeOut(bcc, pos)) {
+                    if (dx == 0 && dz == 0 || !isStepToTakeOut(bcc, pos) || !mayTakeOutFrom(bcc, pos, feet)) {
                         continue;
                     }
                     if (ctx.world().players().stream().anyMatch(player -> player.getBlockX() == pos.x && player.getBlockZ() == pos.z && player.getY() > pos.y)) {
@@ -1388,8 +1388,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private boolean hangsOnTheWall(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState there, BlockState desired) {
         return !part && !keepsSteps && isThrowawayInTheWay(there, desired)
-                && Direction.Plane.HORIZONTAL.stream().map(side -> pos.relative(side).below()).noneMatch(next -> isThrowawayInTheWay(bcc.bsi.get0(next), bcc.getSchematic(next.x, next.y, next.z, bcc.bsi.get0(next))))
+                && Direction.Plane.HORIZONTAL.stream().noneMatch(side -> isThrowawayInTheWay(bcc, pos.relative(side).below()))
                 && IntStream.rangeClosed(1, MAX_DROP).noneMatch(down -> MovementHelper.canWalkOn(bcc.bsi, pos.x, pos.y - down, pos.z));
+    }
+
+    /**
+     * Over a gate he has gone from one side to the other on them. Taking out the nearest one from each side he'd put it there
+     * again to get to the rest, so it's the last one first, from the one before it
+     */
+    private boolean mayTakeOutFrom(BuilderCalculationContext bcc, BetterBlockPos pos, BetterBlockPos stand) {
+        List<BetterBlockPos> next = rooms != null ? Collections.emptyList() : Direction.Plane.HORIZONTAL.stream().map(pos::relative).filter(beside -> isThrowawayInTheWay(bcc, beside)).collect(Collectors.toList());
+        if (next.isEmpty()) {
+            return isAboveARoom(bcc, stand);
+        }
+        BetterBlockPos before = stand.below();
+        return next.size() == 1 && next.get(0).equals(before) && Direction.Plane.HORIZONTAL.stream().map(before::relative)
+                .anyMatch(back -> !back.equals(pos) && MovementHelper.canWalkOn(bcc.bsi, back.x, back.y, back.z) && isRoomForUs(bcc, back.above()));
     }
 
     /**
@@ -1405,7 +1419,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     BlockPos stand = pos.offset(dx, up, dz);
-                    if ((dx != 0 || dz != 0) && isAboveARoom(bcc, new BetterBlockPos(stand)) && !standsInVain.contains(stand)
+                    if ((dx != 0 || dz != 0) && mayTakeOutFrom(bcc, pos, new BetterBlockPos(stand)) && !standsInVain.contains(stand)
                             && MovementHelper.canWalkOn(bcc.bsi, stand.getX(), stand.getY() - 1, stand.getZ())
                             && MovementHelper.canWalkThrough(bcc.bsi, stand.getX(), stand.getY(), stand.getZ()) && MovementHelper.canWalkThrough(bcc.bsi, stand.getX(), stand.getY() + 1, stand.getZ())) {
                         stands.add(new GoalBlock(stand));
@@ -3117,6 +3131,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
         return desired != null && desired.getBlock() instanceof AirBlock
                 && !(current.getBlock() instanceof FallingBlock) && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
+    }
+
+    private static boolean isThrowawayInTheWay(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        BlockState there = bcc.bsi.get0(pos);
+        return isThrowawayInTheWay(there, bcc.getSchematic(pos.x, pos.y, pos.z, there));
     }
 
     private static boolean isFooting(BlockState current, BlockState desired) {

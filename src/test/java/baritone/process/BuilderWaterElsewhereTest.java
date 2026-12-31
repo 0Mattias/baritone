@@ -120,6 +120,11 @@ public class BuilderWaterElsewhereTest {
         }
 
         @Override
+        public float getHealth() {
+            return 20;
+        }
+
+        @Override
         public ItemStack getItemBySlot(EquipmentSlot slot) {
             return ItemStack.EMPTY;
         }

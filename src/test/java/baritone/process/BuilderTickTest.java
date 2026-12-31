@@ -3001,6 +3001,42 @@ public class BuilderTickTest {
     }
 
     /**
+     * Three steps over a gate: he took out the nearest one from each side, and put it there again to get to the others
+     */
+    @Test
+    public void takesOutABridgeFromItsEnd() {
+        BlockState[][][] gate = new BlockState[7][3][8];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 3; z++) {
+                boolean wall = z == 1 && (x < 2 || x > 4);
+                Arrays.fill(gate[x][z], (wall ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+                for (int y = 64; wall && y < 72; y++) {
+                    put(7 + x, y, 9 + z, Blocks.STONE);
+                }
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.DIRT, 64));
+        builder.build("gate", new StaticSchematic(gate), new Vec3i(7, 64, 9));
+        for (int x = 9; x < 12; x++) {
+            put(x, 71, 10, Blocks.DIRT);
+        }
+        standAt(15, 64, 8);
+        ticks(3, i -> { });
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("on the middle one: " + command.goal, goesInto(command, 10, 72, 10));
+        assertFalse("from the wall: " + command.goal, goesInto(command, 8, 72, 10) || goesInto(command, 12, 72, 10));
+        put(11, 71, 10, Blocks.AIR);
+        ticks(3, i -> { });
+        command = builder.onTick(false, true);
+        assertTrue("then on the first: " + command.goal, goesInto(command, 9, 72, 10));
+        assertFalse("not on the last: " + command.goal, goesInto(command, 10, 72, 10));
+        put(10, 71, 10, Blocks.AIR);
+        ticks(3, i -> { });
+        command = builder.onTick(false, true);
+        assertTrue("then on the wall: " + command.goal, goesInto(command, 8, 72, 10));
+    }
+
+    /**
      * Into a tower without a door he dug his way under the wall, and the holes stayed
      */
     @Test
