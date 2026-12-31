@@ -297,6 +297,43 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It went down through the hole in the roof, as from in there too it was near enough to what it had climbed on outside. It
+     * had to climb out again, and what it climbed on there was left lying in a house without a door
+     */
+    @Test
+    public void takesDownWhatStandsOutsideFromOutside() {
+        final BlockState[][][] box = new BlockState[4][4][4];
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                for (int y = 0; y < 4; y++) {
+                    final boolean inside = x % 3 != 0 && z % 3 != 0 && y % 3 != 0;
+                    box[x][z][y] = (inside ? Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    if (!inside && !(x == 1 && z == 1 && y == 3)) {
+                        this.yard.put(4 + x, 64 + y, 4 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("box.schem", box);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask floor = SwarmTask.build("w", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 64, 4, 7, 64, 7), null, List.of());
+        this.start(floor);
+        this.ground.isPlacing(new BlockPos(5, 65, 3), new ItemStack(Items.DIRT));
+        this.yard.put(5, 65, 3, Blocks.DIRT);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(floor);
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull(command.goal);
+        assertTrue(command.goal.isInGoal(5, 64, 2));
+        assertFalse("not from in there", command.goal.isInGoal(5, 65, 5));
+    }
+
+    /**
      * One step that can't go hid from them that they got on with the others, so they put up new ones after 20 seconds
      */
     @Test
