@@ -1169,6 +1169,25 @@ public class BuilderTickTest {
     }
 
     /**
+     * With nothing beside either of them it put something beside the upper one, as that was nearer, and then there was no
+     * way to the lower one any more
+     */
+    @Test
+    public void startsWithTheLowerOneOfTwoUpperStairs() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        put(11, 65, 13, Blocks.STONE);
+        standAt(11, 66, 13);
+        builder.build("stairs", new StaticSchematic(new BlockState[][][]{{{stairs, stairs}}}), new Vec3i(11, 64, 11));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 65, 10) && goesInto(command, 11, 65, 12));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 66, 10) || goesInto(command, 11, 66, 12) || goesInto(command, 12, 66, 11));
+    }
+
+    /**
      * Planks have no front, and it said that there's no way without a look for what it could take out
      */
     @Test
