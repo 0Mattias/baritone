@@ -199,6 +199,30 @@ public class BurningUnderACeilingTest {
         }
     }
 
+    /**
+     * The server pushes its copy of the player from the tick on in which a firework was used, and the game only gets to
+     * know a few ticks later. Whoever turned away in between was flown into the wall by a firework nobody had seen yet
+     */
+    @Test
+    public void turnsAwayInTimeForAFireworkThatOnlyTheServerHas() throws Exception {
+        put(new Vec3(0, 60, 8), Vec3.ZERO);
+        game.await(flight.pathManager.pathToDestination());
+        TestBaritone.set(ElytraBehavior.class, flight, "unansweredFireworkTicks", 40);
+        final Vec3 pushed = new Vec3(0.9, 0.3, 0.2);
+        for (double away = 0.7; away < 1.5; away += 0.1) {
+            final Vec3 pos = new Vec3(WALL - 0.3 - away, 60, 8.5);
+            final Vec3 motion = new Vec3(0, 1.2, 0.2);
+            put(pos, motion);
+            TestBaritone.set(ElytraBehavior.class, flight, "pushedMotion", pushed);
+            final Rotation rotation = escape();
+            assertNotNull(rotation);
+            final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
+            final Vec3 next = pos.add(ElytraBehavior.step(motion, look, rotation.getPitch()));
+            final Vec3 copy = ElytraBehavior.step(ElytraBehavior.boost(pushed, look), look, rotation.getPitch());
+            assertTrue("the server's copy hits the wall " + away + " away, looking " + rotation, next.x + 0.3 + copy.x <= WALL);
+        }
+    }
+
     private int minimumBoostTicks() {
         return (Integer) TestBaritone.get(ElytraBehavior.class, flight, "minimumBoostTicks");
     }
