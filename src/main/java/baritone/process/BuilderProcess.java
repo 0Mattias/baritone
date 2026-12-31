@@ -318,6 +318,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int COMES_BACK_FOR_EVER = 3;
     private boolean stepsWait = true; // until there's no way to those
     private boolean someStepsWait;
+    private final Set<BetterBlockPos> upOnThose = new HashSet<>(); // that wait, see waitsForOneAbove
     // that was only what we've broken on the way to something else, like to a step in the room below. if that were no reason
     // to go on, we'd turn round, close it, and break it again
     private boolean onlyCloses;
@@ -688,6 +689,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         stepsCameBack = 0;
         stepsNoted = 0;
         stepsWait = true;
+        upOnThose.clear();
         leftForLater.clear();
         everRight.clear();
         whyClosesUp = null;
@@ -4076,8 +4078,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return goFirst.stream().anyMatch(other -> other.y > pos.y);
         }
         BetterBlockPos feet = ctx.playerFeet();
-        return !part && footing.containsKey(pos) && pos.y < feet.y && Math.abs(pos.x - feet.x) <= 1 && Math.abs(pos.z - feet.z) <= 1
+        // and still when he's a step further on. he turned round for them there, and turned back as soon as he was beside them
+        int near = upOnThose.contains(pos) ? NEAR_BY_UP_THERE : 1;
+        boolean waits = !part && footing.containsKey(pos) && pos.y < feet.y && Math.abs(pos.x - feet.x) <= near && Math.abs(pos.z - feet.z) <= near
                 && goFirst.stream().anyMatch(other -> other.y > feet.y && Math.abs(other.x - feet.x) <= NEAR_BY_UP_THERE && Math.abs(other.z - feet.z) <= NEAR_BY_UP_THERE);
+        if (waits) {
+            upOnThose.add(pos);
+        } else {
+            upOnThose.remove(pos);
+        }
+        return waits;
     }
 
     private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
