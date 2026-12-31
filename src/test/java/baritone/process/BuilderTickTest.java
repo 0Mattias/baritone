@@ -4726,6 +4726,32 @@ public class BuilderTickTest {
     }
 
     /**
+     * Two steps were left up on a walkway. From on top of the next one he put back the first and took out the second, and
+     * from there the other way round, 300 times
+     */
+    @Test
+    public void takesOutAStepUpOnAWalkwayFromBesideIt() {
+        BlockState[][][] block = new BlockState[8][3][2];
+        for (int x = 0; x < 8; x++) {
+            for (int z = 0; z < 3; z++) {
+                boolean stone = z == 1 && (x == 2 || x == 5);
+                Arrays.fill(block[x][z], Blocks.AIR.defaultBlockState());
+                block[x][z][0] = (stone ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+                if (stone) {
+                    put(8 + x, 70, 10 + z, Blocks.STONE);
+                }
+            }
+        }
+        put(11, 70, 11, Blocks.DIRT);
+        put(12, 70, 11, Blocks.DIRT);
+        standAt(1, 64, 11);
+        TestBaritone.set(ClientLevel.class, player.level(), "players", Collections.singletonList(player));
+        builder.build("block", new StaticSchematic(block), new Vec3i(8, 70, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("not only over the other one " + command.goal, goesInto(command, 11, 69, 11));
+    }
+
+    /**
      * The last thing to do was to take out a step in a hole. He went down there for it, had nothing left to get out over, and
      * what he had climbed on outside stayed there
      */
