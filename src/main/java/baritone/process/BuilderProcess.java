@@ -260,7 +260,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int fewestLeftWith = -1;
     private int ticksFewestLeft;
     private static final int MAX_TICKS_TO_A_STEP = 900; // across a big castle and up its tower
-    private static final int TICKS_TO_THE_NEXT_STEP = 200; // there are mostly more of them in there
+    private static final int TICKS_TO_THE_NEXT_STEP = 100; // there are mostly more of them in there
     private boolean hasShutStepsIn;
     private int ticksNothingNew; // what's put back into a hole he has made isn't, see lacksFew
     private int builtBefore;
@@ -3413,8 +3413,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             fewestLeft = incorrectPositions.size();
             ticksFewestLeft = 0;
         }
-        return ++ticksFewestLeft > (hasShutStepsIn ? TICKS_TO_THE_NEXT_STEP : MAX_TICKS_TO_A_STEP) && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER && incorrectPositions.stream()
-                .allMatch(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+        return ++ticksFewestLeft > (hasShutStepsIn ? TICKS_TO_THE_NEXT_STEP : MAX_TICKS_TO_A_STEP) && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER
+                && incorrectPositions.stream().filter(pos -> !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))
+                .count() < (hasShutStepsIn ? incorrectPositions.size() : 1); // or what he has taken out for the one before
     }
 
     private boolean keepsStepsInPlan() {
@@ -6111,7 +6112,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 between.add(BetterBlockPos.from(hit.getBlockPos()));
                 hit = clip(world, eyes, to);
             }
-            if (!between.isEmpty() && hit.getBlockPos().equals(pos)) {
+            if (hit.getBlockPos().equals(pos) && (!between.isEmpty() || seesThroughAHole(bcc, eyes, to))) {
                 ways.add(new WayIn(pos, stand, new Vec3(eyes.x, stand.y, eyes.z), Direction.DOWN, false, null, between, between.size() * 10 + (hasFloor ? 0 : 3) + eyes.distanceTo(to), false));
             }
         }
@@ -6134,6 +6135,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             way.takeOut.forEach(out -> then.put(out, Blocks.AIR.defaultBlockState()));
             return canPutBack(bcc, new ArrayList<>(way.takeOut), then);
         }).findFirst();
+    }
+
+    // like the one that he has made for another step in there
+    private boolean seesThroughAHole(BuilderCalculationContext bcc, Vec3 eyes, Vec3 to) {
+        return IntStream.range(0, 50).mapToObj(i -> BetterBlockPos.from(BlockPos.containing(eyes.lerp(to, i / 50.0)))).distinct().anyMatch(cell -> {
+            BlockState there = bcc.bsi.get0(cell);
+            return there.getBlock() instanceof AirBlock && staysFull(bcc, cell);
+        });
     }
 
     /**
@@ -6198,8 +6207,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
         boolean isStepThere = desired != null && (isStepInItsPlace(there, desired) || isThrowawayInTheWay(there, desired));
         if (desired != null && desired.getBlock() instanceof AirBlock && there.getBlock() instanceof AirBlock) {
-            hasShutStepsIn = true;
-            return null; // that was what he had climbed on, see findWayToAStep
+            hasShutStepsIn = true; // that was what he had climbed on, see findWayToAStep
+            WayIn from = wayIn;
+            Optional<BetterBlockPos> next = incorrectPositions.stream().filter(step -> !step.equals(pos) && isThrowawayInTheWay(bcc.bsi.get0(step), bcc.getSchematic(step.x, step.y, step.z, bcc.bsi.get0(step)))
+                    && waysIn.getOrDefault(step, 0) < MAX_WAYS_IN && seenFromHere(step).isPresent()).findFirst();
+            if (!ctx.playerFeet().equals(from.stand) || !next.isPresent()) {
+                return null;
+            }
+            setsOff(new WayIn(next.get(), from.stand, from.spot, Direction.DOWN, false, null, Collections.emptySet(), 0, false)); // through the same hole
+            return goesIn(bcc, false, isSafeToCancel);
         }
         if (desired == null || !(there.getBlock() instanceof AirBlock) && !isStepThere || calcFailed && ticksOnTheWayIn > 0 || ++ticksOnTheWayIn > (desired.getBlock() instanceof AirBlock ? 6 : 1) * MAX_TICKS_ON_THE_WAY_IN || ticksAtTheWayIn > MAX_TICKS_AT_THE_WAY_IN) {
             if (there.getBlock() instanceof AirBlock || isStepThere) {
