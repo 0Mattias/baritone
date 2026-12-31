@@ -1,4 +1,4 @@
-# into walls in the Nether: the last plan kept, and the server's copy for two ticks, against group 27
-W4-a*2 | known_J | w4 vs wall | --n 9 --view 20
-W4-b*2 | known_J | wall vs w4 | --n 9 --view 20
-W4-r20 | flights | w4 vs wall | routes --view 20
+# the 36 routes with twelve chunks of view, the last plan kept and before; the ones with twenty are in the run before this
+W4-r12n | flights | w4 | routes --view 12
+W4-r12o | flights | wall | routes --view 12
+W4-r20o | flights | wall | routes --view 20
