@@ -3102,6 +3102,40 @@ public class BuilderTickTest {
     }
 
     /**
+     * What an upright log above a gap was clicked onto was closed in, and it dug for that from below
+     */
+    @Test
+    public void closesAGapOnlyOnceTheLogAboveItIsThere() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        BlockState[][][] plan = {{{log, log}, {log, log}, {log, log}}, {{log, air}, {air, log}, {log, log}}, {{log, log}, {log, log}, {log, log}}};
+        Vec3i at = new Vec3i(10, 64, 5);
+        builder.build("logs", new StaticSchematic(plan), at);
+        standAt(11, 64, 3);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(11, 64, 5, Blocks.AIR);
+        put(11, 65, 6, Blocks.AIR);
+        builder.onTick(false, true);
+        ticks(10, i -> assertFalse("closes it", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK)));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 11, 65, 6));
+        put(11, 64, 6, Blocks.COBBLESTONE);
+        put(11, 65, 6, Blocks.OAK_LOG);
+        lookingAt = new BlockPos(11, 64, 6);
+        assertTrue("leaves it in there", clicksWithinASecond());
+        put(11, 64, 6, Blocks.AIR);
+        assertTrue("leaves it open", ticksUntil(() -> baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK)) >= 0);
+        put(11, 64, 5, Blocks.OAK_LOG);
+        builder.onTick(false, true);
+        assertSays("Done building");
+    }
+
+    /**
      * To click on for a log that lies there has to be something beside it, two high here. One high he took it out again
      */
     @Test
