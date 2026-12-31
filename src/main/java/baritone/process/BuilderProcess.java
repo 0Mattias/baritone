@@ -1077,6 +1077,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (desired != null && !bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ())) {
             return isHalf(desired, DoubleBlockHalf.UPPER) || !desired.canOcclude() && y == bottom && !(desired.getBlock() instanceof AirBlock);
         }
+        if (y == bottom && desired != null && (isHalf(desired, DoubleBlockHalf.LOWER) || whatHolds(desired) == Direction.DOWN)) { // dirt holds a door too, until the next layer digs it out
+            BlockState under = desiredAt(bsi, plan, x, y - 1, z);
+            if (under != null && !(under.getBlock() instanceof AirBlock) && under.getBlock() != bsi.get0(pos.below()).getBlock()) {
+                return true;
+            }
+        }
         return desired != null && !(desired.getBlock() instanceof AirBlock) && (!desired.canSurvive(ctx.world(), pos)
                 || desired.getBlock() instanceof FallingBlock && FallingBlock.isFree(bsi.get0(pos.below())));
     }
