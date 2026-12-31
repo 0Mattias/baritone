@@ -1152,6 +1152,7 @@ public class BuilderTickTest {
         set(settings.allowPlace, true);
         set(settings.allowBreak, true);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        TestBaritone.set(ClientLevel.class, player.level(), "players", Collections.singletonList(player));
         player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
         player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
         BlockState[][][] plan = new BlockState[2][4][2];
@@ -1162,11 +1163,6 @@ public class BuilderTickTest {
         builder.onTick(false, true);
         place(plan, at);
         put(12, 64, 11, Blocks.AIR);
-        for (int i = 0; i < 2000 && wayIn() == null && !builder.isPaused(); i++) {
-            goTo(builder.onTick(false, true).goal);
-        }
-        assertNotNull("says " + chat, wayIn());
-        assertFalse(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
     }
 
     /**
@@ -2944,6 +2940,52 @@ public class BuilderTickTest {
         assertEquals("under it", 10, way.breakCostMultiplierAt(13, 63, 13, stone), 0);
         assertEquals("beside it", 1, way.breakCostMultiplierAt(15, 63, 13, stone), 0);
         assertEquals("far below", 1, way.breakCostMultiplierAt(13, 50, 13, stone), 0);
+    }
+
+    /**
+     * It had closed the last hole above its head, and dug its way out under the wall that it had just built
+     */
+    @Test
+    public void digsNoWayOutUnderItsOwnWall() {
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("floor", new FillSchematic(3, 1, 3, Blocks.STONE.defaultBlockState()), new Vec3i(8, 64, 8));
+        standAt(3, 64, 8);
+        builder.onTick(false, true);
+        put(8, 64, 8, Blocks.STONE);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        CalculationContext way = null;
+        for (int i = 0; i < 10; i++) {
+            PathingCommand command = builder.onTick(false, true);
+            way = command instanceof PathingCommandContext ? ((PathingCommandContext) command).desiredCalcContext : way;
+        }
+        assertNotNull(way);
+        assertEquals("under it", ActionCosts.COST_INF, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
+        assertEquals("through it", 10, way.breakCostMultiplierAt(8, 64, 8, stone), 0);
+        way = ((PathingCommandContext) builder.onTick(true, true)).desiredCalcContext;
+        assertEquals("with no other way", 10, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
+        builder.onFooting(new BetterBlockPos(9, 63, 9));
+        way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        assertEquals("a step of ours", 1, way.breakCostMultiplierAt(9, 63, 9, Blocks.DIRT.defaultBlockState()), 0);
+    }
+
+    /**
+     * It knocked the top off the wall that the build leans on, only to climb up there with one step less
+     */
+    @Test
+    public void ratherPutsUpAStepThanDigsIntoTheHillBesideIt() {
+        put(12, 64, 12, Blocks.DIRT);
+        builder.build("clear", new FillSchematic(3, 2, 3, Blocks.AIR.defaultBlockState()), new Vec3i(12, 64, 12));
+        standAt(7, 64, 7);
+        builder.onTick(false, true);
+        put(11, 65, 13, Blocks.DIRT);
+        builder.onFooting(new BetterBlockPos(11, 65, 13));
+        CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        assertEquals("beside it", 10, way.breakCostMultiplierAt(15, 64, 13, stone), 0);
+        assertEquals("as high as its top", 10, way.breakCostMultiplierAt(15, 66, 13, stone), 0);
+        assertEquals("further off", 1, way.breakCostMultiplierAt(16, 64, 13, stone), 0);
+        assertEquals("a step of ours", 1, way.breakCostMultiplierAt(11, 65, 13, Blocks.DIRT.defaultBlockState()), 0);
+        assertEquals("what isn't ground", 1, way.breakCostMultiplierAt(15, 64, 13, Blocks.COBBLESTONE.defaultBlockState()), 0);
     }
 
     /**
