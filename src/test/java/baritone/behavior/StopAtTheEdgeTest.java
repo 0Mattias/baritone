@@ -82,6 +82,19 @@ public class StopAtTheEdgeTest {
         return baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK);
     }
 
+    /**
+     * Where a step was to go in front of the wall, that was cancelled, and the last bit of speed carried him over the edge
+     */
+    @Test
+    public void holdsOnWhenItLeansOut() {
+        arrive(Blocks.STONE, 0.03);
+        assertFalse("in the middle of it", sneaks());
+        world.standAt(6.2, 61, 5.5);
+        assertTrue(sneaks());
+        TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, -0.0784, 0));
+        assertFalse(sneaks());
+    }
+
     @Test
     public void sneaksUntilItStands() {
         arrive(Blocks.PACKED_ICE, 0.2);
