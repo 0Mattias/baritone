@@ -1,5 +1,5 @@
-# S5: steps to get down on, big builds in survival
-S5b-high4s | known_S5 | s5b | high4s
-S5b-castle4s | known_S5 | s5b | castle4s
-S5b-hall4s | known_S5 | s5b | hall4s
-S5b-keep4s | known_S5 | s5b | keep4s
+# S5: does anything get worse. Creative big ones and little ones, against group 28
+S5c-random-1 | known_P | s5c vs g28 | random --n 25 --first 3100
+S5c-random-2 | known_P | g28 vs s5c | random --n 25 --first 3200
+S5c-keep4 | known_S3 | s5c | keep4
+S5c-high4s | known_S5 | s5c vs g28 | high4s
