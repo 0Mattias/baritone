@@ -117,9 +117,11 @@ def whole(b, what, seconds):
     look = lambda: b.cells(x - 8, y - 1, z - 8, x + w + 7, y + h - 1, z + l + 7); have = lambda now, p: K.base(now.get((p[0] + x, p[1] + y, p[2] + z), "?"))
     def count():
         now = look(); miss = [p for p, c in cells.items() if have(now, p) != K.base(c)]; over = [(p[0] - x, p[1] - y, p[2] - z) for p, c in now.items() if p[1] >= y and c not in ("air", "?") and (p[0] - x, p[1] - y, p[2] - z) not in cells]; dug = [(p[0] - x, p[1] - y, p[2] - z) for p, c in now.items() if p[1] == y - 1 and c != "stone"]; return miss, over, dug
-    b.t(f"#build {what}.schem {x} {y} {z}"); t0 = since = time.monotonic(); best = None; idle = 0; line = "no last word"; marks = []
+    b.t(f"#build {what}.schem {x} {y} {z}"); t0 = since = time.monotonic(); best = tidy = None; idle = 0; line = "no last word"; marks = []
     while time.monotonic() - t0 < seconds:
         time.sleep(4); s = b.g.state(); said = b.said(END); miss, over, dug = count(); n = (len(miss), len(over)); t = time.monotonic()
+        # with nearly all of it there, a step less is one too, also while a block is out for the way
+        if len(miss) < 6 and (tidy is None or sum(n) < tidy): tidy, since = sum(n), t
         if best is None or n < best: best, since = n, t
         idle = max(idle, t - since)
         if survival:
