@@ -1765,9 +1765,10 @@ public final class ElytraBehavior implements Helper {
     }
 
     /**
-     * Whether the server's copy of the player hits a wall within so many ticks without a word from the player, see
-     * {@link #stoppedSideways}. The two clocks run apart, so now and then the server ticks twice between two movement
-     * packets, and the copy goes on straight ahead for twice as far as usual, past where the player turned
+     * Whether the server's copy of the player would hit a wall if the player went straight on for so many ticks, see
+     * {@link #stoppedSideways}. The server puts the copy back to where the player last was on every tick, but its speed is
+     * its own, and a few ticks old when the two clocks run apart. So a tick after a turn it still makes the move from
+     * before the turn, which ends about where two ticks straight on do
      */
     static boolean serverCopyHitsWall(final AABB hitbox, final Vec3 motion, final double margin, final int ticks, final BlockTest blocks) {
         AABB copy = hitbox;
