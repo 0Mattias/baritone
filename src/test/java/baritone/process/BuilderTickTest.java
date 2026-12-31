@@ -841,30 +841,27 @@ public class BuilderTickTest {
     }
 
     /**
-     * It looks at the cube, so clicking on that never does. Once there is something else to click on, what we've
-     * put there only to climb on for example, the places we've tried are worth another look
+     * It looks at the cube, so clicking on that never does, and that's plain without going all around it. Once there is
+     * something else to click on, what we've put there only to climb on for example, the places we've tried are worth
+     * another look
      */
     @Test
     public void triesAgainWhenThereIsSomethingNewToClickOn() {
         standAt(14, 64, 14);
-        PathingCommand command = want(Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.WEST), Items.CARVED_PUMPKIN);
-        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
-        standAt(SIZE + 1, 64, 1);
+        PathingCommand command = want(Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.NORTH), Items.CARVED_PUMPKIN);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE, 64, 0));
+        standAt(SIZE, 64, 0);
         for (int i = 0; i < 15; i++) {
             command = builder.onTick(false, true);
         }
-        assertFalse("stays there", goesInto(command, SIZE + 1, 64, 1));
-        assertTrue("goes to " + command.goal, goesInto(command, SIZE, 64, 2));
-        put(SIZE, 64, 0, Blocks.STONE);
-        assertTrue("never goes back", goesInto(builder.onTick(false, true), SIZE + 1, 64, 1));
-        for (int i = 0; i < 15; i++) {
+        assertFalse("stays there", goesInto(command, SIZE, 64, 0));
+        assertFalse("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1) || goesInto(command, SIZE, 64, 2));
+        put(SIZE, 64, 2, Blocks.STONE);
+        standAt(14, 64, 14);
+        for (int i = 0; i < 45 && !goesInto(command, SIZE, 64, 0); i++) {
             command = builder.onTick(false, true);
         }
-        assertFalse("stays there", goesInto(command, SIZE + 1, 64, 1));
-        put(SIZE, 64, 0, Blocks.AIR);
-        builder.onTick(false, true);
-        put(SIZE, 64, 0, Blocks.STONE);
-        assertFalse("that's nothing new", goesInto(builder.onTick(false, true), SIZE + 1, 64, 1));
+        assertTrue("never goes back, but to " + command.goal, goesInto(command, SIZE, 64, 0));
     }
 
     /**

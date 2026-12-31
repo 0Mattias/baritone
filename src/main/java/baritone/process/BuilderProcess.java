@@ -4044,6 +4044,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         private final Set<BetterBlockPos> from = new HashSet<>();
         private final Set<Direction> sides = EnumSet.noneOf(Direction.class); // where there has been something outside the build to click on
+        private int visits; // the others in there we haven't been to, as nothing could be placed from there
         private int gaveUp; // how often
         private int waitFor; // how many have to be built before it's worth another look
         private int lastTries; // from further away, once we had given up
@@ -4052,6 +4053,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // place again on every attempt would have us try for ever
         private void giveUp(int built) {
             from.clear();
+            visits = 0;
             waitFor = built + (1 << Math.min(gaveUp++, 20));
         }
 
@@ -4060,6 +4062,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private void lookAround(Set<Direction> now) {
             if (sides.addAll(now)) {
                 from.clear();
+                visits = 0;
                 waitFor = 0;
             }
         }
@@ -4232,11 +4235,42 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 Attempts tried = attempts.computeIfAbsent(pos, p -> new Attempts());
                 tried.lookAround(sidesOutside(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
                 tried.from.add(feet);
-                if (tried.from.size() >= MAX_SPOTS || goal instanceof GoalBeside && !beside(bcc, pos, bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))).isAnywhere()) {
+                tried.visits++;
+                BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
+                if (!part && goal instanceof GoalBeside && isUpToTheClick(bcc.bsi, pos, desired)) {
+                    tried.from.addAll(spotsInVain(bcc, pos, desired));
+                }
+                if (tried.visits >= MAX_SPOTS || goal instanceof GoalBeside && !beside(bcc, pos, desired).isAnywhere()) {
                     tried.giveUp(built);
                 }
             }
         }
+    }
+
+    /**
+     * Beside it, but nothing to click on is in sight from there, or it would turn out another way. Going to each of them
+     * only to find that out takes a second or more, and what we climb on for it has to go again
+     */
+    private List<BetterBlockPos> spotsInVain(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
+        Set<Direction> sides = sidesToClickOn(bcc, pos, desired);
+        double reach = ctx.playerController().getBlockReachDistance();
+        double eyes = ctx.player().getEyeHeight(Pose.CROUCHING);
+        List<BetterBlockPos> inVain = new ArrayList<>();
+        for (Direction beside : Direction.values()) {
+            for (int y = pos.y - 2; y <= pos.y + 1; y++) {
+                BetterBlockPos spot = new BetterBlockPos(pos.x + beside.getStepX(), y, pos.z + beside.getStepZ());
+                Vec3 middle = whereToStandIn(spot, pos).add(0, eyes, 0);
+                if (sides.stream().noneMatch(against -> {
+                    BetterBlockPos on = pos.relative(against);
+                    BlockGetter world = with(cell -> !on.equals(cell) && isToGo(bcc, cell) ? Blocks.AIR.defaultBlockState() : ctx.world().getBlockState(cell));
+                    return clicksOn(on, bcc.bsi.get0(on).getShape(ctx.world(), on), against).stream().anyMatch(click -> Stream.of(Vec3.ZERO, new Vec3(ASIDE, 0, ASIDE), new Vec3(ASIDE, 0, -ASIDE), new Vec3(-ASIDE, 0, ASIDE), new Vec3(-ASIDE, 0, -ASIDE))
+                            .anyMatch(off -> canPlaceFrom(world, middle.add(off), click, on, against, reach, desired)));
+                })) {
+                    inVain.add(spot);
+                }
+            }
+        }
+        return inVain;
     }
 
     private static boolean isAnywhere(BuilderCalculationContext bcc, BetterBlockPos pos, Goal goal) {
