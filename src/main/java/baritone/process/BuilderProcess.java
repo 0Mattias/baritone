@@ -4918,12 +4918,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private GoalBeside beside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
         // the sides of the blocks beside it can also be seen from further down
-        int lowest = pos.y - (isUpToTheClick(bcc.bsi, pos, desired) || onlyHangs(bcc.bsi, pos, desired) ? onlyStands(desired) ? 1 : 2 : bcc.bsi.get0(pos.above()).getBlock() instanceof AirBlock ? 0 : 1);
+        boolean hangs = onlyHangs(bcc.bsi, pos, desired);
+        int lowest = pos.y - (isUpToTheClick(bcc.bsi, pos, desired) || hangs ? onlyStands(desired) ? 1 : 2 : bcc.bsi.get0(pos.above()).getBlock() instanceof AirBlock ? 0 : 1);
         Set<BetterBlockPos> not = new HashSet<>();
         for (Direction side : Direction.values()) {
             for (int y = lowest; y <= pos.y + 1; y++) {
                 BetterBlockPos spot = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
-                if (!isRoomForUs(bcc, spot) || isDeep(bcc, spot) || !isOpen(bcc, spot)) {
+                if (hangs && y >= pos.y || !isRoomForUs(bcc, spot) || isDeep(bcc, spot) || !isOpen(bcc, spot)) { // with our eyes above it we don't see the block it hangs on from below
                     not.add(spot);
                 }
             }
