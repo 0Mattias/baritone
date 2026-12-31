@@ -524,6 +524,30 @@ public class SwarmGroundTest {
         assertTrue(this.ground.look(go).noWay);
     }
 
+    /**
+     * From eleven up it found no way down for forty seconds, and then dug one through the roof
+     */
+    @Test
+    public void jumpsOffAHighRoofWhenItIsWellEnoughForThat() {
+        this.fill(LEFT);
+        this.start(build(LEFT));
+        this.yard.put(1, 74, 1, Blocks.OAK_PLANKS);
+        this.yard.stand(1, 75, 1);
+        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true, null);
+        assertNull(this.ground.begin(go));
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(go).noWay);
+        assertEquals(11, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+        this.yard.health(17);
+        assertEquals("less than five hearts would be left", 7, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+        this.yard.health(13);
+        assertEquals(3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+        assertEquals(13, SwarmGround.jump(13, 20));
+        assertEquals("there may be two jumps on the way down from there", 7, SwarmGround.jump(14, 20));
+        assertEquals(7, SwarmGround.jump(5, 20));
+        assertEquals(7, SwarmGround.jump(8, 14));
+    }
+
     @Test
     public void itsPlayerComesFirst() {
         this.start(build(LEFT));
