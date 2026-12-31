@@ -37,6 +37,9 @@ def fly(lab, s, g, goal, start, settings=(), limit=LIMIT, over=None):
     rows = [r for r in g.ticks()[before:] if abs(r[3][0]) < 1e7]
     at = next((i for i, r in enumerate(rows) if max(abs(r[3][0] - x), abs(r[3][2] - z)) < 3), 0); rows = rows[at:]
     hurt = [(i, a[7] - b[7]) for i, (a, b) in enumerate(zip(rows, rows[1:])) if b[7] < a[7]]
+    typed = next((t for t, l in (g.said(rows[0][0]) if rows else []) if re.search(r"\[Baritone\] > elytra\b", l)), None)
+    early = [(i, h) for i, h in hurt if typed and rows[i][0] < typed]; hurt = hurt[len(early):]  # he was put up there a moment before, and lands hard for that now and then
+    if early: lab.say(f"   {sum(h for _, h in early):.1f} health lost before #elytra was typed, not counted: at {rows[early[0][0]][3]}, flags {rows[early[0][0]][10]}")
     flown = [r for r in rows if "f" in r[10]]
     chat = g.chat(mark)
     end = rows[-1][3] if rows else (0, 0, 0)

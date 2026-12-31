@@ -16,7 +16,7 @@ ROUTES = {**ROUTES, **MORE}
 class Stutter:
     def __init__(self, lab, s, g, hold, every, on, probe):
         self.lab, self.s, self.g, self.hold, self.every, self.on, self.probe = lab, s, g, hold, every, on, probe
-        self.stop, self.jumps, self.held, self.seen, self.odd = threading.Event(), [], 0, [], 0
+        self.stop, self.jumps, self.held, self.holds, self.seen, self.odd = threading.Event(), [], 0, 0, [], 0
         self.r = Rcon(int(s.props["rcon.port"])); self.t = threading.Thread(target=self.run, daemon=True); self.t.start()
         if probe: self.r2 = Rcon(int(s.props["rcon.port"])); self.t2 = threading.Thread(target=self.look, daemon=True); self.t2.start()
 
@@ -24,15 +24,18 @@ class Stutter:
         m = re.search(r"(\d+)", self.r.packet(2, "time query gametime")); return int(m[1]) if m else None
 
     def run(self):
+        # all of the console's connections share one answer in the server, so now and then it is somebody else's: those are left out, and the holding goes on
+        n = 0
         while not self.stop.wait(random.uniform(*self.every)):
+            t = random.uniform(*self.hold); a = b = c = None; n += 1
             try:
-                a = self.clock(); t = random.uniform(*self.hold)
+                if not self.probe and n % 4 == 0: a = self.clock()
                 if self.on: self.s.freeze(t)
-                else: time.sleep(t)
-                b = self.clock(); time.sleep(.025); c = self.clock(); self.held += t; self.jumps.append((round(t * 1000), b - a, c - a))
-            except Exception as e:
-                self.odd += 1
-                if self.odd > 5: self.lab.say(f"the stutter ended: {type(e).__name__} {e}"); return
+                self.held += t; self.holds += 1
+                if a: b = self.clock(); time.sleep(.025); c = self.clock()
+                if a and b and c and a <= b <= c < a + 12: self.jumps.append((round(t * 1000), b - a, c - a))
+            except ProcessLookupError: return
+            except Exception as e: self.odd += 1
 
     def look(self):
         while not self.stop.wait(.03):
@@ -43,8 +46,8 @@ class Stutter:
             except Exception: pass
 
     def end(self):
-        self.stop.set(); self.t.join(); n = len(self.jumps) or 1; k = [c for _, _, c in self.jumps]
-        self.lab.say(f"   held {len(self.jumps)} times, {self.held:.1f} s in all; ticks within 25 ms of the end of a hold: " + ", ".join(f"{x}: {k.count(x)}" for x in sorted(set(k))) + f"; first ones {self.jumps[:8]}")
+        self.stop.set(); self.t.join(); k = [c for _, _, c in self.jumps]
+        self.lab.say(f"   held {self.holds} times, {self.held:.1f} s in all; of {len(k)} looked at, ticks within 25 ms of the end: " + ", ".join(f"{x}: {k.count(x)}" for x in sorted(set(k))) + f"; first ones {self.jumps[:8]}, {self.odd} odd answers")
         if self.probe: self.t2.join()
 
 

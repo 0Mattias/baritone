@@ -1,4 +1,4 @@
-# elytra flights in the Nether while the lab's own server stutters: group 28 against 27, both ways round
-W5-p | known_W5 | g28 | --n 1 --probe
-W5-a*2 | known_W5 | g28 vs g27 | --n 3 --again 1
-W5-b | known_W5 | g27 vs g28 | --n 3 --again 1
+# elytra flights in the Nether while the lab's own server stutters, second time: from the bends before the two places where a flight at home was hit, and H1 again
+W5-l | known_W5 | g28 vs g27 | --only L1,L2 --n 2 --again 3
+W5-m | known_W5 | g27 vs g28 | --only L1,L2 --n 2 --again 3
+W5-c*2 | known_W5 | g27 vs g28 | --n 3 --again 1
