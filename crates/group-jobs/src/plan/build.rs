@@ -27,7 +27,7 @@ impl Default for Cut { fn default() -> Self { Cut { blocks: 48, high: 10, wide: 
 
 /// As much as one bot builds without looking up. About what fits into its bag, with room for its tools.
 const ALONE: usize = 1000;
-/// How high the parts of several bots are, unless a floor is one higher or lower.
+/// How high the parts of several bots are at most. They end below a ceiling.
 const STOREY: i32 = 4;
 /// A storey isn't cut into parts of fewer blocks than this, only to have one for everybody.
 const SMALL: usize = 12;
@@ -37,7 +37,7 @@ fn enough(blocks: usize) -> usize { blocks.div_ceil(100).clamp(2, 4).max(blocks 
 impl Cut {
     /// One bot alone has nobody to share with, and is fastest when it sees all of it. Several get low parts, so that nobody
     /// puts a roof over the place where somebody else still has to go, three for each two of them in all and one for each in
-    /// every storey. In simulation four bots took 66 seconds for a house of about 350 blocks that way, over 40 houses, and 81
+    /// every storey. In simulation four bots took 71 seconds for a house of about 350 blocks that way, over 40 houses, and 81
     /// with storeys of three and no more parts than that. Much smaller ones cost more in walks than they save.
     pub fn for_crew(blocks: usize, bots: usize) -> Cut {
         let bots = bots.min(enough(blocks));
@@ -515,7 +515,7 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
     let pairs = pairs(&site.want);
     let mut y = whole.min.y;
     while y <= whole.max.y {
-        let next = floor_at(&site.want, y, cut.high, whole.max.y);
+        let next = floor_at(&site.want, y, cut.high);
         // A storey lower where that keeps both halves of a door in one.
         let doors: Vec<i32> = pairs.iter().filter(|(a, b)| a.x == b.x && a.z == b.z).map(|(a, _)| a.y).collect();
         let next = if next - y > 1 && doors.contains(&(next - 1)) && !doors.contains(&(next - 2)) { next - 1 } else { next };
@@ -559,12 +559,11 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
     }).collect()
 }
 
-/// Where the next storey begins: right over a floor if one is about as high, and `high` further up if not.
-fn floor_at(want: &BTreeMap<Pos, Item>, y: i32, high: i32, top: i32) -> i32 {
+/// Where the next storey begins: with the next floor or flat roof, or `high` further up. Whoever closes the ceiling over the
+/// room it stands in is shut in, and breaks a hole to get out.
+fn floor_at(want: &BTreeMap<Pos, Item>, y: i32, high: i32) -> i32 {
     let count = |y: i32| want.keys().filter(|p| p.y == y).count();
-    let flat = |y: i32| 2 * count(y) > 3 * count(y - 1).max(count(y + 1)).max(1);
-    if !(3..=5).contains(&high) { return y + high; }
-    [high, high + 1, high - 1].into_iter().map(|h| y + h).find(|n| *n > y + 1 && *n <= top && flat(n - 1)).unwrap_or(y + high)
+    (y + 2..y + high).find(|n| 2 * count(*n) > 3 * count(n - 1)).unwrap_or(y + high)
 }
 
 /// Blocks that only come out right when the same bot places both: the halves of a door, a bed or a big chest, and the corner of
@@ -636,11 +635,10 @@ mod tests {
         let mut want: BTreeMap<Pos, Item> = BTreeMap::new();
         for x in 0..9 { for z in 0..7 { for y in 0..8 { if [0, 3, 7].contains(&y) || x % 8 == 0 || z % 6 == 0 { want.insert(crate::place::at(x, y, z), "stone".into()); } } } }
         let parts = |high| { let s = Site { name: "two".into(), area: Area::round(want.keys().copied()).unwrap(), want: want.clone() }; split(&s, &Cut { high, ..Cut::for_crew(want.len(), 4) }) };
-        for high in [3, 4, 5] {
+        for high in [4, 5] {
             let p = parts(high);
-            let begins: BTreeSet<i32> = p.iter().map(|p| p.area.min.y).collect();
-            assert_eq!(begins.iter().nth(1), Some(&4), "{high}: the second storey begins on the floor");
-            for y in [0, 4] { assert!(p.iter().filter(|p| p.area.min.y == y).count() >= 4, "{high}"); }
+            for y in [0, 3] { assert!(p.iter().filter(|p| p.area.min.y == y).count() >= 4, "{high}"); }
+            for lid in [3, 7] { assert!(p.iter().all(|p| p.area.min.y >= lid || p.area.max.y < lid), "{high}: nobody builds walls and the ceiling on them"); }
         }
     }
     #[test]
