@@ -998,6 +998,25 @@ public class SwarmBotTest {
         }
     }
 
+    /**
+     * Each hit is told once, by whoever sees it, also when nobody moves
+     */
+    @Test
+    public void saysOnceWhoIsHurt() {
+        this.bot.connected();
+        for (long t = 100; t < 130; t++) {
+            // red for ten ticks from 105 on, and again from 117 on
+            final int red = (int) Math.max(0, t < 105 ? 0 : t < 117 ? 115 - t : 127 - t);
+            this.sky.others = Collections.singletonList(new SwarmBot.Other("r", new Vec3(5, 80, 0), false, false, red));
+            this.bot.tick(this.sky, t);
+            final List<JsonObject> saw = this.lines("saw");
+            assertEquals("" + t, t == 105 || t == 117 || (t - 100) % 10 == 0 ? 1 : 0, saw.size());
+            for (final JsonObject s : saw) {
+                assertEquals("" + t, t == 105 || t == 117, s.has("hurt"));
+            }
+        }
+    }
+
     @Test
     public void aNewSightDelayCountsFromTheNextSighting() {
         this.bot.connected();
