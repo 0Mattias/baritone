@@ -4262,6 +4262,58 @@ public class BuilderTickTest {
     }
 
     /**
+     * On the walkway round a balcony he took blocks out of the middle, and climbed up again from the ground for every two of the rest
+     */
+    @Test
+    public void takesARowDownFromOnTopOfIt() {
+        gameType = GameType.CREATIVE;
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        standAt(7, 64, 7);
+        doneWithFooting(IntStream.range(2, 14).mapToObj(x -> new BetterBlockPos(x, 80, 5)).toArray(BetterBlockPos[]::new));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        PathingCommand command = builder.onTick(true, true); // there's no way up
+        assertTrue("goes to " + command.goal, goesInto(command, 8, 81, 5));
+        assertFalse("goes on from below: " + command.goal, goesInto(command, 8, 77, 5));
+        standAt(8, 81, 5);
+        lookingAt = new BlockPos(6, 80, 5);
+        command = builder.onTick(false, true);
+        assertFalse("cuts off the rest", clicks());
+        assertTrue("goes to " + command.goal, goesInto(command, 4, 81, 5) && goesInto(command, 11, 81, 5));
+        assertFalse(goesInto(command, 7, 81, 5));
+        standAt(4, 81, 5);
+        for (int x = 2; x < 4; x++) {
+            lookingAt = new BlockPos(x, 80, 5);
+            builder.onTick(false, true);
+            assertTrue("leaves the end standing: " + chat, clicks());
+            put(x, 80, 5, Blocks.AIR);
+        }
+        lookingAt = new BlockPos(4, 80, 5);
+        command = builder.onTick(false, true);
+        assertFalse("falls off it", clicks());
+        assertTrue("goes to " + command.goal, goesInto(command, 7, 81, 5));
+        assertFalse(goesInto(command, 5, 81, 5));
+    }
+
+    /**
+     * When there's no way up onto it he still takes what he gets at from below
+     */
+    @Test
+    public void takesARowDownFromBelowIfThereIsNoOtherWay() {
+        gameType = GameType.CREATIVE;
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        standAt(7, 64, 7);
+        doneWithFooting(IntStream.range(2, 14).mapToObj(x -> new BetterBlockPos(x, 80, 5)).toArray(BetterBlockPos[]::new));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.onTick(true, true);
+        PathingCommand command = builder.onTick(true, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 8, 77, 5));
+        builder.onTick(true, true);
+        assertSays("Left 12 blocks standing");
+    }
+
+    /**
      * In creative no fall hurts, but over nothing he fell out of the world with the last block he had stood on
      */
     @Test
