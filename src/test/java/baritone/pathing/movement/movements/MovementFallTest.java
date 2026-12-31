@@ -26,8 +26,10 @@ import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
+import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
+import baritone.utils.PlacedBlocks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -136,11 +138,8 @@ public class MovementFallTest {
         return state.getInputStates().getOrDefault(input, false);
     }
 
-    /**
-     * Where it's too far down, he puts a step at the wall below him, and doesn't go over the edge before it's there
-     */
-    @Test
-    public void putsAStepThereFromTheEdge() {
+    private Baritone aboutToPutAStepThere() {
+        TestSettings.get().allowPlace.value = true;
         world.joinGame();
         world.set(4, 69, 5, Blocks.STONE.defaultBlockState());
         world.set(4, 68, 5, Blocks.STONE.defaultBlockState());
@@ -150,6 +149,15 @@ public class MovementFallTest {
         baritone.bsi = new BlockStateInterface(world);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", world);
         fall = new MovementFall(baritone, SRC, new BetterBlockPos(5, 69, 5));
+        return baritone;
+    }
+
+    /**
+     * Where it's too far down, he puts a step at the wall below him, and doesn't go over the edge before it's there
+     */
+    @Test
+    public void putsAStepThereFromTheEdge() {
+        aboutToPutAStepThere();
         MovementState state = tick(4.5, 71, 0, 0);
         assertTrue(presses(state, Input.SNEAK) && presses(state, Input.MOVE_FORWARD));
         assertTrue(fall.safeToCancel(state));
@@ -164,6 +172,36 @@ public class MovementFallTest {
         state = tick(5.27, 71, 0, 0);
         assertTrue("and down on it", presses(state, Input.MOVE_FORWARD));
         assertFalse(presses(state, Input.SNEAK));
+    }
+
+    /**
+     * The ground went away in front of somebody who only walks there. Nothing goes into what others have built then
+     */
+    @Test
+    public void putsNothingThereWherePlacingIsOff() {
+        aboutToPutAStepThere();
+        TestSettings.get().allowPlace.value = false;
+        MovementState state = tick(5.27, 71, 0, 0);
+        assertFalse(presses(state, Input.CLICK_RIGHT));
+        assertTrue(presses(state, Input.SNEAK));
+        assertEquals(MovementStatus.UNREACHABLE, state.getStatus());
+    }
+
+    /**
+     * Two further down there is ground. That's a drop of five from up here, once the server has taken the step back
+     */
+    @Test
+    public void waitsForTheServerWithGroundNearTheStep() {
+        world.set(5, 65, 5, Blocks.STONE.defaultBlockState());
+        PlacedBlocks placed = ((PathingBehavior) aboutToPutAStepThere().getPathingBehavior()).getPlacedBlocks();
+        TestBaritone.set(PlacedBlocks.class, placed, "ctx", world);
+        tick(5.27, 71, 0, 0);
+        world.set(5, 68, 5, Blocks.DIRT.defaultBlockState());
+        placed.onClick(1);
+        MovementState state = tick(5.27, 71, 0, 0);
+        assertTrue("holds on", presses(state, Input.SNEAK) && !presses(state, Input.MOVE_FORWARD));
+        placed.onAnswer(1);
+        assertTrue(presses(tick(5.27, 71, 0, 0), Input.MOVE_FORWARD));
     }
 
     @Test
