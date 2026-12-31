@@ -198,3 +198,10 @@ e1.21.10 38d997e3b39b6ecc8cfd85fdea8136306b9fe0e4 1.21.10 claude/fork-next-34-1.
 e1.21.11 835d056dbb53ce971fe73385f3e5c214107840e5 1.21.11 claude/fork-next-34-1.21.11
 e26.1 1dcd6a9e79f0e444c52d82f8922cf87f5e840a3e 26.1.2 claude/fork-next-34-26.1
 e26.2 cdcc4a2c4ffa0c4da535040d6694575ac4d30ca3 26.2 claude/fork-next-34-26.2
+g42 6bd7ce11e0319aa2d0bdfc0acd5eb3600ae7ba8b claude/fork-next-35: with 34, no circles on his own steps
+f1.21.5 cf600ecdaaa32725335ea2a5bd12e18e56ac1d5b 1.21.5 claude/fork-next-35-1.21.5
+f1.21.8 18e80038668c58e9efc959fb2f0435960b4d2ae3 1.21.8 claude/fork-next-35-1.21.8
+f1.21.10 59a7ff65d2490292272ceea3516e013aba31c222 1.21.10 claude/fork-next-35-1.21.10
+f1.21.11 9d5750d4e42b8bde9b15d8a6ba71d19379951c87 1.21.11 claude/fork-next-35-1.21.11
+f26.1 eed3aa3498002111ee8618da375f48efe58a86eb 26.1.2 claude/fork-next-35-26.1
+f26.2 649e2c9ee6b1f4a99a7de3ea9e659f59bf007ed0 26.2 claude/fork-next-35-26.2

@@ -1,19 +1,19 @@
-# fifty-fourth run: group 34 on all seven versions
-E-castle0*4 | known_B5 | g41 | castle0 --seconds 3300
-E-castle4 | known_B5 | g41 | castle4 --seconds 3300
-E-hall0 | known_B5 | g41 | hall0,keep4
-E-keep4s*2 | known_S7 | g41 | keep4s
-E-high4s | known_S7 | g41 | high4s
-E-castle4s*2 | known_S7 | g41 | castle4s --seconds 3300
-E-random*3 | known_P | g41 | random --n 66 --first 2{i}00
-E-exact | known_P | g41 | exact --n 50
-E-houses | together | g41 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-E-holes | known_E | g41 | holes,rooms,shell,box
-E-log4 | known_D7 | g41 | crew --only log9wall --modes whole --crew 4 --n 5
-E-1.21.4 | versions | g41 | start 1 3 10
-E-1.21.5 | versions | e1.21.5 | start 1 3 10
-E-1.21.8 | versions | e1.21.8 | start 1 3 10
-E-1.21.10 | versions | e1.21.10 | start 1 3 10
-E-1.21.11 | versions | e1.21.11 | start 1 3 10
-E-26.1 | versions | e26.1 | start 1 3 10
-E-26.2 | versions | e26.2 | start 1 3 10
+# fifty-fifth run: groups 34 and 35 on all seven versions
+F-castle0*4 | known_B5 | g42 | castle0 --seconds 3300
+F-castle4 | known_B5 | g42 | castle4 --seconds 3300
+F-hall0 | known_B5 | g42 | hall0,keep4
+F-keep4s*2 | known_S7 | g42 | keep4s
+F-high4s*2 | known_S7 | g42 | high4s
+F-castle4s*2 | known_S7 | g42 | castle4s --seconds 3300
+F-random*3 | known_P | g42 | random --n 66 --first 2{i}00
+F-exact | known_P | g42 | exact --n 50
+F-houses | together | g42 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+F-holes | known_E | g42 | holes,rooms,shell,box
+F-log4 | known_D7 | g42 | crew --only log9wall --modes whole --crew 4 --n 5
+F-1.21.4 | versions | g42 | start 1 3 10
+F-1.21.5 | versions | f1.21.5 | start 1 3 10
+F-1.21.8 | versions | f1.21.8 | start 1 3 10
+F-1.21.10 | versions | f1.21.10 | start 1 3 10
+F-1.21.11 | versions | f1.21.11 | start 1 3 10
+F-26.1 | versions | f26.1 | start 1 3 10
+F-26.2 | versions | f26.2 | start 1 3 10
