@@ -1,4 +1,4 @@
 # the ends of the castles, without waiting for the rest
-B5a-end1 | known_B5 | b5a vs g28 | castle1:20,castle1:14 --seconds 700
-B5a-end0 | known_B5 | g28 vs b5a | castle0:16,castle4:16 --seconds 700
-B5a-c1 | known_B5 | b5a | castle1
+B5b-end1 | known_B5 | b5b vs g28 | castle1:20,castle4:16 --seconds 700
+B5b-end0 | known_B5 | g28 vs b5b | castle0:16,castle1:20 --seconds 700
+B5b-c1 | known_B5 | b5b | castle1
