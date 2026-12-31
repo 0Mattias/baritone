@@ -1,4 +1,4 @@
-# W6, first run: a firework that only the server has yet
-W6-s1 | known_W5 | w6a vs g30 | --n 6
-W6-s2 | known_W5 | g30 vs w6a | --n 6
-W6-r | flights | w6a | routes --view 20
+# W6, second run: and no firework into the wall of a narrow shaft
+W6-t1 | known_W5 | w6b vs g30 | --n 6
+W6-t2 | known_W5 | g30 vs w6b | --n 6
+W6-u | flights | w6b | routes --view 20
