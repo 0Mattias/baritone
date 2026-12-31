@@ -3414,10 +3414,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (isSafeToCancel && standsStill()) {
             // what is furthest away first, and what we stand on last
-            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
+            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && !(pos.equals(below) && hangsHigh(bcc, pos))).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
             comesDownAgain &= climbedOn.contains(below);
-            if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && mayTakeDown(bcc, below) && seenFromHere(below).isPresent()) {
+            if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && mayTakeDown(bcc, below) && !hangsHigh(bcc, below) && seenFromHere(below).isPresent()) {
                 next = Optional.of(below); // or there'd be a new one standing for each that goes
             }
             if (next.isPresent()) {
@@ -3601,7 +3601,29 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return false; // before we land
             }
         }
+        return !part && hasGroundBelow(bcc, pos); // from beside it or from below, see hangsHigh
+    }
+
+    private static boolean hasGroundBelow(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        for (int y = pos.y - 1; y >= bcc.bsi.minY; y--) {
+            BlockState there = bcc.bsi.get0(pos.x, y, pos.z);
+            if (MovementHelper.canWalkOn(bcc.bsi, pos.x, y, pos.z, there)) {
+                return true;
+            }
+            if (MovementHelper.isLava(there)) {
+                return false; // the drop would be gone, and he may have to stand beside it
+            }
+        }
         return false;
+    }
+
+    /**
+     * What's left of a row along a wall hangs there with nothing below it. With him on top of it he'd fall, but it can go
+     * while he stands somewhere else. Those stayed until now, 17 of them on the outside of a keep
+     */
+    private boolean hangsHigh(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        return !part && !ctx.playerController().getGameType().isCreative() && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)
+                && IntStream.rangeClosed(1, MAX_DROP).noneMatch(down -> MovementHelper.canWalkOn(bcc.bsi, pos.x, pos.y - down, pos.z));
     }
 
     // or keeps water out
