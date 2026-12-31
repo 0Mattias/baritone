@@ -1008,6 +1008,38 @@ public class BuilderTickTest {
     }
 
     /**
+     * A log that lies under others has to be clicked onto something beside it. It could only stand on top of that to put it
+     * there, went through what lies above it four times, and gave up
+     */
+    @Test
+    public void putsSomethingBesideALogUnderACeiling() {
+        BlockState log = Blocks.OAK_LOG.defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.Z);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        BlockState[][][] plan = {{{air, log}, {log, log}, {air, log}}, {{log, log}, {air, log}, {log, log}}};
+        Vec3i at = new Vec3i(10, 64, 9);
+        standAt(8, 64, 7);
+        builder.build("logs", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(10, 64, 10, Blocks.AIR);
+        for (int i = 0; i < 1000 && wayIn() == null; i++) {
+            PathingCommand command = builder.onTick(false, true);
+            assertFalse("says " + chat, builder.isPaused());
+            for (int z = 9; z < 12 && command.goal != null; z++) {
+                assertFalse("goes to " + command.goal, goesInto(command, 10, 65, z));
+            }
+            goTo(command.goal);
+        }
+        assertTrue(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+        assertNotNull(TestBaritone.get(wayIn().getClass(), wayIn(), "supportOn"));
+    }
+
+    /**
      * It dug through the wall that the build leans on
      */
     @Test
