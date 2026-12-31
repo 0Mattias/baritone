@@ -4433,6 +4433,13 @@ public class BuilderTickTest {
         assertFalse("falls off it", clicks());
         assertTrue("goes to " + command.goal, goesInto(command, 7, 81, 5));
         assertFalse(goesInto(command, 5, 81, 5));
+        standAt(5, 81, 5);
+        command = builder.onTick(false, true);
+        assertFalse("stops after each step", clicks());
+        assertTrue("goes to " + command.goal, goesInto(command, 7, 81, 5));
+        standAt(7, 81, 5);
+        builder.onTick(false, true);
+        assertTrue("leaves what it has gone back from", clicks());
     }
 
     /**
