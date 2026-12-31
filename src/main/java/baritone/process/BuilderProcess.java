@@ -2134,7 +2134,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         int usable = Baritone.settings().allowInventory.value || part ? 36 : 9; // without it, nothing gets to the hotbar
         approxPlaceable = approxPlaceable(usable);
-        int toClimbOn = ctx.player().getInventory().items.stream().limit(usable).filter(stack -> Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())).mapToInt(ItemStack::getCount).sum();
+        int toClimbOn = ctx.player().getInventory().getNonEquipmentItems().stream().limit(usable).filter(stack -> Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())).mapToInt(ItemStack::getCount).sum();
         enoughToClimbOn = toClimbOn >= (enoughToClimbOn ? RUNS_LOW : ENOUGH_AGAIN);
         turnedThisTick = 0;
         turnedWasUnknown = turnedUnknown; // most of the time goes to those then
