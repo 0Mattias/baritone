@@ -1,7 +1,7 @@
 """Random little builds: known_P [random,never,exact,air,stairs] [--n N] [--first N] [--seeds 117,125]
 random and exact as in known_E, without what can't stand in the game at all (a lantern on a lantern or on air, a carpet on air): those are in never.
 Whole = everything as ordered. Clean = whole, and nothing dug out or left standing beside it"""
-import argparse, itertools, random, threading, time
+import argparse, itertools, random, re, threading, time
 from batch import Batch, each
 from parts import known_E as E
 from parts.second_look import awake
@@ -36,7 +36,7 @@ def one(b, seed):
                  [*([f"{u} 64" for u in used][:5] or ["cobblestone 64"]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"], start, 120)
 
 
-def trail(b):
+def trail(b, fly=lambda b: report(b, "trail", trail.__doc__, [one(b, s) for s in SEEDS[0]])):
     "What he does with the builds of --seeds, one at a time: every block that changes, where he stands, and every new line of the chat"
     from parts import known_K as K
     real = E.watch
@@ -47,11 +47,20 @@ def trail(b):
             out += [f"{t} [{q[0] - x},{q[1] + 60},{q[2] - E.Z} {old[q]}>{now[q]}]" for q in now if now[q] != old[q]]; old = now
             if at is None or sum(abs(a - c) for a, c in zip(p, at)) > .4: out.append(f"{t} at {p[0]} {p[1]} {p[2]}"); at = p
             c = b.chat(); out += [f"{t} CHAT {l[11:180]}" for l in c[seen:]]; seen = len(c); time.sleep(.05)
-        th.join(); (b.lab.out / f"trail-{E.SPOT[0]}.txt").write_text("\n".join(out)); return got[0]
+        th.join(); (b.lab.out / f"trail-{E.SPOT[0]}.txt").write_text("\n".join(out)); short = [l for l in out if not re.search("CHAT .*(movements considered|Favoring|for path|a path|within loaded|cached region|Skipping|All done|SplicedPath|Took )", l)]
+        near = [l for i, l in enumerate(short) if " at " not in l or i + 1 < len(short) and " at " not in short[i + 1]]
+        for l in near[:200] + near[200:][-60:]: b.lab.say("    " + l.replace("oak_", "").replace("axis=", "").replace("facing=", "")[:150])
+        return got[0]
     E.watch = look
-    try: runs = [one(b, s) for s in SEEDS[0]]
+    try: fly(b)
     finally: E.watch = real
-    report(b, "trail", trail.__doc__, runs)
+
+
+def exacttrail(b):
+    "The same with the builds of --seeds that have exactly as many as they take"
+    def fly(b):
+        for E.FIRST[0] in SEEDS[0]: E.N[0] = 1; E.exact(b)
+    trail(b, fly)
 
 
 def report(b, number, doc, runs, whole=lambda r: r["done"] and r["right"] == r["all"]):
@@ -96,7 +105,7 @@ def exact(b):
     E.exact(b)
 
 
-CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact)]
+CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact), ("exacttrail", exacttrail)]
 
 
 def run(lab, more):

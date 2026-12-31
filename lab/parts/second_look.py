@@ -32,7 +32,7 @@ def watch(b, seconds, words, also=None, still=None):
     r.secs = time.monotonic() - t0; return r
 
 
-END = r"Done building|Unable to do it|Pausing|Building failed"
+END = r"Done building|Unable to do it|Pausing(?! since)|Building failed"
 
 
 def awake(b):
