@@ -654,6 +654,30 @@ public class SwarmGroundTest {
     }
 
     /**
+     * There was a chest above the place, and it looked for a way to get up into that until its time was over
+     */
+    @Test
+    public void putsNothingBelowWhatIsRight() {
+        final BlockState[][][] log = new BlockState[1][2][2];
+        log[0][0][0] = Blocks.OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
+        log[0][0][1] = log[0][1][0] = Blocks.AIR.defaultBlockState();
+        log[0][1][1] = Blocks.OAK_PLANKS.defaultBlockState();
+        this.yard.file("below.schem", log);
+        this.yard.put(8, 65, 9, Blocks.OAK_PLANKS);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_LOG, 1));
+        this.yard.stand(1, 64, 1);
+        this.start(SwarmTask.build("w", "below.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 9), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 5; tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull(command.goal);
+        assertTrue("" + command.goal, command.goal.isInGoal(8, 65, 7));
+        assertFalse("" + command.goal, command.goal.isInGoal(8, 65, 9));
+    }
+
+    /**
      * What it puts there would be in the way of whoever builds the next part
      */
     @Test
