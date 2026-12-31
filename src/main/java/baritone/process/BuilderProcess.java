@@ -3875,6 +3875,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return new GoalBlock(feet); // it won't be long
             }
             rooms = null; // nobody can take it out
+            closesFromOutside = false;
         }
         stayedOpenFor = 0;
         lacking.clear();

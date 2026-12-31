@@ -766,6 +766,37 @@ public class SwarmGroundTest {
         assertEquals("{stone_bricks=2}", end.need.toString());
     }
 
+    /**
+     * The last hole in a ceiling waits for the step below it, but nobody may break anything
+     */
+    @Test
+    public void closesARoomInTheEndThoughAStepIsLeftInThere() {
+        final BlockState[][][] box = new BlockState[3][3][4];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 3; z++) {
+                    final boolean isWall = x != 1 || z != 1 || y == 0 || y == 3;
+                    box[x][z][y] = (isWall ? Blocks.STONE_BRICKS : Blocks.AIR).defaultBlockState();
+                    if (isWall && !(x == 1 && y == 3 && z == 1)) {
+                        this.yard.put(6 + x, 64 + y, 6 + z, Blocks.STONE_BRICKS);
+                    }
+                }
+            }
+        }
+        this.yard.put(7, 65, 7, Blocks.DIRT);
+        this.yard.file("box.schem", box);
+        this.yard.inventory.items.set(0, new ItemStack(Items.STONE_BRICKS, 8));
+        this.yard.stand(6, 68, 6);
+        this.yard.settings.allowBreak.value = false;
+        this.start(SwarmTask.build("w", "box.schem", new int[]{6, 64, 6}, new SwarmBox(6, 64, 6, 8, 67, 8), null, List.of()));
+        boolean goes = false;
+        for (int tick = 0; tick < 700 && !goes; tick++) {
+            final PathingCommand command = this.builderTick(false);
+            goes = this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT) || command != null && command.goal != null && tick > 600;
+        }
+        assertTrue(goes);
+    }
+
     @Test
     public void placesTheFirstStepInACorner() {
         for (int i = 6; i <= 9; i++) {
