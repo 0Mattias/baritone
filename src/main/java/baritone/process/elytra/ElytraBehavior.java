@@ -1038,6 +1038,7 @@ public final class ElytraBehavior implements Helper {
                 if (planTicks >= MIN_PLAN_TICKS) {
                     longestTicks = planTicks;
                     longest = new Solution(context, plan.get(0), null, false, false, true);
+                    longest.how = attempt + "," + pass[1] + " PLAN surv" + planTicks;
                     longest.plan = plan.subList(1, plan.size());
                     if (planTicks >= Baritone.settings().elytraSimulationTicks.value) {
                         return longest;
