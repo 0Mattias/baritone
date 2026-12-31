@@ -982,6 +982,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return true;
     }
 
+    // where the only block is that keeps it from falling off, for some of those that do
+    private static Direction whatHolds(BlockState state) {
+        if (state.getBlock() instanceof LanternBlock) {
+            return state.getValue(LanternBlock.HANGING) ? Direction.UP : Direction.DOWN;
+        }
+        return state.getBlock() instanceof CarpetBlock || state.getBlock() instanceof BaseTorchBlock && !state.hasProperty(HorizontalDirectionalBlock.FACING) ? Direction.DOWN : null;
+    }
+
     /**
      * Whether it would fall off with everything around it as it should be, like a lantern on top of another one. Only a
      * command can put it there
@@ -989,10 +997,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static boolean hasNothingToHoldIt(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
         boolean hangs = desired.getBlock() instanceof LanternBlock && desired.getValue(LanternBlock.HANGING);
         boolean isCarpet = desired.getBlock() instanceof CarpetBlock;
-        if (!isCarpet && !(desired.getBlock() instanceof LanternBlock) && !(desired.getBlock() instanceof BaseTorchBlock && !desired.hasProperty(HorizontalDirectionalBlock.FACING))) {
+        Direction from = whatHolds(desired);
+        if (from == null) {
             return false;
         }
-        BlockPos holder = hangs ? pos.above() : pos.below();
+        BlockPos holder = pos.relative(from);
         BlockState there = bcc.bsi.get0(holder);
         BlockState wanted = bcc.getSchematic(holder.getX(), holder.getY(), holder.getZ(), there);
         if (wanted == null) {
@@ -3636,6 +3645,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             BlockState there = bcc.bsi.get0(beside);
             if (!there.getFluidState().isEmpty()) {
                 return true;
+            }
+            Direction holder = whatHolds(there);
+            if (holder != null && holder != side.getOpposite()) {
+                continue; // a lantern stands beside it, and he left his step there for that
             }
             if (!(there.getBlock() instanceof AirBlock) && (bcc.getSchematic(beside.x, beside.y, beside.z, there) != null || side.getAxis().isHorizontal() && !there.canBeReplaced() && !(there.getBlock() instanceof VegetationBlock))
                     && (there.getPistonPushReaction() == PushReaction.DESTROY || there.getCollisionShape(ctx.world(), beside).isEmpty())) {
