@@ -66,6 +66,7 @@ final class SwarmPlan implements ISchematic {
      */
     static final int AROUND = 3;
     static final int ABOVE = 2;
+    private static final int GROUND_BELOW = 8;
 
     private final IStaticSchematic plan;
     /**
@@ -386,6 +387,16 @@ final class SwarmPlan implements ISchematic {
         final BlockState wanted = this.planned(x, y, z, current);
         return wanted != null && !(wanted.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && wanted.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER)
                 && isRight(current, wanted) && BuilderProcess.isOpenOtherwise(current, wanted);
+    }
+
+    /**
+     * Whether that's the ground below or beside the building. Also what somebody else has put there to stand on, from here
+     * nobody can tell that from the ground
+     */
+    boolean isGround(final int x, final int y, final int z, final BlockState current) {
+        return current != null && !current.isAir() && !this.building.has(x, y, z) && y <= this.building.maxY && y >= this.building.minY - GROUND_BELOW
+                && x >= this.building.minX - AROUND && x <= this.building.maxX + AROUND && z >= this.building.minZ - AROUND && z <= this.building.maxZ + AROUND
+                && !this.scaffolding.contains(BlockPos.asLong(x, y, z));
     }
 
     /**

@@ -394,20 +394,20 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.kind != SwarmTask.Kind.BUILD && task.kind != SwarmTask.Kind.GO && !this.anyWay) {
             return ONLY_WALK; // nobody digs through somebody's barn for some wheat
         }
+        final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
         if (this.anyWay) {
-            return new SwarmLimits(task.off, null, null);
+            return new SwarmLimits(task.off, null, null).sparing(building == null ? null : building::isGround);
         }
         if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept
             return new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
         }
-        final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
             return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
                     || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || building != null && building.isRightThere(x, y, z, current));
         }
-        return building == null ? null : new SwarmLimits(task.off, building.site, building::isRightThere);
+        return building == null ? null : new SwarmLimits(task.off, building.site, (x, y, z, current) -> building.isRightThere(x, y, z, current) || building.isGround(x, y, z, current));
     }
 
     private boolean isOff(final BlockPos pos) {

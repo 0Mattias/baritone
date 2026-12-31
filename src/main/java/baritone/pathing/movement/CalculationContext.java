@@ -337,7 +337,7 @@ public class CalculationContext {
         if (isPossiblyProtected(x, y, z) || swarmLimits != null && !swarmLimits.mayBreak(x, y, z, current)) {
             return COST_INF;
         }
-        return 1;
+        return swarmLimits != null && swarmLimits.spares(x, y, z, current) ? SwarmLimits.SPARED : 1;
     }
 
     public double placeBucketCost() {
