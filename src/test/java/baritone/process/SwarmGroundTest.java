@@ -716,7 +716,6 @@ public class SwarmGroundTest {
             hanging.put(stairs.setValue(StairBlock.FACING, facing), Items.OAK_STAIRS);
         }
         hanging.put(slab(SlabType.TOP), Items.OAK_SLAB);
-        hanging.put(Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG);
         for (int y = 64; y < 67; y++) {
             for (int z = 6; z < 11; z++) {
                 this.yard.put(9, y, z, Blocks.STONE_BRICKS); // the wall
