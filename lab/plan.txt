@@ -1,4 +1,5 @@
-# several bots on one house: doors shut
-D4h*2 | known_G4 | g4a | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32
-D4m | known_G4 | g4a | --kinds mix --crews 4 --n 9 --first 0 --minutes 30 --limit 240
-D4t | together | g4a | 5.3,5.4,5.9 --rounds 2
+# several bots on one house: doors shut, no digging in the ground, steps from the far end
+E4h*2 | known_G4 | g4b | --kinds house --crews 4 --n 10 --first {i}0 --minutes 30 --limit 300
+E4m | known_G4 | g4b | --kinds mix --crews 4,1 --n 12 --first 0 --minutes 32 --limit 180
+E4m8 | known_G4 | g4b | --kinds mix,house --crews 8 --bots 8 --small --n 6 --first 200 --minutes 30 --limit 240
+E4t | together | g4b | 5.2,5.3,5.4,5.9 --rounds 2
