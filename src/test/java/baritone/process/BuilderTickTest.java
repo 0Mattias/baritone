@@ -1119,6 +1119,58 @@ public class BuilderTickTest {
     }
 
     /**
+     * Upper stairs with nothing but carpets beside them, which are too low to click on
+     */
+    @Test
+    public void putsSomethingWhereACarpetGoesForUpperStairs() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP);
+        BlockState carpet = Blocks.RED_CARPET.defaultBlockState();
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.RED_CARPET, 64));
+        player.getInventory().setItem(2, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(3, new ItemStack(Items.DIRT, 64));
+        BlockState[][][] plan = {{{planks}, {carpet}, {stairs}, {carpet}, {planks}}, {{planks}, {planks}, {carpet}, {planks}, {planks}}};
+        Vec3i at = new Vec3i(10, 64, 7);
+        standAt(8, 64, 9);
+        builder.build("carpets", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(10, 64, 9, Blocks.AIR);
+        for (int i = 0; i < 2000 && wayIn() == null && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+        }
+        assertNotNull("says " + chat, wayIn());
+        @SuppressWarnings("unchecked")
+        Set<BetterBlockPos> out = (Set<BetterBlockPos>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut");
+        assertEquals(1, out.size());
+        BetterBlockPos there = out.iterator().next();
+        assertEquals(carpet, world.getBlockState(there));
+        BetterBlockPos stand = (BetterBlockPos) TestBaritone.get(wayIn().getClass(), wayIn(), "stand");
+        standAt(stand.x, stand.y, stand.z);
+        lookingAt = there;
+        for (int i = 0; i < 10 && !clicks(); i++) {
+            builder.onTick(false, true);
+        }
+        assertTrue("leaves the carpet there", clicks());
+        put(there.x, there.y, there.z, Blocks.DIRT);
+        for (int i = 0; i < 10; i++) {
+            builder.onTick(false, true);
+            assertFalse("breaks it again before it's of any use", clicks());
+        }
+        assertNotNull("gave up on it", wayIn());
+        put(10, 64, 9, stairs);
+        for (int i = 0; i < 10 && !clicks(); i++) {
+            builder.onTick(false, true);
+        }
+        assertNull(wayIn());
+        assertTrue("leaves it there", clicks());
+    }
+
+    /**
      * Planks have no front, and it said that there's no way without a look for what it could take out
      */
     @Test
