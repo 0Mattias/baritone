@@ -762,6 +762,42 @@ public class SwarmGroundTest {
     }
 
     /**
+     * What it takes to click on has a block above it, so nobody gets on top of that to put it there
+     */
+    @Test
+    public void putsSomethingUnderACeilingToClickOn() {
+        final BlockState[][][] heap = new BlockState[3][3][4];
+        for (final BlockState[][] slice : heap) {
+            for (final BlockState[] column : slice) {
+                Arrays.fill(column, Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        heap[0][1][1] = heap[2][1][1] = heap[2][1][0] = heap[1][1][2] = Blocks.AIR.defaultBlockState();
+        heap[1][0][1] = heap[1][1][0] = slab(SlabType.BOTTOM);
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 3; z++) {
+                    this.yard.put(8 + x, 64 + y, 8 + z, heap[x][z][y]);
+                }
+            }
+        }
+        heap[1][1][1] = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.HALF, Half.TOP);
+        this.yard.put(9, 65, 9, Blocks.AIR);
+        this.yard.file("heap.schem", heap);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.items.set(20, new ItemStack(Items.OAK_STAIRS, 1));
+        this.yard.stand(1, 64, 9);
+        this.start(SwarmTask.build("w", "heap.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 67, 10), null, List.of()));
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertFalse("gives up", this.builder.isPaused());
+        assertNotNull(command.goal);
+    }
+
+    /**
      * He looks south, so a chest he puts under himself looks north. One that has to look south came out again, chest and
      * all, and that took longer than some dirt
      */
