@@ -1,3 +1,4 @@
-# helper S7: two small builds that weren't whole, against the base
-S7d-1 | known_P | s7b vs g31 | trail --seeds 1221,1256,1221,1256
-S7d-2 | known_P | g31 vs s7a | trail --seeds 1221,1256,1221,1256
+# helper S7: the head
+S7e-high4s | known_S7 | s7e | high4s,keep4s
+S7e-castle4s | known_S7 | s7e | castle4s
+S7e-random | known_P | s7e | random --n 66 --first 1200
