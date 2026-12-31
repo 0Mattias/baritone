@@ -1,5 +1,5 @@
-# survival castles with three mends, and the random little builds against group 27
-S4c-high4s | known_S4 | S4c | high4s
-S4c-castle4s | known_S4 | S4c | castle4s
-S4c-hall4s | known_S4 | S4c | hall4s,keep4s
-S4c-random*2 | known_P | S4c vs g27 | random --n 25 --first {i}300
+# survival castles with four mends
+S4d-castle4s | known_S4 | S4d | castle4s
+S4d-high4s | known_S4 | S4d | high4s
+S4d-castle4 | known_S3 | S4d | castle4
+S4d-random*2 | known_P | g27 vs S4d | random --n 25 --first {i}300
