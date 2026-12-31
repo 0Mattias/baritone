@@ -703,6 +703,69 @@ public class SwarmGroundTest {
     /**
      * The first step up along a wall, in a corner of the room. One would have to stand in the other wall to look that way
      */
+    /**
+     * A door at 2, 64, 8 with a wall 11 long beside it, of which the far end is missing
+     */
+    private void leaveADoorOpen() {
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        final BlockState[][][] wall = new BlockState[12][1][2];
+        for (int x = 0; x < 12; x++) {
+            wall[x][0][0] = x == 0 ? door : Blocks.STONE_BRICKS.defaultBlockState();
+            wall[x][0][1] = x == 0 ? door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER) : Blocks.STONE_BRICKS.defaultBlockState();
+            if (x < 11) {
+                this.yard.put(2 + x, 64, 8, x == 0 ? door.setValue(DoorBlock.OPEN, true) : wall[x][0][0]);
+                this.yard.put(2 + x, 65, 8, x == 0 ? wall[x][0][1].setValue(DoorBlock.OPEN, true) : wall[x][0][1]);
+            }
+        }
+        this.yard.file("wall.schem", wall);
+        this.yard.stand(2, 64, 15);
+    }
+
+    private boolean goesToTheDoor(final SwarmTask task) {
+        for (int tick = 0; tick < 100; tick++) {
+            this.ground.look(task);
+            final PathingCommand command = this.builder.isActive() ? this.builderTick(false) : null;
+            if (command != null && command.goal != null && command.goal.isInGoal(2, 64, 9)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What comes last is cut in pieces no wider than ten
+     */
+    @Test
+    public void shutsTheDoorOfALargeBuilding() {
+        this.leaveADoorOpen();
+        final SwarmTask part = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(2, 64, 8, 8, 65, 8), null, List.of());
+        assertTrue("others still go through there", this.start(part).done);
+        this.ground.drop();
+        this.ground.quiet();
+        final SwarmTask side = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(0, 64, 6, 8, 67, 10), null, List.of());
+        assertEquals(1, this.start(side).extra);
+        assertTrue(this.goesToTheDoor(side));
+    }
+
+    @Test
+    public void shutsTheDoorBeforeItSaysThatItIsOutOfBlocks() {
+        this.leaveADoorOpen();
+        final SwarmTask all = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(0, 64, 6, 15, 67, 10), null, List.of());
+        this.start(all);
+        assertTrue(this.goesToTheDoor(all));
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        this.yard.put(2, 64, 8, door);
+        this.yard.put(2, 65, 8, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        for (int tick = 0; tick < 100 && this.builder.isActive(); tick++) {
+            this.builderTick(false);
+        }
+        final SwarmWork.Progress end = this.ground.look(all);
+        assertFalse(end.done);
+        assertFalse(end.busy);
+        assertEquals(0, end.extra);
+        assertEquals("{stone_bricks=2}", end.need.toString());
+    }
+
     @Test
     public void placesTheFirstStepInACorner() {
         for (int i = 6; i <= 9; i++) {

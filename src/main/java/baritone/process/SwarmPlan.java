@@ -86,6 +86,8 @@ final class SwarmPlan implements ISchematic {
      */
     private volatile List<SwarmBox> off = Collections.emptyList();
     private Set<Long> asTheyAre = new HashSet<>();
+    private Integer top; // the highest layer with anything in it
+    private volatile boolean onlyDoors;
 
     SwarmPlan(final IStaticSchematic plan, final int[] corner, final SwarmBox area, final Set<Long> scaffolding) {
         this.plan = plan;
@@ -154,10 +156,40 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
-     * Whether this isn't one of its parts but all of it with what is around it, which comes last
+     * Whether this isn't one of its parts but the look at it that comes last. That takes in what is around it or above it too:
+     * a large building is looked over by several, each at one side of it
      */
-    boolean isAllOfIt() {
-        return this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ;
+    boolean isLastLook() {
+        if (this.area.minX < this.building.minX && this.area.minZ < this.building.minZ && this.area.maxX > this.building.maxX && this.area.maxZ > this.building.maxZ) {
+            return true;
+        }
+        if (this.top == null) {
+            int y = this.plan.heightY() - 1;
+            while (y > 0 && this.isEmptyLayer(y)) {
+                y--;
+            }
+            this.top = this.building.minY + y;
+        }
+        return this.area.maxY > this.top;
+    }
+
+    private boolean isEmptyLayer(final int y) {
+        for (int x = 0; x < this.plan.widthX(); x++) {
+            for (int z = 0; z < this.plan.lengthZ(); z++) {
+                final BlockState there = this.plan.getDirect(x, y, z);
+                if (there != null && !there.isAir()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * From now on it only wants its doors, gates and trapdoors the way they should be, and leaves all else as it is
+     */
+    void onlyDoors() {
+        this.onlyDoors = true;
     }
 
     boolean isNear(final ItemEntity drop) {
@@ -284,6 +316,10 @@ final class SwarmPlan implements ISchematic {
      * @param current what is there, or {@code null} if it isn't loaded
      */
     BlockState wanted(final int x, final int y, final int z, final BlockState current) {
+        if (this.onlyDoors) {
+            final BlockState door = current != null && current.hasProperty(BlockStateProperties.OPEN) && this.area.has(x, y, z) && this.building.has(x, y, z) ? this.planned(x, y, z, current) : null;
+            return door != null && isRight(current, door) ? door : null;
+        }
         if (this.area.has(x, y, z) && this.building.has(x, y, z)) {
             return this.planned(x, y, z, current);
         }
@@ -344,7 +380,7 @@ final class SwarmPlan implements ISchematic {
      * all of it is about that
      */
     boolean isLeftOpen(final int x, final int y, final int z, final BlockState current) {
-        if (!current.hasProperty(BlockStateProperties.OPEN) || !this.isAllOfIt() || !this.building.has(x, y, z) || this.asTheyAre.contains(BlockPos.asLong(x, y, z))) {
+        if (!current.hasProperty(BlockStateProperties.OPEN) || !this.isLastLook() || !this.building.has(x, y, z) || this.asTheyAre.contains(BlockPos.asLong(x, y, z))) {
             return false;
         }
         final BlockState wanted = this.planned(x, y, z, current);
