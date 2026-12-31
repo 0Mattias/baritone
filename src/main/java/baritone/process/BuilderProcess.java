@@ -270,8 +270,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private volatile Long2IntOpenHashMap comesBack = new Long2IntOpenHashMap(); // see noteWhatComesBack. replaced and never changed, searches read it
     private int changes; // in changed, all together
     private int changesNoted;
+    private boolean notedToPlace;
     private static final int NEAR_A_STEP = 2;
+    private static final int COMES_BACK_WHEN_PLACING = 5;
     private static final double COMES_BACK_COST = 100;
+    private static final int COMES_BACK_FOR_EVER = 3;
     private boolean stepsWait = true; // until there's no way to those
     private boolean someStepsWait;
     private final Map<BetterBlockPos, BlockState> wrong = new HashMap<>(); // what was there when we last looked
@@ -3142,28 +3145,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * With steps to take down in two places, the way from each to the other can lead up over new ones right there, and so on
-     * for ever. The more often they come back the more a new one there costs, until another way is shorter
+     * for ever. The more often they come back the more a new one there costs, until another way is shorter. Out of a room
+     * without a door that one is through the wall, which is closed again from outside
      */
     private void noteWhatComesBack(BuilderCalculationContext bcc) {
-        if (keepsSteps) {
-            changesNoted = 0;
-            if (!comesBack.isEmpty()) {
-                comesBack = new Long2IntOpenHashMap();
-            }
+        if (part || changesNoted == changes && notedToPlace == keepsSteps) {
             return;
         }
-        if (part || changesNoted == changes) {
-            return;
-        }
+        notedToPlace = keepsSteps;
+        int often = keepsSteps ? COMES_BACK_WHEN_PLACING : CHANGED_TOO_OFTEN;
         changesNoted = changes;
         Long2IntOpenHashMap near = new Long2IntOpenHashMap();
         changed.forEach((pos, times) -> {
-            BlockState desired = times < CHANGED_TOO_OFTEN ? null : bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
+            BlockState desired = times < often ? null : bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
             if (desired == null || !(desired.getBlock() instanceof AirBlock)) {
                 return;
             }
             for (BlockPos beside : BlockPos.betweenClosed(pos.offset(-NEAR_A_STEP, -NEAR_A_STEP, -NEAR_A_STEP), pos.offset(NEAR_A_STEP, NEAR_A_STEP, NEAR_A_STEP))) {
-                near.merge(BetterBlockPos.longHash(beside.getX(), beside.getY(), beside.getZ()), times - CHANGED_TOO_OFTEN + 1, Math::max);
+                near.merge(BetterBlockPos.longHash(beside.getX(), beside.getY(), beside.getZ()), times - often + 1, Math::max);
             }
         });
         comesBack = near;
@@ -5681,7 +5680,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (!mayBreakKept && leaves != null && leaves.contains(BetterBlockPos.longHash(x, y, z))) {
                         return COST_INF;
                     }
-                    return hasThrowaway || pretends ? placeIncorrectCost + COMES_BACK_COST * comesBack.get(BetterBlockPos.longHash(x, y, z)) : COST_INF;
+                    return hasThrowaway || pretends ? Math.min(placeIncorrectCost + costOfOneMore(x, y, z), COST_INF) : COST_INF;
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (canPlaceSame(sch) && holdsUs(sch) && !MovementHelper.fallsAway(sch, bsi.get0(x, y - 1, z)) && !wouldFallWrong(x, y, z, sch)) {
@@ -5701,11 +5700,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return placeIncorrectCost * 1.5;
             } else {
                 if (hasThrowaway) {
-                    return placeBlockCost + COMES_BACK_COST * comesBack.get(BetterBlockPos.longHash(x, y, z));
+                    return Math.min(placeBlockCost + costOfOneMore(x, y, z), COST_INF);
                 } else {
                     return COST_INF;
                 }
             }
+        }
+
+        private double costOfOneMore(int x, int y, int z) {
+            int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
+            return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST;
         }
 
         @Override
