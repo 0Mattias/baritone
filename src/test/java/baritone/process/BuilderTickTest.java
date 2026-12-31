@@ -2355,6 +2355,34 @@ public class BuilderTickTest {
     }
 
     /**
+     * Up under the roof of a tower he put in the last block of the floor. All was done but what he had climbed on, and that
+     * stood outside
+     */
+    @Test
+    public void getsOutOfWhatHeHasClosedForWhatHeHasClimbedOn() {
+        getInThroughTheRoof(false);
+        BetterBlockPos outside = new BetterBlockPos(12, 64, 12);
+        put(outside.x, outside.y, outside.z, Blocks.DIRT);
+        builder.onFooting(outside);
+        ((LongOpenHashSet) TestBaritone.get(BuilderProcess.class, builder, "ours")).add(BetterBlockPos.longHash(1, 69, 3));
+        put(3, 71, 3, Blocks.STONE);
+        PathingCommand command = null;
+        for (int i = 0; i < 5; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
+        assertFalse("there may be a door", walksThrough(command, 1, 69, 3));
+        command = builder.onTick(true, true);
+        assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=12,y=64,z=12"));
+        assertTrue(walksThrough(command, 1, 69, 3));
+        assertFalse("he hasn't placed that", walksThrough(command, 0, 69, 3));
+    }
+
+    private static boolean walksThrough(PathingCommand command, int x, int y, int z) {
+        return ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(x, y, z, Blocks.STONE.defaultBlockState()) < ActionCosts.COST_INF;
+    }
+
+    /**
      * It broke a block of the wall, and closed that before it was in there, for a minute
      */
     @Test
