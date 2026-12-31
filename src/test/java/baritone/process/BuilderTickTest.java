@@ -1094,6 +1094,32 @@ public class BuilderTickTest {
     }
 
     /**
+     * The same with furnaces of its own. It said that it was unable to do it, as if there were something in them
+     */
+    @Test
+    public void takesOutAFurnaceThatItHasJustPlaced() {
+        BlockState furnace = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.WEST);
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.FURNACE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        BlockState[][][] plan = new BlockState[2][4][2];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, furnace));
+        Vec3i at = new Vec3i(11, 64, 9);
+        standAt(9, 64, 11);
+        builder.build("furnaces", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(12, 64, 11, Blocks.AIR);
+        for (int i = 0; i < 2000 && wayIn() == null && !builder.isPaused(); i++) {
+            goTo(builder.onTick(false, true).goal);
+        }
+        assertNotNull("says " + chat, wayIn());
+        assertFalse(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+    }
+
+    /**
      * Planks have no front, and it said that there's no way without a look for what it could take out
      */
     @Test
