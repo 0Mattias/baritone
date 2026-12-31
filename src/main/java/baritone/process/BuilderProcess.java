@@ -410,6 +410,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private LastHoles lastHoles; // as of the last tick. null when there's more to do than those
     private final Set<BetterBlockPos> digsFor = new HashSet<>(); // what there was no room for, see waitsForWorkInside
     private Set<BetterBlockPos> goesThrough = Collections.emptySet(); // as of this tick, see brokenOnOurWay
+    private List<Goal> onlyToBreak = Collections.emptyList(); // where we've been going as of the last tick, when there's nothing to place
     private boolean onlyFromOutside; // as of the last tick, some of the last holes
     private boolean mayShutIn; // there was no way that would have left us outside
     private boolean leavesAWayOut; // see waitsToClose
@@ -1613,16 +1614,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * What was right and has been broken for the way that we're on, as far as we haven't come through there yet. Closed as
-     * soon as it's open, that way would only lead through the next block of the wall
+     * With nothing left but to take down what we've climbed on: what was right and has been broken for the way there, as far
+     * as we haven't come through yet. Closed as soon as it's open, that way would only lead through the next block of the wall
      */
     private Set<BetterBlockPos> brokenOnOurWay() {
         IPathExecutor current = baritone.getPathingBehavior().getCurrent();
         if (part || undone.isEmpty() || current == null || current.getPosition() < 0) {
             return Collections.emptySet();
         }
-        Set<BetterBlockPos> broken = new HashSet<>();
         List<BetterBlockPos> positions = current.getPath().positions();
+        BetterBlockPos end = positions.get(positions.size() - 1);
+        if (onlyToBreak.stream().noneMatch(goal -> goal.isInGoal(end.x, end.y, end.z))) {
+            return Collections.emptySet(); // that's where it is placed from
+        }
+        Set<BetterBlockPos> broken = new HashSet<>();
         for (int i = current.getPosition(); i < positions.size(); i++) {
             for (int up = 0; up <= 2; up++) {
                 BetterBlockPos pos = positions.get(i).above(up);
@@ -1632,16 +1637,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return broken;
-    }
-
-    private boolean endsOurWay(Goal goal) {
-        IPathExecutor current = baritone.getPathingBehavior().getCurrent();
-        if (current == null) {
-            return true;
-        }
-        List<BetterBlockPos> positions = current.getPath().positions();
-        BetterBlockPos end = positions.get(positions.size() - 1);
-        return goal.isInGoal(end.x, end.y, end.z);
     }
 
     /**
@@ -4327,7 +4322,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 Goal goal = goalToPlace(bcc, pos);
                 if (goal != null) {
                     Goal there = fromOutside(pos, goal);
-                    (goesThrough.contains(pos) && !endsOurWay(there) ? onceWeAreThrough : toPlace).add(there);
+                    (goesThrough.contains(pos) ? onceWeAreThrough : toPlace).add(there);
                 }
             }
         });
@@ -4430,6 +4425,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         noteWhatComesBack(bcc);
         goFirst = keepsSteps ? Collections.emptyList() : toBreakAt.keySet().stream().filter(pos -> changed.getOrDefault(pos, 0) < CHANGED_TOO_OFTEN).collect(Collectors.toList());
         someStepsWait = toBreakAt.keySet().removeIf(pos -> waitsForOneAbove(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+        onlyToBreak = keepsSteps ? Collections.emptyList() : new ArrayList<>(toBreakAt.values());
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
             toBreakAt.keySet().removeAll(steps);
             if (!mayBreakKept && !onlyCloses) { // nor go down for what we came up on, to put it there again for the next one
@@ -6146,6 +6142,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         lastOne = null;
         lastHoles = null;
         goesThrough = Collections.emptySet();
+        onlyToBreak = Collections.emptyList();
         leftHoles = false;
         forgetWater();
         forgetStands();
