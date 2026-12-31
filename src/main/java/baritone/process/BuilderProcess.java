@@ -6102,17 +6102,27 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 continue;
             }
             Set<BetterBlockPos> between = new HashSet<>();
-            for (double part = 0; part < 1; part += 0.02) {
-                BetterBlockPos through = BetterBlockPos.from(BlockPos.containing(eyes.lerp(to, part)));
-                if (!through.equals(pos) && !(bcc.bsi.get0(through).getBlock() instanceof AirBlock)) {
-                    between.add(through);
-                }
+            BlockGetter world = with(cell -> between.contains(BetterBlockPos.from(cell)) ? Blocks.AIR.defaultBlockState() : bcc.bsi.get0(cell));
+            BlockHitResult hit = clip(world, eyes, to);
+            while (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(pos) && between.size() < 2 && mayTakeOut(bcc, BetterBlockPos.from(hit.getBlockPos()), bcc.bsi.get0(hit.getBlockPos()))) {
+                between.add(BetterBlockPos.from(hit.getBlockPos()));
+                hit = clip(world, eyes, to);
             }
-            if (!between.isEmpty() && between.size() <= 2 && between.stream().allMatch(out -> mayTakeOut(bcc, out, bcc.bsi.get0(out)))) {
+            if (!between.isEmpty() && hit.getBlockPos().equals(pos)) {
                 ways.add(new WayIn(pos, stand, new Vec3(eyes.x, stand.y, eyes.z), Direction.DOWN, false, null, between, between.size() * 10 + (hasFloor ? 0 : 3) + eyes.distanceTo(to), false));
             }
         }
-        return ways.stream().sorted(Comparator.comparingDouble(way -> way.cost)).limit(MAX_LOOKS).filter(way -> hasEnoughFor(bcc, way.takeOut)).filter(way -> {
+        Set<BetterBlockPos> otherRooms = new HashSet<>(); // that he doesn't get into either
+        return ways.stream().sorted(Comparator.comparingDouble(way -> way.cost)).filter(way -> {
+            if (!otherRooms.contains(way.stand)) {
+                Set<BetterBlockPos> about = closedRoom(bcc, way.stand);
+                if (about.isEmpty() || about.contains(ctx.playerFeet())) {
+                    return true;
+                }
+                otherRooms.addAll(about);
+            }
+            return false;
+        }).limit(MAX_LOOKS).filter(way -> hasEnoughFor(bcc, way.takeOut)).filter(way -> {
             Map<BetterBlockPos, BlockState> then = new HashMap<>();
             then.put(pos, Blocks.AIR.defaultBlockState());
             if (bcc.bsi.get0(way.stand.below()).getBlock() instanceof AirBlock) {
