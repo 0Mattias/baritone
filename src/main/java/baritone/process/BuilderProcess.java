@@ -4702,6 +4702,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             BetterBlockPos beside = pos.relative(side);
             if (!not.contains(side) && isRightSide(side, desired) && !isBehindUs(bcc, pos, side, desired)
                     && isToStayFree(bcc, beside) && bcc.mayPlaceAt(beside.x, beside.y, beside.z) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi)
+                    && (part || noWayInWith == built || isRoomForUs(bcc, beside.above())) // or a look for a way in comes first
                     && (bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock || wouldDoWith(bcc, pos, desired, beside))) {
                 (part || closedGap(bcc, beside) == null ? goals : closedIn).add(new GoalBlock(beside.above()));
             }
@@ -4746,15 +4747,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final Vec3 spot;
         private final Direction against;
         private final boolean needsSupport;
+        private final Direction supportOn; // null when we get on top of it to put it there
         private final Set<BetterBlockPos> takeOut;
         private final double cost;
 
-        private WayIn(BetterBlockPos pos, BetterBlockPos stand, Vec3 spot, Direction against, boolean needsSupport, Set<BetterBlockPos> takeOut, double cost) {
+        private WayIn(BetterBlockPos pos, BetterBlockPos stand, Vec3 spot, Direction against, boolean needsSupport, Direction supportOn, Set<BetterBlockPos> takeOut, double cost) {
             this.pos = pos;
             this.stand = stand;
             this.spot = spot;
             this.against = against;
             this.needsSupport = needsSupport;
+            this.supportOn = supportOn;
             this.takeOut = takeOut;
             this.cost = cost;
         }
@@ -4878,11 +4881,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walk);
         }
         BetterBlockPos on = pos.relative(wayIn.against);
-        if (wayIn.needsSupport && MovementHelper.isReplaceable(on.x, on.y, on.z, bcc.bsi.get0(on), bcc.bsi)) {
+        boolean lacksSupport = wayIn.needsSupport && MovementHelper.isReplaceable(on.x, on.y, on.z, bcc.bsi.get0(on), bcc.bsi);
+        if (wayIn.supportOn != null && !lacksSupport) {
+            onFooting(on);
+        }
+        if (lacksSupport && wayIn.supportOn == null) {
             return new PathingCommandContext(new GoalBlock(on.above()), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walk); // with something under our feet
         }
         if (canStop && feet.equals(wayIn.stand)) {
             ticksAtTheWayIn++;
+            if (lacksSupport) {
+                Optional<Placement> support = supportOn(on, wayIn.supportOn, bcc.bsi);
+                if (!support.isPresent()) {
+                    walkTo(wayIn.spot, 0.05);
+                } else if (ticks <= 0) {
+                    place(support.get(), Block.byItem(ctx.player().getInventory().getItem(support.get().hotbarSelection).getItem()).defaultBlockState());
+                }
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
             Optional<Placement> placement = placementPlausible(pos, desired) ? placementOn(pos, desired, wayIn.against, bcc.bsi) : Optional.empty();
             if (placement.isPresent()) {
                 if (placement.get().hotbarSelection >= 9) {
@@ -4913,6 +4929,21 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return Optional.empty();
+    }
+
+    private Optional<Placement> supportOn(BetterBlockPos pos, Direction against, BlockStateInterface bsi) {
+        OptionalInt slot = IntStream.range(0, 9).filter(i -> Baritone.settings().acceptableThrowawayItems.value.contains(ctx.player().getInventory().getItem(i).getItem())).findFirst();
+        BetterBlockPos on = pos.relative(against);
+        Vec3 eyes = ctx.player().position().add(0, ctx.player().getEyeHeight(Pose.CROUCHING), 0);
+        return !slot.isPresent() ? Optional.empty() : clickInSight(ctx.world(), eyes, on, bsi.get0(on), against, ctx.playerController().getBlockReachDistance())
+                .map(click -> new Placement(slot.getAsInt(), on, against.getOpposite(), RotationUtils.calcRotationFromVec3d(eyes, click, ctx.playerRotations())));
+    }
+
+    private Optional<Vec3> clickInSight(BlockGetter world, Vec3 eyes, BetterBlockPos on, BlockState there, Direction against, double reach) {
+        return clicksOn(on, there.getShape(ctx.world(), on), against).stream().filter(click -> {
+            BlockHitResult hit = clip(world, eyes, click);
+            return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(on) && hit.getDirection() == against.getOpposite() && click.distanceTo(eyes) <= reach;
+        }).findFirst();
     }
 
     private BlockHitResult clip(BlockGetter world, Vec3 eyes, Vec3 click) {
@@ -5029,10 +5060,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 BetterBlockPos on = pos.relative(against);
                 BlockState there = body.contains(on) ? Blocks.AIR.defaultBlockState() : now.apply(on);
                 boolean needsSupport = MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi);
-                if (isPartOf(there, desired) || needsSupport && (body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !canPutFooting(bcc, on, there)
-                        || !isRoomForUs(bcc, on.above()))) {
+                if (isPartOf(there, desired) || needsSupport && (body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !canPutFooting(bcc, on, there))) {
                     continue;
                 }
+                boolean isUnderSomething = needsSupport && !isRoomForUs(bcc, on.above());
                 double cost = (hasFloor ? 0 : 3) + (needsSupport ? 4 : 0) + Math.sqrt(stand.distSqr(pos)) / 4;
                 BlockState wouldBe = needsSupport ? Blocks.STONE.defaultBlockState() : there;
                 List<Vec3> clicks = clicksOn(on, wouldBe.getShape(ctx.world(), on), against);
@@ -5066,7 +5097,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }) || !canGetTo(bcc, stand, world)) {
                             continue;
                         }
-                        ways.put(out, new WayIn(pos, stand, feet, against, needsSupport, out, all));
+                        Direction supportOn = null;
+                        if (isUnderSomething) {
+                            // past the one that it's for, or it couldn't be taken out again from here
+                            BlockGetter after = with(cell -> cell.equals(pos) ? desired : cell.equals(on) ? Blocks.AIR.defaultBlockState() : world.getBlockState(cell));
+                            supportOn = Arrays.stream(Direction.values()).filter(side -> {
+                                BetterBlockPos beside = on.relative(side);
+                                return !beside.equals(pos) && MovementHelper.canPlaceAgainst(bcc.bsi, beside.x, beside.y, beside.z, world.getBlockState(beside))
+                                        && clickInSight(after, eyes, beside, world.getBlockState(beside), side, reach).isPresent();
+                            }).findFirst().orElse(null);
+                            if (supportOn == null) {
+                                continue;
+                            }
+                        }
+                        ways.put(out, new WayIn(pos, stand, feet, against, needsSupport, supportOn, out, all));
                         if (!mayTakeOut) {
                             return ways.values();
                         }
