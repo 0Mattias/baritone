@@ -2074,6 +2074,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (toFooting != null) {
                 return toFooting;
             }
+            if (opensAWayIn(bcc)) { // what he had climbed on may have been in the way
+                givesUpWith = null;
+                return onTick(false, isSafeToCancel, recursions + 1);
+            }
             PathingCommand toOneThatIsOpen = part ? null : setWhatOpens(bcc, calcFailed, isSafeToCancel);
             if (toOneThatIsOpen != null) {
                 return toOneThatIsOpen;
