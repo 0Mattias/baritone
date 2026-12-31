@@ -113,6 +113,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
@@ -3360,5 +3361,39 @@ public class BuilderTickTest {
         }
         PathingCommand command = builder.onTick(false, true);
         assertTrue("does nothing without a way up there: " + command.goal, goesInto(command, 9, 64, 10));
+    }
+
+    /**
+     * Seven high it's out of reach from the ground, and he left all of it standing
+     */
+    @Test
+    public void climbsUpAgainToWhatItCanNotReachFromTheGround() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        standAt(5, 64, 3);
+        BetterBlockPos low = new BetterBlockPos(11, 64, 3);
+        doneWithFooting(IntStream.range(0, 7).mapToObj(up -> new BetterBlockPos(low.x, low.y + up, low.z)).toArray(BetterBlockPos[]::new));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        assertEquals("puts down more", ActionCosts.COST_INF, way.costOfPlacingAt(10, 64, 3, Blocks.AIR.defaultBlockState()), 0);
+        PathingCommand command = builder.onTick(true, true);
+        assertTrue("leaves it: " + chat, command instanceof PathingCommandContext);
+        way = ((PathingCommandContext) command).desiredCalcContext;
+        assertTrue("can't climb", way.costOfPlacingAt(10, 64, 3, Blocks.AIR.defaultBlockState()) < ActionCosts.COST_INF);
+        put(10, 64, 3, Blocks.DIRT);
+        BetterBlockPos step = new BetterBlockPos(10, 64, 3);
+        builder.onFooting(step);
+        put(low.x, low.y + 6, low.z, Blocks.AIR);
+        command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 9, 69, 3));
+        assertFalse("takes the new one first: " + command.goal, goesInto(command, 9, 64, 3));
+        for (int up = 0; up < 6; up++) {
+            put(low.x, low.y + up, low.z, Blocks.AIR);
+        }
+        command = builder.onTick(false, true);
+        assertTrue("leaves the new one", goesInto(command, 9, 64, 3));
+        put(10, 64, 3, Blocks.AIR);
+        builder.onTick(false, true);
+        assertSays("Done building");
     }
 }

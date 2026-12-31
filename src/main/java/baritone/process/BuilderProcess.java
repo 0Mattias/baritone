@@ -222,6 +222,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean setsWhatOpens; // everything else is done
     private final Map<BetterBlockPos, Block> footing = new HashMap<>(); // what we've put down beside the build to climb on, see takeDownFooting
     private boolean takesFootingDown;
+    private boolean climbsToFooting; // there was no other way to it
+    private final Set<BetterBlockPos> climbedOn = new HashSet<>(); // on that way. it goes last
+    private int climbs;
+    private static final int MAX_CLIMBS = 8;
+    private static final int MAX_CLIMBED_ON = 32; // for one of them
     private int ticksTakingDown; // since the last one
     private int footingLeft;
     private int ticksLookingPast;
@@ -2654,13 +2659,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * To be called for every block that a movement has put down to go on
      */
     public void onFooting(BetterBlockPos pos) {
-        if (isActive() && !part && origin != null && !takesFootingDown) {
+        if (isActive() && !part && origin != null && (!takesFootingDown || climbsToFooting)) {
             footing.put(pos, ctx.world().getBlockState(pos).getBlock());
+            if (takesFootingDown) {
+                climbedOn.add(pos);
+            }
         }
     }
 
     private void forgetFooting() {
         footing.clear();
+        climbedOn.clear();
         takesFootingDown = false;
         footingLeft = 0;
         givesUpWith = null;
@@ -2670,7 +2679,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * What we've climbed on beside the build isn't part of it, so it goes again in the end, the top first. Without putting
-     * down anything new, and not where that would let water in, take away what something hangs on, or where we'd fall
+     * down anything new unless there's no other way, and not where that would let water in, take away what something hangs
+     * on, or where we'd fall
      *
      * @return {@code null} once there's nothing left to do about it
      */
@@ -2684,24 +2694,38 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             takesFootingDown = true;
             ticksTakingDown = 0;
             footingLeft = 0;
+            climbsToFooting = false;
+            climbedOn.clear();
+            climbs = 0;
             standsInVain.clear();
             inVainFor = 0;
             calcFailed = false; // that was on the way to something else
         }
-        if (footing.entrySet().removeIf(there -> bcc.bsi.worldContainsLoadedChunk(there.getKey().x, there.getKey().z) && bcc.bsi.get0(there.getKey()).getBlock() != there.getValue())) {
+        Set<BetterBlockPos> gone = footing.entrySet().stream().filter(there -> bcc.bsi.worldContainsLoadedChunk(there.getKey().x, there.getKey().z) && bcc.bsi.get0(there.getKey()).getBlock() != there.getValue()).map(Map.Entry::getKey).collect(Collectors.toSet());
+        if (footing.keySet().removeAll(gone) && !climbedOn.containsAll(gone)) {
             ticksTakingDown = 0;
             standsInVain.clear();
+        }
+        climbedOn.retainAll(footing.keySet());
+        if (climbedOn.size() == footing.size()) {
+            climbedOn.clear();
+            climbsToFooting = false;
+        }
+        if (calcFailed && !climbsToFooting && !takesBack && ++climbs <= MAX_CLIMBS) {
+            climbsToFooting = true;
+            calcFailed = false;
         }
         Set<BetterBlockPos> tops = topsOfFooting();
         while (footing.keySet().removeAll(tops.stream().filter(pos -> !mayTakeDown(bcc, pos)).peek(pos -> footingLeft++).collect(Collectors.toList()))) {
             tops = topsOfFooting();
         }
-        if (footing.isEmpty() || calcFailed || !Baritone.settings().allowBreak.value || ++ticksTakingDown > MAX_TICKS_TAKING_DOWN) {
+        if (footing.isEmpty() || calcFailed || climbedOn.size() > MAX_CLIMBED_ON || !Baritone.settings().allowBreak.value || ++ticksTakingDown > (climbsToFooting ? 3 : 1) * MAX_TICKS_TAKING_DOWN) {
             footingLeft += footing.size();
             if (footingLeft > 0) {
                 logDirect(String.format("Left %s blocks standing that I climbed on, I can't take them down from here", footingLeft));
             }
             footing.clear();
+            climbedOn.clear();
             takesFootingDown = false;
             return null;
         }
@@ -2732,14 +2756,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         LongOpenHashSet mayGo = new LongOpenHashSet();
         footing.keySet().forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
-        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo));
+        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null));
     }
 
     private CalculationContext walkOnly(LongOpenHashSet mayGo) {
+        return walkOnly(mayGo, null);
+    }
+
+    private CalculationContext walkOnly(LongOpenHashSet mayGo, BuilderCalculationContext mayClimbBeside) {
         return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-                return COST_INF;
+                return mayClimbBeside != null && mayClimbBeside.getSchematic(x, y, z, current) == null ? super.costOfPlacingAt(x, y, z, current) : COST_INF;
             }
 
             @Override
@@ -2807,7 +2835,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private Set<BetterBlockPos> topsOfFooting() {
         Set<BetterBlockPos> tops = new HashSet<>();
-        Set<BetterBlockPos> seen = new HashSet<>();
+        Set<BetterBlockPos> seen = new HashSet<>(climbedOn);
         for (BetterBlockPos start : footing.keySet()) {
             if (!seen.add(start)) {
                 continue;
@@ -2847,7 +2875,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return false;
             }
         }
-        return IntStream.rangeClosed(1, MAX_DROP).anyMatch(down -> MovementHelper.canWalkOn(bcc.bsi, pos.x, pos.y - down, pos.z));
+        return ctx.playerController().getGameType().isCreative() || IntStream.rangeClosed(1, MAX_DROP).anyMatch(down -> MovementHelper.canWalkOn(bcc.bsi, pos.x, pos.y - down, pos.z));
     }
 
     private PathingCommand setWhatOpens(BuilderCalculationContext bcc, boolean calcFailed, boolean isSafeToCancel) {
