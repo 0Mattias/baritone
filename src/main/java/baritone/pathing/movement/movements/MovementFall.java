@@ -211,7 +211,7 @@ public class MovementFall extends Movement {
      * Not while only we say so. The server may still take it back, and we'd better be up here then
      */
     private boolean isStepUncertain() {
-        return dest.y == src.y - 2 && ctx.playerFeet().y == src.y && ctx.player().onGround() && ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks().mustWaitFor(positionToPlace);
+        return dest.y == src.y - 2 && ctx.playerFeet().y == src.y && ctx.player().onGround() && ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks().mustWaitForStepBelow(positionToPlace);
     }
 
     /**
@@ -220,7 +220,7 @@ public class MovementFall extends Movement {
     private void putStepBelow(MovementState state) {
         PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
         state.setInput(Input.SNEAK, true);
-        if (isRefused(positionToPlace) || !((Baritone) baritone).getInventoryBehavior().selectThrowawayForLocation(true, positionToPlace.x, positionToPlace.y, positionToPlace.z)) {
+        if (!Baritone.settings().allowPlace.value || isRefused(positionToPlace) || !((Baritone) baritone).getInventoryBehavior().selectThrowawayForLocation(true, positionToPlace.x, positionToPlace.y, positionToPlace.z)) {
             state.setStatus(MovementStatus.UNREACHABLE);
             return;
         }

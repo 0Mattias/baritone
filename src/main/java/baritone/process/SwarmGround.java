@@ -110,6 +110,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private final Set<Long> doorsAsTheyAre = new HashSet<>(); // see SwarmPlan.leave
     private int doorsOpen;
     private SwarmWork.Progress beforeDoors; // how the last look ends, once it has shut the doors
+    private boolean sawToDoors; // so it doesn't do that again, whatever is still to do by then
     private static final double NEAR_DROP = 6;
     private static final int MAX_TICKS_TO_PICK_UP = 200;
     private static final int TICKS_FOR_A_SEARCH = 40;
@@ -315,6 +316,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.count = null;
         this.counted = null;
         this.beforeDoors = null;
+        this.sawToDoors = false;
         this.file = null;
         if (task.kind == SwarmTask.Kind.BUILD) {
             this.file = this.load(task.file);
@@ -661,14 +663,21 @@ final class SwarmGround implements SwarmWork.Ground {
             this.build(task);
         }
         if (this.beforeDoors != null) {
-            if (!this.builder().isBuildingPart()) {
+            if (this.builder().isBuildingPart()) {
+                progress.counted = true;
+                progress.extra = this.doorsOpen;
+                progress.left = this.doorsOpen;
+                progress.busy = true; // the builder tries it only for so long
+                return progress;
+            }
+            if (this.beforeDoors.noWay) {
                 return this.beforeDoors;
             }
-            progress.counted = true;
-            progress.extra = this.doorsOpen;
-            progress.left = this.doorsOpen;
-            progress.busy = true; // the builder tries it only for so long
-            return progress;
+            // it may have placed its last block just then, or picked up by now what it had run out of
+            this.beforeDoors = null;
+            this.plan.onlyDoors(false);
+            this.count = null;
+            this.counted = null;
         }
         if (this.count == null) {
             this.count = new SwarmPlan.Count(this.plan, this::seen);
@@ -715,9 +724,10 @@ final class SwarmGround implements SwarmWork.Ground {
         // something to stand on may have to go further away, on a slope for instance
         progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
         progress.gaveUp = this.builder().isBuildingPart() && this.builder().isPaused();
-        if (this.doorsOpen > 0 && !this.builder().wasPushedAside() && (progress.noWay || progress.gaveUp || this.isOutOf(progress))) {
+        if (this.doorsOpen > 0 && !this.sawToDoors && !this.builder().wasPushedAside() && (progress.noWay || progress.gaveUp || this.isOutOf(progress))) {
             this.beforeDoors = progress;
-            this.plan.onlyDoors();
+            this.sawToDoors = true;
+            this.plan.onlyDoors(true);
             this.build(task);
             return this.lookAtBuild(task);
         }
