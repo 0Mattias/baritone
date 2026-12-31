@@ -36,7 +36,7 @@ def one(b, seed):
                  [*([f"{u} 64" for u in used][:5] or ["cobblestone 64"]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"], start, 120)
 
 
-def trail(b):
+def trail(b, fly=lambda b: report(b, "trail", trail.__doc__, [one(b, s) for s in SEEDS[0]])):
     "What he does with the builds of --seeds, one at a time: every block that changes, where he stands, and every new line of the chat"
     from parts import known_K as K
     real = E.watch
@@ -52,9 +52,15 @@ def trail(b):
         for l in near[:200] + near[200:][-60:]: b.lab.say("    " + l.replace("oak_", "").replace("axis=", "").replace("facing=", "")[:150])
         return got[0]
     E.watch = look
-    try: runs = [one(b, s) for s in SEEDS[0]]
+    try: fly(b)
     finally: E.watch = real
-    report(b, "trail", trail.__doc__, runs)
+
+
+def exacttrail(b):
+    "The same with the builds of --seeds that have exactly as many as they take"
+    def fly(b):
+        for E.FIRST[0] in SEEDS[0]: E.N[0] = 1; E.exact(b)
+    trail(b, fly)
 
 
 def report(b, number, doc, runs, whole=lambda r: r["done"] and r["right"] == r["all"]):
@@ -99,7 +105,7 @@ def exact(b):
     E.exact(b)
 
 
-CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact)]
+CHECKS = [("trail", trail), ("random", randoms), ("never", nevers), ("air", air), ("turned", turned), ("exact", exact), ("exacttrail", exacttrail)]
 
 
 def run(lab, more):

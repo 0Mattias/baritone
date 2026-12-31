@@ -1,4 +1,2 @@
-# the little builds that don't come out whole on g27, with what he does; the same seeds as the forty-first run on the new build
-R4b-trail | known_P | r4b | trail --seeds 518,704,611,117,116,831
-R4b-trail2 | known_P | r4b vs g27 | trail --seeds 128,204,235,238,415
-R4b-random*3 | known_P | r4b | random --n 66 --first 1{i}00
+# little builds with exactly as many as they take that miss one, though nothing hangs in the air
+R4c-exact | known_P | g27 | exacttrail --seeds 12,16,35
