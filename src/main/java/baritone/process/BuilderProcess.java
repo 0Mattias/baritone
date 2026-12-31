@@ -3118,7 +3118,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
         }
-        List<Goal> stands = tops.stream().map(pos -> new GoalInReach(pos, new HashSet<>(standsInVain))).collect(Collectors.toList());
+        // from in a room without a way out we'd have to climb out again, and what we climb on there stays lying in it
+        List<Goal> stands = tops.stream().map(pos -> {
+            Goal goal = new GoalInReach(pos, new HashSet<>(standsInVain));
+            return rooms == null || rooms.isInRoom(pos.x, pos.y, pos.z) ? goal : new GoalOutside(goal, rooms::isShutIn, rooms);
+        }).collect(Collectors.toList());
         if (isSafeToCancel && standsStill() && stands.stream().anyMatch(goal -> goal.isInGoal(feet.x, feet.y, feet.z))) {
             standsInVain.add(new BlockPos(feet)); // it can't be seen from there
         }
