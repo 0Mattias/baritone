@@ -277,6 +277,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean lookedOnceMore; // since the last block that hadn't been right before
     private final Set<Block> lacking = new HashSet<>(); // what was missing when we last found nothing more to do
     private int lacks; // how many of those
+    private boolean lacksOnlyAWay; // has all of them, and knows no spot to place them from
     private boolean takesBack; // see takeBackWhatWeLack
     private int lackedBefore = Integer.MAX_VALUE; // when we last did that
     private int ticksTakingBack; // since the last block we climbed on is gone
@@ -2824,6 +2825,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     hotbarThatLacksIt = hotbar();
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
                 }
+                if (lacksOnlyAWay && !part && inLayers() && layer * layerHeight() < stopAtHeight) { // one door in a hillside, and a whole house waited for it
+                    logDirect("Leaves that one out for now, and goes on with the next layer");
+                    layer++;
+                    closesGaps = false;
+                    onlyNewLayer = false;
+                    return onTick(calcFailed, isSafeToCancel, recursions + 1);
+                }
                 if (Baritone.settings().skipFailedLayers.value && inLayers() && layer * layerHeight() < realSchematic.heightY()) {
                     logDirect("Skipping layer that I cannot construct! Layer #" + layer);
                     layer++;
@@ -5173,6 +5181,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         lacking.clear();
         missing.keySet().forEach(state -> lacking.add(state.getBlock()));
         lacks = missing.values().stream().mapToInt(Integer::intValue).sum();
+        lacksOnlyAWay = !noWayToPlace.isEmpty() && inTheWay.isEmpty() && missing.keySet().stream().allMatch(state -> isHalf(state, DoubleBlockHalf.UPPER)); // comes with the lower one
         if (toBreak.isEmpty()) {
             if (logMissing && !missing.isEmpty()) {
                 say("Missing materials for at least:");
