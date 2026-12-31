@@ -82,7 +82,7 @@ def run(lab, more):
                         f["real"] = [(j, h, o) for (j, h), o in zip(f["hurt"], own) if any("f" in q[10] for q in r[max(0, j - 3):j + 1])]
                         tally.setdefault((b, n), []).append(f)
                         lab.say(f"FLIGHT {b} {n} {k}: {f['end']} after {f['ticks']} ticks, {f['rockets']} rockets, {f['lost']} health lost in {len(f['hurt'])} hits, {f['late']} ticks over 250 ms")
-                        for (j, h), o in zip(f["hurt"], own): lab.say(f"   HIT {b} tick {r[j][0]} of {r[j][0] - r[0][0]}: {h:.1f} lost, {'his own' if o else 'only the server'}, flags {r[j][10]} {r[j + 1][10]}, on the way " + " ".join(f"({q[3][0]:.1f} {q[3][1]:.1f} {q[3][2]:.1f} v {q[4][0]:.2f} {q[4][1]:.2f} {q[4][2]:.2f})" for q in r[max(0, j - 4):j + 3]))
+                        for (j, h), o in zip(f["hurt"], own): lab.say(f"   HIT {b} tick {r[j][0]} of {r[j][0] - r[0][0]}: {h:.1f} lost, {'his own' if o else 'only the server'}, flags {r[j][10]} {r[j + 1][10]}, on the way " + " ".join(f"({q[3][0]:.1f} {q[3][1]:.1f} {q[3][2]:.1f} v {q[4][0]:.2f} {q[4][1]:.2f} {q[4][2]:.2f})" for q in r[max(0, j - 25):j + 3]) + "; said " + " | ".join(f"{t} {l[:110]}" for t, l in g.said(r[max(0, j - 60)][0]) if t <= r[min(len(r) - 1, j + 3)][0])[-1400:])
                         if a.probe: lag(lab, st, r)
                         g.stop()
                 finally: s.stop()
