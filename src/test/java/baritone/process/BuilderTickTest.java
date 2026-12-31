@@ -4337,11 +4337,15 @@ public class BuilderTickTest {
     }
 
     @Test
-    public void takesDownWhatItHasClimbedOnBeforeTheNextLayerInSurvival() {
+    public void takesDownWhatItHasClimbedOnBeforeTheNextLayerWhenItRunsLow() {
         lookingAt = climbsInLayers(GameType.SURVIVAL, new BetterBlockPos(12, 64, 5));
+        ticks(3, i -> assertFalse("has enough of them", clicks()));
+        assertEquals(java.util.Optional.of(2), builder.getMinLayer());
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 5));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 20));
         ticks(3, i -> { });
-        assertTrue(clicks());
-        assertEquals(java.util.Optional.of(1), builder.getMinLayer());
+        assertTrue("needs those", clicks());
+        assertEquals("not again right away", java.util.Optional.of(2), builder.getMinLayer());
     }
 
     /**
