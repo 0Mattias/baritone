@@ -3073,6 +3073,32 @@ public class BuilderTickTest {
         }.cost(), 0);
     }
 
+    /**
+     * With the plan as narrow as the wall those would stand beside it, and stay until the end
+     */
+    @Test
+    public void takesOutTheStepHeCameDownOn() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        for (int y = 64; y < 74; y++) {
+            put(7, y, 7, Blocks.STONE);
+            put(7, y, 8, Blocks.STONE);
+        }
+        builder.build("wall", new FillSchematic(1, 11, 2, Blocks.STONE.defaultBlockState()), new Vec3i(7, 64, 7));
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(8, 74, 7);
+        put(8, 71, 7, Blocks.DIRT);
+        builder.onFooting(new BetterBlockPos(8, 71, 7));
+        standAt(8, 72, 7);
+        assertNotNull("not while he stands on it", builder.onTick(false, true).goal);
+        put(8, 69, 8, Blocks.DIRT);
+        standAt(8, 70, 8);
+        assertNull(builder.onTick(false, true).goal);
+        put(8, 71, 7, Blocks.AIR);
+        assertNotNull(builder.onTick(false, true).goal);
+    }
+
     @Test
     public void saysSoWhenABlockNeverBreaks() {
         put(8, 64, 9, Blocks.DIRT);

@@ -221,6 +221,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BlockPos> smallChests = new HashSet<>(); // two of them where a big one goes
     private boolean setsWhatOpens; // everything else is done
     private final Map<BetterBlockPos, Block> footing = new HashMap<>(); // what we've put down beside the build to climb on, see takeDownFooting
+    private final Set<BetterBlockPos> stepsDown = new HashSet<>(); // of those, what we've put at a wall below us
     private boolean takesFootingDown;
     private boolean climbsToFooting; // there was no other way to it
     private final Set<BetterBlockPos> climbedOn = new HashSet<>(); // on that way. it goes last
@@ -1306,6 +1307,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BetterBlockPos pathStart = baritone.getPathingBehavior().pathStart();
         Tuple<BetterBlockPos, Rotation> whileSneaking = null;
         breaksSneaking = false;
+        Optional<Tuple<BetterBlockPos, Rotation>> stepAbove = stepWeCameDownOn(bcc, center);
+        if (stepAbove.isPresent()) {
+            return stepAbove;
+        }
         for (int dx = -5; dx <= 5; dx++) {
             for (int dy = -2; dy <= 5; dy++) {
                 for (int dz = -5; dz <= 5; dz++) {
@@ -1349,6 +1354,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // on a bridge we sneak and see it, stop for it, stand up and don't see it any more, and so on for ever
         breaksSneaking = whileSneaking != null;
         return Optional.ofNullable(whileSneaking);
+    }
+
+    /**
+     * It's no use for the way up, and later on there's nowhere to take it out from
+     */
+    private Optional<Tuple<BetterBlockPos, Rotation>> stepWeCameDownOn(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        stepsDown.removeIf(pos -> {
+            BlockState there = bcc.bsi.get0(pos);
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+            return desired == null ? !Baritone.settings().acceptableThrowawayItems.value.contains(there.getBlock().asItem()) : !isThrowawayInTheWay(there, desired);
+        });
+        return stepsDown.stream().filter(pos -> pos.y >= feet.y && pos.y <= feet.y + 3 && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)) && !bcc.isPossiblyProtected(pos.x, pos.y, pos.z))
+                .map(pos -> new Tuple<>(pos, RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance()).orElse(null)))
+                .filter(step -> step.getB() != null).findFirst();
     }
 
     /**
@@ -2827,6 +2846,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     public void onFooting(BetterBlockPos pos) {
         if (isActive() && !part && origin != null && (!takesFootingDown || climbsToFooting)) {
             footing.put(pos, ctx.world().getBlockState(pos).getBlock());
+            if (pos.y == ctx.playerFeet().y - 3) {
+                stepsDown.add(pos);
+            }
             if (takesFootingDown) {
                 climbedOn.add(pos);
             }
@@ -2855,6 +2877,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private void forgetFooting() {
         footing.clear();
+        stepsDown.clear();
         climbedOn.clear();
         footingInVain = false;
         takesFootingDown = false;
@@ -5824,7 +5847,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.jumpPenalty += 10;
             this.backtrackCostFavoringCoefficient = 1;
             if (!part && !ctx.playerController().getGameType().isCreative()) {
-                this.mayPutStepsBelow = hasThrowaway;
+                this.mayPutStepsBelow = hasThrowaway && allowBreak;
                 this.breakBlockAdditionalCost += 8; // with a good tool it was quicker to go down through the wall and mend that
             }
         }
