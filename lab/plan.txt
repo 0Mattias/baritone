@@ -1,5 +1,5 @@
 # S5: steps to get down on, big builds in survival
-S5a-high4s | known_S5 | s5a | high4s
-S5a-castle4s | known_S5 | s5a | castle4s
-S5a-hall4s | known_S5 | s5a | hall4s
-S5a-keep4s | known_S5 | s5a | keep4s
+S5b-high4s | known_S5 | s5b | high4s
+S5b-castle4s | known_S5 | s5b | castle4s
+S5b-hall4s | known_S5 | s5b | hall4s
+S5b-keep4s | known_S5 | s5b | keep4s
