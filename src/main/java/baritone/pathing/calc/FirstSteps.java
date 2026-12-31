@@ -48,37 +48,50 @@ public final class FirstSteps {
             return Collections.emptySet();
         }
         List<AABB> boxes = new ArrayList<>();
-        for (BetterBlockPos pos : new BetterBlockPos[]{start, start.above()}) {
-            for (AABB box : ctx.world().getBlockState(pos).getCollisionShape(ctx.world(), pos).toAabbs()) {
-                boxes.add(box.move(pos.x, pos.y, pos.z));
-            }
-        }
+        addBoxes(ctx, start, boxes);
+        addBoxes(ctx, start.above(), boxes);
         if (boxes.isEmpty()) {
             return Collections.emptySet();
         }
+        List<AABB> ceiling = new ArrayList<>();
+        addBoxes(ctx, start.above(2), ceiling);
         Set<Moves> blocked = EnumSet.noneOf(Moves.class);
         int sides = 0;
         for (Moves move : Moves.values()) {
             int x = Integer.signum(move.xOffset);
             int z = Integer.signum(move.zOffset);
             // a step up goes over what's no higher than that
-            if ((x != 0 || z != 0) && isBlockedTowards(ctx, boxes, start, x, z, move.yOffset > 0 ? 1.01D : 0.6D)) {
+            if ((x != 0 || z != 0) && isBlockedTowards(ctx, boxes, ceiling, start, x, z, move.yOffset > 0 ? 1.01D : 0.6D)) {
                 blocked.add(move);
                 if (move == Moves.TRAVERSE_NORTH || move == Moves.TRAVERSE_SOUTH || move == Moves.TRAVERSE_EAST || move == Moves.TRAVERSE_WEST) {
                     sides++;
                 }
             }
         }
-        if (sides < 4 && isBlockedToTheMiddle(ctx, boxes, start)) {
+        if (sides < 4 && isBlockedToTheMiddle(ctx, boxes, ceiling, start)) {
             blocked.add(Moves.DOWNWARD); // the floor beside it would still hold us over the hole
             blocked.add(Moves.PILLAR); // and nothing can be placed where the pane is
         }
         return sides == 4 ? Collections.emptySet() : blocked; // scaffolding, for one, lets us out of its middle
     }
 
-    private static boolean isBlockedToTheMiddle(IPlayerContext ctx, List<AABB> boxes, BetterBlockPos start) {
+    private static void addBoxes(IPlayerContext ctx, BetterBlockPos pos, List<AABB> boxes) {
+        for (AABB box : ctx.world().getBlockState(pos).getCollisionShape(ctx.world(), pos).toAabbs()) {
+            boxes.add(box.move(pos.x, pos.y, pos.z));
+        }
+    }
+
+    /**
+     * Whether one of these is higher than that, or we'd hit our head stepping up onto it
+     */
+    private static boolean isInTheWay(AABB way, List<AABB> boxes, List<AABB> ceiling, double height) {
+        double up = boxes.stream().filter(box -> box.intersects(way)).mapToDouble(box -> box.maxY - way.minY).max().orElse(0);
+        return up > height || up > 0 && ceiling.stream().anyMatch(box -> box.intersects(way.move(0, up, 0)));
+    }
+
+    private static boolean isBlockedToTheMiddle(IPlayerContext ctx, List<AABB> boxes, List<AABB> ceiling, BetterBlockPos start) {
         AABB way = ctx.player().getBoundingBox().expandTowards(start.x + 0.5D - ctx.player().position().x, 0, start.z + 0.5D - ctx.player().position().z).deflate(0.01D);
-        return ctx.player().onGround() && boxes.stream().anyMatch(box -> box.maxY > way.minY + 0.6D && box.intersects(way));
+        return ctx.player().onGround() && isInTheWay(way, boxes, ceiling, 0.6D);
     }
 
     /**
@@ -109,19 +122,14 @@ public final class FirstSteps {
     }
 
     /**
-     * Whether one of these, higher than that, is between us and the middle of the next one
+     * Whether one of these is between us and the middle of the next one
      */
-    private static boolean isBlockedTowards(IPlayerContext ctx, List<AABB> boxes, BetterBlockPos start, int x, int z, double height) {
+    private static boolean isBlockedTowards(IPlayerContext ctx, List<AABB> boxes, List<AABB> ceiling, BetterBlockPos start, int x, int z, double height) {
         AABB player = ctx.player().getBoundingBox();
         double feet = ctx.player().onGround() ? player.minY : start.y;
         AABB way = new AABB(player.minX, feet, player.minZ, player.maxX, feet + player.getYsize(), player.maxZ)
                 .expandTowards(x == 0 ? 0 : start.x + x + 0.5D - ctx.player().position().x, 0, z == 0 ? 0 : start.z + z + 0.5D - ctx.player().position().z)
                 .deflate(0.01D);
-        for (AABB box : boxes) {
-            if (box.maxY > feet + height && box.intersects(way)) {
-                return true;
-            }
-        }
-        return false;
+        return isInTheWay(way, boxes, ceiling, height - 0.01D);
     }
 }
