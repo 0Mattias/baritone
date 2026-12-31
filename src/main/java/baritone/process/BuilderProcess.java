@@ -1009,12 +1009,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         LongOpenHashSet waits = new LongOpenHashSet();
         for (int x = 0; x < plan.widthX(); x++) {
             for (int z = 0; z < plan.lengthZ(); z++) {
-                BlockPos pos = new BlockPos(origin.getX() + x, origin.getY() + bottom, origin.getZ() + z);
-                BlockState current = ctx.world().getBlockState(pos);
-                BlockState desired = plan.inSchematic(x, bottom, z, current) ? plan.desiredState(x, bottom, z, current, approxPlaceable) : null;
-                if (desired != null && !(desired.getBlock() instanceof AirBlock) && (!desired.canSurvive(ctx.world(), pos)
-                        || desired.getBlock() instanceof FallingBlock && FallingBlock.isFree(ctx.world().getBlockState(pos.below())))) {
-                    waits.add(BetterBlockPos.longHash(x, bottom, z));
+                // and what stands on one of those, up to the first that doesn't
+                for (int y = bottom; y < plan.heightY() && hasNoStand(plan, x, y, z); y++) {
+                    waits.add(BetterBlockPos.longHash(x, y, z));
                 }
             }
         }
@@ -1022,6 +1019,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         waitsAt = bottom;
         waitsIn = plan;
         return waits;
+    }
+
+    private boolean hasNoStand(ISchematic plan, int x, int y, int z) {
+        BlockPos pos = new BlockPos(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
+        BlockState current = ctx.world().getBlockState(pos);
+        BlockState desired = plan.inSchematic(x, y, z, current) ? plan.desiredState(x, y, z, current, approxPlaceable) : null;
+        return desired != null && !(desired.getBlock() instanceof AirBlock) && (!desired.canSurvive(ctx.world(), pos)
+                || desired.getBlock() instanceof FallingBlock && FallingBlock.isFree(ctx.world().getBlockState(pos.below())));
     }
 
     // where the only block is that keeps it from falling off, for some of those that do
@@ -2324,7 +2329,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 @Override
                 public boolean inSchematic(int x, int y, int z, BlockState currentState) {
                     return ISchematic.super.inSchematic(x, y, z, currentState) && y >= minYInclusive && y <= maxYInclusive
-                            && !(y == minYInclusive && waits.contains(BetterBlockPos.longHash(x, y, z))) && realSchematic.inSchematic(x, y, z, currentState);
+                            && !waits.contains(BetterBlockPos.longHash(x, y, z)) && realSchematic.inSchematic(x, y, z, currentState);
                 }
 
                 @Override
