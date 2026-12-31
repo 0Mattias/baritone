@@ -152,3 +152,4 @@ g30 884465587096c73d7af9fcd876fc532868b09917 claude/fork-next-30: group 29 and t
 g31 9caea50a260a83b3a2950aefe6a3a92f751ef7ce claude/fork-next-31: group 30 with the mends of its reader and two of ours (planks closed in, back from the edge, a crash)
 d7a ce25cc88b4b32b36228f057240c12afb80a2f7d0 helper D7: what hangs under a roof is placed from below
 d7b 47e2baf3ccb0173aa825a7ccea7fe8f0a1dd70fd helper D7: only from where the underside can be seen
+d7c c0ae94f3b350ec63d680b9629074425d3f83ea1f helper D7: walls under a roof still go up from the ground

@@ -1,4 +1,4 @@
-# helper D7: the edge of the roof is stairs or upper slabs
-D7e | known_D7 | d7b vs g31 | one --only eaveto,eavefrom,eaveslab,eavelog,eavetopto,eavetopfrom,eavetopslab,eavetoplog --modes edge,creative
-D7f | known_D7 | d7b | crew --only eaveto,eavefrom,eaveslab,eavelog,eavetopto,eavetopfrom,eavetopslab,eavetoplog --modes edge --crew 4
-D7g | known_D7 | g31 | crew --only eaveto,eavefrom,eaveslab,eavelog,eavetopto,eavetopfrom,eavetopslab,eavetoplog --modes edge --crew 4
+# helper D7: the head. The nine logs beside a wall by four bots, five times each, and what one bot did so well
+D7h | known_D7 | d7c | crew --only log9wall --modes whole --crew 4 --n 5
+D7i | known_D7 | g31 | crew --only log9wall --modes whole --crew 4 --n 5
+D7j | known_D7 | d7c vs g31 | one --only log1,log3,log3up,log9,log3wall,log9wall --modes edge,creative,whole
