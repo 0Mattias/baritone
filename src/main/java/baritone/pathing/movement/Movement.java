@@ -25,6 +25,7 @@ import baritone.api.pathing.path.IPathExecutor;
 import baritone.api.utils.*;
 import baritone.api.utils.input.Input;
 import baritone.behavior.PathingBehavior;
+import baritone.pathing.calc.FirstSteps;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.Refused;
 import java.util.*;
@@ -114,7 +115,8 @@ public abstract class Movement implements IMovement, MovementHelper {
     }
 
     protected boolean playerInValidPosition() {
-        return getValidPositions().contains(ctx.playerFeet()) || getValidPositions().contains(((PathingBehavior) baritone.getPathingBehavior()).pathStart());
+        return getValidPositions().contains(ctx.playerFeet()) || getValidPositions().contains(((PathingBehavior) baritone.getPathingBehavior()).pathStart())
+                || FirstSteps.isBeside(ctx, src); // against a pane, see PathingBehavior.onTick
     }
 
     /**

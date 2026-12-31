@@ -69,7 +69,43 @@ public final class FirstSteps {
                 }
             }
         }
+        if (sides < 4 && isBlockedToTheMiddle(ctx, boxes, start)) {
+            blocked.add(Moves.DOWNWARD); // the floor beside it would still hold us over the hole
+            blocked.add(Moves.PILLAR); // and nothing can be placed where the pane is
+        }
         return sides == 4 ? Collections.emptySet() : blocked; // scaffolding, for one, lets us out of its middle
+    }
+
+    private static boolean isBlockedToTheMiddle(IPlayerContext ctx, List<AABB> boxes, BetterBlockPos start) {
+        AABB way = ctx.player().getBoundingBox().expandTowards(start.x + 0.5D - ctx.player().position().x, 0, start.z + 0.5D - ctx.player().position().z).deflate(0.01D);
+        return ctx.player().onGround() && boxes.stream().anyMatch(box -> box.maxY > way.minY + 0.6D && box.intersects(way));
+    }
+
+    /**
+     * Right against a pane most of us is over the block next to it. From there a search can go through the pane as well, by breaking it
+     */
+    public static BetterBlockPos beside(IPlayerContext ctx, BetterBlockPos start) {
+        Set<Moves> blocked = blocked(ctx, start);
+        if (!blocked.contains(Moves.DOWNWARD)) {
+            return start;
+        }
+        for (Moves move : new Moves[]{Moves.TRAVERSE_NORTH, Moves.TRAVERSE_SOUTH, Moves.TRAVERSE_EAST, Moves.TRAVERSE_WEST}) {
+            BetterBlockPos next = new BetterBlockPos(start.x + move.xOffset, start.y, start.z + move.zOffset);
+            if (!blocked.contains(move) && ctx.player().getBoundingBox().deflate(0.05D).intersects(new AABB(next)) && MovementHelper.canWalkOn(ctx, next.below())
+                    && MovementHelper.canWalkThrough(ctx, next) && MovementHelper.canWalkThrough(ctx, next.above())) {
+                return next;
+            }
+        }
+        return start;
+    }
+
+    /**
+     * Whether that's a block next to a pane that we're right against, so that a path may begin there. Also once its floor is gone
+     */
+    public static boolean isBeside(IPlayerContext ctx, BetterBlockPos pos) {
+        BetterBlockPos feet = ctx.playerFeet();
+        return pos.y == feet.y && Math.abs(pos.x - feet.x) + Math.abs(pos.z - feet.z) == 1
+                && ctx.player().getBoundingBox().deflate(0.05D).intersects(new AABB(pos)) && blocked(ctx, feet).contains(Moves.DOWNWARD);
     }
 
     /**

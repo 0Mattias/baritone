@@ -147,4 +147,21 @@ public class MagmaStepTest {
         return new MovementDescend(TestBaritone.with(world), new BetterBlockPos(5, 62, 5), new BetterBlockPos(6, 61, 5))
                 .updateState(new MovementState().setStatus(MovementStatus.WAITING));
     }
+
+    /**
+     * In water sneaking pulls us down as much as jumping lifts us, so we'd never get out of there
+     */
+    @Test
+    public void doesNotSneakOutOfWaterOverMagma() {
+        TestWorld world = new TestWorld();
+        world.set(5, 61, 5, Blocks.MAGMA_BLOCK.defaultBlockState());
+        world.set(5, 62, 5, Blocks.BUBBLE_COLUMN.defaultBlockState());
+        world.set(6, 62, 5, Blocks.STONE.defaultBlockState());
+        stand(world, 5.7, 62, true);
+        TestBaritone.set(Entity.class, world.player(), "wasTouchingWater", true);
+        MovementState state = new MovementAscend(TestBaritone.with(world), new BetterBlockPos(5, 62, 5), new BetterBlockPos(6, 63, 5))
+                .updateState(new MovementState().setStatus(MovementStatus.WAITING));
+        assertTrue(state.getInputStates().getOrDefault(Input.JUMP, false));
+        assertFalse(state.getInputStates().getOrDefault(Input.SNEAK, false));
+    }
 }
