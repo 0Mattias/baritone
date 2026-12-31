@@ -2629,6 +2629,22 @@ public class BuilderTickTest {
     }
 
     /**
+     * Into a tower without a door he dug his way under the wall and up through the floor, and that way out again. The ground
+     * stayed open, and with a hole in the floor of two of them he went from one to the other for ever
+     */
+    @Test
+    public void ratherGoesThroughAWallThanUnderIt() {
+        put(12, 64, 12, Blocks.DIRT);
+        builder.build("clear", new FillSchematic(3, 1, 3, Blocks.AIR.defaultBlockState()), new Vec3i(12, 64, 12));
+        standAt(7, 64, 7);
+        CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        assertEquals("under it", 10, way.breakCostMultiplierAt(13, 63, 13, stone), 0);
+        assertEquals("beside it", 1, way.breakCostMultiplierAt(15, 63, 13, stone), 0);
+        assertEquals("far below", 1, way.breakCostMultiplierAt(13, 50, 13, stone), 0);
+    }
+
+    /**
      * It can't place for a few ticks after it has broken something, like what it stood on. If it set off again in the
      * meantime, it would close the hole from above, and break the next one to get back down for what it climbed on
      */
