@@ -2527,7 +2527,11 @@ public class BuilderTickTest {
 
     // on its way up to there
     private void climbTo(int x, int y, int z) {
-        List<BetterBlockPos> positions = Arrays.asList(feet, new BetterBlockPos(x, y, z));
+        isOnTheWay(feet, new BetterBlockPos(x, y, z));
+    }
+
+    private void isOnTheWay(BetterBlockPos... way) {
+        List<BetterBlockPos> positions = Arrays.asList(way);
         IPath path = (IPath) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPath.class}, (proxy, method, args) -> {
             if (method.getName().equals("positions")) {
                 return positions;
@@ -2581,6 +2585,47 @@ public class BuilderTickTest {
         put(SIZE - 1, 64, 7, Blocks.AIR);
         PathingCommand command = builder.onTick(false, true);
         assertTrue("still goes there, not only to " + command.goal, goesInto(command, 0, 72, 1));
+    }
+
+    /**
+     * He was in a tower that's still open on top, with a step left outside, and opened the wall to get to it. He closed that
+     * again right away, opened the next block of the wall, and so on
+     */
+    @Test
+    public void leavesTheWallOpenUntilHeIsThrough() {
+        BlockState[][][] tower = new BlockState[7][5][3];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 3; y++) {
+                    tower[x][z][y] = (x < 5 && (x == 0 || z == 0 || x == 4 || z == 4) ? Blocks.COBBLESTONE : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        Vec3i at = new Vec3i(8, 64, 8);
+        place(tower, at);
+        put(14, 64, 12, Blocks.DIRT); // out of sight
+        player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        standAt(10, 64, 10);
+        builder.build("tower", new StaticSchematic(tower), at);
+        ticks(5, i -> { });
+        BetterBlockPos inside = new BetterBlockPos(11, 64, 10);
+        BetterBlockPos wall = new BetterBlockPos(12, 64, 10);
+        BetterBlockPos outside = new BetterBlockPos(13, 64, 10);
+        isOnTheWay(feet, inside, wall, outside, new BetterBlockPos(13, 64, 11), new BetterBlockPos(13, 64, 12));
+        put(12, 65, 10, Blocks.AIR);
+        for (int i = 0; i < 10; i++) {
+            PathingCommand command = builder.onTick(false, true);
+            assertTrue("goes on to the step", command.goal != null && command.goal.isInGoal(13, 64, 12) && !command.goal.isInGoal(11, 64, 10));
+            assertFalse("closes it again", baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+        }
+        put(14, 64, 12, Blocks.AIR); // with nothing else to do he goes back and closes it
+        standAt(13, 64, 10);
+        TestBaritone.set(PathingBehavior.class, baritone.getPathingBehavior(), "current", null);
+        boolean closes = false;
+        for (int i = 0; i < 10; i++) {
+            closes |= builder.onTick(false, true).goal == null;
+        }
+        assertTrue("leaves it open", closes);
     }
 
     /**
