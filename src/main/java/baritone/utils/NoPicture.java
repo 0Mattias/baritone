@@ -18,9 +18,12 @@
 package baritone.utils;
 
 import baritone.api.BaritoneAPI;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import org.lwjgl.opengl.GL11;
 
 /**
  * A game that nobody looks at doesn't have to draw the world. That is most of what a bot costs
@@ -39,5 +42,18 @@ public final class NoPicture {
         // the screen that is there while we join goes away only once the land around us has been drawn
         return mc.level != null && mc.getOverlay() == null
                 && (mc.screen == null || mc.screen instanceof ChatScreen || mc.screen instanceof AbstractContainerScreen);
+    }
+
+    /**
+     * What the game does nowhere else than while it draws the world, and has to be done anyway
+     */
+    public static void leaveOutTheWorld() {
+        // every chunk that comes leaves its light here for the next picture. it would fill up the memory within hours
+        ClientLevel level = Minecraft.getInstance().level;
+        level.pollLightUpdates();
+        level.getChunkSource().getLightEngine().runLightUpdates();
+        // or the last picture stays, and the chat and everything else is drawn over what it said before
+        RenderSystem.clearColor(0, 0, 0, 0);
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
     }
 }

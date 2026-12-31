@@ -34,6 +34,7 @@ public class MixinGameRenderer {
     )
     private void leaveOutTheWorld(final CallbackInfo ci) {
         if (NoPicture.isOn()) {
+            NoPicture.leaveOutTheWorld();
             ci.cancel();
         }
     }
