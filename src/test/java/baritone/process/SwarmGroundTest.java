@@ -981,6 +981,34 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It placed its last one while a door still stood open. Then it shut the door, and said that it was out of one more
+     */
+    @Test
+    public void countsAgainOnceTheDoorIsShut() {
+        this.leaveADoorOpen();
+        this.yard.put(13, 64, 8, Blocks.STONE_BRICKS);
+        this.yard.inventory.items.set(0, new ItemStack(Items.STONE_BRICKS));
+        final SwarmTask all = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(0, 64, 0, 15, 67, 15), null, List.of());
+        assertEquals("{stone_bricks=1}", this.start(all).need.toString());
+        this.yard.put(13, 65, 8, Blocks.STONE_BRICKS);
+        this.yard.inventory.items.set(0, ItemStack.EMPTY);
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        SwarmWork.Progress end = null;
+        for (int tick = 0; tick < 400 && (end == null || !end.done); tick++) {
+            this.ground.tick();
+            end = this.ground.look(all);
+            if (this.builder.isActive()) {
+                this.builderTick(false);
+            }
+            if (tick == 100) {
+                this.yard.put(2, 64, 8, door);
+                this.yard.put(2, 65, 8, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+            }
+        }
+        assertTrue("lacks " + end.need, end.done);
+    }
+
+    /**
      * The last hole in a ceiling waits for the step below it, but nobody may break anything
      */
     @Test
