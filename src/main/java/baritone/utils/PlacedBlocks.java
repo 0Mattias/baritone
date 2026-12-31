@@ -158,7 +158,7 @@ public final class PlacedBlocks {
     /**
      * Whether we'd get hurt if we were on top of this block and it wasn't there
      */
-    static boolean hurtsToFallPast(IPlayerContext ctx, BetterBlockPos pos) {
+    public static boolean hurtsToFallPast(IPlayerContext ctx, BetterBlockPos pos) {
         if (ctx.player().getAbilities().invulnerable) {
             return false; // creative
         }
