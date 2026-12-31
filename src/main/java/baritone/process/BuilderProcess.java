@@ -1412,7 +1412,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         });
         return stepsDown.stream().filter(pos -> pos.y >= feet.y && pos.y <= feet.y + 3 && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)) && !bcc.isPossiblyProtected(pos.x, pos.y, pos.z))
                 .map(pos -> new Pair<>(pos, RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance()).orElse(null)))
-                .filter(step -> step.getB() != null).findFirst();
+                .filter(step -> step.second() != null).findFirst();
     }
 
     /**
