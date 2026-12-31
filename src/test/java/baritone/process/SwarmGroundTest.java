@@ -741,6 +741,37 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It had no planks left and climbed on cobblestone that it put into the wall. Whoever came with the planks dug that out
+     * again, and it fell into the house, which had no door
+     */
+    @Test
+    public void climbsOnNothingWrongInAWall() {
+        final BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        this.yard.file("wall.schem", new BlockState[][][]{{{planks, planks, slab(SlabType.BOTTOM)}, {planks, planks, slab(SlabType.BOTTOM)}}});
+        this.yard.inventory.items.set(0, new ItemStack(Items.COBBLESTONE, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_SLAB, 2));
+        this.yard.put(8, 64, 8, Blocks.OAK_PLANKS);
+        this.yard.put(8, 65, 8, Blocks.OAK_PLANKS);
+        this.yard.stand(8, 64, 6);
+        this.start(SwarmTask.build("w", "wall.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 66, 9), null, List.of()));
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        CalculationContext walk = this.walkTo();
+        assertEquals("in the wall", COST_INF, walk.costOfPlacingAt(8, 64, 9, air), 0);
+        assertTrue("beside it", walk.costOfPlacingAt(7, 64, 8, air) < COST_INF);
+        this.builderTick(true);
+        walk = this.walkTo();
+        assertTrue("when there's no other way", walk.costOfPlacingAt(8, 64, 9, air) < COST_INF);
+    }
+
+    private CalculationContext walkTo() {
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && !(command instanceof PathingCommandContext); tick++) {
+            command = this.builderTick(false);
+        }
+        return ((PathingCommandContext) command).desiredCalcContext;
+    }
+
+    /**
      * What it puts there would be in the way of whoever builds the next part
      */
     @Test
