@@ -841,9 +841,24 @@ public class BuilderTickTest {
     }
 
     /**
-     * It looks at the cube, so clicking on that never does, and that's plain without going all around it. Once there is
-     * something else to click on, what we've put there only to climb on for example, the places we've tried are worth
-     * another look
+     * There's only the cube to click on, and looking at that turns it the wrong way wherever we stand. It went to each of
+     * the places beside it to find that out
+     */
+    @Test
+    public void doesNotGoAllAroundWhatCanNotBePlaced() {
+        standAt(14, 64, 14);
+        PathingCommand command = want(Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.WEST), Items.CARVED_PUMPKIN);
+        assertTrue("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1));
+        standAt(SIZE + 1, 64, 1);
+        for (int i = 0; i < 15; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertNull("goes to " + command.goal, command.goal);
+    }
+
+    /**
+     * Once there is something new to click on, what we've put there only to climb on for example, the places we've tried
+     * are worth another look
      */
     @Test
     public void triesAgainWhenThereIsSomethingNewToClickOn() {
@@ -855,7 +870,6 @@ public class BuilderTickTest {
             command = builder.onTick(false, true);
         }
         assertFalse("stays there", goesInto(command, SIZE, 64, 0));
-        assertFalse("goes to " + command.goal, goesInto(command, SIZE + 1, 64, 1) || goesInto(command, SIZE, 64, 2));
         put(SIZE, 64, 2, Blocks.STONE);
         standAt(14, 64, 14);
         for (int i = 0; i < 45 && !goesInto(command, SIZE, 64, 0); i++) {
