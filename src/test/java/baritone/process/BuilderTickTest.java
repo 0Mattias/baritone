@@ -3733,6 +3733,34 @@ public class BuilderTickTest {
     }
 
     /**
+     * Round a castle there were ten of them. For each he left a new one standing, and gave up after 32 blocks of those
+     */
+    @Test
+    public void comesDownFromWhatItClimbedOnBeforeTheNextOne() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        standAt(7, 64, 7);
+        for (int i = 0; i < 2; i++) {
+            put(10, 83, 2 + 6 * i, Blocks.STONE); // or he'd fall
+        }
+        doneWithFooting(IntStream.range(0, 2).mapToObj(i -> new BetterBlockPos(10, 84, 2 + 6 * i)).toArray(BetterBlockPos[]::new));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        builder.onTick(true, true);
+        for (int i = 0; i < 2; i++) {
+            for (int up = 0; up < 20; up++) {
+                put(9, 64 + up, 2 + 6 * i, Blocks.DIRT);
+                builder.onFooting(new BetterBlockPos(9, 64 + up, 2 + 6 * i));
+                standAt(9, 65 + up, 2 + 6 * i);
+                lookingAt = new BlockPos(9, 64 + up, 2 + 6 * i);
+            }
+            put(10, 84, 2 + 6 * i, Blocks.AIR);
+            ticks(3, t -> { });
+            assertTrue("goes up to the next one without taking down what it stands on: " + chat, clicks());
+            put(9, 83, 2 + 6 * i, Blocks.AIR);
+        }
+    }
+
+    /**
      * Two steps to take down in different places, and to get from one to the other he put up each of them again, for ever
      */
     @Test
