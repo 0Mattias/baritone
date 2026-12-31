@@ -235,6 +235,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_CLIMBED_ON = 32; // for the next one
     private int ticksTakingDown; // since the last one
     private int footingLeft;
+    private final Map<BetterBlockPos, Block> leftFooting = new HashMap<>(); // the same ones, beside the build
     private boolean stepsStay = true; // see staysForNow. until that's what keeps us from getting on
     private boolean leftSteps; // of those, when we took them down
     private final Map<Long, Integer> planTops = new ConcurrentHashMap<>(); // of the plan, by column, see isOpenAbove
@@ -3094,6 +3095,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void leavesFooting(BuilderCalculationContext bcc, Set<BetterBlockPos> left) {
         int inPlan = part ? 0 : (int) left.stream().filter(pos -> isInPlan(bcc, pos)).count();
         leftSteps |= inPlan > 0;
+        left.stream().filter(pos -> !isInPlan(bcc, pos)).forEach(pos -> leftFooting.put(pos, footing.get(pos)));
         footingLeft += left.size() - inPlan;
     }
 
@@ -3161,6 +3163,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             takesFootingDown = true;
             ticksTakingDown = 0;
             footingLeft = 0;
+            leftFooting.clear();
             climbsToFooting = false;
             keepsRows = !part;
             goesByRows = false;
@@ -3217,10 +3220,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (footing.isEmpty() || givesUp) {
             leavesFooting(bcc, footing.keySet());
-            if (footingLeft > 0) {
+            footing.clear();
+            if (leftSteps && !takesBack) {
+                footing.putAll(leftFooting); // the ones in the build go now like all else that is wrong, and then we may get at these
+            } else if (footingLeft > 0) {
                 say(String.format("Left %s blocks standing that I climbed on, I can't take them down from here", footingLeft));
             }
-            footing.clear();
             climbedOn.clear();
             takesFootingDown = false;
             return null;
