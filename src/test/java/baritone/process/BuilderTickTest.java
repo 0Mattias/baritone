@@ -982,6 +982,31 @@ public class BuilderTickTest {
     }
 
     /**
+     * Planks have no front, and it said that there's no way without a look for what it could take out
+     */
+    @Test
+    public void takesOutWhatClosedTheWayToAPlank() {
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        BlockState[][][] plan = new BlockState[3][3][2];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, planks));
+        Vec3i at = new Vec3i(10, 64, 9);
+        standAt(8, 64, 10);
+        builder.build("planks", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(11, 64, 10, Blocks.AIR);
+        for (int i = 0; i < 1000 && wayIn() == null && !builder.isPaused(); i++) {
+            builder.onTick(true, true);
+        }
+        assertNotNull("says " + chat, wayIn());
+        assertFalse(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+    }
+
+    /**
      * It dug through the wall that the build leans on
      */
     @Test
@@ -1246,6 +1271,29 @@ public class BuilderTickTest {
         player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE));
         assertTrue(ticksUntil(() -> builder.getApproxPlaceable().contains(cobble) && builder.isActive() && !builder.isPaused()) >= 0);
         assertEquals("says it's missing", Collections.emptyList(), chat);
+    }
+
+    /**
+     * It had only just broken it, and gave up on it while it still flew about
+     */
+    @Test
+    public void waitsForWhatStillFalls() {
+        BetterBlockPos step = climbsOnTheLastOne();
+        standAt(10, 64, 7);
+        lookingAt = step;
+        ticks(30, i -> { });
+        assertTrue(clicksWithinASecond());
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.onTick(false, true);
+        assertFalse("says " + chat, builder.isPaused());
+        drop(11.5, 65.5, 7.5, Items.COBBLESTONE);
+        builder.onTick(false, true);
+        builder.onTick(true, true);
+        assertFalse("says " + chat, builder.isPaused());
+        ticks(20, i -> { });
+        builder.onTick(true, true);
+        builder.onTick(true, true);
+        assertTrue("goes for it for ever", builder.isPaused());
     }
 
     @Test

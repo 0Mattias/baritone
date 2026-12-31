@@ -2908,10 +2908,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         List<ItemEntity> there = dropsThatWeLack().collect(Collectors.toList());
-        if (++ticksTakingBack > MAX_TICKS_TAKING_BACK || goesToDrops && calcFailed || there.isEmpty() && ticksTakingBack > TICKS_TO_DROP) {
+        boolean falls = turnedTicks - lastBroke <= TICKS_TO_DROP; // and for a moment it may be where we can't get to
+        if (++ticksTakingBack > MAX_TICKS_TAKING_BACK || !falls && (goesToDrops && calcFailed || there.isEmpty() && ticksTakingBack > TICKS_TO_DROP)) {
             return null;
         }
-        if (there.isEmpty()) {
+        if (there.isEmpty() || goesToDrops && calcFailed) {
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
         goesToDrops = true;
