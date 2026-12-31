@@ -299,6 +299,43 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It went down through the hole in the roof, as from in there too it was near enough to what it had climbed on outside. It
+     * had to climb out again, and what it climbed on there was left lying in a house without a door
+     */
+    @Test
+    public void takesDownWhatStandsOutsideFromOutside() {
+        final BlockState[][][] box = new BlockState[4][4][4];
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                for (int y = 0; y < 4; y++) {
+                    final boolean inside = x % 3 != 0 && z % 3 != 0 && y % 3 != 0;
+                    box[x][z][y] = (inside ? Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    if (!inside && !(x == 1 && z == 1 && y == 3)) {
+                        this.yard.put(4 + x, 64 + y, 4 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("box.schem", box);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask floor = SwarmTask.build("w", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 64, 4, 7, 64, 7), null, List.of());
+        this.start(floor);
+        this.ground.isPlacing(new BlockPos(5, 65, 3), new ItemStack(Items.DIRT));
+        this.yard.put(5, 65, 3, Blocks.DIRT);
+        this.ground.drop();
+        this.ground.quiet();
+        this.start(floor);
+        PathingCommand command = null;
+        for (int tick = 0; tick < 20 && (command == null || command.goal == null); tick++) {
+            command = this.builderTick(false);
+        }
+        assertNotNull(command.goal);
+        assertTrue(command.goal.isInGoal(5, 64, 2));
+        assertFalse("not from in there", command.goal.isInGoal(5, 65, 5));
+    }
+
+    /**
      * One step that can't go hid from them that they got on with the others, so they put up new ones after 20 seconds
      */
     @Test
@@ -1046,6 +1083,34 @@ public class SwarmGroundTest {
         assertFalse(end.busy);
         assertEquals(0, end.extra);
         assertEquals("{stone_bricks=2}", end.need.toString());
+    }
+
+    /**
+     * It placed its last one while a door still stood open. Then it shut the door, and said that it was out of one more
+     */
+    @Test
+    public void countsAgainOnceTheDoorIsShut() {
+        this.leaveADoorOpen();
+        this.yard.put(13, 64, 8, Blocks.STONE_BRICKS);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.STONE_BRICKS));
+        final SwarmTask all = SwarmTask.build("w", "wall.schem", new int[]{2, 64, 8}, new SwarmBox(0, 64, 0, 15, 67, 15), null, List.of());
+        assertEquals("{stone_bricks=1}", this.start(all).need.toString());
+        this.yard.put(13, 65, 8, Blocks.STONE_BRICKS);
+        this.yard.inventory.getNonEquipmentItems().set(0, ItemStack.EMPTY);
+        final BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        SwarmWork.Progress end = null;
+        for (int tick = 0; tick < 400 && (end == null || !end.done); tick++) {
+            this.ground.tick();
+            end = this.ground.look(all);
+            if (this.builder.isActive()) {
+                this.builderTick(false);
+            }
+            if (tick == 100) {
+                this.yard.put(2, 64, 8, door);
+                this.yard.put(2, 65, 8, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+            }
+        }
+        assertTrue("lacks " + end.need, end.done);
     }
 
     /**

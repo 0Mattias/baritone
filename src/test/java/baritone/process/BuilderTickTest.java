@@ -112,6 +112,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1474,6 +1475,38 @@ public class BuilderTickTest {
         standAt(11, 64, 10);
         doneWithFooting(steps);
         assertLeaves(steps.length);
+    }
+
+    /**
+     * On a small island nobody gets twelve blocks away, and he took what he had climbed on for the only way out of a hole
+     */
+    @Test
+    public void takesDownWhatItClimbedOnOnAnIsland() {
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                if (x < 9 || x > 13 || z < 1 || z > 5) {
+                    put(x, 63, z, Blocks.AIR);
+                }
+            }
+        }
+        for (int y = 64; y < 70; y++) {
+            put(12, y, 3, Blocks.STONE);
+        }
+        standAt(9, 64, 1);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("done", new FillSchematic(1, 6, 1, Blocks.STONE.defaultBlockState()), new Vec3i(12, 64, 3));
+        put(12, 69, 3, Blocks.AIR);
+        builder.onTick(false, true);
+        put(12, 69, 3, Blocks.STONE);
+        standAt(12, 70, 3);
+        for (int y = 64; y < 69; y++) {
+            put(11, y, 3, Blocks.DIRT);
+            builder.onFooting(new BetterBlockPos(11, y, 3));
+        }
+        for (int tick = 0; tick < 40 && builder.isActive(); tick++) {
+            builder.onTick(false, true);
+        }
+        assertTrue("leaves it: " + chat, builder.isActive());
     }
 
     /**
@@ -3685,9 +3718,15 @@ public class BuilderTickTest {
         assertNotNull("not while he stands on it", builder.onTick(false, true).goal);
         put(8, 69, 8, Blocks.DIRT);
         standAt(8, 70, 8);
+        put(8, 72, 7, Blocks.TORCH);
+        assertNotNull("not with somebody's torch on it", builder.onTick(false, true).goal);
+        put(8, 72, 7, Blocks.AIR);
         assertNull(builder.onTick(false, true).goal);
         put(8, 71, 7, Blocks.AIR);
         assertNotNull(builder.onTick(false, true).goal);
+        builder.forgetLostFooting();
+        put(8, 71, 7, Blocks.DIRT);
+        assertNotNull("that's somebody else's", builder.onTick(false, true).goal);
     }
 
     /**
@@ -4169,6 +4208,25 @@ public class BuilderTickTest {
                 ticks(3, i -> { });
             }
         }
+    }
+
+    /**
+     * With #sel replace a place is only a guess while it's out of sight. There was nothing to replace when it came into
+     * sight, and the game went down
+     */
+    @Test
+    public void whatWasOnlyAGuessIsNoHole() throws ReflectiveOperationException {
+        ISchematic planks = new FillSchematic(2, 1, 1, new BlockOptionalMeta(Blocks.OAK_PLANKS));
+        put(10, 64, 9, Blocks.DIRT);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        standAt(1, 64, 14);
+        builder.build("replace", new ReplaceSchematic(planks, new BlockOptionalMetaLookup(new BlockOptionalMeta(Blocks.DIRT))), new Vec3i(10, 64, 9));
+        CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        // as if the second one had only now come into sight
+        TestBaritone.set(BuilderProcess.class, builder, "incorrectPositions", new HashSet<>(Arrays.asList(new BetterBlockPos(10, 64, 9), new BetterBlockPos(11, 64, 9))));
+        Method holes = BuilderProcess.class.getDeclaredMethod("holesOnTheWayIn", BuilderProcess.BuilderCalculationContext.class);
+        holes.setAccessible(true);
+        assertNull(holes.invoke(builder, way));
     }
 
     /**
