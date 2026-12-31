@@ -123,6 +123,15 @@ public final class ElytraBehavior implements Helper {
      */
     private int minimumBoostTicks;
 
+    /**
+     * How fast the server's copy of the player is after a firework was used, or {@code null} once the player is as fast.
+     * It is pushed from the tick on in which the server hears of the firework, the player only when the answer is here
+     */
+    private Vec3 pushedMotion;
+    private int ticksSinceAnswer;
+    // every tick of a firework takes away half of what the two differ by
+    private static final int CATCH_UP_TICKS = 5;
+
     private boolean deployedFireworkLastTick;
     private final int[] nextTickBoostCounter;
 
@@ -760,6 +769,7 @@ public final class ElytraBehavior implements Helper {
             this.unansweredFireworkTicks = 0;
         } else if (this.unansweredFireworkTicks <= 0) { // or it's on its way here, and will burn for that long
             this.minimumBoostTicks = 0;
+            this.pushedMotion = null;
         }
 
         // Reset rendered elements
@@ -906,6 +916,7 @@ public final class ElytraBehavior implements Helper {
             // We're at the end of the tick, the player's position likely updated and the closest path node could've
             // changed. Updating it now will avoid unnecessary recalculation on the main thread.
             this.pathManager.updatePlayerNear();
+            this.pushServerCopy();
 
             final SolverContext context = this.new SolverContext(true);
             this.solver = this.solverExecutor.submit(() -> {
@@ -929,6 +940,19 @@ public final class ElytraBehavior implements Helper {
         }
     }
 
+    // The server makes the player's move of this tick once more, with the firework
+    private void pushServerCopy() {
+        if (this.pushedMotion == null) {
+            return;
+        }
+        if (this.lastRotation == null || this.getAttachedFirework().isPresent() && ++this.ticksSinceAnswer > CATCH_UP_TICKS) {
+            this.pushedMotion = null;
+            return;
+        }
+        final Vec3 look = RotationUtils.calcLookDirectionFromRotation(this.lastRotation);
+        this.pushedMotion = step(boost(this.pushedMotion, look), look, this.lastRotation.getPitch());
+    }
+
     // calls passable which requires a read lock
     private Solution solveAngles(final SolverContext context) {
         final NetherPath path = context.path;
@@ -941,11 +965,15 @@ public final class ElytraBehavior implements Helper {
         // strict one, then relax more and more (if we're in a corner or near some blocks, it will have to relax its constraints a bit)
         // each pass is an attempt and whether the server's copy of the player has to stay clear of walls as well
         // (see serverCopyHitsWall). that is a preference: a move that only the copy might hit still beats a less
-        // strict one
+        // strict one. what a firework that isn't here yet does to the copy is sure to happen, so that comes before how
+        // strict it is, except where a few ticks are all it can see
         final int[][] passes = landingMode
                 ? new int[][]{{0, 0}, {1, 0}, {2, 0}, {3, 0}}
-                : new int[][]{{0, 2}, {0, 1}, {0, 0}, {1, 1}, {1, 0}, {2, 0}, {3, 0}};
+                : context.pushedMotion == null
+                ? new int[][]{{0, 2}, {0, 1}, {0, 0}, {1, 1}, {1, 0}, {2, 0}, {3, 0}}
+                : new int[][]{{0, 2, 1}, {0, 1, 1}, {0, 0, 1}, {1, 1, 1}, {1, 0, 1}, {0, 0}, {1, 0}, {2, 0}, {3, 0}};
         for (final int[] pass : passes) {
+            final boolean pushed = pass.length > 2;
             final int attempt = pass[0];
             final int copyTicks = pass[1];
             if (landingMode && attempt == 1) {
@@ -963,7 +991,7 @@ public final class ElytraBehavior implements Helper {
             if (bySurvival && !plan.isEmpty() && (context.boost.isBoosted() || context.motion.length() >= Baritone.settings().elytraFireworkSpeed.value)) {
                 // the last solution had a way on from here. it can lead round a corner to where nothing can be aimed at yet
                 final int planTicks = this.planSurvival(context, plan, copyTicks);
-                if (planTicks >= MIN_PLAN_TICKS) {
+                if (planTicks >= MIN_PLAN_TICKS && !(pushed && this.pushedIntoWall(context, plan.get(0)))) {
                     longestTicks = planTicks;
                     longest = new Solution(context, plan.get(0), null, false, false, true);
                     longest.plan = plan.subList(1, plan.size());
@@ -1040,7 +1068,7 @@ public final class ElytraBehavior implements Helper {
                         // Yaw is trivial, just calculate the rotation required to face the destination
                         final float yaw = RotationUtils.calcRotationFromVec3d(start, dest, ctx.playerRotations()).getYaw();
 
-                        final SolvedPitch pitch = this.solvePitch(context, dest, relaxation, mustFollow || bySurvival ? i : -1, copyTicks, bySurvival);
+                        final SolvedPitch pitch = this.solvePitch(context, dest, relaxation, mustFollow || bySurvival ? i : -1, copyTicks, bySurvival, pushed);
                         if (pitch == null) {
                             solution = new Solution(context, new Rotation(yaw, ctx.playerRotations().getPitch()), null, false, false);
                             continue;
@@ -1171,6 +1199,8 @@ public final class ElytraBehavior implements Helper {
             this.minimumBoostTicks = (int) (10 * (1 + getFireworkBoost(ctx.player().getItemInHand(hand)).orElse(0)) * this.baritone.ticksPerServerTick());
             this.remainingFireworkTicks = 10;
             this.unansweredFireworkTicks = (int) (FIREWORK_ANSWER_TICKS * this.baritone.ticksPerServerTick());
+            this.pushedMotion = ctx.player().getDeltaMovement();
+            this.ticksSinceAnswer = 0;
             this.deployedFireworkLastTick = true;
         }
     }
@@ -1242,6 +1272,8 @@ public final class ElytraBehavior implements Helper {
         public final AABB boundingBox;
         public final boolean ignoreLava;
         public final FireworkBoost boost;
+        // see ElytraBehavior.pushedMotion
+        public final Vec3 pushedMotion;
         public final IAimProcessor aimProcessor;
         public final BlockStateOctreeInterface boi;
         // the world border, or null while we aren't inside of it, where it stops nobody
@@ -1272,6 +1304,8 @@ public final class ElytraBehavior implements Helper {
             this.boost = new FireworkBoost(fireworkTicksExisted, ElytraBehavior.this.minimumBoostTicks,
                     (int) Math.ceil(11 * ElytraBehavior.this.baritone.ticksPerServerTick()));
 
+            this.pushedMotion = ElytraBehavior.this.pushedMotion;
+
             ITickableAimProcessor aim = ElytraBehavior.this.baritone.getLookBehavior().getAimProcessor().fork();
             if (async) {
                 // async computation is done at the end of a tick, advance by 1 to prepare for the next tick
@@ -1301,6 +1335,7 @@ public final class ElytraBehavior implements Helper {
                     && Objects.equals(this.motion, other.motion)
                     && Objects.equals(this.boundingBox, other.boundingBox)
                     && this.ignoreLava == other.ignoreLava
+                    && Objects.equals(this.pushedMotion, other.pushedMotion)
                     && Objects.equals(this.boost, other.boost);
         }
     }
@@ -1558,13 +1593,13 @@ public final class ElytraBehavior implements Helper {
     }
 
     private SolvedPitch solvePitch(final SolverContext context, final Vec3 goal, final int relaxation, final int followFrom,
-                                   final int copyTicks, final boolean bySurvival) {
+                                   final int copyTicks, final boolean bySurvival, final boolean pushed) {
         final boolean desperate = relaxation == 2;
         final float goodPitch = RotationUtils.calcRotationFromVec3d(context.start, goal, ctx.playerRotations()).getPitch();
         final FloatArrayList pitches = pitchesToSolveFor(goodPitch, desperate);
 
         final IntTriFunction<PitchResult> solve = (ticks, ticksBoosted, ticksBoostDelay) ->
-                this.solvePitch(context, goal, relaxation, followFrom, copyTicks, bySurvival, pitches.iterator(), ticks, ticksBoosted, ticksBoostDelay);
+                this.solvePitch(context, goal, relaxation, followFrom, copyTicks, bySurvival, pushed, pitches.iterator(), ticks, ticksBoosted, ticksBoostDelay);
 
         final List<IntTriple> tests = new ArrayList<>();
 
@@ -1615,7 +1650,7 @@ public final class ElytraBehavior implements Helper {
     }
 
     private PitchResult solvePitch(final SolverContext context, final Vec3 goal, final int relaxation,
-                                   final int followFrom, final int copyTicks, final boolean bySurvival,
+                                   final int followFrom, final int copyTicks, final boolean bySurvival, final boolean pushed,
                                    final FloatIterator pitches, final int ticks, final int ticksBoosted,
                                    final int ticksBoostDelay) {
         // we are at a certain velocity, but we have a target velocity
@@ -1660,6 +1695,7 @@ public final class ElytraBehavior implements Helper {
             allResults.sort(Comparator.comparingDouble((PitchResult result) -> -result.dot));
         }
 
+        final float yaw = RotationUtils.calcRotationFromVec3d(context.start, goal, ctx.playerRotations()).getYaw();
         PitchResult longest = null;
         int seen = 0;
         outer:
@@ -1677,6 +1713,10 @@ public final class ElytraBehavior implements Helper {
                 if (!clearView(context.start.add(result.steps.get(result.steps.size() - 1)), goal, context.ignoreLava)) {
                     continue;
                 }
+            }
+
+            if (pushed && this.pushedIntoWall(context, new Rotation(yaw, result.pitch))) {
+                continue;
             }
 
             if (bySurvival) {
@@ -1786,28 +1826,35 @@ public final class ElytraBehavior implements Helper {
 
     // any call to this must be done with the lock held
     private boolean fireworkHitsWall(final SolverContext context, final Rotation rotation) {
-        return fireworkHitsWall(context.boundingBox, context.motion, rotation, SERVER_COPY_MARGIN,
+        return fireworkHitsWall(context.boundingBox, context.motion, context.motion, rotation, SERVER_COPY_MARGIN,
+                (x, y, z) -> this.passable(context, x, y, z));
+    }
+
+    // Whether a firework that was used before flies the server's copy into a wall if the player looks there now
+    private boolean pushedIntoWall(final SolverContext context, final Rotation look) {
+        return fireworkHitsWall(context.boundingBox, context.motion, context.pushedMotion, context.aimProcessor.fork().nextRotation(look), SERVER_COPY_MARGIN,
                 (x, y, z) -> this.passable(context, x, y, z));
     }
 
     /**
-     * Whether a firework lit now would fly the server's copy of the player into a wall, see {@link #stoppedSideways}.
+     * Whether a firework would fly the server's copy of the player into a wall, see {@link #stoppedSideways}.
      * The server has the firework first: it speeds up the copy on the tick it is lit, while the player still glides
      * through that tick and maybe the next. So the copy's move is not the player's last one but a faster one, that
      * none of the simulated flights had in them. After those two ticks the player has the speed as well.
      *
      * @param hitbox   The hitbox before the move the player makes this tick
      * @param motion   The motion before that move
+     * @param pushed   The motion of the copy, the same one if the firework is lit now
      * @param rotation Where the player looks this tick
      * @param margin   How much to widen the hitbox by on each side
      */
-    static boolean fireworkHitsWall(final AABB hitbox, final Vec3 motion, final Rotation rotation, final double margin, final BlockTest blocks) {
+    static boolean fireworkHitsWall(final AABB hitbox, final Vec3 motion, final Vec3 pushed, final Rotation rotation, final double margin, final BlockTest blocks) {
         final Vec3 look = RotationUtils.calcLookDirectionFromRotation(rotation);
         final float pitch = rotation.getPitch();
 
         final Vec3 glide = step(motion, look, pitch);
         final AABB next = hitbox.move(glide);
-        final Vec3 copy = step(boost(motion, look), look, pitch);
+        final Vec3 copy = step(boost(pushed, look), look, pitch);
         if (stoppedSideways(next, copy, margin, blocks)) {
             return true;
         }
@@ -1929,6 +1976,11 @@ public final class ElytraBehavior implements Helper {
     }
 
     private Solution solveEscape(final SolverContext context, final Vec3 motion) {
+        final Solution clear = context.pushedMotion == null ? null : this.solveEscape(context, motion, true);
+        return clear != null ? clear : this.solveEscape(context, motion, false);
+    }
+
+    private Solution solveEscape(final SolverContext context, final Vec3 motion, final boolean pushed) {
         final int ticks = Baritone.settings().elytraSimulationTicks.value;
         final float heading = RotationUtils.calcRotationFromVec3d(Vec3.ZERO, context.motion, ctx.playerRotations()).getYaw();
         Rotation best = null;
@@ -1946,6 +1998,9 @@ public final class ElytraBehavior implements Helper {
                         return null; // cancelled by the game thread
                     }
                     final Rotation hold = new Rotation(yaw, pitch);
+                    if (pushed && this.pushedIntoWall(context, hold)) {
+                        continue;
+                    }
                     final int clear = this.clearTicks(context, motion, hold, ticks, true);
                     if (clear == 0 || clear < bestTicks) {
                         continue;

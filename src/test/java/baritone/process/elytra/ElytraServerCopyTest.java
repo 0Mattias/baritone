@@ -150,7 +150,7 @@ public class ElytraServerCopyTest {
 
     // yaw -90 is towards positive x
     private static boolean fireworkHits(final double x, final double y, final ElytraBehavior.BlockTest blocks) {
-        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
+        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
     }
 
     @Test
@@ -179,8 +179,8 @@ public class ElytraServerCopyTest {
         final ElytraBehavior.BlockTest wall = solid(new int[]{-324, 74, -179}, new int[]{-324, 74, -178}, new int[]{-324, 74, -177}, new int[]{-324, 74, -176});
         final AABB hitbox = at(-324.46, 74.37, -179.57);
         final Vec3 motion = new Vec3(-0.18, -0.04, 1.18);
-        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(-90, 0), 0.1, wall));
-        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(9.4f, -8.9f), 0.1, wall));
+        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, motion, new Rotation(-90, 0), 0.1, wall));
+        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, motion, new Rotation(9.4f, -8.9f), 0.1, wall));
     }
 
     @Test
