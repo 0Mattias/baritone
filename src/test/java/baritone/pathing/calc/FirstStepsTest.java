@@ -27,6 +27,7 @@ import java.util.Set;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -148,5 +149,29 @@ public class FirstStepsTest {
         inTheMiddle(TRAPDOOR); // on its open side
         blockedAt(5.5, 61, 5.4);
         assertEquals(feet, FirstSteps.beside(world, feet));
+    }
+
+    /**
+     * Beside a door he stood on the edge of a lantern that hung from a fence, and walked against it for minutes
+     */
+    @Test
+    public void notThroughALantern() {
+        world.set(5, 61, 5, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        world.set(5, 62, 5, Blocks.OAK_FENCE.defaultBlockState());
+        Set<Moves> blocked = blockedAt(5.5, 61.5, 5.925);
+        assertTrue(blocked.containsAll(EnumSet.of(Moves.TRAVERSE_NORTH, Moves.DIAGONAL_NORTHEAST, Moves.DIAGONAL_NORTHWEST, Moves.DESCEND_NORTH)));
+        assertFalse(blocked.contains(Moves.TRAVERSE_SOUTH));
+        assertFalse(blocked.contains(Moves.TRAVERSE_EAST));
+        assertFalse(blocked.contains(Moves.TRAVERSE_WEST));
+        assertEquals(new BetterBlockPos(5, 61, 6), FirstSteps.beside(world, new BetterBlockPos(5, 61, 5)));
+    }
+
+    @Test
+    public void notThroughALanternAtHisHead() {
+        world.set(5, 62, 5, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        Set<Moves> blocked = blockedAt(5.5, 61, 5.9875);
+        assertTrue(blocked.contains(Moves.TRAVERSE_NORTH));
+        assertFalse(blocked.contains(Moves.TRAVERSE_SOUTH));
+        assertEquals(new BetterBlockPos(5, 61, 6), FirstSteps.beside(world, new BetterBlockPos(5, 61, 5)));
     }
 }
