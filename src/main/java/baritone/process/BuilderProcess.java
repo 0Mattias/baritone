@@ -267,6 +267,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int STEP_TAKEN_DOWN = 2;
     private boolean keepsSteps; // as of the last tick, there was something to place then
     private List<BetterBlockPos> goFirst = Collections.emptyList(); // to break as of the last tick, see waitsForOneAbove
+    private volatile Long2IntOpenHashMap comesBack = new Long2IntOpenHashMap(); // see noteWhatComesBack. replaced and never changed, searches read it
+    private int changes; // in changed, all together
+    private int changesNoted;
+    private static final int NEAR_A_STEP = 2;
+    private static final double COMES_BACK_COST = 100;
     private boolean stepsWait = true; // until there's no way to those
     private boolean someStepsWait;
     private final Map<BetterBlockPos, BlockState> wrong = new HashMap<>(); // what was there when we last looked
@@ -589,6 +594,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         ticksWithoutPath = 0;
         wrong.clear();
         changed.clear();
+        comesBack = new Long2IntOpenHashMap();
+        changes = 0;
+        changesNoted = 0;
         leftForLater.clear();
         everRight.clear();
         brokenOther = 0;
@@ -3124,9 +3132,41 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private void noteGettingOn(BetterBlockPos pos, BlockState current, boolean isRight) {
         BlockState before = isRight ? wrong.remove(pos) : wrong.put(pos, current);
-        if (before != null && before != current && changed.merge(pos, 1, Integer::sum) <= CHANGED_TOO_OFTEN) {
-            getsOn();
+        if (before != null && before != current) {
+            changes++;
+            if (changed.merge(pos, 1, Integer::sum) <= CHANGED_TOO_OFTEN) {
+                getsOn();
+            }
         }
+    }
+
+    /**
+     * With steps to take down in two places, the way from each to the other can lead up over new ones right there, and so on
+     * for ever. The more often they come back the more a new one there costs, until another way is shorter
+     */
+    private void noteWhatComesBack(BuilderCalculationContext bcc) {
+        if (keepsSteps) {
+            changesNoted = 0;
+            if (!comesBack.isEmpty()) {
+                comesBack = new Long2IntOpenHashMap();
+            }
+            return;
+        }
+        if (part || changesNoted == changes) {
+            return;
+        }
+        changesNoted = changes;
+        Long2IntOpenHashMap near = new Long2IntOpenHashMap();
+        changed.forEach((pos, times) -> {
+            BlockState desired = times < CHANGED_TOO_OFTEN ? null : bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
+            if (desired == null || !(desired.getBlock() instanceof AirBlock)) {
+                return;
+            }
+            for (BlockPos beside : BlockPos.betweenClosed(pos.offset(-NEAR_A_STEP, -NEAR_A_STEP, -NEAR_A_STEP), pos.offset(NEAR_A_STEP, NEAR_A_STEP, NEAR_A_STEP))) {
+                near.merge(BetterBlockPos.longHash(beside.getX(), beside.getY(), beside.getZ()), times - CHANGED_TOO_OFTEN + 1, Math::max);
+            }
+        });
+        comesBack = near;
     }
 
     /**
@@ -3821,6 +3861,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         keepsSteps = !toPlace.isEmpty();
         stepsWait |= keepsSteps;
+        noteWhatComesBack(bcc);
         goFirst = keepsSteps ? Collections.emptyList() : toBreakAt.keySet().stream().filter(pos -> changed.getOrDefault(pos, 0) < CHANGED_TOO_OFTEN).collect(Collectors.toList());
         someStepsWait = toBreakAt.keySet().removeIf(pos -> waitsForOneAbove(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
@@ -5640,7 +5681,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     if (!mayBreakKept && leaves != null && leaves.contains(BetterBlockPos.longHash(x, y, z))) {
                         return COST_INF;
                     }
-                    return hasThrowaway || pretends ? placeIncorrectCost : COST_INF;
+                    return hasThrowaway || pretends ? placeIncorrectCost + COMES_BACK_COST * comesBack.get(BetterBlockPos.longHash(x, y, z)) : COST_INF;
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (canPlaceSame(sch) && holdsUs(sch) && !MovementHelper.fallsAway(sch, bsi.get0(x, y - 1, z)) && !wouldFallWrong(x, y, z, sch)) {
@@ -5660,7 +5701,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return placeIncorrectCost * 1.5;
             } else {
                 if (hasThrowaway) {
-                    return placeBlockCost;
+                    return placeBlockCost + COMES_BACK_COST * comesBack.get(BetterBlockPos.longHash(x, y, z));
                 } else {
                     return COST_INF;
                 }
