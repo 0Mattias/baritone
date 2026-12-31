@@ -1907,9 +1907,25 @@ public final class ElytraBehavior implements Helper {
      * no harm, the longest. Without it the tick was flown anyway, facing the path, with nothing checked. A tick later
      * there may be a way to the path again.
      *
-     * @return {@code null} if every direction hits something this very tick
+     * @return {@code null} if every direction hits something this very tick, and still would up against it
      */
     private Solution solveEscape(final SolverContext context) {
+        final Solution clear = this.solveEscape(context, context.motion);
+        if (clear != null) {
+            return clear;
+        }
+        // whatever it does, it hits something this tick, and that takes the speed towards it. what's left to choose is
+        // where it goes from there. a firework would push it into the same wall for as long as it looks that way
+        final Vec3 motion = context.motion;
+        final AABB hitbox = context.boundingBox;
+        return this.solveEscape(context, new Vec3(
+                this.canMove(context, hitbox, new Vec3(motion.x, 0, 0), 0) ? motion.x : 0,
+                this.canMove(context, hitbox, new Vec3(0, motion.y, 0), 0) ? motion.y : 0,
+                this.canMove(context, hitbox, new Vec3(0, 0, motion.z), 0) ? motion.z : 0
+        ));
+    }
+
+    private Solution solveEscape(final SolverContext context, final Vec3 motion) {
         final int ticks = Baritone.settings().elytraSimulationTicks.value;
         final float heading = RotationUtils.calcRotationFromVec3d(Vec3.ZERO, context.motion, ctx.playerRotations()).getYaw();
         Rotation best = null;
@@ -1927,11 +1943,11 @@ public final class ElytraBehavior implements Helper {
                         return null; // cancelled by the game thread
                     }
                     final Rotation hold = new Rotation(yaw, pitch);
-                    final int clear = this.clearTicks(context, hold, ticks, true);
+                    final int clear = this.clearTicks(context, motion, hold, ticks, true);
                     if (clear == 0 || clear < bestTicks) {
                         continue;
                     }
-                    final int belowCeiling = this.clearTicks(context, hold, ticks, false);
+                    final int belowCeiling = this.clearTicks(context, motion, hold, ticks, false);
                     // of two that stay clear as long, the one that turns the least
                     if (clear > bestTicks || belowCeiling > bestBelowCeiling || (belowCeiling == bestBelowCeiling && turn < bestTurn)) {
                         best = hold;
@@ -2046,7 +2062,7 @@ public final class ElytraBehavior implements Helper {
         double bestScore = 0;
         for (int turn = 0; turn < 360; turn += 20) {
             final Rotation level = new Rotation(heading + turn, 0);
-            final int clear = this.clearTicks(context, level, BRAKING_TICKS, false);
+            final int clear = this.clearTicks(context, context.motion, level, BRAKING_TICKS, false);
             if (clear < 3) {
                 continue;
             }
@@ -2065,9 +2081,9 @@ public final class ElytraBehavior implements Helper {
 
     // How many ticks the flight stays clear of blocks while it holds this rotation. With alongCeiling a ceiling
     // doesn't count, it only takes the way up
-    private int clearTicks(final SolverContext context, final Rotation hold, final int ticks, final boolean alongCeiling) {
+    private int clearTicks(final SolverContext context, final Vec3 start, final Rotation hold, final int ticks, final boolean alongCeiling) {
         final ITickableAimProcessor aimProcessor = context.aimProcessor.fork();
-        Vec3 motion = context.motion;
+        Vec3 motion = start;
         AABB hitbox = context.boundingBox;
         int remainingTicksBoosted = context.boost.isBoosted() ? context.boost.getGuaranteedBoostTicks() : 0;
 
