@@ -227,6 +227,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> stepsDown = new HashSet<>(); // of those, what we've put at a wall below us
     private boolean takesFootingDown;
     private boolean climbsToFooting; // there was no other way to it
+    private boolean opensToGetOut; // see isShutIn. until we're out of there
     private boolean keepsRows; // see FootingRows. until there's no way up onto one, or along it
     private boolean goesByRows; // that's why it didn't go to the nearest one
     private final Set<BetterBlockPos> stepsBackTo = new HashSet<>(); // along the row, before it takes the next few
@@ -248,6 +249,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean leftSteps; // of those, when we took them down
     private boolean allStepsStay; // see turnsToHisSteps
     private int ticksNothingBuilt;
+    private int newBefore;
+    private int ticksNothingNew; // what's put back into a hole he has made isn't, see lacksFew
     private int builtBefore;
     private static final int TOO_LONG = 600;
     private PlanTops planTops; // null until there's something to ask about this plan
@@ -627,6 +630,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.allStepsStay = false;
         this.lookedOnceMore = false;
         this.ticksNothingBuilt = 0;
+        this.newBefore = 0;
+        this.ticksNothingNew = 0;
         this.ours.clear();
         this.furnacesToCome.clear();
         this.newFurnaces.clear();
@@ -2310,6 +2315,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BuilderCalculationContext bcc = new BuilderCalculationContext();
         if (recursions == 0) {
             turnsToHisSteps(bcc);
+            countNothingNew();
         }
         if (cameFrom == null) {
             cameFrom = ctx.playerFeet();
@@ -2379,6 +2385,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             PathingCommand tidiesUp = tidyUp(bcc, calcFailed, isSafeToCancel);
             if (tidiesUp != null) {
                 return tidiesUp;
+            }
+            if (!incorrectPositions.isEmpty()) { // there was no way out after all, so close it again
+                opensToGetOut = false;
+                return onTick(false, isSafeToCancel, recursions + 1);
             }
             if (leftSteps) {
                 leftSteps = false;
@@ -2490,8 +2500,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         closesGaps |= noWayToAny;
         noWayToAny = false;
+        boolean goesRound = isGoingRound(bcc);
+        if ((goesRound || ticksNothingNew > 2 * TOO_LONG + TICKS_ON_NEW_GROUND) && lacksFew(bcc)) {
+            ticksNothingNew = 0;
+            noWayToAny = true; // none that he'd get anywhere on, so it looks for all of them
+            boolean opens = opensAWayIn(bcc);
+            noWayToAny = false;
+            if (opens) {
+                getsOn();
+                return onTick(false, isSafeToCancel, recursions + 1);
+            }
+            if (looksOn) {
+                return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+            }
+        }
         boolean breaksTooMuch = brokenOther > MAX_BROKEN_OTHER || brokenGround > MAX_BROKEN_GROUND;
-        if (isGoingRound(bcc) || breaksTooMuch) {
+        if (goesRound || breaksTooMuch) {
             if (!breaksTooMuch && takesStepsNow(bcc)) {
                 getsOn();
                 return onTick(false, isSafeToCancel, recursions + 1);
@@ -3094,7 +3118,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean recalc(BuilderCalculationContext bcc) {
         if (incorrectPositions != null && (setsWhatOpens || takesFootingDown && !part)) { // looking at all of it every tick would freeze the game
             recalcNearby(bcc);
-            if (incorrectPositions.isEmpty()) {
+            opensToGetOut &= takesFootingDown && !bcc.isBeyondTheEdge(ctx.playerFeet().x, ctx.playerFeet().y, ctx.playerFeet().z);
+            // closed as soon as it's open, a wall two thick would never let us out
+            if (incorrectPositions.isEmpty() || opensToGetOut && undone.keySet().containsAll(incorrectPositions)) {
                 return false;
             }
             setsWhatOpens = false;
@@ -3209,6 +3235,27 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 incorrectPositions = null;
             }
         }
+    }
+
+    private void countNothingNew() {
+        if (everRight.size() != newBefore) {
+            newBefore = everRight.size();
+            ticksNothingNew = 0;
+        } else if (!part && !takesBack && !takesFootingDown && !looksOn && wayIn == null) {
+            ticksNothingNew++;
+        }
+    }
+
+    /**
+     * The last brick of a wall, with others all around it. There were ways to it, one over the wall and one through it, and up
+     * on the first step to one of them the other was the shorter one. A whole keep waited for that brick
+     */
+    private boolean lacksFew(BuilderCalculationContext bcc) {
+        if (part || noWayInWith == built) {
+            return false;
+        }
+        long missing = incorrectPositions.stream().filter(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock).limit(MAX_LEFT_OVER + 1).count();
+        return missing > 0 && missing <= MAX_LEFT_OVER;
     }
 
     private boolean keepsStepsInPlan() {
@@ -3345,6 +3392,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return null;
             }
             takesFootingDown = true;
+            opensToGetOut = false;
             ticksTakingDown = 0;
             footingLeft = 0;
             leftFooting.clear();
@@ -3446,10 +3494,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (isSafeToCancel && standsStill()) {
             // what is furthest away first, and what we stand on last
-            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
+            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !(pos.equals(below) && hangsHigh(bcc, pos))).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
-            comesDownAgain &= climbedOn.contains(below) && mayTakeDown(bcc, below); // or it would take away each new one that it puts on top of that
-            if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && mayTakeDown(bcc, below) && seenFromHere(below).isPresent()) {
+            comesDownAgain &= climbedOn.contains(below) && mayTakeDown(bcc, below) && !hangsHigh(bcc, below); // or it would take away each new one that it puts on top of that
+            if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && seenFromHere(below).isPresent()) {
                 next = Optional.of(below); // or there'd be a new one standing for each that goes
             }
             if (next.isPresent()) {
@@ -3484,7 +3532,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         standsOn.forEach(pos -> stands.add(new GoalBlock(pos.above())));
         LongOpenHashSet mayGo = new LongOpenHashSet();
         footing.keySet().forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
-        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null, climbsToFooting && isShutIn(bcc, feet)));
+        opensToGetOut |= climbsToFooting && isShutIn(bcc, feet);
+        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null, opensToGetOut));
     }
 
     /**
@@ -3633,7 +3682,29 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return false; // before we land
             }
         }
+        return !part && hasGroundBelow(bcc, pos); // from beside it or from below, see hangsHigh
+    }
+
+    private static boolean hasGroundBelow(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        for (int y = pos.y - 1; y >= bcc.bsi.minY; y--) {
+            BlockState there = bcc.bsi.get0(pos.x, y, pos.z);
+            if (MovementHelper.canWalkOn(bcc.bsi, pos.x, y, pos.z, there)) {
+                return true;
+            }
+            if (MovementHelper.isLava(there)) {
+                return false; // the drop would be gone, and he may have to stand beside it
+            }
+        }
         return false;
+    }
+
+    /**
+     * What's left of a row along a wall hangs there with nothing below it. With him on top of it he'd fall, but it can go
+     * while he stands somewhere else. Those stayed until now, 17 of them on the outside of a keep
+     */
+    private boolean hangsHigh(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        return !part && !ctx.playerController().getGameType().isCreative() && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)
+                && IntStream.rangeClosed(1, MAX_DROP).noneMatch(down -> MovementHelper.canWalkOn(bcc.bsi, pos.x, pos.y - down, pos.z));
     }
 
     // or keeps water out
@@ -5990,7 +6061,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private Optional<WayIn> findWayIn(BuilderCalculationContext bcc, BetterBlockPos pos, Map<BetterBlockPos, BlockState> before, Set<BetterBlockPos> onFoot) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
-        Function<BlockPos, BlockState> now = at -> before.getOrDefault(BetterBlockPos.from(at), ctx.world().getBlockState(at));
+        Function<BlockPos, BlockState> now = at -> before.getOrDefault(BetterBlockPos.from(at), bcc.bsi.get0(at));
         return waysIn(bcc, pos, desired, now, onFoot == null, false, onFoot).stream().sorted(Comparator.comparingDouble(way -> way.cost)).limit(MAX_LOOKS)
                 .filter(way -> hasEnoughFor(bcc, way.takeOut)).filter(way -> {
                     Map<BetterBlockPos, BlockState> then = new HashMap<>(before);
