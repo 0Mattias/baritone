@@ -3421,9 +3421,11 @@ public class BuilderTickTest {
             CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
             double now = way.costOfPlacingAt(9, 64, 10, air);
             assertEquals("after " + times + " times " + now, times > 2, now > last);
+            assertEquals("for ever", times > 4, now >= ActionCosts.COST_INF);
             assertEquals("further away", before, way.costOfPlacingAt(6, 64, 10, air), 0);
             last = now;
         }
-        assertTrue("not at all any more", last < ActionCosts.COST_INF);
+        builder.onTick(true, true);
+        assertTrue("not even when there's no other way", ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext.costOfPlacingAt(9, 64, 10, air) < ActionCosts.COST_INF);
     }
 }
