@@ -1374,7 +1374,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return false;
         }
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
-        if (rooms == null && !isStep(pos, there, desired)) {
+        if (rooms == null && !isStep(pos, there, desired) && hasRoomBeside(bcc, pos)) {
             return false; // the first time it goes on the way
         }
         return desired != null && desired.getBlock() instanceof AirBlock && !valid(there, desired, false) && mayBreakFor(bcc, pos.x, pos.y, pos.z, there, desired) && !bcc.isPossiblyProtected(pos.x, pos.y, pos.z);
@@ -4867,6 +4867,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Goal breakGoal(BlockPos pos, BuilderCalculationContext bcc) {
         List<Goal> above = standsAbove(bcc, BetterBlockPos.from(pos));
         if (!above.isEmpty()) {
+            if (rooms == null && !isStep(BetterBlockPos.from(pos), bcc.bsi.get0(pos), bcc.getSchematic(pos.getX(), pos.getY(), pos.getZ(), bcc.bsi.get0(pos)))) {
+                above.add(new GoalBreak(pos)); // there may be a way to it from below
+            }
             return new GoalComposite(above.toArray(new Goal[0]));
         }
         boolean isBottomOfPit = isBottomOfPit(bcc, BetterBlockPos.from(pos));
@@ -4894,7 +4897,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * through the gap, and doesn't have to dig his way there
      */
     private Stream<Goal> goalsThroughAGap(BuilderCalculationContext bcc, BetterBlockPos pos) {
-        if (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || Direction.Plane.HORIZONTAL.stream().anyMatch(side -> isRoomForUs(bcc, pos.relative(side)) || isRoomForUs(bcc, pos.relative(side).below()))) {
+        if (!bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || hasRoomBeside(bcc, pos)) {
             return null;
         }
         List<Goal> goals = new ArrayList<>();
@@ -4909,6 +4912,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return goals.isEmpty() ? null : goals.stream();
+    }
+
+    private static boolean hasRoomBeside(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        return Direction.Plane.HORIZONTAL.stream().anyMatch(side -> isRoomForUs(bcc, pos.relative(side)) || isRoomForUs(bcc, pos.relative(side).below()));
     }
 
     public static class GoalAdjacent extends GoalGetToBlock {
