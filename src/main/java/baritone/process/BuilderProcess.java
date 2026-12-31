@@ -4036,10 +4036,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * Whether what is above it is all there is to click on, like for an upright log under the edge of a roof. That can only
-     * be seen from below, and there's no room to get on top of it. A wall under a roof is still built from the ground up
+     * be seen from below, and there's no room to get on top of it. A wall under a roof is still built from the ground up,
+     * and what can be clicked on from any side gets something beside it. Several who build together are faster without this
      */
     private boolean onlyHangs(BlockStateInterface bsi, BlockPos pos, BlockState desired) {
-        return canBeClicked(bsi, pos.above()) && bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && isRightSide(Direction.UP, desired)
+        return !part && canBeClicked(bsi, pos.above()) && bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && isRightSide(Direction.UP, desired) && !Arrays.stream(Direction.values()).allMatch(side -> isRightSide(side, desired))
                 && Arrays.stream(Direction.values()).noneMatch(side -> side != Direction.UP && isRightSide(side, desired) && canBeClicked(bsi, pos.relative(side)))
                 && !(isRightSide(Direction.DOWN, desired) && getsAFooting(bsi, pos.below()));
     }
