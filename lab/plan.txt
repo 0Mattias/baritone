@@ -1,4 +1,4 @@
 # Helper E7: a row taken down from on top of it, and the climbed-on blocks at the end only
-E7a-keep | known_B5 | e7a | keep4,castle0,hall0
-E7a-c1 | known_B5 | e7a | castle1,castle4
-E7a-keep2 | known_B5 | e7a | keep4,castle4
+E7b-keep | known_B5 | e7b | keep4,castle0,hall0
+E7b-c1 | known_B5 | e7b | castle1,castle4
+E7b-keep2 | known_B5 | e7b | keep4,castle4
