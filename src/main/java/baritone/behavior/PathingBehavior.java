@@ -114,6 +114,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private static final int TICKS_BETWEEN_TRIES = 20;
     private int ticksWithoutChunks; // since the first of those searches, 0 if there was none. until there's a path
     private int ticksUntilNextTry;
+    private Goal noWayAheadTo; // from the end of the path we're on
+    private BetterBlockPos noWayAheadFrom;
+    private int ticksUntilNextLookAhead;
 
     private int ticksLanding; // since we ended creative flight to have a place to start from, 0 if we didn't
 
@@ -595,6 +598,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         pausedThisTick = false;
         synchronized (pathPlanLock) { // in a pause as well: elytra flight stands still while it looks for a place to jump off
             ticksUntilNextTry--;
+            ticksUntilNextLookAhead--;
             if (ticksWithoutChunks > 0) {
                 ticksWithoutChunks++;
             }
@@ -737,6 +741,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     // and this path doesn't get us all the way there
                     return;
                 }
+                if (foundNoWayAhead(goal, current.getPath().getDest())) {
+                    return;
+                }
                 if (ticksRemainingInSegment(false).get() < Baritone.settings().planningTickLookahead.value) {
                     // and this path has 7.5 seconds or less left
                     // don't include the current movement so a very long last movement (e.g. descend) doesn't trip it up
@@ -747,6 +754,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
             }
         }
+    }
+
+    /**
+     * The same search, a tick later, finds nothing either. One that stood on a roof searched like that ten times a second
+     */
+    boolean foundNoWayAhead(Goal goal, BetterBlockPos from) {
+        return ticksUntilNextLookAhead > 0 && goal.equals(noWayAheadTo) && from.equals(noWayAheadFrom);
     }
 
     /**
@@ -1318,6 +1332,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                             }
                         } else {
                             queuePathEvent(PathEvent.NEXT_CALC_FAILED);
+                            noWayAheadTo = goal;
+                            noWayAheadFrom = current.getPath().getDest();
+                            ticksUntilNextLookAhead = TICKS_BETWEEN_TRIES;
                         }
                     } else {
                         //throw new IllegalStateException("I have no idea what to do with this path");
