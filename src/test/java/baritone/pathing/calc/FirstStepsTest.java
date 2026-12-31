@@ -190,4 +190,22 @@ public class FirstStepsTest {
         world.set(5, 61, 5, Blocks.REPEATER.defaultBlockState()); // low enough
         assertEquals(EnumSet.noneOf(Moves.class), blockedAt(5.5, 61, 5.9875));
     }
+
+    /**
+     * In a doorway, with a lantern on the floor right behind it: it's the top of the door that he hits his head on
+     */
+    @Test
+    public void notOverALanternBehindADoorway() {
+        world.set(5, 61, 5, Blocks.LANTERN.defaultBlockState());
+        for (int z : new int[]{6, 4}) { // the one he stands in, or the next one
+            world.set(5, 63, z, Blocks.STONE.defaultBlockState());
+            Set<Moves> blocked = blockedAt(5.5, 61, 5.9875);
+            assertTrue(blocked.contains(Moves.TRAVERSE_NORTH));
+            assertFalse(blocked.contains(Moves.TRAVERSE_SOUTH));
+            assertFalse(blocked.contains(Moves.TRAVERSE_EAST));
+            world.set(5, 63, z, Blocks.AIR.defaultBlockState());
+        }
+        world.set(5, 63, 3, Blocks.STONE.defaultBlockState()); // that's further on
+        assertEquals(EnumSet.noneOf(Moves.class), blockedAt(5.5, 61, 5.9875));
+    }
 }
