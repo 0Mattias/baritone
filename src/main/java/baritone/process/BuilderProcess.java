@@ -220,6 +220,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private volatile LongOpenHashSet undoneTooOften = new LongOpenHashSet(); // replaced and never changed, searches read it
     private volatile LongOpenHashSet laidWrong = new LongOpenHashSet(); // on our way, where something else goes. replaced and never changed, searches read it
     private static final int UNDONE_TOO_OFTEN = 4;
+    private int newOnes; // that were right for the first time
+    private int leastLeft; // since so many of those
+    private int leastLeftWith = -1;
+    private int newOnesThen; // when the first of those was undone too often
+    private int leastLeftThen;
     private final Long2IntOpenHashMap unturned = new Long2IntOpenHashMap(); // since when a rail lies wrong though both ends have another one, see waitsForItsTurn
     private static final int TICKS_TO_TURN = 20; // only the server turns it
     private final Map<BetterBlockPos, Integer> opened = new HashMap<>(); // doors that are right but for being open or shut, and how often we've clicked on them for that
@@ -714,6 +719,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         stepsWait = true;
         leftForLater.clear();
         everRight.clear();
+        newOnes = 0;
+        leastLeftWith = -1;
         whyClosesUp = null;
         brokenOther = 0;
         brokenGround = 0;
@@ -2599,6 +2606,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (bcc.mayBreakKept != mayBreakKept) {
             bcc = new BuilderCalculationContext(); // one more is done, so the next search is to leave the others alone again
         }
+        notesHowMuchIsLeft();
         if (noWayToAny && takesStepsNow(bcc)) {
             return onTick(false, isSafeToCancel, recursions + 1);
         }
@@ -2632,6 +2640,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 if (looksOn) {
                     noWayToAny = false;
                     return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+                }
+                if (!undoneTooOften.isEmpty() && hasGotOnSince()) {
+                    // in a big build he goes through the same wall for many different ones, and got on each time
+                    undoneTooOften = new LongOpenHashSet();
+                    undone.clear();
+                    noWayToAny = false;
+                    noWayRound = 0;
+                    ticksWithoutPath = 0;
+                    return onTick(false, isSafeToCancel, recursions + 1);
                 }
                 givesUpWith = (!undoneTooOften.isEmpty() ? "The only way to the rest goes through what's already right, and I'd break and place that again and again. Pausing. resume to try once more, cancel to cancel"
                         : "Found no way to what's left" + (bcc.hasThrowaway || !Baritone.settings().allowPlace.value ? "" : ", and there's nothing on the hotbar to climb on or to fill in water with, like dirt or cobblestone") + ". Pausing. resume to try once more, cancel to cancel");
@@ -3440,6 +3457,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 .count() < (hasShutStepsIn ? incorrectPositions.size() : 1); // or what he has taken out for the one before
     }
 
+    private void notesHowMuchIsLeft() {
+        if (newOnes != leastLeftWith) {
+            leastLeftWith = newOnes;
+            leastLeft = Integer.MAX_VALUE;
+        }
+        leastLeft = Math.min(leastLeft, incorrectPositions.size());
+    }
+
+    /**
+     * Whether something has come of going through the same block of a wall again and again. In a keep he went through a few of
+     * them all the time, to the right ones and then to his own steps, and gave up on the last 65 of those
+     */
+    private boolean hasGotOnSince() {
+        return newOnes > newOnesThen || leastLeftWith == newOnes && leastLeft < leastLeftThen;
+    }
+
     private boolean keepsStepsInPlan() {
         return stepsStay && !part && !(inLayers() && Baritone.settings().layerOrder.value) && (ctx.playerController().getGameType().isCreative() || inLayers() && enoughToClimbOn);
     }
@@ -4214,6 +4247,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (isRight) {
                             if (incorrectPositions.remove(pos)) {
                                 if (!part && everRight.add(BetterBlockPos.longHash(pos)) && !undone.containsKey(pos)) {
+                                    newOnes += desired.getBlock() instanceof AirBlock ? 0 : 1;
                                     whyClosesUp = null;
                                     lookedOnceMore = false;
                                     brokenOther = 0;
@@ -4255,6 +4289,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                             if (observedCompleted.remove(BetterBlockPos.longHash(pos)) && !(desired.getBlock() instanceof AirBlock)) {
                                 if (undone.merge(pos, 1, Integer::sum) == (part ? PART_UNDONE_TOO_OFTEN : UNDONE_TOO_OFTEN)) {
                                     // the way to one block goes through another one, again and again. so look for one without it
+                                    if (undoneTooOften.isEmpty()) {
+                                        newOnesThen = newOnes;
+                                        leastLeftThen = leastLeftWith == newOnes ? leastLeft : Integer.MAX_VALUE;
+                                    }
                                     LongOpenHashSet more = new LongOpenHashSet(undoneTooOften);
                                     more.add(BetterBlockPos.longHash(pos));
                                     undoneTooOften = more;
