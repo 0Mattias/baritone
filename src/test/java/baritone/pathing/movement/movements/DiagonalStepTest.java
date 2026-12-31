@@ -116,6 +116,28 @@ public class DiagonalStepTest {
         assertTrue("from a full block", aroundTheCorner(Blocks.STONE.defaultBlockState(), Blocks.AIR) < ActionCosts.COST_INF);
     }
 
+    /**
+     * One further down around the corner, where the low side is halfway there. He never fell there, and without anything to
+     * dig or place with there was no other way
+     */
+    @Test
+    public void downFromTheLowSideOfStairsPastAHole() {
+        settings.allowDiagonalDescend.value = true;
+        try {
+            for (Direction high : Direction.Plane.HORIZONTAL) {
+                MutableMoveResult result = new MutableMoveResult();
+                result.reset();
+                int floor = MadeUpWorld.FLOOR + 5;
+                MovementDiagonal.cost(new MadeUpWorld().with(0, floor, 0, Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, high)).with(0, floor + 1, 1, Blocks.STONE)
+                        .with(1, floor - 1, 1, Blocks.STONE).context(), 0, floor + 1, 0, 1, 1, result);
+                assertTrue(high + "", result.cost < ActionCosts.COST_INF);
+                assertEquals(floor, result.y);
+            }
+        } finally {
+            settings.allowDiagonalDescend.value = false;
+        }
+    }
+
     @Test
     public void notAFullBlockUpFromABottomSlab() {
         assertTrue(ascend(Blocks.STONE, Blocks.STONE) < ActionCosts.COST_INF);
