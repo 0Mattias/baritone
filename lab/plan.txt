@@ -1,4 +1,4 @@
-# Helper E7: away from a lantern that he stands against
-E7-open | known_E7 | g31 | --floor full,slab --ways N,E,S
-E7-shut | known_E7 | g31 | --shut door,door-behind,niche,hole,corner --only lantern-fence,lantern-wall,lantern-roof,lantern-chain,chain,fence,lantern-stands,lantern-bars
-E7-build | known_E7 | g31 vs m21 | --only lantern-fence,lantern-chain,lantern-roof,lantern-stands,lantern-wall --floor full,slab --build
+# Helper E7: a row taken down from on top of it, and the climbed-on blocks at the end only
+E7a-keep | known_B5 | e7a | keep4,castle0,hall0
+E7a-c1 | known_B5 | e7a | castle1,castle4
+E7a-keep2 | known_B5 | e7a | keep4,castle4
