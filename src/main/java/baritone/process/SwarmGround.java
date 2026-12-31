@@ -82,7 +82,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int MAX_POND = 1 << 16;
     private static final double NEAR_FIELD = 8;
     /**
-     * That costs two hearts of its ten, and with less than seven left it doesn't
+     * That costs two hearts of its ten, and with less than seven left it doesn't. From a roof that's higher it jumps too when
+     * one jump gets it all the way down, and it has five hearts left then
      */
     private static final int JUMP_DOWN = 7;
     private static final int HEALTH_TO_JUMP_DOWN = 14;
@@ -128,6 +129,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean anyWay;
     // before that it may jump down from higher up, off a roof for instance. digging itself out would leave a hole there
     private boolean jumpsDown;
+    private int jump = JUMP_DOWN;
     private int fewest;
     // the building it was last at work on, and in which dimension: on its way somewhere it doesn't dig through that
     private SwarmPlan known;
@@ -200,7 +202,19 @@ final class SwarmGround implements SwarmWork.Ground {
             return null;
         }
         // there may be more than one drop on the way, and each of them hurts
-        return limits.fall() > 0 && ctx.player().getHealth() < HEALTH_TO_JUMP_DOWN ? limits.falling(0) : limits;
+        final int most = mostToJump(ctx.player().getHealth());
+        return limits.fall() > most ? limits.falling(most < JUMP_DOWN ? 0 : JUMP_DOWN) : limits;
+    }
+
+    private static int mostToJump(final float health) {
+        return (int) health - (HEALTH_TO_JUMP_DOWN - JUMP_DOWN);
+    }
+
+    /**
+     * @param drop from here to where it wants to be
+     */
+    static int jump(final int drop, final float health) {
+        return drop > JUMP_DOWN && drop <= mostToJump(health) ? drop : JUMP_DOWN;
     }
 
     /**
@@ -376,7 +390,7 @@ final class SwarmGround implements SwarmWork.Ground {
     public void update(final SwarmTask task) {
         this.limits = this.limitsFor(task);
         if (this.jumpsDown) {
-            this.limits = (this.limits == null ? new SwarmLimits(task.off, null, null) : this.limits).falling(JUMP_DOWN);
+            this.limits = (this.limits == null ? new SwarmLimits(task.off, null, null) : this.limits).falling(this.jump);
         }
     }
 
@@ -534,7 +548,7 @@ final class SwarmGround implements SwarmWork.Ground {
 
     private void allowMore(final SwarmTask task) {
         if (this.jumpHelps(task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE)) {
-            this.jumpsDown = true;
+            this.jumpDown(task.to != null ? task.to[1] : task.area.minY);
         } else {
             this.anyWay = true;
         }
@@ -558,9 +572,14 @@ final class SwarmGround implements SwarmWork.Ground {
         if (plan == null || this.limits == null || !this.jumpHelps(plan.area.minY)) {
             return false;
         }
-        this.jumpsDown = true;
-        this.limits = this.limits.falling(JUMP_DOWN);
+        this.jumpDown(plan.area.minY);
+        this.limits = this.limits.falling(this.jump);
         return true;
+    }
+
+    private void jumpDown(final int down) {
+        this.jumpsDown = true;
+        this.jump = jump(ctx.playerFeet().getY() - down, ctx.player().getHealth());
     }
 
     private SwarmWork.Progress lookAtFarm(final SwarmTask task) {
@@ -766,7 +785,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.update(task);
         }
         if (walk.state() == SwarmWalkProcess.State.NO_WAY && this.jumpHelps(drop.blockPosition().getY())) {
-            this.jumpsDown = true;
+            this.jumpDown(drop.blockPosition().getY());
             this.update(task);
             walk.drop();
         }
