@@ -82,12 +82,12 @@ def read(name):
     return out, (w, h, l)
 
 
-PLANS = {"castle": K.castle_cells, "late": K.castle_cells, "hall": hall, "keep": keep, "gapa": keep, "shuta": K.castle_cells, "shutb": K.castle_cells, "gapb": keep, "gapc": keep, "tower": lambda: K.tower(3, 6, walk=True), "high": lambda: K.tower(4, 18, walk=True), "temple": lambda: read("temple"), "house": lambda: read("house"), "cottage": lambda: read("cottage")}
+PLANS = {"castle": K.castle_cells, "late": K.castle_cells, "hall": hall, "keep": keep, "gapa": keep, "shuta": K.castle_cells, "shutb": K.castle_cells, "shutc": K.castle_cells, "shutd": K.castle_cells, "shute": K.castle_cells, "gapb": keep, "gapc": keep, "tower": lambda: K.tower(3, 6, walk=True), "high": lambda: K.tower(4, 18, walk=True), "temple": lambda: read("temple"), "house": lambda: read("house"), "cottage": lambda: read("cottage")}
 
 
 LATE = {(5, 13, 2), (6, 13, 2), (7, 13, 2), (24, 13, 8), (24, 13, 24), (28, 13, 28), (5, 14, 2), (6, 14, 2), (7, 14, 2)}  # what he couldn't get to, run of Dec 26, 11:33 PM
 GAPS = {"gapa": {(7, 8, 4)}, "gapb": {(14, 8, 9)}, "gapc": {(4, 8, 6), (7, 8, 14)}}  # one brick of a wall between two floors: a keep waited for it, run 53005677697
-SHUT = {"shuta": [(4, 1, 26), (4, 2, 26), (4, 3, 26)], "shutb": [(4, 1, 26), (4, 2, 26), (4, 3, 26)] + [(x, 0, 32) for x in range(2, 28, 2)] + [(x, y, 16) for x in range(8, 22, 2) for y in range(1, 4)]}  # his own steps in a tower that he closed, run 53011732803; b: with many more to take out elsewhere
+SHUT = {"shute": [(6, 16, 6), (6, 17, 6)], "shutc": [(25, 14, 24)], "shutd": [(25, 14, 24), (25, 14, 25), (28, 14, 27), (4, 1, 26)], "shuta": [(4, 1, 26), (4, 2, 26), (4, 3, 26)], "shutb": [(4, 1, 26), (4, 2, 26), (4, 3, 26)] + [(x, 0, 32) for x in range(2, 28, 2)] + [(x, y, 16) for x in range(8, 22, 2) for y in range(1, 4)]}  # his own steps in a tower that he closed, run 53011732803; c: under the round roof of a tower, b: with many more to take out elsewhere
 
 
 def begun(cells, x, y, z, high, but):

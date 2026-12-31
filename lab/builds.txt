@@ -191,3 +191,10 @@ c1.21.10 99e903951f82beb87cc911655377dfa1161a390c 1.21.10 claude/fork-next-33-1.
 c1.21.11 06eb3e661c1a1cf25c2bdccc432ccc385d124bd0 1.21.11 claude/fork-next-33-1.21.11, with the review joined
 c26.1 66243c2ebac39c4807c3d9c81a3cc25d27ac0980 26.1.2 claude/fork-next-33-26.1, with the review joined
 c26.2 19cf34a0ef58b9193864bd501215bf59ac4e3c83 26.2 claude/fork-next-33-26.2, with the review joined
+g41 14d1d1699dd298a83a5c2af83cdb7d020748e739 claude/fork-next-34: steps he has shut in, doors and ladders
+e1.21.5 ebf8ad7278f806e0ea22f78a8a347a8faab75e97 1.21.5 claude/fork-next-34-1.21.5
+e1.21.8 ac29f62680c6874593d6a15f5b2b8a39218166a6 1.21.8 claude/fork-next-34-1.21.8
+e1.21.10 d4c720922153b9857cf00d3b0ffeaa1ce06ba0af 1.21.10 claude/fork-next-34-1.21.10
+e1.21.11 460fe1e491b5582fca021f08c4aa5184ec4e2e58 1.21.11 claude/fork-next-34-1.21.11
+e26.1 ed1196d59abc17ac30ed46b8e78df08171f66a97 26.1.2 claude/fork-next-34-26.1
+e26.2 9b0ba3363fa95600c6b1a5a351fb655b897e3309 26.2 claude/fork-next-34-26.2
