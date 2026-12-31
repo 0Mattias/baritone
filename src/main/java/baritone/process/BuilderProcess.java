@@ -2617,7 +2617,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (desired == null || !opensByHand(desired) || desired.hasProperty(DoorBlock.HALF) && desired.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER) {
             return;
         }
-        if (isRight && isOpenOtherwise(current, desired) && (!part || desired.getValue(BlockStateProperties.OPEN) || partOf != null && partOf.isAllOfIt())) { // before that others still go in and out
+        if (isRight && isOpenOtherwise(current, desired) && (!part || desired.getValue(BlockStateProperties.OPEN) || partOf != null && partOf.isLastLook())) { // before that others still go in and out
             opened.putIfAbsent(pos, 0);
         } else if (!setsWhatOpens) {
             opened.remove(pos);
@@ -2957,7 +2957,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return false;
         }
         IPathExecutor current = baritone.getPathingBehavior().getCurrent();
-        if (part || opened.isEmpty() || current == null) {
+        if (part && (partOf == null || !partOf.isLastLook()) || opened.isEmpty() || current == null) {
             return false;
         }
         List<BetterBlockPos> way = current.getPath().positions();
