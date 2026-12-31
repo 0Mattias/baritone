@@ -445,6 +445,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> goesThrough = Collections.emptySet(); // as of this tick, see brokenOnOurWay
     private int wentThroughAt;
     private static final int TICKS_TO_GO_ON = 40;
+    private static final int FROM_THERE = 5;
     private List<Goal> onlyToBreak = Collections.emptyList(); // where we've been going as of the last tick, when there's nothing to place
     private boolean onlyFromOutside; // as of the last tick, some of the last holes
     private boolean mayShutIn; // there was no way that would have left us outside
@@ -1695,8 +1696,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * With nothing left but to take down what we've climbed on: what was right and has been broken for the way there, as far
-     * as we haven't come through yet. Closed as soon as it's open, that way would only lead through the next block of the wall
+     * What was right and has been broken for the way to something else, as far as we haven't come through yet. Closed as soon
+     * as it's open, that way would only lead through the next block of the wall
      */
     private Set<BetterBlockPos> brokenOnOurWay() {
         IPathExecutor current = baritone.getPathingBehavior().getCurrent();
@@ -1705,18 +1706,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (current == null || current.getPosition() < 0) {
             // he took out his step on the way through, and that was the end of the path. the next one starts right here
-            return !onlyToBreak.isEmpty() && turnedTicks - wentThroughAt <= TICKS_TO_GO_ON && goesThrough.stream().anyMatch(pos -> pos.distSqr(ctx.playerFeet()) <= 5) ? goesThrough : Collections.emptySet();
+            return !(onlyToBreak.isEmpty() && goesThrough.containsAll(goingToPlace)) && turnedTicks - wentThroughAt <= TICKS_TO_GO_ON && goesThrough.stream().anyMatch(pos -> pos.distSqr(ctx.playerFeet()) <= 5) ? goesThrough : Collections.emptySet();
         }
         List<BetterBlockPos> positions = current.getPath().positions();
         BetterBlockPos end = positions.get(positions.size() - 1);
-        if (onlyToBreak.stream().noneMatch(goal -> goal.isInGoal(end.x, end.y, end.z))) {
-            return Collections.emptySet(); // that's where it is placed from
-        }
+        boolean placesThere = onlyToBreak.stream().noneMatch(goal -> goal.isInGoal(end.x, end.y, end.z));
         Set<BetterBlockPos> broken = new HashSet<>();
         for (int i = current.getPosition(); i < positions.size(); i++) {
             for (int up = 0; up <= 2; up++) {
                 BetterBlockPos pos = positions.get(i).above(up);
-                if (undone.containsKey(pos)) {
+                if (undone.containsKey(pos) && !(placesThere && pos.distSqr(end) <= FROM_THERE * FROM_THERE)) { // or that's where it is placed from
                     broken.add(pos);
                 }
             }
