@@ -121,7 +121,7 @@ public class SimulatedFireworkTest {
     /** How far to the east a simulated flight gets in 12 ticks */
     @SuppressWarnings("unchecked")
     private double flown(final int ticksBoosted, final int ticksBoostDelay) throws Exception {
-        final List<Vec3> steps = (List<Vec3>) call("simulate", context(), new Vec3(100, 0, 0), 0F, 12, ticksBoosted, ticksBoostDelay, false);
+        final List<Vec3> steps = (List<Vec3>) call("simulate", context(), new Vec3(100, 0, 0), 0F, 12, ticksBoosted, ticksBoostDelay, 0);
         assertEquals(13, steps.size());
         return steps.get(12).x;
     }
@@ -140,8 +140,8 @@ public class SimulatedFireworkTest {
     public void whatComesAfterIsFlownWithTheFireworkToo() throws Exception {
         final Vec3 dest = START.add(60, 0, 0); // straight at the wall
         final int near = flight.pathManager.getNear();
-        final int glide = (int) call("followTicks", context(), near, dest, 0F, 0, false, List.of(), null);
-        final int boosted = (int) call("followTicks", context(), near, dest, 0F, 20, false, List.of(), null);
+        final int glide = (int) call("followTicks", context(), near, dest, 0F, 0, 0, List.of(), null);
+        final int boosted = (int) call("followTicks", context(), near, dest, 0F, 20, 0, List.of(), null);
         assertTrue("with a firework it's at the wall sooner: " + boosted + " and " + glide, boosted < glide);
     }
 }
