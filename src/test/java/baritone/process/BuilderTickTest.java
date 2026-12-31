@@ -1347,6 +1347,19 @@ public class BuilderTickTest {
     }
 
     @Test
+    public void picksUpTheLastOneFromBesideWhenItLiesUnderABlock() {
+        BetterBlockPos step = climbsOnTheLastOne();
+        builder.onTick(false, true);
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.onTick(false, true);
+        put(11, 65, 7, Blocks.COBBLESTONE);
+        drop(11.5, 64, 7.5, Items.COBBLESTONE);
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, command.goal.isInGoal(12, 64, 7));
+        assertFalse("goes to " + command.goal, command.goal.isInGoal(11, 64, 7));
+    }
+
+    @Test
     public void takesItBackOnlyOnceWhenThatGetsItNoFurther() {
         BetterBlockPos step = climbsOnTheLastOne();
         builder.onTick(false, true);

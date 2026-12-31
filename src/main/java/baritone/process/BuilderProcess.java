@@ -3024,10 +3024,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
         }
         goesToDrops = true;
-        Goal[] goals = there.stream().map(item -> {
+        Goal[] goals = there.stream().flatMap(item -> {
             BlockPos lies = DroppedItems.whereItLies(ctx.world(), item.position());
             drops.standsOnFull(item.getId(), lies, ctx.playerFeet(), ctx.player().getInventory(), item.getItem());
-            return new GoalBlock(lies);
+            // below what was placed there there's no room for us, but we pick it up from beside it too
+            return isRoomForUs(bcc, BetterBlockPos.from(lies)) ? Stream.of(new GoalBlock(lies)) : Direction.Plane.HORIZONTAL.stream().map(side -> new GoalBlock(lies.relative(side)));
         }).toArray(Goal[]::new);
         return new PathingCommandContext(new GoalComposite(goals), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(new LongOpenHashSet()));
     }
