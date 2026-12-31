@@ -2067,6 +2067,65 @@ public class BuilderTickTest {
     }
 
     /**
+     * With no way in through what it has built itself it went in through the hill behind that
+     */
+    @Test
+    public void digsUpNoHillBehindWhatItHasClosedItself() {
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, Half.TOP);
+        BlockState chest = Blocks.CHEST.defaultBlockState(); // that stays
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.CHEST, 64));
+        player.getInventory().setItem(2, new ItemStack(Items.DIRT, 64));
+        for (int x = 8; x < 15; x++) {
+            for (int y = 64; y < 69; y++) {
+                put(x, y, 10, Blocks.STONE);
+            }
+        }
+        BlockState[][][] plan = new BlockState[3][2][3];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, chest));
+        plan[1][1][0] = stairs;
+        Vec3i at = new Vec3i(10, 64, 8);
+        standAt(11, 64, 6);
+        builder.build("chests", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(11, 64, 9, Blocks.AIR);
+        for (int i = 0; i < 2000 && !builder.isPaused(); i++) {
+            PathingCommand command = builder.onTick(false, true);
+            for (int y = 63; y < 66 && command.goal != null; y++) {
+                assertFalse("goes to " + command.goal, goesInto(command, 11, y, 10));
+            }
+            goTo(command.goal);
+        }
+        assertSays("Unable to do it");
+    }
+
+    /**
+     * A click on the slab above it makes a double one of that
+     */
+    @Test
+    public void putsSomethingBesideASlabUnderAnother() {
+        BlockState[][][] plan = {{{upperSlab(), upperSlab()}}};
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_SLAB, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        put(10, 65, 10, upperSlab());
+        standAt(7, 64, 10);
+        builder.build("slabs", new StaticSchematic(plan), new Vec3i(10, 64, 10));
+        PathingCommand command = builder.onTick(false, true);
+        for (int i = 0; i < 100 && command.goal == null; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertNotNull("says " + chat, command.goal);
+        assertTrue("goes to " + command.goal, goesInto(command, 9, 65, 10) || goesInto(command, 11, 65, 10) || goesInto(command, 10, 65, 9) || goesInto(command, 10, 65, 11));
+    }
+
+    /**
      * The side of the cube can also be seen from two further down, but not when that's in the ground
      */
     @Test
