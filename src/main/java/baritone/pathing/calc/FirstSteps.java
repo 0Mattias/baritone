@@ -54,7 +54,11 @@ public final class FirstSteps {
             return Collections.emptySet();
         }
         List<AABB> ceiling = new ArrayList<>();
-        addBoxes(ctx, start.above(2), ceiling);
+        for (int x = -1; x <= 1; x++) { // also where we lean out of, like under the top of a doorway, and where we come down again
+            for (int z = -1; z <= 1; z++) {
+                addBoxes(ctx, new BetterBlockPos(start.x + x, start.y + 2, start.z + z), ceiling);
+            }
+        }
         Set<Moves> blocked = EnumSet.noneOf(Moves.class);
         int sides = 0;
         for (Moves move : Moves.values()) {
