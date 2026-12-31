@@ -1008,11 +1008,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (waitsForBelow != null && waitsAt == ~bottom && waitsIn == plan) {
             return waitsForBelow;
         }
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
         LongOpenHashSet waits = new LongOpenHashSet();
         for (int x = 0; x < plan.widthX(); x++) {
             for (int z = 0; z < plan.lengthZ(); z++) {
                 // and what stands on one of those, up to the first that doesn't
-                for (int y = bottom; y < plan.heightY() && hasNoStand(plan, x, y, z, bottom); y++) {
+                for (int y = bottom; y < plan.heightY() && hasNoStand(bsi, plan, x, y, z, bottom); y++) {
                     waits.add(BetterBlockPos.longHash(x, y, z));
                 }
             }
@@ -1034,11 +1035,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (waitsForBelow != null && waitsAt == top && waitsIn == plan) {
             return waitsForBelow;
         }
+        BlockStateInterface bsi = new BlockStateInterface(ctx);
         LongOpenHashSet along = new LongOpenHashSet();
         for (int x = 0; x < plan.widthX(); x++) {
             for (int z = 0; z < plan.lengthZ(); z++) {
-                BlockState lower = desiredAt(plan, x, top, z);
-                BlockState upper = lower == null || !isHalf(lower, DoubleBlockHalf.LOWER) ? null : desiredAt(plan, x, top + 1, z);
+                BlockState lower = desiredAt(bsi, plan, x, top, z);
+                BlockState upper = lower == null || !isHalf(lower, DoubleBlockHalf.LOWER) ? null : desiredAt(bsi, plan, x, top + 1, z);
                 if (upper != null && upper.getBlock() == lower.getBlock() && isHalf(upper, DoubleBlockHalf.UPPER)) {
                     along.add(BetterBlockPos.longHash(x, top + 1, z));
                 }
@@ -1050,28 +1052,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return along;
     }
 
-    private boolean isInSight(BlockPos pos) {
-        return ctx.world().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
-    }
-
     private static boolean isHalf(BlockState state, DoubleBlockHalf half) {
         return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == half;
     }
 
-    private BlockState desiredAt(ISchematic plan, int x, int y, int z) {
+    private BlockState desiredAt(BlockStateInterface bsi, ISchematic plan, int x, int y, int z) {
         BlockPos pos = new BlockPos(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
-        BlockState current = isInSight(pos) ? ctx.world().getBlockState(pos) : Blocks.AIR.defaultBlockState();
+        BlockState current = bsi.get0(pos);
         return plan.inSchematic(x, y, z, current) ? plan.desiredState(x, y, z, current, approxPlaceable) : null;
     }
 
-    private boolean hasNoStand(ISchematic plan, int x, int y, int z, int bottom) {
+    private boolean hasNoStand(BlockStateInterface bsi, ISchematic plan, int x, int y, int z, int bottom) {
         BlockPos pos = new BlockPos(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
-        BlockState desired = desiredAt(plan, x, y, z);
-        if (desired != null && !isInSight(pos)) {
+        BlockState desired = desiredAt(bsi, plan, x, y, z);
+        if (desired != null && !bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ())) {
             return isHalf(desired, DoubleBlockHalf.UPPER) || !desired.canOcclude() && y == bottom && !(desired.getBlock() instanceof AirBlock);
         }
         return desired != null && !(desired.getBlock() instanceof AirBlock) && (!desired.canSurvive(ctx.world(), pos)
-                || desired.getBlock() instanceof FallingBlock && FallingBlock.isFree(ctx.world().getBlockState(pos.below())));
+                || desired.getBlock() instanceof FallingBlock && FallingBlock.isFree(bsi.get0(pos.below())));
     }
 
     // where the only block is that keeps it from falling off, for some of those that do
