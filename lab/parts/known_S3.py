@@ -82,11 +82,12 @@ def read(name):
     return out, (w, h, l)
 
 
-PLANS = {"castle": K.castle_cells, "late": K.castle_cells, "hall": hall, "keep": keep, "gapa": keep, "gapb": keep, "gapc": keep, "tower": lambda: K.tower(3, 6, walk=True), "high": lambda: K.tower(4, 18, walk=True), "temple": lambda: read("temple"), "house": lambda: read("house"), "cottage": lambda: read("cottage")}
+PLANS = {"castle": K.castle_cells, "late": K.castle_cells, "hall": hall, "keep": keep, "gapa": keep, "shuta": K.castle_cells, "shutb": K.castle_cells, "gapb": keep, "gapc": keep, "tower": lambda: K.tower(3, 6, walk=True), "high": lambda: K.tower(4, 18, walk=True), "temple": lambda: read("temple"), "house": lambda: read("house"), "cottage": lambda: read("cottage")}
 
 
 LATE = {(5, 13, 2), (6, 13, 2), (7, 13, 2), (24, 13, 8), (24, 13, 24), (28, 13, 28), (5, 14, 2), (6, 14, 2), (7, 14, 2)}  # what he couldn't get to, run of Dec 26, 11:33 PM
 GAPS = {"gapa": {(7, 8, 4)}, "gapb": {(14, 8, 9)}, "gapc": {(4, 8, 6), (7, 8, 14)}}  # one brick of a wall between two floors: a keep waited for it, run 53005677697
+SHUT = {"shuta": [(4, 1, 26), (4, 2, 26), (4, 3, 26)], "shutb": [(4, 1, 26), (4, 2, 26), (4, 3, 26)] + [(x, 0, 32) for x in range(2, 28, 2)] + [(x, y, 16) for x in range(8, 22, 2) for y in range(1, 4)]}  # his own steps in a tower that he closed, run 53011732803; b: with many more to take out elsewhere
 
 
 def begun(cells, x, y, z, high, but):
@@ -109,6 +110,7 @@ def whole(b, what, seconds):
     b.c(f"forceload add {x - 12} {z - 12} {x + w + 12} {z + l + 12}", f"tp @p {x - 6}.5 -60 {z - 6}.5", "(1 s)", "gamerule commandModificationBlockLimit 1000000", *(f"fill {x - 10} {a} {z - 10} {x + w + 9} {a + 7} {z + l + 9} air" for a in range(-60, -12, 8)), f"fill {x - 10} -64 {z - 10} {x + w + 9} -61 {z + l + 9} stone")
     K.schem(b, what, cells, size)
     if m[1] == "late": b.c(*begun(cells, x, y, z, 16, LATE))  # the last of the castle, which takes 20 minutes to get to
+    if m[1] in SHUT: b.c(*begun(cells, x, y, z, 99, ()), *(f"setblock {x + p[0]} {y + p[1]} {z + p[2]} cobblestone" for p in SHUT[m[1]] if p not in cells))
     if m[1] in GAPS: b.c(*begun(cells, x, y, z, 12, GAPS[m[1]]))
     if not survival: b.c("gamemode creative @p")
     b.c(*(f"give @p {i} 64" for i in order + ([] if "cobblestone" in order else ["dirt"])), *(["give @p diamond_pickaxe", "give @p diamond_axe", "enchant @p efficiency 5"] if survival else []), f"tp @p {x - 4}.5 {y} {z + l // 2}.5 -90 0", "(2 s)"); b.g.do(f"mark {what}"); b.mark(); tick0 = len(b.g.ticks())
@@ -130,6 +132,7 @@ def whole(b, what, seconds):
     ticks = b.g.ticks()[tick0:]; slow = sum(r[2] > 100 for r in ticks); took = [int(v) for l in b.chat() for v in re.findall(r"Took (\d+)ms", l)]; done = "Done" in line; show = lambda ps: " ".join("%d,%d,%d" % p for p in sorted(ps, key=lambda q: q[1])[:20])
     good = done and not miss and not over and not dug
     b.lab.say(f"  {what}: {'done' if done else line.replace('[Baritone] ', '')[:140]} after {secs:.0f} s, {len(miss)} of {len(cells)} missing ({show(miss)}), {len(over)} too many ({show(over)}), {len(dug)} dug ({show(dug)}), {idle:.0f} s without a change, {slow} ticks over 100 ms, {sum(v > 50 for v in took)} of {len(took)} searches over 50 ms (longest {max(took, default=0)}), " + " ".join(f"{a:.0f}s:{n}" for a, n in marks[::2]) + ("\n    " + trace if trace else ""))
+    if over: b.lab.say(f"  LEFT {what}, he at {[round(v - o, 1) for v, o in zip((b.g.state() or {'pos': (x, y, z)})['pos'], (x, y, z))]}: " + " ".join("%d,%d,%d" % q for q in sorted(over)[:300]))
     b.lab.result(what, f"{what}: {len(cells)} blocks", good, f"{'done' if done else 'not done'}, {len(miss)} missing, {len(over)} left, {len(dug)} dug, {secs:.0f} s, longest wait {idle:.0f} s, {slow} ticks over 100 ms, {sum(v > 50 for v in took)} searches over 50 ms", "all")
 
 

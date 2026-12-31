@@ -160,11 +160,12 @@ y26.2 aae819c58e4cd864ba7ab943fe49a656b46994d7 26.2 claude/fork-ready-27-26.2
 h31 fbb08cd93f3ef927b77397186c00494fb2ce7955 claude/fork-next-31: nor does he count himself as in the way of what he'd place from somewhere else (the big hall)
 g32 babd36b5e650589ff61ce00608d73ef1642a7579 claude/fork-next-32: group 31, big builds in survival, a wall he walks along taken down from its ends, a log under the edge of a roof, and who took a hit
 g33 cd991575838971def108bd8a55fc5f09f05ef5fe claude/fork-next-32: groups 28 to 32 with the review's mends, small builds, steps beside a hall, a castle from another corner
-z1.21.5 1150e893cf56a38c386a599b34121cb51c4950b3 1.21.5 claude/fork-next-32-1.21.5
-z1.21.8 059aa0ff369d2b82cd91882df89c1801262f5719 1.21.8 claude/fork-next-32-1.21.8
-z1.21.10 7f3edb25606619ed396a684ab6935df483ba7133 1.21.10 claude/fork-next-32-1.21.10
-z1.21.11 5541dc78cc94be7cf5bc2396af91a30e660fd19c 1.21.11 claude/fork-next-32-1.21.11
-z26.1 285ff2186573d6369ffb817fbb421cd5179ca995 26.1.2 claude/fork-next-32-26.1
-z26.2 f558f3947a07e5f30d8f18f57cd95cade5ba6a23 26.2 claude/fork-next-32-26.2
+z1.21.5 aef60458dd53f66a50844552bf4d7399ff6ea428 1.21.5 claude/fork-next-32-1.21.5
+z1.21.8 4434376a4923775aec77a1a0029799791a0f8791 1.21.8 claude/fork-next-32-1.21.8
+z1.21.10 e831395a70e1b42955d0fae25323867636043b76 1.21.10 claude/fork-next-32-1.21.10
+z1.21.11 cb68f22949db89b5b05c2621830be08118bc6a6d 1.21.11 claude/fork-next-32-1.21.11
+z26.1 36d03dc09348834748d3505e11be6276639a5d47 26.1.2 claude/fork-next-32-26.1
+z26.2 2c91ae3f8f5d7beb3c9c338bcd05c35d9169888c 26.2 claude/fork-next-32-26.2
 g34 695ca2bc132fa3fd13f9bd56b2fb60333b0c8a45 claude/fork-next-32: the last steps out of a hole, a hall and a tower
 g35 d226a3b6de4679641469a67008ea1ce6a3801612 claude/fork-next-32: the last brick of a wall, steps that hang high
+g36 73ae7f58c4dadd2d22e9ea732ba3b29d713cdfe1 claude/fork-next-32: leaves a wall open until he is through
