@@ -223,6 +223,10 @@ public class StopAtTheEdgeTest {
         world.standAt(5.9, 80, 5.5);
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0.07, -0.0784, 0));
         assertTrue("over nothing", holdsOn(over));
+        world.player().getAbilities().invulnerable = true;
+        assertFalse("no fall hurts in creative", holdsOn(over));
+        world.player().getAbilities().invulnerable = false;
+        assertTrue(holdsOn(over));
         assertTrue("and as long as it slides", holdsOn(null));
         TestBaritone.set(Entity.class, world.player(), "deltaMovement", new Vec3(0, -0.0784, 0));
         assertFalse("but no longer", holdsOn(null));
@@ -237,5 +241,7 @@ public class StopAtTheEdgeTest {
         world.set(5, 72, 5, Blocks.AIR.defaultBlockState());
         world.set(5, 79, 5, Blocks.STONE.defaultBlockState());
         assertFalse("on a block a bridge works", holdsOn(over));
+        world.set(5, 79, 5, Blocks.POWDER_SNOW.defaultBlockState());
+        assertFalse("we'd sink into that", holdsOn(over));
     }
 }
