@@ -184,7 +184,7 @@ public class ElytraServerCopyTest {
     }
 
     @Test
-    public void theServerCanTickTwiceBetweenTwoPackets() {
+    public void theCopyGoesOnAsBeforeTheTurn() {
         // recorded: past the corner of a pillar with room to spare, for 4.4 damage
         final ElytraBehavior.BlockTest pillar = (x, y, z) -> x < 213 || x > 215 || z < 928 || z > 931;
         final AABB hitbox = at(215.234, 59.887, 934.339);
@@ -194,7 +194,7 @@ public class ElytraServerCopyTest {
     }
 
     @Test
-    public void theServerCanTickTwiceInADive() {
+    public void theCopyGoesOnAsBeforeTheTurnInADive() {
         // recorded: down past the edge of a ledge, for 4.2 damage
         final ElytraBehavior.BlockTest ledge = (x, y, z) -> x < 273 || x > 276 || y < 65 || y > 67 || z > 905;
         final AABB hitbox = at(276.2, 66.7, 908.3);
