@@ -2338,6 +2338,23 @@ public class BuilderTickTest {
     }
 
     /**
+     * Once there had been no other way for one of them he closed them all from inside. In a tower without a door he had come
+     * in for a step, closed the wall behind him, and left the next step in there to get out
+     */
+    @Test
+    public void closesTheNextHoleFromOutsideAgain() {
+        getInThroughTheRoof(false);
+        put(5, 69, 5, Blocks.DIRT);
+        builder.onTick(false, true);
+        TestBaritone.set(BuilderProcess.class, builder, "mayShutIn", true);
+        builder.onTick(false, true);
+        put(5, 69, 5, Blocks.AIR);
+        for (int i = 0; i < 10; i++) {
+            assertNotNull("closes it from in there", builder.onTick(false, true).goal);
+        }
+    }
+
+    /**
      * It broke a block of the wall, and closed that before it was in there, for a minute
      */
     @Test
@@ -4510,6 +4527,7 @@ public class BuilderTickTest {
         put(10, 65, 9, Blocks.DIRT);
         player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         standAt(10, 68, 10);
+        TestBaritone.set(ClientLevel.class, player.level(), "players", Collections.singletonList(player));
         builder.build("room", new StaticSchematic(room), at);
         ticks(5, i -> { });
         put(11, 67, 9, Blocks.AIR);
@@ -4551,6 +4569,36 @@ public class BuilderTickTest {
         ticks(5, i -> { });
         assertNull("does nothing about it", builder.onTick(false, true).goal);
         assertTrue("doesn't look down there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
+
+    /**
+     * The last thing to do was to take out a step in a hole. He went down there for it, had nothing left to get out over, and
+     * what he had climbed on outside stayed there
+     */
+    @Test
+    public void doesNotTakeOutHisWayOutOfAHoleFromDownThere() {
+        BlockState[][][] block = new BlockState[4][3][2];
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 3; z++) {
+                boolean hole = z == 1 && (x == 1 || x == 2);
+                Arrays.fill(block[x][z], (hole ? Blocks.AIR : Blocks.STONE).defaultBlockState());
+                if (!hole) {
+                    put(10 + x, 64, 10 + z, Blocks.STONE);
+                    put(10 + x, 65, 10 + z, Blocks.STONE);
+                }
+            }
+        }
+        put(12, 64, 11, Blocks.DIRT);
+        standAt(5, 64, 11);
+        TestBaritone.set(ClientLevel.class, player.level(), "players", Collections.singletonList(player));
+        builder.build("block", new StaticSchematic(block), new Vec3i(10, 64, 10));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 12, 66, 10));
+        assertFalse("goes to " + command.goal, goesInto(command, 11, 64, 11));
+        for (int i = 0; i < 5; i++) {
+            command = builder.onTick(true, true);
+        }
+        assertTrue("when there's no other way " + command.goal, goesInto(command, 11, 64, 11));
     }
 
     /**
@@ -4751,6 +4799,39 @@ public class BuilderTickTest {
         }
         assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=15,y=64,z=3"));
         assertEquals(Collections.emptyList(), chat);
+    }
+
+    /**
+     * A hall was whole. He had left the last five steps in it for later, took down all that stood outside, and gave up on the
+     * five without looking at them once more
+     */
+    @Test
+    public void looksOnceMoreAtWhatHeLeftForLaterWhenTheStepsOutsideAreGone() {
+        set(settings.buildInLayers, false);
+        BetterBlockPos inside = climbsOn(GameType.CREATIVE, new BetterBlockPos(14, 64, 5));
+        standAt(2, 64, 13);
+        BetterBlockPos outside = new BetterBlockPos(15, 64, 3);
+        put(outside.x, outside.y, outside.z, Blocks.DIRT);
+        builder.onFooting(outside);
+        put(10, 65, 5, Blocks.STONE);
+        put(10, 66, 5, Blocks.STONE);
+        put(14, 66, 5, Blocks.STONE);
+        builder.onTick(false, true);
+        @SuppressWarnings("unchecked") Set<BetterBlockPos> later = (Set<BetterBlockPos>) TestBaritone.get(BuilderProcess.class, builder, "leftForLater");
+        later.add(inside);
+        TestBaritone.set(BuilderProcess.class, builder, "whyClosesUp", "I keep going back and forth here");
+        PathingCommand command = null;
+        for (int i = 0; i < 5; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=15,y=64,z=3"));
+        put(outside.x, outside.y, outside.z, Blocks.AIR);
+        builder.forgetLostFooting(); // as in every tick
+        for (int i = 0; i < 5; i++) {
+            command = builder.onTick(false, true);
+        }
+        assertEquals(Collections.emptyList(), chat);
+        assertTrue("goes to " + goalOf(command), goalOf(command).contains("x=14,y=64,z=5"));
     }
 
     private static String goalOf(PathingCommand command) {
