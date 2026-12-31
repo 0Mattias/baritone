@@ -42,6 +42,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -61,6 +62,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -701,6 +703,42 @@ public class SwarmGroundTest {
         assertNotNull(command.goal);
         assertTrue("" + command.goal, command.goal.isInGoal(8, 65, 7));
         assertFalse("" + command.goal, command.goal.isInGoal(8, 65, 9));
+    }
+
+    /**
+     * What hangs under the edge of a roof was seen from below, but it never looked for a place to stand down there
+     */
+    @Test
+    public void placesWhatHangsUnderARoof() {
+        final BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.HALF, Half.TOP);
+        final Map<BlockState, Item> hanging = new LinkedHashMap<>();
+        for (final Direction facing : Direction.Plane.HORIZONTAL) {
+            hanging.put(stairs.setValue(StairBlock.FACING, facing), Items.OAK_STAIRS);
+        }
+        hanging.put(slab(SlabType.TOP), Items.OAK_SLAB);
+        hanging.put(Blocks.OAK_LOG.defaultBlockState(), Items.OAK_LOG);
+        for (int y = 64; y < 67; y++) {
+            for (int z = 6; z < 11; z++) {
+                this.yard.put(9, y, z, Blocks.STONE_BRICKS); // the wall
+            }
+        }
+        for (int z = 6; z < 11; z++) {
+            this.yard.put(8, 67, z, Blocks.STONE_BRICKS); // the roof
+            this.yard.put(9, 67, z, Blocks.STONE_BRICKS);
+        }
+        hanging.forEach((state, item) -> {
+            this.yard.file("hangs.schem", new BlockState[][][]{{{state}}});
+            this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+            this.yard.inventory.items.set(20, new ItemStack(item, 1));
+            this.yard.stand(1, 64, 1);
+            this.start(SwarmTask.build("w", "hangs.schem", new int[]{8, 66, 8}, new SwarmBox(8, 66, 8, 8, 66, 8), null, List.of()));
+            PathingCommand command = null;
+            for (int tick = 0; tick < 10 && (command == null || command.goal == null); tick++) {
+                command = this.builderTick(false);
+            }
+            assertNotNull("no way to " + state, command.goal);
+            assertTrue(state + ": " + command.goal, command.goal.isInGoal(8, 64, 8));
+        });
     }
 
     /**

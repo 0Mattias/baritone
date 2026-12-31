@@ -912,6 +912,28 @@ public class BuilderTickTest {
         assertFalse("says " + chat, builder.isPaused());
     }
 
+    /**
+     * An upright log under the edge of a roof. It wanted to get on top of it, which is in the roof, and gave up
+     */
+    @Test
+    public void placesAnUprightLogThatHangsUnderARoof() {
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        put(10, 68, 4, Blocks.STONE);
+        standAt(14, 64, 14);
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        builder.build("logs", new StaticSchematic(new BlockState[][][]{{{log, log, log}}}), new Vec3i(10, 65, 4));
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 65, 4) && goesInto(command, 11, 65, 4));
+        assertFalse("goes to " + command.goal, goesInto(command, 10, 68, 4));
+        put(10, 64, 4, Blocks.DIRT);
+        standAt(10, 65, 4); // two below the uppermost
+        ticks(10, i -> { });
+        assertTrue("places it from there", baritone.getInputOverrideHandler().isInputForcedDown(Input.SNEAK));
+    }
+
     @Test
     public void doesNotTurnRoundForAStepOnTheWayThere() {
         BlockState furnace = Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.EAST);
