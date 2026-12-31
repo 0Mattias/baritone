@@ -1,3 +1,7 @@
-# thirty-ninth run: into a portal of the Nether 40 times on 26.1, since it missed once
-D-new*2 | skills | m26.1 | --only step_nether --times 40
-D-old*2 | skills | f26.1 | --only step_nether --times 40
+# fortieth run: into walls in the Nether with twenty chunks of view, every tick printed; the castle and houses on group 27
+W-h1*4 | known_J | wall | --n 9 --view 20
+W-h1n*2 | known_J | wall | --n 9 --view 12
+W-routes*2 | flights | wall | routes --view 20
+W-castle4 | known_S3 | g27 | castle4
+W-high4s | known_S3 | g27 | high4s
+W-random*3 | known_P | g27 | random --n 25 --first {i}300
