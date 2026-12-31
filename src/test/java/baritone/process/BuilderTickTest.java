@@ -4288,6 +4288,99 @@ public class BuilderTickTest {
         }
     }
 
+    // three layers: a stone each at the one end, and one over the other end in the last
+    private BetterBlockPos climbsInLayers(GameType mode, BetterBlockPos step) {
+        gameType = mode;
+        set(settings.buildInLayers, true);
+        set(settings.allowPlace, true);
+        TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
+        BlockState[][][] plan = new BlockState[5][1][3];
+        for (BlockState[][] slice : plan) {
+            Arrays.fill(slice[0], Blocks.AIR.defaultBlockState());
+        }
+        Arrays.fill(plan[0][0], Blocks.STONE.defaultBlockState());
+        plan[4][0][2] = Blocks.STONE.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        put(10, 64, 5, Blocks.STONE);
+        builder.build("layers", new StaticSchematic(plan), new Vec3i(10, 64, 5));
+        standAt(12, 64, 7);
+        put(step.x, step.y, step.z, Blocks.DIRT);
+        builder.onFooting(step);
+        return step;
+    }
+
+    /**
+     * On a castle in layers of one he took down everything that he had climbed on before each new layer. He put up more to
+     * get there, and those had to go as well, for minutes
+     */
+    @Test
+    public void goesOnToTheNextLayerBeforeItTakesDownWhatItHasClimbedOn() {
+        BetterBlockPos step = climbsInLayers(GameType.CREATIVE, new BetterBlockPos(12, 64, 5));
+        lookingAt = step;
+        ticks(3, i -> assertFalse("takes it down", clicks()));
+        assertEquals(java.util.Optional.of(2), builder.getMinLayer());
+        put(10, 65, 5, Blocks.STONE);
+        put(10, 66, 5, Blocks.STONE);
+        put(14, 66, 5, Blocks.STONE);
+        ticks(3, i -> { });
+        assertTrue("goes in the end", clicks());
+        assertTrue(builder.isActive());
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.onTick(false, true);
+        assertSays("Done building");
+    }
+
+    /**
+     * There's no way to that later on
+     */
+    @Test
+    public void takesDownWhatWillHaveSomethingAboveItBeforeTheNextLayer() {
+        lookingAt = climbsInLayers(GameType.CREATIVE, new BetterBlockPos(14, 64, 5));
+        ticks(3, i -> { });
+        assertTrue(clicks());
+        assertEquals(java.util.Optional.of(1), builder.getMinLayer());
+    }
+
+    @Test
+    public void takesDownWhatItHasClimbedOnBeforeTheNextLayerInSurvival() {
+        lookingAt = climbsInLayers(GameType.SURVIVAL, new BetterBlockPos(12, 64, 5));
+        ticks(3, i -> { });
+        assertTrue(clicks());
+        assertEquals(java.util.Optional.of(1), builder.getMinLayer());
+    }
+
+    /**
+     * What a torch of the plan may hang on isn't taken down with the others, but it isn't to stay in there either
+     */
+    @Test
+    public void leavesNoneOfThemInThePlan() {
+        lookingAt = climbsInLayers(GameType.CREATIVE, new BetterBlockPos(11, 64, 5));
+        put(11, 65, 5, Blocks.TORCH); // somebody's
+        put(10, 65, 5, Blocks.STONE);
+        put(10, 66, 5, Blocks.STONE);
+        put(14, 66, 5, Blocks.STONE);
+        ticks(3, i -> assertFalse(clicks()));
+        put(11, 65, 5, Blocks.AIR);
+        ticks(5, i -> { });
+        assertTrue("goes on " + chat, builder.isActive());
+        assertTrue(clicks());
+    }
+
+    /**
+     * With no way to the next block, one of them may be what's in the way
+     */
+    @Test
+    public void takesDownWhatItHasClimbedOnWhereThereIsNoOtherWay() {
+        lookingAt = climbsInLayers(GameType.CREATIVE, new BetterBlockPos(12, 64, 5));
+        ticks(3, i -> { });
+        assertFalse(clicks());
+        builder.onTick(true, true);
+        builder.onTick(true, true);
+        ticks(3, i -> { });
+        assertTrue(clicks());
+    }
+
     /**
      * On the walkway round a balcony he took blocks out of the middle, and climbed up again from the ground for every two of the rest
      */
