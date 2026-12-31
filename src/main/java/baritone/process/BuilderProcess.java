@@ -355,7 +355,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int noWayInWith = -1; // so many built
     private int hangingLookedAtWith = -1; // see startsWithWhatHangs
     private static final int MAX_HANGING = 16; // looking for a way to them takes a moment
-    private static final int MAX_ON_FOOT = 512;
+    private static final int MAX_ON_FOOT = 4096;
     private static final double ROUGHLY = 0.06; // as near as we get to it
     private static final double ASIDE = 0.2; // from the middle of a block, and in nobody's way yet
     private int built; // since the start, not counting what's only cleared away
@@ -4796,19 +4796,21 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return false;
         }
         Set<BetterBlockPos> hanging = new HashSet<>(all);
+        int apart = 0; // counting those that hang together as one
         Deque<BetterBlockPos> next = new ArrayDeque<>();
         all.stream().filter(pos -> Arrays.stream(Direction.values()).map(pos::relative).anyMatch(beside -> !MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !isToGo(bcc, beside))).forEach(next::add);
         hanging.removeAll(next);
-        while (!next.isEmpty()) {
-            BetterBlockPos pos = next.poll();
-            for (Direction side : Direction.values()) {
-                if (hanging.remove(pos.relative(side))) {
-                    next.add(pos.relative(side));
-                }
-            }
+        removeWithNeighbours(next, hanging);
+        Set<BetterBlockPos> left = new HashSet<>(hanging);
+        while (!left.isEmpty()) {
+            BetterBlockPos first = left.iterator().next();
+            left.remove(first);
+            apart++;
+            next.add(first);
+            removeWithNeighbours(next, left);
         }
         long others = all.stream().filter(pos -> !hanging.contains(pos) && spare.containsKey(bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)).getBlock().asItem())).count();
-        if (has == 1 ? all.isEmpty() : hanging.isEmpty() || others > hanging.size() + 1) { // each may cost one, until we go to pick that up
+        if (has == 1 ? all.isEmpty() : hanging.isEmpty() || others > apart + 1) { // each may cost one, until we go to pick that up
             return false;
         }
         BetterBlockPos feet = ctx.playerFeet();
@@ -4833,6 +4835,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean closedInAStep(BuilderCalculationContext bcc) {
         return !part && noWayInWith != built && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER && incorrectPositions.stream().anyMatch(pos -> isClosedInStep(bcc, pos))
                 && incorrectPositions.stream().noneMatch(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock);
+    }
+
+    private static void removeWithNeighbours(Deque<BetterBlockPos> next, Set<BetterBlockPos> from) {
+        while (!next.isEmpty()) {
+            BetterBlockPos pos = next.poll();
+            for (Direction side : Direction.values()) {
+                if (from.remove(pos.relative(side))) {
+                    next.add(pos.relative(side));
+                }
+            }
+        }
     }
 
     private static boolean isStepInItsPlace(BlockState there, BlockState desired) {
@@ -4865,7 +4878,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (WayIn way : ways.values()) {
             // the one that doesn't close the way to the others
             Map<BetterBlockPos, BlockState> then = Collections.singletonMap(way.pos, bcc.getSchematic(way.pos.x, way.pos.y, way.pos.z, bcc.bsi.get0(way.pos)));
-            double all = way.cost + ways.keySet().stream().filter(other -> other != way.pos).mapToDouble(other -> findWayIn(bcc, other, then, onFoot).map(next -> next.cost).orElse(NO_WAY_IN)).sum();
+            double all = way.cost + (onFoot != null ? 0 : ways.keySet().stream().filter(other -> other != way.pos).mapToDouble(other -> findWayIn(bcc, other, then, onFoot).map(next -> next.cost).orElse(NO_WAY_IN)).sum());
             if (all < least) {
                 least = all;
                 wayIn = way;
@@ -5120,8 +5133,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         double eyeHeight = ctx.player().getEyeHeight(Pose.CROUCHING);
         int slots = Baritone.settings().allowInventory.value ? 36 : 9;
         boolean mayPutBeside = onFoot == null || throwaways(slots).values().stream().mapToInt(Integer::intValue).sum() > 1;
-        for (BlockPos at : BlockPos.betweenClosed(pos.offset(-3, -2, -3), pos.offset(3, 3, 3))) {
-            BetterBlockPos stand = BetterBlockPos.from(at);
+        List<BetterBlockPos> stands = BlockPos.betweenClosedStream(pos.offset(-3, -2, -3), pos.offset(3, 3, 3)).map(BetterBlockPos::from).sorted(Comparator.comparingDouble(stand -> stand.distSqr(pos))).collect(Collectors.toList());
+        for (BetterBlockPos stand : stands) {
             BetterBlockPos floor = stand.below();
             if (stand.equals(pos) || stand.above().equals(pos) || floor.equals(pos) || noWaysIn.contains(stand) || onFoot != null && !onFoot.contains(stand) || !bcc.bsi.worldContainsLoadedChunk(stand.x, stand.z)) {
                 continue;
@@ -5146,6 +5159,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     continue;
                 }
                 double cost = (hasFloor ? 0 : 3) + (needsSupport ? 4 : 0) + Math.sqrt(stand.distSqr(pos)) / 4;
+                WayIn withoutTakingOut = ways.get(Collections.<BetterBlockPos>emptySet());
+                if (withoutTakingOut != null && withoutTakingOut.cost <= cost + body.size() * 10 // it won't be that one
+                        || needsSupport && onFoot != null && Arrays.stream(Direction.values()).map(on::relative).noneMatch(beside -> !beside.equals(pos) && MovementHelper.canPlaceAgainst(bcc.bsi, beside.x, beside.y, beside.z, now.apply(beside)))) {
+                    continue;
+                }
                 BlockState wouldBe = needsSupport ? Blocks.STONE.defaultBlockState() : there;
                 List<Vec3> clicks = clicksOn(on, wouldBe.getShape(ctx.world(), on), against);
                 for (int spot = 0; spot < 9; spot++) {
