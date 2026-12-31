@@ -1519,7 +1519,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (part || incorrectPositions.size() > MAX_LEFT_OVER || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)) {
             return false;
         }
-        BlockGetter without = with(cell -> cell.equals(pos) ? Blocks.AIR.defaultBlockState() : ctx.world().getBlockState(cell));
+        BlockGetter without = with(cell -> cell.equals(pos) ? Blocks.AIR.defaultBlockState() : bcc.bsi.get0(cell));
         boolean hasRoom = false;
         for (Direction side : Direction.Plane.HORIZONTAL) {
             for (int y = pos.y - 1; y <= pos.y + 1; y++) {
@@ -3417,14 +3417,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         standsOn.forEach(pos -> stands.add(new GoalBlock(pos.above())));
         LongOpenHashSet mayGo = new LongOpenHashSet();
         footing.keySet().forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
-        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null));
+        return new PathingCommandContext(new GoalComposite(stands.toArray(new Goal[0])), PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, climbsToFooting ? bcc : null, climbsToFooting && isShutIn(bcc, feet)));
+    }
+
+    /**
+     * Up under the roof of a tower he had put in the last block of the floor. All was done, and he couldn't get to what he had
+     * climbed on. So he opens it, and closes it again from outside
+     */
+    private boolean isShutIn(BuilderCalculationContext bcc, BetterBlockPos feet) {
+        return !part && !takesBack && new LastHoles(bcc, Collections.emptySet(), Collections.emptyList()).shutsIn(feet);
     }
 
     private CalculationContext walkOnly(LongOpenHashSet mayGo) {
-        return walkOnly(mayGo, null);
+        return walkOnly(mayGo, null, false);
     }
 
-    private CalculationContext walkOnly(LongOpenHashSet mayGo, BuilderCalculationContext mayClimbBeside) {
+    private CalculationContext walkOnly(LongOpenHashSet mayGo, BuilderCalculationContext mayClimbBeside, boolean mayOpen) {
+        LongOpenHashSet placed = mayOpen ? new LongOpenHashSet(ours) : null; // the search runs beside the game
         boolean keepsStepsInPlan = keepsStepsInPlan();
         return new CalculationContext(baritone, true) {
             @Override
@@ -3438,6 +3447,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
             @Override
             public double breakCostMultiplierAt(int x, int y, int z, BlockState current) {
+                if (placed != null && placed.contains(BetterBlockPos.longHash(x, y, z)) && !current.hasBlockEntity()) {
+                    return super.breakCostMultiplierAt(x, y, z, current) * Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
+                }
                 return mayGo.contains(BetterBlockPos.longHash(x, y, z)) ? super.breakCostMultiplierAt(x, y, z, current) : COST_INF;
             }
         };
