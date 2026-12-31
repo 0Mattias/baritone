@@ -1,5 +1,5 @@
 # the head: heaps by one and by four, houses by four, random little builds against g28
-G5b1 | known_G5 | g5b | --seeds 9,3,4,6,0,10,11,12,13,14,15,9,3 --crews 1 --limit 180 --minutes 32
-G5b4 | known_G5 | g5b | --seeds 9,3,4,6,0,10,11,9,3 --crews 4 --bots 4 --limit 180 --minutes 30
-G5bh | known_G4 | g5b | --kinds house --crews 4 --n 10 --first 20 --minutes 32 --limit 300
-G5br | known_P | g5b vs g28 | random --n 50 --first 1500
+G5c1 | known_G5 | g5c | --seeds 9,3,4,6,0,10,11,12,13,14,15,9,3 --crews 1 --limit 180 --minutes 32
+G5c4 | known_G5 | g5c | --seeds 9,3,4,6,0,10,11,9,3 --crews 4 --bots 4 --limit 180 --minutes 30
+G5ch | known_G4 | g5c | --kinds house --crews 4 --n 10 --first 20 --minutes 32 --limit 300
+G5cr | known_P | g5c vs g28 | random --n 50 --first 1500
