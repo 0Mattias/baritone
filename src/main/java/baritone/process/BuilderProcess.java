@@ -351,6 +351,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_TICKS_ON_THE_WAY_IN = 400;
     private static final int MAX_TICKS_AT_THE_WAY_IN = 40;
     private static final double NO_WAY_IN = 100;
+    private static final double LEAVES_A_STEP = 20;
     private int noWayInWith = -1; // so many built
     private int hangingLookedAtWith = -1; // see startsWithWhatHangs
     private static final int MAX_HANGING = 16; // looking for a way to them takes a moment
@@ -5171,7 +5172,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                                 continue;
                             }
                         }
-                        all += needsSupport && supportOn == null ? 1 : 0;
+                        all += (needsSupport && supportOn == null ? 1 : 0) + (canWalkOut(bcc, stand, after) ? 0 : LEAVES_A_STEP);
                         if (!ways.containsKey(out) || ways.get(out).cost > all) {
                             ways.put(out, new WayIn(pos, stand, feet, against, needsSupport, supportOn, out, all, onFoot != null));
                         }
@@ -5213,6 +5214,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return !next.isEmpty();
+    }
+
+    /**
+     * Or he'd have to climb out over a step, and what goes back on top closes that in
+     */
+    private boolean canWalkOut(BuilderCalculationContext bcc, BetterBlockPos stand, BlockGetter world) {
+        Set<BetterBlockPos> onFoot = walksTo(bcc, stand, world, MAX_HOLE);
+        return onFoot.size() >= MAX_HOLE || onFoot.stream().anyMatch(pos -> bcc.isBeyondTheEdge(pos.x, pos.y, pos.z));
     }
 
     private Set<BetterBlockPos> walksTo(BuilderCalculationContext bcc, BetterBlockPos from, BlockGetter world, int most) {
