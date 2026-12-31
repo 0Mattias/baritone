@@ -41,6 +41,7 @@ import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
 import baritone.pathing.movement.movements.MovementDescend;
 import baritone.utils.pathing.MutableMoveResult;
@@ -138,9 +139,15 @@ public class BuilderTickTest {
         private boolean inTheAir;
         private boolean sneaks;
         private boolean falls;
+        private float health;
 
         private TestPlayer() {
             super(null, null, null, null, null, false, false);
+        }
+
+        @Override
+        public float getHealth() {
+            return health;
         }
 
         @Override
@@ -319,6 +326,7 @@ public class BuilderTickTest {
         TestBaritone.set(ClientLevel.class, world, "dragonParts", new ArrayList<>());
         TestBaritone.set(Level.class, world, "dimensionTypeRegistration", VanillaRegistries.createLookup().lookupOrThrow(Registries.DIMENSION_TYPE).getOrThrow(BuiltinDimensionTypes.OVERWORLD));
         player = TestBaritone.allocate(TestPlayer.class);
+        player.health = 20;
         TestBaritone.set(Player.class, player, "inventory", new Inventory(player));
         TestBaritone.set(Entity.class, player, "level", world);
         TestBaritone.set(Entity.class, player, "eyeHeight", 1.62F);
@@ -2989,6 +2997,33 @@ public class BuilderTickTest {
             MutableMoveResult down = new MutableMoveResult();
             MovementDescend.cost(((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext, 7, 72, 7, 8, 7, down);
             assertEquals(mode + " " + down.cost, mode == GameType.CREATIVE, down.cost < ActionCosts.COST_INF);
+        }
+    }
+
+    /**
+     * Down through seven of the wall and mend that, or lose two hearts. But not from lower down, and never with few of them
+     */
+    @Test
+    public void jumpsDownALittleTooFarRatherThanThroughTheWall() {
+        for (int y = 64; y < 74; y++) {
+            put(7, y, 7, Blocks.STONE);
+        }
+        builder.build("wall", new FillSchematic(1, 11, 1, Blocks.STONE.defaultBlockState()), new Vec3i(7, 64, 7));
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        int[][] falls = {{67, 20, 0}, {68, 20, 1}, {71, 20, 1}, {72, 20, 0}, {68, 15, 1}, {68, 14, 0}, {68, 4, 0}, {67, 4, 0}};
+        for (int[] fall : falls) {
+            standAt(15, 64, 15);
+            player.health = fall[1];
+            CalculationContext context = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+            MutableMoveResult down = new MutableMoveResult();
+            MovementDescend.cost(context, 7, fall[0], 7, 8, 7, down);
+            double through = 0;
+            for (int y = 64; y < fall[0]; y++) {
+                through += MovementHelper.getMiningDurationTicks(context, 7, y, 7, false);
+            }
+            assertEquals(fall[0] - 64 + " down with " + fall[1] + ": " + down.cost, fall[0] == 67 || fall[2] == 1, down.cost < ActionCosts.COST_INF);
+            assertEquals("hurts", fall[2] == 1, down.cost > 100 && down.cost < ActionCosts.COST_INF);
+            assertTrue(down.cost + " and through the wall " + through, fall[2] == 0 || down.cost < through);
         }
     }
 

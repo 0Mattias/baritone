@@ -240,6 +240,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int DROP_DISTANCE = 6; // from the build
     private static final int MAX_TICKS_TAKING_DOWN = 400;
     private static final int MAX_DROP = 3;
+    private static final int MAX_HURT = 4; // half hearts, for a jump down where the only other way is through what's already right
+    private static final int HEALTH_TO_KEEP = 14;
     private int ticksToClick; // until the last click on one of them has shown
     private int ticksSetting; // since the last one
     private static final int TICKS_BETWEEN_TWO = 5;
@@ -5544,6 +5546,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
             this.jumpPenalty += 10;
             this.backtrackCostFavoringCoefficient = 1;
+            if (!part && !ctx.playerController().getGameType().isCreative()) {
+                // with a good tool it was quicker to dig down through the wall and mend that than to walk back to a way down
+                this.breakBlockAdditionalCost += 8;
+                this.maxFallHeightNoWater = Math.max(this.maxFallHeightNoWater, 3 + Math.min(MAX_HURT, (int) ctx.player().getHealth() - HEALTH_TO_KEEP));
+                this.costOfHalfAHeart = 150;
+            }
         }
 
         private BlockState getSchematic(int x, int y, int z, BlockState current) {

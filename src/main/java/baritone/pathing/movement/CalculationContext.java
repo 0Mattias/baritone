@@ -88,7 +88,8 @@ public class CalculationContext {
     private static final int NO_FALL_DAMAGE = 1000;
     public final int maxFallHeightBucket;
     public final double waterWalkSpeed;
-    public final double breakBlockAdditionalCost;
+    public double breakBlockAdditionalCost;
+    protected double costOfHalfAHeart; // for a fall that is allowed but hurts
     public double backtrackCostFavoringCoefficient;
     public double jumpPenalty;
     public final double walkOnWaterOnePenalty;
@@ -289,6 +290,13 @@ public class CalculationContext {
         // -1 is the "nothing here" key, see getMiningDurationTicks for why that's safe
         Arrays.fill(keys, -1L);
         return keys;
+    }
+
+    /**
+     * What a fall costs on top of the time it takes
+     */
+    public double costOfHurting(int fall) {
+        return Math.max(0, fall - 3) * costOfHalfAHeart;
     }
 
     public final IBaritone getBaritone() {

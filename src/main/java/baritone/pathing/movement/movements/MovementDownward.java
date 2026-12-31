@@ -93,7 +93,7 @@ public class MovementDownward extends Movement {
             if (MovementHelper.canWalkOn(context, x, end - fall - 1, z, onto)) {
                 if (fall > 0) {
                     res.y = end - fall;
-                    res.cost = cost + FALL_N_BLOCKS_COST[fall] + (onto.getBlock() == Blocks.FARMLAND ? MovementDescend.TRAMPLE_COST : 0);
+                    res.cost = cost + FALL_N_BLOCKS_COST[fall] + context.costOfHurting(fall) + (onto.getBlock() == Blocks.FARMLAND ? MovementDescend.TRAMPLE_COST : 0);
                 }
                 return;
             }

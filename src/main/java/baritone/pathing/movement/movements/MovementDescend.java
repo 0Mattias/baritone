@@ -247,7 +247,7 @@ public class MovementDescend extends Movement {
                 res.x = destX;
                 res.y = newY + 1;
                 res.z = destZ;
-                res.cost = tentativeCost;
+                res.cost = tentativeCost + context.costOfHurting(unprotectedFallHeight - 1);
                 return false;
             }
             if (reachedMinimum && context.hasWaterBucket && unprotectedFallHeight <= context.maxFallHeightBucket + 1 && MovementHelper.canPourWaterOnto(ontoBlock) && canUseBucket(context, y, destX, newY + 1, destZ)) {
