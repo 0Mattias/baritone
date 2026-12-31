@@ -278,6 +278,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int STEP_TAKEN_DOWN = 2;
     private static final int HIGH_ABOVE = 4;
     private static final int NEAR_BY = 200; // squared
+    private static final int NEAR_BY_UP_THERE = 5; // to the side
     private boolean keepsSteps; // as of the last tick, there was something to place then
     private List<BetterBlockPos> goFirst = Collections.emptyList(); // to break as of the last tick, see waitsForOneAbove
     private volatile Long2IntOpenHashMap comesBack = new Long2IntOpenHashMap(); // see noteWhatComesBack. replaced and never changed, searches read it
@@ -3687,10 +3688,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * What we've put down again each time we took it away is on the way to something higher up, that is to go as well. So that
-     * goes first
+     * goes first. Of what we're up on just now we know it right away
      */
     private boolean waitsForOneAbove(BetterBlockPos pos, BlockState current, BlockState desired) {
-        return stepsWait && changed.getOrDefault(pos, 0) >= CHANGED_TOO_OFTEN && isThrowawayInTheWay(current, desired) && goFirst.stream().anyMatch(other -> other.y > pos.y);
+        if (!stepsWait || !isThrowawayInTheWay(current, desired)) {
+            return false;
+        }
+        if (changed.getOrDefault(pos, 0) >= CHANGED_TOO_OFTEN) {
+            return goFirst.stream().anyMatch(other -> other.y > pos.y);
+        }
+        BetterBlockPos feet = ctx.playerFeet();
+        return !part && footing.containsKey(pos) && pos.y < feet.y && Math.abs(pos.x - feet.x) <= 1 && Math.abs(pos.z - feet.z) <= 1
+                && goFirst.stream().anyMatch(other -> other.y > feet.y && Math.abs(other.x - feet.x) <= NEAR_BY_UP_THERE && Math.abs(other.z - feet.z) <= NEAR_BY_UP_THERE);
     }
 
     private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
