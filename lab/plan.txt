@@ -1,4 +1,4 @@
-# helper D7: what hangs under the edge of a roof, before any mend
-D7a | known_D7 | g31 | one --modes edge --look
-D7b | known_D7 | g31 | one --modes creative,whole
-D7c | known_D7 | g31 | crew --modes edge,whole --crew 4
+# helper D7: what hangs under the edge of a roof, the mend
+D7a | known_D7 | d7a | one --modes edge --look
+D7b | known_D7 | d7a | one --modes creative,whole
+D7c | known_D7 | d7a | crew --modes edge,whole --crew 4
