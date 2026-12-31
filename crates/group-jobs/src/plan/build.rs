@@ -31,12 +31,16 @@ const ALONE: usize = 1000;
 const STOREY: i32 = 4;
 /// A storey isn't cut into parts of fewer blocks than this, only to have one for everybody.
 const SMALL: usize = 12;
+/// How many bots a building of so many blocks keeps busy: four on a house. In simulation eight build a cottage no faster, and a
+/// hall of 1500 blocks in 150 seconds instead of 190.
+fn enough(blocks: usize) -> usize { blocks.div_ceil(100).clamp(2, 4).max(blocks / 250) }
 impl Cut {
     /// One bot alone has nobody to share with, and is fastest when it sees all of it. Several get low parts, so that nobody
     /// puts a roof over the place where somebody else still has to go, three for each two of them in all and one for each in
     /// every storey. In simulation four bots took 68 seconds for a house of about 350 blocks that way, over 40 houses, and 85
     /// with storeys of three and no more parts than that. Much smaller ones cost more in walks than they save.
     pub fn for_crew(blocks: usize, bots: usize) -> Cut {
+        let bots = bots.min(enough(blocks));
         if bots <= 1 { return Cut { blocks: ALONE, high: 48, ..Cut::default() }; }
         Cut { blocks: (2 * blocks).div_ceil(3 * bots).clamp(16, Cut::default().blocks), each: bots, high: STOREY, ..Cut::default() }
     }
@@ -241,7 +245,11 @@ impl Build {
         let (here, bag, room) = (b.at(), b.bag().clone(), b.room());
         let open = self.open(desk.now, &got);
         let mine = self.parts.iter().position(|p| p.by.as_ref().is_some_and(|b| b.0 == id)).filter(|i| !self.settled(*i, &got));
-        if mine.is_none() { self.drop_part(id); }
+        if mine.is_none() {
+            self.drop_part(id);
+            // What it has climbed on somewhere else is still there, and only it knows which that is.
+            if desk.called.contains(id) && !self.calls().iter().any(|b| b == id) { return None; }
+        }
         let free = desk.stores.all_free();
         let held: Vec<Area> = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != id)).map(|p| p.area).collect();
         let pick = mine.or_else(|| open.into_iter().filter(|i| {
@@ -367,6 +375,7 @@ impl Job for Build {
         let look_in = self.waiting && desk.stores.stalest().is_some_and(|(_, t)| desk.now - t > LOOK_IN);
         usize::from(look_in) + self.open(desk.now, &got).len() + self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| self.hands.contains_key(&b.0))).count()
     }
+    fn enough(&self) -> usize { enough(self.site.want.len()) }
     fn fits(&self, bot: &Bot, desk: &Desk) -> Option<f64> { let some = self.site.want.values().any(|w| have(bot.bag(), w) > 0); (some || !desk.stuffed(bot)).then(|| self.site.area.away(bot.at()) - if some { 30. } else { 0. }) }
     fn seen(&mut self, bot: &str, id: u64, what: &Seen, _: i64) {
         if let Seen::Nothing { .. } = what { for p in self.parts.iter_mut().filter(|p| p.asked.is_some_and(|a| a.0 == id)) { p.asked = None; } }
@@ -397,7 +406,7 @@ impl Job for Build {
             let (stay, go): (Vec<Part>, Vec<Part>) = std::mem::take(&mut self.parts).into_iter().partition(|p| p.by.is_some() || p.only.as_ref().is_none_or(|b| match p.need {
                 // One that is at work somewhere else can say so all the same.
                 None => desk.bots.get(b).is_some_and(|b| b.here()) && p.asked.is_none_or(|a| desk.asked(a.0) < NO_ANSWER),
-                Some(_) => p.done() || self.near(desk, b) && self.fits(&desk.bots[b], desk).is_some(),
+                Some(_) => p.done() || desk.bots.get(b).is_some_and(|b| b.here() && desk.may(b) && self.fits(b, desk).is_some()),
             }));
             self.parts = stay;
             for p in go { self.worked |= p.extra > 0; self.gone.extend(p.only); }
@@ -429,7 +438,8 @@ impl Job for Build {
         let peeks = self.hands.values().all(|h| h.part.is_none() && matches!(h.act, Act::Take { .. }));
         let over = !looking && !busy && peeks && (0..self.parts.len()).all(|i| self.settled(i, &got));
         let waited = std::mem::replace(&mut self.waiting, false);
-        let inside = || desk.bots.values().any(|b| self.near(desk, &b.id) && self.site.area.grow(0, 2, 0).has(b.at()));
+        // One that already works at another house may still be on its way out of this one.
+        let inside = || desk.bots.values().any(|b| b.here() && desk.may(b) && self.site.area.grow(0, 2, 0).has(b.at()));
         let coming = over && !waited && (self.round == 0 || self.worked) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
         if coming { self.out_since.get_or_insert(desk.now); } else { self.out_since = None; }
         let stage = if coming { Stage::Going("coming out, to look it all over".into()) } else if over {
@@ -604,6 +614,21 @@ mod tests {
             for (a, b) in pairs(&site.want) { assert!(parts.iter().any(|p| p.area.has(a) && p.area.has(b)), "{blocks} {high} {a:?} {b:?}"); }
             for p in site.want.keys() { assert_eq!(parts.iter().filter(|q| q.area.has(*p)).count(), 1); }
         } }
+    }
+    #[test]
+    fn twelve_bots_share_three_houses() {
+        use crate::yard::{Wire, plays};
+        for seed in 1..4 {
+            let d: &dyn Fn(Pos) -> Arc<Site> = &designs::cottage;
+            let (mut y, sites) = plays::town(&[d; 3], 12, seed, Wire::default());
+            y.warm_up();
+            let ids: Vec<u32> = sites.iter().map(|s| y.boss.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 12)), None).unwrap()).collect();
+            y.run(400, |_| false);
+            for id in &ids { let n = y.boss.parts().iter().filter(|p| p.0 == *id).count(); assert!((3..=5).contains(&n), "{seed}: {n} on house {id}"); }
+            assert!(y.run(plays::MOST, |y| ids.iter().all(|id| plays::over(y, *id))).is_some(), "{seed}: hangs");
+            for (s, id) in sites.iter().zip(&ids) { assert!(plays::right(&y, s), "{seed}: {:?}", y.boss.stage(*id)); }
+            assert!(y.clashes.is_empty());
+        }
     }
     #[test]
     fn everybody_has_a_part_in_every_storey() {

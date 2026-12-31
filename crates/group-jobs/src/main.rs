@@ -53,6 +53,27 @@ fn main() {
             }
             println!("{n} bots: {:.1} s each, {:.1} bot-seconds without a part of {:.1}, right {good} of {}, clashes {}; until the first look {:.1} s with {:.1}", secs as f64 / got.len() as f64, idle as f64 / got.len() as f64, (secs * n as i64) as f64 / got.len() as f64, got.len(), got.iter().map(|g| g.4).sum::<usize>(), got.iter().map(|g| g.7.0).sum::<i64>() as f64 / 20. / got.len() as f64, got.iter().map(|g| g.7.1).sum::<i64>() as f64 / 20. / got.len() as f64);
         }
+        // N bots and all of these houses at once: how long until the last one stands.
+        Some("town") => {
+            let seeds: u64 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
+            let texts: Vec<String> = a.iter().skip(3).map(|f| std::fs::read_to_string(f).expect("a file")).collect();
+            let got = spread((11..11 + seeds).collect(), |seed| {
+                let made: Vec<_> = texts.iter().map(|t| move |o| designs::read(o, t)).collect();
+                let (mut y, sites) = town(&made.iter().map(|d| d as &dyn Fn(group_jobs::Pos) -> _).collect::<Vec<_>>(), n, seed, Wire::default());
+                y.warm_up();
+                let ids: Vec<u32> = sites.iter().map(|s| y.boss.add("build", group_jobs::plan::build::Build::new(s.clone(), Cut::for_crew(s.want.len(), n)), None).expect("not stopped")).collect();
+                let (from, mut idle, mut ends) = (y.now, 0, vec![0; ids.len()]);
+                y.run(40_000, |y| {
+                    idle += y.bots.iter().filter(|b| !matches!(letter(b), 'b' | 'f')).count() as i64;
+                    for (e, id) in ends.iter_mut().zip(&ids) { if *e == 0 && over(y, *id) { *e = (y.now - from) / 20; } }
+                    !ends.contains(&0)
+                });
+                if std::env::var("SHOW").is_ok() { for (s, id) in sites.iter().zip(&ids) { let (need, extra) = yard::bot::Bot::compare(&y.world, &yard::way::Grid::new(s), s.area); println!("{seed} {:?}: {:?} missing {:?} wrong {:?}", s.area, y.boss.stage(*id), &need[..need.len().min(4)], &extra[..extra.len().min(4)]); } }
+                ((y.now - from) / 20, idle / 20, sites.iter().all(|s| right(&y, s)), y.clashes.len(), ends)
+            });
+            let sum = |f: &dyn Fn(&(i64, i64, bool, usize, Vec<i64>)) -> i64| got.iter().map(f).sum::<i64>() as f64 / got.len() as f64;
+            println!("{n} bots, {} houses: {:.0} s, {:.0} bot-seconds without a part of {:.0}, right {} of {}, clashes {}, a house stands after {:.0} s in the middle, first {:?}", texts.len(), sum(&|g| g.0), sum(&|g| g.1), sum(&|g| g.0 * n as i64), got.iter().filter(|g| g.2).count(), got.len(), sum(&|g| g.3 as i64), sum(&|g| g.4.iter().sum::<i64>() / g.4.len() as i64), got[0].4);
+        }
         Some("farm") => {
             let size: i32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(27);
             let plot: i32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(9);

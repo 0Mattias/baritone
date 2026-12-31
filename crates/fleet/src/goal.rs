@@ -48,8 +48,8 @@ pub enum Goal {
     /// Ends one job by its number. Its bots circle where they are.
     End { job: u32 },
     // On foot. Coordinates are whole blocks.
-    /// Build the plan in a file, with its lowest corner here.
-    Build { file: String, x: i32, y: i32, z: i32, who: Who },
+    /// Build the plan in a file, with its lowest corner here. `also`: beside what these bots build already, instead of dropping it.
+    Build { file: String, x: i32, y: i32, z: i32, who: Who, #[serde(default, skip_serializing_if = "std::ops::Not::not")] also: bool },
     /// Keep the field between two corners harvested and planted, until told otherwise. The soil belongs to it.
     Farm { from: Spot, to: Spot, who: Who },
     /// Fish in the water between two corners, for ever or until there are `count`.
@@ -69,6 +69,7 @@ release                      allow jobs again
 group NAME WHO               name some bots together; `group NAME none` forgets it
 end JOB                      end one job; its bots circle, or stand still if they walk
 build FILE X Y Z WHO         build a plan together, its lowest corner at X Y Z
+also build FILE X Y Z WHO    the same beside what they build already; about four go to each house
 farm X1 Y1 Z1 X2 Y2 Z2 WHO   keep the field between two corners harvested and planted
 fish X1 Y1 Z1 X2 Y2 Z2 WHO [COUNT]
                              fish in the water between two corners, for ever or COUNT catches
@@ -80,7 +81,9 @@ impl Goal {
     pub fn read(line: &str) -> Result<Goal, String> {
         let line = line.trim();
         if line.starts_with('{') { return serde_json::from_str(line).map_err(|e| format!("can't read that goal: {e}")); }
-        let w: Vec<&str> = line.split_whitespace().collect();
+        let mut w: Vec<&str> = line.split_whitespace().collect();
+        let also = w.len() > 1 && w[0].eq_ignore_ascii_case("also") && w[1].eq_ignore_ascii_case("build");
+        if also { w.remove(0); }
         let Some(first) = w.first() else { return Err("say what to do".into()) };
         let word = |i: usize, what: &str| w.get(i).copied().ok_or_else(|| format!("{first} needs {what}"));
         let number = |i: usize, what: &str| word(i, what)?.parse::<f64>().ok().filter(|v| v.is_finite()).ok_or_else(|| format!("{} is not a number", w[i]));
@@ -103,7 +106,7 @@ impl Goal {
             "release" => { most(1)?; Goal::Release }
             "group" => { most(3)?; let who = who(2)?; Goal::Group { name: w[1].into(), who: if who.0.len() == 1 && who.0[0].eq_ignore_ascii_case("none") { Who(vec![]) } else { who } } }
             "end" => { most(2)?; Goal::End { job: word(1, "a job's number")?.trim_start_matches('#').parse().map_err(|_| format!("{} is not a job's number", w[1]))? } }
-            "build" => { most(6)?; let file = word(1, "a file")?.into(); let [x, y, z] = spot(2, "X, Y and Z")?; Goal::Build { file, x, y, z, who: who(5)? } }
+            "build" => { most(6)?; let file = word(1, "a file")?.into(); let [x, y, z] = spot(2, "X, Y and Z")?; Goal::Build { file, x, y, z, who: who(5)?, also } }
             "farm" => { most(8)?; Goal::Farm { from: spot(1, "two corners")?, to: spot(4, "two corners")?, who: who(7)? } }
             "fish" => {
                 most(9)?;
@@ -129,7 +132,7 @@ impl fmt::Display for Goal {
             Goal::Group { name, who } if who.0.is_empty() => write!(f, "group {name} none"),
             Goal::Group { name, who } => write!(f, "group {name} {who}"),
             Goal::End { job } => write!(f, "end {job}"),
-            Goal::Build { file, x, y, z, who } => write!(f, "build {file} {x} {y} {z} {who}"),
+            Goal::Build { file, x, y, z, who, also } => write!(f, "{}build {file} {x} {y} {z} {who}", if *also { "also " } else { "" }),
             Goal::Farm { from: [a, b, c], to: [d, e, g], who } => write!(f, "farm {a} {b} {c} {d} {e} {g} {who}"),
             Goal::Fish { from: [a, b, c], to: [d, e, g], who, count } => { write!(f, "fish {a} {b} {c} {d} {e} {g} {who}")?; if let Some(n) = count { write!(f, " {n}")?; } Ok(()) }
             Goal::Chest { x, y, z } => write!(f, "chest {x} {y} {z}"),
@@ -149,12 +152,12 @@ mod tests {
             assert_eq!(Goal::read(&serde_json::to_string(&g).unwrap()).unwrap(), g);
         }
     }
-    const FOOT: [&str; 5] = ["build house.schem -10 64 200 all", "farm 0 63 0 9 64 -9 Alpha,Bravo", "fish 5 62 5 12 62 20 fishers", "fish 5 62 5 12 62 20 all 40", "chest 7 64 -7"];
+    const FOOT: [&str; 6] = ["build house.schem -10 64 200 all", "farm 0 63 0 9 64 -9 Alpha,Bravo", "fish 5 62 5 12 62 20 fishers", "fish 5 62 5 12 62 20 all 40", "chest 7 64 -7", "also build house.schem 30 64 200 all"];
     /// Without JSON, so that these also run where there is none.
     #[test]
     fn work_on_foot_in_words() {
         for l in FOOT { assert_eq!(Goal::read(l).unwrap().to_string(), l); }
-        assert_eq!(Goal::read(FOOT[0]), Ok(Goal::Build { file: "house.schem".into(), x: -10, y: 64, z: 200, who: Who::all() }));
+        assert_eq!(Goal::read(FOOT[0]), Ok(Goal::Build { file: "house.schem".into(), x: -10, y: 64, z: 200, who: Who::all(), also: false }));
         assert_eq!(Goal::read("FISH 5 62 5 12 62 20 Alpha 3"), Ok(Goal::Fish { from: [5, 62, 5], to: [12, 62, 20], who: Who::one("Alpha"), count: Some(3) }));
         for (l, says) in [("build", "build needs a file"), ("build a.schem 1 2", "build needs X, Y and Z"), ("build a.schem 1 2 3", "build needs a bot, a group or all"), ("build a.schem all", "all is not a whole number"), ("build a.schem 1 2 3 all now", "what is now?"),
             ("farm 1 2 3 all", "all is not a whole number"), ("farm 1 2 3 4", "farm needs two corners"), ("farm 1 2 3 4 5 6", "farm needs a bot"), ("farm 1.5 2 3 4 5 6 all", "1.5 is not a whole number"), ("farm 1 2 3 4 5 99999999999 all", "not a whole number"),

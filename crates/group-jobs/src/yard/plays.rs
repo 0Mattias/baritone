@@ -52,6 +52,16 @@ pub fn stocked(design: impl Fn(Pos) -> Arc<Site>, bots: usize, seed: u64, wire: 
     for b in &mut y.bots { b.bag = designs::bill(&s).into_iter().map(|(k, n)| (k, n + n / 2 + 2)).chain([("dirt".into(), 32)]).collect(); }
     (y, s)
 }
+/// Several buildings in rows of four, and every bot has all that they take.
+pub fn town(designs: &[&dyn Fn(Pos) -> Arc<Site>], bots: usize, seed: u64, wire: Wire) -> (Yard, Vec<Arc<Site>>) {
+    let sites: Vec<Arc<Site>> = designs.iter().enumerate().map(|(i, d)| d(at(14 + 24 * (i as i32 % 4), 3, 14 + 24 * (i as i32 / 4)))).collect();
+    let far = Area::round(sites.iter().map(|s| s.area.max)).expect("a building").max;
+    let mut y = Yard::new(World::flat(far.x + 12, far.y + 10, far.z + 12, seed), bots, at(3, 3, 3), wire);
+    let mut all = Goods::new();
+    for s in &sites { for (k, n) in designs::bill(s) { *all.entry(k).or_default() += n + n / 2 + 2; } }
+    for b in &mut y.bots { b.bag = all.clone().into_iter().chain([("dirt".into(), 64)]).collect(); }
+    (y, sites)
+}
 /// What each of them does right now, in a letter: builds, fetches or puts away, walks out of the way, or has nothing to do.
 pub fn letter(b: &super::bot::Bot) -> char { match b.doing() { "building" => if b.report.how == How::Going { 'b' } else { ',' }, "fetching" | "storing" => 'f', "making room" => 'w', _ => '.' } }
 

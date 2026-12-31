@@ -59,6 +59,7 @@ impl Walkers for Crew {
         }
     }
     fn take(&mut self, bot: &str, job: u32) { self.boss.only(bot, Some(job)); }
+    fn also(&mut self, bot: &str, job: u32) { self.boss.also(bot, job); }
     fn leave(&mut self, bot: &str) {
         self.reports.remove(bot);
         self.boss.only(bot, None);
