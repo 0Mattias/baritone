@@ -631,6 +631,22 @@ public class BuilderTickTest {
         assertFalse("still walks", baritone.getInputOverrideHandler().isInputForcedDown(Input.MOVE_FORWARD));
     }
 
+    /**
+     * What it had climbed on was gone, and nothing lay there. The game went down with that
+     */
+    @Test
+    public void goesOnWhenWhatItClimbedOnIsGoneForGood() {
+        BetterBlockPos step = climbsOnTheLastOne();
+        PathingCommand command = builder.onTick(false, true);
+        assertTrue("goes to " + command.goal, goesInto(command, 10, 64, 7));
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.forgetLostFooting();
+        for (int i = 0; i < 200 && !builder.isPaused(); i++) {
+            builder.onTick(false, true);
+        }
+        assertTrue("says " + chat, builder.isPaused() && chat.toString().contains("Missing materials"));
+    }
+
     @Test
     public void doesNotStandWithItsHeadWhereABlockGoes() {
         Goal goal = new BuilderProcess.GoalAdjacent(new BlockPos(0, 64, 0), new BlockPos(1, 64, 0), true);
