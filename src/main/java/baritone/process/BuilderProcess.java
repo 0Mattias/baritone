@@ -256,6 +256,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int TICKS_TO_LOOK_BACK = 10;
     private int lastPlaced = -100; // in turnedTicks
     private static final int PART_UNDONE_TOO_OFTEN = 2; // others wait for it, and there may be a whole roof of them to try
+    private static final int MAX_GAP = 8;
+    private static final int MAX_WAY_TO_A_GAP = 3;
+    private boolean closesGaps; // whatever is left to be done in there, see waitsForAGap
     private boolean closesHoleAbove; // what we could place in this tick is one of those, and we're below it
     private boolean breaksSneaking; // what we found to break is only in sight from lower down
     private int noWayRound; // those, in a row
@@ -584,6 +587,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     private void forgetUndone() {
+        closesGaps = false;
         digsFor.clear();
         undone.clear();
         bent.clear();
@@ -1486,6 +1490,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (!mayBreakKept && closesColumn(bcc, x, y, z)) {
                             continue;
                         }
+                        if (waitsForAGap(bcc, new BetterBlockPos(x, y, z))) {
+                            continue;
+                        }
                         if (waitsForTheOneBelow(bcc.bsi, new BetterBlockPos(x, y, z))) {
                             continue; // with this above it, and others around it, we'd have to dig our way to that one
                         }
@@ -1526,6 +1533,127 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return new GoalOutside(goal, lastHoles.shutIn(pos), lastHoles);
         }
         return closesFromOutside && rooms.isOutside(pos.x, pos.y, pos.z) ? new GoalOutside(goal, rooms::isShutIn, rooms) : goal;
+    }
+
+    /**
+     * A log above or beside a gap may need something in there to be clicked onto, and that has to go again. With the last
+     * block around the gap in place we could only dig for it from below, so that one waits
+     */
+    private boolean waitsForAGap(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        if (!bcc.keepsGapsOpen) {
+            return false;
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BetterBlockPos gap = pos;
+            for (int i = 0; i < MAX_WAY_TO_A_GAP; i++) {
+                gap = gap.relative(side);
+                if (staysFull(bcc, gap)) {
+                    if (!MovementHelper.isReplaceable(gap.x, gap.y, gap.z, bcc.bsi.get0(gap), bcc.bsi)) {
+                        break;
+                    }
+                } else if (hasWorkIn(bcc, gap)) {
+                    Set<BetterBlockPos> closed = closedGap(bcc, gap);
+                    if (closed != null && wayToGap(bcc, gap, closed).contains(pos)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean staysFull(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        BlockState there = bcc.bsi.get0(pos);
+        BlockState wanted = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+        return !(wanted == null ? there : wanted).getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
+    }
+
+    private boolean hasWorkIn(BuilderCalculationContext bcc, BetterBlockPos gap) {
+        BlockState there = bcc.bsi.get0(gap);
+        BlockState wanted = bcc.getSchematic(gap.x, gap.y, gap.z, there);
+        if (wanted == null) {
+            return false;
+        }
+        if (!MovementHelper.isReplaceable(gap.x, gap.y, gap.z, there, bcc.bsi)) {
+            return !valid(there, wanted, false);
+        }
+        for (Direction side : Direction.values()) {
+            BetterBlockPos pos = gap.relative(side);
+            BlockState now = bcc.bsi.get0(pos);
+            BlockState log = bcc.getSchematic(pos.x, pos.y, pos.z, now);
+            if (side != Direction.DOWN && log != null && log.hasProperty(RotatedPillarBlock.AXIS) && log.getValue(RotatedPillarBlock.AXIS) == side.getAxis() && !valid(now, log, false)
+                    && (side == Direction.UP || !staysFull(bcc, pos.relative(side)) && closedGap(bcc, pos.relative(side)) != null)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What that gap is part of. Null if it stays open, or is big enough to be a room
+     */
+    private Set<BetterBlockPos> closedGap(BuilderCalculationContext bcc, BetterBlockPos gap) {
+        Set<BetterBlockPos> seen = new HashSet<>();
+        Deque<BetterBlockPos> next = new ArrayDeque<>();
+        seen.add(gap);
+        next.add(gap);
+        while (!next.isEmpty()) {
+            BetterBlockPos pos = next.poll();
+            if (seen.size() > MAX_GAP || bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)) == null) {
+                return null;
+            }
+            for (Direction side : Direction.values()) {
+                BetterBlockPos beside = pos.relative(side);
+                if (!seen.contains(beside) && !staysFull(bcc, beside)) {
+                    seen.add(beside);
+                    next.add(beside);
+                }
+            }
+        }
+        return seen;
+    }
+
+    /**
+     * What goes in last on the shortest straight way out, and can still be placed from out there then
+     */
+    private Set<BetterBlockPos> wayToGap(BuilderCalculationContext bcc, BetterBlockPos gap, Set<BetterBlockPos> closed) {
+        Set<BetterBlockPos> best = Collections.emptySet();
+        int least = Integer.MAX_VALUE;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            Set<BetterBlockPos> way = new HashSet<>();
+            int cost = 0;
+            BetterBlockPos pos = gap.relative(side);
+            for (; way.size() <= MAX_WAY_TO_A_GAP && (closed.contains(pos) || staysFull(bcc, pos)); pos = pos.relative(side)) {
+                if (closed.contains(pos)) {
+                    continue;
+                }
+                if (!canGoInLast(bcc, pos, side)) {
+                    cost = Integer.MAX_VALUE;
+                    break;
+                }
+                way.add(pos);
+                cost += 4 + (isTurned(bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))) ? 2 : 0) + (staysFull(bcc, pos.above()) ? 1 : 0);
+            }
+            if (way.size() <= MAX_WAY_TO_A_GAP && cost < least) {
+                best = way;
+                least = cost;
+            }
+        }
+        return best;
+    }
+
+    private boolean canGoInLast(BuilderCalculationContext bcc, BetterBlockPos pos, Direction out) {
+        BlockState there = bcc.bsi.get0(pos);
+        BlockState wanted = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+        if (wanted == null || !MovementHelper.isReplaceable(pos.x, pos.y, pos.z, there, bcc.bsi)) {
+            return false;
+        }
+        for (Direction side : Direction.values()) {
+            if (side != Direction.UP && side.getAxis() != out.getAxis() && isRightSide(side, wanted) && staysFull(bcc, pos.relative(side))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean waitsForTheOneBelow(BlockStateInterface bsi, BetterBlockPos pos) {
@@ -2086,6 +2214,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return onTick(false, isSafeToCancel, recursions + 1);
             }
         }
+        closesGaps |= noWayToAny;
         noWayToAny = false;
         boolean breaksTooMuch = brokenOther > MAX_BROKEN_OTHER || brokenGround > MAX_BROKEN_GROUND;
         if (isGoingRound() || breaksTooMuch) {
@@ -3794,7 +3923,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         bcc.leaves = lastHoles != null && breakable.isEmpty() ? lastHoles.roomAround(feet) : null;
         digsFor.removeIf(pos -> !incorrectPositions.contains(pos) || gaveUpOn(pos));
         List<BetterBlockPos> waiting = new ArrayList<>();
+        List<BetterBlockPos> besideGaps = new ArrayList<>();
         placeable.forEach(pos -> {
+            if (waitsForAGap(bcc, pos)) {
+                besideGaps.add(pos);
+                return;
+            }
             if (waitsForWorkInside(pos) || lastHoles != null && lastHoles.waits(pos)) {
                 waiting.add(pos);
                 return;
@@ -3899,6 +4033,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (toPlace.isEmpty() && !turnedUnknown && bcc.hasThrowaway) {
                 givenUp.forEach(pos -> toPlace.addAll(goalsToPutSomethingBeside(bcc, pos, attempts.get(pos).sides))); // every side once
             }
+        }
+        if (toPlace.isEmpty() && toBreak.isEmpty() && !turnedUnknown && !besideGaps.isEmpty()) {
+            closesGaps = true; // nothing more can be done in there
+            besideGaps.forEach(pos -> toPlace.add(placementGoal(pos, bcc)));
         }
 
         keepsSteps = !toPlace.isEmpty();
@@ -4529,13 +4667,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private List<Goal> goalsToPutSomethingBeside(BuilderCalculationContext bcc, BetterBlockPos pos, Set<Direction> not) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
         List<Goal> goals = new ArrayList<>();
+        List<Goal> closedIn = new ArrayList<>(); // it would have to be got out of there again
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos beside = pos.relative(side);
             if (!not.contains(side) && isRightSide(side, desired) && !isBehindUs(bcc, pos, side, desired)
                     && isToStayFree(bcc, beside) && bcc.mayPlaceAt(beside.x, beside.y, beside.z) && MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi)
                     && (bcc.bsi.get0(pos).getBlock() instanceof LiquidBlock || wouldDoWith(bcc, pos, desired, beside))) {
-                goals.add(new GoalBlock(beside.above()));
+                (part || closedGap(bcc, beside) == null ? goals : closedIn).add(new GoalBlock(beside.above()));
             }
+        }
+        if (goals.isEmpty()) {
+            goals.addAll(closedIn);
         }
         if (!not.contains(Direction.DOWN) && wouldLieDown(bcc, pos, desired)) {
             BetterBlockPos below = pos.below();
@@ -5648,6 +5790,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean mayBreakKept;
         private final boolean keepsAll; // not only what isKept, but everything that's right
         private final boolean pretends; // to have something to place
+        private final boolean keepsGapsOpen;
         private final double placeIncorrectCost;
         private final SwarmPlan buildsTogether = partOf;
         private final LongOpenHashSet takenOut = BuilderProcess.this.takenOut;
@@ -5664,6 +5807,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             // up to the roof through the last hole and the ceiling, that would only be the next one
             this.keepsAll = closesFromOutside && !mayBreakKept;
             this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
+            this.keepsGapsOpen = !part && hasThrowaway && !closesGaps;
             boolean forGood = carried.stream()
                     .filter(block -> Baritone.settings().acceptableThrowawayItems.value.contains(block.asItem()))
                     .anyMatch(block -> !mayBreak(this, block.defaultBlockState()));
@@ -5729,7 +5873,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 }
                 // everyone who asks wants to stand on it. a carpet or a torch won't hold us, so that takes a throwaway
                 if (canPlaceSame(sch) && holdsUs(sch) && !MovementHelper.fallsAway(sch, bsi.get0(x, y - 1, z)) && !wouldFallWrong(x, y, z, sch)) {
-                    if (wouldLieDown(this, new BlockPos(x, y, z), sch) || !mayBreakKept && closesColumn(this, x, y, z)) {
+                    if (wouldLieDown(this, new BlockPos(x, y, z), sch) || !mayBreakKept && closesColumn(this, x, y, z) || waitsForAGap(this, new BetterBlockPos(x, y, z))) {
                         return COST_INF;
                     }
                     return 0; // thats right we gonna make it FREE to place a block where it should go in a structure
