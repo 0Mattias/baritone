@@ -4289,8 +4289,12 @@ public class BuilderTickTest {
 
     // three layers: a stone each at the one end, and one over the other end in the last
     private BetterBlockPos climbsInLayers(GameType mode, BetterBlockPos step) {
-        gameType = mode;
         set(settings.buildInLayers, true);
+        return climbsOn(mode, step);
+    }
+
+    private BetterBlockPos climbsOn(GameType mode, BetterBlockPos step) {
+        gameType = mode;
         set(settings.allowPlace, true);
         TestBaritone.set(Behavior.class, baritone.getInventoryBehavior(), "ctx", TestBaritone.get(Behavior.class, baritone.getLookBehavior(), "ctx"));
         BlockState[][][] plan = new BlockState[5][1][3];
@@ -4328,6 +4332,23 @@ public class BuilderTickTest {
         put(step.x, step.y, step.z, Blocks.AIR);
         builder.onTick(false, true);
         assertSays("Done building");
+    }
+
+    /**
+     * Around the roofs of a castle he took away the walkway behind him and put up another one to get to what was left of it.
+     * With so many of those on the list he also closed a roof over some that were in there
+     */
+    @Test
+    public void placesEverythingBeforeItTakesDownWhatItHasClimbedOn() {
+        set(settings.buildInLayers, false);
+        climbsOn(GameType.CREATIVE, new BetterBlockPos(12, 64, 5));
+        lookingAt = new BlockPos(12, 64, 5);
+        ticks(3, i -> assertFalse("takes it down", clicks()));
+        put(10, 65, 5, Blocks.STONE);
+        put(10, 66, 5, Blocks.STONE);
+        put(14, 66, 5, Blocks.STONE);
+        ticks(3, i -> { });
+        assertTrue("goes in the end", clicks());
     }
 
     /**
