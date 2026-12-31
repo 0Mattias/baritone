@@ -4610,6 +4610,64 @@ public class BuilderTickTest {
         assertEquals(first.z == 6 ? 7 : 6, ((BetterBlockPos) field(next, "pos")).z);
     }
 
+    /**
+     * That one he doesn't take out from up there. He went off it and back for more than two minutes
+     */
+    @Test
+    public void leavesTheStepHeStandsOnForAnotherWay() throws ReflectiveOperationException {
+        shutsAStepIn();
+        put(5, 65, 7, Blocks.COBBLESTONE);
+        for (int i = 0; i < 300 && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
+            builder.onTick(true, true);
+        }
+        Object wayIn = TestBaritone.get(BuilderProcess.class, builder, "wayIn");
+        BetterBlockPos first = (BetterBlockPos) field(wayIn, "pos");
+        BetterBlockPos above = new BetterBlockPos(5, 66, first.z == 6 ? 7 : 6);
+        java.lang.reflect.Field stand = wayIn.getClass().getDeclaredField("stand");
+        stand.setAccessible(true);
+        stand.set(wayIn, above);
+        put(first.x, first.y, first.z, Blocks.AIR);
+        standAt(above.x, above.y, above.z);
+        builder.onTick(false, true);
+        Object next = TestBaritone.get(BuilderProcess.class, builder, "wayIn");
+        assertFalse("stands on it", next != null && field(next, "pos").equals(above.below()) && field(next, "stand").equals(above));
+    }
+
+    /**
+     * The row of stairs at the edge of a roof: he laid something as he came along, dug it out from below, and laid it again
+     * on his way back, seven times
+     */
+    @Test
+    public void doesNotLayTheWrongThingOnTheWayAgain() {
+        set(settings.allowPlace, true);
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        for (int x = 4; x < 7; x++) {
+            put(x, 66, 4, Blocks.AIR);
+        }
+        put(4, 65, 4, Blocks.STONE);
+        standAt(4, 64, 8);
+        player.setYRot(180);
+        builder.build("eave", new StaticSchematic(new BlockState[][][]{{{stairs}}, {{stairs}}, {{stairs}}}), new Vec3i(4, 66, 4));
+        assertEquals("on the way", 0, costOfAStep(builder.onTick(false, true), 5, 66, 4), 0);
+        put(5, 66, 4, stairs.setValue(StairBlock.FACING, Direction.WEST));
+        builder.onTick(false, true);
+        put(5, 66, 4, Blocks.AIR);
+        PathingCommand command = builder.onTick(false, true);
+        assertEquals("the same again", ActionCosts.COST_INF, costOfAStep(command, 5, 66, 4), 0);
+        assertEquals(0, costOfAStep(command, 6, 66, 4), 0);
+        player.setYRot(0);
+        double before = costOfAStep(builder.onTick(false, true), 6, 66, 4); // a cobblestone to walk on
+        for (int i = 0; i < 2; i++) {
+            put(6, 66, 4, Blocks.COBBLESTONE);
+            builder.onTick(false, true);
+            put(6, 66, 4, Blocks.AIR);
+            command = builder.onTick(false, true);
+        }
+        assertEquals("only where there's no other way", 10 * before, costOfAStep(command, 6, 66, 4), 1);
+    }
+
     private static Object field(Object of, String name) throws ReflectiveOperationException {
         java.lang.reflect.Field field = of.getClass().getDeclaredField(name);
         field.setAccessible(true);
