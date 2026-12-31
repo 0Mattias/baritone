@@ -411,6 +411,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean closesFromOutside;
     private LastHoles lastHoles; // as of the last tick. null when there's more to do than those
     private final Set<BetterBlockPos> digsFor = new HashSet<>(); // what there was no room for, see waitsForWorkInside
+    private Set<BetterBlockPos> goesThrough = Collections.emptySet(); // as of this tick, see brokenOnOurWay
     private boolean onlyFromOutside; // as of the last tick, some of the last holes
     private boolean mayShutIn; // there was no way that would have left us outside
     private boolean leavesAWayOut; // see waitsToClose
@@ -1580,7 +1581,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (closesFromOutside && rooms.isShutIn(center.x, center.y, center.z) && rooms.isOutside(x, y, z)) {
                             continue; // that would shut us in, and we'd break it again to get out
                         }
-                        if (waitsToClose(bcc, x, y, z) || waitsForWorkInside(new BetterBlockPos(x, y, z)) || lastHoles != null && (lastHoles.shutsIn(center) && lastHoles.isOutside(new BetterBlockPos(x, y, z)) || lastHoles.waits(new BetterBlockPos(x, y, z)))) {
+                        if (goesThrough.contains(new BetterBlockPos(x, y, z)) || waitsToClose(bcc, x, y, z) || waitsForWorkInside(new BetterBlockPos(x, y, z)) || lastHoles != null && (lastHoles.shutsIn(center) && lastHoles.isOutside(new BetterBlockPos(x, y, z)) || lastHoles.waits(new BetterBlockPos(x, y, z)))) {
                             continue;
                         }
                         desirableOnHotbar.add(desired);
@@ -1611,6 +1612,38 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private boolean waitsForWorkInside(BetterBlockPos pos) {
         return !digsFor.isEmpty() && undone.containsKey(pos) && !digsFor.contains(pos);
+    }
+
+    /**
+     * What was right and has been broken for the way that we're on, as far as we haven't come through there yet. Closed as
+     * soon as it's open, that way would only lead through the next block of the wall
+     */
+    private Set<BetterBlockPos> brokenOnOurWay() {
+        IPathExecutor current = baritone.getPathingBehavior().getCurrent();
+        if (part || undone.isEmpty() || current == null || current.getPosition() < 0) {
+            return Collections.emptySet();
+        }
+        Set<BetterBlockPos> broken = new HashSet<>();
+        List<BetterBlockPos> positions = current.getPath().positions();
+        for (int i = current.getPosition(); i < positions.size(); i++) {
+            for (int up = 0; up <= 2; up++) {
+                BetterBlockPos pos = positions.get(i).above(up);
+                if (undone.containsKey(pos)) {
+                    broken.add(pos);
+                }
+            }
+        }
+        return broken;
+    }
+
+    private boolean endsOurWay(Goal goal) {
+        IPathExecutor current = baritone.getPathingBehavior().getCurrent();
+        if (current == null) {
+            return true;
+        }
+        List<BetterBlockPos> positions = current.getPath().positions();
+        BetterBlockPos end = positions.get(positions.size() - 1);
+        return goal.isInGoal(end.x, end.y, end.z);
     }
 
     /**
@@ -2356,6 +2389,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             trim(bcc);
         }
 
+        goesThrough = brokenOnOurWay();
         Optional<Pair<Placement, BlockState>> underDam = searchUnderDam(bcc);
         if (underDam.isPresent() && isSafeToCancel && standsStill()) {
             if (ticks <= 0) {
@@ -4262,6 +4296,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         bcc.leaves = lastHoles != null && breakable.isEmpty() ? lastHoles.roomAround(feet) : null;
         digsFor.removeIf(pos -> !incorrectPositions.contains(pos) || gaveUpOn(pos));
         List<BetterBlockPos> waiting = new ArrayList<>();
+        List<Goal> onceWeAreThrough = new ArrayList<>();
         placeable.forEach(pos -> {
             if (waitsForAGap(bcc, pos)) {
                 besideGaps.add(pos);
@@ -4285,10 +4320,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             if (!placeableSet.contains(pos.below()) && !placeableSet.contains(pos.below(2))) {
                 Goal goal = goalToPlace(bcc, pos);
                 if (goal != null) {
-                    toPlace.add(fromOutside(pos, goal));
+                    Goal there = fromOutside(pos, goal);
+                    (goesThrough.contains(pos) && !endsOurWay(there) ? onceWeAreThrough : toPlace).add(there);
                 }
             }
         });
+        if (toPlace.isEmpty() && toBreak.isEmpty() && sourceLiquids.isEmpty()) {
+            toPlace.addAll(onceWeAreThrough); // there's nothing else to go there for
+        }
         // what is only filled in, from the top down. above one that has water on it we'd be swimming, with nothing to place
         Set<BetterBlockPos> surface = new HashSet<>();
         List<BetterBlockPos> noStand = new ArrayList<>();
@@ -6100,6 +6139,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         onlyOnesToClickOn = new LongOpenHashSet();
         lastOne = null;
         lastHoles = null;
+        goesThrough = Collections.emptySet();
         leftHoles = false;
         forgetWater();
         forgetStands();
