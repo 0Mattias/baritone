@@ -1569,7 +1569,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired) && !bcc.isPossiblyProtected(x, y, z)) {
-                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !isUpToTheClick(bcc.bsi, new BetterBlockPos(x, y, z), desired) && !wasRight) {
+                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !wasRight
+                                && !isUpToTheClick(bcc.bsi, new BetterBlockPos(x, y, z), desired) && !onlyHangs(bcc, new BlockPos(x, y, z), desired)) {
                             continue; // see GoalBeside for those
                         }
                         if (dy > 0 && wouldKeepUsDown(desired, x, y, z)) {
@@ -2760,11 +2761,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         double reach = ctx.playerController().getBlockReachDistance() - 0.2;
         BlockStateInterface bsi = new BlockStateInterface(ctx);
         List<BlockPos> free = new ArrayList<>();
-        for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, part || !onGround ? 1 : MAX_LOOK_DOWN, 2))) {
+        boolean fromBelow = canBeClicked(bsi, pos.above()) && isRightSide(Direction.UP, desired);
+        for (BlockPos stand : BlockPos.betweenClosed(pos.offset(-2, fromBelow ? -2 : -1, -2), pos.offset(2, part || !onGround ? 1 : MAX_LOOK_DOWN, 2))) {
             if (stand.getY() - pos.y > 1 && !isAtTheEdge(stand, pos)) {
                 continue;
             }
-            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y || standsInVain.contains(stand) || pos.y - stand.getY() == 1 && !isUpToTheClick(bsi, pos, desired) && bsi.get0(pos.x, pos.y + 1, pos.z).getBlock() instanceof AirBlock) {
+            if (stand.getX() == pos.x && stand.getZ() == pos.z && stand.getY() <= pos.y && stand.getY() > pos.y - 2 || standsInVain.contains(stand) || pos.y - stand.getY() == 1 && !isUpToTheClick(bsi, pos, desired) && bsi.get0(pos.x, pos.y + 1, pos.z).getBlock() instanceof AirBlock) {
                 continue; // it would be in the way itself, or that wasn't any good, or we don't place anything that far up
             }
             if (bsi.get0(stand).getBlock() instanceof LiquidBlock && bsi.get0(stand.below()).getBlock() instanceof LiquidBlock) {
@@ -4031,7 +4033,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * find out. What won't hold us, like a carpet, can't be placed on the way up through there either
      */
     private boolean mayDependOnTheSpot(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
-        return isUpToTheClick(bcc.bsi, pos, desired) || !holdsUs(desired) && containsBlockState(approxPlaceable, desired);
+        return isUpToTheClick(bcc.bsi, pos, desired) || containsBlockState(approxPlaceable, desired) && (!holdsUs(desired) || onlyHangs(bcc, pos, desired));
+    }
+
+    /**
+     * Whether what is above it is all there is to click on, like for an upright log under the edge of a roof. That can only
+     * be seen from below, and there's no room to get on top of it
+     */
+    private boolean onlyHangs(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
+        BlockPos above = pos.above();
+        return !MovementHelper.isReplaceable(above.getX(), above.getY(), above.getZ(), bcc.bsi.get0(above), bcc.bsi) && bcc.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ())
+                && sidesToClickOn(bcc, pos, desired).equals(EnumSet.of(Direction.UP));
     }
 
     private static boolean holdsUs(BlockState state) {
@@ -4902,7 +4914,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private GoalBeside beside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
         // the sides of the blocks beside it can also be seen from further down
-        int lowest = pos.y - (isUpToTheClick(bcc.bsi, pos, desired) ? onlyStands(desired) ? 1 : 2 : bcc.bsi.get0(pos.above()).getBlock() instanceof AirBlock ? 0 : 1);
+        int lowest = pos.y - (isUpToTheClick(bcc.bsi, pos, desired) || onlyHangs(bcc, pos, desired) ? onlyStands(desired) ? 1 : 2 : bcc.bsi.get0(pos.above()).getBlock() instanceof AirBlock ? 0 : 1);
         Set<BetterBlockPos> not = new HashSet<>();
         for (Direction side : Direction.values()) {
             for (int y = lowest; y <= pos.y + 1; y++) {
