@@ -251,6 +251,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean allStepsStay; // see turnsToHisSteps
     private int ticksNothingBuilt;
     private int newBefore;
+    private int fewestLeft; // since so many are built, see getsToNoMoreSteps
+    private int fewestLeftWith = -1;
+    private int ticksFewestLeft;
+    private static final int MAX_TICKS_TO_A_STEP = 900; // across a big castle and up its tower
     private int ticksNothingNew; // what's put back into a hole he has made isn't, see lacksFew
     private int builtBefore;
     private static final int TOO_LONG = 600;
@@ -641,6 +645,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.ticksNothingBuilt = 0;
         this.newBefore = 0;
         this.ticksNothingNew = 0;
+        this.fewestLeftWith = -1;
         this.ours.clear();
         this.furnacesToCome.clear();
         this.newFurnaces.clear();
@@ -2621,7 +2626,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         closesGaps |= noWayToAny;
         noWayToAny = false;
         boolean goesRound = isGoingRound(bcc);
-        if ((goesRound || ticksNothingNew > 2 * TOO_LONG + TICKS_ON_NEW_GROUND) && lacksFew(bcc)) {
+        if ((goesRound || ticksNothingNew > 2 * TOO_LONG + TICKS_ON_NEW_GROUND) && lacksFew(bcc) || getsToNoMoreSteps(bcc)) {
+            ticksFewestLeft = 0;
             ticksNothingNew = 0;
             noWayToAny = true; // none that he'd get anywhere on, so it looks for all of them
             boolean opens = opensAWayIn(bcc);
@@ -3379,6 +3385,26 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         long missing = incorrectPositions.stream().filter(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock).limit(MAX_LEFT_OVER + 1).count();
         return missing > 0 && missing <= MAX_LEFT_OVER;
+    }
+
+    /**
+     * All of the plan stands, and what he has climbed on is still in a room that he has closed. Each search for a way in there
+     * ran out of time and took him to wherever it had got to, for ever
+     */
+    private boolean getsToNoMoreSteps(BuilderCalculationContext bcc) {
+        if (part || takesBack || takesFootingDown || looksOn || wayIn != null) {
+            return false;
+        }
+        if (built != fewestLeftWith) {
+            fewestLeftWith = built;
+            fewestLeft = Integer.MAX_VALUE;
+        }
+        if (incorrectPositions.size() < fewestLeft) {
+            fewestLeft = incorrectPositions.size();
+            ticksFewestLeft = 0;
+        }
+        return ++ticksFewestLeft > MAX_TICKS_TO_A_STEP && noWayInWith != built && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER && incorrectPositions.stream()
+                .allMatch(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
     }
 
     private boolean keepsStepsInPlan() {
