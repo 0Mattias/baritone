@@ -816,7 +816,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             holdingOn = false;
             List<IMovement> steps = current.getPath().movements();
             if (current.getPosition() < steps.size() && player.onGround() && !player.isPassenger() && !player.getAbilities().flying
-                    && !baritone.getElytraProcess().isActive() && !MovementHelper.canWalkOn(ctx, expectedSegmentStart.below())) {
+                    && !player.getAbilities().invulnerable // in creative no fall hurts
+                    && !baritone.getElytraProcess().isActive() && !MovementHelper.canWalkOn(ctx, expectedSegmentStart.below())
+                    && MovementHelper.canWalkThrough(ctx, ctx.playerFeet().below())) { // no block at all: on powder snow sneaking makes us sink
                 IMovement step = steps.get(current.getPosition());
                 holdingOn = (step instanceof MovementTraverse || !MovementHelper.canWalkOn(ctx, step.getDest().below())) && isHighUp();
             }
