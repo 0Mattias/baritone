@@ -1,5 +1,3 @@
-# S9: what must not dig more than the base
-S9a-r11 | known_P | s9a | random --n 66 --first 1100
-S9a-r12 | known_P | s9a | random --n 66 --first 1200
-S9a-r21x | known_P | s9a | random,exact50 --n 66 --first 2100
-S9a-eaves | known_S9 | b32 vs s9a | eaves
+# S9, second run: beside a hill, where the ground costs more now
+S9b-corner | known_S9 | b32 vs s9b | corner
+S9b-hill | known_K | b32 vs s9b | hill

@@ -162,3 +162,4 @@ g32 babd36b5e650589ff61ce00608d73ef1642a7579 claude/fork-next-32: group 31, big 
 b32 f17c9d28b655186272c5a702542977b5e14a70bb claude/fork-next-32: group 32 with the reviews mends
 s8a 5f36c2e6cfc363141afa130a81c465a0bd384e61 claude/known-S8: a way through new furnaces and carpets, no walk round what cannot be placed from there, the lowest first
 s9a 8f9f3b0e099dc0f5e32ae4d797afae0219fe1c89 claude/known-S8: no digging through the wall behind or under his own, slabs under slabs, furnaces that may hold something stay
+s9b 1076e8ca10ceab8bf4b1f8eeaf2821ced9da9860 claude/known-S8: the same, and the inside of a replace costs what it did

@@ -1,8 +1,8 @@
-"""Bigger ones with many stairs that have to be turned: known_S9 [eaves]
+"""Bigger ones with many stairs that have to be turned: known_S9 [eaves,corner]
 A hip roof with stairs outside and upper stairs under them. Those are what he gives up on for a while"""
 import argparse
 from batch import Batch, each
-from parts import known_E as E
+from parts import known_E as E, known_P as P
 from parts.second_look import awake
 
 
@@ -25,7 +25,18 @@ def eaves(b):
     E.report(b, "eaves", eaves.__doc__, [r])
 
 
-CHECKS = [("eaves", eaves)]
+def corner(b):
+    "20 of the random builds in the corner of a hill of dirt and stone, one higher than they are"
+    runs = []
+    for seed in range(1300, 1320):
+        (w, h, l), p, kinds, _, _ = P.plan(seed); bad = P.never(p); used = sorted({s.split("[")[0] for c, s in p.items() if c not in bad})
+        hill = [f"fill {{x{w}}} {{y}} {{z-2}} {{x{w + 3}}} {{y{h}}} {{z{l + 3}}} stone", f"fill {{x-2}} {{y}} {{z{l}}} {{x{w + 3}}} {{y{h}}} {{z{l + 3}}} dirt"]
+        runs.append(E.job(b, f"seed {seed}, {w}x{h}x{l} {' '.join(kinds)}", (w, h, l), [f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {s}" for (i, j, k), s in p.items() if (i, j, k) not in bad] or ["setblock {x} {y} {z} cobblestone"], hill,
+                          [*([f"{u} 64" for u in used][:5]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"], "{x-3}.5 {y} {z1}.5 -90 0", 120))
+    P.report(b, "corner", corner.__doc__, runs)
+
+
+CHECKS = [("eaves", eaves), ("corner", corner)]
 
 
 def run(lab, more):
