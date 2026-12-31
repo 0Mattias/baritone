@@ -351,6 +351,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int MAX_TICKS_AT_THE_WAY_IN = 40;
     private static final double NO_WAY_IN = 100;
     private int noWayInWith = -1; // so many built
+    private int hangingLookedAtWith = -1; // see startsWithWhatHangs
+    private static final int MAX_HANGING = 16; // looking for a way to them takes a moment
+    private static final int MAX_ON_FOOT = 512;
     private static final double ROUGHLY = 0.06; // as near as we get to it
     private static final double ASIDE = 0.2; // from the middle of a block, and in nobody's way yet
     private int built; // since the start, not counting what's only cleared away
@@ -560,6 +563,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.wentThrough.clear();
         this.noWaysIn.clear();
         this.noWayInWith = -1;
+        this.hangingLookedAtWith = -1;
         this.closesWayIn();
         this.forgetStands();
         this.stoodInVain = 0;
@@ -2263,6 +2267,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 ticksToDig = duration < COST_INF ? duration : 0;
             }
             return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
+        }
+        if (startsWithWhatHangs(bcc)) {
+            return onTick(false, isSafeToCancel, recursions + 1);
         }
         List<BlockState> desirableOnHotbar = new ArrayList<>();
         Optional<Placement> toPlace = searchForPlacables(bcc, desirableOnHotbar);
@@ -4727,8 +4734,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final Direction supportOn; // null when we get on top of it to put it there
         private final Set<BetterBlockPos> takeOut;
         private final double cost;
+        private final boolean countsThem;
 
-        private WayIn(BetterBlockPos pos, BetterBlockPos stand, Vec3 spot, Direction against, boolean needsSupport, Direction supportOn, Set<BetterBlockPos> takeOut, double cost) {
+        private WayIn(BetterBlockPos pos, BetterBlockPos stand, Vec3 spot, Direction against, boolean needsSupport, Direction supportOn, Set<BetterBlockPos> takeOut, double cost, boolean countsThem) {
             this.pos = pos;
             this.stand = stand;
             this.spot = spot;
@@ -4737,6 +4745,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.supportOn = supportOn;
             this.takeOut = takeOut;
             this.cost = cost;
+            this.countsThem = countsThem;
         }
     }
 
@@ -4758,18 +4767,69 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
             return desired != null && carries(desired.getBlock()) && (noWayToAny || mayDependOnTheSpot(bcc, pos, desired)) && staysInTheAir(desired);
         }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList());
+        return opensAWayIn(bcc, leftOver, null, started);
+    }
+
+    /**
+     * What hangs in the air is placed against something that goes away again. With exactly as many blocks as the plan takes,
+     * that is one of those, and with the last one in hand it's too late for it. Nor may that one be put down to climb on
+     */
+    private boolean startsWithWhatHangs(BuilderCalculationContext bcc) {
+        if (part || hangingLookedAtWith == built || !bcc.hasThrowaway || incorrectPositions.size() > MAX_HANGING || !Baritone.settings().allowBreak.value || ctx.playerController().getGameType().isCreative()) {
+            return false;
+        }
+        long started = System.nanoTime();
+        hangingLookedAtWith = built;
+        List<BetterBlockPos> all = incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && bcc.bsi.get0(pos).getBlock() instanceof AirBlock).collect(Collectors.toList());
+        Map<Item, Integer> spare = throwaways(Baritone.settings().allowInventory.value ? 36 : 9);
+        int has = spare.values().stream().mapToInt(Integer::intValue).sum();
+        all.forEach(pos -> spare.computeIfPresent(bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)).getBlock().asItem(), (item, count) -> count - 1));
+        if (has < 1 || spare.values().stream().anyMatch(count -> count > 0)) {
+            return false;
+        }
+        Set<BetterBlockPos> hanging = new HashSet<>(all);
+        Deque<BetterBlockPos> next = new ArrayDeque<>();
+        all.stream().filter(pos -> Arrays.stream(Direction.values()).map(pos::relative).anyMatch(beside -> !MovementHelper.isReplaceable(beside.x, beside.y, beside.z, bcc.bsi.get0(beside), bcc.bsi) && !isToGo(bcc, beside))).forEach(next::add);
+        hanging.removeAll(next);
+        while (!next.isEmpty()) {
+            BetterBlockPos pos = next.poll();
+            for (Direction side : Direction.values()) {
+                if (hanging.remove(pos.relative(side))) {
+                    next.add(pos.relative(side));
+                }
+            }
+        }
+        long others = all.stream().filter(pos -> !hanging.contains(pos) && spare.containsKey(bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)).getBlock().asItem())).count();
+        if (has == 1 ? all.isEmpty() : hanging.isEmpty() || others > hanging.size() + 1) { // each may cost one, until we go to pick that up
+            return false;
+        }
+        BetterBlockPos feet = ctx.playerFeet();
+        Set<BetterBlockPos> onFoot = walksTo(bcc, feet, ctx.world(), MAX_ON_FOOT);
+        return opensAWayIn(bcc, (has == 1 ? all : hanging).stream().filter(pos -> {
+            BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
+            return spare.containsKey(desired.getBlock().asItem()) && carries(desired.getBlock()) && staysInTheAir(desired);
+        }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList()), onFoot, started);
+    }
+
+    private Map<Item, Integer> throwaways(int slots) {
+        Map<Item, Integer> has = new HashMap<>();
+        ctx.player().getInventory().items.stream().limit(slots).filter(stack -> !stack.isEmpty() && Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())).forEach(stack -> has.merge(stack.getItem(), stack.getCount(), Integer::sum));
+        return has;
+    }
+
+    private boolean opensAWayIn(BuilderCalculationContext bcc, List<BetterBlockPos> leftOver, Set<BetterBlockPos> onFoot, long started) {
         standsInVain.clear();
         Map<BetterBlockPos, WayIn> ways = new LinkedHashMap<>();
         for (BetterBlockPos pos : leftOver) {
             if (ways.size() < MAX_TO_CHOOSE) {
-                findWayIn(bcc, pos, Collections.emptyMap()).ifPresent(way -> ways.put(pos, way));
+                findWayIn(bcc, pos, Collections.emptyMap(), onFoot).ifPresent(way -> ways.put(pos, way));
             }
         }
         double least = Double.POSITIVE_INFINITY;
         for (WayIn way : ways.values()) {
             // the one that doesn't close the way to the others
             Map<BetterBlockPos, BlockState> then = Collections.singletonMap(way.pos, bcc.getSchematic(way.pos.x, way.pos.y, way.pos.z, bcc.bsi.get0(way.pos)));
-            double all = way.cost + ways.keySet().stream().filter(other -> other != way.pos).mapToDouble(other -> findWayIn(bcc, other, then).map(next -> next.cost).orElse(NO_WAY_IN)).sum();
+            double all = way.cost + ways.keySet().stream().filter(other -> other != way.pos).mapToDouble(other -> findWayIn(bcc, other, then, onFoot).map(next -> next.cost).orElse(NO_WAY_IN)).sum();
             if (all < least) {
                 least = all;
                 wayIn = way;
@@ -4821,10 +4881,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         LongOpenHashSet staysFree = new LongOpenHashSet(takenOut);
         staysFree.add(BetterBlockPos.longHash(pos));
         footing.keySet().forEach(step -> mayGo.add(BetterBlockPos.longHash(step)));
+        boolean countsThem = wayIn.countsThem;
         CalculationContext walk = new BuilderCalculationContext() {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-                return staysFree.contains(BetterBlockPos.longHash(x, y, z)) ? COST_INF : super.costOfPlacingAt(x, y, z, current);
+                return countsThem || staysFree.contains(BetterBlockPos.longHash(x, y, z)) ? COST_INF : super.costOfPlacingAt(x, y, z, current);
             }
 
             @Override
@@ -4941,12 +5002,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * The cheapest way in from which everything that has to go for it can be put back again
+     * The cheapest way in from which everything that has to go for it can be put back again. With every block counted,
+     * nothing is taken out, and it has to be one of the places that we get to without putting anything down
      */
-    private Optional<WayIn> findWayIn(BuilderCalculationContext bcc, BetterBlockPos pos, Map<BetterBlockPos, BlockState> before) {
+    private Optional<WayIn> findWayIn(BuilderCalculationContext bcc, BetterBlockPos pos, Map<BetterBlockPos, BlockState> before, Set<BetterBlockPos> onFoot) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
         Function<BlockPos, BlockState> now = at -> before.getOrDefault(BetterBlockPos.from(at), ctx.world().getBlockState(at));
-        return waysIn(bcc, pos, desired, now, true).stream().sorted(Comparator.comparingDouble(way -> way.cost)).limit(MAX_LOOKS)
+        return waysIn(bcc, pos, desired, now, onFoot == null, false, onFoot).stream().sorted(Comparator.comparingDouble(way -> way.cost)).limit(MAX_LOOKS)
                 .filter(way -> hasEnoughFor(bcc, way.takeOut)).filter(way -> {
                     Map<BetterBlockPos, BlockState> then = new HashMap<>(before);
                     then.put(pos, desired);
@@ -4966,7 +5028,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return true;
         }
         for (BetterBlockPos pos : out) {
-            if (waysIn(bcc, pos, bcc.bsi.get0(pos), at -> then.getOrDefault(BetterBlockPos.from(at), ctx.world().getBlockState(at)), false).isEmpty()) {
+            if (waysIn(bcc, pos, bcc.bsi.get0(pos), at -> then.getOrDefault(BetterBlockPos.from(at), ctx.world().getBlockState(at)), false, true, null).isEmpty()) {
                 continue;
             }
             then.put(pos, bcc.bsi.get0(pos));
@@ -5008,17 +5070,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * Where that could be placed from in a world like this one, for everything that has to go for it the cheapest way.
-     * Unless anything may go any one will do
      */
-    private Collection<WayIn> waysIn(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired, Function<BlockPos, BlockState> now, boolean mayTakeOut) {
+    private Collection<WayIn> waysIn(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired, Function<BlockPos, BlockState> now, boolean mayTakeOut, boolean anyWillDo, Set<BetterBlockPos> onFoot) {
         Map<Set<BetterBlockPos>, WayIn> ways = new HashMap<>();
         double reach = ctx.playerController().getBlockReachDistance() - 0.2;
         double eyeHeight = ctx.player().getEyeHeight(Pose.CROUCHING);
         int slots = Baritone.settings().allowInventory.value ? 36 : 9;
+        boolean mayPutBeside = onFoot == null || throwaways(slots).values().stream().mapToInt(Integer::intValue).sum() > 1;
         for (BlockPos at : BlockPos.betweenClosed(pos.offset(-3, -2, -3), pos.offset(3, 3, 3))) {
             BetterBlockPos stand = BetterBlockPos.from(at);
             BetterBlockPos floor = stand.below();
-            if (stand.equals(pos) || stand.above().equals(pos) || floor.equals(pos) || noWaysIn.contains(stand) || !bcc.bsi.worldContainsLoadedChunk(stand.x, stand.z)) {
+            if (stand.equals(pos) || stand.above().equals(pos) || floor.equals(pos) || noWaysIn.contains(stand) || onFoot != null && !onFoot.contains(stand) || !bcc.bsi.worldContainsLoadedChunk(stand.x, stand.z)) {
                 continue;
             }
             BlockState below = now.apply(floor);
@@ -5037,10 +5099,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 BetterBlockPos on = pos.relative(against);
                 BlockState there = body.contains(on) ? Blocks.AIR.defaultBlockState() : now.apply(on);
                 boolean needsSupport = MovementHelper.isReplaceable(on.x, on.y, on.z, there, bcc.bsi);
-                if (isPartOf(there, desired) || needsSupport && (body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !canPutFooting(bcc, on, there))) {
+                if (isPartOf(there, desired) || needsSupport && (!mayPutBeside || body.contains(on) || on.equals(stand) || on.equals(stand.above()) || !canPutFooting(bcc, on, there))) {
                     continue;
                 }
-                boolean isUnderSomething = needsSupport && !isRoomForUs(bcc, on.above());
                 double cost = (hasFloor ? 0 : 3) + (needsSupport ? 4 : 0) + Math.sqrt(stand.distSqr(pos)) / 4;
                 BlockState wouldBe = needsSupport ? Blocks.STONE.defaultBlockState() : there;
                 List<Vec3> clicks = clicksOn(on, wouldBe.getShape(ctx.world(), on), against);
@@ -5074,21 +5135,24 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         }) || !canGetTo(bcc, stand, world)) {
                             continue;
                         }
+                        BlockGetter after = with(cell -> cell.equals(pos) ? desired : cell.equals(on) && needsSupport ? Blocks.AIR.defaultBlockState() : world.getBlockState(cell));
                         Direction supportOn = null;
-                        if (isUnderSomething) {
+                        if (needsSupport) {
                             // past the one that it's for, or it couldn't be taken out again from here
-                            BlockGetter after = with(cell -> cell.equals(pos) ? desired : cell.equals(on) ? Blocks.AIR.defaultBlockState() : world.getBlockState(cell));
                             supportOn = Arrays.stream(Direction.values()).filter(side -> {
                                 BetterBlockPos beside = on.relative(side);
                                 return !beside.equals(pos) && MovementHelper.canPlaceAgainst(bcc.bsi, beside.x, beside.y, beside.z, world.getBlockState(beside))
                                         && clickInSight(after, eyes, beside, world.getBlockState(beside), side, reach).isPresent();
                             }).findFirst().orElse(null);
-                            if (supportOn == null) {
+                            if (supportOn == null && !isRoomForUs(bcc, on.above())) {
                                 continue;
                             }
                         }
-                        ways.put(out, new WayIn(pos, stand, feet, against, needsSupport, supportOn, out, all));
-                        if (!mayTakeOut) {
+                        all += needsSupport && supportOn == null ? 1 : 0;
+                        if (!ways.containsKey(out) || ways.get(out).cost > all) {
+                            ways.put(out, new WayIn(pos, stand, feet, against, needsSupport, supportOn, out, all, onFoot != null));
+                        }
+                        if (anyWillDo) {
                             return ways.values();
                         }
                     }
@@ -5126,6 +5190,36 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
         return !next.isEmpty();
+    }
+
+    private Set<BetterBlockPos> walksTo(BuilderCalculationContext bcc, BetterBlockPos from, BlockGetter world, int most) {
+        Predicate<BetterBlockPos> isFree = pos -> Stream.of(pos, pos.above()).allMatch(part -> MovementHelper.canWalkThrough(bcc.bsi, part.x, part.y, part.z, world.getBlockState(part)));
+        Set<BetterBlockPos> seen = new HashSet<>();
+        Deque<BetterBlockPos> next = new ArrayDeque<>();
+        seen.add(from);
+        next.add(from);
+        while (!next.isEmpty() && seen.size() < most) {
+            BetterBlockPos pos = next.poll();
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                if (!bcc.bsi.worldContainsLoadedChunk(pos.x + side.getStepX(), pos.z + side.getStepZ())) {
+                    continue;
+                }
+                for (int y = isFree.test(pos.above()) ? 1 : 0; y >= -MAX_DROP; y--) {
+                    BetterBlockPos to = new BetterBlockPos(pos.x + side.getStepX(), pos.y + y, pos.z + side.getStepZ());
+                    if (isFree.test(to)) {
+                        if (MovementHelper.canWalkOn(bcc.bsi, to.x, to.y - 1, to.z, world.getBlockState(to.below()))) {
+                            if (seen.add(to)) {
+                                next.add(to);
+                            }
+                            break;
+                        }
+                    } else if (y <= 0) {
+                        break;
+                    }
+                }
+            }
+        }
+        return seen;
     }
 
     private boolean isToStayFree(BuilderCalculationContext bcc, BetterBlockPos pos) {
