@@ -5588,8 +5588,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             toBreakAt.keySet().removeAll(steps);
             // nor go down for what we came up on, to put it there again for the next one. four steps below the tip of a tower the one on
             // its side was nearer, and from down there nobody found a way up any more
-            // at a keep it came up outside for a hole that it had made, and took the steps away as soon as it was up there, three times
-            boolean isStillUpThere = part && tidies && placeable.stream().anyMatch(pos -> pos.y >= feet.y);
+            // at a keep it came up outside for a hole that it had made, and took the steps away as soon as it was up there, three times.
+            // once it has closed that one and opened it again, it's the way to them, and it did nothing else until time was up
+            boolean isStillUpThere = part && tidies && placeable.stream().anyMatch(pos -> pos.y >= feet.y && undone.getOrDefault(pos, 0) <= 1);
             if ((!mayBreakKept || tidies && !noWayEvenSo) && (!onlyCloses || isStillUpThere)) {
                 toBreakAt.keySet().removeIf(pos -> pos.y < Math.min(feet.y, stoodAt) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
             }
