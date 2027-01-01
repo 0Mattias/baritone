@@ -2702,6 +2702,37 @@ public class SwarmGroundTest {
     }
 
     /**
+     * A step that hangs on a tower, two blocks below the top. From beside it there's no way down without the next one
+     */
+    @Test
+    public void takesAStepThatHangsOnAWallFromTheEdgeAboveIt() {
+        final BlockState[][][] tower = new BlockState[3][3][12];
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                for (int y = 0; y < 12; y++) {
+                    tower[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 74, 6, Blocks.DIRT);
+        this.yard.stand(5, 76, 6);
+        this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 12, 78, 12), null, List.of(), false, List.of(new int[]{8, 74, 6})));
+        PathingCommand command = null;
+        for (int i = 0; i < 4; i++) {
+            command = this.builderTick(false);
+        }
+        assertTrue(command.goal + "", command.goal != null && command.goal.isInGoal(7, 76, 6));
+        this.yard.stand(7, 76, 6);
+        for (int i = 0; i < 4 && !this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT); i++) {
+            command = this.builderTick(false);
+        }
+        assertNull(command.goal + "", command.goal);
+    }
+
+    /**
      * Up in a tower it had closed the floor above its last steps. To stand beside the top one of those it dug into that floor again,
      * one block after the other
      */
