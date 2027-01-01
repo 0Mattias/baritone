@@ -75,6 +75,25 @@ public class SwarmPlanTest {
         return new SwarmPlan(new StaticSchematic(this.plan), new int[]{X, Y, Z}, new SwarmBox(X + minX, Y + minY, Z + minZ, X + maxX, Y + maxY, Z + maxZ), this.scaffolding);
     }
 
+    @Test
+    public void knowsWhatIsHighOutside() {
+        final BlockState[][][] tower = new BlockState[7][7][7];
+        for (int x = 0; x < 7; x++) {
+            for (int y = 0; y < 7; y++) {
+                for (int z = 0; z < 7; z++) { // a tower five wide, with a balcony all around it on top
+                    final boolean wall = x > 0 && x < 6 && z > 0 && z < 6 && (x == 1 || x == 5 || z == 1 || z == 5);
+                    tower[x][z][y] = (wall || y == 6 ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        final SwarmPlan part = new SwarmPlan(new StaticSchematic(tower), new int[]{X, Y, Z}, new SwarmBox(X, Y, Z, X + 6, Y + 6, Z + 6), this.scaffolding);
+        assertTrue(part.isHighOutside(X, Y + 5, Z + 3));
+        assertTrue("beside the plan too", part.isHighOutside(X - 1, Y + 5, Z + 3));
+        assertTrue("and on top of it", part.isHighOutside(X + 3, Y + 7, Z + 3));
+        assertFalse("there are walls around it", part.isHighOutside(X + 3, Y + 5, Z + 3));
+        assertFalse("anybody reaches that from the ground", part.isHighOutside(X, Y + 3, Z + 3));
+    }
+
     private void put(final int x, final int y, final int z, final BlockState state) {
         this.world.put(new BlockPos(X + x, Y + y, Z + z), state);
     }

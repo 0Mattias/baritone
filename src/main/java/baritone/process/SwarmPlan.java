@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * One bot's part of a building: a box in the world, and what the plan wants there. As a schematic it's that box alone, for
@@ -67,6 +68,7 @@ final class SwarmPlan implements ISchematic {
     static final int AROUND = 3;
     static final int ABOVE = 2;
     private static final int GROUND_BELOW = 8;
+    private static final int FROM_THE_GROUND = 4;
 
     private final IStaticSchematic plan;
     /**
@@ -89,6 +91,7 @@ final class SwarmPlan implements ISchematic {
     private volatile List<SwarmBox> off = Collections.emptyList();
     private Set<Long> asTheyAre = new HashSet<>();
     private Integer top; // the highest layer with anything in it
+    private final Map<Integer, boolean[]> outside = new ConcurrentHashMap<>(); // by layer. searches ask for it
     private volatile boolean onlyDoors;
 
     SwarmPlan(final IStaticSchematic plan, final int[] corner, final SwarmBox area, final Set<Long> scaffolding) {
@@ -186,6 +189,50 @@ final class SwarmPlan implements ISchematic {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether it's outside the walls and higher up than anybody reaches from the ground. In the rooms whoever clears up at the
+     * end comes through anyway, and out there each step takes another one to get to it
+     */
+    boolean isHighOutside(final int x, final int y, final int z) {
+        if (y < this.building.minY + FROM_THE_GROUND) {
+            return false;
+        }
+        return !this.building.has(x, y, z) || this.outside.computeIfAbsent(y - this.building.minY, this::outsideAt)[(z - this.building.minZ) * this.plan.widthX() + x - this.building.minX];
+    }
+
+    /**
+     * What one gets to from beside it in this one layer, without going through a wall
+     */
+    private boolean[] outsideAt(final int y) {
+        final int wide = this.plan.widthX();
+        final int deep = this.plan.lengthZ();
+        final boolean[] found = new boolean[wide * deep];
+        final Deque<int[]> next = new ArrayDeque<>();
+        for (int x = 0; x < wide; x++) {
+            next.add(new int[]{x, 0});
+            next.add(new int[]{x, deep - 1});
+        }
+        for (int z = 0; z < deep; z++) {
+            next.add(new int[]{0, z});
+            next.add(new int[]{wide - 1, z});
+        }
+        while (!next.isEmpty()) {
+            final int[] at = next.remove();
+            if (at[0] < 0 || at[1] < 0 || at[0] >= wide || at[1] >= deep || found[at[1] * wide + at[0]]) {
+                continue;
+            }
+            final BlockState there = this.plan.getDirect(at[0], y, at[1]);
+            if (there != null && !there.isAir()) {
+                continue;
+            }
+            found[at[1] * wide + at[0]] = true;
+            for (final Direction side : Direction.Plane.HORIZONTAL) {
+                next.add(new int[]{at[0] + side.getStepX(), at[1] + side.getStepZ()});
+            }
+        }
+        return found;
     }
 
     /**
