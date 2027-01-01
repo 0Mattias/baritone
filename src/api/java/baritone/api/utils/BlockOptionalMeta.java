@@ -18,7 +18,6 @@
 package baritone.api.utils;
 
 import baritone.api.utils.accessor.IItemStack;
-import baritone.api.utils.accessor.ILootTable;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import net.minecraft.client.Minecraft;
@@ -309,7 +308,10 @@ public final class BlockOptionalMeta {
             LootParams lv2 = params.withParameter(LootContextParams.BLOCK_STATE, state).create(LootContextParamSets.BLOCK);
             ServerLevelStub lv3 = (ServerLevelStub) lv2.getLevel();
             LootTable lv4 = lv3.holder().getLootTable(lv.get());
-            return((ILootTable) lv4).invokeGetRandomItems(new LootContext.Builder(lv2).withOptionalRandomSeed(1).create(null));
+            // not getRandomItems: there NeoForge asks its loot modifiers too, and a client has none as long as it was only on servers
+            List<ItemStack> stacks = new ArrayList<>();
+            lv4.getRandomItemsRaw(new LootContext.Builder(lv2).withOptionalRandomSeed(1).create(null), stacks::add);
+            return stacks;
         }
     }
 

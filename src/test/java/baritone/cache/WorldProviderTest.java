@@ -239,6 +239,35 @@ public class WorldProviderTest {
         assertTrue(saved.isCached(511, 511));
     }
 
+    @Test
+    public void leavingWaitsForTheChunkThatIsBeingPacked() {
+        LevelChunk chunk = chunk((ClientLevel) new TestWorld().world(), 5, 5);
+        TestBaritone.set(ChunkAccess.class, chunk, "levelHeightAccessor", new LevelHeightAccessor() {
+            @Override
+            public int getHeight() {
+                return 384;
+            }
+
+            @Override
+            public int getMinY() { // the packer asks for it once
+                try {
+                    Thread.sleep(400);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return -64;
+            }
+        });
+        CachedWorld cache = join().cache;
+        cache.queueForPacking(chunk);
+
+        cache.saveAfterLeaving();
+
+        CachedRegion saved = new CachedRegion(0, 0, dimension());
+        saved.load(folder.getRoot().toPath().resolve("cache").toString());
+        assertTrue(saved.isCached(80, 80));
+    }
+
     /**
      * Closing the window ends the game, and the threads that would have saved the map with it
      */

@@ -22,9 +22,11 @@ import baritone.api.utils.IPlayerContext;
 import baritone.utils.accessor.IPlayerControllerMP;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
+import java.util.function.BiConsumer;
 import java.util.function.DoubleSupplier;
 
 /**
@@ -48,12 +50,19 @@ public final class BlockBreakHelper {
     private final DoubleSupplier ticksPerDig;
     private double due; // ticks of digging that the server has time for by now and that we haven't done yet
 
+    private final BiConsumer<BlockPos, BlockState> onBroke;
+
     BlockBreakHelper(IPlayerContext ctx) {
         this(ctx, () -> 1);
     }
 
     BlockBreakHelper(IPlayerContext ctx, DoubleSupplier ticksPerDig) {
+        this(ctx, ticksPerDig, (pos, was) -> {});
+    }
+
+    BlockBreakHelper(IPlayerContext ctx, DoubleSupplier ticksPerDig, BiConsumer<BlockPos, BlockState> onBroke) {
         this.ctx = ctx;
+        this.onBroke = onBroke;
         this.ticksPerDig = ticksPerDig;
     }
 
@@ -119,6 +128,8 @@ public final class BlockBreakHelper {
             if (isServerBehind(((BlockHitResult) trace).getBlockPos())) {
                 return;
             }
+            BlockPos target = ((BlockHitResult) trace).getBlockPos();
+            BlockState was = ctx.world().getBlockState(target);
             ctx.playerController().setHittingBlock(wasHitting);
             if (ctx.playerController().hasBrokenBlock()) {
                 ctx.playerController().syncHeldItem();
@@ -138,6 +149,9 @@ public final class BlockBreakHelper {
             }
             // if true, we're breaking a block. if false, we broke the block this tick
             wasHitting = !ctx.playerController().hasBrokenBlock();
+            if (!was.isAir() && ctx.world().getBlockState(target).getBlock() != was.getBlock()) {
+                onBroke.accept(target, was);
+            }
             if (!wasHitting) {
                 digging = null;
                 ticksSinceBroken = 0;
