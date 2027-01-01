@@ -5604,7 +5604,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             placeable.stream().filter(pos -> pos.y >= feet.y).forEach(closesUpThere::add);
             boolean isStillUpThere = part && tidies && placeable.stream().anyMatch(pos -> closesUpThere.contains(pos) && undone.getOrDefault(pos, 0) <= 1);
             if ((!mayBreakKept || tidies && !noWayEvenSo) && (!onlyCloses || isStillUpThere)) {
-                toBreakAt.keySet().removeIf(pos -> pos.y < Math.min(feet.y, stoodAt) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+                // and whoever clears up doesn't go up for one either, as that isn't further up any more when it's half way there. it turned round in every jump
+                toBreakAt.keySet().removeIf(pos -> (part && tidies || pos.y < Math.min(feet.y, stoodAt)) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
             }
             return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreakAt.values().toArray(new Goal[0])));
         }
