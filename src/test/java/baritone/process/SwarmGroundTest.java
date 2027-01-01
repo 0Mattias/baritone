@@ -921,7 +921,9 @@ public class SwarmGroundTest {
         this.yard.stand(10, 67, 8);
         final SwarmBox all = new SwarmBox(6, 64, 6, 10, 72, 10);
         this.start(SwarmTask.build("w", "high.schem", new int[]{8, 64, 8}, all, null, List.of(), false, List.of(new int[]{10, 64, 8}, new int[]{10, 65, 8}, new int[]{10, 66, 8})));
-        this.builderTick(false);
+        final Goal first = this.builderTick(false).goal;
+        final Goal second = this.builderTick(true).goal;
+        assertEquals("the same, but straight for it", 3 * first.heuristic(0, 64, 0), second.heuristic(0, 64, 0), 1e-6);
         String goal = this.builderTick(true).goal + "";
         assertFalse(goal, goal.contains("GoalBreak"));
         assertTrue(goal, goal.contains("GoalAdjacent"));
