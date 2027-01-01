@@ -1919,6 +1919,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (!bcc.keepsGapsOpen) {
             return false;
         }
+        if (waitsForWhatIsFurtherOut(bcc, pos)) {
+            return true;
+        }
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BetterBlockPos gap = pos;
             for (int i = 0; i < MAX_WAY_TO_A_GAP; i++) {
@@ -1933,6 +1936,26 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         return true;
                     }
                 }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The fence of a balcony, and the wall behind it. Once that wall stands there's no getting at the fence from inside, and one
+     * of them put twenty steps all around the keep for it
+     */
+    private boolean waitsForWhatIsFurtherOut(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        if (!part || !leavesSteps || ticksWithoutPath > TICKS_TO_GO_ON || partOf.isAtTheEdge(pos.x, pos.y, pos.z)) {
+            return false;
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BetterBlockPos out = pos.relative(side);
+            BlockState there = bcc.bsi.get0(out);
+            BlockState wanted = bcc.getSchematic(out.x, out.y, out.z, there);
+            if (wanted != null && !(wanted.getBlock() instanceof AirBlock) && there.getBlock() instanceof AirBlock && carries(wanted.getBlock()) && partOf.isAtTheEdge(out.x, out.y, out.z)
+                    && Stream.of(Direction.DOWN, side, side.getClockWise(), side.getCounterClockWise()).anyMatch(next -> !MovementHelper.isReplaceable(out.x + next.getStepX(), out.y + next.getStepY(), out.z + next.getStepZ(), bcc.bsi.get0(out.relative(next)), bcc.bsi))) {
+                return true;
             }
         }
         return false;

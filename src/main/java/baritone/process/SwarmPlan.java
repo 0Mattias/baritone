@@ -203,6 +203,18 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * Whether it's the outermost block of that layer
+     */
+    boolean isAtTheEdge(final int x, final int y, final int z) {
+        for (final Direction side : Direction.Plane.HORIZONTAL) {
+            if (this.isHighOutside(x + side.getStepX(), y, z + side.getStepZ())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * What one gets to from beside it in this one layer, without going through a wall
      */
     private boolean[] outsideAt(final int y) {
