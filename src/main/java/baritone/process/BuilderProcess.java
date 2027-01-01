@@ -7663,7 +7663,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         @Override
         public boolean isInGoal(int x, int y, int z) {
-            return Math.abs(x - this.x) + Math.abs(z - this.z) <= 3 && y >= this.y - 4 && y <= this.y + above && !not.contains(new BlockPos(x, y, z));
+            int away = Math.abs(x - this.x) + Math.abs(z - this.z);
+            // over an edge that is two blocks above it only from right at the edge. it tried a dozen places on the roof, one after the other
+            return away <= (y > this.y + 1 ? 1 : 3) && y >= this.y - 4 && y <= this.y + above && !not.contains(new BlockPos(x, y, z));
         }
 
         @Override
