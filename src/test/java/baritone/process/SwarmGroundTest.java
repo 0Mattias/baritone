@@ -1509,6 +1509,39 @@ public class SwarmGroundTest {
         assertTrue("and then the next part", progress.done);
     }
 
+    /**
+     * On the edge of a roof it went to step into the attic, right through the roof. That made one missing, it closed the roof again,
+     * and the others waited for that until nobody looked any more
+     */
+    @Test
+    public void stepsOffItsStepOnlyOnceAndThroughNoWall() {
+        this.fill(LEFT);
+        this.yard.put(4, LEFT.maxY, 1, Blocks.DIRT);
+        this.yard.stand(4, LEFT.maxY + 1, 1);
+        final SwarmTask all = build(LEFT);
+        final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), true, List.of());
+        this.start(task);
+        this.ground.isPlacing(new BlockPos(4, LEFT.maxY, 1), new ItemStack(Items.DIRT));
+        final SwarmWalkProcess walk = this.yard.baritone.getSwarmWalkProcess();
+        final BlockState plank = Blocks.OAK_PLANKS.defaultBlockState();
+        for (int i = 0; i < 4; i++) {
+            this.ground.look(task);
+        }
+        assertEquals(SwarmWalkProcess.State.GOING, walk.state());
+        assertFalse(this.ground.limits().mayBreak(0, 64, 0, plank));
+        this.yard.put(0, 64, 0, Blocks.AIR);
+        for (int i = 0; i < 4; i++) {
+            this.ground.look(task);
+        }
+        assertEquals(SwarmWalkProcess.State.NONE, walk.state());
+        assertTrue("the builder itself knows what it has to keep", this.ground.limits().mayBreak(0, 64, 0, plank));
+        this.fill(new SwarmBox(0, 64, 0, 0, 64, 0));
+        for (int i = 0; i < 4; i++) {
+            this.ground.look(task);
+        }
+        assertEquals("not again", SwarmWalkProcess.State.NONE, walk.state());
+    }
+
     private static boolean goesThroughTheWall(final PathingCommand command) {
         return command instanceof PathingCommandContext && ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(LEFT.minX, LEFT.minY, LEFT.minZ, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF;
     }
