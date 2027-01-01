@@ -46,6 +46,7 @@ import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.path.PathExecutor;
 import baritone.pathing.movement.movements.MovementDescend;
+import baritone.process.swarm.SwarmBox;
 import baritone.utils.pathing.MutableMoveResult;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
@@ -60,6 +61,7 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -247,6 +249,12 @@ public class BuilderTickTest {
         @Override
         public boolean isUnobstructed(Entity except, VoxelShape shape) {
             return except != null || body == null || shape.isEmpty() || !shape.bounds().intersects(body);
+        }
+
+        @Override
+        public List<AbstractClientPlayer> players() {
+            List<AbstractClientPlayer> players = super.players();
+            return players == null ? Collections.emptyList() : players;
         }
     }
 
@@ -3164,7 +3172,15 @@ public class BuilderTickTest {
      */
     @Test
     public void leavesTheWallOpenUntilHeIsThrough() {
-        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT);
+        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT, false);
+    }
+
+    /**
+     * Of four that had built a keep the last one was in its top room, and did that for as long as anybody looked
+     */
+    @Test
+    public void leavesTheWallOpenAsTheLastOfMany() {
+        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT, true);
     }
 
     /**
@@ -3172,10 +3188,10 @@ public class BuilderTickTest {
      */
     @Test
     public void leavesTheWallOpenOnTheWayToWhatIsMissing() {
-        leavesTheWallOpen(Blocks.COBBLESTONE, Blocks.AIR);
+        leavesTheWallOpen(Blocks.COBBLESTONE, Blocks.AIR, false);
     }
 
-    private void leavesTheWallOpen(Block wanted, Block there) {
+    private void leavesTheWallOpen(Block wanted, Block there, boolean part) {
         BlockState[][][] tower = new BlockState[8][8][3];
         for (int x = 0; x < 8; x++) {
             for (int z = 0; z < 8; z++) {
@@ -3190,7 +3206,13 @@ public class BuilderTickTest {
         put(15, 64, 15, there); // out of reach
         player.getInventory().setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         standAt(10, 64, 10);
-        builder.build("tower", new StaticSchematic(tower), at);
+        if (part) {
+            SwarmPlan all = new SwarmPlan(new StaticSchematic(tower), new int[]{8, 64, 8}, new SwarmBox(5, 61, 5, 18, 70, 18), new HashSet<>(Collections.singleton(BlockPos.asLong(15, 64, 15))));
+            builder.buildPart("tower", all, new Vec3i(all.site.minX, all.site.minY, all.site.minZ));
+            builder.tidiesUp(true);
+        } else {
+            builder.build("tower", new StaticSchematic(tower), at);
+        }
         ticks(5, i -> { });
         BetterBlockPos inside = new BetterBlockPos(11, 64, 10);
         BetterBlockPos wall = new BetterBlockPos(12, 64, 10);
