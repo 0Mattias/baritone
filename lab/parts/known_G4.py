@@ -166,6 +166,11 @@ class Yard:
         if not whole or secs > 200:
             for g, m in zip(self.gs[:crew], chat):
                 c = collections.Counter(re.sub(r"-?\d+", "#", q.replace("[Baritone] ", "")) for q in g.chat(m)); notes.append(f"{g.name} said: " + " | ".join(f"{n} x {q[:130]}" for q, n in c.most_common(5)))
+                way = [re.sub(r"BetterBlockPos|Primary: |GoalComposite|JankyComposite|Fallback: |GoalGetToBlock|block|[{}]", "", q.split("search for path from ")[1])[:150] if "search for path from " in q else "NO WAY" for q in g.chat(m) if "search for path from " in q or "No path found" in q]; runs = []
+                for q in way:  # the same again and again counts once
+                    if runs and runs[-1][0] == q: runs[-1][1] += 1
+                    else: runs.append([q, 1])
+                notes.append(f"{g.name} all the way, the last 120: " + " | ".join(q + (f" x{n}" if n > 1 else "") for q, n in runs[-120:]))
                 seen = list(dict.fromkeys(q.split("search for path from ")[1] for q in reversed(g.chat(m)) if "search for path from " in q))[:4]; notes.append(f"{g.name} last went: " + " | ".join(re.sub(r"BetterBlockPos|Primary: |GoalComposite|JankyComposite", "", q)[:420] for q in seen))
             notes.append("controller: " + " / ".join(q for q in p.lines[n0:] if not re.match(r"(Runner|Bot\d)\s", q))[-700:])
         self.lab.say("  " + line + "".join("\n      " + q[:900] for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
