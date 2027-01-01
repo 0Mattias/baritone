@@ -1099,9 +1099,9 @@ public class SwarmGroundTest {
         }
         tower[0][0][5] = Blocks.ORANGE_WOOL.defaultBlockState();
         this.yard.file("flag.schem", tower);
-        this.yard.inventory.items.set(0, new ItemStack(Items.COBBLESTONE, 64));
-        this.yard.inventory.items.set(1, new ItemStack(Items.ORANGE_WOOL, 1));
-        this.yard.inventory.items.set(2, new ItemStack(Items.OAK_PLANKS, 1));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.COBBLESTONE, 64));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.ORANGE_WOOL, 1));
+        this.yard.inventory.getNonEquipmentItems().set(2, new ItemStack(Items.OAK_PLANKS, 1));
         this.yard.stand(8, 64, 8);
         for (final boolean wall : new boolean[]{false, true}) {
             this.yard.put(0, 69, 0, wall ? Blocks.ORANGE_WOOL : Blocks.AIR);
