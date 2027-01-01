@@ -1040,7 +1040,7 @@ final class SwarmGround implements SwarmWork.Ground {
         }
         final AABB here = new AABB(feet).deflate(1e-3);
         ctx.world().players().stream().filter(other -> other != ctx.player() && !other.isSpectator() && other.getBoundingBox().intersects(here)).findFirst().ifPresent(other -> {
-            progress.inTheWay = other.getGameProfile().getName();
+            progress.inTheWay = other.getGameProfile().name();
             progress.inTheWayAt = new int[]{feet.getX(), feet.getY(), feet.getZ()};
         });
     }
@@ -1057,7 +1057,7 @@ final class SwarmGround implements SwarmWork.Ground {
             }
             final Player other = ctx.world().players().stream().filter(player -> player != ctx.player() && standsOn(player, pos)).findFirst().orElse(null);
             if (other != null) {
-                progress.inTheWay = other.getGameProfile().getName();
+                progress.inTheWay = other.getGameProfile().name();
                 progress.inTheWayAt = new int[]{pos.getX(), pos.getY(), pos.getZ()};
                 return;
             }
