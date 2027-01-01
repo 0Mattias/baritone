@@ -4503,7 +4503,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (laterDown.contains(pos)) {
             return true;
         }
-        if (part && keepsSteps && onItsWay.contains(pos) && isThrowawayInTheWay(current, desired)) {
+        if (part && (keepsSteps || !goFirst.isEmpty()) && onItsWay.contains(pos) && isThrowawayInTheWay(current, desired)) {
             return true; // a long way up takes a few searches. after each of them it came down again for the last step that it had put there
         }
         if (!stepsWait || !isThrowawayInTheWay(current, desired)) {
@@ -4644,6 +4644,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * there, or for room to stand. But a wall that he put back and broke again cost him hundreds
      */
     public void onBroke(BetterBlockPos pos, BlockState was) {
+        if (!onItsWay.remove(pos)) {
+            onItsWay.clear(); // that was what it came for, or it's in the way of that and there's another way from here
+        }
         if (!isActive() || part || origin == null || footing.containsKey(pos) || was.getDestroySpeed(ctx.world(), pos) == 0
                 || !new AABB(origin.getX(), origin.getY(), origin.getZ(), origin.getX() + schematic.widthX(), origin.getY() + schematic.heightY(), origin.getZ() + schematic.lengthZ()).inflate(BESIDE_THE_BUILD).contains(VecUtils.getBlockPosCenter(pos))) {
             return;
@@ -5398,8 +5401,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         keepsSteps = !toPlace.isEmpty();
         stepsWait |= keepsSteps;
         noteWhatComesBack(bcc);
-        goFirst = keepsSteps ? Collections.emptyList() : toBreakAt.keySet().stream().filter(pos -> changed.getOrDefault(pos, 0) < CHANGED_TOO_OFTEN).collect(Collectors.toList());
-        goesFromTheTop(bcc, keepsSteps ? Collections.emptySet() : toBreakAt.keySet());
+        goFirst = keepsSteps ? Collections.emptyList() : toBreakAt.keySet().stream().filter(pos -> changed.getOrDefault(pos, 0) < CHANGED_TOO_OFTEN && !onItsWay.contains(pos)).collect(Collectors.toList());
+        goesFromTheTop(bcc, keepsSteps ? Collections.emptySet() : onItsWay.isEmpty() || onItsWay.containsAll(toBreakAt.keySet()) ? toBreakAt.keySet()
+                : toBreakAt.keySet().stream().filter(pos -> !onItsWay.contains(pos)).collect(Collectors.toSet()));
         someStepsWait = toBreakAt.keySet().removeIf(pos -> waitsForOneAbove(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         onlyToBreak = keepsSteps ? Collections.emptyList() : new ArrayList<>(toBreakAt.values());
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing

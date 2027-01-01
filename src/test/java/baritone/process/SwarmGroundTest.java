@@ -1823,6 +1823,42 @@ public class SwarmGroundTest {
     }
 
     /**
+     * The same on the way to a step high up
+     */
+    @Test
+    public void keepsItsNewStepsUntilItIsUpAtTheOldOne() {
+        final BlockState[][][] yard = new BlockState[10][10][10];
+        for (int x = 0; x < 10; x++) {
+            for (int z = 0; z < 10; z++) {
+                for (int y = 0; y < 10; y++) {
+                    yard[x][z][y] = (y == 0 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                }
+                this.yard.put(5 + x, 64, 5 + z, Blocks.OAK_PLANKS);
+            }
+        }
+        this.yard.file("yard.schem", yard);
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        final BetterBlockPos old = new BetterBlockPos(13, 72, 13);
+        final BetterBlockPos own = new BetterBlockPos(6, 65, 6);
+        this.yard.put(old.x, old.y, old.z, Blocks.DIRT);
+        this.yard.stand(5, 65, 5);
+        this.start(SwarmTask.build("a", "yard.schem", new int[]{5, 64, 5}, new SwarmBox(4, 64, 4, 15, 74, 15), null, List.of()));
+        for (int i = 0; i < 4; i++) { // it's left then, and goes like any other block
+            this.builderTick(true);
+        }
+        this.yard.put(own.x, own.y, own.z, Blocks.DIRT);
+        this.builder.onFooting(own);
+        for (int i = 0; i < 5; i++) {
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue(goal + "", goal != null && goal.toString().contains("x=" + old.x) && !goal.toString().contains("x=" + own.x));
+        }
+        this.builder.onBroke(old, Blocks.DIRT.defaultBlockState());
+        this.yard.put(old.x, old.y, old.z, Blocks.AIR);
+        final Goal goal = this.builderTick(false).goal;
+        assertTrue(goal + "", goal == null || goal.toString().contains("x=" + own.x));
+    }
+
+    /**
      * The ball on a castle's spire hangs free. One of them put a step below it, took that out again, and that went on for minutes
      */
     @Test
