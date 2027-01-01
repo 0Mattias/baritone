@@ -2417,7 +2417,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             mayBreakKept = false;
         }
         if (calcFailed && !onlyWalked && !nowDown.isEmpty() && (!digsToSteps || !laterDown.isEmpty())) {
-            noWayDown.addAll(nowDown); // then the others first
+            if (tidies && !mayBreakKept && areShutIn(nowDown)) {
+                logDebug("They are in there without a way in, so it goes through the wall");
+                mayBreakKept = true;
+                digsToSteps = true;
+                goesStraight = true;
+            } else {
+                noWayDown.addAll(nowDown); // then the others first
+            }
             calcFailed = false;
         }
         noWayToAny = calcFailed && mayBreakKept && !onlyWalked;
@@ -4622,6 +4629,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
         laterDown = new HashSet<>(steps);
         laterDown.removeAll(nowDown);
+        digsToSteps |= tidies && mayBreakKept && areShutIn(nowDown);
+    }
+
+    /**
+     * Up in the tip of a tower that was closed by then. He went up there outside, found no way in, tried the ones at the foot of it, came
+     * down again with his new steps, and up once more, for ever
+     */
+    private boolean areShutIn(Set<BetterBlockPos> steps) {
+        BetterBlockPos feet = ctx.playerFeet();
+        return partOf != null && !steps.isEmpty() && !partOf.isInRoom(feet.x, feet.y, feet.z) && steps.stream().allMatch(pos -> partOf.isInRoom(pos.x, pos.y, pos.z));
     }
 
     private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
