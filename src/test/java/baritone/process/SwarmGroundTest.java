@@ -1295,6 +1295,34 @@ public class SwarmGroundTest {
     }
 
     /**
+     * At a keep it took away what was close to the ground first, and then couldn't get up again to what it had left on top
+     */
+    @Test
+    public void takesAwayTheHighestOfItsFootingFirst() {
+        this.fill(LEFT);
+        this.yard.put(4, 64, 1, Blocks.DIRT);
+        this.yard.put(4, 67, 1, Blocks.DIRT);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask task = build(LEFT);
+        this.start(task);
+        this.ground.isPlacing(new BlockPos(4, 64, 1), new ItemStack(Items.DIRT));
+        this.ground.isPlacing(new BlockPos(4, 67, 1), new ItemStack(Items.DIRT));
+        for (int i = 0; i < 3; i++) {
+            this.ground.look(task);
+        }
+        assertEquals(2, this.ground.look(task).extra);
+        Goal goal = this.builderTick(false).goal;
+        assertTrue(goal + "", goal.toString().contains("y=67") && !goal.toString().contains("y=64"));
+        boolean low = false;
+        for (int i = 0; i < 6 && !low; i++) {
+            final PathingCommand command = this.builderTick(true);
+            low = command != null && command.goal != null && command.goal.toString().contains("y=64");
+        }
+        assertTrue("no way to that, so the low one", low);
+    }
+
+    /**
      * What could be clicked on is there now, and for two seconds it still thought that there was nowhere to stand
      */
     @Test
