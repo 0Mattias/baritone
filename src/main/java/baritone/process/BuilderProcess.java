@@ -1754,10 +1754,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * Whether a hole in the ceiling of such a room has to stay for a moment: somebody is in there and would dig their way
-     * out, or there is something to be taken out through it
+     * out, or there is something to be taken out through it. At a big build nobody does that before all of it stands: the last
+     * block of a keep's roof stayed off for good because of somebody's step below it
      */
     private boolean waitsToClose(BuilderCalculationContext bcc, int x, int y, int z) {
-        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z)));
+        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !leavesSteps && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z)));
     }
 
     /**
