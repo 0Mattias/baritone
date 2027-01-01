@@ -74,6 +74,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -153,6 +154,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private int again;
     // it found no way with what it may do as a rule, and now may do a little more
     private boolean anyWay;
+    private List<SwarmBox> around = Collections.emptyList(); // where others are at work and it's shut in itself, see isHopeless
     // and with no dirt left to climb on, of what it builds with. it stood on a single step outside a keep for ten minutes, fifteen up
     private volatile boolean climbsOnAnything;
     // before that it may jump down from higher up, off a roof for instance. digging itself out would leave a hole there
@@ -359,6 +361,7 @@ final class SwarmGround implements SwarmWork.Ground {
         }
         this.fewest = Integer.MAX_VALUE;
         this.anyWay = false;
+        this.around = Collections.emptyList();
         this.climbsOnAnything = false;
         this.jumpsDown = false;
         this.allowedAt = this.ticks - TICKS_FOR_A_SEARCH;
@@ -438,6 +441,18 @@ final class SwarmGround implements SwarmWork.Ground {
         }
     }
 
+    /**
+     * Where the others are at work
+     */
+    private List<SwarmBox> offFor(final SwarmTask task) {
+        return this.around.isEmpty() ? task.off : task.off.stream().filter(box -> !this.around.contains(box)).collect(Collectors.toList());
+    }
+
+    private List<SwarmBox> around(final SwarmTask task) {
+        final BlockPos feet = ctx.playerFeet();
+        return task.off.stream().filter(box -> box.has(feet.getX(), feet.getY(), feet.getZ())).collect(Collectors.toList());
+    }
+
     private SwarmLimits limitsFor(final SwarmTask task) {
         if (this.plan != null) {
             this.plan.leaveAlone(task.off);
@@ -455,14 +470,15 @@ final class SwarmGround implements SwarmWork.Ground {
             return ONLY_WALK; // nobody digs through somebody's barn for some wheat
         }
         final SwarmPlan building = this.known != null && this.dimension().equals(this.knownIn) ? this.known : null;
+        final List<SwarmBox> off = this.offFor(task);
         if (this.anyWay) {
-            return new SwarmLimits(task.off, null, null).sparing(building == null ? null : building::isGround);
+            return new SwarmLimits(off, null, null).sparing(building == null ? null : building::isGround);
         }
         if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept
             final SwarmPlan plan = this.plan;
-            return task.leave && plan != null ? new SwarmLimits(task.off, plan.whole, (x, y, z, current) -> this.stepsOff && plan.isRightThere(x, y, z, current)).climbing(plan::staysFree) // all of that goes at the end
-                    : new SwarmLimits(task.off, plan == null ? null : plan.site, null);
+            return task.leave && plan != null ? new SwarmLimits(off, plan.whole, (x, y, z, current) -> this.stepsOff && plan.isRightThere(x, y, z, current)).climbing(plan::staysFree) // all of that goes at the end
+                    : new SwarmLimits(off, plan == null ? null : plan.site, null);
         }
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
@@ -584,6 +600,15 @@ final class SwarmGround implements SwarmWork.Ground {
      * No way with what it's allowed: allows it more, or if that's how it is already says so
      */
     private boolean isHopeless(final SwarmTask task) {
+        // in a tower room without a door two of them stood for four minutes, as all around them was for the others to clear up
+        final List<SwarmBox> shutsIn = task.kind == SwarmTask.Kind.BUILD && !task.leave && this.around.isEmpty() ? this.around(task) : Collections.emptyList();
+        if (!shutsIn.isEmpty()) {
+            this.around = shutsIn;
+            this.allowedAt = this.ticks;
+            this.update(task);
+            baritone.getPathingBehavior().softCancelIfSafe();
+            return false;
+        }
         if (this.anyWay && !(task.kind == SwarmTask.Kind.BUILD && this.climbsOnAnythingHelps(task) && this.hangsHigh())) {
             return true;
         }
@@ -795,6 +820,10 @@ final class SwarmGround implements SwarmWork.Ground {
             this.knownIn = this.dimension();
             this.update(task);
             this.build(task);
+        }
+        if (!this.around.isEmpty() && this.around(task).isEmpty() && ctx.player().onGround()) { // out of there
+            this.around = Collections.emptyList();
+            this.update(task);
         }
         if (this.beforeDoors != null) {
             if (this.builder().isBuildingPart()) {
