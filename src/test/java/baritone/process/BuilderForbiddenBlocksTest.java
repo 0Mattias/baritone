@@ -407,6 +407,16 @@ public class BuilderForbiddenBlocksTest {
     }
 
     /**
+     * Further up nobody digs through the ground for it. He looked twice as long for a way at every wall, and left more steps behind
+     */
+    @Test
+    public void onlyTheFootOfItIsGotAtThroughTheGround() {
+        BuilderCalculationContext bcc = start(new World(row(Blocks.OAK_PLANKS), row(Blocks.AIR), row(Blocks.AIR)), row(Blocks.OAK_PLANKS), row(Blocks.OAK_PLANKS), row(Blocks.OAK_PLANKS));
+        costOfPlacing(bcc, true);
+        assertEquals(0, bcc.costOfPlacingAhead(0, 66, 0, Blocks.AIR.defaultBlockState()), 0);
+    }
+
+    /**
      * It would put one under its feet, break it as it can't stand on it, and put it there again
      */
     @Test
