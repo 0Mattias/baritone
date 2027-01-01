@@ -50,6 +50,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -119,6 +120,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmWork.Progress beforeDoors; // how the last look ends, once it has shut the doors
     private boolean sawToDoors; // so it doesn't do that again, whatever is still to do by then
     private static final double NEAR_DROP = 6;
+    private static final int UP_THE_STAIRS = 5;
     private static final int ONE_FLOOR = 4; // through a hatch, and half a heart
     private static final float HEALTH_FOR_A_FLOOR = 10;
     private static final int MAX_TICKS_TO_PICK_UP = 200;
@@ -947,7 +949,13 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     private ItemEntity nearestDrop() {
-        return this.drops(this.plan).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : drop.distanceToSqr(ctx.player()))).orElse(null);
+        return this.drops(this.plan).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : this.walkTo(drop))).orElse(null);
+    }
+
+    // as the crow flies the next one was on another floor again and again, and it ran up and down the stairs of a hall for two minutes
+    private double walkTo(final ItemEntity drop) {
+        final Vec3 way = drop.position().subtract(ctx.player().position());
+        return way.multiply(1, UP_THE_STAIRS, 1).lengthSqr();
     }
 
     /**
