@@ -1478,7 +1478,7 @@ final class SwarmGround implements SwarmWork.Ground {
             final int x = BlockPos.getX(step);
             final int y = BlockPos.getY(step);
             final int z = BlockPos.getZ(step);
-            if (steps.size() < SwarmTask.MAX_STEPS && plan.area.has(x, y, z) && plan.isInTheWay(x, y, z, this.seen(x, y, z))) {
+            if (steps.size() < SwarmTask.MAX_STEPS && plan.site.has(x, y, z) && plan.isInTheWay(x, y, z, this.seen(x, y, z))) { // also a little beside it, as it takes those away too. at a keep five of them stayed there for good
                 steps.add(spot(new int[]{x, y, z}));
             }
         }
