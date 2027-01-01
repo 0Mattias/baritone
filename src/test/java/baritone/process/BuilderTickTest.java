@@ -1657,6 +1657,29 @@ public class BuilderTickTest {
         assertLeaves(1);
     }
 
+    /**
+     * A hair over the edge of his last step his feet are beside it. It was the furthest one from there, so he took it first and
+     * fell five blocks down the castle
+     */
+    @Test
+    public void keepsTheStepThatHoldsHimWhenHisFeetAreBesideIt() {
+        BetterBlockPos holdsHim = new BetterBlockPos(10, 74, 3);
+        for (double over : new double[]{1.04, 1.25, 2.5}) { // the last one is off it, on the next step
+            standAt(10, 75, 3);
+            double x = holdsHim.x + over;
+            feet = new BetterBlockPos((int) Math.floor(x), 75, 3);
+            TestBaritone.set(Entity.class, player, "position", new Vec3(x, 75, 3.5));
+            TestBaritone.set(Entity.class, player, "bb", new AABB(x - 0.3, 75, 3.2, x + 0.3, 76.8, 3.8));
+            TestBaritone.set(Entity.class, player, "blockPosition", feet);
+            TestBaritone.set(Entity.class, player, "onGround", true);
+            lookingAt = holdsHim;
+            put(12, 74, 3, over > 2 ? Blocks.BRICKS : Blocks.AIR);
+            doneWithFooting(holdsHim);
+            assertEquals("at " + x, over > 2, clicks());
+            builder.onLostControl();
+        }
+    }
+
     @Test
     public void leavesWhatSomebodyHasUsedMeanwhile() {
         BetterBlockPos step = new BetterBlockPos(11, 64, 3);
