@@ -1498,16 +1498,18 @@ final class SwarmGround implements SwarmWork.Ground {
         return this.answers.poll();
     }
 
-    private boolean tookOver;
+    private long tookOver;
 
     private void takesOver(final SwarmPlan plan) { // diagnosis only: what lies there at the start is a step of ours
-        if (this.tookOver) {
+        if (this.tookOver == 0) {
+            this.tookOver = System.currentTimeMillis();
+        }
+        if (System.currentTimeMillis() - this.tookOver > 6000) {
             return;
         }
-        this.tookOver = true;
-        for (int x = plan.site.minX; x <= plan.site.maxX; x++) {
-            for (int y = plan.site.minY; y <= plan.site.maxY; y++) {
-                for (int z = plan.site.minZ; z <= plan.site.maxZ; z++) {
+        for (int x = plan.whole.minX; x <= plan.whole.maxX; x++) {
+            for (int y = plan.whole.minY; y <= plan.whole.maxY; y++) {
+                for (int z = plan.whole.minZ; z <= plan.whole.maxZ; z++) {
                     if (plan.isInTheWay(x, y, z, this.seen(x, y, z))) {
                         this.scaffolding.add(BlockPos.asLong(x, y, z));
                     }
