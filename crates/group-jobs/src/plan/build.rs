@@ -522,13 +522,13 @@ impl Build {
     /// Everybody has said where its steps are, so one of them takes them all.
     fn gather(&mut self, desk: &mut Desk) {
         self.gathers = false;
+        self.shared_at = desk.now;
         let extra = self.parts.iter().map(|p| p.extra).max().unwrap_or(0);
         let who = self.parts.iter().filter_map(|p| p.only.clone()).filter(|b| self.near(desk, b)).max_by_key(|b| desk.bots[b].at().y);
         // One that doesn't say where they are takes its own away itself. What lies around counts as extra too, and everybody counts
         // all the dirt inside.
         let (Some(who), true) = (who, !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
         self.let_go(desk);
-        self.shared_at = desk.now;
         self.keeper = None;
         let mut near: Vec<String> = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| self.near(desk, o)).collect();
         self.sharers = near.clone();
@@ -557,17 +557,20 @@ impl Build {
         self.parts = vec![p];
         self.keeper = Some(who);
     }
-    /// At a castle one was at it for five minutes after the other three were done with theirs. So the rest is shared out again.
+    /// At a castle one was at it for five minutes after the other three were done with theirs. So the rest is shared out again. In
+    /// later rounds too, where one of them has all that the last look has found.
     fn shares_again(&mut self, desk: &mut Desk, got: &Goods) {
-        if self.gathers || self.shared >= SHARES || desk.now - self.shared_at < SHARE_AFTER || self.sharers.len() < 2 || !self.parts.iter().all(|p| p.only.is_some()) { return; }
+        if self.gathers || self.site.want.len() <= LARGE || self.shared >= SHARES || desk.now - self.shared_at < SHARE_AFTER { return; }
+        if self.cut.all || !(self.swept && self.joined) || !self.parts.iter().all(|p| p.need.as_ref().is_some_and(|n| n.is_empty())) { return; }
         let open: Vec<&Part> = (0..self.parts.len()).filter(|i| !self.settled(*i, got)).map(|i| &self.parts[i]).collect();
-        let idle = self.sharers.iter().filter(|b| self.near(desk, b) && !open.iter().any(|p| p.only.as_ref() == Some(b))).count();
+        let all: BTreeSet<String> = self.sharers.iter().chain(&self.helped).filter(|b| self.near(desk, b)).cloned().collect();
+        let idle = all.iter().filter(|b| !open.iter().any(|p| p.only.as_ref() == Some(b) || p.by.as_ref().is_some_and(|o| o.0 == **b))).count();
         if idle == 0 || open.iter().map(|p| p.extra).sum::<u32>() < SHARE_AGAIN { return; }
-        self.climbed.extend(self.sharers.iter().cloned());
+        self.climbed.extend(all);
         self.climbed.extend(self.parts.iter().filter_map(|p| p.only.clone()));
         self.let_go(desk);
         self.sweep(desk);
-        (self.gathers, self.steps, self.shared, self.shared_at) = (true, BTreeSet::new(), self.shared + 1, desk.now);
+        (self.gathers, self.steps, self.shared, self.shared_at, self.worked) = (true, BTreeSet::new(), self.shared + 1, desk.now, true);
         for p in &mut self.parts { p.tries = TRIES - 1; }
     }
     /// Asks for a look at every part that nobody has looked at. Says whether some are still open.
@@ -1094,6 +1097,7 @@ mod tests {
         let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
         b.climbed = ids.iter().cloned().collect();
         assert!(b.sweep(desk));
+        b.swept = true;
         let all: Vec<Pos> = s.area.all().step_by(s.area.all().count() / 100).take(100).collect();
         for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 100, None); }
         (b.gathers, b.steps) = (true, all.iter().copied().collect());
@@ -1108,6 +1112,11 @@ mod tests {
         b.parts[0].extra = SHARE_AGAIN - 1;
         b.plan(desk, &ids);
         assert!(!b.gathers, "so few are for one");
+        // That is how it looks after a later look, when one of them has found all of it.
+        for p in &mut b.parts { p.zone = None; }
+        b.parts.truncate(1);
+        b.sharers.clear();
+        b.helped = ids.iter().cloned().collect();
         b.parts[0].extra = rest.len() as u32;
         b.plan(desk, &ids);
         assert!(b.gathers && b.parts.len() == 4 && b.parts.iter().all(|p| p.need.is_none()), "all of them are asked again");
