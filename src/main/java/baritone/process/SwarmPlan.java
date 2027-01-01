@@ -20,6 +20,7 @@ package baritone.process;
 import baritone.Baritone;
 import baritone.api.schematic.ISchematic;
 import baritone.api.schematic.IStaticSchematic;
+import baritone.api.utils.BetterBlockPos;
 import baritone.process.swarm.SwarmBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -368,6 +369,26 @@ final class SwarmPlan implements ISchematic {
             }
         }
         return false;
+    }
+
+    /**
+     * All of the rooms without a way out that something to climb on is left in
+     */
+    Set<Long> roomsWith(final Stream<BetterBlockPos> steps) {
+        final Set<Long> all = this.rooms();
+        final Set<Long> found = new HashSet<>();
+        final Deque<BlockPos> next = new ArrayDeque<>();
+        steps.forEach(pos -> Stream.of(pos, pos.below()).filter(at -> all.contains(at.asLong()) && found.add(at.asLong())).forEach(next::add));
+        while (!next.isEmpty()) {
+            final BlockPos pos = next.poll();
+            for (final Direction side : Direction.values()) {
+                final BlockPos beside = pos.relative(side);
+                if (all.contains(beside.asLong()) && found.add(beside.asLong())) {
+                    next.add(beside);
+                }
+            }
+        }
+        return found;
     }
 
     /**
