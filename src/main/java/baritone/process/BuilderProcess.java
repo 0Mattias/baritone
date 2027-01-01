@@ -3905,6 +3905,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private CalculationContext walkOnly(LongOpenHashSet mayGo, BuilderCalculationContext mayClimbBeside, boolean mayOpen) {
         LongOpenHashSet placed = mayOpen ? new LongOpenHashSet(ours) : null; // the search runs beside the game
         PlanTops above = keepsStepsInPlan() ? planTops() : null;
+        boolean mayDrop = part && tidies;
         return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
@@ -3923,6 +3924,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return super.breakCostMultiplierAt(x, y, z, current) * Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
                 }
                 return mayGo.contains(BetterBlockPos.longHash(x, y, z)) ? super.breakCostMultiplierAt(x, y, z, current) : COST_INF;
+            }
+
+            @Override
+            public boolean dropsThrough(int x, int y, int z, BlockState current) {
+                return mayDrop && (current.getBlock() instanceof AirBlock || mayGo.contains(BetterBlockPos.longHash(x, y, z)));
             }
         };
     }
@@ -7763,6 +7769,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean keepsAll; // not only what isKept, but everything that's right
         private final boolean pretends; // to have something to place
         private final boolean keepsGapsOpen;
+        private final boolean dropsThrough; // in a tower that it has closed above itself there may be no other way down
         private final boolean staysInside; // the rooms come first, and then what stands outside from the ground
         private final double placeIncorrectCost;
         private final SwarmPlan buildsTogether = partOf;
@@ -7786,6 +7793,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
             this.keepsGapsOpen = hasThrowaway && !closesGaps;
             this.staysInside = BuilderProcess.this.staysInside();
+            this.dropsThrough = part && tidies;
             boolean forGood = carried.stream()
                     .filter(block -> Baritone.settings().acceptableThrowawayItems.value.contains(block.asItem()))
                     .anyMatch(block -> !mayBreak(this, block.defaultBlockState()));
@@ -7929,6 +7937,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
             double again = (staysInside || part && leavesSteps) && partOf.isHighOutside(x, y, z) ? staysInside ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
             return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
+        }
+
+        @Override
+        public boolean dropsThrough(int x, int y, int z, BlockState current) {
+            return dropsThrough && (current.getBlock() instanceof AirBlock || isThrowawayInTheWay(current, getSchematic(x, y, z, current)));
         }
 
         @Override
