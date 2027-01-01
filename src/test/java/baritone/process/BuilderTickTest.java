@@ -3177,6 +3177,48 @@ public class BuilderTickTest {
     }
 
     /**
+     * The log in the middle of a heap has air below it and is only upright from a click from there, so one of four put dirt there.
+     * Back up on top it looked like a step left in a room, and was taken out again, for ever
+     */
+    @Test
+    public void leavesWhatHasToBeClickedOnBelowIt() {
+        String[] rows = {"LL.L", "G.CL", "LGGG", "...G", ".C.G", "L.CG", "...C", "L..G", "G.LL", "LC.C", "CGG.", "L.G.", "...L", "CL.G", "LL.C", ".GLG", "LGLC", "GGG.", "....", "....", ".LC.", ".L.G", "G...", "GCL."};
+        BlockState[][][] heap = new BlockState[4][6][4];
+        for (int i = 0; i < rows.length; i++) {
+            for (int x = 0; x < 4; x++) {
+                char there = rows[i].charAt(x);
+                heap[x][i % 6][i / 6] = (there == 'L' ? Blocks.OAK_LOG : there == 'G' ? Blocks.GLASS : there == 'C' ? Blocks.CHEST : Blocks.AIR).defaultBlockState();
+            }
+        }
+        place(heap, new Vec3i(8, 64, 8));
+        for (int x = 8; x < 12; x++) {
+            for (int z = 8; z < 14; z++) {
+                put(x, 63, z, Blocks.STONE);
+                put(x, 67, z, Blocks.AIR);
+            }
+        }
+        put(9, 66, 9, Blocks.AIR);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_LOG, 30));
+        player.getInventory().setItem(1, new ItemStack(Items.GLASS, 30));
+        player.getInventory().setItem(2, new ItemStack(Items.CHEST, 15));
+        player.getInventory().setItem(3, new ItemStack(Items.DIRT, 30));
+        SwarmPlan all = new SwarmPlan(new StaticSchematic(heap), new int[]{8, 64, 8}, new SwarmBox(5, 61, 5, 14, 70, 16), new HashSet<>());
+        standAt(8, 67, 9);
+        builder.buildPart("heap", all, new Vec3i(all.site.minX, all.site.minY, all.site.minZ));
+        builder.onTick(false, true);
+        put(9, 65, 9, Blocks.DIRT);
+        for (int i = 0; i < 3; i++) {
+            builder.onTick(false, false); // on its way up
+        }
+        for (int i = 0; i < 3; i++) {
+            builder.onTick(false, true);
+            Object target = TestBaritone.get(LookBehavior.class, baritone.getLookBehavior(), "target");
+            Rotation look = (Rotation) TestBaritone.get(target.getClass(), target, "rotation");
+            assertTrue("looks down at it, " + look, look.getPitch() < 60);
+        }
+    }
+
+    /**
      * Of four that had built a keep the last one was in its top room, and did that for as long as anybody looked
      */
     @Test
