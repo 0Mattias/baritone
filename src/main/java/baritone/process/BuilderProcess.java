@@ -7734,9 +7734,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final LongOpenHashSet steps = new LongOpenHashSet(); // those of dirt go like any other
         private LongOpenHashSet leaves; // the room we're in, when it's about to be closed. what we'd climb on in there would stay
         private boolean leavesAtTheBottom; // not even when there's no other way than through the wall, as there's one that takes nothing to climb on
+        private final List<AABB> standingAbout; // with a friend's shoulder in it nothing can be placed there. it hopped on that spot for minutes
 
         public BuilderCalculationContext() {
             super(BuilderProcess.this.baritone, true); // wew lad
+            this.standingAbout = !part ? Collections.emptyList() : ctx.world().players().stream()
+                    .filter(player -> player != ctx.player() && !player.isSpectator() && player.getX() == player.xo && player.getY() == player.yo && player.getZ() == player.zo)
+                    .map(player -> player.getBoundingBox().deflate(1e-3)).collect(Collectors.toList());
             this.placeable = approxPlaceable(9);
             this.schematic = BuilderProcess.this.schematic;
             this.originX = origin.getX();
@@ -7833,6 +7837,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         @Override
         public double costOfPlacingAt(int x, int y, int z, BlockState current) {
             if (!mayPlaceAt(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
+                return COST_INF;
+            }
+            if (!standingAbout.isEmpty() && standingAbout.stream().anyMatch(body -> body.intersects(x, y, z, x + 1, y + 1, z + 1))) {
                 return COST_INF;
             }
             BlockState sch = getSchematic(x, y, z, current);
