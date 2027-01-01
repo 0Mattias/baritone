@@ -340,6 +340,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final int COMES_BACK_FOR_EVER = 3;
     private boolean stepsWait = true; // until there's no way to those
     private boolean someStepsWait;
+    private Set<BetterBlockPos> laterDown = Collections.emptySet(); // of a part's steps, see goesFromTheTop
+    private Set<BetterBlockPos> nowDown = Collections.emptySet();
+    private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
+    private static final int STEPS_AT_ONCE = 3; // so many layers of them
     // that was only what we've broken on the way to something else, like to a step in the room below. if that were no reason
     // to go on, we'd turn round, close it, and break it again
     private boolean onlyCloses;
@@ -584,6 +588,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.lastHoles = null;
         this.mayShutIn = false;
         this.noWayForPart = false;
+        laterDown = Collections.emptySet();
+        nowDown = Collections.emptySet();
+        noWayDown.clear();
         baritone.getPathingControlManager().orderGiven(this);
         this.name = name;
         this.dimension = null;
@@ -2323,6 +2330,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
         boolean onlyWalked = part && takesFootingDown; // that found no way says nothing about the others
+        if (calcFailed && !onlyWalked && !laterDown.isEmpty()) {
+            noWayDown.addAll(nowDown); // then the others first
+            calcFailed = false;
+        }
         noWayToAny = calcFailed && mayBreakKept && !onlyWalked;
         if (noWayToAny) {
             noWayForPart = true;
@@ -3703,7 +3714,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         BetterBlockPos feet = ctx.playerFeet();
         BetterBlockPos below = feet.below();
-        Set<BetterBlockPos> first = tops;
+        int highest = part ? tops.stream().mapToInt(pos -> pos.y).max().orElse(0) : Integer.MIN_VALUE;
+        Set<BetterBlockPos> first = part ? tops.stream().filter(pos -> pos.y > highest - STEPS_AT_ONCE).collect(Collectors.toSet()) : tops;
         List<BetterBlockPos> standsOn = new ArrayList<>();
         boolean stepsBack = keepsRows && !stepsBackTo.isEmpty() && !stepsBackTo.contains(below) && footing.keySet().containsAll(stepsBackTo) && below.y >= tops.stream().mapToInt(pos -> pos.y).max().orElse(0) - 1;
         boolean leadsOn = false;
@@ -3760,7 +3772,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (isSafeToCancel && standsStill() && stands.stream().anyMatch(goal -> goal.isInGoal(feet.x, feet.y, feet.z))) {
             standsInVain.add(new BlockPos(feet)); // it can't be seen from there
         }
-        goesByRows = first.size() < tops.size() || stepsBack;
+        goesByRows = !part && first.size() < tops.size() || stepsBack;
         if (stepsBack) {
             stands.clear();
             stepsBackTo.addAll(standsOn);
@@ -4381,6 +4393,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * goes first. Of what we're up on just now we know it right away
      */
     private boolean waitsForOneAbove(BetterBlockPos pos, BlockState current, BlockState desired) {
+        if (laterDown.contains(pos)) {
+            return true;
+        }
         if (!stepsWait || !isThrowawayInTheWay(current, desired)) {
             return false;
         }
@@ -4403,6 +4418,23 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             staysUpOn.remove(pos);
         }
         return waits;
+    }
+
+    /**
+     * One of several that built a keep was up on its roof and took away what was closest. So he came down with it, put up
+     * a pillar all the way to what he had left up there, and fell off it
+     */
+    private void goesFromTheTop(BuilderCalculationContext bcc, Set<BetterBlockPos> steps) {
+        laterDown = Collections.emptySet();
+        nowDown = Collections.emptySet();
+        List<BetterBlockPos> some = steps.stream().filter(pos -> !noWayDown.contains(pos)).collect(Collectors.toList());
+        if (!part || some.isEmpty() || steps.stream().anyMatch(pos -> !isThrowawayInTheWay(bcc.bsi.get0(pos), Blocks.AIR.defaultBlockState()))) {
+            return;
+        }
+        int top = some.stream().mapToInt(pos -> pos.y).max().getAsInt();
+        nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
+        laterDown = new HashSet<>(steps);
+        laterDown.removeAll(nowDown);
     }
 
     private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
@@ -5240,6 +5272,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         stepsWait |= keepsSteps;
         noteWhatComesBack(bcc);
         goFirst = keepsSteps ? Collections.emptyList() : toBreakAt.keySet().stream().filter(pos -> changed.getOrDefault(pos, 0) < CHANGED_TOO_OFTEN).collect(Collectors.toList());
+        goesFromTheTop(bcc, keepsSteps ? Collections.emptySet() : toBreakAt.keySet());
         someStepsWait = toBreakAt.keySet().removeIf(pos -> waitsForOneAbove(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         onlyToBreak = keepsSteps ? Collections.emptyList() : new ArrayList<>(toBreakAt.values());
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
