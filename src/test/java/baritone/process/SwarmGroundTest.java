@@ -1655,6 +1655,48 @@ public class SwarmGroundTest {
         assertTrue("then the other: " + goal, goal.toString().contains("y=64") && !goal.toString().contains("y=80"));
     }
 
+    /**
+     * At a castle it climbed up in the yard for what was left between the towers. The first step that it put down there was
+     * one inside the walls, and until those are gone it puts up none higher outside. So it turned round after four of them, went
+     * down again, and so on for half an hour
+     */
+    @Test
+    public void goesOnUpFromAYard() {
+        final BlockState[][][] castle = new BlockState[6][6][12];
+        for (int x = 0; x < 6; x++) {
+            for (int z = 0; z < 6; z++) {
+                Arrays.fill(castle[x][z], Blocks.AIR.defaultBlockState());
+                final int high = x == 0 && z == 0 ? 12 : x % 5 == 0 || z % 5 == 0 ? 3 : 0;
+                for (int y = 0; y < high; y++) {
+                    castle[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("castle.schem", castle);
+        this.yard.put(6, 75, 6, Blocks.DIRT);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.stand(8, 64, 8);
+        this.start(SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{6, 75, 6})));
+        PathingCommand command = this.builderTick(false);
+        for (int tick = 0; tick < 20 && !this.mayClimbTo(command, 70); tick++) {
+            command = this.builderTick(true);
+        }
+        assertTrue("up there it goes", this.mayClimbTo(command, 70));
+        for (int y = 64; y < 68; y++) {
+            this.ground.isPlacing(new BlockPos(8, y, 8), new ItemStack(Items.DIRT));
+            this.yard.put(8, y, 8, Blocks.DIRT);
+            this.builder.onFooting(new BetterBlockPos(8, y, 8));
+            this.yard.stand(8, y + 1, 8);
+            command = this.builderTick(false);
+            assertTrue("and on from " + y, this.mayClimbTo(command, 70));
+        }
+    }
+
+    private boolean mayClimbTo(final PathingCommand command, final int y) {
+        return command instanceof final PathingCommandContext there && (Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown") && there.desiredCalcContext.costOfPlacingAt(3, y, 8, Blocks.AIR.defaultBlockState()) < COST_INF;
+    }
+
     private void walksShortOf(final Goal goal, final BetterBlockPos end) {
         final PathingBehavior pathing = this.yard.baritone.getPathingBehavior();
         final IPath way = new IPath() {
