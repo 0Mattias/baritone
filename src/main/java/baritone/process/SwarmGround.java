@@ -814,6 +814,7 @@ final class SwarmGround implements SwarmWork.Ground {
             progress.need = this.counted.need;
             progress.extra = this.counted.extra;
             progress.left = this.counted.left;
+            progress.told = (int) task.steps.stream().filter(step -> this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]))).count();
             progress.done = this.counted.done;
             if (progress.done && this.doorsOpen > 0) { // the last thing of all, it may have gone in there for a drop
                 progress.done = false;
