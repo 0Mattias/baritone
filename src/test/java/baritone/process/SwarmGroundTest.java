@@ -72,6 +72,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -1699,6 +1700,51 @@ public class SwarmGroundTest {
                 assertTrue("on from " + y + ": " + goal, goal.toString().contains("y=87") && !goal.toString().contains("y=6"));
             }
         }
+    }
+
+    /**
+     * There had been no way to what was left on top of the tower, and then there was one. The first step that it climbed on
+     * was the only one that it hadn't tried yet, so that went, and so on all around the castle
+     */
+    @Test
+    public void goesOnUpToTheOneThatThereWasNoWayTo() {
+        this.castle(24, 87);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        TestBaritone.set(BuilderProcess.class, this.builder, "noWayDown", new HashSet<>(Set.of(new BetterBlockPos(6, 87, 6))));
+        this.builderTick(false);
+        this.climbsOnto(64);
+        for (int tick = 0; tick < 3; tick++) {
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue("" + goal, goal.toString().contains("y=87") && !goal.toString().contains("y=64"));
+        }
+    }
+
+    /**
+     * It broke a window to get at a step under the roof. As soon as it was through it turned round to put the window back
+     */
+    @Test
+    public void leavesTheWindowOpenUntilItHasTheStep() {
+        this.castle(24, 87);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_PLANKS, 64));
+        this.builderTick(false);
+        this.yard.put(5, 66, 8, Blocks.AIR);
+        for (int tick = 0; tick < 3; tick++) {
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue("" + goal, ("" + goal).contains("y=87") && !("" + goal).contains("y=66"));
+        }
+        this.yard.put(6, 87, 6, Blocks.AIR);
+        for (int tick = 0; tick < 3; tick++) {
+            this.builderTick(false);
+        }
+        final Goal goal = this.builderTick(false).goal;
+        assertTrue("then it closes it: " + goal, goal == null || goal.toString().contains("y=66"));
     }
 
     /**

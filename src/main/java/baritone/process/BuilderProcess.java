@@ -484,6 +484,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean closesFromOutside;
     private LastHoles lastHoles; // as of the last tick. null when there's more to do than those
     private final Set<BetterBlockPos> digsFor = new HashSet<>(); // what there was no room for, see waitsForWorkInside
+    private int ticksOpenForSteps; // what he broke to get to them
+    private static final int MAX_TICKS_OPEN_FOR_STEPS = 600;
     private Set<BetterBlockPos> goesThrough = Collections.emptySet(); // as of this tick, see brokenOnOurWay
     private int wentThroughAt;
     private static final int TICKS_TO_GO_ON = 40;
@@ -4542,18 +4544,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         stepsToGo = steps.size();
         notesFewest(stepsToGo);
-        if (!digsToSteps && (goesBackAndForth || noWayDown.containsAll(steps))) {
+        if (!digsToSteps && goesBackAndForth || noWayDown.containsAll(steps)) { // then again from the top. or the first one that he climbs on would be the only one he hasn't tried yet
             digsToSteps = true;
             noWayDown.clear();
         }
         List<BetterBlockPos> some = steps.stream().filter(pos -> !noWayDown.contains(pos)).collect(Collectors.toList());
-        if (some.isEmpty()) {
-            return;
-        }
         int top = some.stream().mapToInt(pos -> pos.y).max().getAsInt();
         nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
         laterDown = new HashSet<>(steps);
         laterDown.removeAll(nowDown);
+        if (tidies && digsToSteps && ticksOpenForSteps <= MAX_TICKS_OPEN_FOR_STEPS) {
+            digsFor.addAll(nowDown); // or he'd turn round in the hole that he has just made, to close it from outside
+        }
     }
 
     /**
@@ -5285,6 +5287,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             bcc.leaves = room.roomAround(feet);
         }
         digsFor.removeIf(pos -> !incorrectPositions.contains(pos) || gaveUpOn(pos));
+        ticksOpenForSteps = undone.isEmpty() ? 0 : part && !digsFor.isEmpty() ? ticksOpenForSteps + 1 : ticksOpenForSteps;
+        if (ticksOpenForSteps > MAX_TICKS_OPEN_FOR_STEPS) {
+            digsFor.clear();
+        }
         List<BetterBlockPos> waiting = new ArrayList<>();
         List<Goal> onceWeAreThrough = new ArrayList<>();
         placeable.forEach(pos -> {
@@ -5380,7 +5386,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (toPlace.isEmpty() && onlySteps) {
             digsFor.addAll(nearestWithGoals(noRoom, pos -> standsToGetTo(bcc, pos, ours.isEmpty() || noWayInWith == built), toPlace)); // what we've built ourselves goes first, that gets back there
         }
-        if (toPlace.isEmpty() && onlySteps && !turnedUnknown && !waiting.isEmpty()) {
+        if (toPlace.isEmpty() && onlySteps && !turnedUnknown && !waiting.isEmpty() && (!part || toBreakAt.keySet().stream().noneMatch(digsFor::contains))) {
             digsFor.clear(); // it can't be done, so at least leave no hole
             lastHoles = null;
             waiting.forEach(pos -> toPlace.add(placementGoal(pos, bcc)));
