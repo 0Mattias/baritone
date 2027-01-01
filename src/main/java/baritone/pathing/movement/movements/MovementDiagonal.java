@@ -37,6 +37,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 
@@ -286,6 +287,12 @@ public class MovementDiagonal extends Movement {
             if (MovementHelper.isClimbable(startIn)) {
                 // edging around doesn't work if doing so would climb a ladder or vine instead of moving sideways
                 return;
+            }
+            boolean overX = optionA != 0; // the way that we lean out before we're past the corner
+            // where we go one down anyway the low side is only halfway there
+            if (!descend && fromDownBlock instanceof StairBlock && !MovementHelper.canWalkOn(context, overX ? destX : x, y - 1, overX ? z : destZ, overX ? cuttingOver2 : cuttingOver1)
+                    && !MovementHelper.isFullAtTheEdge(fromDown, overX ? destX - x : 0, overX ? 0 : destZ - z)) {
+                return; // we'd step down on the low side of the stairs, and from there into the hole
             }
         } else {
             // only can sprint if not edging around

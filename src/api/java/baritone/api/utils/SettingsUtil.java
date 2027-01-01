@@ -442,7 +442,7 @@ public class SettingsUtil {
         ),
         ITEM(
             Item.class,
-                str -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(str.trim())).map(Holder.Reference::value).orElse(null),
+                str -> BuiltInRegistries.ITEM.get(ResourceLocation.parse(BlockUtils.currentName(str.trim()))).map(Holder.Reference::value).orElse(null),
                 item -> BuiltInRegistries.ITEM.getKey(item).toString()
         ),
         LIST() {

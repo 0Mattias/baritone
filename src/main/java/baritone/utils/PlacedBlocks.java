@@ -84,15 +84,19 @@ public final class PlacedBlocks {
 
     /**
      * We've clicked on a block, and the client has already done what it thinks will come of it
+     *
+     * @return Where the one that a movement wanted is there now, or {@code null}
      */
-    public void onClick(int sequence) {
+    public BetterBlockPos onClick(int sequence) {
         if (wanted != null && MovementHelper.canWalkOn(ctx, wanted)) {
             placed = wanted;
             click = sequence;
             answered = false;
             ticksWaited = 0;
             wanted = null;
+            return placed;
         }
+        return null;
     }
 
     /**
@@ -140,6 +144,19 @@ public final class PlacedBlocks {
     }
 
     /**
+     * The same for a step that we're about to drop two onto. Without it we'd fall from up here, so only what is right
+     * below it would do
+     */
+    public boolean mustWaitForStepBelow(BetterBlockPos pos) {
+        if (answered || !pos.equals(placed) || hasWaitedLongEnough() || ctx.player().getAbilities().invulnerable
+                || inDoubt == 0 && MovementHelper.canWalkOn(ctx, pos.below())) {
+            return false;
+        }
+        ticksWaited++;
+        return true;
+    }
+
+    /**
      * For a movement that asks in every tick before it leans out from the block below us, the top of a pillar mostly. We'd
      * only land on the one under it, but not when we're half over the edge
      */
@@ -154,7 +171,7 @@ public final class PlacedBlocks {
     /**
      * Whether we'd get hurt if we were on top of this block and it wasn't there
      */
-    static boolean hurtsToFallPast(IPlayerContext ctx, BetterBlockPos pos) {
+    public static boolean hurtsToFallPast(IPlayerContext ctx, BetterBlockPos pos) {
         if (ctx.player().getAbilities().invulnerable) {
             return false; // creative
         }

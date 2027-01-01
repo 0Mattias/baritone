@@ -23,6 +23,7 @@ import baritone.api.schematic.FillSchematic;
 import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMeta;
+import baritone.api.utils.BlockUtils;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.Rotation;
 import baritone.utils.schematic.StaticSchematic;
@@ -30,6 +31,7 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Input;
@@ -37,8 +39,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CopperGolemStatueBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -53,6 +57,7 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.OptionalInt;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -238,5 +243,27 @@ public class BuilderPlacementTest {
         assertFalse("it would face north", builder.mayClick(placement, wanted));
         turnedTo = new Rotation(-60, 40);
         assertTrue("west", builder.mayClick(placement, wanted));
+    }
+
+    /**
+     * The game puts the pose that the item has into the block, whatever the block itself says it would be
+     */
+    @Test
+    public void aStatueKeepsThePoseItWasFoundIn() throws Exception {
+        Block statue = BlockUtils.stringToBlockRequired("copper_golem_statue");
+        BlockState standing = statue.defaultBlockState();
+        BlockState star = standing.setValue(CopperGolemStatueBlock.POSE, CopperGolemStatueBlock.Pose.STAR);
+        for (CopperGolemStatueBlock.Pose pose : CopperGolemStatueBlock.Pose.values()) {
+            for (BlockState wanted : new BlockState[]{star, standing}) {
+                start(file(wanted), statue.asItem(), wanted);
+                ItemStack stack = new ItemStack(statue.asItem());
+                stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(CopperGolemStatueBlock.POSE, pose));
+                world.player().getInventory().setItem(0, stack);
+                assertEquals(pose.toString(), pose == wanted.getValue(CopperGolemStatueBlock.POSE), places(wanted, floor(), 0));
+            }
+        }
+        assertTrue("worth going there with a star", BuilderProcess.canTurnOutAs(star.setValue(CopperGolemStatueBlock.FACING, Direction.EAST), BlockItemStateProperties.EMPTY.with(CopperGolemStatueBlock.POSE, CopperGolemStatueBlock.Pose.STAR)));
+        assertFalse("not with a standing one", BuilderProcess.canTurnOutAs(star, BlockItemStateProperties.EMPTY));
+        assertFalse("nor the other way round", BuilderProcess.canTurnOutAs(standing, BlockItemStateProperties.EMPTY.with(CopperGolemStatueBlock.POSE, CopperGolemStatueBlock.Pose.STAR)));
     }
 }

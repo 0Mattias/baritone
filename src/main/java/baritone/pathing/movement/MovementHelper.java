@@ -1355,4 +1355,8 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         return blocks;
     }
+
+    static boolean isSteppingOnMagma(IPlayerContext ctx) {
+        return steppingOnBlocks(ctx).stream().anyMatch(block -> ctx.world().getBlockState(block).is(Blocks.MAGMA_BLOCK));
+    }
 }

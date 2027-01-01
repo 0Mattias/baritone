@@ -300,6 +300,10 @@ public final class ChunkPacker {
         if (block instanceof AirBlock || block instanceof TallGrassBlock || block instanceof DoublePlantBlock || block instanceof FlowerBlock) {
             return PathingBlockType.AIR;
         }
+        // what lies and grows on the ground since 1.21.5, a lot of it under trees
+        if (block == Blocks.LEAF_LITTER || block == Blocks.WILDFLOWERS || block == Blocks.BUSH || block == Blocks.FIREFLY_BUSH || block == Blocks.SHORT_DRY_GRASS || block == Blocks.TALL_DRY_GRASS) {
+            return PathingBlockType.AIR;
+        }
 
         return PathingBlockType.SOLID;
     }
