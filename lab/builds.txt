@@ -324,3 +324,16 @@ i54.26.1 d3940f5ce8cc2cdff56787caf24ec6a57f7749b5 26.1.2 claude/fork-next-38-26.
 i54.26.2 7f0b90501ccb069e6add5ca37942cc231f20f5b5 26.2 claude/fork-next-38-26.2: group 38 as the review reads it
 i55 e9eb95754ab21d73ea14140d4c47bbaced24cdc2 claude/fork-next-39: goes through the wall for what is closed in there
 i56 a7e7fe9a53fe40f4481767169b40fb4be6f8ce0c claude/fork-next-39: climbs for the last of its steps, and takes one five above from the ground
+i56.1.21.5 5cc9383cd1224654b3ecfaad4c09b5cca8935af6 1.21.5 claude/fork-next-39-1.21.5: group 39
+i56.1.21.8 0349cdaa91d8dc963cb78cb1aad0774aa154a36b 1.21.8 claude/fork-next-39-1.21.8: group 39
+i56.1.21.10 72e4cb1e412fcb70a569a22fa76e9fe70b42672e 1.21.10 claude/fork-next-39-1.21.10: group 39
+i56.1.21.11 44f13a65b1800d100d2e0c3e7badea9fab80d2d2 1.21.11 claude/fork-next-39-1.21.11: group 39
+i56.26.1 4bfe4d0b71b3394e80c363c9812207932511714a 26.1.2 claude/fork-next-39-26.1: group 39
+i56.26.2 1dc3b1188f27668ba6c28440216e21482b4cdfce 26.2 claude/fork-next-39-26.2: group 39
+i57 ddd548e5e6990ad8ee8c9c8440f308d09d4050f8 claude/fork-next-39: group 39 whole
+i57.1.21.5 5b57e8a7da2f4faa6c9ea315de23abacd37d7b6e 1.21.5 claude/fork-next-39-1.21.5: group 39 whole
+i57.1.21.8 898a35923464b299a55f504835b794ffb114ef98 1.21.8 claude/fork-next-39-1.21.8: group 39 whole
+i57.1.21.10 17a27162742153ebc5d580192afc6a5ee1dd8344 1.21.10 claude/fork-next-39-1.21.10: group 39 whole
+i57.1.21.11 5e63ef883eb9c3fa9c4649f95a8071ee37d1fe64 1.21.11 claude/fork-next-39-1.21.11: group 39 whole
+i57.26.1 dab3f79f6b5430b1983693327408202be0015f82 26.1.2 claude/fork-next-39-26.1: group 39 whole
+i57.26.2 ab2539ea6785f9c123eae367cd2fefc66960cb11 26.2 claude/fork-next-39-26.2: group 39 whole
