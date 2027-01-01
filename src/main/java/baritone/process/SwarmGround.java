@@ -740,6 +740,10 @@ final class SwarmGround implements SwarmWork.Ground {
                 progress.left = this.doorsOpen;
             }
         }
+        if (task.leave && progress.counted && !progress.done && progress.need.isEmpty() && this.doorsOpen == 0) {
+            progress.noWay = true; // it would go down for one, and dig its way up again through the walls
+            return progress;
+        }
         // something to stand on may have to go further away, on a slope for instance
         progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
         progress.gaveUp = this.builder().isBuildingPart() && this.builder().isPaused();
@@ -831,7 +835,6 @@ final class SwarmGround implements SwarmWork.Ground {
     private void build(final SwarmTask task) {
         this.again = TICKS_BEFORE_AGAIN;
         this.builder().buildPart(task.file, this.plan, new BlockPos(this.plan.site.minX, this.plan.site.minY, this.plan.site.minZ));
-        this.builder().leaveSteps(task.leave);
     }
 
     /**
