@@ -351,6 +351,6 @@ public class CalculationContext {
     }
 
     public final boolean mayPlaceAt(int x, int y, int z) {
-        return !isPossiblyProtected(x, y, z) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
+        return (refused == null || !refused.contains(x, y, z)) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
     }
 }
