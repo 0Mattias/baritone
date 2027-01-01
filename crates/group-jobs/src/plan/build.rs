@@ -133,7 +133,7 @@ pub struct Build {
 }
 
 /// How often it is looked over before the planner says that something keeps going wrong.
-const ROUNDS: u32 = 6;
+const ROUNDS: u32 = 8;
 /// Nobody could get there this often: leave it out.
 const TRIES: u32 = 4;
 /// Blocks to climb and bridge with.
