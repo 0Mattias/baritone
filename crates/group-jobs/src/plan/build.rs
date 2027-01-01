@@ -133,6 +133,10 @@ pub struct Build {
     gathers: bool,
     steps: BTreeSet<Pos>,
     keeper: Option<String>,
+    /// Who took part in that, when, and how often they shared it out.
+    sharers: Vec<String>,
+    shared_at: i64,
+    shared: u32,
     /// What they have taken to climb with, which may be nothing that the building is made of.
     lent: BTreeSet<Item>,
     /// Since when they bring that back.
@@ -153,6 +157,10 @@ const SCAFFOLD_LEAST: u32 = 12;
 const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
 /// For fewer steps than this nobody else sets out to take them down. But whoever still stands on one has to come down from it.
 const ENOUGH_STEPS: usize = 6;
+/// With so many left while others have nothing to do they are shared out again. So long after the last time, and so often.
+const SHARE_AGAIN: u32 = 15;
+const SHARE_AFTER: i64 = 600;
+const SHARES: u32 = 5;
 /// A storey to clear up is at least this high.
 const HIGH_SLICE: i32 = 6;
 /// So long those further up let the others pass who go further down. They'd take the stairs away under them.
@@ -181,7 +189,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, ways: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![], promised: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], shared_at: 0, shared: 0, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -520,7 +528,10 @@ impl Build {
         // all the dirt inside.
         let (Some(who), true) = (who, !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
         self.let_go(desk);
+        self.shared_at = desk.now;
+        self.keeper = None;
         let mut near: Vec<String> = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| self.near(desk, o)).collect();
+        self.sharers = near.clone();
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
         let all = self.levels(desk, &near);
@@ -545,6 +556,19 @@ impl Build {
         }
         self.parts = vec![p];
         self.keeper = Some(who);
+    }
+    /// At a castle one was at it for five minutes after the other three were done with theirs. So the rest is shared out again.
+    fn shares_again(&mut self, desk: &mut Desk, got: &Goods) {
+        if self.gathers || self.shared >= SHARES || desk.now - self.shared_at < SHARE_AFTER || self.sharers.len() < 2 || !self.parts.iter().all(|p| p.only.is_some()) { return; }
+        let open: Vec<&Part> = (0..self.parts.len()).filter(|i| !self.settled(*i, got)).map(|i| &self.parts[i]).collect();
+        let idle = self.sharers.iter().filter(|b| self.near(desk, b) && !open.iter().any(|p| p.only.as_ref() == Some(b))).count();
+        if idle == 0 || open.iter().map(|p| p.extra).sum::<u32>() < SHARE_AGAIN { return; }
+        self.climbed.extend(self.sharers.iter().cloned());
+        self.climbed.extend(self.parts.iter().filter_map(|p| p.only.clone()));
+        self.let_go(desk);
+        self.sweep(desk);
+        (self.gathers, self.steps, self.shared, self.shared_at) = (true, BTreeSet::new(), self.shared + 1, desk.now);
+        for p in &mut self.parts { p.tries = TRIES - 1; }
     }
     /// Asks for a look at every part that nobody has looked at. Says whether some are still open.
     fn look(&mut self, desk: &mut Desk) -> bool {
@@ -619,6 +643,8 @@ impl Job for Build {
         if self.round > 0 && !looking && !self.joined { self.let_go(desk); self.join(); }
         if self.gathers && !looking { self.gather(desk); }
         let got = self.got(desk);
+        if !looking { self.shares_again(desk, &got); }
+        let looking = looking || self.gathers;
         // What is just being carried counts twice or not at all for a moment, so it has to stay that way.
         if looking || total(&self.missing(&got)) >= total(&self.short) { self.better = None; }
         else if desk.now - *self.better.get_or_insert(desk.now) > 60 { (self.short, self.better) = (Goods::new(), None); for p in &mut self.parts { (p.tries, p.last, p.not_before) = (0, u32::MAX, 0); } }
@@ -1056,6 +1082,40 @@ mod tests {
             }
             assert_eq!(work.iter().map(|w| w.3.len()).sum::<usize>(), b.steps.len(), "every one of them");
         }
+    }
+    /// At a castle one was at it for five minutes after the other three were done with theirs.
+    #[test]
+    fn shares_the_rest_out_again_when_the_others_are_done() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+        b.climbed = ids.iter().cloned().collect();
+        assert!(b.sweep(desk));
+        let all: Vec<Pos> = s.area.all().step_by(s.area.all().count() / 100).take(100).collect();
+        for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 100, None); }
+        (b.gathers, b.steps) = (true, all.iter().copied().collect());
+        b.plan(desk, &ids);
+        assert_eq!(b.parts.len(), 4);
+        let rest: Vec<Pos> = b.parts[0].zone.as_ref().unwrap().1.clone();
+        for p in &mut b.parts[1..] { p.extra = 0; }
+        desk.now += SHARE_AFTER - 1;
+        b.plan(desk, &ids);
+        assert!(!b.gathers, "a moment ago they did");
+        desk.now += 1;
+        b.parts[0].extra = SHARE_AGAIN - 1;
+        b.plan(desk, &ids);
+        assert!(!b.gathers, "so few are for one");
+        b.parts[0].extra = rest.len() as u32;
+        b.plan(desk, &ids);
+        assert!(b.gathers && b.parts.len() == 4 && b.parts.iter().all(|p| p.need.is_none()), "all of them are asked again");
+        for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), rest.len() as u32, None); }
+        b.steps = rest.iter().copied().collect();
+        b.plan(desk, &ids);
+        assert!(!b.gathers && b.parts.len() > 1, "{}", b.parts.len());
+        assert_eq!(b.parts.iter().map(|p| p.zone.as_ref().unwrap().1.len()).sum::<usize>(), rest.len(), "every one of them");
     }
     /// One stood on top of a pile in the stairwell of a keep while another took it out from below, and both were stuck.
     #[test]
