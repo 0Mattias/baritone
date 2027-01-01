@@ -23,6 +23,7 @@ import baritone.api.schematic.IStaticSchematic;
 import baritone.api.schematic.format.ISchematicFormat;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.RotationUtils;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.MovementHelper;
 import baritone.process.swarm.SwarmBox;
@@ -42,6 +43,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
@@ -117,6 +119,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int TICKS_FOR_A_SEARCH = 40;
     private long ticks;
     private long allowedAt; // to dig, or to jump down
+    private final Set<Long> stays = new HashSet<>(); // of what it could have taken away from where it stands
+    private BlockPos takes;
     private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to, or that aren't from building
     private String building; // that it came to last
     private int picksUp; // the drop that it's on its way to
@@ -679,6 +683,11 @@ final class SwarmGround implements SwarmWork.Ground {
             this.doorsOpen = 0;
             this.known = this.plan;
             this.comeTo(task, this.plan);
+            this.takes = null;
+            this.stays.clear();
+            if (!task.steps.isEmpty()) {
+                this.scaffolding.clear(); // the rest is for the others
+            }
             for (final int[] step : task.steps) {
                 if (this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]))) {
                     this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
@@ -747,9 +756,18 @@ final class SwarmGround implements SwarmWork.Ground {
                 progress.left = this.doorsOpen;
             }
         }
-        if (task.leave && progress.counted && !progress.done && progress.need.isEmpty() && this.doorsOpen == 0) {
-            progress.noWay = true; // it would go down for one, and dig its way up again through the walls
-            return progress;
+        if (task.leave && progress.counted && progress.need.isEmpty() && this.doorsOpen == 0) {
+            if (this.isTakingStepsFromHere(task)) {
+                progress.done = false;
+                progress.extra = Math.max(1, progress.extra);
+                progress.left = Math.max(1, progress.left);
+                progress.busy = true; // each of them has its own time
+                return progress;
+            }
+            if (!progress.done) {
+                progress.noWay = true; // it would go down for one, and dig its way up again through the walls
+                return progress;
+            }
         }
         // something to stand on may have to go further away, on a slope for instance
         progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
@@ -768,6 +786,46 @@ final class SwarmGround implements SwarmWork.Ground {
             this.findWhoIsInTheWay(progress);
         }
         return progress;
+    }
+
+    /**
+     * At a big build what it has climbed on stays until the end, and by then it stands all around. What it reaches from where it
+     * has placed its last block takes a moment now, and a climb of its own later on. Not where somebody else is at work
+     */
+    private boolean isTakingStepsFromHere(final SwarmTask task) {
+        final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
+        if (this.takes != null) {
+            if (walk.state() == SwarmWalkProcess.State.GOING) {
+                return true;
+            }
+            this.stays.add(this.takes.asLong()); // gone by now, or there's no getting at it
+            this.takes = null;
+        }
+        if (!ctx.player().onGround() || walk.state() == SwarmWalkProcess.State.PUSHED_ASIDE) {
+            return false;
+        }
+        final BlockPos eyes = BlockPos.containing(ctx.player().getEyePosition());
+        final double reach = ctx.playerController().getBlockReachDistance();
+        this.takes = this.scaffolding.stream().filter(pos -> !this.stays.contains(pos)).map(BlockPos::of)
+                .filter(pos -> pos.distSqr(eyes) <= (reach + 1) * (reach + 1) && task.off.stream().noneMatch(box -> box.has(pos.getX(), pos.getY(), pos.getZ()))
+                        && this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))
+                        && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !this.isStoodOn(pos)
+                        && RotationUtils.reachable(ctx, pos, reach).isPresent())
+                .max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
+        if (this.takes == null) {
+            return false;
+        }
+        this.builder().dropPart();
+        walk.take(this.takes);
+        return true;
+    }
+
+    /**
+     * By itself or by somebody else, or somebody is just jumping up there
+     */
+    private boolean isStoodOn(final BlockPos pos) {
+        final AABB above = new AABB(pos).inflate(0.3, 0, 0.3).expandTowards(0, 2, 0);
+        return ctx.world().players().stream().anyMatch(player -> !player.isSpectator() && player.getBoundingBox().intersects(above));
     }
 
     private boolean isOutOf(final SwarmWork.Progress progress) {
