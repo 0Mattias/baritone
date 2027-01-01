@@ -1821,7 +1821,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     // up there we'd only wall ourselves in. but what we've broken on the way down we close from below, or we'd
                     // climb up there once more, and have to get down through it again
                     boolean wasRight = dy > 0 && !climbing && !swimming && undone.containsKey(new BetterBlockPos(x, y, z));
-                    if (dy > 2 && !wasRight || swimming && dy > 0 && dx == 0 && dz == 0) {
+                    boolean fromBelow = part && dy >= 2 && dy <= 3 && Math.abs(dx) + Math.abs(dz) <= 1 && !climbing && !swimming;
+                    if (dy > 2 && !wasRight && !fromBelow || swimming && dy > 0 && dx == 0 && dz == 0) {
                         continue;
                     }
                     BlockState desired = bcc.getSchematic(x, y, z, bcc.bsi.get0(x, y, z));
@@ -1830,7 +1831,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if ((MovementHelper.isReplaceable(x, y, z, curr, bcc.bsi) || isPartOf(curr, desired)) && !valid(curr, desired, false) && !isOutsideWorld(bcc, y) && !bcc.wouldFallWrong(x, y, z, desired) && !bcc.isPossiblyProtected(x, y, z)) {
-                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !wasRight
+                        fromBelow &= isInCeiling(bcc, new BlockPos(x, y, z), desired);
+                        if (dy > 2 && !wasRight && !fromBelow) {
+                            continue;
+                        }
+                        if ((dy == 2 || dy == 1 && bcc.bsi.get0(x, y + 1, z).getBlock() instanceof AirBlock) && !wasRight && !fromBelow
                                 && !isUpToTheClick(bcc.bsi, new BetterBlockPos(x, y, z), desired) && !onlyHangs(bcc.bsi, new BlockPos(x, y, z), desired)) {
                             continue; // see GoalBeside for those
                         }
@@ -7016,10 +7021,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * One of several closed the last hole in a keep's roof from on top of it, opened it again for its steps in the attic, and so
-     * on. From in there it comes back down on them
+     * on. From in there it comes back down on them, where the plan has a way out
      */
     private boolean isInCeiling(BuilderCalculationContext bcc, BlockPos pos, BlockState desired) {
-        return part && partOf != null && carries(desired.getBlock()) && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 1, pos.getZ()) && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 2, pos.getZ())
+        return part && partOf != null && carries(desired.getBlock()) && !partOf.isShutIn(pos.getX(), pos.getY() - 2, pos.getZ()) && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 1, pos.getZ()) && !partOf.isOutOfTheWalls(pos.getX(), pos.getY() - 2, pos.getZ())
                 && IntStream.rangeClosed(1, 2).allMatch(down -> {
                     BlockState below = bcc.bsi.get0(pos.getX(), pos.getY() - down, pos.getZ());
                     BlockState planned = bcc.getSchematic(pos.getX(), pos.getY() - down, pos.getZ(), below);
