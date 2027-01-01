@@ -472,6 +472,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int wentThroughAt;
     private static final int TICKS_TO_GO_ON = 40;
     private static final double HIGH_OUTSIDE = 40; // for a step that somebody has to climb out there for again at the end
+    private static final double HIGH_OUTSIDE_AT_THE_END = 200; // it may as well open the wall from inside, and close it again
     private static final int FROM_THERE = 5;
     private LongOpenHashSet waitsForBelow; // see waitsForTheLayerBelow, and comesWithTheLayerBelow when it goes up
     private int waitsAt;
@@ -3826,7 +3827,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-                if (mayClimbBeside == null) {
+                if (mayClimbBeside == null || part && partOf.isHighOutside(x, y, z)) { // it bridged all around below the eaves
                     return COST_INF;
                 }
                 BlockState desired = mayClimbBeside.getSchematic(x, y, z, current);
@@ -7716,7 +7717,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         private double costOfOneMore(int x, int y, int z) {
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
-            double again = part && (leavesSteps || tidies) && partOf.isHighOutside(x, y, z) ? HIGH_OUTSIDE : 0;
+            double again = part && (leavesSteps || tidies) && partOf.isHighOutside(x, y, z) ? tidies ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
             return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
         }
 
