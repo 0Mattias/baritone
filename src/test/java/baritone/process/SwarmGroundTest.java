@@ -1367,6 +1367,8 @@ public class SwarmGroundTest {
             }
             assertEquals(1, progress.extra);
             assertEquals(leave, progress.noWay);
+            final Goal goal = this.builderTick(false).goal;
+            assertEquals(!leave, goal != null && goal.toString().contains("x=4,y=64,z=1"));
         }
     }
 
