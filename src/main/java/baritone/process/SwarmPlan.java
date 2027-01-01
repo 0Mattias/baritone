@@ -372,6 +372,13 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * How far down it is from up there. What one of several clears up may be a few steps high up, and the way down from those is longer
+     */
+    int bottom() {
+        return Math.min(this.area.minY, this.building.minY);
+    }
+
+    /**
      * All of the rooms without a way out that something to climb on is left in
      */
     Set<Long> roomsWith(final Stream<BetterBlockPos> steps) {
