@@ -813,6 +813,10 @@ final class SwarmGround implements SwarmWork.Ground {
             this.count = null;
             this.counted = null;
         }
+        if (this.counted != null && this.counted.done && baritone.getPathingBehavior().getPlacedBlocks().waitsForAnswer()) { // or its last step comes back when it has said that it's done
+            this.counted = null;
+            this.count = null;
+        }
         if (this.count == null) {
             this.count = new SwarmPlan.Count(this.plan, this::seen);
         }

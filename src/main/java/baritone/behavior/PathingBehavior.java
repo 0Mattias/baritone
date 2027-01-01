@@ -70,6 +70,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -172,7 +173,11 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     @Override
     public void onSendPacket(PacketEvent event) {
+        if (event.getState() == EventState.PRE && event.getPacket() instanceof ServerboundPlayerActionPacket && ((ServerboundPlayerActionPacket) event.getPacket()).getSequence() > 0) { // not when it drops something
+            placedBlocks.onAsking(((ServerboundPlayerActionPacket) event.getPacket()).getSequence());
+        }
         if (event.getState() == EventState.PRE && event.getPacket() instanceof ServerboundUseItemOnPacket) {
+            placedBlocks.onAsking(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
             BetterBlockPos placed = placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
             if (placed != null && isPathing()) { // or it's the player who clicks, during a pause
                 baritone.getBuilderProcess().onFooting(placed);
