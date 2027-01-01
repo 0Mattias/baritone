@@ -405,7 +405,8 @@ impl Build {
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
         let b = self.site.area;
-        let beside = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| *o != who && self.near(desk, o) && desk.bots[o].at().y < b.min.y + STOREY).min_by_key(|o| desk.bots[o].at().y);
+        // Most are on the roof by then. The rooms are still full of steps to come down on, and the other one begins at the top.
+        let beside = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| *o != who && self.near(desk, o)).min_by_key(|o| desk.bots[o].at().y);
         let out: BTreeSet<Pos> = self.steps.iter().filter(|s| s.x < b.min.x || s.x > b.max.x || s.z < b.min.z || s.z > b.max.z).copied().collect();
         self.parts = vec![];
         if let Some(other) = beside && out.len() >= ENOUGH_BESIDE && out.len() < self.steps.len() {
