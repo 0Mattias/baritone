@@ -4224,6 +4224,22 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Out of dirt it bridges with what it builds with, high up between two towers. It took those for wrong blocks, had them out again as
+     * soon as it saw them, and was at it for twenty minutes
+     */
+    @Test
+    public void knowsWhatItClimbsOnWithoutDirt() {
+        this.fill(WHOLE);
+        this.yard.put(5, 64, 1, Blocks.STONE_BRICKS);
+        this.yard.stand(12, 64, 12);
+        this.start(SwarmTask.build("w", "house.schem", CORNER, AROUND, null, List.of(), false, List.of(new int[]{5, 64, 1})));
+        this.builderTick(false);
+        final BuilderProcess.BuilderCalculationContext context = this.builder.new BuilderCalculationContext();
+        assertTrue(context.dropsThrough(5, 64, 1, Blocks.STONE_BRICKS.defaultBlockState()));
+        assertFalse("its house", context.dropsThrough(2, 65, 2, Blocks.OAK_PLANKS.defaultBlockState()));
+    }
+
+    /**
      * A search for the last order goes on while the next one begins
      */
     @Test
