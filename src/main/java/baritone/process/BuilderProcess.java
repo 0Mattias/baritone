@@ -4735,6 +4735,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void notesFewest(int steps) {
         if (tidies && steps < fewestToGo) { // he gets on, so the way that he goes up is as good as any
             fewestToGo = steps;
+            ticksOpenForSteps = 0; // that's for each of them. else he closed every hole as soon as he had made it from then on, and made the next one
             cameBack.clear();
             cameBackBefore.clear();
             stepsNoted = -1;
@@ -5450,6 +5451,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         ticksOpenForSteps = undone.isEmpty() ? 0 : part && !digsFor.isEmpty() ? ticksOpenForSteps + 1 : ticksOpenForSteps;
         if (ticksOpenForSteps > MAX_TICKS_OPEN_FOR_STEPS) {
             digsFor.clear();
+            noWayDown.addAll(nowDown); // closes that, and sees to the others. he went on making holes for these that he closed right away
+            ticksOpenForSteps = 0;
         }
         List<BetterBlockPos> waiting = new ArrayList<>();
         List<Goal> onceWeAreThrough = new ArrayList<>();
