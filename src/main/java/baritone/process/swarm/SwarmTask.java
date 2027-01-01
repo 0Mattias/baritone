@@ -143,6 +143,7 @@ public final class SwarmTask {
     private static final List<String> PLACES = List.of("head", "chest", "legs", "feet", "offhand");
 
     // more than there are bots. each is looked at for every block that a path thinks about
+    public static final int MAX_STEPS = 1000;
     private static final int MAX_OFF = 64;
     // a part is a few hundred blocks. this is where counting it would take seconds
     private static final long MAX_VOLUME = 1 << 20;
@@ -183,6 +184,8 @@ public final class SwarmTask {
     public final List<SwarmBox> off;
     /** Whether what it has climbed on stays for now */
     public final boolean leave;
+    /** What others have climbed on, to be taken away like its own */
+    public final List<int[]> steps;
     /**
      * Why it can't be done whatever the world looks like, or {@code null}
      */
@@ -265,6 +268,7 @@ public final class SwarmTask {
         this.sum = fields.sum;
         this.off = fields.off;
         this.leave = fields.leave;
+        this.steps = fields.steps;
         this.problem = fields.problem;
         this.seeds = fields.seeds;
         this.goods = fields.goods;
@@ -296,6 +300,7 @@ public final class SwarmTask {
         private String sum;
         private List<SwarmBox> off = Collections.emptyList();
         private boolean leave;
+        private List<int[]> steps = Collections.emptyList();
         private String problem;
         private String seeds;
         private Map<String, Integer> goods = Collections.emptyMap();
@@ -334,12 +339,13 @@ public final class SwarmTask {
     }
 
     public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off) {
-        return build(job, file, corner, area, sum, off, false);
+        return build(job, file, corner, area, sum, off, false, List.of());
     }
 
-    public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off, final boolean leave) {
+    public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off, final boolean leave, final List<int[]> steps) {
         final Fields fields = new Fields();
         fields.leave = leave;
+        fields.steps = Collections.unmodifiableList(steps);
         fields.file = file;
         fields.corner = corner;
         fields.area = area;
@@ -500,6 +506,19 @@ public final class SwarmTask {
         return this.kind == other.kind && this.job.equals(other.job);
     }
 
+    private static List<int[]> steps(final JsonObject act) {
+        final List<int[]> steps = new ArrayList<>();
+        if (act.has("steps")) {
+            for (final JsonElement spot : act.getAsJsonArray("steps")) {
+                steps.add(SwarmBox.readSpot(spot.getAsJsonArray()));
+            }
+            if (steps.size() > MAX_STEPS) {
+                throw new IllegalArgumentException("too many steps");
+            }
+        }
+        return steps;
+    }
+
     private static List<SwarmBox> off(final JsonObject act) {
         final List<SwarmBox> off = new ArrayList<>();
         if (act.has("off")) {
@@ -528,7 +547,7 @@ public final class SwarmTask {
                         act.has("gently") && act.get("gently").getAsBoolean(), act.has("out") ? SwarmBox.read(act.getAsJsonArray("out")) : null);
             case "build":
                 return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off(act),
-                        act.has("leave") && act.get("leave").getAsBoolean());
+                        act.has("leave") && act.get("leave").getAsBoolean(), steps(act));
             case "farm":
                 return farm(job, SwarmBox.read(act.getAsJsonArray("area")), act.has("seeds") ? act.get("seeds").getAsString() : null);
             case "take":
