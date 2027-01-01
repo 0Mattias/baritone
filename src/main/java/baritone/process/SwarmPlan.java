@@ -109,6 +109,8 @@ final class SwarmPlan implements ISchematic {
      * With this many blocks still out, somebody in there may be shut in by the next one
      */
     private static final int NEARLY_DONE = 8;
+    private static final int NEARLY_WHOLE = 24;
+    private static final int TOWER = 12; // from here on there's more than one floor
     private volatile Set<Long> rooms; // searches read it. whole once it's there
     private Set<String> materials;
 
@@ -177,6 +179,10 @@ final class SwarmPlan implements ISchematic {
             this.top = this.building.minY + y;
         }
         return this.area.maxY > this.top;
+    }
+
+    boolean isNearlyWholeTower(final int missing) {
+        return missing <= NEARLY_WHOLE && this.plan.heightY() >= TOWER && this.isLastLook();
     }
 
     private boolean isEmptyLayer(final int y) {
