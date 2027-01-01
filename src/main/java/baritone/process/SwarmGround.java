@@ -128,6 +128,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private static final int ONE_FLOOR = 4; // through a hatch, and half a heart
     private static final float HEALTH_FOR_A_FLOOR = 10;
     private static final int MAX_TICKS_TO_PICK_UP = 200;
+    private static final int TICKS_BETWEEN_SEARCHES = 10; // until then
     private static final int TICKS_FOR_A_SEARCH = 40;
     private long ticks;
     private long allowedAt; // to dig, or to jump down
@@ -667,6 +668,9 @@ final class SwarmGround implements SwarmWork.Ground {
         final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
         final boolean mayMore = !this.anyWay && (!task.gently || this.jumpHelps(task.to[1])) || this.climbsOnAnythingHelps(task);
         if (state == SwarmWalkProcess.State.NO_WAY && (mayMore || this.isTooEarly())) {
+            if (this.isTooEarly() && (this.ticks - this.allowedAt) % TICKS_BETWEEN_SEARCHES != 0) {
+                return progress; // it looked twenty times a second, from the top of a keep
+            }
             if (!this.isTooEarly()) {
                 this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
             }
