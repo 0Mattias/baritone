@@ -251,8 +251,9 @@ final class SwarmGround implements SwarmWork.Ground {
      */
     void isPlacing(final BlockPos pos, final ItemStack stack) {
         if (this.working && this.limits != ONLY_WALK && (Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem()) || this.mayClimbOn(stack))) {
-            if (this.plan != null && stack.getItem() instanceof BlockItem && this.plan.isRightThere(pos.getX(), pos.getY(), pos.getZ(), ((BlockItem) stack.getItem()).getBlock().defaultBlockState())) {
+            if (this.plan != null && stack.getItem() instanceof BlockItem && this.plan.comesThere(pos.getX(), pos.getY(), pos.getZ(), ((BlockItem) stack.getItem()).getBlock().defaultBlockState())) {
                 this.scaffolding.remove(pos.asLong());
+                this.borrowed.remove(pos.asLong());
                 return; // that's a block of the building, and stays when it builds the next one beside it
             }
             if (this.scaffolding.size() >= MAX_SCAFFOLDING) {
@@ -467,7 +468,7 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
             return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !this.borrowed.contains(BlockPos.asLong(x, y, z)) || building != null && building.isRightThere(x, y, z, current));
+                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !(this.borrowed.contains(BlockPos.asLong(x, y, z)) && SwarmPlan.isPlain(current)) || building != null && building.isRightThere(x, y, z, current));
         }
         return building == null ? null : new SwarmLimits(task.off, building.site, (x, y, z, current) -> building.isRightThere(x, y, z, current) || building.isGround(x, y, z, current));
     }
@@ -608,7 +609,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * Whether it may place that to get out of where it's stuck, and it's taken away again like any other step
      */
     boolean mayClimbOn(final ItemStack stack) {
-        return this.climbsOnAnything && isPlainBlock(stack);
+        return this.climbsOnAnything && this.working && !this.wasPushedAside() && isPlainBlock(stack);
     }
 
     private static boolean isPlainBlock(final ItemStack stack) {
@@ -787,7 +788,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 final BlockState there = this.seen(step[0], step[1], step[2]); // not there yet when it's on its way back from a chest
                 if (there == null && this.plan.whole.has(step[0], step[1], step[2]) || this.plan.isInTheWay(step[0], step[1], step[2], there, true)) {
                     this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
-                    if (there != null && !this.plan.isInTheWay(step[0], step[1], step[2], there)) {
+                    if (there == null || !this.plan.isInTheWay(step[0], step[1], step[2], there)) {
                         this.borrowed.add(BlockPos.asLong(step[0], step[1], step[2])); // whoever said so had no dirt left
                     }
                 }
@@ -819,6 +820,10 @@ final class SwarmGround implements SwarmWork.Ground {
         this.count.go(COUNT_PER_TICK);
         if (this.count.isOver()) {
             if (this.count.isWhole()) {
+                this.borrowed.removeIf(step -> { // it's gone, and what comes there next is somebody's
+                    final BlockState there = this.seen(BlockPos.getX(step), BlockPos.getY(step), BlockPos.getZ(step));
+                    return there != null && there.isAir();
+                });
                 this.counted = new SwarmWork.Progress();
                 this.counted.counted = true;
                 this.counted.need = this.count.need();
@@ -954,7 +959,7 @@ final class SwarmGround implements SwarmWork.Ground {
         return ctx.world().players().stream().anyMatch(player -> !(onlyOthers && player == ctx.player()) && standsOn(player, pos));
     }
 
-    private static boolean standsOn(final Player player, final BlockPos pos) {
+    static boolean standsOn(final Player player, final BlockPos pos) {
         return !player.isSpectator() && player.getBoundingBox().intersects(new AABB(pos).inflate(0.3, 0, 0.3).expandTowards(0, 2, 0))
                 && player.getY() > pos.getY() + 0.4; // beside it he stands on something else. two that each wanted what was beside the other did nothing for half a minute
     }
@@ -1047,7 +1052,7 @@ final class SwarmGround implements SwarmWork.Ground {
 
     private ItemEntity nearestDrop(final SwarmTask task) {
         // what lies where somebody else clears up is for that one, each of them went down through the whole keep for the same
-        return this.drops(this.plan).filter(drop -> Math.abs(drop.getY() - ctx.player().getY()) < 1.5 && drop.distanceToSqr(ctx.player()) < NEAR_DROP * NEAR_DROP || !this.plan.isOutOfReach(drop)).filter(drop -> task.off.stream().noneMatch(box -> box.has(drop.getBlockX(), drop.getBlockY(), drop.getBlockZ()))).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : this.walkTo(drop))).orElse(null);
+        return this.drops(this.plan).filter(drop -> Math.abs(drop.getY() - ctx.player().getY()) < 1.5 && drop.distanceToSqr(ctx.player()) < NEAR_DROP * NEAR_DROP || !this.plan.isOutOfReach(drop, this::seen)).filter(drop -> task.off.stream().noneMatch(box -> box.has(drop.getBlockX(), drop.getBlockY(), drop.getBlockZ()))).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : this.walkTo(drop))).orElse(null);
     }
 
     // as the crow flies the next one was on another floor again and again, and it ran up and down the stairs of a hall for two minutes
@@ -1144,7 +1149,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private void findWhoStandsOnAStep(final SwarmWork.Progress progress) {
         final BlockPos eyes = BlockPos.containing(ctx.player().getEyePosition());
         for (final BlockPos pos : BlockPos.betweenClosed(eyes.offset(-5, -5, -5), eyes.offset(5, 5, 5))) {
-            if (!this.plan.area.has(pos.getX(), pos.getY(), pos.getZ()) || !this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))) {
+            if (!this.plan.area.has(pos.getX(), pos.getY(), pos.getZ()) || this.limits != null && this.limits.isOff(pos.getX(), pos.getY(), pos.getZ()) || !this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))) {
                 continue;
             }
             final Player other = ctx.world().players().stream().filter(player -> player != ctx.player() && standsOn(player, pos)).findFirst().orElse(null);
@@ -1426,7 +1431,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).filter(drop -> !look.plan.isOutOfReach(drop)).count() : 0));
+                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).filter(drop -> !look.plan.isOutOfReach(drop, this::seen)).count() : 0));
                     if (look.plan.isLastLook()) {
                         what.add("steps", this.steps(look.plan));
                     }
