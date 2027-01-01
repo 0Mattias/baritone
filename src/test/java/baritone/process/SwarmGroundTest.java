@@ -103,6 +103,8 @@ public class SwarmGroundTest {
 
     private static final int[] CORNER = {0, 64, 0};
     private static final SwarmBox LEFT = new SwarmBox(0, 64, 0, 1, 66, 3);
+    private static final SwarmBox WHOLE = new SwarmBox(0, 64, 0, 3, 66, 3);
+    private static final SwarmBox AROUND = new SwarmBox(0, 64, 0, 6, 70, 6);
     private static final SwarmBox RIGHT = new SwarmBox(2, 64, 0, 3, 66, 3);
 
     private final TestYard yard = new TestYard();
@@ -1660,6 +1662,57 @@ public class SwarmGroundTest {
             command = this.builderTick(false);
         }
         assertTrue(command.goal + "", command.goal.toString().contains("x=9,y=70,z=7"));
+    }
+
+    /**
+     * Somebody who had nothing more to do stood on the highest of them. So it stood below that for good, with thirty more
+     * to take away
+     */
+    @Test
+    public void leavesTheStepUnderSomebodyElseForLast() {
+        this.fill(WHOLE);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask all = build(AROUND);
+        final int[][] steps = {{5, 64, 1}, {5, 67, 1}};
+        for (final boolean stands : new boolean[]{false, true}) {
+            for (final int[] step : steps) {
+                this.yard.put(step[0], step[1], step[2], Blocks.DIRT);
+            }
+            if (stands) {
+                this.yard.someoneAt("Alpha", 5.5, 68, 1.5);
+            }
+            final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, AROUND, null, List.of(), false, List.of(steps));
+            this.start(task);
+            for (int i = 0; i < 3; i++) {
+                this.ground.look(task);
+            }
+            assertEquals(2, this.ground.look(task).extra);
+            String goal = "Outside";
+            for (int tick = 0; tick < 40 && goal.contains("Outside"); tick++) { // first it only walks to them
+                final PathingCommand command = this.builderTick(tick > 0);
+                goal = command == null || command.goal == null ? goal : command.goal.toString();
+                assertFalse(goal, stands && goal.contains("y=67"));
+            }
+            assertEquals(goal, !stands, goal.contains("y=67"));
+            assertEquals(goal, stands, goal.contains("y=64"));
+            this.ground.drop();
+        }
+        this.yard.put(5, 64, 1, Blocks.AIR);
+        this.yard.put(5, 67, 1, Blocks.AIR);
+        for (final int y : new int[]{67, 66}) {
+            final BetterBlockPos last = new BetterBlockPos(5, y, 1);
+            this.yard.put(5, y, 1, Blocks.DIRT);
+            this.yard.someoneAt("Alpha", 5.5, y + 1, 1.5);
+            this.start(SwarmTask.build(all.job, all.file, all.corner, AROUND, null, List.of(), false, List.of(new int[]{5, y, 1})));
+            for (int i = 0; i < 40; i++) {
+                this.ground.look(all);
+                this.builderTick(i > 0);
+            }
+            assertEquals("from the lower one it's only a hop", y == 67, this.builder.holdsSomebody(last));
+            this.ground.drop();
+            this.yard.put(5, y, 1, Blocks.AIR);
+        }
     }
 
     /**
