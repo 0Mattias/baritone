@@ -1,5 +1,6 @@
 """known_S5, and with it what he did in each half minute without anything new in its place: known_S7 [high4s,castle4s,..]. Blocks that came and went, and where he was"""
 import argparse, re, time
+import drops
 from batch import Batch
 from parts import known_K as K, known_S3 as S3
 from parts.second_look import awake
@@ -34,6 +35,7 @@ def one(b, what, seconds):
     waits(b, what, plan, rows)
     b.lab.say(f"  {what}: {hurt:.1f} hearts lost, {len(out)} times something right was gone again: " + " | ".join(f"{t:.0f}s {p[0]},{p[1]},{p[2]} he at {at}" for t, p, at in out[:60]))
     b.lab.say(f"  {what}: falls: " + " | ".join(falls[:20]))
+    for l in "\n".join(drops.drops(drops.read(b.g.rec))).split("\n"): b.lab.say("  " + l)
     b.lab.result(f"{what} hearts", f"{what}: hearts lost", hurt <= 3, f"{hurt:.1f} hearts, {len(out)} right ones out", "3")
 
 

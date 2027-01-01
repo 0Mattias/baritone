@@ -1,5 +1,3 @@
-# fifty-eighth run: is group 36 as good as 33 where one flight of 36 went wrong? The portal on 1.21.11, and four bots at the wall with logs
-H-portal*2 | skills | h1.21.11 | --only step_nether --times 40
-A-portal*2 | skills | a33.11 | --only step_nether --times 40
-H-log4*3 | known_D7 | h36 | crew --only log9wall --modes whole --crew 4 --n 5
-A-log4*3 | known_D7 | a33 | crew --only log9wall --modes whole --crew 4 --n 5
+# fifty-ninth run: what the castle's bot falls from, tick by tick. Group 36
+H-castle4s*6 | known_S7 | h36 | castle4s --seconds 3300
+H-corner | corner | h36 | --n 10
