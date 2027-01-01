@@ -3121,8 +3121,11 @@ public class BuilderTickTest {
             if (method.getName().equals("positions")) {
                 return positions;
             }
-            if (method.getName().equals("getGoal")) {
-                return goal;
+            if (method.getName().equals("getGoal")) { // it gets there
+                return goal == null ? new GoalBlock(way[way.length - 1]) : goal;
+            }
+            if (method.getName().equals("getDest")) {
+                return way[way.length - 1];
             }
             throw new UnsupportedOperationException(method.getName());
         });
@@ -5106,6 +5109,25 @@ public class BuilderTickTest {
         assertTrue("and once all is placed it goes", clicks());
     }
 
+    /**
+     * In the middle of the jump onto his first step he was above the one that he was on his way to. So that was no longer
+     * somewhere to go, the next way led elsewhere, and once he had landed it was the first one again. He hopped for minutes
+     */
+    @Test
+    public void doesNotTurnRoundInTheMiddleOfAJump() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("up", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, air, air, air, Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 64, 5));
+        put(10, 64, 5, Blocks.DIRT);
+        standAt(15, 64, 10);
+        assertTrue(builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+        standAt(15, 65, 10);
+        player.inTheAir = true;
+        assertTrue("turns round", builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+        player.inTheAir = false;
+        assertFalse("goes back down", builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+    }
+
     @Test
     public void doesNotGoDownForWhatItCameUpOn() {
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -5436,6 +5458,32 @@ public class BuilderTickTest {
         }
         friend = null;
         assertTrue(ticksUntil(() -> baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT)) >= 0);
+    }
+
+    /**
+     * High up with one foot on a trapdoor that the plan wants open, and nothing but air under it
+     */
+    @Test
+    public void doesNotOpenATrapdoorThatHoldsHim() {
+        BlockState shut = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.HALF, Half.TOP);
+        for (double over : new double[]{0.5, 1.04, 1.25}) {
+            BetterBlockPos lid = new BetterBlockPos(10, 74, 3);
+            put(10, 74, 3, shut);
+            standAt(10, 75, 3);
+            double x = lid.x + over;
+            feet = new BetterBlockPos((int) Math.floor(x), 75, 3);
+            TestBaritone.set(Entity.class, player, "position", new Vec3(x, 75, 3.5));
+            TestBaritone.set(Entity.class, player, "bb", new AABB(x - 0.3, 75, 3.2, x + 0.3, 76.8, 3.8));
+            TestBaritone.set(Entity.class, player, "blockPosition", feet);
+            TestBaritone.set(Entity.class, player, "onGround", true);
+            lookingAt = lid;
+            builder.build("lid", new StaticSchematic(new BlockState[][][]{{{shut.setValue(BlockStateProperties.OPEN, true)}}}), new Vec3i(10, 74, 3));
+            for (int tick = 0; tick < 200; tick++) {
+                builder.onTick(false, true);
+                assertFalse("opens it from under him at " + over, baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+            }
+            builder.onLostControl();
+        }
     }
 
     /**
