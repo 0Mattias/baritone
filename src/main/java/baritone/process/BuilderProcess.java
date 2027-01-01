@@ -247,6 +247,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final Set<BetterBlockPos> climbedOn = new HashSet<>(); // on that way. it goes last
     private int climbs;
     private static final int MAX_CLIMBS = 8;
+    private final Set<BetterBlockPos> outOfReach = new HashSet<>(); // for a part, the ones that climbing up to didn't help with
+    private Set<BetterBlockPos> climbsFor = Collections.emptySet();
     private int leftOnlyThose; // so often only what we'd climbed on to take down the others was left
     private static final int MAX_LEFT_ONLY_THOSE = 5; // or for each new one there'd be another one, for ever
     private boolean comesDownAgain; // from what we climbed on
@@ -3471,7 +3473,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             footing.put(pos, there.getBlock());
         }
-        return !footing.isEmpty();
+        boolean isOnlyThat = !footing.isEmpty();
+        footing.keySet().removeAll(outOfReach); // what is like any other block again can be got at in other ways
+        return isOnlyThat;
     }
 
     /**
@@ -3670,6 +3674,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         staysUpOn.clear();
         climbedOn.clear();
         footingInVain = false;
+        outOfReach.clear();
         getsAway.clear();
         planTops = null;
         stepsStay = true;
@@ -3747,6 +3752,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         boolean givesUp = calcFailed || climbedOn.size() > climbedOnBefore + MAX_CLIMBED_ON || !Baritone.settings().allowBreak.value || ++ticksTakingDown > (climbsToFooting ? 3 : 1) * MAX_TICKS_TAKING_DOWN;
         if (givesUp && !climbedOn.isEmpty() && climbedOn.size() < footing.size() && Baritone.settings().allowBreak.value) {
             // then at least the new ones go, or there'd be more left than before
+            if (part) { // it's all looked at again in every tick. he went up the same tower for them again and again
+                climbsFor.stream().filter(pos -> !climbedOn.contains(pos)).forEach(outOfReach::add);
+            }
             leavesFooting(bcc, footing.keySet().stream().filter(pos -> !climbedOn.contains(pos)).collect(Collectors.toSet()));
             footing.keySet().retainAll(climbedOn);
             climbedOn.clear();
@@ -3843,6 +3851,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             stepsBackTo.addAll(standsOn);
         }
         standsOn.forEach(pos -> stands.add(new GoalBlock(pos.above())));
+        climbsFor = new HashSet<>(first);
+        climbsFor.addAll(standsOn);
         LongOpenHashSet mayGo = new LongOpenHashSet();
         footing.keySet().forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
         opensToGetOut |= climbsToFooting && isShutIn(bcc, feet);
@@ -4435,6 +4445,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void noteWhatComesBack(BuilderCalculationContext bcc) {
         if (part && !tidies || stepsNoted == stepsCameBack && notedToPlace == keepsSteps) {
             return;
+        }
+        if (part && baritone.getPathingBehavior().getCurrent() != null) {
+            return; // each one that he put down on his way up made the rest of it dearer, and he stopped there
         }
         notedToPlace = keepsSteps;
         int often = keepsSteps ? COMES_BACK_WHEN_PLACING : CHANGED_TOO_OFTEN;
@@ -7843,7 +7856,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private double costOfOneMore(int x, int y, int z) {
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
             double again = (staysInside || part && leavesSteps) && partOf.isHighOutside(x, y, z) ? staysInside ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
-            return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
+            // one of several got up there just once before that, and then went up and down in front of it for minutes
+            return times >= COMES_BACK_FOR_EVER && !mayBreakKept && !part ? COST_INF : times * COMES_BACK_COST + again;
         }
 
         @Override

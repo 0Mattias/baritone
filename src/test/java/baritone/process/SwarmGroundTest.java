@@ -1692,6 +1692,53 @@ public class SwarmGroundTest {
             this.builderTick(false);
             this.builderTick(false);
         }
+        for (int times = 0; times < 4; times++) {
+            this.yard.put(10, 66, 6, times % 2 == 0 ? Blocks.DIRT : Blocks.AIR);
+            this.builderTick(false);
+            this.builderTick(false);
+        }
+        TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", false);
+        assertTrue("no way up there any more", this.builder.new BuilderCalculationContext().costOfPlacingAt(10, 67, 6, Blocks.AIR.defaultBlockState()) < COST_INF);
+    }
+
+    /**
+     * At a castle's wall two steps hung high up. One of them climbed up the tower beside it, couldn't get at them from there, came
+     * down again, and did so for minutes
+     */
+    @Test
+    public void climbsUpOnceForAStepThatItCantGetAt() {
+        final BlockState[][][] yard = new BlockState[10][10][10];
+        for (int x = 0; x < 10; x++) {
+            for (int z = 0; z < 10; z++) {
+                for (int y = 0; y < 10; y++) {
+                    yard[x][z][y] = (y == 0 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                }
+                this.yard.put(5 + x, 64, 5 + z, Blocks.OAK_PLANKS);
+            }
+        }
+        this.yard.file("yard.schem", yard);
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        final BetterBlockPos high = new BetterBlockPos(13, 72, 13);
+        final BetterBlockPos own = new BetterBlockPos(6, 65, 6);
+        this.yard.put(high.x, high.y, high.z, Blocks.DIRT);
+        this.yard.stand(5, 65, 5);
+        this.start(SwarmTask.build("a", "yard.schem", new int[]{5, 64, 5}, new SwarmBox(4, 64, 4, 15, 74, 15), null, List.of()));
+        String goal = this.builderTick(false).goal.toString();
+        assertTrue(goal, goal.contains("GoalGetToBlock" + high.toString().replace("BetterBlockPos", "")));
+        this.builderTick(true);
+        this.yard.put(own.x, own.y, own.z, Blocks.DIRT);
+        this.builder.onFooting(own);
+        this.builderTick(false);
+        PathingCommand command = this.builderTick(true); // from up there it can't get at it either
+        for (int i = 0; i < 5; i++) {
+            assertFalse(command.goal + "", command.goal != null && command.goal.toString().contains("x=" + high.x)); // it takes its own one back first
+            command = this.builderTick(false);
+        }
+        this.yard.put(own.x, own.y, own.z, Blocks.AIR);
+        for (int i = 0; i < 5; i++) {
+            goal = this.builderTick(false).goal.toString(); // like any other block now
+            assertTrue(goal, goal.contains("GoalBreak" + high.toString().replace("BetterBlockPos", "")));
+        }
     }
 
     /**
