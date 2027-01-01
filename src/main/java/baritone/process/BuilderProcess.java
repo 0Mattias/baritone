@@ -3750,7 +3750,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             stopsTakingDown();
             return null;
         }
-        incorrectPositions.forEach(pos -> footing.putIfAbsent(pos, bcc.bsi.get0(pos).getBlock()));
+        if (!takesFootingDown) { // or the one that it has just given up is back on the list, and it climbs for that again and again
+            incorrectPositions.forEach(pos -> footing.putIfAbsent(pos, bcc.bsi.get0(pos).getBlock()));
+        }
         return takeDownFooting(bcc, calcFailed, isSafeToCancel);
     }
 
