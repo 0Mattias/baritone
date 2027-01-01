@@ -132,6 +132,9 @@ public class MovementDescend extends Movement {
                 return; // a fall doesn't break what we stand on
             }
             dynamicFallCost(context, x, y, z, destX, destZ, totalCost, below, res);
+            if (context.mayPutStepsBelow && res.cost >= COST_INF && totalCost == 0) {
+                costOfStepBelow(context, x, y, z, destX, destZ, below, res);
+            }
             return;
         }
 
@@ -156,6 +159,30 @@ public class MovementDescend extends Movement {
         res.y = y - 1;
         res.z = destZ;
         res.cost = totalCost;
+    }
+
+    /**
+     * Two down on a block that we put there from the edge, against the wall that we stand on or one beside it. See
+     * {@link MovementFall}
+     */
+    private static void costOfStepBelow(CalculationContext context, int x, int y, int z, int destX, int destZ, BlockState below, MutableMoveResult res) {
+        if (y - 4 < context.minY || !(below.getBlock() instanceof AirBlock) || !MovementHelper.canPlaceAgainst(context, x, y - 1, z)) {
+            return;
+        }
+        BlockState there = context.get(destX, y - 3, destZ);
+        if (!(there.getBlock() instanceof AirBlock)) {
+            return;
+        }
+        boolean holds = false;
+        for (Direction side : Direction.values()) {
+            holds |= side != Direction.UP && MovementHelper.canPlaceAgainst(context, destX + side.getStepX(), y - 3 + side.getStepY(), destZ + side.getStepZ());
+        }
+        if (holds) {
+            res.x = destX;
+            res.y = y - 2;
+            res.z = destZ;
+            res.cost = context.costOfPlacingAt(destX, y - 3, destZ, there) + WALK_OFF_BLOCK_COST + SNEAK_ONE_BLOCK_COST / 2 + FALL_N_BLOCKS_COST[2];
+        }
     }
 
     public static boolean dynamicFallCost(CalculationContext context, int x, int y, int z, int destX, int destZ, double frontBreak, BlockState below, MutableMoveResult res) {
@@ -314,6 +341,11 @@ public class MovementDescend extends Movement {
 
         if (!MovementHelper.openDoors(ctx, state, src, dest.above()) || !MovementHelper.openGates(ctx, state, src, dest)) {
             return state;
+        }
+
+        if (playerFeet.getX() == src.x && playerFeet.getZ() == src.z && ctx.player().position().y > src.y + 0.1 && !ctx.player().onGround() && !ctx.player().isInWater()
+                && (MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, src)) || MovementHelper.isClimbable(BlockStateInterface.getBlock(ctx, src.above())))) {
+            return state; // up here our head hits the roof over the step, and whoever pushes against something climbs the vine, for ever
         }
 
         if (playerFeet.equals(src) && ctx.player().onGround() && MovementHelper.wouldBrush(ctx, src, dest, 3)) {

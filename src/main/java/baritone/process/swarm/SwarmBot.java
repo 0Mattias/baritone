@@ -25,8 +25,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -55,6 +57,13 @@ public final class SwarmBot {
         float[] rotation();
 
         float health();
+
+        /**
+         * Ticks for which it stays red after a hit, as the game counts them down
+         */
+        default int red() {
+            return 0;
+        }
 
         boolean gliding();
 
@@ -203,12 +212,21 @@ public final class SwarmBot {
         public final Vec3 at;
         public final boolean gliding;
         public final boolean inReach;
+        /**
+         * Like {@link Body#red()}
+         */
+        public final int red;
 
         public Other(final String name, final Vec3 at, final boolean gliding, final boolean inReach) {
+            this(name, at, gliding, inReach, 0);
+        }
+
+        public Other(final String name, final Vec3 at, final boolean gliding, final boolean inReach, final int red) {
             this.name = name;
             this.at = at;
             this.gliding = gliding;
             this.inReach = inReach;
+            this.red = red;
         }
     }
 
@@ -320,6 +338,11 @@ public final class SwarmBot {
     private static final double STEEP_CLIMB = 2.5;
     // on the way to a spot, not lower than this over what isn't dry
     private static final double CROSSING_HEIGHT = 16;
+    // about as far as a firework takes it
+    private static final double FIREWORK_BLOCKS = 40;
+    // with something in the way nearer than this it looks for another way on
+    private static final double WALL_AHEAD = 24;
+    private static final int WALL_WAYS = 16;
 
     // the game counts how far a glide has fallen while it sinks faster than half a block a tick, and the first touch with the
     // ground hurts for all of it, however lightly. one tick slower than that and the count starts over. the server has its own
@@ -338,6 +361,8 @@ public final class SwarmBot {
     private static final double STEEP = 0.05;
     // a firework takes a moment to reach the server and come back, and then a few ticks to turn a fast fall around
     private static final double CATCH_TICKS = 14;
+    // touching lava or water this many ticks before dry ground, the ground is out of reach
+    private static final int SHORE_TICKS = 4;
     // the game pulls on somebody who stands, too, and always this much
     private static final double STANDING_MOTION = -0.0784;
 
@@ -399,6 +424,9 @@ public final class SwarmBot {
     private SwarmWave wave = new SwarmWave();
     private final SwarmWork work;
     private final Map<String, SwarmSight> sights = new HashMap<>();
+    // how red each was on the last tick, and who took a hit that isn't said yet
+    private final Map<String, Integer> reds = new HashMap<>();
+    private final Set<String> hits = new HashSet<>();
     private final List<String> out = new ArrayList<>();
     private SwarmOrder order;
     /**
@@ -503,6 +531,8 @@ public final class SwarmBot {
         if (ticks != this.sightDelay) {
             this.sightDelay = ticks;
             this.sights.clear();
+            this.reds.clear();
+            this.hits.clear();
         }
     }
 
@@ -834,8 +864,9 @@ public final class SwarmBot {
                 this.land(body, time, move);
                 if (move.look != null && body.gliding()) {
                     final boolean boosted = move.firework || body.boosted();
-                    // held by a wall, a firework only pushes it against that, and each push hurts. straight up it slides along
-                    move.look = boosted && flat(body.motion()) < STALLED && body.touches(body.position())
+                    // held by a wall, a firework only pushes it against that, and each push hurts. straight up it slides along,
+                    // but not through a roof
+                    move.look = boosted && flat(body.motion()) < STALLED && body.touches(body.position()) && !SwarmTouchdown.isUnderRoof(body)
                             ? SwarmPilot.unit(new Vec3(move.look.x * STEEP, 1, move.look.z * STEEP))
                             : this.dives ? move.look // that would take any dive for a fall
                             : SwarmTouchdown.soften(body, move.look, boosted, this.fallen);
@@ -1327,6 +1358,7 @@ public final class SwarmBot {
         if (this.landingPlace == null) {
             if (this.landingSearch != null && this.landingSearch.isOver()) {
                 this.turnToPatch(pos);
+                this.turnFromWall(body);
             }
             if (this.landingSearch == null || this.landingSearch.isOver()) {
                 this.landingSearch = new SwarmLanding(pos, this.landingHeading);
@@ -1352,8 +1384,8 @@ public final class SwarmBot {
         final Vec3 motion = body.motion();
         final SwarmLanding.Place place = this.landingPlace;
         if (place == null) {
-            final boolean low = height < CROSSING_HEIGHT || height >= GROUND_SEARCH && pos.y < this.landingFrom - VOID_BLOCKS;
-            this.cross(body, now, move, this.landingHeading, low ? 0.5 : 0, !this.landingSearch.isBusyWithGlides());
+            final double climb = height >= GROUND_SEARCH && pos.y < this.landingFrom - VOID_BLOCKS ? 0.5 : climbOver(body, height);
+            this.cross(body, now, move, this.landingHeading, climb, !this.landingSearch.isBusyWithGlides());
             return;
         }
         final Vec3 to = new Vec3(place.at.x - pos.x, 0, place.at.z - pos.z);
@@ -1362,7 +1394,7 @@ public final class SwarmBot {
         if (this.circling) {
             this.circle(body, move, to, place.radius, height);
         } else if (place.way == null) {
-            final double climb = place.up && pos.y < place.at.y ? STEEP_CLIMB : height < CROSSING_HEIGHT ? 0.5 : 0;
+            final double climb = place.up && pos.y < place.at.y ? STEEP_CLIMB : climbOver(body, height);
             this.cross(body, now, move, SwarmPilot.unit(to), climb, true);
         } else if (place.radius > 0) {
             move.look = SwarmAir.avoid(pos, motion, place.way, body.boosted(), body);
@@ -1372,6 +1404,20 @@ public final class SwarmBot {
             final double climb = to.length() < TOUCH_NEAR && motion.length() > 0.7 ? 0.1 : 0;
             move.look = SwarmAir.avoid(pos, motion, SwarmPilot.unit(place.way.add(0, climb, 0)), body.boosted(), walls(body));
         }
+    }
+
+    /**
+     * How steeply it has to climb to be high enough over what isn't dry. Under a roof that's halfway up to it
+     */
+    private static double climbOver(final Body body, final double height) {
+        if (height >= CROSSING_HEIGHT) {
+            return 0;
+        }
+        double room = 0;
+        while (room < CROSSING_HEIGHT && !body.touches(body.position().add(0, room + 1, 0))) {
+            room++;
+        }
+        return room >= CROSSING_HEIGHT ? 0.5 : Math.max(0, Math.min(0.5, (room - height) / FIREWORK_BLOCKS));
     }
 
     private boolean isAfloat() {
@@ -1505,7 +1551,7 @@ public final class SwarmBot {
     private void catchFall(final Body body, final long now, final Move move) {
         final Vec3 motion = body.motion();
         final boolean wet = Double.isNaN(body.dryGround(body.position()));
-        final boolean floats = wet && motion.y < 0 && flat(motion) < STALLED;
+        final boolean floats = wet && motion.y < 0 && (flat(motion) < STALLED || endsWet(body, move.look));
         if (this.dives || move.firework || body.boosted() || now < this.nextFirework || body.fireworks() == 0 || !floats && this.fallen <= (wet ? FALL_WET : FALL_BLOCKS)
                 || !body.touches(body.position(), new Vec3(0, Math.min(-FALL_SEARCH, motion.y * CATCH_TICKS), 0))
                 || !floats && SwarmAir.glide(motion, SwarmAir.level(motion, move.look, false, SINK), false).y >= -SINK) {
@@ -1518,6 +1564,25 @@ public final class SwarmBot {
         // not into the same hole again
         this.landingPlace = null;
         this.landingSearch = null;
+    }
+
+    /**
+     * Whether a glide is just about to end in lava or water, short of the ground that it was meant for. That can be much too slow
+     * and gentle for a fall
+     */
+    private static boolean endsWet(final Body body, final Vec3 look) {
+        Vec3 pos = body.position();
+        Vec3 motion = body.motion();
+        int touched = 0;
+        for (int tick = 0; tick < CATCH_TICKS && touched < SHORE_TICKS; tick++) {
+            motion = SwarmAir.glide(motion, look, false);
+            pos = pos.add(motion);
+            if (!Double.isNaN(body.dryGround(pos))) {
+                return false;
+            }
+            touched += touched > 0 || body.touches(pos) ? 1 : 0;
+        }
+        return touched == SHORE_TICKS;
     }
 
     /**
@@ -1539,6 +1604,36 @@ public final class SwarmBot {
             this.patchPasses++;
         }
         this.landingHeading = SwarmPilot.unit(to);
+    }
+
+    /**
+     * In a cave the way straight on ends at a wall, and pressing on there finds nothing new
+     */
+    private void turnFromWall(final Body body) {
+        final Vec3 pos = body.position();
+        final double free = freeAhead(body, pos, this.landingHeading);
+        if (free >= WALL_AHEAD || this.patch != null && this.patchPasses < PATCH_PASSES && flat(pos.subtract(this.patch)) < free) {
+            return;
+        }
+        double most = free;
+        final double ahead = Math.atan2(this.landingHeading.z, this.landingHeading.x);
+        for (int i = 1; i < WALL_WAYS && most < 2 * WALL_AHEAD; i++) {
+            final double angle = ahead + (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * 2 * Math.PI / WALL_WAYS;
+            final Vec3 way = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            final double there = freeAhead(body, pos, way);
+            if (there > most) {
+                most = there;
+                this.landingHeading = way;
+            }
+        }
+    }
+
+    private static double freeAhead(final Body body, final Vec3 pos, final Vec3 way) {
+        double free = 0;
+        while (free < 2 * WALL_AHEAD && !body.touches(pos.add(way.scale(free + 1)))) {
+            free++;
+        }
+        return free;
     }
 
     /**
@@ -1608,15 +1703,32 @@ public final class SwarmBot {
 
     private void look(final Body body, final long now) {
         for (final Other other : body.others()) {
-            if (this.sights.computeIfAbsent(other.name, x -> new SwarmSight(this.sightDelay)).see(other.at, now)) {
-                final SwarmFix fix = this.sights.get(other.name).fix();
+            this.watch(other.name, other.red);
+            final SwarmSight sight = this.sights.computeIfAbsent(other.name, x -> new SwarmSight(this.sightDelay));
+            final boolean moved = sight.see(other.at, now);
+            // who stands still in a fire is hurt as well. then it's the old place once more
+            if (moved || this.hits.contains(other.name) && sight.fix() != null) {
+                final SwarmFix fix = sight.fix();
                 final JsonObject saw = this.line("saw");
                 saw.addProperty("t", fix.time - this.setBack);
                 saw.addProperty("other", other.name);
                 saw.add("p", vec(fix.at));
                 saw.addProperty("gliding", other.gliding);
+                if (this.hits.remove(other.name)) {
+                    saw.addProperty("hurt", true);
+                }
                 this.out.add(saw.toString());
             }
+        }
+    }
+
+    /**
+     * A hit starts the count of red ticks over, whoever it came from and whatever it cost. It's said with the next line about them
+     */
+    private void watch(final String who, final int red) {
+        final Integer before = this.reds.put(who, red);
+        if (red > (before == null ? 0 : before)) {
+            this.hits.add(who);
         }
     }
 
@@ -1631,6 +1743,10 @@ public final class SwarmBot {
         }
         state.add("look", look);
         state.addProperty("hp", body.health());
+        this.watch(this.name, body.red());
+        if (this.hits.remove(this.name)) {
+            state.addProperty("hurt", true);
+        }
         state.addProperty("gliding", body.gliding());
         state.addProperty("rockets", body.fireworks());
         // for a scout the others count as well, because it puts them on in the air

@@ -247,6 +247,18 @@ public class SwarmPlanTest {
         assertTrue(count.isWhole());
     }
 
+    /**
+     * Beside the walls of a cellar all of the earth was to stay, and nobody got at its corners
+     */
+    @Test
+    public void onlyWhatIsBelowOrBesideTheLowestLayerIsGround() {
+        final SwarmPlan part = this.part(0, 0, 0, 3, 2, 3);
+        final BlockState dirt = Blocks.DIRT.defaultBlockState();
+        assertTrue(part.isGround(X + 1, Y - 1, Z + 1, dirt));
+        assertTrue(part.isGround(X - 1, Y, Z + 1, dirt));
+        assertFalse("beside a wall", part.isGround(X - 1, Y + 1, Z + 1, dirt));
+    }
+
     @Test
     public void keepsWhatIsRightInTheRestOfTheBuilding() {
         final BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();

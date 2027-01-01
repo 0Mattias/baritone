@@ -636,6 +636,7 @@ final class TestYard implements AutoCloseable {
 
         private LevelChunk chunk;
         private LevelChunk around; // with nothing in it, once they're loaded too
+        private LevelChunk missing; // what the game gives out for one that isn't there
 
         private Chunks() {
             super(null, 0);
@@ -643,7 +644,7 @@ final class TestYard implements AutoCloseable {
 
         @Override
         public LevelChunk getChunk(int x, int z, ChunkStatus status, boolean load) {
-            return x == 0 && z == 0 ? chunk : around;
+            return x == 0 && z == 0 ? chunk : around == null && load ? missing : around;
         }
 
         @Override
@@ -712,6 +713,7 @@ final class TestYard implements AutoCloseable {
         ClientLevel world = TestBaritone.allocate(World.class);
         chunk = emptyChunk(new ChunkPos(0, 0), world);
         chunks.chunk = chunk;
+        chunks.missing = emptyChunk(new ChunkPos(1, 1), world);
         TestBaritone.set(ClientLevel.class, world, "chunkSource", chunks);
         TestBaritone.set(ClientLevel.class, world, "players", players);
         TestBaritone.set(ClientLevel.class, world, "worldBorder", new WorldBorder());

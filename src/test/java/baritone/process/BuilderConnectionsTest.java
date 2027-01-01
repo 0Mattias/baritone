@@ -210,6 +210,10 @@ public class BuilderConnectionsTest {
         onlyIgnores(Blocks.LEVER, "powered");
         onlyIgnores(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE, "power");
         onlyIgnores(Blocks.REDSTONE_LAMP, "lit");
+        onlyIgnores(Blocks.OAK_SHELF, "powered", "side_chain");
+        onlyIgnores(Blocks.DRIED_GHAST, "hydration");
+        onlyIgnores(Blocks.CREAKING_HEART, "creaking_heart_state", "natural");
+        onlyIgnores(Blocks.POTENT_SULFUR, "potent_sulfur_state");
     }
 
     @Test
@@ -265,7 +269,7 @@ public class BuilderConnectionsTest {
      */
     @Test
     public void anotherCandleGoesOnTheOnesThatAreThere() {
-        for (Block block : new Block[]{Blocks.CANDLE, Blocks.SEA_PICKLE, Blocks.TURTLE_EGG, Blocks.PINK_PETALS}) {
+        for (Block block : new Block[]{Blocks.CANDLE, Blocks.SEA_PICKLE, Blocks.TURTLE_EGG, Blocks.PINK_PETALS, Blocks.WILDFLOWERS, Blocks.LEAF_LITTER}) {
             IntegerProperty count = (IntegerProperty) block.getStateDefinition().getProperties().stream()
                     .filter(property -> property.getPossibleValues().size() == 4 && property.getPossibleValues().contains(4)).findFirst().get();
             BlockState one = block.defaultBlockState().setValue(count, 1);

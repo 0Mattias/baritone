@@ -11,8 +11,8 @@ would get wrong raises it, and the planner refuses a bot with a higher version t
 | `k` | When | Fields |
 | --- | --- | --- |
 | `hello` | first | `v` 1, `bot` its id, `name`, `can` the orders it knows (empty means `fly`, `meet`, `glide` and `land`) |
-| `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has, `trip` how far it is with a `travel`: `up`, `search`, `way`, `there`, `down` or `failed` |
-| `saw` | whenever the server sends a new place of another player | `bot`, `t`, `other` the player's name, `p`, `gliding` |
+| `state` | every tick or every second one | `bot`, `t`, `p` feet, `v` speed, `look` `[yaw, pitch]`, `hp`, `hurt` true when it took a hit since the line before, `gliding`, `rockets` left, `wing` durability left, `order` newest order it has, `trip` how far it is with a `travel`: `up`, `search`, `way`, `there`, `down` or `failed` |
+| `saw` | whenever the server sends a new place of another player | `bot`, `t`, `other` the player's name, `p`, `gliding`. For showing, nobody steers by it: `hurt` true when they took a hit since the line before, whoever it came from. With that it also comes when they haven't moved |
 | `touch` | its hit landed | `bot`, `t`, `other` |
 | `hurt` | its game was told that somebody else hurt a player, itself included. Only a bot with `hurt` in `can` says it | `bot`, `t`, `other` who was hurt, `by` whom |
 | `where` | after `hello`, and when it changes | `bot`, `t`, `server` the address its game has for the server, or empty when it doesn't know, `dim` for instance `minecraft:the_nether`, `roof` whether there is rock overhead everywhere |
@@ -80,7 +80,7 @@ packet that came late, and the clock goes forward again, so does the planner. A 
 ```json
 {"k":"hello","v":1,"bot":"bot1","name":"Dev1","can":["fly","meet","land"]}
 {"k":"state","bot":"bot1","t":100,"p":[80.5,76,0.5],"v":[1.68,0,0],"look":[-90,0],"hp":20,"gliding":true,"rockets":64,"wing":431,"order":6}
-{"k":"saw","bot":"bot1","t":97,"other":"Runner","p":[0.5,76,0.5],"gliding":true}
+{"k":"saw","bot":"bot1","t":97,"other":"Runner","p":[0.5,76,0.5],"gliding":true,"hurt":true}
 {"k":"spied","bot":"bot1","t":98,"dim":"minecraft:overworld","of":[{"at":[5,0],"top":"B0oBRAdJAUYHRwdIAUMHRwFCAUMHRwdDAUIHRwdHB0U=","age":[9,0],"has":{"chest":[2,0,4,64,4,5,64,4],"oak_planks":[93,49,2,64,2,8,67,8]}}]}
 {"k":"met","bot":"bot1","t":98,"dim":"minecraft:overworld","of":[{"id":412,"what":"oak_boat","at":[91,63,-4]}]}
 {"k":"where","bot":"bot1","t":99,"server":"127.0.0.1:25565","dim":"minecraft:overworld","roof":false}

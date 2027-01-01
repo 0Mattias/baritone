@@ -22,10 +22,12 @@ import baritone.utils.pathing.PathingBlockType;
 import com.google.common.collect.ImmutableSet;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 
@@ -82,6 +84,7 @@ public final class CachedChunk {
             Blocks.VINE
         ).addAll(Blocks.DYED_SHULKER_BOX.asList())
         .addAll(Blocks.BED.asList())
+        .addAll(BuiltInRegistries.BLOCK.stream().filter(ChestBlock.class::isInstance).iterator()) // the copper ones
         .build();
 
     public final int height;
