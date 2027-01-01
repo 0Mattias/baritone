@@ -1439,6 +1439,14 @@ public class SwarmGroundTest {
             }
             assertEquals(firm ? SwarmWalkProcess.State.GOING : SwarmWalkProcess.State.NONE, this.yard.baritone.getSwarmWalkProcess().state());
         }
+        final SwarmWalkProcess walk = this.yard.baritone.getSwarmWalkProcess();
+        this.yard.put(5, 63, 1, Blocks.STONE);
+        walk.take(new BlockPos(4, 63, 1));
+        walk.onTick(false, true);
+        assertEquals(SwarmWalkProcess.State.GOING, walk.state());
+        this.yard.standAt(4.5, 64, 1.5);
+        walk.onTick(false, true);
+        assertEquals("it stands on it by now", SwarmWalkProcess.State.NO_WAY, walk.state());
     }
 
     /**
