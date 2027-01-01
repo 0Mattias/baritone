@@ -1,23 +1,8 @@
 # sixty-fifth run: group 38 with the cost of a gap only ahead, in place of the sixty-fourth
-M-keep*3 | crews | i40 | --kinds keep --limit 1500 --small
-M-hall*3 | crews | i40 | --kinds hall --limit 1800 --small
-M-castle*4 | crews | i40 | --kinds castle --limit 2700 --small
-M-house*3 | known_G4 | i40 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32 --limit 300
-M-heap4 | known_G5 | i40 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-M-log4*3 | known_D7 | i40 | crew --only log9wall --modes whole --crew 4 --n 5
-M-castle4s*4 | known_S7 | i40 | castle4s --seconds 3300
-M-keep4s | known_S7 | i40 | keep4s
-M-hall0 | known_B5 | i40 | hall0,keep4
-M-castle0 | known_B5 | i40 | castle0 --seconds 3300
-M-random*2 | known_P | i40 | random --n 66 --first 2{i}00
-M-houses | together | i40 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-M-holes | known_E | i40 | holes,rooms,shell,box
-M-portal | skills | i40.26.1 | --only step_nether --times 40
-M-1.21.4 | versions | i40 | start 1 3 10
-M-1.21.5 | versions | i40.1.21.5 | start 1 3 10
-M-1.21.8 | versions | i40.1.21.8 | start 1 3 10
-M-1.21.10 | versions | i40.1.21.10 | start 1 3 10
-M-1.21.11 | versions | i40.1.21.11 | start 1 3 10
-M-26.1 | versions | i40.26.1 | start 1 3 10
-M-26.2 | versions | i40.26.2 | start 1 3 10
-M-corner | corner | i40 | --n 10
+N-keep*4 | crews | i41 | --kinds keep --limit 1500 --small
+N-hall*2 | crews | i41 | --kinds hall --limit 1800 --small
+N-castle*4 | crews | i41 | --kinds castle --limit 2700 --small
+N-house*3 | known_G4 | i41 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
+N-heap4 | known_G5 | i41 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+N-log4*3 | known_D7 | i41 | crew --only log9wall --modes whole --crew 4 --n 5
+N-spire | crews | i41 | --kinds spire --bots 2 --crews 2 --n 10 --limit 150

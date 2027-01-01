@@ -1,7 +1,7 @@
 """Several bots build one thing together, with the real controller: known_G4 [--kinds house,mix] [--crews 4,1] [--bots 4] [--n 6] [--first 0] [--minutes 25] [--small] [--limit 420]
 Every seed is a plan of its own. It's set up by commands first and read from there, so a block counts only the way the game itself has it. Each crew builds the same plan, on two layers of polished andesite.
 Counted: right, wrong, left beside it, dug out of the ground, seconds, how long each stood still and with what to do, who was hurt or ends up shut in"""
-import argparse, collections, gzip, json, math, random, re, shutil, statistics, threading, time
+import argparse, collections, gzip, json, math, os, random, re, shutil, statistics, threading, time
 from lab import Game, OPTIONS
 from swarm import *
 
@@ -85,6 +85,9 @@ def shut(cells, pos, box):
     return True
 
 
+def late_last(q): return "torch" in q[1] or "door" in q[1], q[0][1], q[0]
+
+
 class Yard:
     step, share, at, room = 40, 1.4, -40, (16, 14, 16)  # from one build to the next, how much of what it takes each one gets, where the plan is put up, and the room there
 
@@ -116,6 +119,12 @@ class Yard:
                 v = math.ceil(v * self.share) + 2
                 while v > 0: things.append(f"{k} {min(v, 64)}"); v -= 64
             s(f"clear {n}", f"effect give {n} instant_health 1 10 true"); n in names and s(*(f"item replace entity {n} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things[:36])))
+        if os.environ.get("START"):  # as a miss left it: -5,24,5 isn't there yet, +4,1,4=cobblestone is too much
+            start = dict(want)
+            for q in os.environ["START"].split(";"):
+                at, _, b = q[1:].partition("="); at = tuple(map(int, at.split(","))); start.pop(at, None)
+                if q[0] == "+": start[at] = b
+            s(*(f"setblock {x + q[0]} {G + q[1]} {z + q[2]} {b}" for q, b in sorted(start.items(), key=late_last)), "(2 s)")
         far = (x - 8, 60, z - 8, x + w + 7, G + h + 5, z + l + 7); before = self.gs[0].dump(*far); p = control(self.lab, s, None, "--plans", self.plans); p.type(f"wait bots {self.a.bots} 60"); p.wait(f"{self.a.bots}|bots", 40); time.sleep(3); marks = [len(g.ticks()) for g in self.gs]; chat = [g.mark() for g in self.gs]
         p.type(f"build {name}.schem {x} {G} {z} {'all' if crew == self.a.bots else ','.join(names)}"); t = time.monotonic(); n0 = len(p.lines); needs = 0; at, still, stood, over, stages = {}, collections.defaultdict(list), [], None, []
         while time.monotonic() - t < self.a.limit + 5:  # every second where each is, and what the controller has him do
@@ -153,6 +162,7 @@ class Yard:
         if not whole or secs > 200:
             for g, m in zip(self.gs[:crew], chat):
                 c = collections.Counter(re.sub(r"-?\d+", "#", q.replace("[Baritone] ", "")) for q in g.chat(m)); notes.append(f"{g.name} said: " + " | ".join(f"{n} x {q[:130]}" for q, n in c.most_common(5)))
+                seen = list(dict.fromkeys(q.split("search for path from ")[1] for q in reversed(g.chat(m)) if "search for path from " in q))[:4]; notes.append(f"{g.name} last went: " + " | ".join(re.sub(r"BetterBlockPos|Primary: |GoalComposite|JankyComposite", "", q)[:420] for q in seen))
             notes.append("controller: " + " / ".join(q for q in p.lines[n0:] if not re.match(r"(Runner|Bot\d)\s", q))[-700:])
         self.lab.say("  " + line + "".join("\n      " + q[:900] for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
 

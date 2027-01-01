@@ -3,7 +3,7 @@ The plans are those that one alone builds in known_S3. Counted as in known_G4.""
 import argparse, time
 from parts import known_G4 as G4, known_S3 as S3
 
-BIG = ("hall", "keep", "castle", "high")
+BIG = ("hall", "keep", "castle", "high", "spire")
 
 
 class Yard(G4.Yard):
@@ -21,5 +21,8 @@ def run(lab, more):
 
 
 def whole(kind):
+    if kind == "spire": # the top of one tower of the castle: a block that hangs free, with a flag on it
+        cells = {q: c for q, c in whole("castle").items() if q[0] <= 9 and q[2] >= 19 and q[1] >= 14}; low = [min(q[i] for q in cells) for i in range(3)]
+        return {tuple(q[i] - low[i] for i in range(3)): c for q, c in cells.items()}
     cells, _ = S3.PLANS[kind](); low = [min(q[i] for q in cells) for i in range(3)]
     return {tuple(q[i] - low[i] for i in range(3)): c for q, c in cells.items() if c != "air"}
