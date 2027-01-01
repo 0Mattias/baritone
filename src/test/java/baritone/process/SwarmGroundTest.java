@@ -1666,7 +1666,8 @@ public class SwarmGroundTest {
         this.ground.look(part);
         assertTrue("its part is done", this.ground.look(part).done);
         this.yard.drop(new ItemStack(Items.DIRT), 11.5, 64, 11.5);
-        final SwarmTask all = SwarmTask.build("x", "house.schem", corner, new SwarmBox(4, 64, 4, 11, 66, 11), null, List.of());
+        this.yard.drop(new ItemStack(Items.DIRT), 5.5, 67, 5.5); // nearer, but that's upstairs
+        final SwarmTask all = SwarmTask.build("x", "house.schem", corner, new SwarmBox(4, 64, 4, 11, 67, 11), null, List.of());
         this.start(all);
         this.ground.look(all);
         SwarmWork.Progress progress = this.ground.look(all);
@@ -1684,7 +1685,7 @@ public class SwarmGroundTest {
         assertFalse(this.ground.wasPushedAside());
         assertFalse(progress.done);
         this.yard.put(9, 66, 9, Blocks.OAK_PLANKS);
-        for (int tick = 0; tick < 250; tick++) {
+        for (int tick = 0; tick < 450; tick++) {
             progress = this.ground.look(all);
         }
         assertTrue("it can't get there, and that's no reason to stand here for ever", progress.done);
