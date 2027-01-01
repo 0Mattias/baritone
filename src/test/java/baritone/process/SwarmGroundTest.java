@@ -1650,6 +1650,42 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Outside of a castle's tower one of them stepped up on its way to what was inside, took that step away again, and so on for
+     * more than a minute
+     */
+    @Test
+    public void leavesTheStepThatItKeepsPuttingThere() {
+        final BlockState[][][] yard = new BlockState[10][10][4];
+        for (int x = 0; x < 10; x++) {
+            for (int z = 0; z < 10; z++) {
+                for (int y = 0; y < 4; y++) {
+                    yard[x][z][y] = (y == 0 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                }
+                this.yard.put(5 + x, 64, 5 + z, Blocks.OAK_PLANKS);
+            }
+        }
+        this.yard.file("yard.schem", yard);
+        this.yard.inventory.items.set(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(13, 65, 13, Blocks.DIRT);
+        this.yard.stand(5, 65, 6);
+        this.start(SwarmTask.build("a", "yard.schem", new int[]{5, 64, 5}, new SwarmBox(4, 64, 4, 15, 68, 15), null, List.of()));
+        for (int i = 0; i < 4; i++) { // what it climbed on itself is left then, and goes like all the rest
+            this.builderTick(true);
+        }
+        for (int times = 0; times <= 3; times++) {
+            this.yard.put(10, 66, 6, Blocks.DIRT);
+            this.builderTick(false);
+            this.builderTick(false);
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue(goal + "", goal.isInGoal(12, 65, 13));
+            assertEquals("after " + times + " times " + goal, times < 3, goal.isInGoal(10, 65, 6) || goal.isInGoal(9, 66, 6));
+            this.yard.put(10, 66, 6, Blocks.AIR);
+            this.builderTick(false);
+            this.builderTick(false);
+        }
+    }
+
+    /**
      * The ball on a castle's spire hangs free. One of them put a step below it, took that out again, and that went on for minutes
      */
     @Test
