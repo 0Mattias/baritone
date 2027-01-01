@@ -1,5 +1,22 @@
-# seventy-ninth run: since which mend the wall with a log takes four bots twice as long now and then
-Wz-log4*3 | known_D7 | i48 | crew --only log9wall --modes whole --crew 4 --n 8
-Wa-log4*3 | known_D7 | i50a | crew --only log9wall --modes whole --crew 4 --n 8
-Wb-log4*3 | known_D7 | i50b | crew --only log9wall --modes whole --crew 4 --n 8
-Wc-log4*3 | known_D7 | i50c | crew --only log9wall --modes whole --crew 4 --n 8
+# eightieth run: group 38 with the circles of four bots that clear up mended, big builds first, then all seven versions
+X-castle*8 | crews | i52 | --kinds castle --limit 2400 --small
+X-hall*4 | crews | i52 | --kinds hall --limit 1800 --small
+X-keep*4 | crews | i52 | --kinds keep --limit 1500 --small
+X-castle4s*4 | known_S7 | i52 | castle4s --seconds 3300
+X-log4*2 | known_D7 | i52 | crew --only log9wall --modes whole --crew 4 --n 6
+X-house*3 | known_G4 | i52 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
+X-heap4 | known_G5 | i52 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+X-keep4s | known_S7 | i52 | keep4s
+X-hall0 | known_B5 | i52 | hall0,keep4
+X-castle0 | known_B5 | i52 | castle0 --seconds 3300
+X-random*2 | known_P | i52 | random --n 66 --first 2{i}00
+X-houses | together | i52 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+X-holes | known_E | i52 | holes,rooms,shell,box
+X-1.21.4 | versions | i52 | start 1 3 10
+X-1.21.5 | versions | i52.1.21.5 | start 1 3 10
+X-1.21.8 | versions | i52.1.21.8 | start 1 3 10
+X-1.21.10 | versions | i52.1.21.10 | start 1 3 10
+X-1.21.11 | versions | i52.1.21.11 | start 1 3 10
+X-26.1 | versions | i52.26.1 | start 1 3 10
+X-26.2 | versions | i52.26.2 | start 1 3 10
+X-corner | corner | i52 | --n 10
