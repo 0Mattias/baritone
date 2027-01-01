@@ -2107,6 +2107,32 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Three hung above each other beside a tower. It dug the lowest away from below to get on, went down again with its whole pillar, and
+     * climbed up anew for the next one
+     */
+    @Test
+    public void goesOnUpWhenItHasTakenTheLowestOfThemFromBelow() {
+        this.castle(24, 87, 86, 85);
+        PathingCommand command = this.builderTick(false);
+        for (int tick = 0; tick < 20 && !this.mayClimbTo(command, 70); tick++) {
+            command = this.builderTick(true);
+        }
+        for (int y = 64; y < 82; y++) {
+            this.ground.isPlacing(new BlockPos(6, y, 6), new ItemStack(Items.DIRT));
+            this.yard.put(6, y, 6, Blocks.DIRT);
+            this.builder.onFooting(new BetterBlockPos(6, y, 6));
+            this.yard.stand(6, y + 1, 6);
+            this.builderTick(false);
+        }
+        this.yard.put(6, 85, 6, Blocks.AIR);
+        this.builder.forgetLostFooting(); // as in every tick
+        for (int tick = 0; tick < 5; tick++) {
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue("on from there: " + goal, ("" + goal).contains("y=87"));
+        }
+    }
+
+    /**
      * There had been no way to what was left on top of the tower, and then there was one. The first step that it climbed on
      * was the only one that it hadn't tried yet, so that went, and so on all around the castle
      */
@@ -3008,6 +3034,23 @@ public class SwarmGroundTest {
         assertTrue(new CalculationContext(this.yard.baritone).hasThrowaway);
         TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
         assertTrue("and no more than that", this.ground.look(task).noWay);
+    }
+
+    /**
+     * With no way down from the tower of a castle two of them built a bridge to the next one, in the air above all of it. Nobody looks for steps
+     * up there, so seven of them stayed
+     */
+    @Test
+    public void putsNothingAboveTheBuildHoweverHardItIsToGetOn() {
+        final SwarmTask task = this.castle(24, 87);
+        for (int i = 0; i < 4 && !(Boolean) TestBaritone.get(SwarmGround.class, this.ground, "anyWay"); i++) {
+            TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
+            this.ground.look(task);
+        }
+        final CalculationContext anyWay = new CalculationContext(this.yard.baritone);
+        assertTrue("on its top", anyWay.mayPlaceAt(8, 89, 8));
+        assertFalse("not where nobody looks for it", anyWay.mayPlaceAt(8, 90, 8) || anyWay.mayPlaceAt(12, 95, 12));
+        assertTrue("out of a hole further away", anyWay.mayPlaceAt(20, 60, 8) && anyWay.mayPlaceAt(20, 90, 8));
     }
 
     /**
