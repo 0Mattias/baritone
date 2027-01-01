@@ -342,6 +342,13 @@ public class CalculationContext {
     }
 
     /**
+     * Whether it may dig its way down through that
+     */
+    public boolean digsDown(int x, int y, int z, BlockState current) {
+        return true;
+    }
+
+    /**
      * Whether it may take that out from under its feet with only air below it, and fall
      */
     public boolean dropsThrough(int x, int y, int z, BlockState current) {

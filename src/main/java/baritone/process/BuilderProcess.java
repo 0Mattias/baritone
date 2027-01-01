@@ -3921,6 +3921,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private CalculationContext walkOnly(LongOpenHashSet mayGo, BuilderCalculationContext mayClimbBeside, boolean mayOpen) {
         LongOpenHashSet placed = mayOpen ? new LongOpenHashSet(ours) : null; // the search runs beside the game
         PlanTops above = keepsStepsInPlan() ? planTops() : null;
+        boolean isPart = part;
         boolean mayDrop = part && tidies;
         return new CalculationContext(baritone, true) {
             @Override
@@ -3940,6 +3941,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return super.breakCostMultiplierAt(x, y, z, current) * Baritone.settings().breakCorrectBlockPenaltyMultiplier.value;
                 }
                 return mayGo.contains(BetterBlockPos.longHash(x, y, z)) ? super.breakCostMultiplierAt(x, y, z, current) : COST_INF;
+            }
+
+            @Override
+            public boolean digsDown(int x, int y, int z, BlockState current) {
+                return !isPart || current.getBlock() instanceof AirBlock || mayGo.contains(BetterBlockPos.longHash(x, y, z));
             }
 
             @Override
@@ -7789,6 +7795,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean keepsGapsOpen;
         private final boolean dropsThrough; // in a tower that it has closed above itself there may be no other way down
         private Set<Long> roomsToClear; // looked up when there's something to close
+        private final boolean isPart = part;
         private final boolean keepsOffTheWalls; // not when it has to break into all of those rooms, up in a tower that's from outside
         private final boolean staysInside; // the rooms come first, and then what stands outside from the ground
         private final double placeIncorrectCost;
@@ -7966,6 +7973,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
             double again = (keepsOffTheWalls || part && leavesSteps) && partOf.isHighOutside(x, y, z) ? keepsOffTheWalls ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
             return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
+        }
+
+        /**
+         * From the top of a keep's wall to a step that hung on the outside it dug right down through that wall, eight blocks of it, and the next
+         * two fell into the hole and didn't get out
+         */
+        @Override
+        public boolean digsDown(int x, int y, int z, BlockState current) {
+            return !isPart || !schematic.isKept(x - originX, y - originY, z - originZ, seen(bsi, x, z, current));
         }
 
         @Override
