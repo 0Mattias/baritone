@@ -337,3 +337,11 @@ i57.1.21.10 17a27162742153ebc5d580192afc6a5ee1dd8344 1.21.10 claude/fork-next-39
 i57.1.21.11 5e63ef883eb9c3fa9c4649f95a8071ee37d1fe64 1.21.11 claude/fork-next-39-1.21.11: group 39 whole
 i57.26.1 dab3f79f6b5430b1983693327408202be0015f82 26.1.2 claude/fork-next-39-26.1: group 39 whole
 i57.26.2 ab2539ea6785f9c123eae367cd2fefc66960cb11 26.2 claude/fork-next-39-26.2: group 39 whole
+i58 6a1c686cc1b03eb964ecc16a19e15bfb68ab9dc9 claude/fork-next-39: group 39 whole, climbs once
+i58.1.21.5 7929b828afdfb6911da7218ea4071f8347f313ad 1.21.5 claude/fork-next-39-1.21.5: group 39 whole, climbs once
+i58.1.21.8 b79160aff230121924bb54df0bde1952485eef5b 1.21.8 claude/fork-next-39-1.21.8: group 39 whole, climbs once
+i58.1.21.10 4ed7aaaefe89df4253d5487d4039818f5a9143db 1.21.10 claude/fork-next-39-1.21.10: group 39 whole, climbs once
+i58.1.21.11 8455b54aa720542d6b37aa3166982b01ac6a9c37 1.21.11 claude/fork-next-39-1.21.11: group 39 whole, climbs once
+i58.26.1 2bcb6e0e7438d2234fd9e015a5c5ebef7ab7acf3 26.1.2 claude/fork-next-39-26.1: group 39 whole, climbs once
+i58.26.2 20b1f14dcc5a7f329a9a8b345e62e3974db4fa56 26.2 claude/fork-next-39-26.2: group 39 whole, climbs once
+i60 ab658d49754ee105bb21f170339718c8b20b20fa claude/fork-next-40: group 39 and the jump off a wall
