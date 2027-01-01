@@ -29,7 +29,9 @@ import baritone.pathing.movement.movements.MovementDescend;
 import baritone.pathing.movement.movements.MovementDiagonal;
 import baritone.pathing.movement.movements.MovementFall;
 import baritone.pathing.movement.movements.MovementTraverse;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.Before;
@@ -37,6 +39,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -80,6 +83,23 @@ public class StepDownToAnEdgeTest {
         assertFalse(step.safeToCancel());
         afterTheStep(60, Blocks.STONE);
         assertTrue("there's a floor to slide on", step.safeToCancel());
+    }
+
+    /**
+     * At a castle's roof of stairs he took the next step, round the corner, while still in the air, and went over the edge
+     */
+    @Test
+    public void notThereBeforeHeLands() {
+        world.standAt(6.5, 61.4, 5.5);
+        TestBaritone.set(Entity.class, world.player(), "blockPosition", new BlockPos(6, 61, 5));
+        assertEquals("goes straight on", MovementStatus.SUCCESS, step.updateState(new MovementState().setStatus(MovementStatus.WAITING)).getStatus());
+        step.forceSafeMode();
+        assertEquals("the path turns here", MovementStatus.RUNNING, step.updateState(new MovementState().setStatus(MovementStatus.WAITING)).getStatus());
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        assertEquals("landed", MovementStatus.SUCCESS, step.updateState(new MovementState().setStatus(MovementStatus.WAITING)).getStatus());
+        TestBaritone.set(Entity.class, world.player(), "onGround", false);
+        afterTheStep(60, Blocks.STONE);
+        assertEquals("no edge", MovementStatus.SUCCESS, step.updateState(new MovementState().setStatus(MovementStatus.WAITING)).getStatus());
     }
 
     @Test
