@@ -149,6 +149,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private int again;
     // it found no way with what it may do as a rule, and now may do a little more
     private boolean anyWay;
+    // and with no dirt left to climb on, of what it builds with. it stood on a single step outside a keep for ten minutes, fifteen up
+    private volatile boolean climbsOnAnything;
     // before that it may jump down from higher up, off a roof for instance. digging itself out would leave a hole there
     private boolean jumpsDown;
     private int jump = JUMP_DOWN;
@@ -244,7 +246,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * It's about to click there with a block in its hand
      */
     void isPlacing(final BlockPos pos, final ItemStack stack) {
-        if (this.working && this.limits != ONLY_WALK && Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())) {
+        if (this.working && this.limits != ONLY_WALK && (Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem()) || this.mayClimbOn(stack))) {
             if (this.plan != null && stack.getItem() instanceof BlockItem && this.plan.isRightThere(pos.getX(), pos.getY(), pos.getZ(), ((BlockItem) stack.getItem()).getBlock().defaultBlockState())) {
                 this.scaffolding.remove(pos.asLong());
                 return; // that's a block of the building, and stays when it builds the next one beside it
@@ -346,6 +348,7 @@ final class SwarmGround implements SwarmWork.Ground {
         }
         this.fewest = Integer.MAX_VALUE;
         this.anyWay = false;
+        this.climbsOnAnything = false;
         this.jumpsDown = false;
         this.allowedAt = this.ticks - TICKS_FOR_A_SEARCH;
         this.plan = null;
@@ -448,7 +451,7 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
             return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || building != null && building.isRightThere(x, y, z, current));
+                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !SwarmPlan.isPlain(current) || building != null && building.isRightThere(x, y, z, current));
         }
         return building == null ? null : new SwarmLimits(task.off, building.site, (x, y, z, current) -> building.isRightThere(x, y, z, current) || building.isGround(x, y, z, current));
     }
@@ -576,11 +579,29 @@ final class SwarmGround implements SwarmWork.Ground {
     private void allowMore(final SwarmTask task) {
         if (this.jumpHelps(task.to != null ? task.to[1] : task.area != null ? task.area.minY : Integer.MAX_VALUE)) {
             this.jumpDown(task.to != null ? task.to[1] : task.area.minY);
-        } else {
+        } else if (!this.anyWay) {
             this.anyWay = true;
+        } else {
+            this.climbsOnAnything = true;
         }
         this.allowedAt = this.ticks;
         this.update(task);
+    }
+
+    /**
+     * Whether it may place that to get out of where it's stuck, and it's taken away again like any other step
+     */
+    boolean mayClimbOn(final ItemStack stack) {
+        return this.climbsOnAnything && isPlainBlock(stack);
+    }
+
+    private static boolean isPlainBlock(final ItemStack stack) {
+        return stack.getItem() instanceof BlockItem && SwarmPlan.isPlain(((BlockItem) stack.getItem()).getBlock().defaultBlockState());
+    }
+
+    private boolean climbsOnAnythingHelps(final SwarmTask task) {
+        return this.anyWay && !this.climbsOnAnything && !task.gently && !baritone.getInventoryBehavior().hasGenericThrowaway()
+                && ctx.player().getInventory().items.stream().anyMatch(SwarmGround::isPlainBlock);
     }
 
     /**
@@ -637,7 +658,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmWork.Progress lookAtWalk(final SwarmTask task) {
         final SwarmWork.Progress progress = new SwarmWork.Progress();
         final SwarmWalkProcess.State state = baritone.getSwarmWalkProcess().state();
-        final boolean mayMore = !this.anyWay && (!task.gently || this.jumpHelps(task.to[1]));
+        final boolean mayMore = !this.anyWay && (!task.gently || this.jumpHelps(task.to[1])) || this.climbsOnAnythingHelps(task);
         if (state == SwarmWalkProcess.State.NO_WAY && (mayMore || this.isTooEarly())) {
             if (!this.isTooEarly()) {
                 this.allowMore(task); // in the end through a finished wall, if it has built itself in. somebody mends that when it's all looked over
@@ -712,7 +733,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.hasSteppedOff = false;
             this.isNearlyWhole = false;
             for (final int[] step : task.steps) { // and what it has put there itself since they all said where theirs are
-                if (this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]))) {
+                if (this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]), true)) {
                     this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
                 }
             }
