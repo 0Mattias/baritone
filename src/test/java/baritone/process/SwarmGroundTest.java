@@ -2939,6 +2939,34 @@ public class SwarmGroundTest {
     }
 
     /**
+     * In a closed tower each climb for the last hole made the steps in there dearer, until it climbed up through the wall, and that left
+     * the next hole
+     */
+    @Test
+    public void climbsInTheRoomForAHoleHoweverOftenItHasBeenThere() {
+        this.castle(24);
+        this.yard.put(5, 80, 5, Blocks.AIR);
+        this.yard.inventory.setItem(3, new ItemStack(Items.OAK_PLANKS, 64));
+        PathingCommand command;
+        do {
+            command = this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        for (int i = 0; i < 20 && !(command instanceof PathingCommandContext); i++) {
+            command = this.builderTick(false);
+        }
+        assertTrue(command.commandType + " " + command.goal, command instanceof PathingCommandContext);
+        final CalculationContext before = ((PathingCommandContext) command).desiredCalcContext;
+        final double once = before.costOfPlacingAt(7, 76, 7, Blocks.AIR.defaultBlockState());
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        ((Map<BetterBlockPos, Integer>) TestBaritone.get(BuilderProcess.class, this.builder, "cameBack")).put(new BetterBlockPos(7, 76, 7), 5);
+        TestBaritone.set(BuilderProcess.class, this.builder, "stepsCameBack", 9);
+        command = this.builderTick(false);
+        final CalculationContext then = ((PathingCommandContext) command).desiredCalcContext;
+        final double again = then.costOfPlacingAt(7, 76, 7, Blocks.AIR.defaultBlockState());
+        assertTrue(once + " " + again, again > once && again < once + 50);
+    }
+
+    /**
      * With a single dirt left it put that under itself, got no further, took it out again and began anew, for five minutes
      */
     @Test
