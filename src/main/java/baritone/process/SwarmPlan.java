@@ -215,6 +215,19 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * What belongs there and can't be got at from in the rooms, the last of a flag on top of a tower for instance
+     */
+    boolean isPlacedFromOutside(final int x, final int y, final int z) {
+        return this.isPlannedAt(x, y, z) && Stream.of(Direction.values()).map(side -> new BlockPos(x, y, z).relative(side))
+                .allMatch(pos -> this.isOutOfTheWalls(pos.getX(), pos.getY(), pos.getZ()) || this.isPlannedAt(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    private boolean isPlannedAt(final int x, final int y, final int z) {
+        final BlockState wanted = this.building.has(x, y, z) ? this.plan.getDirect(x - this.building.minX, y - this.building.minY, z - this.building.minZ) : null;
+        return wanted != null && !wanted.isAir();
+    }
+
+    /**
      * Whether something of the building is between there and that block, wherever on it he would look. The one that cleared up at a
      * hall walked from spot to spot in there, all along the wall that the last steps hung behind
      */
