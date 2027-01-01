@@ -769,7 +769,13 @@ final class SwarmGround implements SwarmWork.Ground {
                 progress.left = this.doorsOpen;
             }
         }
-        if (task.leave && progress.counted && progress.need.isEmpty() && this.doorsOpen == 0) {
+        final boolean stands = task.leave && progress.counted && progress.need.isEmpty() && this.doorsOpen == 0;
+        if (!stands && (this.takes != null || this.stepsOff)) { // somebody has broken a block of it, and the builder comes back for that
+            baritone.getSwarmWalkProcess().drop();
+            this.takes = null;
+            this.stepsOff = false;
+        }
+        if (stands) {
             if (this.isTakingStepsFromHere(task) || this.isSteppingOff(task)) {
                 progress.done = false;
                 progress.extra = Math.max(1, progress.extra);
