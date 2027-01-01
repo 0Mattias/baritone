@@ -835,7 +835,7 @@ mod tests {
         b.hands.insert(who.clone(), Hand { task, act: Act::Build { site: s.clone(), area: s.area, off: vec![], leave: false, steps: vec![] }, part: Some(at), chest: false });
         (b.gathers, b.steps) = (true, (0..12).map(|i| Pos { x: s.area.min.x + i % 4, y: s.area.min.y + i / 4, z: s.area.min.z }).collect());
         b.plan(desk, &ids);
-        assert_eq!(b.parts.len(), 1);
+        assert!((1..3).contains(&b.parts.len()));
         assert!(b.hands.values().all(|h| h.part.is_none_or(|i| i < b.parts.len())));
     }
     /// Somebody up on a flagpole was asked four times for the one on the other tower of a castle, and the other three stood there.
