@@ -2713,7 +2713,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (!recalc(bcc)) {
             climbsForTheLast = false;
-            if (waitsForItsTurn()) {
+            if (waitsForItsTurn() || baritone.getPathingBehavior().getPlacedBlocks().waitsForAnswer()) {
                 return new PathingCommand(null, PathingCommandType.CANCEL_AND_SET_GOAL);
             }
             if (inLayers() && layer * layerHeight() < stopAtHeight) {
