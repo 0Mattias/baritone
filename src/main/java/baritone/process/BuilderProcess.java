@@ -3900,7 +3900,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     return COST_INF;
                 }
                 BlockState desired = mayClimbBeside.getSchematic(x, y, z, current);
-                return desired == null || above != null && desired.getBlock() instanceof AirBlock && above.isOpenAbove(x, y, z) ? super.costOfPlacingAt(x, y, z, current) : COST_INF;
+                // one of several went up a tower on the far side of a castle for a step that hung in its yard, and came down again
+                boolean mayPlace = desired == null || desired.getBlock() instanceof AirBlock && (part || above != null && above.isOpenAbove(x, y, z));
+                return mayPlace ? super.costOfPlacingAt(x, y, z, current) : COST_INF;
             }
 
             @Override
