@@ -1015,7 +1015,7 @@ final class SwarmGround implements SwarmWork.Ground {
 
     private ItemEntity nearestDrop(final SwarmTask task) {
         // what lies where somebody else clears up is for that one, each of them went down through the whole keep for the same
-        return this.drops(this.plan).filter(drop -> task.off.stream().noneMatch(box -> box.has(drop.getBlockX(), drop.getBlockY(), drop.getBlockZ()))).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : this.walkTo(drop))).orElse(null);
+        return this.drops(this.plan).filter(drop -> Math.abs(drop.getY() - ctx.player().getY()) < 1.5 && drop.distanceToSqr(ctx.player()) < NEAR_DROP * NEAR_DROP || !this.plan.isOutOfReach(drop)).filter(drop -> task.off.stream().noneMatch(box -> box.has(drop.getBlockX(), drop.getBlockY(), drop.getBlockZ()))).min(Comparator.comparingDouble(drop -> drop.getId() == this.picksUp ? 0 : this.walkTo(drop))).orElse(null);
     }
 
     // as the crow flies the next one was on another floor again and again, and it ran up and down the stairs of a hall for two minutes
@@ -1394,7 +1394,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     final JsonObject what = new JsonObject();
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
-                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).count() : 0));
+                    what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).filter(drop -> !look.plan.isOutOfReach(drop)).count() : 0));
                     if (look.plan.isLastLook()) {
                         what.add("steps", this.steps(look.plan));
                     }
