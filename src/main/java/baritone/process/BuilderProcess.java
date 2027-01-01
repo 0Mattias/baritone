@@ -2682,6 +2682,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             logDirect("Repeating build in vector " + repeat + ", new origin is " + new BetterBlockPos(origin.getX(), origin.getY(), origin.getZ()));
             return onTick(calcFailed, isSafeToCancel, recursions + 1);
         }
+        if (bcc.staysInside != staysInside()) {
+            bcc = new BuilderCalculationContext(); // it has only just looked at what there is
+        }
         if (part && !leavesSteps) {
             if (!isOnlyFooting(bcc)) {
                 footing.clear();
@@ -3474,6 +3477,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
     }
 
+    private boolean staysInside() {
+        return part && tidies && incorrectPositions != null && incorrectPositions.stream().anyMatch(pos -> !outOfReach.contains(pos) && !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z));
+    }
+
     /**
      * For a part, whether all there's left to do is to take away what somebody has climbed on. If each of those went on its
      * own, the near ones first, he'd have to climb on new ones to get at those further out, for ever
@@ -3767,6 +3774,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             leavesFooting(bcc, stay);
             footing.keySet().removeAll(stay);
             tops = topsOfFooting();
+        }
+        if (bcc.staysInside) { // until those are gone it puts nothing down high up outside, so for one out there it climbed up behind the wall
+            Set<BetterBlockPos> inside = tops.stream().filter(pos -> !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z)).collect(Collectors.toSet());
+            tops = inside.isEmpty() ? tops : inside;
         }
         boolean givesUp = calcFailed || climbedOn.size() > climbedOnBefore + MAX_CLIMBED_ON || !Baritone.settings().allowBreak.value || ++ticksTakingDown > (climbsToFooting ? 3 : 1) * MAX_TICKS_TAKING_DOWN;
         if (givesUp && !climbedOn.isEmpty() && climbedOn.size() < footing.size() && Baritone.settings().allowBreak.value) {
@@ -4318,7 +4329,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         copy.removeIf(pos -> pos.distSqr(ctx.player().blockPosition()) > NEAR_BY);
         // what we've broken to get through there doesn't count, or we'd turn round and close it before we're through. nor does
         // the first step up to one that is high above us, or we'd take it out and put it back for ever
-        copy.removeIf(pos -> undone.containsKey(pos) || isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+        copy.removeIf(pos -> undone.containsKey(pos) || onItsWay.contains(pos) || isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
         if (!copy.isEmpty() && !isOnlyTheWayUp(bcc, copy)) {
             incorrectPositions.removeIf(pos -> pos.distSqr(ctx.player().blockPosition()) > NEAR_BY);
         }
@@ -7773,7 +7784,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.keepsAll = closesFromOutside && !mayBreakKept;
             this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
             this.keepsGapsOpen = hasThrowaway && !closesGaps;
-            this.staysInside = part && tidies && incorrectPositions != null && incorrectPositions.stream().anyMatch(pos -> !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z));
+            this.staysInside = BuilderProcess.this.staysInside();
             boolean forGood = carried.stream()
                     .filter(block -> Baritone.settings().acceptableThrowawayItems.value.contains(block.asItem()))
                     .anyMatch(block -> !mayBreak(this, block.defaultBlockState()));
