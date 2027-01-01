@@ -107,4 +107,9 @@ public final class SwarmBox {
     public String toString() {
         return this.minX + " " + this.minY + " " + this.minZ + " to " + this.maxX + " " + this.maxY + " " + this.maxZ;
     }
+
+    @Override
+    public String toString() {
+        return minX + "," + minY + "," + minZ + ".." + maxX + "," + maxY + "," + maxZ;
+    }
 }
