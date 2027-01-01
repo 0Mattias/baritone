@@ -416,7 +416,9 @@ final class SwarmGround implements SwarmWork.Ground {
         }
         if (task.kind == SwarmTask.Kind.BUILD) {
             // the builder itself leaves alone what is right in the rest of the building, see isKept
-            return new SwarmLimits(task.off, this.plan == null ? null : this.plan.site, null);
+            final SwarmPlan plan = this.plan;
+            return task.leave && plan != null ? new SwarmLimits(task.off, plan.whole, null).climbing(plan::staysFree) // all of that goes at the end
+                    : new SwarmLimits(task.off, plan == null ? null : plan.site, null);
         }
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb

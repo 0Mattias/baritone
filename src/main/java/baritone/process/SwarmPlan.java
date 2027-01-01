@@ -78,6 +78,7 @@ final class SwarmPlan implements ISchematic {
      * Where this bot takes away again what it stood on, and so the box of the schematic
      */
     final SwarmBox site;
+    final SwarmBox whole; // the same for the building
     /**
      * Where it put something to stand on, see {@link BlockPos#asLong}. Others look at it on their threads
      */
@@ -94,6 +95,7 @@ final class SwarmPlan implements ISchematic {
         this.plan = plan;
         this.building = new SwarmBox(corner[0], corner[1], corner[2], corner[0] + plan.widthX() - 1, corner[1] + plan.heightY() - 1, corner[2] + plan.lengthZ() - 1);
         this.area = area;
+        this.whole = new SwarmBox(this.building.minX - AROUND, this.building.minY - AROUND, this.building.minZ - AROUND, this.building.maxX + AROUND, this.building.maxY + ABOVE, this.building.maxZ + AROUND);
         this.site = new SwarmBox(area.minX - AROUND, area.minY - AROUND, area.minZ - AROUND, area.maxX + AROUND, area.maxY + ABOVE, area.maxZ + AROUND);
         this.scaffolding = scaffolding;
     }
@@ -313,6 +315,14 @@ final class SwarmPlan implements ISchematic {
 
     void leaveAlone(final List<SwarmBox> off) {
         this.off = off;
+    }
+
+    /**
+     * Whether nothing ever comes there, in any part of it
+     */
+    boolean staysFree(final int x, final int y, final int z, final BlockState current) {
+        final BlockState wanted = this.building.has(x, y, z) ? this.planned(x, y, z, current) : null;
+        return wanted == null || wanted.isAir();
     }
 
     /**

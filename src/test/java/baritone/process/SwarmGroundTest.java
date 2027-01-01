@@ -236,6 +236,24 @@ public class SwarmGroundTest {
         assertFalse(this.builder.isPaused());
     }
 
+    /**
+     * In a corner of what somebody else built there was no way up, and it dug one through the walls
+     */
+    @Test
+    public void mayClimbInWhatStaysFreeInAPartOfSomebodyElse() {
+        this.fill(LEFT);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        final SwarmTask all = build(LEFT);
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        for (final boolean leave : new boolean[]{false, true}) {
+            this.builder.dropPart();
+            this.start(SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(new SwarmBox(2, 64, 0, 3, 66, 3), new SwarmBox(4, 64, 0, 5, 66, 3)), leave));
+            final CalculationContext context = new CalculationContext(this.yard.baritone);
+            assertEquals(!leave, context.costOfPlacingAt(4, 64, 0, air) == COST_INF);
+            assertEquals("there it puts a wall", COST_INF, context.costOfPlacingAt(2, 64, 0, air), 0);
+        }
+    }
+
     @Test
     public void leavesOthersAlone() {
         this.fill(new SwarmBox(0, 64, 0, 3, 66, 3));
