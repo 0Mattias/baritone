@@ -271,6 +271,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int fewestLeft; // since so many were right, see getsToNoMoreSteps
     private int fewestLeftWith = -1;
     private int ticksFewestLeft;
+    private int fewestSteps = Integer.MAX_VALUE; // see takesNewOnesAway
+    private int stepsBefore;
+    private int timesMoreAgain;
+    private static final int TAKES_NEW_ONES_AWAY = 6; // in one place it looks for another way before that
     private static final int MAX_TICKS_TO_A_STEP = 900; // across a big castle and up its tower
     private static final int TICKS_TO_THE_NEXT_STEP = 100; // there are mostly more of them in there
     private boolean hasShutStepsIn;
@@ -741,6 +745,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.built = 0;
         this.allStepsStay = false;
         this.climbsForTheLast = false;
+        this.fewestSteps = Integer.MAX_VALUE;
         this.lookedOnceMore = false;
         this.ticksNothingBuilt = 0;
         this.newBefore = 0;
@@ -2867,10 +2872,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         noWayToAny = false;
         boolean goesRound = isGoingRound(bcc);
         boolean getsToNoMore = getsToNoMoreSteps(bcc);
+        if (takesNewOnesAway(bcc)) {
+            timesMoreAgain = Integer.MIN_VALUE; // once, unless there are fewer
+            climbsForTheLast = true;
+            return onTick(false, isSafeToCancel, recursions + 1);
+        }
         if ((goesRound || ticksNothingNew > 2 * TOO_LONG + TICKS_ON_NEW_GROUND) && lacksFew(bcc) || getsToNoMore) {
             ticksFewestLeft = 0;
             ticksNothingNew = 0;
-            climbsForTheLast = getsToNoMore && isOnlyStepsLeft(bcc) && incorrectPositions.stream().anyMatch(pos -> pos.y > ctx.playerFeet().y + 3); // unless there's a way in
+            climbsForTheLast = getsToNoMore && isOnlyStepsLeft(bcc) && isOneHighUp(); // unless there's a way in
             noWayToAny = true; // none that he'd get anywhere on, so it looks for all of them
             boolean opens = opensAWayIn(bcc);
             noWayToAny = false;
@@ -3689,6 +3699,32 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return ++ticksFewestLeft > (hasShutStepsIn && noWayInWith != built ? TICKS_TO_THE_NEXT_STEP : MAX_TICKS_TO_A_STEP) && /* or he has just looked and found none */ !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER
                 && incorrectPositions.stream().filter(pos -> !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) || !isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))
                 .count() < (hasShutStepsIn ? incorrectPositions.size() : 1); // or what he has taken out for the one before
+    }
+
+    /**
+     * Only steps are left, and when he puts one down to get to those it's wrong as well and nearer
+     */
+    private boolean takesNewOnesAway(BuilderCalculationContext bcc) {
+        if (part || takesBack || takesFootingDown) {
+            return false;
+        }
+        int left = incorrectPositions.size();
+        if (left == 0 || !isOnlyStepsLeft(bcc)) {
+            fewestSteps = Integer.MAX_VALUE;
+            return false;
+        }
+        if (left < fewestSteps) {
+            fewestSteps = left;
+            timesMoreAgain = 0;
+        } else if (left > fewestSteps && stepsBefore == fewestSteps) {
+            timesMoreAgain++;
+        }
+        stepsBefore = left;
+        return timesMoreAgain >= TAKES_NEW_ONES_AWAY && isOneHighUp();
+    }
+
+    private boolean isOneHighUp() {
+        return incorrectPositions.stream().anyMatch(pos -> pos.y > ctx.playerFeet().y + 3);
     }
 
     private boolean isOnlyStepsLeft(BuilderCalculationContext bcc) {
