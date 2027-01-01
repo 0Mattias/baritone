@@ -1,8 +1,8 @@
-# sixty-eighth run: group 38, the circles while clearing up and the last hole of a roof
-N-keep*4 | crews | i41 | --kinds keep --limit 1500 --small
-N-hall*3 | crews | i41 | --kinds hall --limit 1800 --small
-N-castle*4 | crews | i41 | --kinds castle --limit 2700 --small
-N-house*2 | known_G4 | i41 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
-N-heap4 | known_G5 | i41 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-N-log4*2 | known_D7 | i41 | crew --only log9wall --modes whole --crew 4 --n 5
-N-spire | crews | i41 | --kinds spire --bots 2 --crews 2 --n 10 --limit 150
+# sixty-ninth run: group 38, closed towers and steps inside first
+N-keep*4 | crews | i42 | --kinds keep --limit 1500 --small
+N-hall*2 | crews | i42 | --kinds hall --limit 1800 --small
+N-castle*4 | crews | i42 | --kinds castle --limit 2700 --small
+N-house*2 | known_G4 | i42 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
+N-heap4 | known_G5 | i42 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+N-log4 | known_D7 | i42 | crew --only log9wall --modes whole --crew 4 --n 5
+N-spire | crews | i42 | --kinds spire --bots 2 --crews 2 --n 10 --limit 150
