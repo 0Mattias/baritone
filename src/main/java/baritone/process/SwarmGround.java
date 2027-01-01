@@ -128,7 +128,9 @@ final class SwarmGround implements SwarmWork.Ground {
     private final Set<Long> stays = new HashSet<>(); // of what it could have taken away from where it stands
     private BlockPos takes;
     private static final int NEAR_A_STEP = 4;
+    private static final int MAX_TICKS_STEPPING_OFF = 60;
     private boolean stepsOff;
+    private int ticksSteppingOff;
     private boolean hasSteppedOff; // or there's nowhere to
     private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to, or that aren't from building
     private String building; // that it came to last
@@ -853,9 +855,10 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean isSteppingOff(final SwarmTask task) {
         final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
         if (this.stepsOff) {
-            if (walk.state() == SwarmWalkProcess.State.GOING) {
+            if (walk.state() == SwarmWalkProcess.State.GOING && ++this.ticksSteppingOff <= MAX_TICKS_STEPPING_OFF) {
                 return true;
             }
+            walk.drop(); // it ran against the fence of a balcony, again and again
             this.stepsOff = false;
             this.hasSteppedOff = true;
         }
@@ -874,6 +877,7 @@ final class SwarmGround implements SwarmWork.Ground {
         }
         this.builder().dropPart();
         this.stepsOff = true;
+        this.ticksSteppingOff = 0;
         walk.walk(new GoalComposite(stands));
         return true;
     }
