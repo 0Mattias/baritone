@@ -16,7 +16,7 @@ def scene(b, n):
         for h in (0, 1): b.c("setblock {} {} {} stone".format(at(0, 1)[0], y + h, at(0, 1)[1]))
         for k in range(n):
             u = r.choice((-4, -3, -2, -1, 0)); px, pz = at(u, 0); gx, gz = at(r.choice((1, 2, 4)), 1)
-            edge = k % 2; u = 0 if edge else u; px, pz = at(u, 0); ou, ov = (r.uniform(.3, .6), r.uniform(-.1, .19)) if edge else (r.uniform(-.25, .25), r.uniform(-.25, .19))  # or he stands at the edge, as after placing something
+            edge = k % 2; u = 0 if edge else u; px, pz = at(u, 0); ou, ov = (r.uniform(.3, .48), .2) if edge else (r.uniform(-.25, .25), r.uniform(-.25, .19))  # or he stands at the edge, as after placing something
             b.c(f"tp @p {px + .5 + sx * (ov if swap else ou):.2f} {y} {pz + .5 + sz * (ou if swap else ov):.2f} {r.randint(-180, 179)} 0", "(0.6 s)"); b.t(f"#goto {gx} {y} {gz}"); t0, how = time.monotonic(), "not there"
             while time.monotonic() - t0 < 9:
                 p = b.g.state()["pos"]

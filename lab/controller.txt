@@ -1,1 +1,1 @@
-4636fe28564147196bc233a5f00d33dcaed8abaa claude/building-lab-controller-2, version 4.3 without its window, pairs stay in one part
+04bd1e77c66ddae4a570d959f341afac41a910b9 claude/building-lab-controller-5, one takes everybody's steps away at a big build
