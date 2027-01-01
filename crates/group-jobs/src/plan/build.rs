@@ -144,6 +144,9 @@ const SCAFFOLD_LEAST: u32 = 12;
 const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
 /// For fewer steps than this nobody else sets out to take them down. But whoever still stands on one has to come down from it.
 const ENOUGH_STEPS: usize = 6;
+/// Whoever stands this high over the ground takes what is up there, and what is this far below it.
+const HIGH_UP: i32 = 8;
+const BELOW_IT: i32 = 8;
 /// And in a slice narrower than this it has no stairs of its own. At a keep one dug its way down through a wall.
 const WIDE_SLICE: i32 = 12;
 /// Ticks between looks into a chest that somebody may have filled.
@@ -403,13 +406,13 @@ impl Build {
         self.site.want.values().any(|b| b.ends_with("_door") || b.ends_with("_gate")) && desk.bots.values().any(|b| b.here() && self.site.area.grow(1, 2, 1).has(b.at())
             && matches!(&b.order, Some(o) if matches!(o.act, Act::Go { .. }) && matches!(b.on(o.task), On::NotYet | On::Going)))
     }
-    /// Cuts all of it into slices from top to bottom with as many steps in each, for as many as have enough to do. Two of them in one
+    /// Cuts that into slices from top to bottom with as many steps in each, for as many as have enough to do. Two of them in one
     /// place went to close the same holes for ever, so each stays out of the others' slices.
-    fn slices(&self, hands: usize) -> Vec<(Area, Vec<Pos>)> {
-        let a = self.site.area;
-        let wide = a.max.x - a.min.x >= a.max.z - a.min.z;
+    fn slices(&self, hands: usize, a: Area) -> Vec<(Area, Vec<Pos>)> {
+        let wide = self.wide();
         let at = |p: &Pos| if wide { p.x } else { p.z };
-        let mut steps: Vec<Pos> = self.steps.iter().copied().collect();
+        // One may lie on the very top.
+        let mut steps: Vec<Pos> = self.steps.iter().filter(|s| s.y >= a.min.y && (s.y <= a.max.y || a.max.y == self.site.area.max.y)).copied().collect();
         steps.sort_by_key(at);
         let n = hands.min(steps.len() / ENOUGH_STEPS).min(((at(&a.max) - at(&a.min) + 1) / WIDE_SLICE) as usize).max(1);
         let mut cuts: Vec<i32> = (1..n).map(|k| at(&steps[k * steps.len() / n])).collect();
@@ -421,7 +424,24 @@ impl Build {
             let mut b = a;
             if wide { (b.min.x, b.max.x) = (from, to - 1); } else { (b.min.z, b.max.z) = (from, to - 1); }
             from = to;
-            (b, steps.iter().filter(|s| b.has(**s)).copied().collect())
+            (b, steps.iter().filter(|s| b.covers(**s)).copied().collect())
+        }).collect()
+    }
+    fn wide(&self) -> bool { let a = self.site.area; a.max.x - a.min.x >= a.max.z - a.min.z }
+    /// Who takes what. At a castle two stood on its flags with their own steps right beside them, and the other two found no way up there
+    /// from the ground any more. So whoever is high up takes what is up there, and the others what is below.
+    fn levels(&self, desk: &Desk, near: &[String]) -> Vec<(String, Area, Vec<Pos>)> {
+        let all = self.site.area;
+        let y = |b: &String| desk.bots[b].at().y;
+        let (high, low): (Vec<String>, Vec<String>) = near.iter().cloned().partition(|b| y(b) >= all.min.y + HIGH_UP);
+        let cut = high.iter().map(y).min().unwrap_or(all.min.y) - BELOW_IT;
+        let two = !low.is_empty() && cut > all.min.y && self.steps.iter().any(|s| s.y < cut) && self.steps.iter().any(|s| s.y >= cut);
+        let levels = if two { vec![(high, Area { min: Pos { y: cut, ..all.min }, ..all }), (low, Area { max: Pos { y: cut - 1, ..all.max }, ..all })] } else { vec![(near.to_vec(), all)] };
+        levels.into_iter().flat_map(|(mut who, a)| {
+            let slices = self.slices(who.len(), a);
+            who.sort_by_key(|b| { let at = desk.bots[b].at(); if self.wide() { at.x } else { at.z } });
+            let n = slices.len();
+            slices.into_iter().enumerate().map(|(i, (a, steps))| (who[i * who.len() / n].clone(), a, steps)).collect::<Vec<_>>()
         }).collect()
     }
     fn taking(&self, who: &str, off: Vec<Area>, steps: Vec<Pos>) -> Part {
@@ -439,12 +459,10 @@ impl Build {
         let mut near: Vec<String> = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| self.near(desk, o)).collect();
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
-        let slices = self.slices(near.len());
-        if slices.len() > 1 {
-            let wide = slices[0].0.min.z == slices[1].0.min.z;
-            near.sort_by_key(|b| { let at = desk.bots[b].at(); if wide { at.x } else { at.z } });
-            let (n, areas) = (slices.len(), slices.iter().map(|z| z.0).collect::<Vec<_>>());
-            self.parts = slices.into_iter().enumerate().filter(|(_, z)| !z.1.is_empty()).map(|(i, z)| self.taking(&near[i * near.len() / n], areas.iter().filter(|a| **a != z.0).copied().collect(), z.1)).collect();
+        let all = self.levels(desk, &near);
+        if all.len() > 1 {
+            let areas: Vec<Area> = all.iter().map(|z| z.1).collect();
+            self.parts = all.into_iter().filter(|z| !z.2.is_empty()).map(|(b, a, steps)| self.taking(&b, areas.iter().filter(|o| **o != a).copied().collect(), steps)).collect();
             return;
         }
         // One for the rooms, and one for what hangs on the outside. That one never opens a wall. Most are on the roof by then, but the rooms
@@ -896,6 +914,31 @@ mod tests {
         b.plan(desk, &ids);
         assert!((1..3).contains(&b.parts.len()));
         assert!(b.hands.values().all(|h| h.part.is_none_or(|i| i < b.parts.len())));
+    }
+    #[test]
+    fn whoever_stands_high_up_takes_the_steps_up_there() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let a = s.area;
+        let corner = |x: i32, y: i32| Pos { x: a.min.x + x, y: a.min.y + y, z: a.min.z + 1 };
+        for (i, at) in [corner(1, 20), corner(a.max.x - a.min.x, 20), corner(2, 0), corner(8, 0)].into_iter().enumerate() { y.boss.bots.get_mut(&ids[i]).unwrap().state.as_mut().unwrap().at = at; }
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        b.climbed = ids.iter().cloned().collect();
+        assert!(b.sweep(desk));
+        for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 10, None); }
+        b.gathers = true;
+        b.steps = (0..4).map(|i| corner(2, 16 + i)).chain((0..2).map(|i| corner(a.max.x - a.min.x - 1, 18 + i))).chain((0..20).map(|i| corner(i % 10, i / 10))).collect();
+        let all = b.steps.clone();
+        b.plan(desk, &ids);
+        let of = |who: &str| b.parts.iter().filter(|p| p.only.as_deref() == Some(who)).flat_map(|p| p.zone.as_ref().unwrap().1.clone()).collect::<Vec<Pos>>();
+        assert_eq!(of(&ids[0]).len() + of(&ids[1]).len(), 6, "up there");
+        assert_eq!(of(&ids[2]).len() + of(&ids[3]).len(), 20, "down here");
+        assert_eq!(b.parts.iter().flat_map(|p| p.zone.as_ref().unwrap().1.clone()).collect::<BTreeSet<Pos>>(), all);
+        for p in &b.parts { let (off, steps) = p.zone.as_ref().unwrap(); assert!(!off.is_empty() && steps.iter().all(|s| !off.iter().any(|o| o.has(*s)))); }
+        for (i, p) in b.parts.iter().enumerate() { for s in s.area.all() { let free = |p: &Part| !p.zone.as_ref().unwrap().0.iter().any(|o| o.has(s)); assert!(!free(p) || b.parts[i + 1..].iter().all(|q| !free(q)), "two of them at {s:?}"); } }
     }
     /// Somebody up on a flagpole was asked four times for the one on the other tower of a castle, and the other three stood there.
     #[test]
