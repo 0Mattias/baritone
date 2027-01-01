@@ -134,6 +134,22 @@ public class MovementFallTest {
         assertFalse(presses(state, Input.CLICK_RIGHT));
     }
 
+    /**
+     * Over the edge in the middle of a jump it's one block more than it was planned
+     */
+    @Test
+    public void comesDownFromItsJumpFirst() {
+        world.set(5, 67, 5, Blocks.STONE.defaultBlockState());
+        fall = new MovementFall(TestBaritone.with(world), SRC, new BetterBlockPos(5, 68, 5));
+        TestBaritone.set(Entity.class, world.player(), "onGround", false);
+        MovementState state = tick(4.9, 71.42, 0.1, 0.33);
+        assertEquals(MovementStatus.RUNNING, state.getStatus());
+        assertEquals("goes on over the edge", 90, state.getTarget().getRotation().get().getYaw(), 1);
+        TestBaritone.set(Entity.class, world.player(), "onGround", true);
+        state = tick(4.5, 71, 0, 0);
+        assertEquals("stays up there", -90, state.getTarget().getRotation().get().getYaw(), 1);
+    }
+
     private static boolean presses(MovementState state, Input input) {
         return state.getInputStates().getOrDefault(input, false);
     }
