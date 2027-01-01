@@ -399,6 +399,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean againAfterThisPath; // then it's to leave the others alone again
     private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
     private int noWayAround; // how often that was
+    private boolean noWayEvenSo; // to what's still to be placed
     private int finished;
     private List<BlockState> approxPlaceable = Collections.emptyList(); // nothing we know of before the first tick
     private Set<Block> carried = Collections.emptySet(); // every block we have an item of, whichever way it would be placed
@@ -2438,6 +2439,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 && rooms.isShutIn(player.getBlockX(), Mth.floor(player.getY() + 0.1251), player.getBlockZ()));
         ticksLeftOpen = isSomebodyInThere ? ticksLeftOpen + 1 : 0;
         leavesAWayOut = isSomebodyInThere && ticksLeftOpen < MAX_TICKS_LEFT_OPEN;
+        noWayEvenSo = mayBreakKept && (calcFailed && !onlyWalked || noWayEvenSo);
         if (calcFailed && !mayBreakKept && !onlyWalked && !(part && baritone.getSwarmProcess().jumpsDownFirst())) {
             logDebug("Found no way that leaves everything else as it is");
             mayBreakKept = true;
@@ -5454,7 +5456,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         onlyToBreak = keepsSteps ? Collections.emptyList() : new ArrayList<>(toBreakAt.values());
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
             toBreakAt.keySet().removeAll(steps);
-            if (!mayBreakKept && !onlyCloses) { // nor go down for what we came up on, to put it there again for the next one
+            // nor go down for what we came up on, to put it there again for the next one. four steps below the tip of a tower the one on
+            // its side was nearer, and from down there nobody found a way up any more
+            if ((!mayBreakKept || tidies && !noWayEvenSo) && !onlyCloses) {
                 toBreakAt.keySet().removeIf(pos -> pos.y < feet.y && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
             }
             return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreakAt.values().toArray(new Goal[0])));
