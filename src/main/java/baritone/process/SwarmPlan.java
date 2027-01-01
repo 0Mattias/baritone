@@ -318,6 +318,14 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
+     * Whether something to climb on stands there, where the plan has nothing or something else
+     */
+    boolean isInTheWay(final int x, final int y, final int z, final BlockState current) {
+        return current != null && !current.isAir() && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem())
+                && this.whole.has(x, y, z) && !this.isRightThere(x, y, z, current);
+    }
+
+    /**
      * Whether nothing ever comes there, in any part of it
      */
     boolean staysFree(final int x, final int y, final int z, final BlockState current) {
