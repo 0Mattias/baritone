@@ -1879,7 +1879,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private Set<BetterBlockPos> brokenOnOurWay() {
         IPathExecutor current = baritone.getPathingBehavior().getCurrent();
-        if (part || undone.isEmpty()) {
+        if (part && !tidies || undone.isEmpty()) {
             return Collections.emptySet();
         }
         if (current == null || current.getPosition() < 0) {
