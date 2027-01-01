@@ -3561,7 +3561,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     private boolean staysInside() {
         // what it's just climbing on doesn't count, or in a yard between the walls each new step would end the way up
-        return part && tidies && incorrectPositions != null && stepsInside().anyMatch(pos -> !climbedOn.contains(pos));
+        // and for the last of a flag it has to go up outside. with its first step there it turned round, took that away and began again
+        return part && tidies && incorrectPositions != null && stepsInside().anyMatch(pos -> !climbedOn.contains(pos))
+                && incorrectPositions.stream().noneMatch(pos -> !outOfReach.contains(pos) && partOf.isPlacedFromOutside(pos.x, pos.y, pos.z));
     }
 
     private Stream<BetterBlockPos> stepsInside() {
