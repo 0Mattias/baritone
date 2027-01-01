@@ -26,6 +26,7 @@ import baritone.behavior.LookBehavior;
 import baritone.api.Settings;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -3110,10 +3111,17 @@ public class BuilderTickTest {
     }
 
     private void isOnTheWay(BetterBlockPos... way) {
+        isOnTheWayTo(null, way);
+    }
+
+    private void isOnTheWayTo(Goal goal, BetterBlockPos... way) {
         List<BetterBlockPos> positions = Arrays.asList(way);
         IPath path = (IPath) Proxy.newProxyInstance(getClass().getClassLoader(), new Class[]{IPath.class}, (proxy, method, args) -> {
             if (method.getName().equals("positions")) {
                 return positions;
+            }
+            if (method.getName().equals("getGoal")) {
+                return goal;
             }
             throw new UnsupportedOperationException(method.getName());
         });
@@ -3172,7 +3180,7 @@ public class BuilderTickTest {
      */
     @Test
     public void leavesTheWallOpenUntilHeIsThrough() {
-        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT, false);
+        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT, false, false);
     }
 
     /**
@@ -3222,7 +3230,7 @@ public class BuilderTickTest {
      */
     @Test
     public void leavesTheWallOpenAsTheLastOfMany() {
-        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT, true);
+        leavesTheWallOpen(Blocks.AIR, Blocks.DIRT, true, false);
     }
 
     /**
@@ -3230,10 +3238,19 @@ public class BuilderTickTest {
      */
     @Test
     public void leavesTheWallOpenOnTheWayToWhatIsMissing() {
-        leavesTheWallOpen(Blocks.COBBLESTONE, Blocks.AIR, false);
+        leavesTheWallOpen(Blocks.COBBLESTONE, Blocks.AIR, false, false);
     }
 
-    private void leavesTheWallOpen(Block wanted, Block there, boolean part) {
+    /**
+     * The way up a closed tower was too long to be found at once. What was found ended right behind the wall, he turned round and
+     * closed that, and four of them took turns at it for good
+     */
+    @Test
+    public void leavesTheWallOpenWhereHisWayWasCutOff() {
+        leavesTheWallOpen(Blocks.COBBLESTONE, Blocks.AIR, true, true);
+    }
+
+    private void leavesTheWallOpen(Block wanted, Block there, boolean part, boolean isCutOff) {
         BlockState[][][] tower = new BlockState[8][8][3];
         for (int x = 0; x < 8; x++) {
             for (int z = 0; z < 8; z++) {
@@ -3259,7 +3276,11 @@ public class BuilderTickTest {
         BetterBlockPos inside = new BetterBlockPos(11, 64, 10);
         BetterBlockPos wall = new BetterBlockPos(12, 64, 10);
         BetterBlockPos outside = new BetterBlockPos(13, 64, 10);
-        isOnTheWay(feet, inside, wall, outside, new BetterBlockPos(13, 64, 15), new BetterBlockPos(14, 64, 15));
+        if (isCutOff) {
+            isOnTheWayTo(new GoalBlock(14, 64, 15), feet, inside, wall, outside);
+        } else {
+            isOnTheWay(feet, inside, wall, outside, new BetterBlockPos(13, 64, 15), new BetterBlockPos(14, 64, 15));
+        }
         put(12, 65, 10, Blocks.AIR);
         for (int i = 0; i < 10; i++) {
             PathingCommand command = builder.onTick(false, true);
