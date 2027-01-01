@@ -2918,6 +2918,41 @@ public class SwarmGroundTest {
     }
 
     /**
+     * At a keep it ran to where the way to one of its last steps ended, from there to where the way to another one did, and back,
+     * for two minutes. On each round it put a few new ones under itself and took them away again, and then began to count anew
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void doesNotForgetWhereWaysEndForNewStepsThatItTakesAwayAgain() throws ReflectiveOperationException {
+        final SwarmTask task = this.castle(24, 87);
+        this.start(task);
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "tidies", true);
+        final Method goes = BuilderProcess.class.getDeclaredMethod("goesFromTheTop", BuilderProcess.BuilderCalculationContext.class, Set.class);
+        goes.setAccessible(true);
+        final Set<BlockPos> ends = (Set<BlockPos>) TestBaritone.get(BuilderProcess.class, this.builder, "endsShort");
+        final Set<BetterBlockPos> steps = new HashSet<>();
+        for (int x = 0; x < 4; x++) {
+            this.yard.put(x, 64, 1, Blocks.DIRT);
+            steps.add(new BetterBlockPos(x, 64, 1));
+        }
+        TestBaritone.set(BuilderProcess.class, this.builder, "stepsToGo", 0);
+        TestBaritone.set(BuilderProcess.class, this.builder, "fewestToGo", Integer.MAX_VALUE);
+        final BetterBlockPos added = new BetterBlockPos(3, 64, 1);
+        steps.remove(added);
+        goes.invoke(this.builder, this.builder.new BuilderCalculationContext(), steps);
+        ends.add(new BlockPos(9, 70, 9));
+        steps.add(added);
+        goes.invoke(this.builder, this.builder.new BuilderCalculationContext(), steps);
+        steps.remove(added);
+        goes.invoke(this.builder, this.builder.new BuilderCalculationContext(), steps);
+        assertEquals("that was only a new one", 1, ends.size());
+        steps.remove(new BetterBlockPos(2, 64, 1));
+        goes.invoke(this.builder, this.builder.new BuilderCalculationContext(), steps);
+        assertTrue("one less, so there may be a way now", ends.isEmpty());
+    }
+
+    /**
      * At a castle two of them stood in a tower room without a door for four minutes. Their own steps were somewhere else, and all
      * around them was for the others to clear up, so they couldn't dig there
      */
