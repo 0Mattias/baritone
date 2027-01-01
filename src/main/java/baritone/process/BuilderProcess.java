@@ -90,6 +90,7 @@ import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.DropperBlock;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.HopperBlock;
@@ -1827,7 +1828,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (!mayBreakKept && closesWater(bcc, x, y, z)) {
                             continue;
                         }
-                        if (waitsForAGap(bcc, new BetterBlockPos(x, y, z))) {
+                        if (waitsForAGap(bcc, new BetterBlockPos(x, y, z)) || shutsOut(new BetterBlockPos(x, y, z), desired) && partOf.isHighOutside(center.x, center.y, center.z)) {
                             continue;
                         }
                         if (hangsOnWhatComesOut(bcc, new BetterBlockPos(x, y, z), desired)) {
@@ -5714,11 +5715,35 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return placementGoal(pos, bcc);
         }
         GoalBeside beside = beside(bcc, pos, desired);
+        if (shutsOut(pos, desired) && !beside.isAnywhere()) {
+            return fromTheWallBehind(pos);
+        }
         if (!mayDigFor(bcc, pos, desired) || beside.isAnywhere()) {
             return beside;
         }
         Optional<Goal> stand = part || !bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) ? Optional.<Goal>empty() : whereToTurn(pos, desired);
         return stand == null ? null : stand.orElseGet(() -> new GoalBeside(pos, pos.y, Collections.emptySet()));
+    }
+
+    /**
+     * The fence of a balcony, which nobody climbs back over. One of them stood on the edge outside of it and put it there, took
+     * it out again to get in, and put it there once more
+     */
+    private boolean shutsOut(BetterBlockPos pos, BlockState desired) {
+        return part && leavesSteps && ticksWithoutPath <= TICKS_TO_GO_ON && (desired.getBlock() instanceof FenceBlock || desired.getBlock() instanceof WallBlock)
+                && partOf.isAtTheEdge(pos.x, pos.y, pos.z);
+    }
+
+    private Goal fromTheWallBehind(BetterBlockPos pos) {
+        List<Goal> spots = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                if (Math.abs(dx) + Math.abs(dz) > 1 && !partOf.isHighOutside(pos.x + dx, pos.y + 1, pos.z + dz)) {
+                    spots.add(new GoalBlock(pos.x + dx, pos.y + 1, pos.z + dz));
+                }
+            }
+        }
+        return new GoalComposite(spots.toArray(new Goal[0]));
     }
 
     private GoalBeside beside(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
@@ -5729,7 +5754,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         for (Direction side : Direction.values()) {
             for (int y = lowest; y <= pos.y + 1; y++) {
                 BetterBlockPos spot = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
-                if (hangs && !isBelowWhatHangs(bcc, spot, pos) || !isRoomForUs(bcc, spot) || isDeep(bcc, spot) || !isOpen(bcc, spot)) {
+                if (hangs && !isBelowWhatHangs(bcc, spot, pos) || !isRoomForUs(bcc, spot) || isDeep(bcc, spot) || !isOpen(bcc, spot)
+                        || shutsOut(pos, desired) && partOf.isHighOutside(spot.x, spot.y, spot.z)) {
                     not.add(spot);
                 }
             }
