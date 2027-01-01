@@ -50,7 +50,9 @@ import baritone.utils.pathing.MutableMoveResult;
 import baritone.utils.PathingCommandContext;
 import baritone.utils.accessor.IChunkArray;
 import baritone.utils.accessor.IClientChunkProvider;
+import baritone.utils.BlockStateInterface;
 import baritone.utils.accessor.ILoadedChunks;
+import baritone.utils.pathing.BetterWorldBorder;
 import baritone.utils.schematic.StaticSchematic;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
@@ -82,6 +84,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -126,6 +129,7 @@ import java.util.stream.Stream;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -3371,7 +3375,7 @@ public class BuilderTickTest {
         assertEquals("under it", ActionCosts.COST_INF, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
         assertEquals("through it", 10, way.breakCostMultiplierAt(8, 64, 8, stone), 0);
         way = ((PathingCommandContext) builder.onTick(true, true)).desiredCalcContext;
-        assertEquals("with no other way", 40, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
+        assertEquals("with no other way", 10, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
         builder.onFooting(new BetterBlockPos(9, 63, 9));
         way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
         assertEquals("a step of ours", 1, way.breakCostMultiplierAt(9, 63, 9, Blocks.DIRT.defaultBlockState()), 0);
@@ -4570,9 +4574,111 @@ public class BuilderTickTest {
     }
 
     private boolean hangsOnWhatComesOut(BlockState ladder) throws ReflectiveOperationException {
+        return hangsOnWhatComesOut(builder.new BuilderCalculationContext(), ladder);
+    }
+
+    private boolean hangsOnWhatComesOut(BuilderProcess.BuilderCalculationContext bcc, BlockState ladder) throws ReflectiveOperationException {
         Method hangs = BuilderProcess.class.getDeclaredMethod("hangsOnWhatComesOut", BuilderProcess.BuilderCalculationContext.class, BetterBlockPos.class, BlockState.class);
         hangs.setAccessible(true);
-        return (boolean) hangs.invoke(builder, builder.new BuilderCalculationContext(), new BetterBlockPos(4, 65, 5), ladder);
+        return (boolean) hangs.invoke(builder, bcc, new BetterBlockPos(4, 65, 5), ladder);
+    }
+
+    /**
+     * Out of sight the map only says "stone" for planks. He took them for something that still has to come out, and didn't go
+     * back to hang his last torch on them
+     */
+    @Test
+    public void hangsATorchOnWhatHeCannotSeeFromHere() throws ReflectiveOperationException {
+        set(settings.allowPlace, true);
+        BlockState ladder = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.SOUTH);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.LADDER, 64));
+        put(4, 65, 4, Blocks.STONE);
+        standAt(4, 64, 6);
+        builder.build("wall", new StaticSchematic(new BlockState[][][]{{{Blocks.OAK_PLANKS.defaultBlockState()}, {ladder}}}), new Vec3i(4, 65, 4));
+        ticks(1, i -> { });
+        assertTrue("and here he sees it", hangsOnWhatComesOut(ladder));
+        BuilderProcess.BuilderCalculationContext farOff = builder.new BuilderCalculationContext();
+        TestBaritone.set(CalculationContext.class, farOff, "bsi", new BlockStateInterface(new BetterWorldBorder(new WorldBorder()), -64, 384) {
+            @Override
+            protected BlockState getUncached(int x, int y, int z) {
+                return Blocks.STONE.defaultBlockState();
+            }
+
+            @Override
+            public boolean isLoaded(int x, int z) {
+                return true;
+            }
+
+            @Override
+            public boolean worldContainsLoadedChunk(int blockX, int blockZ) {
+                return false;
+            }
+        });
+        assertFalse(hangsOnWhatComesOut(farOff, ladder));
+    }
+
+    /**
+     * On a wall that stands on ground that was there, he began at the top. The torch was to come with the layer below it, where
+     * nothing was left to do, and he was done without it
+     */
+    @Test
+    public void fromTopToBottomWhatWaitedComesEvenIfTheLayerBelowIsDone() {
+        set(settings.allowPlace, true);
+        set(settings.buildInLayers, true);
+        set(settings.layerOrder, true);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState torch = Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.SOUTH);
+        BlockState[][][] plan = new BlockState[SIZE][][];
+        for (int x = 0; x < SIZE; x++) {
+            plan[x] = new BlockState[][]{{stone, stone, stone}, {air, air, x == 0 ? torch : air}};
+            for (int y = 64; y < 67; y++) {
+                put(x, y, 0, y == 66 && (x == 0 || x == SIZE - 1) ? Blocks.AIR : Blocks.STONE);
+                put(x, y, 1, Blocks.AIR);
+            }
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.TORCH, 64));
+        standAt(3, 64, 2);
+        builder.build("garden wall", new StaticSchematic(plan), new Vec3i(0, 64, 0));
+        ticks(1, i -> { });
+        put(0, 66, 0, Blocks.STONE);
+        ticks(1, i -> { });
+        standAt(SIZE - 1, 64, 3); // not near enough to see the torch's place by chance
+        put(SIZE - 1, 66, 0, Blocks.STONE);
+        for (int i = 0; i < 10 && builder.isActive(); i++) {
+            builder.onTick(false, true);
+        }
+        assertTrue("says " + chat, builder.isActive());
+        standAt(2, 64, 3);
+        put(0, 66, 1, torch);
+        for (int i = 0; i < 10 && builder.isActive(); i++) {
+            builder.onTick(false, true);
+        }
+        assertSays("Done building");
+    }
+
+    /**
+     * A carpet needs something below it that isn't air, and water will do
+     */
+    @Test
+    public void laysCarpetsOnWater() throws ReflectiveOperationException {
+        Method holds = BuilderProcess.class.getDeclaredMethod("hasNothingToHoldIt", BuilderProcess.BuilderCalculationContext.class, BlockPos.class, BlockState.class);
+        holds.setAccessible(true);
+        set(settings.allowPlace, true);
+        BlockState carpet = Blocks.WHITE_CARPET.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.WHITE_CARPET, 64));
+        put(4, 64, 4, Blocks.WATER);
+        put(4, 65, 4, Blocks.AIR);
+        standAt(4, 64, 7);
+        builder.build("canal", new StaticSchematic(new BlockState[][][]{{{carpet}}}), new Vec3i(4, 65, 4));
+        ticks(1, i -> { });
+        assertTrue(carpet.canSurvive(player.level(), new BlockPos(4, 65, 4)));
+        assertFalse((boolean) holds.invoke(null, builder.new BuilderCalculationContext(), new BlockPos(4, 65, 4), carpet));
+        assertTrue("and a torch falls in", (boolean) holds.invoke(null, builder.new BuilderCalculationContext(), new BlockPos(4, 65, 4), Blocks.TORCH.defaultBlockState()));
+        put(4, 64, 4, Blocks.AIR);
+        assertTrue((boolean) holds.invoke(null, builder.new BuilderCalculationContext(), new BlockPos(4, 65, 4), carpet));
     }
 
     /**
@@ -4696,6 +4802,101 @@ public class BuilderTickTest {
             command = builder.onTick(false, true);
         }
         assertEquals("only where there's no other way", 10 * before, costOfAStep(command, 6, 66, 4), 1);
+    }
+    /**
+     * A roof with its stairs the wrong way round was there before. He took them out, and then walked over none of the new ones
+     */
+    @Test
+    public void laysStairsOnTheWayWhereOthersHadTheWrongOnes() {
+        set(settings.allowPlace, true);
+        BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_STAIRS, 64));
+        for (int x = 4; x < 7; x++) {
+            put(x, 66, 4, x == 5 ? stairs.setValue(StairBlock.FACING, Direction.WEST) : Blocks.AIR.defaultBlockState());
+        }
+        put(4, 65, 4, Blocks.STONE);
+        standAt(4, 64, 8);
+        player.setYRot(180);
+        builder.build("eave", new StaticSchematic(new BlockState[][][]{{{stairs}}, {{stairs}}, {{stairs}}}), new Vec3i(4, 66, 4));
+        builder.onTick(false, true);
+        put(5, 66, 4, Blocks.AIR);
+        assertEquals(0, costOfAStep(builder.onTick(false, true), 5, 66, 4), 0);
+        put(5, 66, 4, stairs.setValue(StairBlock.FACING, Direction.WEST));
+        builder.onTick(false, true);
+        put(5, 66, 4, Blocks.AIR);
+        assertEquals("that one was his", ActionCosts.COST_INF, costOfAStep(builder.onTick(false, true), 5, 66, 4), 0);
+    }
+
+    /**
+     * Planks turn out right from everywhere. Once there had been dirt in that place twice he never went on over them
+     */
+    @Test
+    public void laysPlanksOnTheWayWhereDirtHasBeen() {
+        set(settings.allowPlace, true);
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        for (int x = 4; x < 7; x++) {
+            put(x, 66, 4, Blocks.AIR);
+        }
+        put(4, 65, 4, Blocks.STONE);
+        standAt(4, 64, 8);
+        builder.build("deck", new StaticSchematic(new BlockState[][][]{{{planks}}, {{planks}}, {{planks}}}), new Vec3i(4, 66, 4));
+        assertEquals("on the way", 0, costOfAStep(builder.onTick(false, true), 5, 66, 4), 0);
+        for (int i = 0; i < 3; i++) {
+            put(5, 66, 4, Blocks.DIRT);
+            builder.onTick(false, true);
+            put(5, 66, 4, Blocks.AIR);
+            assertEquals("after " + i, 0, costOfAStep(builder.onTick(false, true), 5, 66, 4), 0);
+        }
+    }
+
+    /**
+     * In a hill he went through his own glass a hundred times, until he had no more of it, as a hole in the ground cost four times as much
+     */
+    @Test
+    public void digsAHoleRatherThanOpenTheWallForEachOne() {
+        builder.build("box", new FillSchematic(3, 4, 3, Blocks.COBBLESTONE.defaultBlockState()), new Vec3i(7, 64, 7));
+        standAt(7, 65, 14); // sees them and can't reach them
+        builder.onTick(false, true);
+        for (int i = 0; i < 9; i++) {
+            put(7 + i % 3, 64 + i / 3, 9, Blocks.COBBLESTONE);
+        }
+        CalculationContext way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        BlockState dirt = Blocks.DIRT.defaultBlockState();
+        assertEquals(40, way.breakCostMultiplierAt(8, 64, 10, dirt), 0);
+        for (int i = 0; i < 8; i++) {
+            put(7 + i % 3, 64 + i / 3, 9, Blocks.AIR);
+        }
+        builder.onTick(false, true);
+        way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
+        assertEquals(10, way.breakCostMultiplierAt(8, 64, 10, dirt), 0);
+        assertEquals("somebody's", 40, way.breakCostMultiplierAt(8, 64, 11, Blocks.BRICKS.defaultBlockState()), 0);
+    }
+
+
+    /**
+     * After 600 ticks without a block placed he looks at all of it again. On his way to a step that was the end of the game,
+     * as soon as that one was out
+     */
+    @Test
+    public void goesOnWhenTheWayToAStepTakesLong() throws ReflectiveOperationException {
+        shutsAStepIn();
+        for (int i = 0; i < 300 && TestBaritone.get(BuilderProcess.class, builder, "wayIn") == null; i++) {
+            builder.onTick(true, true);
+        }
+        Object wayIn = TestBaritone.get(BuilderProcess.class, builder, "wayIn");
+        assertNotNull("no way to it: " + chat, wayIn);
+        TestBaritone.set(BuilderProcess.class, builder, "allStepsStay", true); // the last block took him that long as well
+        for (int i = 0; i < 620; i++) {
+            standAt(2, 64, 4 + i / 30 % 5);
+            builder.onTick(false, true);
+        }
+        assertSame(wayIn, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+        BetterBlockPos step = (BetterBlockPos) field(wayIn, "pos");
+        put(step.x, step.y, step.z, Blocks.AIR);
+        builder.onTick(false, true);
+        assertEquals(null, TestBaritone.get(BuilderProcess.class, builder, "wayIn"));
+        assertFalse(builder.isPaused());
     }
 
     private static Object field(Object of, String name) throws ReflectiveOperationException {
