@@ -2092,6 +2092,57 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Half a minute for all of them together was too short in a hall. From then on it closed each hole in the roof as soon as it had
+     * made it, and made the next one, until its two minutes were up
+     */
+    @Test
+    public void leavesTheWindowOpenAsLongForTheNextStep() {
+        this.castle(24, 87, 86);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        this.yard.inventory.setItem(1, new ItemStack(Items.OAK_PLANKS, 64));
+        this.builderTick(false);
+        this.yard.put(5, 66, 8, Blocks.AIR);
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "ticksOpenForSteps", 598); // that one took so long
+        this.yard.put(6, 86, 6, Blocks.AIR);
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        for (int tick = 0; tick < 5; tick++) {
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue("" + goal, ("" + goal).contains("y=87") && !("" + goal).contains("y=66"));
+        }
+    }
+
+    /**
+     * For two minutes it made one hole after another for the same three steps under a roof, as there was no time left to leave any of them open
+     */
+    @Test
+    public void goesOnToOthersWhenTheWindowWasOpenForTooLong() {
+        this.castle(24, 87, 80);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        this.yard.inventory.setItem(1, new ItemStack(Items.OAK_PLANKS, 64));
+        this.builderTick(false);
+        this.yard.put(5, 66, 8, Blocks.AIR);
+        Goal goal = this.builderTick(false).goal;
+        assertTrue("" + goal, ("" + goal).contains("y=87") && !("" + goal).contains("y=80"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "ticksOpenForSteps", 600);
+        this.builderTick(false);
+        this.yard.put(5, 66, 8, Blocks.OAK_PLANKS);
+        this.builderTick(false);
+        while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown")) {
+            this.builderTick(true);
+        }
+        goal = this.builderTick(false).goal;
+        assertTrue("" + goal, ("" + goal).contains("y=80") && !("" + goal).contains("y=87"));
+    }
+
+    /**
      * A step had come back twice, so it gave up on those outside. As long as there weren't any fewer it then did so right away
      */
     @Test
@@ -2110,7 +2161,7 @@ public class SwarmGroundTest {
     /**
      * A yard with a wall around it and a tower in the corner, all built, with one step left beside the tower. It stands in the yard
      */
-    private void castle(final int high, final int left) {
+    private void castle(final int high, final int... left) {
         final BlockState[][][] castle = new BlockState[6][6][high];
         for (int x = 0; x < 6; x++) {
             for (int z = 0; z < 6; z++) {
@@ -2122,10 +2173,14 @@ public class SwarmGroundTest {
             }
         }
         this.yard.file("castle.schem", castle);
-        this.yard.put(6, left, 6, Blocks.DIRT);
-        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        final List<int[]> steps = new ArrayList<>();
+        for (final int y : left) {
+            this.yard.put(6, y, 6, Blocks.DIRT);
+            steps.add(new int[]{6, y, 6});
+        }
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 64));
         this.yard.stand(8, 64, 8);
-        this.start(SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 64 + high, 13), null, List.of(), false, List.of(new int[]{6, left, 6})));
+        this.start(SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 64 + high, 13), null, List.of(), false, steps));
     }
 
     private void climbsOnto(final int y) {
