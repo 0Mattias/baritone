@@ -75,6 +75,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -610,6 +611,40 @@ public class SwarmGroundTest {
         assertEquals(3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
         assertTrue(this.ground.jumpsDownFirst());
         assertEquals(7, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+    }
+
+    /**
+     * Without any dirt it stood on a single step outside a keep, fifteen up, until the time was over. It had 350 bricks with it
+     */
+    @Test
+    public void climbsOnWhatItBuildsWithWhenItHasNothingElse() {
+        this.fill(LEFT);
+        this.start(build(LEFT));
+        this.yard.put(5, 78, 1, Blocks.DIRT);
+        this.yard.stand(5, 79, 1);
+        this.yard.inventory.setItem(3, new ItemStack(Items.OAK_PLANKS, 9));
+        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1);
+        assertNull(this.ground.begin(go));
+        for (int i = 0; i < 2; i++) {
+            this.walk.onTick(true, true);
+            assertFalse(this.ground.look(go).noWay);
+            assertFalse("it jumps or digs first", new CalculationContext(this.yard.baritone).hasThrowaway);
+            this.wait(40);
+        }
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(go).noWay);
+        assertTrue(new CalculationContext(this.yard.baritone).hasThrowaway);
+        this.ground.isPlacing(new BlockPos(4, 78, 1), new ItemStack(Items.OAK_PLANKS));
+        this.yard.put(4, 78, 1, Blocks.OAK_PLANKS);
+        this.wait(40);
+        this.walk.onTick(true, true);
+        assertTrue(this.ground.look(go).noWay);
+
+        assertNull(this.ground.begin(build(LEFT)));
+        assertFalse("only then", new CalculationContext(this.yard.baritone).hasThrowaway);
+        final SwarmPlan plan = new SwarmPlan(new StaticSchematic(planks()), CORNER, LEFT, Set.of(BlockPos.asLong(4, 68, 1)));
+        assertTrue("and whoever clears up takes it away", plan.isInTheWay(4, 68, 1, Blocks.OAK_PLANKS.defaultBlockState()));
+        assertFalse("but no block that somebody else has there", plan.isInTheWay(4, 67, 1, Blocks.OAK_PLANKS.defaultBlockState()));
     }
 
     /**
