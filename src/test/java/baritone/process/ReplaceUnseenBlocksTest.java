@@ -278,6 +278,7 @@ public class ReplaceUnseenBlocksTest {
             assertEquals("further off", 1, bcc.breakCostMultiplierAt(4, 64, 0, world.get0(1, 64, 0)), 0);
             TestBaritone.set(BuilderCalculationContext.class, bcc, "mayBreakKept", true);
             assertEquals("no way around", 1, bcc.breakCostMultiplierAt(1, 64, 0, world.get0(1, 64, 0)), 0);
+            assertEquals("nobody puts that back", 40, bcc.breakCostMultiplierAt(1, 63, 0, world.get0(1, 64, 0)), 0);
         }
     }
 
