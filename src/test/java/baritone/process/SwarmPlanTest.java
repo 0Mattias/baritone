@@ -75,6 +75,28 @@ public class SwarmPlanTest {
         return new SwarmPlan(new StaticSchematic(this.plan), new int[]{X, Y, Z}, new SwarmBox(X + minX, Y + minY, Z + minZ, X + maxX, Y + maxY, Z + maxZ), this.scaffolding);
     }
 
+    /**
+     * The last steps hung outside below the eaves of a hall, and it tried them from all along the wall inside
+     */
+    @Test
+    public void knowsWhatIsBehindAWall() {
+        final BlockState[][][] room = new BlockState[7][7][4];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                for (int y = 0; y < 4; y++) {
+                    room[x][z][y] = (x == 0 || z == 0 || x == 6 || z == 6 ? x == 3 && y == 1 ? Blocks.AIR : Blocks.GLASS : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        final SwarmPlan part = new SwarmPlan(new StaticSchematic(room), new int[]{X, Y, Z}, new SwarmBox(X, Y, Z, X + 6, Y + 3, Z + 6), this.scaffolding);
+        final BlockPos step = new BlockPos(X + 1, Y + 2, Z - 2);
+        assertTrue("in the room", part.isBehindAWall(X + 1, Y, Z + 1, step));
+        assertFalse("out there", part.isBehindAWall(X + 1, Y, Z - 2, step));
+        assertFalse("round the corner", part.isBehindAWall(X - 1, Y, Z - 1, step));
+        assertFalse("through the window", part.isBehindAWall(X + 3, Y, Z + 1, new BlockPos(X + 3, Y + 1, Z - 1)));
+        assertTrue("past the window", part.isBehindAWall(X + 5, Y, Z + 1, step));
+    }
+
     @Test
     public void knowsWhatIsHighOutside() {
         final BlockState[][][] tower = new BlockState[7][7][7];
