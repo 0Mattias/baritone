@@ -416,9 +416,10 @@ impl Build {
         let mut steps: Vec<Pos> = self.steps.iter().filter(|s| (s.y >= a.min.y || a.min.y == self.site.area.min.y) && (s.y <= a.max.y || a.max.y == self.site.area.max.y)).copied().collect();
         steps.sort_by_key(at);
         let n = hands.min(steps.len() / ENOUGH_STEPS).min(((at(&a.max) - at(&a.min) + 1) / WIDE_SLICE) as usize).max(1);
+        let piles: Vec<Area> = self.piles().into_iter().filter(|p| p.max.y >= a.min.y && p.min.y <= a.max.y).collect();
         let mut cuts: Vec<i32> = (1..n).map(|k| at(&steps[k * steps.len() / n])).collect();
         cuts.dedup();
-        cuts.retain(|c| *c > at(&a.min));
+        cuts.retain(|c| *c > at(&a.min) && !piles.iter().any(|p| at(&p.min) < *c && *c <= at(&p.max)));
         cuts.push(at(&a.max) + 1);
         let mut from = at(&a.min);
         cuts.into_iter().map(|to| {
@@ -427,6 +428,26 @@ impl Build {
             from = to;
             (b, steps.iter().filter(|s| b.covers(**s)).copied().collect())
         }).collect()
+    }
+    /// Steps that touch each other are one way down. Two shared one in the stairwell of a keep: one stood on top of it, the other took it
+    /// out from below, and then neither could take the rest.
+    fn piles(&self) -> Vec<Area> {
+        let mut left: BTreeSet<(i32, i32, i32)> = self.steps.iter().map(|s| (s.x, s.y, s.z)).collect();
+        let mut piles = vec![];
+        while let Some(first) = left.pop_first() {
+            let mut seen = vec![first];
+            let mut i = 0;
+            while i < seen.len() {
+                let (x, y, z) = seen[i];
+                for (dx, dy, dz) in (0..27).map(|n| (n % 3 - 1, n / 3 % 3 - 1, n / 9 - 1)) {
+                    let next = (x + dx, y + dy, z + dz);
+                    if left.remove(&next) { seen.push(next); }
+                }
+                i += 1;
+            }
+            piles.extend(Area::round(seen.into_iter().map(|(x, y, z)| Pos { x, y, z })));
+        }
+        piles
     }
     fn wide(&self) -> bool { let a = self.site.area; a.max.x - a.min.x >= a.max.z - a.min.z }
     /// Who takes what, the lowest first. At a castle two stood on its flags with their own steps right beside them, and the other two found
@@ -440,10 +461,13 @@ impl Build {
         let most = who.len().min(self.steps.len() / ENOUGH_STEPS).div_ceil((long / WIDE_SLICE).max(1) as usize).max(1);
         let mut ys: Vec<i32> = self.steps.iter().map(|s| s.y.clamp(all.min.y, all.max.y)).collect();
         ys.sort_unstable();
+        let piles = self.piles();
         let mut from = vec![all.min.y];
         for k in 1..most {
-            let y = ys[k * ys.len() / most].max(from[from.len() - 1] + HIGH_SLICE);
-            if y + HIGH_SLICE <= all.max.y + 1 && ys[ys.len() - 1] >= y { from.push(y); }
+            let least = from[from.len() - 1] + HIGH_SLICE;
+            let y = ys[k * ys.len() / most].max(least);
+            let y = (0..HIGH_SLICE).flat_map(|d| [y + d, y - d]).find(|y| *y >= least && !piles.iter().any(|p| p.min.y < *y && *y <= p.max.y));
+            if let Some(y) = y && y + HIGH_SLICE <= all.max.y + 1 && ys[ys.len() - 1] >= y { from.push(y); }
         }
         let n = from.len();
         (0..n).flat_map(|k| {
@@ -1000,6 +1024,27 @@ mod tests {
             }
             assert_eq!(work.iter().map(|w| w.3.len()).sum::<usize>(), b.steps.len(), "every one of them");
         }
+    }
+    /// One stood on top of a pile in the stairwell of a keep while another took it out from below, and both were stuck.
+    #[test]
+    fn a_pile_of_steps_is_for_one_of_them() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let mut high = (*s).clone();
+        high.area.max.y = high.area.min.y + 29;
+        let s = std::sync::Arc::new(high);
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+        let low = s.area.min;
+        let at = |x: i32, y: i32| Pos { x: low.x + x, y: low.y + y, z: low.z + 2 };
+        b.steps = (0..18).map(|y| at(2 + y % 2, y)).collect();
+        assert_eq!(b.levels(desk, &ids).len(), 1, "one pile, however high it is");
+        b.steps.extend((20..28).map(|y| at(9, y)));
+        let levels = b.levels(desk, &ids);
+        assert!(levels.len() > 1);
+        for p in b.piles() { assert_eq!(levels.iter().filter(|l| l.2.iter().any(|s| p.has(*s))).count(), 1, "{p:?}"); }
     }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
     #[test]
