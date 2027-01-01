@@ -1661,7 +1661,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     BetterBlockPos pos = new BetterBlockPos(feet.x + dx, feet.y - down, feet.z + dz);
-                    if (dx == 0 && dz == 0 || pos.equals(holdsUs) || !isStepToTakeOut(bcc, pos)) {
+                    if (dx == 0 && dz == 0 || pos.equals(holdsUs) || onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)) || !isStepToTakeOut(bcc, pos)) {
                         continue;
                     }
                     if (ctx.world().players().stream().anyMatch(player -> player.getBlockX() == pos.x && player.getBlockZ() == pos.z && player.getY() > pos.y)) {
