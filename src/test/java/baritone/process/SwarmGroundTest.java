@@ -71,6 +71,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -2023,6 +2024,15 @@ public class SwarmGroundTest {
         this.builderTick(false);
         goal = this.builderTick(false).goal.toString();
         assertTrue(goal, goal.contains("x=6,y=66,z=8"));
+        this.yard.stand(8, 65, 8);
+        this.builderTick(false);
+        assertEquals("climbs out, and leaves that in there", COST_INF, this.builder.new BuilderCalculationContext().costOfPlacingAt(8, 65, 8, Blocks.AIR.defaultBlockState()), 0);
+        final BetterBlockPos own = new BetterBlockPos(8, 65, 8);
+        this.yard.put(own.x, own.y, own.z, Blocks.DIRT);
+        this.yard.stand(8, 66, 8);
+        TestBaritone.set(BuilderProcess.class, this.builder, "onItsWay", new HashSet<>(List.of(own)));
+        goal = this.builderTick(false).goal.toString();
+        assertTrue("with a step that it has just put there it forgot the hole, " + goal, goal.contains("x=6,y=66,z=8"));
     }
 
     /**
