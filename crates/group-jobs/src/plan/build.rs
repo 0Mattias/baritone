@@ -414,7 +414,8 @@ impl Job for Build {
     fn parts(&self) -> Vec<(String, Area)> { self.parts.iter().filter_map(|p| Some((p.by.as_ref()?.0.clone(), p.area))).filter(|(b, _)| self.hands.contains_key(b)).collect() }
     fn area(&self) -> Area { self.site.area }
     fn ground(&self) -> Option<Area> { Some(self.site.area) }
-    fn soon(&self) -> bool { self.round == 0 && !self.swept && self.site.want.len() > LARGE && self.parts.iter().any(|p| p.by.is_none() && p.need.as_ref().is_none_or(|n| !n.is_empty())) }
+    fn big(&self) -> bool { self.site.want.len() > LARGE }
+    fn soon(&self) -> bool { self.round == 0 && self.site.want.len() > LARGE && self.parts.iter().any(|p| p.by.is_none() && p.need.as_ref().is_none_or(|n| !n.is_empty() || p.only.is_some() && p.extra > 0)) }
 
     fn plan(&mut self, desk: &mut Desk, crew: &[String]) -> Plan {
         self.crew = crew.iter().cloned().collect();
@@ -459,7 +460,9 @@ impl Job for Build {
         let waited = std::mem::replace(&mut self.waiting, false);
         // One that already works at another house may still be on its way out of this one.
         let inside = || desk.bots.values().any(|b| b.here() && desk.may(b) && self.site.area.grow(0, 2, 0).has(b.at()));
-        let coming = over && !waited && (self.round == 0 || self.worked) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
+        // From the top of a keep they bridged out into the air on their way down. So there everybody takes its own steps first, and comes down with them.
+        let from_up_there = self.round == 0 && !self.cut.all && !self.swept && self.site.want.len() > LARGE && self.climbed.len() > 1;
+        let coming = over && !from_up_there && !waited && (self.round == 0 || self.worked) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
         if coming { self.out_since.get_or_insert(desk.now); } else { self.out_since = None; }
         let stage = if coming { Stage::Going("coming out, to look it all over".into()) } else if over {
             // Somebody else's body is nothing that more blocks would help with.
@@ -703,6 +706,21 @@ mod tests {
             for p in &mut b.parts { p.need = Some(Goods::new()); }
             assert!(!b.soon(), "nothing is missing any more");
         }
+    }
+    /// Four of them wanted down through the same hole in a floor of a keep at once, and pushed each other to and fro in it.
+    #[test]
+    fn from_a_high_build_they_come_down_one_after_the_other() {
+        let mut t = String::new();
+        for y in 0..16 { for x in 0..11 { for z in 0..11 { if x == 0 || z == 0 || x == 10 || z == 10 || y % 5 == 4 && (x, z) != (5, 5) { t += &format!("{x} {y} {z} stone_bricks\n"); } } } }
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::read(o, &t), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let id = y.boss.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 4)), None).expect("not stopped");
+        let mut most = 0;
+        y.run(6000, |y| {
+            most = most.max(y.bots.iter().filter(|b| b.at.y > s.area.min.y + 5 && matches!(&b.order, Some(o) if matches!(o.act, Act::Go { near: 1, .. }))).count());
+            y.boss.stage(id).is_some_and(|s| s.over())
+        });
+        assert!(most <= 1, "{most} at once");
     }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
     #[test]

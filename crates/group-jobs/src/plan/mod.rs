@@ -175,6 +175,8 @@ pub trait Job: Send {
     fn ground(&self) -> Option<Area> { None }
     /// Whether whoever has nothing to do up there will soon be needed there again.
     fn soon(&self) -> bool { false }
+    /// Whether there is so much of it that they come down from it one after the other.
+    fn big(&self) -> bool { false }
 }
 
 struct Running { id: JobId, name: String, job: Box<dyn Job>, stage: Stage, who: Option<BTreeSet<String>> }
@@ -398,13 +400,16 @@ impl Boss {
 
     /// Bots without work go out of the way of those that have some.
     fn park(&mut self, shoo: &[String], acts: &mut BTreeMap<String, (JobId, Task, Act)>) {
-        let grounds: Vec<(Area, bool)> = self.jobs.iter().filter(|r| !r.stage.over()).filter_map(|r| Some((r.job.ground()?, r.job.soon()))).collect();
-        for b in self.bots.values().filter(|b| b.here() && !acts.contains_key(&b.id)).map(|b| b.id.clone()).collect::<Vec<_>>() {
+        let grounds: Vec<(Area, bool, bool)> = self.jobs.iter().filter(|r| !r.stage.over()).filter_map(|r| Some((r.job.ground()?, r.job.soon(), r.job.big()))).collect();
+        let mut idle: Vec<String> = self.bots.values().filter(|b| b.here() && !acts.contains_key(&b.id)).map(|b| b.id.clone()).collect();
+        // Four of them in one hole of a floor pushed each other to and fro and nobody got through. Whoever is on its way goes on first.
+        idle.sort_by_key(|b| !matches!(&self.bots[b].order, Some(o) if matches!(o.act, Act::Go { .. }) && matches!(self.bots[b].on(o.task), On::NotYet | On::Going)));
+        for b in idle {
             let bot = &self.bots[&b];
             // On its way out already.
             if let Some(o) = &bot.order && let Act::Go { .. } = o.act && matches!(bot.on(o.task), On::NotYet | On::Going) { acts.insert(b.clone(), (0, o.task, o.act.clone())); continue; }
             let p = bot.at();
-            let Some((g, soon)) = grounds.iter().find(|g| g.0.grow(1, 2, 3).has(p)) else {
+            let Some((g, soon, big)) = grounds.iter().find(|g| g.0.grow(1, 2, 3).has(p)) else {
                 if shoo.contains(&b) {
                     let to = p.add(3, 0, 3);
                     let gently = bot.order.as_ref().is_none_or(|o| o.act != Act::Go { to, near: 1, gently: true });
@@ -414,7 +419,7 @@ impl Boss {
                 continue
             };
             // From the top of a keep to the ground, and up again for the last of its roof, takes longer than that roof.
-            if *soon && p.y > g.min.y + STAY_UP && !shoo.contains(&b) { continue; }
+            if p.y > g.min.y + STAY_UP && !shoo.contains(&b) && (*soon || *big && self.bots.values().any(|o| o.id != b && o.at().y > g.min.y + STAY_UP && g.grow(1, 2, 3).has(o.at()) && acts.get(&o.id).is_some_and(|a| matches!(a.2, Act::Go { .. })))) { continue; }
             let (w, e, n, s) = (p.x - g.min.x, g.max.x - p.x, p.z - g.min.z, g.max.z - p.z);
             let y = g.min.y;
             let mut out = [(w, Pos { x: g.min.x - 4, y, z: p.z }), (e, Pos { x: g.max.x + 4, y, z: p.z }), (n, Pos { x: p.x, y, z: g.min.z - 4 }), (s, Pos { x: p.x, y, z: g.max.z + 4 })];
