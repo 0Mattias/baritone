@@ -212,3 +212,10 @@ g1.21.10 93c8b2f58d4ee7f06e54794d4c1f24ffa0cb5325 1.21.10 claude/fork-next-36-1.
 g1.21.11 ddc06bfceadab122250a97e17e4b77c78b0372cd 1.21.11 claude/fork-next-36-1.21.11
 g26.1 d2c18267ad60724bf78c4b88cbfeca37f78018b0 26.1.2 claude/fork-next-36-26.1
 g26.2 06cb71110c24c9e80f7fd7a74543829bedba1e17 26.2 claude/fork-next-36-26.2
+h36 12c18d69621eed0bb363bd55720c305922159996 claude/second-look-36: 34 to 36 with the fresh reader's seven mends
+h1.21.5 c7545a421537a867857430c4d3743a1c4b623133 1.21.5 claude/second-look-36-1.21.5
+h1.21.8 a2b2f2b9d386a804cc7c064466178285d832c4df 1.21.8 claude/second-look-36-1.21.8
+h1.21.10 9a2caffcdca6283fd22d7af65fe67475a1ba1b08 1.21.10 claude/second-look-36-1.21.10
+h1.21.11 6a5cf7c1b5fe15b3a19a68dbccee28717b9f7915 1.21.11 claude/second-look-36-1.21.11
+h26.1 9388ce383e0c2d83ac0929051d569d8a36ab7f66 26.1.2 claude/second-look-36-26.1
+h26.2 57ab9e27ad323e3db334195c6b2aa9def0746aed 26.2 claude/second-look-36-26.2

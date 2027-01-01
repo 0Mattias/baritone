@@ -18,6 +18,7 @@ def one(b, what, seconds):
             if s["hp"] < hp[0] - .1:
                 went = [tuple(int(v) - q for v, q in zip(m, o)) for l in b.chat()[-60:] for m in re.findall(r"Starting to search for path from BetterBlockPos.x=(-?\d+),y=(-?\d+),z=(-?\d+)", l)]
                 falls.append(f"{time.monotonic() - t0:.0f}s {hp[0]:.0f} to {s['hp']:.0f} at {tuple(round(v - q, 1) for v, q in zip(s['pos'], o))} from {went[-6:]}")
+                if hp[0] - s["hp"] > 6: b.lab.say(f"  fell, {time.monotonic() - t0:.0f}s, now {s['pos']}: " + " || ".join(l[:260] for l in b.chat()[-36:]))
             hp[0] = s["hp"]
         new = [(tuple(v - q for v, q in zip(p, o)), old[0].get(p, "air"), c) for p, c in now.items() if old[0] and old[0].get(p) != c]; old[0] = now
         rows.append((time.monotonic() - t0, tuple(round(v - q, 1) for v, q in zip(s["pos"], o)) if s else None, new, sum(K.base(now.get((p[0] + o[0], p[1] + o[1], p[2] + o[2]), "?")) == c for p, c in want.items()), sum(p[1] >= o[1] and c not in ("air", "?") and (p[0] - o[0], p[1] - o[1], p[2] - o[2]) not in want for p, c in now.items())))
