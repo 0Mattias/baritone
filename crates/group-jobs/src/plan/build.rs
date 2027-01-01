@@ -65,8 +65,8 @@ struct Part {
     only: Option<String>,
     /// Who has said what is there. Its own steps count as something that has to go, and nobody else can see them.
     saw: Option<String>,
-    /// Only what hangs on the outside of it: whoever does that stays out of the building.
-    beside: bool,
+    /// One slice of the whole building, and the steps in there that somebody takes away. Nobody else touches anything there.
+    zone: Option<(Area, Vec<Pos>)>,
     /// Who found no way there. The next one may come from another side.
     no: Vec<String>,
 }
@@ -122,8 +122,6 @@ pub struct Build {
     /// a way they dug through it.
     gathers: bool,
     steps: BTreeSet<Pos>,
-    /// Those of them on the outside. Somebody on the ground takes them down meanwhile, without ever opening a wall.
-    outside: BTreeSet<Pos>,
     keeper: Option<String>,
     /// What they have taken to climb with, which may be nothing that the building is made of.
     lent: BTreeSet<Item>,
@@ -141,8 +139,8 @@ const SCAFFOLD_MOST: u32 = 64;
 const SCAFFOLD_LEAST: u32 = 12;
 /// What else will do, where there is more of it than the building still needs. Baritone climbs with these too.
 const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
-/// For fewer steps than this on the outside nobody else sets out.
-const ENOUGH_BESIDE: usize = 6;
+/// For fewer steps than this nobody else sets out to take them down. But whoever still stands on one has to come down from it.
+const ENOUGH_STEPS: usize = 6;
 /// Ticks between looks into a chest that somebody may have filled.
 const LOOK_IN: i64 = 600;
 /// And between tries where nobody could get on.
@@ -159,8 +157,8 @@ const NO_ANSWER: u32 = 6;
 
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
-        let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, beside: false, no: vec![] }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), outside: BTreeSet::new(), keeper: None, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![] }] } else { split(&site, &cut) };
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -177,7 +175,7 @@ impl Build {
     /// On the way to its own steps one opens a wall and closes it again. At a big build all four went to close the same holes, over
     /// the steps that another was just taking away, and it had no end. So there they go up one after the other.
     fn waits_its_turn(&self, p: &Part) -> bool { self.site.want.len() > LARGE && self.alone(p) && self.parts.iter().any(|q| q.by.is_some() && self.alone(q)) }
-    fn alone(&self, p: &Part) -> bool { p.only.is_some() && p.area == self.site.area && !p.beside }
+    fn alone(&self, p: &Part) -> bool { p.only.is_some() && p.area == self.site.area && p.zone.is_none() }
     /// Everything that there is for this building: in chests, and in the bags of those who are on it or free.
     fn got(&self, desk: &Desk) -> Goods {
         let mut g = desk.stores.all_free();
@@ -346,7 +344,7 @@ impl Build {
         self.worked = true;
         self.climbed.insert(id.into());
         self.helped.insert(id.into());
-        Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![], leave: false, steps: if self.parts[i].beside { self.outside.iter().copied().collect() } else if self.keeper.as_deref() == Some(id) && self.alone(&self.parts[i]) { self.steps.iter().copied().collect() } else { vec![] } }, part: Some(i), chest: false })
+        Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![], leave: false, steps: if let Some((_, steps)) = &self.parts[i].zone { steps.clone() } else if self.keeper.as_deref() == Some(id) && self.alone(&self.parts[i]) { self.steps.iter().copied().collect() } else { vec![] } }, part: Some(i), chest: false })
     }
 
     /// Tiles where something is wrong become one part if they touch. Whoever climbs up to clear one of them puts scaffolding in
@@ -382,7 +380,7 @@ impl Build {
         for b in &climbed { self.gone.remove(b); }
         self.gone.extend(away);
         if climbed.is_empty() { return false; }
-        self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None, beside: false, no: vec![] }).collect();
+        self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None, zone: None, no: vec![] }).collect();
         self.joined = true;
         true
     }
@@ -393,8 +391,27 @@ impl Build {
         self.hands.retain(|_, h| h.part.is_none());
         for p in &mut self.parts { p.by = None; }
     }
-    /// The building itself, without the room round it that they climb in.
-    fn walls(&self) -> Area { Area::round(self.site.want.keys().copied()).unwrap_or(self.site.area) }
+    /// Cuts all of it into slices from top to bottom with as many steps in each, for as many as have enough to do. Two of them in one
+    /// place went to close the same holes for ever, so each stays out of the others' slices.
+    fn slices(&self, hands: usize) -> Vec<(Area, Vec<Pos>)> {
+        let a = self.site.area;
+        let wide = a.max.x - a.min.x >= a.max.z - a.min.z;
+        let at = |p: &Pos| if wide { p.x } else { p.z };
+        let mut steps: Vec<Pos> = self.steps.iter().copied().collect();
+        steps.sort_by_key(at);
+        let n = hands.min(steps.len() / ENOUGH_STEPS).max(1);
+        let mut cuts: Vec<i32> = (1..n).map(|k| at(&steps[k * steps.len() / n])).collect();
+        cuts.dedup();
+        cuts.retain(|c| *c > at(&a.min));
+        cuts.push(at(&a.max) + 1);
+        let mut from = at(&a.min);
+        cuts.into_iter().map(|to| {
+            let mut b = a;
+            if wide { (b.min.x, b.max.x) = (from, to - 1); } else { (b.min.z, b.max.z) = (from, to - 1); }
+            from = to;
+            (b, steps.iter().filter(|s| b.has(**s)).copied().collect())
+        }).collect()
+    }
     /// Everybody has said where its steps are, so one of them takes them all.
     fn gather(&mut self, desk: &mut Desk) {
         self.gathers = false;
@@ -404,20 +421,18 @@ impl Build {
         // all the dirt inside.
         let (Some(who), true) = (who, !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
         self.let_go(desk);
+        let mut near: Vec<String> = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| self.near(desk, o)).collect();
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
-        let b = self.walls();
-        // Most are on the roof by then. The rooms are still full of steps to come down on, and the other one begins at the top.
-        let beside = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| *o != who && self.near(desk, o)).min_by_key(|o| desk.bots[o].at().y);
-        let out: BTreeSet<Pos> = self.steps.iter().filter(|s| s.x < b.min.x || s.x > b.max.x || s.z < b.min.z || s.z > b.max.z).copied().collect();
-        self.parts = vec![];
-        if let Some(other) = beside && out.len() >= ENOUGH_BESIDE && out.len() < self.steps.len() {
-            self.steps.retain(|s| !out.contains(s));
-            p.extra = self.steps.len() as u32;
-            self.parts.push(Part { area: self.site.area, need: Some(Goods::new()), extra: out.len() as u32, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(other), saw: None, beside: true, no: vec![] });
-            self.outside = out;
+        let slices = self.slices(near.len());
+        if slices.len() > 1 {
+            let wide = slices[0].0.min.z == slices[1].0.min.z;
+            near.sort_by_key(|b| { let at = desk.bots[b].at(); if wide { at.x } else { at.z } });
+            let n = slices.len();
+            self.parts = slices.into_iter().enumerate().filter(|(_, z)| !z.1.is_empty()).map(|(i, z)| Part { area: self.site.area, need: Some(Goods::new()), extra: z.1.len() as u32, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(near[i * near.len() / n].clone()), saw: None, zone: Some(z), no: vec![] }).collect();
+            return;
         }
-        self.parts.push(p);
+        self.parts = vec![p];
         self.keeper = Some(who);
     }
     /// Asks for a look at every part that nobody has looked at. Says whether some are still open.
@@ -502,9 +517,9 @@ impl Job for Build {
             if !self.follow(desk, id) { if let Some(h) = self.choose(desk, id, crew.len()) { self.hands.insert(id.clone(), h); } }
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
-                if let Act::Build { off, .. } = &mut act && h.part.is_some_and(|i| self.parts[i].beside) { *off = vec![self.walls()]; }
+                if let Act::Build { off, .. } = &mut act && let Some(i) = h.part && self.parts[i].zone.is_some() { *off = self.parts.iter().enumerate().filter(|(j, p)| *j != i && !p.done() && p.tries < TRIES).filter_map(|(_, p)| Some(p.zone.as_ref()?.0)).collect(); }
                 // What two of them have climbed on can be anywhere, so nobody is kept out of anything then.
-                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].beside || self.alone(&self.parts[i])) { *leave = self.round == 0 && self.site.want.len() > LARGE; *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
+                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].zone.is_some() || self.alone(&self.parts[i])) { *leave = self.round == 0 && self.site.want.len() > LARGE; *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
                 acts.insert(id.clone(), (h.task, act));
             }
         }
@@ -634,7 +649,7 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
             }
             hold.push(if ground { vec![] } else { to.into_iter().collect() });
         }
-        Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, beside: false, no: vec![] }
+        Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![] }
     }).collect();
     begin_somewhere(&mut parts);
     parts
@@ -672,7 +687,7 @@ fn pairs(want: &BTreeMap<Pos, Item>) -> Vec<(Pos, Pos)> {
 fn tiles(site: &Site, one: bool) -> Vec<Part> {
     let a = site.area;
     let wide = if one { i32::MAX / 4 } else { 10 };
-    let part = |area| Part { area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, beside: false, no: vec![] };
+    let part = |area| Part { area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![] };
     let steps = |from: i32, to: i32| { let n = ((to - from + 1) as f64 / f64::from(wide)).ceil().max(1.) as i32; let w = to - from + 1; (0..n).map(move |i| (from + w * i / n, from + w * (i + 1) / n - 1)).collect::<Vec<_>>() };
     steps(a.min.z, a.max.z).into_iter().flat_map(|(z0, z1)| steps(a.min.x, a.max.x).into_iter().map(move |(x0, x1)| Area { min: Pos { x: x0, y: a.min.y, z: z0 }, max: Pos { x: x1, y: a.max.y, z: z1 } })).map(part).collect()
 }
@@ -748,7 +763,7 @@ mod tests {
         for (wide, both) in [(10, true), (30, false)] {
             let site = designs::read(crate::place::at(5, 3, 5), &(0..wide * 30).map(|i| format!("{} {} 0 stone_bricks\n", i % wide, i / wide)).collect::<String>());
             let mut b = Build::new(site, Cut { blocks: 48, high: STOREY, ..Cut::default() });
-            let one = |who: &str| Part { area: b.site.area, need: Some(Goods::new()), extra: 3, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(who.into()), saw: None, beside: false, no: vec![] };
+            let one = |who: &str| Part { area: b.site.area, need: Some(Goods::new()), extra: 3, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(who.into()), saw: None, zone: None, no: vec![] };
             b.parts = vec![one("a"), one("b")];
             assert_eq!(b.open(0, &Goods::new()).len(), 2);
             b.parts[0].by = Some(("a".into(), 1));
@@ -800,8 +815,7 @@ mod tests {
             }
             y.boss.stage(id).is_some_and(|s| s.over())
         });
-        // one for the rooms, and one for what hangs on the outside
-        assert!((1..3).contains(&who.len()) && went.is_empty(), "{who:?} {went:?}");
+        assert!((1..5).contains(&who.len()) && went.is_empty(), "{who:?} {went:?}");
     }
     /// The last one to say where its steps were was done, and another was just about to take its own away.
     #[test]
@@ -844,30 +858,28 @@ mod tests {
         b.parts[0].no = ids.clone();
         assert!(b.choose(desk, &ids[0], 4).is_some(), "all of them have tried, so once more");
     }
-    /// One of four took all the steps down at a hall for four minutes, and the others stood there and looked on.
+    /// One of four took all the steps down at a castle, and the others stood there and looked on.
     #[test]
-    fn somebody_on_the_ground_takes_the_steps_on_the_outside_meanwhile() {
+    fn each_takes_the_steps_down_in_its_own_slice() {
         let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
         y.warm_up();
         let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
         let (m, nobody) = (&mut y.boss, BTreeSet::new());
-        let up = s.area.min.y + 12;
-        m.bots.get_mut(&ids[2]).unwrap().state.as_mut().unwrap().at.y = up;
         let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
-        let a = Area::round(s.want.keys().copied()).unwrap();
-        assert_ne!(a, s.area, "there's room all round it");
-        for outside in [20, 2] {
+        for (steps, hands) in [(10, 1), (14, 2), (100, 4)] {
             let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
             b.climbed = ids.iter().cloned().collect();
             assert!(b.sweep(desk));
             for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 30, None); }
-            let wall = |n: i32, x: i32| (0..n).map(move |i| Pos { x, y: a.min.y + i, z: a.min.z + 1 });
-            (b.gathers, b.steps) = (true, wall(20, a.min.x + 1).chain(wall(outside, a.min.x - 1)).collect());
+            (b.gathers, b.steps) = (true, s.area.all().step_by(s.area.all().count() / steps).take(steps).collect());
             let acts = b.plan(desk, &ids).acts;
-            let work: BTreeMap<_, _> = acts.iter().filter_map(|(id, (_, a))| match a { Act::Build { off, steps, .. } => Some((id.clone(), (off.clone(), steps.len()))), _ => None }).collect();
-            assert_eq!(work.get(&ids[2]), Some(&(vec![], if outside == 20 { 20 } else { 22 })), "the one up there: {work:?}");
-            assert_eq!(work.len(), if outside == 20 { 2 } else { 1 }, "{work:?}");
-            if outside == 20 { assert!(work.values().any(|w| *w == (vec![a], 20)), "and never into the building: {work:?}"); }
+            let work: Vec<_> = acts.values().filter_map(|(_, a)| match a { Act::Build { area, off, leave, steps, .. } => Some((*area, off.clone(), *leave, steps.clone())), _ => None }).collect();
+            assert_eq!(work.len(), hands, "{work:?}");
+            for (area, off, leave, mine) in &work {
+                assert!(*area == s.area && !leave && off.len() == hands - 1);
+                assert!(mine.iter().all(|p| s.area.has(*p) && !off.iter().any(|o| o.has(*p))), "{mine:?} {off:?}");
+            }
+            assert_eq!(work.iter().map(|w| w.3.len()).sum::<usize>(), b.steps.len(), "every one of them");
         }
     }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
