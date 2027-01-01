@@ -206,6 +206,7 @@ public class BuilderForbiddenBlocksTest {
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originX", 0);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originY", 64);
         TestBaritone.set(BuilderCalculationContext.class, bcc, "originZ", 0);
+        TestBaritone.set(BuilderCalculationContext.class, bcc, "standingAbout", Collections.emptyList());
         return bcc;
     }
 
