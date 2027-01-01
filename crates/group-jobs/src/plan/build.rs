@@ -393,6 +393,8 @@ impl Build {
         self.hands.retain(|_, h| h.part.is_none());
         for p in &mut self.parts { p.by = None; }
     }
+    /// The building itself, without the room round it that they climb in.
+    fn walls(&self) -> Area { Area::round(self.site.want.keys().copied()).unwrap_or(self.site.area) }
     /// Everybody has said where its steps are, so one of them takes them all.
     fn gather(&mut self, desk: &mut Desk) {
         self.gathers = false;
@@ -404,7 +406,7 @@ impl Build {
         self.let_go(desk);
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
-        let b = self.site.area;
+        let b = self.walls();
         // Most are on the roof by then. The rooms are still full of steps to come down on, and the other one begins at the top.
         let beside = self.parts.iter().filter_map(|p| p.only.clone()).filter(|o| *o != who && self.near(desk, o)).min_by_key(|o| desk.bots[o].at().y);
         let out: BTreeSet<Pos> = self.steps.iter().filter(|s| s.x < b.min.x || s.x > b.max.x || s.z < b.min.z || s.z > b.max.z).copied().collect();
@@ -412,7 +414,7 @@ impl Build {
         if let Some(other) = beside && out.len() >= ENOUGH_BESIDE && out.len() < self.steps.len() {
             self.steps.retain(|s| !out.contains(s));
             p.extra = self.steps.len() as u32;
-            self.parts.push(Part { area: b, need: Some(Goods::new()), extra: out.len() as u32, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(other), saw: None, beside: true, no: vec![] });
+            self.parts.push(Part { area: self.site.area, need: Some(Goods::new()), extra: out.len() as u32, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(other), saw: None, beside: true, no: vec![] });
             self.outside = out;
         }
         self.parts.push(p);
@@ -500,7 +502,7 @@ impl Job for Build {
             if !self.follow(desk, id) { if let Some(h) = self.choose(desk, id, crew.len()) { self.hands.insert(id.clone(), h); } }
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
-                if let Act::Build { off, .. } = &mut act && h.part.is_some_and(|i| self.parts[i].beside) { *off = vec![self.site.area]; }
+                if let Act::Build { off, .. } = &mut act && h.part.is_some_and(|i| self.parts[i].beside) { *off = vec![self.walls()]; }
                 // What two of them have climbed on can be anywhere, so nobody is kept out of anything then.
                 if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].beside || self.alone(&self.parts[i])) { *leave = self.round == 0 && self.site.want.len() > LARGE; *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
                 acts.insert(id.clone(), (h.task, act));
@@ -798,7 +800,8 @@ mod tests {
             }
             y.boss.stage(id).is_some_and(|s| s.over())
         });
-        assert_eq!((who.len(), went.len()), (1, 0), "{who:?} {went:?}");
+        // one for the rooms, and one for what hangs on the outside
+        assert!((1..3).contains(&who.len()) && went.is_empty(), "{who:?} {went:?}");
     }
     /// The last one to say where its steps were was done, and another was just about to take its own away.
     #[test]
@@ -851,7 +854,8 @@ mod tests {
         let up = s.area.min.y + 12;
         m.bots.get_mut(&ids[2]).unwrap().state.as_mut().unwrap().at.y = up;
         let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
-        let a = s.area;
+        let a = Area::round(s.want.keys().copied()).unwrap();
+        assert_ne!(a, s.area, "there's room all round it");
         for outside in [20, 2] {
             let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
             b.climbed = ids.iter().cloned().collect();
@@ -863,7 +867,7 @@ mod tests {
             let work: BTreeMap<_, _> = acts.iter().filter_map(|(id, (_, a))| match a { Act::Build { off, steps, .. } => Some((id.clone(), (off.clone(), steps.len()))), _ => None }).collect();
             assert_eq!(work.get(&ids[2]), Some(&(vec![], if outside == 20 { 20 } else { 22 })), "the one up there: {work:?}");
             assert_eq!(work.len(), if outside == 20 { 2 } else { 1 }, "{work:?}");
-            if outside == 20 { assert!(work.values().any(|w| *w == (vec![s.area], 20)), "and never into the building: {work:?}"); }
+            if outside == 20 { assert!(work.values().any(|w| *w == (vec![a], 20)), "and never into the building: {work:?}"); }
         }
     }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
