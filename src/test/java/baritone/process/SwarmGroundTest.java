@@ -1802,6 +1802,13 @@ public class SwarmGroundTest {
         Goal goal = this.builderTick(false).goal;
         assertTrue(goal + "", goal.isInGoal(8, 67, 8) && goal.isInGoal(8, 66, 9));
         assertFalse(goal + "", goal.isInGoal(8, 68, 8) || goal.isInGoal(8, 65, 8));
+        this.yard.put(8, 65, 8, Blocks.DIRT);
+        this.yard.stand(8, 66, 8);
+        final PathingCommand command = this.builderTick(false);
+        assertEquals(command.goal + "", PathingCommandType.CANCEL_AND_SET_GOAL, command.commandType);
+        assertNull("looks up at it", command.goal);
+        this.yard.put(8, 65, 8, Blocks.AIR);
+        this.yard.stand(6, 64, 6);
         final BetterBlockPos step = new BetterBlockPos(8, 64, 8);
         for (final boolean own : new boolean[]{false, true}) {
             this.yard.put(step.x, step.y, step.z, Blocks.DIRT);
