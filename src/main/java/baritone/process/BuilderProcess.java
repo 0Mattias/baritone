@@ -4776,10 +4776,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return;
         }
         boolean goesBackAndForth = tidies && !comesBack.isEmpty(); // over new ones, each of them the highest as soon as it's there
-        if (steps.size() < stepsToGo && !goesBackAndForth) {
+        // his own new ones that he takes away again don't count, or he'd never have tried all of the ways
+        boolean isOneLess = steps.size() < (tidies ? Math.min(stepsToGo, fewestToGo) : stepsToGo);
+        if (isOneLess && !goesBackAndForth) {
             digsToSteps = false; // from here there may be a way
         }
-        if (steps.size() < stepsToGo) {
+        if (isOneLess) {
             endsShort.clear();
         }
         stepsToGo = steps.size();
