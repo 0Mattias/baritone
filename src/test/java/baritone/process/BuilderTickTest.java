@@ -3487,7 +3487,7 @@ public class BuilderTickTest {
         assertEquals("under it", ActionCosts.COST_INF, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
         assertEquals("through it", 10, way.breakCostMultiplierAt(8, 64, 8, stone), 0);
         way = ((PathingCommandContext) builder.onTick(true, true)).desiredCalcContext;
-        assertEquals("with no other way", 10, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
+        assertEquals("with no other way, but nobody puts that back", 40, way.breakCostMultiplierAt(9, 63, 9, stone), 0);
         builder.onFooting(new BetterBlockPos(9, 63, 9));
         way = ((PathingCommandContext) builder.onTick(false, true)).desiredCalcContext;
         assertEquals("a step of ours", 1, way.breakCostMultiplierAt(9, 63, 9, Blocks.DIRT.defaultBlockState()), 0);
