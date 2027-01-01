@@ -2955,6 +2955,7 @@ public class SwarmGroundTest {
             command = this.builderTick(false);
         }
         assertTrue(command.goal + "", command.goal != null && command.goal.isInGoal(7, 76, 6));
+        assertFalse("it can't see it from there", command.goal.isInGoal(6, 76, 6));
         this.yard.stand(7, 76, 6);
         for (int i = 0; i < 4 && !this.yard.baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT); i++) {
             command = this.builderTick(false);
