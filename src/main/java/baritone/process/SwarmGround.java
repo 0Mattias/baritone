@@ -584,7 +584,9 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     private boolean jumpHelps(final int down) {
-        return !this.jumpsDown && ctx.playerFeet().getY() - down > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN;
+        final int drop = ctx.playerFeet().getY() - down;
+        // from further up it was allowed a smaller one only, and then it stood on its last step at a castle for minutes
+        return (!this.jumpsDown || jump(drop, ctx.player().getHealth()) > this.jump) && drop > Baritone.settings().maxFallHeightNoWater.value && ctx.player().getHealth() >= HEALTH_TO_JUMP_DOWN;
     }
 
     boolean jumpsDownFirst() {
