@@ -259,6 +259,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int ticksTakingDown; // since the last one
     private int footingLeft;
     private final Map<BetterBlockPos, Block> leftFooting = new HashMap<>(); // the same ones, beside the build
+    private int timesStopped; // see stopsTakingDown
+    private static final int MAX_TIMES_STOPPED = 5; // or it'd try for ones out of reach again after each
     private boolean stepsStay = true; // see staysForNow. until that's what keeps us from getting on
     private boolean enoughToClimbOn; // in survival, without those that stand there already
     private static final int RUNS_LOW = 32;
@@ -272,9 +274,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private int fewestLeftWith = -1;
     private int ticksFewestLeft;
     private int fewestSteps = Integer.MAX_VALUE; // see takesNewOnesAway
-    private int stepsBefore;
+    private final Set<BetterBlockPos> stepsBefore = new HashSet<>();
+    private final Set<BetterBlockPos> newPlaces = new HashSet<>();
     private int timesMoreAgain;
-    private static final int TAKES_NEW_ONES_AWAY = 6; // in one place it looks for another way before that
+    private static final int TAKES_NEW_ONES_AWAY = 3; // in as many places
+    private static final int TAKES_IT_AWAY_AGAIN = 6; // and in one place it looks for another way before that
     private static final int MAX_TICKS_TO_A_STEP = 900; // across a big castle and up its tower
     private static final int TICKS_TO_THE_NEXT_STEP = 100; // there are mostly more of them in there
     private boolean hasShutStepsIn;
@@ -840,7 +844,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         hotbarThatLacksIt = null;
         saidItsInTheBackpack = false;
         paused = false;
-        takesFootingDown = false;
+        stopsTakingDown();
         givesUpWith = null;
         stepsStay = true;
         takesBack = false;
@@ -3524,7 +3528,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return false;
             }
             setsWhatOpens = false;
-            takesFootingDown = false;
+            stopsTakingDown();
         }
         if (incorrectPositions == null) {
             fullRecalc(bcc);
@@ -3716,11 +3720,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (left < fewestSteps) {
             fewestSteps = left;
             timesMoreAgain = 0;
-        } else if (left > fewestSteps && stepsBefore == fewestSteps) {
+            newPlaces.clear();
+        } else if (left > fewestSteps && stepsBefore.size() == fewestSteps) {
             timesMoreAgain++;
+            incorrectPositions.stream().filter(pos -> !stepsBefore.contains(pos)).forEach(newPlaces::add);
         }
-        stepsBefore = left;
-        return timesMoreAgain >= TAKES_NEW_ONES_AWAY && isOneHighUp();
+        stepsBefore.clear();
+        stepsBefore.addAll(incorrectPositions);
+        return timesMoreAgain >= (newPlaces.size() >= TAKES_NEW_ONES_AWAY ? TAKES_NEW_ONES_AWAY : TAKES_IT_AWAY_AGAIN) && isOneHighUp();
     }
 
     private boolean isOneHighUp() {
@@ -3740,7 +3747,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     private PathingCommand climbsForTheLastSteps(BuilderCalculationContext bcc, boolean calcFailed, boolean isSafeToCancel) {
         if (!isOnlyStepsLeft(bcc)) {
-            takesFootingDown = false;
+            stopsTakingDown();
             return null;
         }
         incorrectPositions.forEach(pos -> footing.putIfAbsent(pos, bcc.bsi.get0(pos).getBlock()));
@@ -3823,6 +3830,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)) != null;
     }
 
+    /**
+     * Something else is wrong now. It had just left all but the new ones, to take those down first, and then nobody knew of the
+     * others any more: nine of them in a row stayed on the outside of a castle
+     */
+    private void stopsTakingDown() {
+        if (takesFootingDown && !part && ++timesStopped <= MAX_TIMES_STOPPED) {
+            leftFooting.forEach(footing::putIfAbsent);
+            leftFooting.clear();
+        }
+        takesFootingDown = false;
+    }
+
     // what is in the plan isn't left standing, that's then done like everything else that is wrong
     private void leavesFooting(BuilderCalculationContext bcc, Set<BetterBlockPos> left) {
         int inPlan = part ? 0 : (int) left.stream().filter(pos -> isInPlan(bcc, pos)).count();
@@ -3876,6 +3895,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         stepsStay = true;
         leftSteps = false;
         takesFootingDown = false;
+        timesStopped = 0;
         footingLeft = 0;
         givesUpWith = null;
         takesBack = false;
