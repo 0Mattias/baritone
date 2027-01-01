@@ -341,6 +341,13 @@ public class CalculationContext {
         return costOfPlacingAt(x, y, z, current);
     }
 
+    /**
+     * Whether it may take that out from under its feet with only air below it, and fall
+     */
+    public boolean dropsThrough(int x, int y, int z, BlockState current) {
+        return false;
+    }
+
     public double breakCostMultiplierAt(int x, int y, int z, BlockState current) {
         if (!allowBreak && !allowBreakAnyway.contains(current.getBlock())) {
             return COST_INF;
