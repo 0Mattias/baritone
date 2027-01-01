@@ -42,8 +42,10 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
@@ -52,6 +54,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 /**
  * One bot's part of a building: a box in the world, and what the plan wants there. As a schematic it's that box alone, for
@@ -110,6 +113,8 @@ final class SwarmPlan implements ISchematic {
      */
     private static final int NEARLY_DONE = 8;
     private static final int NEARLY_WHOLE = 24;
+    private static final double EYES = 1.62;
+    private static final int LOOKS_ALONG = 40;
     private static final int TOWER = 12; // from here on there's more than one floor
     private volatile Set<Long> rooms; // searches read it. whole once it's there
     private Set<String> materials;
@@ -207,6 +212,28 @@ final class SwarmPlan implements ISchematic {
 
     boolean isOutOfTheWalls(final int x, final int y, final int z) {
         return !this.building.has(x, y, z) || this.outside.computeIfAbsent(y - this.building.minY, this::outsideAt)[(z - this.building.minZ) * this.plan.widthX() + x - this.building.minX];
+    }
+
+    /**
+     * Whether something of the building is between there and that block, wherever on it he would look. The one that cleared up at a
+     * hall walked from spot to spot in there, all along the wall that the last steps hung behind
+     */
+    boolean isBehindAWall(final int x, final int y, final int z, final BlockPos pos) {
+        final Vec3 eyes = new Vec3(x + 0.5, y + EYES, z + 0.5);
+        final Vec3 middle = Vec3.atCenterOf(pos);
+        return Stream.concat(Stream.of(middle), Arrays.stream(Direction.values()).map(side -> middle.add(0.45 * side.getStepX(), 0.45 * side.getStepY(), 0.45 * side.getStepZ()))).allMatch(to -> {
+            for (int i = 1; i < LOOKS_ALONG; i++) {
+                final BlockPos cell = BlockPos.containing(eyes.lerp(to, (double) i / LOOKS_ALONG));
+                if (!cell.equals(pos) && this.building.has(cell.getX(), cell.getY(), cell.getZ()) && isFull(this.planned(cell.getX(), cell.getY(), cell.getZ(), null))) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    private static boolean isFull(final BlockState state) {
+        return state != null && Block.isShapeFullBlock(state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
     }
 
     /**
