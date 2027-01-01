@@ -7827,6 +7827,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean dropsThrough; // in a tower that it has closed above itself there may be no other way down
         private Set<Long> roomsToClear; // looked up when there's something to close
         private final boolean isPart = part;
+        private final boolean leavesARoom; // with nothing left to do in there. what it climbed on to get out at the top would stay
         private final boolean keepsOffTheWalls; // not when it has to break into all of those rooms, up in a tower that's from outside
         private final boolean staysInside; // the rooms come first, and then what stands outside from the ground
         private final double placeIncorrectCost;
@@ -7851,6 +7852,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
             this.keepsGapsOpen = hasThrowaway && !closesGaps;
             this.staysInside = BuilderProcess.this.staysInside();
+            this.leavesARoom = staysInside && rooms != null && rooms.isShutIn(ctx.playerFeet().x, ctx.playerFeet().y, ctx.playerFeet().z) && stepsInside().allMatch(pos -> isHoleFromOutside(pos) || onItsWay.contains(pos));
             this.keepsOffTheWalls = staysInside && stepsInside().anyMatch(pos -> !partOf.isInRoom(pos.x, pos.y, pos.z));
             this.dropsThrough = part && tidies;
             boolean forGood = carried.stream()
@@ -7871,10 +7873,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
         }
 
+        private boolean isHoleFromOutside(BetterBlockPos pos) {
+            BlockState desired = getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos));
+            return desired != null && !(desired.getBlock() instanceof AirBlock) && rooms.isOutside(pos.x, pos.y, pos.z);
+        }
+
         // with what was climbed on still in there he closed the wall from outside, and then opened it again for that
         private Set<Long> roomsToClear() {
             if (roomsToClear == null) {
-                roomsToClear = rooms.roomsWith(incorrectPositions.stream().filter(pos -> !outOfReach.contains(pos) && isThrowawayInTheWay(bsi.get0(pos), getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos)))));
+                roomsToClear = rooms.roomsWith(incorrectPositions.stream().filter(pos -> !outOfReach.contains(pos) && !onItsWay.contains(pos) && isThrowawayInTheWay(bsi.get0(pos), getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos)))));
             }
             return roomsToClear;
         }
@@ -7944,7 +7951,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         @Override
         public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-            if (!mayPlaceAt(x, y, z) || !worldBorder.canPlaceAt(x, z)) { // make calculation fail properly if we can't build
+            if (!mayPlaceAt(x, y, z) || !worldBorder.canPlaceAt(x, z) || leavesARoom && partOf.isInRoom(x, y, z)) { // make calculation fail properly if we can't build
                 return COST_INF;
             }
             BlockState sch = getSchematic(x, y, z, current);
