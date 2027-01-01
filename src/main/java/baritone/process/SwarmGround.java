@@ -837,6 +837,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private void build(final SwarmTask task) {
         this.again = TICKS_BEFORE_AGAIN;
         this.builder().buildPart(task.file, this.plan, new BlockPos(this.plan.site.minX, this.plan.site.minY, this.plan.site.minZ));
+        this.builder().leavesSteps(task.leave);
         this.builder().tidiesUp(task.off.isEmpty() && this.plan.isLastLook());
     }
 
