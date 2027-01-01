@@ -1,23 +1,17 @@
-# seventy-fifth run: group 38 with the six later mends of the second look in it, on all seven versions, and four bots at big builds
-T-castle*8 | crews | i49 | --kinds castle --limit 2400 --small
-T-keep*4 | crews | i49 | --kinds keep --limit 1500 --small
-T-hall*2 | crews | i49 | --kinds hall --limit 1800 --small
-T-house*2 | known_G4 | i49 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
-T-heap4 | known_G5 | i49 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-T-log4*2 | known_D7 | i49 | crew --only log9wall --modes whole --crew 4 --n 5
-T-castle4s*6 | known_S7 | i49 | castle4s --seconds 3300
-T-keep4s | known_S7 | i49 | keep4s
-T-hall0 | known_B5 | i49 | hall0,keep4
-T-castle0 | known_B5 | i49 | castle0 --seconds 3300
-T-random*2 | known_P | i49 | random --n 66 --first 2{i}00
-T-houses | together | i49 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-T-holes | known_E | i49 | holes,rooms,shell,box
-T-portal | skills | i49.26.1 | --only step_nether --times 40
-T-1.21.4 | versions | i49 | start 1 3 10
-T-1.21.5 | versions | i49.1.21.5 | start 1 3 10
-T-1.21.8 | versions | i49.1.21.8 | start 1 3 10
-T-1.21.10 | versions | i49.1.21.10 | start 1 3 10
-T-1.21.11 | versions | i49.1.21.11 | start 1 3 10
-T-26.1 | versions | i49.26.1 | start 1 3 10
-T-26.2 | versions | i49.26.2 | start 1 3 10
-T-corner | corner | i49 | --n 10
+# seventy-seventh run: which mend of group 38 makes four bots slow at the end of a big build, and the mended one
+U-castle*4 | crews | i50 | --kinds castle --limit 2400 --small
+U-keep*4 | crews | i50 | --kinds keep --limit 1500 --small
+U-hall*3 | crews | i50 | --kinds hall --limit 1800 --small
+U-log4*2 | known_D7 | i50 | crew --only log9wall --modes whole --crew 4 --n 6
+Ua-castle*4 | crews | i50a | --kinds castle --limit 2400 --small
+Ua-keep*4 | crews | i50a | --kinds keep --limit 1500 --small
+Ua-hall*3 | crews | i50a | --kinds hall --limit 1800 --small
+Ua-log4*2 | known_D7 | i50a | crew --only log9wall --modes whole --crew 4 --n 6
+Ub-castle*4 | crews | i50b | --kinds castle --limit 2400 --small
+Ub-keep*4 | crews | i50b | --kinds keep --limit 1500 --small
+Ub-hall*3 | crews | i50b | --kinds hall --limit 1800 --small
+Ub-log4*2 | known_D7 | i50b | crew --only log9wall --modes whole --crew 4 --n 6
+Uc-castle*4 | crews | i50c | --kinds castle --limit 2400 --small
+Uc-keep*4 | crews | i50c | --kinds keep --limit 1500 --small
+Uc-hall*3 | crews | i50c | --kinds hall --limit 1800 --small
+Uc-log4*2 | known_D7 | i50c | crew --only log9wall --modes whole --crew 4 --n 6
