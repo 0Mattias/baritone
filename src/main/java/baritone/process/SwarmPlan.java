@@ -326,10 +326,10 @@ final class SwarmPlan implements ISchematic {
     }
 
     /**
-     * Whether nothing ever comes there, in any part of it
+     * Whether nothing ever comes there, in any part of it, or it's this bot's own part, where it knows what comes
      */
     boolean staysFree(final int x, final int y, final int z, final BlockState current) {
-        final BlockState wanted = this.building.has(x, y, z) ? this.planned(x, y, z, current) : null;
+        final BlockState wanted = this.building.has(x, y, z) && !this.area.has(x, y, z) ? this.planned(x, y, z, current) : null;
         return wanted == null || wanted.isAir();
     }
 
