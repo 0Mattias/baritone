@@ -89,6 +89,13 @@ public final class SwarmLimits {
         return new SwarmLimits(this.off, this.site, this.plan, this.fall, this.ground, free);
     }
 
+    /**
+     * Whether it's one of several that climb around at the same building, on each other's steps
+     */
+    public boolean climbs() {
+        return this.free != null;
+    }
+
     public boolean spares(final int x, final int y, final int z, final BlockState current) {
         return this.ground != null && this.ground.isRight(x, y, z, current);
     }
