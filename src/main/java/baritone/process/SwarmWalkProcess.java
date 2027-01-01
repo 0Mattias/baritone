@@ -117,7 +117,8 @@ public final class SwarmWalkProcess extends BaritoneProcessHelper {
     private PathingCommand takesIt(final boolean isSafeToCancel) {
         final BlockPos pos = this.takes;
         final BlockState there = ctx.world().getBlockState(pos);
-        final Rotation look = there.isAir() ? null : RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance()).orElse(null);
+        // on its way off one it came to stand on another, took that out, and fell from the top of a castle
+        final Rotation look = there.isAir() || SwarmGround.needsItUnderFoot(ctx, pos) ? null : RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance()).orElse(null);
         if (look == null || ++this.ticksTaking > MAX_TICKS_TAKING) {
             baritone.getInputOverrideHandler().clearAllKeys();
             this.drop();
