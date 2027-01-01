@@ -252,6 +252,7 @@ public class SwarmGroundTest {
             assertEquals(!leave, context.costOfPlacingAt(4, 64, 0, air) == COST_INF);
             assertEquals("there it puts a wall", COST_INF, context.costOfPlacingAt(2, 64, 0, air), 0);
             assertEquals("and there somebody will", leave, context.costOfPlacingAt(2, 66, 0, air) == COST_INF);
+            assertEquals("nobody else gets up there on a pillar", leave, context.pillarPenalty > 0);
         }
     }
 
@@ -272,6 +273,7 @@ public class SwarmGroundTest {
                 this.ground.look(task);
             }
             assertEquals("the dirt, not somebody's planks or the wall", told ? 1 : 0, this.ground.look(task).extra);
+            assertEquals("down through a hatch", told ? 4 : 3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
         }
     }
 
@@ -1391,6 +1393,34 @@ public class SwarmGroundTest {
             final Goal goal = this.builderTick(false).goal;
             assertEquals(!leave, goal != null && goal.toString().contains("x=4,y=64,z=1"));
         }
+    }
+
+    /**
+     * By the end they stood all around, and each took a climb of its own
+     */
+    @Test
+    public void takesAlongTheStepsThatItReaches() {
+        this.fill(LEFT);
+        this.yard.put(4, 64, 1, Blocks.DIRT);
+        this.yard.put(6, 63, 1, Blocks.STONE);
+        this.yard.stand(6, 64, 1);
+        final SwarmTask all = build(LEFT);
+        final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), true, List.of());
+        this.start(task);
+        this.ground.isPlacing(new BlockPos(4, 64, 1), new ItemStack(Items.DIRT));
+        SwarmWork.Progress progress = null;
+        for (int i = 0; i < 4; i++) {
+            progress = this.ground.look(task);
+        }
+        assertFalse("it isn't done here yet", progress.noWay);
+        assertTrue(progress.busy);
+        assertEquals(SwarmWalkProcess.State.GOING, this.yard.baritone.getSwarmWalkProcess().state());
+        this.yard.put(4, 64, 1, Blocks.AIR);
+        this.yard.baritone.getSwarmWalkProcess().onTick(false, true);
+        for (int i = 0; i < 4; i++) {
+            progress = this.ground.look(task);
+        }
+        assertTrue("and then the next part", progress.done);
     }
 
     private static boolean goesThroughTheWall(final PathingCommand command) {
