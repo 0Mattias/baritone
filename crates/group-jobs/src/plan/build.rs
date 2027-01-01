@@ -89,6 +89,9 @@ pub struct Build {
     joined: bool,
     /// Whether anybody had anything to do in this round.
     worked: bool,
+    /// Whether somebody went through there since the last look at all of it, and how often it was looked over again for that.
+    passed: bool,
+    again: u32,
     /// Everything is built that can be, and this is what for ever is missing.
     waiting: bool,
     /// What was missing then. When there is less of that, it's worth trying again where nobody could get on.
@@ -162,7 +165,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![] }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -395,6 +398,11 @@ impl Build {
         self.hands.retain(|_, h| h.part.is_none());
         for p in &mut self.parts { p.by = None; }
     }
+    /// Whether somebody is on its way through there who has no part in it. Whoever goes through a door leaves it open.
+    fn passes(&self, desk: &Desk) -> bool {
+        self.site.want.values().any(|b| b.ends_with("_door") || b.ends_with("_gate")) && desk.bots.values().any(|b| b.here() && self.site.area.grow(1, 2, 1).has(b.at())
+            && matches!(&b.order, Some(o) if matches!(o.act, Act::Go { .. }) && matches!(b.on(o.task), On::NotYet | On::Going)))
+    }
     /// Cuts all of it into slices from top to bottom with as many steps in each, for as many as have enough to do. Two of them in one
     /// place went to close the same holes for ever, so each stays out of the others' slices.
     fn slices(&self, hands: usize) -> Vec<(Area, Vec<Pos>)> {
@@ -518,6 +526,7 @@ impl Job for Build {
             self.parts = stay;
             for p in go { self.worked |= p.extra > 0; self.gone.extend(p.only); }
         }
+        self.passed |= self.passes(desk);
         let looking = self.look(desk);
         if self.round > 0 && !looking && !self.joined { self.let_go(desk); self.join(); }
         if self.gathers && !looking { self.gather(desk); }
@@ -575,7 +584,13 @@ impl Job for Build {
                 self.round += 1;
                 self.worked = false;
                 self.joined = false;
+                self.passed = false;
                 self.parts = tiles(&self.site, self.cut.all);
+                Stage::Going("looking it all over".into())
+            }
+            // At a house one was on its way out as the others looked, so the door was still shut then, and stayed open behind it.
+            else if lost == 0 && steps == 0 && left.is_empty() && self.parts.iter().all(|p| p.extra == 0) && self.passed && self.again < ROUNDS {
+                if !self.passes(desk) { (self.again, self.passed, self.parts) = (self.again + 1, false, tiles(&self.site, self.cut.all)); }
                 Stage::Going("looking it all over".into())
             }
             else if lost > 0 && self.better.is_some() { Stage::Going("something has been brought".into()) }
@@ -752,6 +767,24 @@ mod tests {
             let said = |what: &str| y.notes.iter().position(|n| matches!(&n.1, Note::Job { stage: Stage::Going(t), .. } if t == what));
             let (steps, look) = (said("looking for what they climbed on"), said("looking it all over"));
             assert!(steps.is_some() && steps < look, "{seed}: {steps:?} {look:?}");
+        }
+    }
+    #[test]
+    fn looks_at_the_doors_once_nobody_goes_through_them_any_more() {
+        use crate::yard::{Wire, plays};
+        for seed in 1..5 {
+            let (mut y, s) = plays::site(designs::hall, 4, seed, Wire::default());
+            y.warm_up();
+            let mut with = (*s).clone();
+            let at = *with.want.iter().find(|(p, b)| p.y == s.area.min.y && &***b == "cobblestone").unwrap().0;
+            with.want.insert(at, "oak_door".into());
+            for b in &mut y.bots { b.bag.insert("oak_door".into(), 1); }
+            let with = Arc::new(with);
+            let id = y.boss.add("build", Build::new(with.clone(), Cut::for_crew(with.want.len(), 4)), None).unwrap();
+            let goes = |y: &crate::yard::Yard| y.boss.bots.values().any(|b| with.area.has(b.at()) && matches!(&b.order, Some(o) if matches!(o.act, Act::Go { .. }) && b.on(o.task) == On::Going));
+            assert!(y.run(plays::MOST, |y| plays::over(y, id)).is_some(), "{seed}: hangs");
+            assert!(!goes(&y), "{seed}");
+            assert!(plays::right(&y, &with), "{seed}: {:?}", y.boss.stage(id));
         }
     }
     #[test]
