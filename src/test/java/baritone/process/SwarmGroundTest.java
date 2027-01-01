@@ -1940,6 +1940,31 @@ public class SwarmGroundTest {
     }
 
     /**
+     * From the top of a keep's wall to a step on the outside it dug down through eight blocks of that wall, and two more fell into it
+     */
+    @Test
+    public void doesNotDigDownThroughAWall() {
+        final BlockState[][][] wall = new BlockState[7][1][12];
+        for (int x = 0; x < 7; x++) {
+            for (int y = 0; y < 12; y++) {
+                wall[x][0][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                this.yard.put(5 + x, 64 + y, 5, Blocks.OAK_PLANKS);
+            }
+        }
+        this.yard.file("wall.schem", wall);
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 70, 6, Blocks.DIRT);
+        this.yard.stand(3, 64, 8);
+        this.start(SwarmTask.build("a", "wall.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+        TestBaritone.set(BuilderProcess.class, this.builder, "mayBreakKept", true);
+        final CalculationContext context = this.builder.new BuilderCalculationContext();
+        assertTrue("through it, if need be", context.breakCostMultiplierAt(8, 74, 5, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF);
+        final MutableMoveResult down = new MutableMoveResult();
+        Moves.DOWNWARD.apply(context, 8, 76, 5, down);
+        assertTrue("dug down", down.cost >= COST_INF);
+    }
+
+    /**
      * High up in a tower without a door lay some steps, and as they were inside it put nothing down outside to get up there
      */
     @Test
