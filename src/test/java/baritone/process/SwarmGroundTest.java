@@ -902,6 +902,34 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Once it had got out of a tower through its wall it took down what stood beside that, and not the few steps up to the tip, which was
+     * all that was missing. From down there nobody found a way up any more
+     */
+    @Test
+    public void keepsItsStepsAsLongAsThereIsAWayToWhatIsMissing() {
+        final BlockState[][][] high = new BlockState[1][1][7];
+        Arrays.fill(high[0][0], Blocks.STONE_BRICKS.defaultBlockState());
+        this.yard.file("high.schem", high);
+        for (int y = 64; y < 70; y++) {
+            this.yard.put(8, y, 8, Blocks.STONE_BRICKS);
+        }
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.STONE_BRICKS, 1));
+        for (int y = 64; y < 67; y++) {
+            this.yard.put(10, y, 8, Blocks.DIRT);
+        }
+        this.yard.stand(10, 67, 8);
+        final SwarmBox all = new SwarmBox(6, 64, 6, 10, 72, 10);
+        this.start(SwarmTask.build("w", "high.schem", new int[]{8, 64, 8}, all, null, List.of(), false, List.of(new int[]{10, 64, 8}, new int[]{10, 65, 8}, new int[]{10, 66, 8})));
+        this.builderTick(false);
+        String goal = this.builderTick(true).goal + "";
+        assertFalse(goal, goal.contains("GoalBreak"));
+        assertTrue(goal, goal.contains("GoalAdjacent"));
+        goal = this.builderTick(true).goal + "";
+        assertTrue("not even through a wall: " + goal, goal.contains("GoalBreak"));
+    }
+
+    /**
      * It took down what it had climbed on as soon as it saw that, and climbed up there again, for ever
      */
     @Test
