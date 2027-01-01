@@ -26,6 +26,7 @@ import baritone.behavior.LookBehavior;
 import baritone.api.Settings;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.movement.ActionCosts;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -3115,6 +3116,12 @@ public class BuilderTickTest {
             if (method.getName().equals("positions")) {
                 return positions;
             }
+            if (method.getName().equals("getGoal")) { // it gets there
+                return new GoalBlock(way[way.length - 1]);
+            }
+            if (method.getName().equals("getDest")) {
+                return way[way.length - 1];
+            }
             throw new UnsupportedOperationException(method.getName());
         });
         PathExecutor current = TestBaritone.allocate(PathExecutor.class);
@@ -5082,6 +5089,25 @@ public class BuilderTickTest {
         put(10, 69, 5, Blocks.STONE);
         ticks(10, i -> { });
         assertTrue("and once all is placed it goes", clicks());
+    }
+
+    /**
+     * In the middle of the jump onto his first step he was above the one that he was on his way to. So that was no longer
+     * somewhere to go, the next way led elsewhere, and once he had landed it was the first one again. He hopped for minutes
+     */
+    @Test
+    public void doesNotTurnRoundInTheMiddleOfAJump() {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        builder.build("up", new StaticSchematic(new BlockState[][][]{{{air, air, air, air, air, air, air, air, Blocks.STONE.defaultBlockState()}}}), new Vec3i(10, 64, 5));
+        put(10, 64, 5, Blocks.DIRT);
+        standAt(15, 64, 10);
+        assertTrue(builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+        standAt(15, 65, 10);
+        player.inTheAir = true;
+        assertTrue("turns round", builder.onTick(false, true).goal.isInGoal(11, 64, 5));
+        player.inTheAir = false;
+        assertFalse("goes back down", builder.onTick(false, true).goal.isInGoal(11, 64, 5));
     }
 
     @Test

@@ -24,7 +24,9 @@ import baritone.utils.BlockStateInterface;
 import baritone.utils.schematic.StaticSchematic;
 import baritone.Baritone;
 import baritone.TestBaritone;
+import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
@@ -1615,6 +1617,70 @@ public class SwarmGroundTest {
             }
         }
         assertTrue("only to the one that it has just put there: " + command.goal, command.goal.toString().contains("y=80"));
+    }
+
+    /**
+     * There was no way to either of two steps, but each search gave one to where it got nearest: for the upper one to one end
+     * of the balcony, and for the lower one to the other end. Whoever cleared up went to and fro between them for minutes
+     */
+    @Test
+    public void goesToTheSamePlaceInVainOnlyOnce() {
+        this.fill(LEFT);
+        for (final int y : new int[]{64, 80}) {
+            this.yard.put(1, y, 1 + (80 - y) / 4, Blocks.DIRT);
+        }
+        final BlockState[][][] high = new BlockState[4][4][20];
+        for (final BlockState[][] slice : high) {
+            for (final BlockState[] column : slice) {
+                Arrays.fill(column, Blocks.AIR.defaultBlockState());
+                Arrays.fill(column, 0, 3, Blocks.OAK_PLANKS.defaultBlockState());
+            }
+        }
+        this.yard.file("high.schem", high);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.stand(1, 64, 10);
+        this.start(SwarmTask.build("w", "high.schem", CORNER, new SwarmBox(0, 64, 0, 1, 86, 6), null, List.of(new SwarmBox(2, 64, 0, 3, 86, 6))));
+        for (final int y : new int[]{64, 80}) {
+            this.ground.isPlacing(new BlockPos(1, y, 1 + (80 - y) / 4), new ItemStack(Items.DIRT));
+        }
+        for (int time = 0; time < 2; time++) {
+            Goal goal = this.builderTick(false).goal;
+            for (int tick = 0; tick < 20 && (goal == null || goal.toString().contains("Outside")); tick++) {
+                goal = this.builderTick(goal != null).goal; // from the ground there's no way either
+            }
+            assertTrue("first the upper one: " + goal, goal.toString().contains("y=80"));
+            this.walksShortOf(goal, new BetterBlockPos(9, 64, 9));
+        }
+        final Goal goal = this.builderTick(false).goal;
+        assertTrue("then the other: " + goal, goal.toString().contains("y=64") && !goal.toString().contains("y=80"));
+    }
+
+    private void walksShortOf(final Goal goal, final BetterBlockPos end) {
+        final PathingBehavior pathing = this.yard.baritone.getPathingBehavior();
+        final IPath way = new IPath() {
+            @Override
+            public List<IMovement> movements() {
+                return List.of();
+            }
+
+            @Override
+            public List<BetterBlockPos> positions() {
+                return List.of(end);
+            }
+
+            @Override
+            public Goal getGoal() {
+                return goal;
+            }
+
+            @Override
+            public int getNumNodesConsidered() {
+                return 0;
+            }
+        };
+        TestBaritone.set(PathingBehavior.class, pathing, "current", new PathExecutor(pathing, way));
+        this.builderTick(false);
+        TestBaritone.set(PathingBehavior.class, pathing, "current", null);
     }
 
     /**
