@@ -118,6 +118,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean aside;
     private CompletableFuture<Read> file;
     private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
+    private final Set<Long> borrowed = ConcurrentHashMap.newKeySet(); // those of them that are something it builds with
     private final Set<Long> doorsAsTheyAre = new HashSet<>(); // see SwarmPlan.leave
     private int doorsOpen;
     private SwarmWork.Progress beforeDoors; // how the last look ends, once it has shut the doors
@@ -253,8 +254,14 @@ final class SwarmGround implements SwarmWork.Ground {
             }
             if (this.scaffolding.size() >= MAX_SCAFFOLDING) {
                 this.scaffolding.clear();
+                this.borrowed.clear();
             }
             this.scaffolding.add(pos.asLong());
+            if (Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())) {
+                this.borrowed.remove(pos.asLong());
+            } else {
+                this.borrowed.add(pos.asLong());
+            }
         }
     }
 
@@ -451,7 +458,7 @@ final class SwarmGround implements SwarmWork.Ground {
         if (task.gently) {
             // it only makes room, and there may be somebody's house next door. but out of its own building it may have to climb
             return new SwarmLimits(task.off, building == null ? NOWHERE : building.site, (x, y, z, current) -> !this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !SwarmPlan.isPlain(current) || building != null && building.isRightThere(x, y, z, current));
+                    || !Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) && !this.borrowed.contains(BlockPos.asLong(x, y, z)) || building != null && building.isRightThere(x, y, z, current));
         }
         return building == null ? null : new SwarmLimits(task.off, building.site, (x, y, z, current) -> building.isRightThere(x, y, z, current) || building.isGround(x, y, z, current));
     }
@@ -720,9 +727,11 @@ final class SwarmGround implements SwarmWork.Ground {
                 this.leaveLying.clear();
                 this.building = null;
                 this.scaffolding.clear();
+                this.borrowed.clear();
                 this.doorsAsTheyAre.clear();
             }
             this.plan = new SwarmPlan(read.plan, task.corner, task.area, this.scaffolding);
+            this.plan.borrows(this.borrowed);
             this.plan.leave(this.doorsAsTheyAre);
             this.doorsOpen = 0;
             this.known = this.plan;
@@ -735,6 +744,9 @@ final class SwarmGround implements SwarmWork.Ground {
             for (final int[] step : task.steps) { // and what it has put there itself since they all said where theirs are
                 if (this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]), true)) {
                     this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
+                    if (!this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]))) {
+                        this.borrowed.add(BlockPos.asLong(step[0], step[1], step[2])); // whoever said so had no dirt left
+                    }
                 }
             }
             this.knownIn = this.dimension();
@@ -1342,6 +1354,7 @@ final class SwarmGround implements SwarmWork.Ground {
                     continue;
                 }
                 look.plan = new SwarmPlan(read.plan, look.part.corner, look.part.area, this.scaffolding);
+                look.plan.borrows(this.borrowed);
                 look.plan.leave(this.doorsAsTheyAre);
                 this.comeTo(look.part, look.plan);
                 look.count = new SwarmPlan.Count(look.plan, this::seen);
