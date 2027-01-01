@@ -265,3 +265,10 @@ i44.1.21.10 5bfe9581ec24e1d8fef40a029cadebd971085171 1.21.10 claude/fork-next-38
 i44.1.21.11 8c9222dc37d7f7db291f79b2ccab3b2194c79309 1.21.11 claude/fork-next-38-1.21.11
 i44.26.1 ec656d23b1959ea3ca369431acf2b541b758bde1 26.1.2 claude/fork-next-38-26.1
 i44.26.2 190718952dcacae6a8630979d26de2b27cb33513 26.2 claude/fork-next-38-26.2
+i45 448b456b07fbde5ca250601c02ccec389af713ce claude/fork-next-38, with what the second look mended in 37
+i45.1.21.5 81d8c4b1aa6819aadaccdda7c662165b7e36bb7e 1.21.5 claude/fork-next-38-1.21.5
+i45.1.21.8 808ac583f23936644ef7a60a0ac8980fab513a6d 1.21.8 claude/fork-next-38-1.21.8
+i45.1.21.10 e6626a7737d98826bd6573d2eada97e5ef7e3eaa 1.21.10 claude/fork-next-38-1.21.10
+i45.1.21.11 bc5f112f524545e4abbbdf489b72e64039951ffe 1.21.11 claude/fork-next-38-1.21.11
+i45.26.1 01647ac718c92fb50d4c19834b5e1bd8f8e786a4 26.1.2 claude/fork-next-38-26.1
+i45.26.2 ae776c28d13f311add3cb4ac2065e5a887408dea 26.2 claude/fork-next-38-26.2

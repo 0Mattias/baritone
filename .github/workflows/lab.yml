@@ -38,6 +38,9 @@ jobs:
       if: steps.jar.outputs.cache-hit != 'true'
       with: {java-version: "${{ matrix.build.java }}", distribution: "${{ matrix.build.java == '25' && 'zulu' || 'temurin' }}"}
     - if: steps.jar.outputs.cache-hit != 'true'
+      uses: actions/cache@v4
+      with: {path: ~/.gradle/caches/modules-2, key: "lab-parts-${{ matrix.build.commit }}-${{ github.run_id }}", restore-keys: "lab-parts-"}
+    - if: steps.jar.outputs.cache-hit != 'true'
       run: lab/build.sh ${{ matrix.build.commit }} jars/${{ matrix.build.commit }}.jar
     - uses: actions/upload-artifact@v7
       with: {name: "jar-${{ matrix.build.commit }}", path: jars, retention-days: 7}
@@ -57,6 +60,9 @@ jobs:
       with: {path: tools, key: "lab-mod-${{ matrix.mc.version }}-${{ hashFiles('lab/mod/**', 'lab/mod.py') }}"}
     - uses: actions/setup-java@v5
       with: {java-version: "${{ matrix.mc.java }}", distribution: "${{ matrix.mc.java == '25' && 'zulu' || 'temurin' }}"}
+    - if: steps.mod.outputs.cache-hit != 'true'
+      uses: actions/cache@v4
+      with: {path: ~/.gradle/caches/modules-2, key: "lab-parts-${{ matrix.mc.version }}-${{ github.run_id }}", restore-keys: "lab-parts-"}
     - if: steps.mod.outputs.cache-hit != 'true'
       run: lab/build.sh ${{ matrix.mc.from }} tools/labtool.jar mod
     - id: control
