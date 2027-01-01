@@ -174,6 +174,8 @@ class Yard:
                 seen = list(dict.fromkeys(q.split("search for path from ")[1] for q in reversed(g.chat(m)) if "search for path from " in q))[:4]; notes.append(f"{g.name} last went: " + " | ".join(re.sub(r"BetterBlockPos|Primary: |GoalComposite|JankyComposite", "", q)[:420] for q in seen))
             if not whole or secs > 600:
                 for g, m in zip(self.gs[:crew], chat): notes.append(f"{g.name} by the clock, all the way: " + clock(g.log.since(m), x, G, z))
+            if not whole:
+                for g, m in zip(self.gs[:crew], chat): notes.append(f"{g.name} at the end, all the way: " + at_the_end(g.log.since(m)) + f" | health {[(round(r[7], 1), r[8]) for r in g.ticks()[-1:]]}")
             notes.append("controller: " + " / ".join(q for q in p.lines[n0:] if not re.match(r"(Runner|Bot\d)\s", q))[-700:])
         self.lab.say("  " + line + "".join("\n      " + (q[:24000] if "all the way" in q else q[:900]) for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
 
@@ -193,6 +195,15 @@ def clock(log, x, G, z):
         if runs and runs[-1][1] == k: runs[-1][2] += 1
         else: runs.append([t, k, 1, 0])
     return " | ".join(f"{t - first}s {k}" + (f" x{n}" if n > 1 else "") + (f" none{w}" if w else "") for t, k, n, w in runs[-400:])
+
+
+def at_the_end(log, secs=45):
+    """All that it said in the last seconds of the build, before it was told to stop, each with its second. The goals are cut short"""
+    say = [q for q in log.split("\n") if "CHAT" in q and re.match(r"\[\d+:\d+:\d+\]", q)]; sec = lambda q: sum(int(v) * k for v, k in zip(q[1:9].split(":"), (3600, 60, 1)))
+    end = next((sec(q) for q in reversed(say) if "search for path" in q or "broken" in q), sec(say[-1]) if say else 0); r = []
+    for q in say:
+        if end - secs <= sec(q) <= end + 2 and not re.search(r"Favoring|Path ends within", q): r.append(f"{sec(q) - end + secs}s " + re.sub(r"Goal|Composite|BetterBlockPos|[xyz]=", "", q.split("] ")[-1])[:150])
+    return " | ".join(r[-170:])
 
 
 def brief(b): return re.sub(r"waterlogged=false,?|powered=false,?|open=false,?|lit=false,?|type=single,?|shape=straight,?|\[\]", "", b).replace(",]", "]")

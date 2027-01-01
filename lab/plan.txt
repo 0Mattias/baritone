@@ -1,8 +1,3 @@
-# ninetieth run: group 39 whole with the first mend of 40: one alone at castles, trips on foot, and four bots
-N-castle4s*6 | known_S7 | i60 | castle4s --seconds 3300
-N-castle0*3 | known_B5 | i60 | castle0 --seconds 3300
-N-1.21.4 | versions | i60 | start 1 3 10
-N-four*4 | crews | i60 | --kinds castle --limit 2400 --small
-N-four-keep*2 | crews | i60 | --kinds keep --limit 1500 --small
-N-random*4 | known_P | i60 | random --n 66 --first 6{i}00
-N-level*2 | level | i60 | --n 4
+# ninety-first run: why two of four sit in a closed room of a keep for good, and what stays at a round tower
+O-keep*10 | crews | i62 | --kinds keep --limit 1000 --small
+O-round*4 | crews | i62 | --kinds round --limit 1000 --small
