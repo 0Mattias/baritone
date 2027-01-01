@@ -1415,6 +1415,16 @@ public class SwarmGroundTest {
         assertFalse("it isn't done here yet", progress.noWay);
         assertTrue(progress.busy);
         assertEquals(SwarmWalkProcess.State.GOING, this.yard.baritone.getSwarmWalkProcess().state());
+        this.yard.put(0, 64, 0, Blocks.AIR);
+        for (int i = 0; i < 4; i++) {
+            progress = this.ground.look(task);
+        }
+        assertEquals("the builder would push it aside, and that counts as somebody else", SwarmWalkProcess.State.NONE, this.yard.baritone.getSwarmWalkProcess().state());
+        this.fill(new SwarmBox(0, 64, 0, 0, 64, 0));
+        for (int i = 0; i < 4; i++) {
+            progress = this.ground.look(task);
+        }
+        assertEquals(SwarmWalkProcess.State.GOING, this.yard.baritone.getSwarmWalkProcess().state());
         this.yard.put(4, 64, 1, Blocks.AIR);
         this.yard.baritone.getSwarmWalkProcess().onTick(false, true);
         for (int i = 0; i < 4; i++) {
