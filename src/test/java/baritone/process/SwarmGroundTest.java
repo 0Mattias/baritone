@@ -1884,6 +1884,39 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It had climbed up in a closed tower, came out through the wall and closed that behind it, with its steps still in there
+     */
+    @Test
+    public void leavesTheWallOpenUntilItsStepsAreOut() {
+        final BlockState[][][] tower = new BlockState[7][7][12];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                final int off = Math.max(Math.abs(x - 3), Math.abs(z - 3));
+                for (int y = 0; y < 12; y++) {
+                    final boolean isThere = off == 2 || off < 2 && (y == 0 || y == 11);
+                    tower[x][z][y] = (isThere ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if (isThere && !(x == 1 && y == 2 && z == 3)) {
+                        this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.inventory.setItem(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 70, 8, Blocks.DIRT);
+        this.yard.stand(3, 64, 4);
+        this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+        this.builderTick(false);
+        String goal = this.builderTick(false).goal.toString();
+        assertTrue(goal, goal.contains("x=8,y=70,z=8") && !goal.contains("x=6,y=66,z=8"));
+        this.yard.put(8, 70, 8, Blocks.AIR);
+        this.builderTick(false);
+        goal = this.builderTick(false).goal.toString();
+        assertTrue(goal, goal.contains("x=6,y=66,z=8"));
+    }
+
+    /**
      * Up in a tower it had closed the floor above its last steps. To stand beside the top one of those it dug into that floor again,
      * one block after the other
      */
