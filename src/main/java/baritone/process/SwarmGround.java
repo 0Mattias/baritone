@@ -1450,6 +1450,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 look.plan.borrows(this.borrowed);
                 look.plan.leave(this.doorsAsTheyAre);
                 this.comeTo(look.part, look.plan);
+                this.takesOver(look.plan);
                 look.count = new SwarmPlan.Count(look.plan, this::seen);
             }
             blocks = look.count.go(blocks);
@@ -1495,6 +1496,24 @@ final class SwarmGround implements SwarmWork.Ground {
     @Override
     public JsonObject answer() {
         return this.answers.poll();
+    }
+
+    private boolean tookOver;
+
+    private void takesOver(final SwarmPlan plan) { // diagnosis only: what lies there at the start is a step of ours
+        if (this.tookOver) {
+            return;
+        }
+        this.tookOver = true;
+        for (int x = plan.site.minX; x <= plan.site.maxX; x++) {
+            for (int y = plan.site.minY; y <= plan.site.maxY; y++) {
+                for (int z = plan.site.minZ; z <= plan.site.maxZ; z++) {
+                    if (plan.isInTheWay(x, y, z, this.seen(x, y, z))) {
+                        this.scaffolding.add(BlockPos.asLong(x, y, z));
+                    }
+                }
+            }
+        }
     }
 
     private BlockState seen(final int x, final int y, final int z) {
