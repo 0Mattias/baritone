@@ -870,7 +870,7 @@ mod tests {
             let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
             b.climbed = ids.iter().cloned().collect();
             assert!(b.sweep(desk));
-            for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 30, None); }
+            for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 10, None); }
             (b.gathers, b.steps) = (true, s.area.all().step_by(s.area.all().count() / steps).take(steps).collect());
             let acts = b.plan(desk, &ids).acts;
             let work: Vec<_> = acts.values().filter_map(|(_, a)| match a { Act::Build { area, off, leave, steps, .. } => Some((*area, off.clone(), *leave, steps.clone())), _ => None }).collect();
