@@ -134,9 +134,11 @@ public final class SwarmWork {
          */
         public int left;
         /**
-         * How many of the steps that it was told to take away still stand
+         * Whether all of it is up and it takes down what they have climbed on, and how much of that still stands. Without what it
+         * puts there itself to get to it
          */
-        public int told;
+        public boolean tidies;
+        public int climbedOn;
         /**
          * For farming: something lies there that has no room in its bag. For a chest: it has no room for all of it
          */
@@ -229,7 +231,7 @@ public final class SwarmWork {
     private Progress progress = new Progress();
     private int best;
     private int fewest;
-    private int fewestTold;
+    private int fewestClimbedOn;
     private int before;
     private double nearest;
     private long bestAt;
@@ -432,7 +434,7 @@ public final class SwarmWork {
         this.progress = new Progress();
         this.best = Integer.MAX_VALUE;
         this.fewest = Integer.MAX_VALUE;
-        this.fewestTold = Integer.MAX_VALUE;
+        this.fewestClimbedOn = Integer.MAX_VALUE;
         this.before = Integer.MAX_VALUE;
         this.nearest = Double.MAX_VALUE;
         this.bestAt = now;
@@ -485,8 +487,8 @@ public final class SwarmWork {
             this.best = p.left;
             this.bestAt = now;
         }
-        if (p.counted && p.told < this.fewestTold) {
-            this.fewestTold = p.told;
+        if (p.counted && p.tidies && p.climbedOn < this.fewestClimbedOn) {
+            this.fewestClimbedOn = p.climbedOn;
             this.bestAt = now;
         }
         // more of a field gets ripe while it's there, so there's no telling how little will be left
@@ -539,7 +541,7 @@ public final class SwarmWork {
                 return how;
             }
         }
-        return now - this.bestAt >= (this.task.steps.isEmpty() ? STUCK_TICKS : STUCK_TIDYING_TICKS) ? stuck(NO_WAY) : null;
+        return now - this.bestAt >= (p.tidies ? STUCK_TIDYING_TICKS : STUCK_TICKS) ? stuck(NO_WAY) : null;
     }
 
     private void report(final long newest, final long now) {

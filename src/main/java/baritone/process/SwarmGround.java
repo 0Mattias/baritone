@@ -119,6 +119,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private CompletableFuture<Read> file;
     private final Set<Long> scaffolding = ConcurrentHashMap.newKeySet();
     private final Set<Long> borrowed = ConcurrentHashMap.newKeySet(); // those of them that are something it builds with
+    private final Set<Long> climbedOnNow = new HashSet<>(); // what it has put there since this part began
     private final Set<Long> doorsAsTheyAre = new HashSet<>(); // see SwarmPlan.leave
     private int doorsOpen;
     private SwarmWork.Progress beforeDoors; // how the last look ends, once it has shut the doors
@@ -258,6 +259,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 this.borrowed.clear();
             }
             this.scaffolding.add(pos.asLong());
+            this.climbedOnNow.add(pos.asLong());
             if (Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())) {
                 this.borrowed.remove(pos.asLong());
             } else {
@@ -360,6 +362,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.jumpsDown = false;
         this.allowedAt = this.ticks - TICKS_FOR_A_SEARCH;
         this.plan = null;
+        this.climbedOnNow.clear();
         this.picksUp = 0;
         this.count = null;
         this.counted = null;
@@ -784,6 +787,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 this.counted.counted = true;
                 this.counted.need = this.count.need();
                 this.counted.extra = this.count.extra();
+                this.counted.climbedOn = this.counted.extra - (int) this.climbedOnNow.stream().map(BlockPos::of).filter(pos -> this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))).count();
                 this.counted.left = this.count.left();
                 this.counted.done = this.counted.left == 0;
                 this.doorsOpen = this.count.open();
@@ -814,7 +818,8 @@ final class SwarmGround implements SwarmWork.Ground {
             progress.need = this.counted.need;
             progress.extra = this.counted.extra;
             progress.left = this.counted.left;
-            progress.told = (int) task.steps.stream().filter(step -> this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]))).count();
+            progress.tidies = this.plan.isLastLook();
+            progress.climbedOn = this.counted.climbedOn;
             progress.done = this.counted.done;
             if (progress.done && this.doorsOpen > 0) { // the last thing of all, it may have gone in there for a drop
                 progress.done = false;
