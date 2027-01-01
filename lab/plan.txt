@@ -1,11 +1,22 @@
-# sixtieth run: group 37 so far. Four bots at one big build with controller 5, and one bot alone as before
-I-keep*4 | crews | i37 | --kinds keep --limit 1500 --small
-I-hall*2 | crews | i37 | --kinds hall --limit 1800 --small
-I-castle*2 | crews | i37 | --kinds castle --limit 2700 --small
-I-house*2 | known_G4 | i37 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32 --limit 300
-I-heap4 | known_G5 | i37 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-I-log4 | known_D7 | i37 | crew --only log9wall --modes whole --crew 4 --n 5
-I-castle4s*4 | known_S7 | i37 | castle4s --seconds 3300
-I-keep4s | known_S7 | i37 | keep4s
-I-castle0 | known_B5 | i37 | castle0 --seconds 3300
-I-random | known_P | i37 | random --n 66 --first 2200
+# sixty-first run: group 37 as it would go in, on all seven versions, and four bots at big builds
+J-keep*3 | crews | i38 | --kinds keep --limit 1500 --small
+J-hall*3 | crews | i38 | --kinds hall --limit 1800 --small
+J-castle*3 | crews | i38 | --kinds castle --limit 2700 --small
+J-house*3 | known_G4 | i38 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 32 --limit 300
+J-heap4 | known_G5 | i38 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+J-log4*2 | known_D7 | i38 | crew --only log9wall --modes whole --crew 4 --n 5
+J-castle4s*3 | known_S7 | i38 | castle4s --seconds 3300
+J-keep4s | known_S7 | i38 | keep4s
+J-hall0 | known_B5 | i38 | hall0,keep4
+J-castle0 | known_B5 | i38 | castle0 --seconds 3300
+J-random*2 | known_P | i38 | random --n 66 --first 2{i}00
+J-houses | together | i38 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+J-holes | known_E | i38 | holes,rooms,shell,box
+J-portal | skills | i26.1 | --only step_nether --times 40
+J-1.21.4 | versions | i38 | start 1 3 10
+J-1.21.5 | versions | i1.21.5 | start 1 3 10
+J-1.21.8 | versions | i1.21.8 | start 1 3 10
+J-1.21.10 | versions | i1.21.10 | start 1 3 10
+J-1.21.11 | versions | i1.21.11 | start 1 3 10
+J-26.1 | versions | i26.1 | start 1 3 10
+J-26.2 | versions | i26.2 | start 1 3 10

@@ -112,7 +112,7 @@ class Yard:
         s(f"forceload add {x - 10} {z - 10} {x + w + 10} {z + l + 10}", "(1 s)", *(f"tp {n} {x - 5}.5 {G} {z + 1.5 * i + .5:.1f} -90 0" for i, n in enumerate(self.names)), "(3 s)", f"fill {x - 8} 62 {z - 8} {x + w + 7} 63 {z + l + 7} polished_andesite", "kill @e[type=item]", "(1.5 s)"); need = items(want)
         for i, n in enumerate(self.names):
             things = ["diamond_pickaxe", "diamond_axe", "diamond_shovel", "dirt 32"]
-            for k, v in need.items():
+            for k, v in sorted(need.items(), key=lambda q: q[1]):  # of what it takes most nobody has to carry all, but there are only 36 slots
                 v = math.ceil(v * self.share) + 2
                 while v > 0: things.append(f"{k} {min(v, 64)}"); v -= 64
             s(f"clear {n}", f"effect give {n} instant_health 1 10 true"); n in names and s(*(f"item replace entity {n} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things[:36])))

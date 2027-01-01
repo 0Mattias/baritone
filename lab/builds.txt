@@ -222,3 +222,10 @@ h26.2 57ab9e27ad323e3db334195c6b2aa9def0746aed 26.2 claude/second-look-36-26.2
 a33 c38eacf3e6730221cae72873796e66d44c6cbdbb  group 33 as it is in the fork
 a33.11 b1f47aeb3c83ba6d51006f99bff7c721619aef77 1.21.11  the same
 i37 204b227da0332233607e9ee5e26914a0ed8c5f8e claude/fork-next-37: group 37 so far, four bots at one big build, and the step that holds him
+i38 fb5311d00b842f36885958bd6366fdba01a3e77a  claude/fork-next-37: ready, with what run 60 showed mended
+i1.21.5 0def6b25505487b62866b730b0cc9d8ed7c67ffa 1.21.5 claude/fork-next-37-1.21.5
+i1.21.8 566390194b019661351a0060964cbee3614c1804 1.21.8 claude/fork-next-37-1.21.8
+i1.21.10 06c0b6280a52cfb6543a62cab62fc68a77c1a361 1.21.10 claude/fork-next-37-1.21.10
+i1.21.11 51823c72cd4c50e0d7de7cc0c3d59e8ce4ef3c23 1.21.11 claude/fork-next-37-1.21.11
+i26.1 e763fcd5064e32cc202a8b4a4154bc49da42db8a 26.1.2 claude/fork-next-37-26.1
+i26.2 76bf535030dc31dc9db17abd42ba2fa5d593a41c 26.2 claude/fork-next-37-26.2
