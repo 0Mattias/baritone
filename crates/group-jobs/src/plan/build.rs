@@ -114,11 +114,11 @@ pub struct Build {
     /// Whether everybody has taken its own steps away before the first look.
     swept: bool,
     /// Each knows only its own steps, and alone those are no stairs. So all of them are asked, and the one that is highest takes
-    /// away everybody's from the top, once the others have come down on them.
+    /// away everybody's, down from room to room. The others stay where they are: there are no stairs down from a roof, and looking for
+    /// a way they dug through it.
     gathers: bool,
     steps: BTreeSet<Pos>,
-    /// Who that is, what it is told while it waits for the others, and since when.
-    keeper: Option<(String, Task, i64)>,
+    keeper: Option<String>,
     /// What they have taken to climb with, which may be nothing that the building is made of.
     lent: BTreeSet<Item>,
     /// Since when they bring that back.
@@ -335,7 +335,7 @@ impl Build {
         self.worked = true;
         self.climbed.insert(id.into());
         self.helped.insert(id.into());
-        Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![], leave: false, steps: if self.keeper.as_ref().is_some_and(|k| k.0 == id) && self.alone(&self.parts[i]) { self.steps.iter().copied().collect() } else { vec![] } }, part: Some(i), chest: false })
+        Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![], leave: false, steps: if self.keeper.as_deref() == Some(id) && self.alone(&self.parts[i]) { self.steps.iter().copied().collect() } else { vec![] } }, part: Some(i), chest: false })
     }
 
     /// Tiles where something is wrong become one part if they touch. Whoever climbs up to clear one of them puts scaffolding in
@@ -386,11 +386,7 @@ impl Build {
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
         self.parts = vec![p];
-        self.keeper = Some((who, desk.task(), desk.now));
-    }
-    /// Whether the others are still on their way down on those steps.
-    fn others_come_down(&self, desk: &Desk) -> bool {
-        self.round == 0 && self.keeper.as_ref().is_some_and(|(k, _, t)| desk.now - t < COME_OUT && desk.bots.values().any(|b| b.id != *k && b.here() && desk.may(b) && b.at().y > self.site.area.min.y + 1 && self.site.area.grow(3, 2, 3).has(b.at())))
+        self.keeper = Some(who);
     }
     /// Asks for a look at every part that nobody has looked at. Says whether some are still open.
     fn look(&mut self, desk: &mut Desk) -> bool {
@@ -442,7 +438,8 @@ impl Job for Build {
     fn area(&self) -> Area { self.site.area }
     fn ground(&self) -> Option<Area> { Some(self.site.area) }
     fn big(&self) -> bool { self.site.want.len() > LARGE }
-    fn soon(&self) -> bool { self.round == 0 && self.keeper.is_none() && self.site.want.len() > LARGE && self.parts.iter().any(|p| p.by.is_none() && p.need.as_ref().is_none_or(|n| !n.is_empty() || p.only.is_some() && p.extra > 0 && p.tries < TRIES)) }
+    /// High up at a big build everybody stays until all of it is done. There may be no stairs, and looking for a way down they dug one.
+    fn soon(&self) -> bool { self.big() }
 
     fn plan(&mut self, desk: &mut Desk, crew: &[String]) -> Plan {
         self.crew = crew.iter().cloned().collect();
@@ -461,7 +458,6 @@ impl Job for Build {
         let looking = self.look(desk);
         if self.round > 0 && !looking && !self.joined { self.join(); }
         if self.gathers && !looking { self.gather(desk); }
-        let waits = if self.others_come_down(desk) { self.keeper.clone() } else { None };
         let got = self.got(desk);
         // What is just being carried counts twice or not at all for a moment, so it has to stay that way.
         if looking || total(&self.missing(&got)) >= total(&self.short) { self.better = None; }
@@ -471,7 +467,6 @@ impl Job for Build {
         self.loose = !looking && self.parts.iter().all(|p| p.by.is_none() && p.not_before <= desk.now) && self.open(desk.now, &got).is_empty();
         let mut acts = BTreeMap::new();
         for id in crew {
-            if let Some((k, task, _)) = &waits && k == id { acts.insert(id.clone(), (*task, Act::Halt)); continue; }
             if !self.follow(desk, id) { if let Some(h) = self.choose(desk, id, crew.len()) { self.hands.insert(id.clone(), h); } }
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
@@ -485,14 +480,14 @@ impl Job for Build {
         let left: Goods = self.need_all();
         let busy = self.parts.iter().any(|p| p.by.is_some());
         // Somebody who only looks whether the chest has been filled doesn't change what is missing.
-        let peeks = waits.is_none() && self.hands.values().all(|h| h.part.is_none() && matches!(h.act, Act::Take { .. }));
+        let peeks = self.hands.values().all(|h| h.part.is_none() && matches!(h.act, Act::Take { .. }));
         let over = !looking && !busy && peeks && (0..self.parts.len()).all(|i| self.settled(i, &got));
         let waited = std::mem::replace(&mut self.waiting, false);
         // One that already works at another house may still be on its way out of this one.
         let inside = || desk.bots.values().any(|b| b.here() && desk.may(b) && self.site.area.grow(0, 2, 0).has(b.at()));
         // From the top of a keep they bridged out into the air on their way down. So there everybody takes its own steps first, and comes down with them.
         let from_up_there = self.round == 0 && !self.cut.all && !self.swept && self.site.want.len() > LARGE && self.climbed.len() > 1;
-        let coming = over && !from_up_there && !waited && (self.round == 0 || self.worked) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
+        let coming = over && !self.big() && !from_up_there && !waited && (self.round == 0 || self.worked) && desk.now - self.out_since.unwrap_or(desk.now) < COME_OUT && inside();
         if coming { self.out_since.get_or_insert(desk.now); } else { self.out_since = None; }
         let stage = if coming { Stage::Going("coming out, to look it all over".into()) } else if over {
             // Somebody else's body is nothing that more blocks would help with.
@@ -735,7 +730,7 @@ mod tests {
             let mut b = Build::new(site, Cut { blocks: 48, high: STOREY, ..Cut::default() });
             assert_eq!(b.soon(), big, "{wide}");
             for p in &mut b.parts { p.need = Some(Goods::new()); }
-            assert!(!b.soon(), "nothing is missing any more");
+            assert_eq!(b.soon(), big, "and until the last step is gone");
         }
     }
     /// Four of them wanted down through the same hole in a floor of a keep at once, and pushed each other to and fro in it.
@@ -755,21 +750,24 @@ mod tests {
     }
     /// Alone, the steps of one of them are no stairs, and it built new ones to get to its own.
     #[test]
-    fn one_takes_everybodys_steps_away_when_the_others_are_down() {
+    fn one_takes_everybodys_steps_away_and_the_others_stay_where_they_are() {
         let mut t = String::new();
         for y in 0..16 { for x in 0..11 { for z in 0..11 { if x == 0 || z == 0 || x == 10 || z == 10 || y % 5 == 4 && (x, z) != (5, 5) { t += &format!("{x} {y} {z} stone_bricks\n"); } } } }
         let (mut y, s) = crate::yard::plays::stocked(|o| designs::read(o, &t), 4, 11, crate::yard::Wire::default());
         y.warm_up();
         let id = y.boss.add("build", Build::new(s.clone(), Cut::for_crew(s.want.len(), 4)), None).expect("not stopped");
-        let (mut who, mut others) = (BTreeSet::new(), 0);
+        let (mut who, mut went) = (BTreeSet::new(), BTreeSet::new());
         y.run(6000, |y| {
             for b in &y.bots {
-                let Some(Act::Build { area, steps, .. }) = b.order.as_ref().map(|o| &o.act) else { continue };
-                if *area == s.area && !steps.is_empty() && who.insert(b.id.clone()) { others = y.bots.iter().filter(|o| o.id != b.id && o.at.y > s.area.min.y + 1 && s.area.has(o.at)).count(); }
+                match b.order.as_ref().map(|o| &o.act) {
+                    Some(Act::Build { area, steps, .. }) if *area == s.area && !steps.is_empty() => { who.insert(b.id.clone()); }
+                    Some(Act::Go { .. }) if !who.is_empty() && !who.contains(&b.id) && b.at.y > s.area.min.y + 4 && s.area.has(b.at) => { went.insert(b.id.clone()); }
+                    _ => {}
+                }
             }
             y.boss.stage(id).is_some_and(|s| s.over())
         });
-        assert_eq!((who.len(), others), (1, 0), "{who:?}");
+        assert_eq!((who.len(), went.len()), (1, 0), "{who:?} {went:?}");
     }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
     #[test]
