@@ -126,4 +126,13 @@ public final class SwarmLimits {
     public boolean mayBreak(final int x, final int y, final int z, final BlockState current) {
         return !this.isOff(x, y, z) && (this.plan == null || !this.plan.isRight(x, y, z, current));
     }
+
+    @Override
+    public String toString() {
+        StringBuilder b = new StringBuilder(this.plan == null ? "" : "plan ").append(this.free == null ? "" : "free ").append(this.site == null ? "anywhere" : "site");
+        for (final SwarmBox box : this.off) {
+            b.append(' ').append(box);
+        }
+        return b.toString();
+    }
 }

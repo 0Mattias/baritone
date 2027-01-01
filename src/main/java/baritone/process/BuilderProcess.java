@@ -2481,6 +2481,17 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         noWayToAny = calcFailed && mayBreakKept && !onlyWalked;
         if (noWayToAny) {
+            if (part) {
+                CalculationContext c = new CalculationContext(baritone, true);
+                StringBuilder b = new StringBuilder();
+                BetterBlockPos f = ctx.playerFeet();
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        b.append(c.isPossiblyProtected(f.x + dx, f.y - 1, f.z + dz) ? 'P' : c.breakCostMultiplierAt(f.x + dx, f.y - 1, f.z + dz, c.bsi.get0(f.x + dx, f.y - 1, f.z + dz)) >= COST_INF ? 'I' : 'o');
+                    }
+                }
+                logDebug("NOWAY from " + f + " fall " + c.maxFallHeightNoWater + " under " + b + " off " + baritone.getSwarmProcess().limits() + " health " + ctx.player().getHealth() + " undone " + undoneTooOften.size() + " refused " + (baritone.getInputOverrideHandler().getRefused().known() != null));
+            }
             noWayForPart = true;
             rooms = null; // then it has to be from in there after all
             noWayToAny = !onlyFromOutside; // what that kept from going in may still do so from in there
