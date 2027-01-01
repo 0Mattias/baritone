@@ -69,6 +69,8 @@ struct Part {
     zone: Option<(Vec<Area>, Vec<Pos>)>,
     /// Who found no way there. The next one may come from another side.
     no: Vec<String>,
+    /// To somebody who stands right there, once the one on its way has let go of it.
+    promised: Option<(String, i64)>,
 }
 impl Part {
     fn done(&self) -> bool { self.extra == 0 && self.need.as_ref().is_some_and(|n| n.is_empty()) }
@@ -148,6 +150,9 @@ const ENOUGH_STEPS: usize = 6;
 const HIGH_SLICE: i32 = 6;
 /// So long those further up let the others pass who go further down. They'd take the stairs away under them.
 const LET_PASS: i64 = 160;
+/// How much longer the way of the other one has to be.
+const SPARES: f64 = 16.;
+const PROMISED: i64 = 100;
 /// And in a slice narrower than this it has no stairs of its own. At a keep one dug its way down through a wall.
 const WIDE_SLICE: i32 = 12;
 /// Ticks between looks into a chest that somebody may have filled.
@@ -168,7 +173,7 @@ const NO_ANSWER: u32 = 6;
 
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
-        let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![] }] } else { split(&site, &cut) };
+        let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![], promised: None }] } else { split(&site, &cut) };
         Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
@@ -208,7 +213,8 @@ impl Build {
         if have(got, SCAFFOLD) < SCAFFOLD_LEAST && self.parts.iter().any(|p| p.only.is_none() && !p.done() && p.tries >= TRIES) { g.entry(SCAFFOLD.into()).or_insert(SCAFFOLD_MOST); }
         g
     }
-    fn drop_part(&mut self, bot: &str) { for p in self.parts.iter_mut().filter(|p| p.by.as_ref().is_some_and(|b| b.0 == bot)) { p.by = None; } }
+    fn drop_part(&mut self, bot: &str) { for p in self.parts.iter_mut().filter(|p| p.promised.is_none() && p.by.as_ref().is_some_and(|b| b.0 == bot)) { p.by = None; } }
+    fn is_for(&self, i: usize, bot: &str) -> bool { self.parts[i].promised.as_ref().is_none_or(|p| p.0 == bot) }
 
     /// Settles what a bot has just finished, or says that it goes on.
     fn follow(&mut self, desk: &mut Desk, id: &str) -> bool {
@@ -272,6 +278,19 @@ impl Build {
         false
     }
 
+    /// A part of somebody who is still on the way up to it, for one who stands right there and has what it takes. Two stood on a
+    /// roof with nothing to do while the other two climbed up to the last of it from the ground.
+    fn nearer(&self, desk: &Desk, id: &str) -> Option<usize> {
+        if self.round > 0 || self.cut.all { return None; }
+        let b = &desk.bots[id];
+        self.parts.iter().enumerate().filter(|(_, p)| p.promised.is_none() && p.only.is_none() && p.zone.is_none() && p.extra == 0 && !p.no.iter().any(|b| b == id)).filter_map(|(i, p)| {
+            let (other, need) = (p.by.as_ref().filter(|o| o.0 != id)?, p.need.as_ref().filter(|n| total(n) > 0 && without(n, b.bag()).is_empty())?);
+            let to = p.area.middle();
+            let way = |from: Pos| from.far(to) + 2. * f64::from((p.area.min.y - from.y).max(0));
+            let spares = way(desk.bots.get(&other.0)?.at()) - way(b.at());
+            (spares > SPARES && !need.is_empty()).then_some((i, spares))
+        }).max_by(|a, b| a.1.total_cmp(&b.1)).map(|n| n.0)
+    }
     /// Work for a bot that has none.
     fn choose(&mut self, desk: &mut Desk, id: &str, crew: usize) -> Option<Hand> {
         let got = self.got(desk);
@@ -279,7 +298,7 @@ impl Build {
         if !desk.may(b) || self.fits(b, desk).is_none() || self.leaves.take_if(|l| l == id).is_some() { self.drop_part(id); return None; }
         let (here, bag, room) = (b.at(), b.bag().clone(), b.room());
         let open = self.open(desk.now, &got);
-        let mine = self.parts.iter().position(|p| p.by.as_ref().is_some_and(|b| b.0 == id)).filter(|i| !self.settled(*i, &got));
+        let mine = self.parts.iter().position(|p| p.by.as_ref().is_some_and(|b| b.0 == id)).filter(|i| !self.settled(*i, &got) && self.is_for(*i, id));
         if mine.is_none() {
             self.drop_part(id);
             // What it has climbed on somewhere else is still there, and only it knows which that is.
@@ -290,7 +309,7 @@ impl Build {
         let pick = mine.or_else(|| open.into_iter().filter(|i| {
             // Something that this bot can do: with what it has or can fetch.
             let p = &self.parts[*i];
-            if p.only.as_ref().is_some_and(|b| b != id) { return false; }
+            if p.only.as_ref().is_some_and(|b| b != id) || !self.is_for(*i, id) { return false; }
             if p.only.is_none() && p.no.iter().any(|b| b == id) && desk.bots.keys().any(|b| self.near(desk, b) && !p.no.contains(b)) { return false; }
             p.extra > 0 || desk.stores.unknown() || p.need.as_ref().is_some_and(|n| !both(n, &bag).is_empty() || !both(n, &free).is_empty())
         }).min_by(|a, b| {
@@ -303,6 +322,11 @@ impl Build {
             };
             score(*a).total_cmp(&score(*b))
         }));
+        if let (None, Some(i)) = (pick, self.nearer(desk, id)) {
+            let p = &mut self.parts[i];
+            p.promised = Some((id.into(), desk.now));
+            if let Some((other, _)) = &p.by && let Some(h) = self.hands.remove(other) { desk.stores.forget(h.task); }
+        }
         let Some(i) = pick else {
             // Nothing for it here. What it still has of the material goes back, in case somebody else can use it.
             if self.ours(&bag) && let Some(c) = desk.stores.put(here) { return Some(Hand { task: desk.task(), act: Act::Put { chest: c, keep: Goods::from([(super::fish::ROD.into(), MINE)]) }, part: None, chest: true }); }
@@ -391,7 +415,7 @@ impl Build {
         for b in &climbed { self.gone.remove(b); }
         self.gone.extend(away);
         if climbed.is_empty() { return false; }
-        self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None, zone: None, no: vec![] }).collect();
+        self.parts = climbed.into_iter().map(|b| Part { area: self.site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(b), saw: None, zone: None, no: vec![], promised: None }).collect();
         self.joined = true;
         true
     }
@@ -480,7 +504,7 @@ impl Build {
         }).collect()
     }
     fn taking(&self, who: &str, off: Vec<Area>, steps: Vec<Pos>) -> Part {
-        Part { area: self.site.area, need: Some(Goods::new()), extra: steps.len() as u32, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(who.into()), saw: None, zone: Some((off, steps)), no: vec![] }
+        Part { area: self.site.area, need: Some(Goods::new()), extra: steps.len() as u32, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(who.into()), saw: None, zone: Some((off, steps)), no: vec![], promised: None }
     }
     /// Everybody has said where its steps are, so one of them takes them all.
     fn gather(&mut self, desk: &mut Desk) {
@@ -584,6 +608,7 @@ impl Job for Build {
             self.parts = stay;
             for p in go { self.worked |= p.extra > 0; self.gone.extend(p.only); }
         }
+        for p in &mut self.parts { p.promised.take_if(|t| desk.now - t.1 > PROMISED); }
         self.passed |= self.passes(desk);
         let looking = self.look(desk);
         if self.round > 0 && !looking && !self.joined { self.let_go(desk); self.join(); }
@@ -740,7 +765,7 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
             }
             hold.push(if ground { vec![] } else { to.into_iter().collect() });
         }
-        Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![] }
+        Part { area: areas[i], need: None, extra: 0, under, hold, by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![], promised: None }
     }).collect();
     begin_somewhere(&mut parts);
     parts
@@ -786,7 +811,7 @@ fn pairs(want: &BTreeMap<Pos, Item>) -> Vec<(Pos, Pos)> {
 fn tiles(site: &Site, one: bool) -> Vec<Part> {
     let a = site.area;
     let wide = if one { i32::MAX / 4 } else { 10 };
-    let part = |area| Part { area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![] };
+    let part = |area| Part { area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![], promised: None };
     let steps = |from: i32, to: i32| { let n = ((to - from + 1) as f64 / f64::from(wide)).ceil().max(1.) as i32; let w = to - from + 1; (0..n).map(move |i| (from + w * i / n, from + w * (i + 1) / n - 1)).collect::<Vec<_>>() };
     steps(a.min.z, a.max.z).into_iter().flat_map(|(z0, z1)| steps(a.min.x, a.max.x).into_iter().map(move |(x0, x1)| Area { min: Pos { x: x0, y: a.min.y, z: z0 }, max: Pos { x: x1, y: a.max.y, z: z1 } })).map(part).collect()
 }
@@ -880,7 +905,7 @@ mod tests {
         for (wide, both) in [(10, true), (30, false)] {
             let site = designs::read(crate::place::at(5, 3, 5), &(0..wide * 30).map(|i| format!("{} {} 0 stone_bricks\n", i % wide, i / wide)).collect::<String>());
             let mut b = Build::new(site, Cut { blocks: 48, high: STOREY, ..Cut::default() });
-            let one = |who: &str| Part { area: b.site.area, need: Some(Goods::new()), extra: 3, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(who.into()), saw: None, zone: None, no: vec![] };
+            let one = |who: &str| Part { area: b.site.area, need: Some(Goods::new()), extra: 3, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, last: u32::MAX, asked: None, only: Some(who.into()), saw: None, zone: None, no: vec![], promised: None };
             b.parts = vec![one("a"), one("b")];
             assert_eq!(b.open(0, &Goods::new()).len(), 2);
             b.parts[0].by = Some(("a".into(), 1));
