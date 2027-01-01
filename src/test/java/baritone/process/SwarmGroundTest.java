@@ -611,6 +611,28 @@ public class SwarmGroundTest {
         assertEquals(7, SwarmGround.jump(8, 14));
     }
 
+    /**
+     * It had been higher up when it was allowed to jump, and further down it wasn't asked again
+     */
+    @Test
+    public void jumpsAllTheWayOnceItIsLowEnough() {
+        this.fill(LEFT);
+        this.start(build(LEFT));
+        this.yard.put(1, 77, 1, Blocks.OAK_PLANKS);
+        this.yard.stand(1, 78, 1);
+        final SwarmTask go = SwarmTask.go("g", new int[]{9, 64, 1}, 1, SwarmTask.HILL, true, null);
+        assertNull(this.ground.begin(go));
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(go).noWay);
+        assertEquals("fourteen is too much", 7, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+        this.yard.put(1, 74, 1, Blocks.OAK_PLANKS);
+        this.yard.stand(1, 75, 1);
+        this.wait(40);
+        this.walk.onTick(true, true);
+        assertFalse(this.ground.look(go).noWay);
+        assertEquals(11, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+    }
+
     @Test
     public void itsPlayerComesFirst() {
         this.start(build(LEFT));
