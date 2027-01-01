@@ -1,23 +1,23 @@
-# seventy-second run: group 38 with the second look in it as it would go in, on all seven versions, and four bots at big builds
-P-castle*8 | crews | i45 | --kinds castle --limit 2400 --small
-P-keep*4 | crews | i45 | --kinds keep --limit 1500 --small
-P-hall*2 | crews | i45 | --kinds hall --limit 1800 --small
-P-house*2 | known_G4 | i45 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
-P-heap4 | known_G5 | i45 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
-P-log4*2 | known_D7 | i45 | crew --only log9wall --modes whole --crew 4 --n 5
-P-castle4s*4 | known_S7 | i45 | castle4s --seconds 3300
-P-keep4s | known_S7 | i45 | keep4s
-P-hall0 | known_B5 | i45 | hall0,keep4
-P-castle0 | known_B5 | i45 | castle0 --seconds 3300
-P-random*2 | known_P | i45 | random --n 66 --first 2{i}00
-P-houses | together | i45 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-P-holes | known_E | i45 | holes,rooms,shell,box
-P-portal | skills | i45.26.1 | --only step_nether --times 40
-P-1.21.4 | versions | i45 | start 1 3 10
-P-1.21.5 | versions | i45.1.21.5 | start 1 3 10
-P-1.21.8 | versions | i45.1.21.8 | start 1 3 10
-P-1.21.10 | versions | i45.1.21.10 | start 1 3 10
-P-1.21.11 | versions | i45.1.21.11 | start 1 3 10
-P-26.1 | versions | i45.26.1 | start 1 3 10
-P-26.2 | versions | i45.26.2 | start 1 3 10
-P-corner | corner | i45 | --n 10
+# seventy-third run: group 38 with the second look in it, and no wall left open for a step that lies open as it would go in, on all seven versions, and four bots at big builds
+Q-castle*8 | crews | i46 | --kinds castle --limit 2400 --small
+Q-keep*4 | crews | i46 | --kinds keep --limit 1500 --small
+Q-hall*2 | crews | i46 | --kinds hall --limit 1800 --small
+Q-house*2 | known_G4 | i46 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
+Q-heap4 | known_G5 | i46 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+Q-log4*2 | known_D7 | i46 | crew --only log9wall --modes whole --crew 4 --n 5
+Q-castle4s*4 | known_S7 | i46 | castle4s --seconds 3300
+Q-keep4s | known_S7 | i46 | keep4s
+Q-hall0 | known_B5 | i46 | hall0,keep4
+Q-castle0 | known_B5 | i46 | castle0 --seconds 3300
+Q-random*2 | known_P | i46 | random --n 66 --first 2{i}00
+Q-houses | together | i46 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
+Q-holes | known_E | i46 | holes,rooms,shell,box
+Q-portal | skills | i46.26.1 | --only step_nether --times 40
+Q-1.21.4 | versions | i46 | start 1 3 10
+Q-1.21.5 | versions | i46.1.21.5 | start 1 3 10
+Q-1.21.8 | versions | i46.1.21.8 | start 1 3 10
+Q-1.21.10 | versions | i46.1.21.10 | start 1 3 10
+Q-1.21.11 | versions | i46.1.21.11 | start 1 3 10
+Q-26.1 | versions | i46.26.1 | start 1 3 10
+Q-26.2 | versions | i46.26.2 | start 1 3 10
+Q-corner | corner | i46 | --n 10
