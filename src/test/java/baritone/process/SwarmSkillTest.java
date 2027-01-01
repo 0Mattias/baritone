@@ -597,7 +597,7 @@ public class SwarmSkillTest {
      */
     private boolean getsIn(final int[] to, final BooleanSupplier in) {
         final SwarmSkillProcess process = this.begin(SwarmTask.at(SwarmTask.Kind.STEP, "p", to));
-        for (int i = 0; i < 400 && process.isActive() && !in.getAsBoolean(); i++) {
+        for (int i = 0; i < 700 && process.isActive() && !in.getAsBoolean(); i++) {
             final PathingCommand command = process.onTick(false, true);
             final InputOverrideHandler keys = this.yard.baritone.getInputOverrideHandler();
             if (command.goal != null) {
@@ -658,6 +658,21 @@ public class SwarmSkillTest {
             assertTrue("from " + Arrays.toString(from) + ", got to " + this.yard.position(),
                     this.getsIn(new int[]{9, 66, 8}, () -> SwarmUseProcess.isPortal(this.yard.me().level().getBlockState(BlockPos.containing(this.yard.position())).getBlock())));
         }
+    }
+
+    /**
+     * A server that makes that world only now says nothing for so long, and it gave up in there
+     */
+    @Test
+    public void waitsInAPortalUntilTheServerHasMadeTheNether() {
+        this.frame(63);
+        for (int y = 64; y <= 66; y++) {
+            this.yard.put(8, y, 8, Blocks.NETHER_PORTAL);
+            this.yard.put(9, y, 8, Blocks.NETHER_PORTAL);
+        }
+        this.yard.stand(8, 64, 12);
+        final int[] ticks = {0};
+        assertTrue(this.getsIn(new int[]{8, 64, 8}, () -> SwarmUseProcess.isPortal(this.yard.me().level().getBlockState(BlockPos.containing(this.yard.position())).getBlock()) && ++ticks[0] > 400));
     }
 
     // walks where it wants to and clicks, until it's over. how often it clicked on the top of that block
