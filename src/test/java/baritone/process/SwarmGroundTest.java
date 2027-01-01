@@ -1318,8 +1318,18 @@ public class SwarmGroundTest {
         for (int i = 0; i < 6 && !low; i++) {
             final PathingCommand command = this.builderTick(true);
             low = command != null && command.goal != null && command.goal.toString().contains("y=64");
+            assertFalse("around the wall", goesThroughTheWall(command));
         }
         assertTrue("no way to that, so the low one", low);
+        boolean digs = false;
+        for (int i = 0; i < 6 && !digs; i++) {
+            digs = goesThroughTheWall(this.builderTick(true));
+        }
+        assertTrue("no way around it to any of them, so through it", digs);
+    }
+
+    private static boolean goesThroughTheWall(final PathingCommand command) {
+        return command instanceof PathingCommandContext && ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(LEFT.minX, LEFT.minY, LEFT.minZ, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF;
     }
 
     /**
@@ -1413,6 +1423,7 @@ public class SwarmGroundTest {
         assertFalse("not in there", goal.isInGoal(5, 66, 5) || goal.isInGoal(6, 65, 5) || goal.isInGoal(5, 68, 5));
         this.ground.look(ceiling);
         assertEquals("somebody else's, but it's in the way", 1, this.ground.look(ceiling).extra);
+        this.builderTick(true); // not around it
         this.builderTick(true);
         this.builderTick(true);
         goal = this.builderTick(false).goal;
