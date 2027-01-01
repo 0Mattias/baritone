@@ -923,6 +923,44 @@ public class SwarmGroundTest {
         assertTrue("it goes away anyway", this.walkTo().costOfPlacingAt(7, 65, 7, air) < COST_INF);
     }
 
+    /**
+     * All of a castle stood but the last of a flag, and whoever brought that climbed up outside, took its steps away and began
+     * again. The first one that it put there counted as one that has to be got at from in the rooms
+     */
+    @Test
+    public void climbsOutsideForWhatIsPlacedFromThere() {
+        final BlockState[][][] tower = new BlockState[3][3][6];
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                Arrays.fill(tower[x][z], x == 1 && z == 1 ? Blocks.AIR.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState());
+                tower[x][z][5] = Blocks.AIR.defaultBlockState();
+                this.yard.put(x, 64, z, x == 1 && z == 1 ? Blocks.COBBLESTONE : Blocks.OAK_PLANKS);
+                for (int y = 65; y < 69; y++) {
+                    this.yard.put(x, y, z, x == 1 && z == 1 ? Blocks.AIR : Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        tower[0][0][5] = Blocks.GLASS.defaultBlockState();
+        this.yard.file("flag.schem", tower);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.COBBLESTONE, 64));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.GLASS, 1));
+        this.yard.inventory.getNonEquipmentItems().set(2, new ItemStack(Items.OAK_PLANKS, 1));
+        this.yard.stand(8, 64, 8);
+        for (final boolean wall : new boolean[]{false, true}) {
+            this.yard.put(0, 69, 0, wall ? Blocks.GLASS : Blocks.AIR);
+            this.yard.put(1, 66, 0, wall ? Blocks.AIR : Blocks.OAK_PLANKS);
+            this.start(SwarmTask.build("w" + wall, "flag.schem", CORNER, new SwarmBox(0, 64, 0, 6, 72, 6), null, List.of(), false, List.of(new int[]{1, 64, 1})));
+            CalculationContext walk = null;
+            for (int i = 0; i < 3 || !(walk instanceof BuilderProcess.BuilderCalculationContext); i++) { // the first one doesn't know yet what is there
+                assertTrue(i < 400);
+                walk = this.walkTo();
+            }
+            final double high = walk.costOfPlacingAt(4, 69, 1, Blocks.AIR.defaultBlockState());
+            assertEquals("" + high, wall, high > 200);
+            this.ground.drop();
+        }
+    }
+
     private CalculationContext walkTo() {
         PathingCommand command = null;
         for (int tick = 0; tick < 20 && !(command instanceof PathingCommandContext); tick++) {
