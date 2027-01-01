@@ -797,6 +797,7 @@ public class SwarmGroundTest {
         final List<IMovement> up = List.of(TestBaritone.allocate(MovementPillar.class));
         final PathExecutor path = TestBaritone.allocate(PathExecutor.class);
         TestBaritone.set(PathExecutor.class, path, "path", Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> method.getName().equals("movements") ? up : List.of()));
+        TestBaritone.set(PathExecutor.class, path, "toPlace", new HashSet<>());
         TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", path);
         assertNull("it may just be passing", this.ground.look(task).inTheWay);
         TestBaritone.set(SwarmGround.class, this.ground, "standsSince", -100);
@@ -2935,6 +2936,26 @@ public class SwarmGroundTest {
         assertTrue(new CalculationContext(this.yard.baritone).hasThrowaway);
         TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
         assertTrue("and no more than that", this.ground.look(task).noWay);
+    }
+
+    /**
+     * With a single dirt left it put that under itself, got no further, took it out again and began anew, for five minutes
+     */
+    @Test
+    public void climbsOnWhatItBuildsWithWhenItsDirtWontDo() {
+        final SwarmTask task = this.castle(24, 87);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 2));
+        this.yard.inventory.setItem(3, new ItemStack(Items.OAK_PLANKS, 64));
+        final PathExecutor up = TestBaritone.allocate(PathExecutor.class);
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", up);
+        final Set<BlockPos> places = new HashSet<>(Set.of(new BlockPos(5, 80, 5), new BlockPos(8, 64, 8), new BlockPos(8, 65, 8))); // the first of them belongs there
+        TestBaritone.set(PathExecutor.class, up, "toPlace", places);
+        this.ground.look(task);
+        assertFalse("has enough", (Boolean) TestBaritone.get(SwarmGround.class, this.ground, "climbsOnAnything"));
+        places.add(new BlockPos(8, 66, 8));
+        this.ground.look(task);
+        assertTrue((Boolean) TestBaritone.get(SwarmGround.class, this.ground, "climbsOnAnything"));
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", null);
     }
 
     /**
