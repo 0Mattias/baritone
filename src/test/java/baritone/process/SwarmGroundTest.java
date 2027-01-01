@@ -3974,6 +3974,31 @@ public class SwarmGroundTest {
         return JsonParser.parseString("{\"at\":\"build\",\"file\":\"" + file + "\",\"corner\":" + corner + ",\"area\":" + area + "}").getAsJsonObject();
     }
 
+    /**
+     * It was on its way down a pillar three blocks beside a keep as all the steps that were left were shared out anew. It didn't say
+     * that it had some there, so nobody took those away
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void alsoSaysWhereItsStepsAreBesideTheArea() {
+        final Set<Long> steps = (Set<Long>) TestBaritone.get(SwarmGround.class, this.ground, "scaffolding");
+        for (int y = 64; y < 66; y++) {
+            this.yard.put(1, y, 5, Blocks.COBBLESTONE);
+            steps.add(BlockPos.asLong(1, y, 5));
+        }
+        assertNull(this.ground.ask(3, what("house.schem", "[4,64,4]", "[[2,64,2],[9,66,9]]")));
+        final List<String> answers = new ArrayList<>();
+        await(() -> {
+            this.ground.tick();
+            final JsonObject answer = this.ground.answer();
+            if (answer != null) {
+                answers.add(answer.getAsJsonObject("what").get("steps") + "");
+            }
+            return answers.size() == 1;
+        });
+        assertTrue(answers + "", answers.get(0).contains("[1,64,5]") && answers.get(0).contains("[1,65,5]"));
+    }
+
     @Test
     public void answersWhatIsLeftSomewhereElse() {
         this.fill(LEFT);
