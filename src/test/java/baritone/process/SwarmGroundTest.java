@@ -1649,7 +1649,12 @@ public class SwarmGroundTest {
                 goal = this.builderTick(goal != null).goal; // from the ground there's no way either
             }
             assertTrue("first the upper one: " + goal, goal.toString().contains("y=80"));
-            this.walksShortOf(goal, new BetterBlockPos(9, 64, 9));
+            this.stopsOnTheWay(goal, new BetterBlockPos(9, 64, 9));
+            assertTrue("something stopped it on the way", this.builderTick(false).goal.toString().contains("y=80"));
+            this.yard.stand(9, 64, 9);
+            this.stopsOnTheWay(goal, new BetterBlockPos(9, 64, 9));
+            this.builderTick(false);
+            this.yard.stand(1, 64, 10);
         }
         final Goal goal = this.builderTick(false).goal;
         assertTrue("then the other: " + goal, goal.toString().contains("y=64") && !goal.toString().contains("y=80"));
@@ -1697,7 +1702,7 @@ public class SwarmGroundTest {
         return command instanceof final PathingCommandContext there && (Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown") && there.desiredCalcContext.costOfPlacingAt(3, y, 8, Blocks.AIR.defaultBlockState()) < COST_INF;
     }
 
-    private void walksShortOf(final Goal goal, final BetterBlockPos end) {
+    private void stopsOnTheWay(final Goal goal, final BetterBlockPos end) {
         final PathingBehavior pathing = this.yard.baritone.getPathingBehavior();
         final IPath way = new IPath() {
             @Override

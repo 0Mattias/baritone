@@ -4561,7 +4561,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private void noteWaysThatEndShort(boolean onlyWalked) {
         IPathExecutor current = baritone.getPathingBehavior().getCurrent();
         IPath way = current == null ? null : current.getPath();
-        if (wayShort != null && way == null && !endsShort.add(wayShort.getDest())) {
+        if (wayShort != null && way == null && ctx.playerFeet().distSqr(wayShort.getDest()) <= 2 && !endsShort.add(wayShort.getDest())) { // and not when something stopped him on it
             noWayDown.addAll(wayShortTo);
         }
         if (way != wayShort) {
