@@ -826,7 +826,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.stays.add(this.takes.asLong()); // gone by now, or there's no getting at it
             this.takes = null;
         }
-        if (!ctx.player().onGround() || walk.state() == SwarmWalkProcess.State.PUSHED_ASIDE) {
+        if (this.stepsOff || !ctx.player().onGround() || walk.state() == SwarmWalkProcess.State.PUSHED_ASIDE) {
             return false;
         }
         final BlockPos eyes = BlockPos.containing(ctx.player().getEyePosition());
@@ -835,7 +835,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 .filter(pos -> pos.distSqr(eyes) <= (reach + 1) * (reach + 1) && task.off.stream().noneMatch(box -> box.has(pos.getX(), pos.getY(), pos.getZ()))
                         && this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))
                         // the stairs in the rooms stay: whoever clears up at the end is on the roof by then, and comes down on them
-                        && this.plan.isOutOfTheWalls(pos.getX(), pos.getY(), pos.getZ()) && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !standsOn(ctx, pos, true) && !this.needsItUnderFoot(pos)
+                        && this.plan.isOutOfTheWalls(pos.getX(), pos.getY(), pos.getZ()) && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !standsOn(ctx, pos, true) && !needsItUnderFoot(ctx, pos)
                         && RotationUtils.reachable(ctx, pos, reach).isPresent())
                 .max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
         if (this.takes == null) {
@@ -847,7 +847,7 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     // one foot may still be on it, as long as the other block holds us too
-    private boolean needsItUnderFoot(final BlockPos step) {
+    static boolean needsItUnderFoot(final IPlayerContext ctx, final BlockPos step) {
         final BetterBlockPos below = ctx.playerFeet().below();
         return step.equals(below) || standsOn(ctx, step, false) && !MovementHelper.canWalkOn(ctx, below);
     }
