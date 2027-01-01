@@ -358,6 +358,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> wayShortTo = Collections.emptySet();
     private int fewestToGo; // so far
     private int stoodAt = Integer.MAX_VALUE; // how high, before he jumped. with what depends on that he'd turn round in the middle of each jump, and never get up
+    private final Set<BetterBlockPos> closesUpThere = new HashSet<>(); // holes that have been further up than it stood
     private final Set<BlockPos> beenTakingDown = new HashSet<>();
     private int ticksNowhereNew; // where to go to depends on where he stands, and between two blocks he went to and fro
     private static final int MAX_TICKS_NOWHERE_NEW = 200; // half a minute without any fewer, and whoever gave him that part takes it away
@@ -775,6 +776,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         closesGaps = false;
         digsFor.clear();
         undone.clear();
+        closesUpThere.clear();
         bent.clear();
         bentNow.clear();
         unturned.clear();
@@ -5595,7 +5597,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             // its side was nearer, and from down there nobody found a way up any more
             // at a keep it came up outside for a hole that it had made, and took the steps away as soon as it was up there, three times.
             // once it has closed that one and opened it again, it's the way to them, and it did nothing else until time was up
-            boolean isStillUpThere = part && tidies && placeable.stream().anyMatch(pos -> pos.y >= feet.y && undone.getOrDefault(pos, 0) <= 1);
+            // and not by where it stands now. on its way there it comes past above the hole, went down for its steps from there, and up again
+            placeable.stream().filter(pos -> pos.y >= feet.y).forEach(closesUpThere::add);
+            boolean isStillUpThere = part && tidies && placeable.stream().anyMatch(pos -> closesUpThere.contains(pos) && undone.getOrDefault(pos, 0) <= 1);
             if ((!mayBreakKept || tidies && !noWayEvenSo) && (!onlyCloses || isStillUpThere)) {
                 toBreakAt.keySet().removeIf(pos -> pos.y < Math.min(feet.y, stoodAt) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
             }
