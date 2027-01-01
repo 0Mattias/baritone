@@ -347,6 +347,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> nowDown = Collections.emptySet();
     private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
     private boolean digsToSteps; // as there's no way to any of them without going through what's built
+    private boolean triedAll; // not through that either, without taking anything more away
     private int stepsToGo;
     private final Set<BlockPos> endsShort = new HashSet<>(); // where ways to them ended that don't get there, since there were fewer of them
     private IPath wayShort; // that he's on, if it doesn't get there
@@ -2405,7 +2406,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             calcFailed = false;
         }
         fencesWait = false;
-        if (calcFailed && !onlyWalked && !nowDown.isEmpty() && (!digsToSteps || !laterDown.isEmpty())) {
+        if (calcFailed && !onlyWalked && !nowDown.isEmpty() && (!digsToSteps || !laterDown.isEmpty()) && !triedAll) {
             noWayDown.addAll(nowDown); // then the others first
             calcFailed = false;
         }
@@ -4544,13 +4545,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         stepsToGo = steps.size();
         notesFewest(stepsToGo);
-        if (!digsToSteps && goesBackAndForth || noWayDown.containsAll(steps)) { // then again from the top. or the first one that he climbs on would be the only one he hasn't tried yet
+        if (!digsToSteps && (goesBackAndForth || noWayDown.containsAll(steps))) {
             digsToSteps = true;
             noWayDown.clear();
         }
+        triedAll = tidies && digsToSteps && (triedAll || noWayDown.containsAll(steps)) && steps.stream().anyMatch(noWayDown::contains);
         List<BetterBlockPos> some = steps.stream().filter(pos -> !noWayDown.contains(pos)).collect(Collectors.toList());
-        int top = some.stream().mapToInt(pos -> pos.y).max().getAsInt();
-        nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
+        if (triedAll) { // the first one that he climbs on now would be the only one he hasn't tried yet
+            nowDown = steps.stream().filter(noWayDown::contains).collect(Collectors.toSet());
+        } else if (some.isEmpty()) {
+            return;
+        } else {
+            int top = some.stream().mapToInt(pos -> pos.y).max().getAsInt();
+            nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
+        }
         laterDown = new HashSet<>(steps);
         laterDown.removeAll(nowDown);
         if (tidies && digsToSteps && ticksOpenForSteps <= MAX_TICKS_OPEN_FOR_STEPS) {
