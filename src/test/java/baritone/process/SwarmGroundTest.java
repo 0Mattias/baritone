@@ -1396,6 +1396,30 @@ public class SwarmGroundTest {
     }
 
     /**
+     * It had just stepped off it, one foot was still on it, and so it stayed there. The last of them built its way up the whole
+     * keep for that
+     */
+    @Test
+    public void takesAlongAStepThatOneFootIsStillOn() {
+        this.fill(LEFT);
+        this.yard.put(4, 63, 1, Blocks.DIRT);
+        this.yard.put(5, 63, 1, Blocks.STONE);
+        for (final boolean firm : new boolean[]{true, false}) {
+            this.yard.put(5, 63, 1, firm ? Blocks.STONE : Blocks.AIR);
+            this.yard.standAt(5.2, 64, 1.5);
+            final SwarmTask all = build(LEFT);
+            final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), true, List.of());
+            this.yard.baritone.getSwarmWalkProcess().drop();
+            this.start(task);
+            this.ground.isPlacing(new BlockPos(4, 63, 1), new ItemStack(Items.DIRT));
+            for (int i = 0; i < 4; i++) {
+                this.ground.look(task);
+            }
+            assertEquals(firm ? SwarmWalkProcess.State.GOING : SwarmWalkProcess.State.NONE, this.yard.baritone.getSwarmWalkProcess().state());
+        }
+    }
+
+    /**
      * By the end they stood all around, and each took a climb of its own
      */
     @Test

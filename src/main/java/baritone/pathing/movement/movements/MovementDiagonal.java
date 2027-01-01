@@ -21,6 +21,8 @@ import baritone.Baritone;
 import baritone.api.IBaritone;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
@@ -40,6 +42,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -361,7 +364,40 @@ public class MovementDiagonal extends Movement {
         }
         state.setInput(Input.SNEAK, Baritone.settings().allowWalkOnMagmaBlocks.value && isOnMagma() && !MovementHelper.hasFrostWalker(ctx));
         MovementHelper.moveTowards(ctx, state, dest);
+        if (dest.y == src.y) {
+            goRoundTheCorner(state);
+        }
         return state;
+    }
+
+    /**
+     * With a wall at one corner and nothing to stand on at the other we slide along the wall, out over the edge. Where the wall
+     * ends our last block does too, and the next one begins as far in as the wall did. The game moves us along the longer way
+     * first: only when that's the one along the wall are we on the next block in the tick in which we leave the last one.
+     * Straight at the middle of the next one it was the other, and we fell
+     */
+    private void goRoundTheCorner(MovementState state) {
+        boolean wallInX = !isCornerClear(new BetterBlockPos(dest.x, src.y, src.z));
+        BetterBlockPos open = wallInX ? new BetterBlockPos(src.x, src.y, dest.z) : new BetterBlockPos(dest.x, src.y, src.z);
+        if (!wallInX && isCornerClear(new BetterBlockPos(src.x, src.y, dest.z)) || MovementHelper.canWalkOn(ctx, open.below())) {
+            return;
+        }
+        Vec3 pos = ctx.player().position();
+        int dx = dest.x - src.x;
+        int dz = dest.z - src.z;
+        double x = (pos.x - (src.x + 0.5D)) * dx;
+        double z = (pos.z - (src.z + 0.5D)) * dz;
+        double along = wallInX ? z : x;
+        double against = wallInX ? x : z;
+        if (along > 0.82) {
+            return; // past it
+        }
+        // as long as there's some way to the wall left we don't go out over the edge
+        double out = against < 0.18 && along > 0.5 ? 0 : 1;
+        Vec3 head = ctx.playerHead();
+        Rotation there = RotationUtils.calcRotationFromVec3d(head, head.add(dx * (wallInX ? 0.6 : out), 0, dz * (wallInX ? out : 0.6)), ctx.playerRotations());
+        float pitch = state.getTarget().getRotation().orElse(there).getPitch();
+        state.setTarget(new MovementState.MovementTarget(there.withPitch(pitch), false));
     }
 
     private boolean isOnMagma() {
