@@ -1726,6 +1726,31 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Each of them has a storey to clear up, and all of them went down to the ground for the same piece of dirt
+     */
+    @Test
+    public void leavesWhatLiesWhereSomebodyElseClearsUp() {
+        final int[] corner = {6, 64, 6};
+        this.fill(new SwarmBox(6, 64, 6, 9, 66, 9));
+        this.yard.stand(3, 64, 3);
+        for (final boolean low : new boolean[]{true, false}) {
+            this.walk.drop();
+            final SwarmTask part = SwarmTask.build(low ? "a" : "b", "house.schem", corner, new SwarmBox(6, 64, 6, 9, 66, 9), null, List.of());
+            this.start(part);
+            this.ground.look(part);
+            assertTrue(this.ground.look(part).done);
+            if (low) {
+                this.yard.drop(new ItemStack(Items.DIRT), 11.5, 64, 11.5);
+            }
+            final SwarmTask all = SwarmTask.build(low ? "c" : "d", "house.schem", corner, new SwarmBox(4, 64, 4, 11, 67, 11), null, low ? List.of() : List.of(new SwarmBox(4, 64, 4, 11, 65, 11)));
+            this.start(all);
+            this.ground.look(all);
+            assertEquals(!low, this.ground.look(all).done);
+            assertEquals(low, this.walk.isActive());
+        }
+    }
+
+    /**
      * That is another block than a torch on the ground, though there is only one item
      */
     @Test
