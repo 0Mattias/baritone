@@ -861,8 +861,11 @@ final class SwarmGround implements SwarmWork.Ground {
      * Whether somebody stands there, or is just jumping up there
      */
     static boolean standsOn(final IPlayerContext ctx, final BlockPos pos, final boolean onlyOthers) {
-        final AABB above = new AABB(pos).inflate(0.3, 0, 0.3).expandTowards(0, 2, 0);
-        return ctx.world().players().stream().anyMatch(player -> !(onlyOthers && player == ctx.player()) && !player.isSpectator() && player.getBoundingBox().intersects(above));
+        return ctx.world().players().stream().anyMatch(player -> !(onlyOthers && player == ctx.player()) && standsOn(player, pos));
+    }
+
+    private static boolean standsOn(final Player player, final BlockPos pos) {
+        return !player.isSpectator() && player.getBoundingBox().intersects(new AABB(pos).inflate(0.3, 0, 0.3).expandTowards(0, 2, 0));
     }
 
     /**
@@ -1003,6 +1006,28 @@ final class SwarmGround implements SwarmWork.Ground {
                     continue;
                 }
                 progress.inTheWay = other.getGameProfile().name();
+                progress.inTheWayAt = new int[]{pos.getX(), pos.getY(), pos.getZ()};
+                return;
+            }
+        }
+        if (this.plan.isLastLook() && this.builder().waitsInFront()) {
+            this.findWhoStandsOnAStep(progress);
+        }
+    }
+
+    /**
+     * Nobody takes a step away from under somebody else. One that had nothing to do sat on one, and the one that came for it
+     * stood in front of it for minutes
+     */
+    private void findWhoStandsOnAStep(final SwarmWork.Progress progress) {
+        final BlockPos eyes = BlockPos.containing(ctx.player().getEyePosition());
+        for (final BlockPos pos : BlockPos.betweenClosed(eyes.offset(-5, -5, -5), eyes.offset(5, 5, 5))) {
+            if (!this.plan.area.has(pos.getX(), pos.getY(), pos.getZ()) || !this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))) {
+                continue;
+            }
+            final Player other = ctx.world().players().stream().filter(player -> player != ctx.player() && standsOn(player, pos)).findFirst().orElse(null);
+            if (other != null) {
+                progress.inTheWay = other.getGameProfile().getName();
                 progress.inTheWayAt = new int[]{pos.getX(), pos.getY(), pos.getZ()};
                 return;
             }

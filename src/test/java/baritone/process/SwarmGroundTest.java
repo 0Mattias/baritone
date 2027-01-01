@@ -690,6 +690,30 @@ public class SwarmGroundTest {
         assertArrayEquals(new int[]{1, 64, 2}, progress.inTheWayAt);
     }
 
+    @Test
+    public void seesWhoSitsOnAStep() {
+        final BlockState[][][] yard = new BlockState[10][10][4];
+        for (int x = 0; x < 10; x++) {
+            for (int z = 0; z < 10; z++) {
+                for (int y = 0; y < 4; y++) {
+                    yard[x][z][y] = (y == 0 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                }
+                this.yard.put(5 + x, 64, 5 + z, Blocks.OAK_PLANKS);
+            }
+        }
+        this.yard.file("yard.schem", yard);
+        this.yard.put(7, 65, 5, Blocks.DIRT);
+        this.yard.stand(5, 65, 5);
+        this.yard.someoneAt("Alpha", 7.5, 66, 5.5);
+        final SwarmTask task = SwarmTask.build("a", "yard.schem", new int[]{5, 64, 5}, new SwarmBox(4, 64, 4, 15, 68, 15), null, List.of());
+        assertNull("it has only just come", this.start(task).inTheWay);
+        TestBaritone.set(BuilderProcess.class, this.builder, "ticksWithoutPath", 100);
+        this.ground.tick();
+        final SwarmWork.Progress progress = this.ground.look(task);
+        assertEquals("Alpha", progress.inTheWay);
+        assertArrayEquals(new int[]{7, 65, 5}, progress.inTheWayAt);
+    }
+
     private int builds;
 
     private PathingCommand buildOne(final BlockState state) {
@@ -1749,6 +1773,45 @@ public class SwarmGroundTest {
         for (int i = 0; i < 5; i++) {
             goal = this.builderTick(false).goal.toString(); // like any other block now
             assertTrue(goal, goal.contains("GoalBreak" + high.toString().replace("BetterBlockPos", "")));
+        }
+    }
+
+    /**
+     * With the last hole in a keep's roof closed from on top of it, one of them opened it again for what it had climbed on in the
+     * attic, and so on. And on its long way up there it came down after each search, for the last step that it had put there
+     */
+    @Test
+    public void closesTheRoofFromInsideAndKeepsItsStepsUntilThen() {
+        final BlockState[][][] hut = new BlockState[7][7][6];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                for (int y = 0; y < 6; y++) {
+                    final boolean isWall = (x == 0 || x == 6 || z == 0 || z == 6) && !(x == 0 && z == 3 && y < 3);
+                    hut[x][z][y] = (isWall || y == 5 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if ((isWall || y == 5) && !(x == 3 && z == 3)) {
+                        this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("hut.schem", hut);
+        this.yard.inventory.setItem(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(6, 64, 6);
+        this.start(SwarmTask.build("a", "hut.schem", new int[]{5, 64, 5}, new SwarmBox(5, 64, 5, 11, 69, 11), null, List.of()));
+        Goal goal = this.builderTick(false).goal;
+        assertTrue(goal + "", goal.isInGoal(8, 67, 8) && goal.isInGoal(8, 66, 9));
+        assertFalse(goal + "", goal.isInGoal(8, 68, 8) || goal.isInGoal(8, 65, 8));
+        final BetterBlockPos step = new BetterBlockPos(8, 64, 8);
+        for (final boolean own : new boolean[]{false, true}) {
+            this.yard.put(step.x, step.y, step.z, Blocks.DIRT);
+            if (own) {
+                this.builder.onFooting(step);
+            }
+            goal = this.builderTick(false).goal;
+            assertEquals(goal + "", own, goal != null && !goal.toString().contains("GoalBreak"));
+            this.yard.put(step.x, step.y, step.z, Blocks.AIR);
+            this.builderTick(false);
         }
     }
 
