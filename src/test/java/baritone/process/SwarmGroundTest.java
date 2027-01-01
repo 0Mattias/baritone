@@ -277,6 +277,28 @@ public class SwarmGroundTest {
         }
     }
 
+    /**
+     * It was sent for everybody's steps, put up new ones to get there, and was sent again. The new ones stood there in the end
+     */
+    @Test
+    public void knowsItsNewStepsWhenItIsToldAgain() {
+        this.fill(LEFT);
+        this.yard.put(4, 64, 1, Blocks.DIRT);
+        this.yard.stand(12, 64, 12);
+        final SwarmTask all = build(LEFT);
+        int extra = 1;
+        for (int z = 2; z < 4; z++) {
+            final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), false, List.of(new int[]{4, 64, 1}));
+            this.start(task);
+            for (int i = 0; i < 3; i++) {
+                this.ground.look(task);
+            }
+            assertEquals(extra++, this.ground.look(task).extra);
+            this.ground.isPlacing(new BlockPos(4, 64, z), new ItemStack(Items.DIRT));
+            this.yard.put(4, 64, z, Blocks.DIRT);
+        }
+    }
+
     @Test
     public void leavesOthersAlone() {
         this.fill(new SwarmBox(0, 64, 0, 3, 66, 3));
