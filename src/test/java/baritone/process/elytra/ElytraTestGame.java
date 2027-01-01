@@ -25,6 +25,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.IPlayerController;
 import baritone.process.elytra.pathfinder.Chunk;
+import baritone.utils.accessor.IFireworkRocketEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -34,6 +35,8 @@ import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
@@ -79,6 +82,21 @@ public final class ElytraTestGame implements IPlayerContext {
     }
 
     /** Never made with this constructor */
+    public static final class TestFirework extends FireworkRocketEntity implements IFireworkRocketEntity {
+
+        public LivingEntity player;
+
+        private TestFirework() {
+            super(null, null);
+        }
+
+        @Override
+        public LivingEntity getBoostedEntity() {
+            return player;
+        }
+    }
+
+    /** Never made with this constructor */
     private static final class TestMinecraft extends Minecraft {
 
         private Thread thread;
@@ -101,6 +119,7 @@ public final class ElytraTestGame implements IPlayerContext {
 
     public final Baritone baritone;
     public final TestPlayer player;
+    public TestFirework firework; // the one that is burning, if any
     private final TestMinecraft minecraft;
     private final ClientLevel world;
     private final Consumer<Component> logger;
@@ -126,6 +145,11 @@ public final class ElytraTestGame implements IPlayerContext {
     public void close() {
         TestSettings.get().logger.value = logger;
         TestBaritone.set(Minecraft.class, Minecraft.getInstance(), "gameThread", null);
+    }
+
+    public void lightFirework() {
+        firework = TestBaritone.allocate(TestFirework.class);
+        firework.player = player;
     }
 
     public void standAt(Vec3 pos) {
@@ -202,7 +226,7 @@ public final class ElytraTestGame implements IPlayerContext {
 
     @Override
     public Stream<Entity> entitiesStream() {
-        return Stream.empty();
+        return firework == null ? Stream.empty() : Stream.of(firework);
     }
 
     @Override

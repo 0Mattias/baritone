@@ -202,7 +202,7 @@ public class WorldProvider implements IWorldProvider {
         try {
             int waited = 0;
             do {
-                Thread.sleep(50); // also for the one that isn't in the queue anymore
+                Thread.sleep(50);
             } while (++waited < 40 && worlds.stream().anyMatch(world -> world.cache.isPacking()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -29,6 +29,10 @@ final class SwarmTouchdown {
     private static final int TICKS = 24;
     private static final double[] TURNS = {0, 15, -15, 35, -35, 60, -60, 90, -90, 135, -135, 180};
     private static final double[] CLIMBS = {0, 0.2, 0.45, 0.75};
+    // out of a pocket in a roof the only way is down. with a firework burning, and only with this many ticks of room below
+    private static final double[] UNDER_ROOF = {0, 0.2, 0.45, 0.75, -0.3, -0.6};
+    private static final double ROOF = 16;
+    private static final double DOWN_TICKS = 7;
     // what something is worth that only just hurts less, so that it doesn't turn away for nothing
     private static final double TURN_COST = 0.4;
     // the clearance of Blocks. only what is above the feet is a wall, the ground right below them isn't
@@ -62,9 +66,13 @@ final class SwarmTouchdown {
         }
         Vec3 best = look;
         final double ahead = Math.atan2(look.z, look.x);
+        final double[] climbs = boosted && body.touches(body.position(), new Vec3(0, ROOF, 0)) ? UNDER_ROOF : CLIMBS;
         for (final double turn : TURNS) {
             final double angle = ahead + Math.toRadians(turn);
-            for (final double climb : CLIMBS) {
+            for (final double climb : climbs) {
+                if (climb < 0 && body.touches(body.position(), new Vec3(0, climb * DOWN_TICKS, 0))) {
+                    continue;
+                }
                 final double flat = Math.sqrt(1 - climb * climb);
                 final Vec3 other = new Vec3(Math.cos(angle) * flat, climb, Math.sin(angle) * flat);
                 final double cost = TURN_COST * (1 + Math.abs(turn) / 90);
@@ -76,6 +84,13 @@ final class SwarmTouchdown {
             }
         }
         return best;
+    }
+
+    /**
+     * Whether there's no way up from here, because it has just flown up against something or would touch nothing a little lower
+     */
+    static boolean isUnderRoof(final SwarmBot.Body body) {
+        return Math.abs(body.motion().y) < 1e-3 || !body.touches(body.position().subtract(0, CLEARANCE, 0));
     }
 
     /**
@@ -137,6 +152,9 @@ final class SwarmTouchdown {
         if (ground == 0) {
             // it would fall on. whoever has no speed left and looks up does that, and level it would float down
             harm += Math.max(0, -move.y - SINK) * SINK_COST;
+        }
+        if (harm >= body.health()) {
+            harm += NOWHERE; // or it would rather die at a wall than come out over lava, which it can still leave
         }
         return harm < most ? harm + wet(body, pos, ground > 0) : harm;
     }

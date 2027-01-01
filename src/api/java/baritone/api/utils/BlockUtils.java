@@ -28,6 +28,20 @@ public class BlockUtils {
 
     private static transient Map<String, Block> resourceCache = new HashMap<>();
 
+    // what the game has renamed, as settings files and people still say it
+    private static final Map<String, String> RENAMED = Map.of(
+            "chain", "iron_chain", // since 1.21.9
+            "minecraft:chain", "minecraft:iron_chain"
+    );
+
+    /**
+     * @param name of a block or an item
+     * @return what it's called by now, or the same if it still has that name
+     */
+    public static String currentName(String name) {
+        return RENAMED.getOrDefault(name, name);
+    }
+
     public static String blockToString(Block block) {
         Identifier loc = BuiltInRegistries.BLOCK.getKey(block);
         String name = loc.getPath(); // normally, only write the part after the minecraft:
@@ -57,7 +71,7 @@ public class BlockUtils {
         if (resourceCache.containsKey(name)) {
             return null; // cached as null
         }
-        block = BuiltInRegistries.BLOCK.getOptional(Identifier.tryParse(name.contains(":") ? name : "minecraft:" + name)).orElse(null);
+        block = BuiltInRegistries.BLOCK.getOptional(Identifier.tryParse(currentName(name.contains(":") ? name : "minecraft:" + name))).orElse(null);
         Map<String, Block> copy = new HashMap<>(resourceCache); // read only copy is safe, wont throw concurrentmodification
         copy.put(name, block);
         resourceCache = copy;
