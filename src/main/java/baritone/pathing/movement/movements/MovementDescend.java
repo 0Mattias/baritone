@@ -331,7 +331,7 @@ public class MovementDescend extends Movement {
         BlockPos playerFeet = ctx.playerFeet();
         BlockPos fakeDest = new BlockPos(dest.getX() * 2 - src.getX(), dest.getY(), dest.getZ() * 2 - src.getZ());
         if ((playerFeet.equals(dest) || playerFeet.equals(fakeDest)) && (MovementHelper.isLiquid(ctx, dest) || ctx.player().position().y - dest.getY() < 0.5) // lilypads
-                && (ctx.player().onGround() || MovementHelper.isLiquid(ctx, dest) || !hurtsBehindDest())) { // until we stand there's still some braking to do. but in deep water we never do
+                && (ctx.player().onGround() || MovementHelper.isLiquid(ctx, dest) || !hurtsBehindDest() && !(forceSafeMode && edgeAfterDest()))) { // until we stand there's still some braking to do. but in deep water we never do
             // Wait until we're actually on the ground before saying we're done because sometimes we continue to fall if the next action starts immediately
             return state.setStatus(MovementStatus.SUCCESS);
             /* else {
