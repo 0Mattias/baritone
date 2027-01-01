@@ -146,6 +146,7 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean jumpsDown;
     private int jump = JUMP_DOWN;
     private int fewest;
+    private boolean isNearlyWhole;
     // the building it was last at work on, and in which dimension: on its way somewhere it doesn't dig through that
     private SwarmPlan known;
     private String knownIn;
@@ -406,7 +407,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.limits = this.limitsFor(task);
         if (this.jumpsDown) {
             this.limits = (this.limits == null ? new SwarmLimits(task.off, null, null) : this.limits).falling(this.jump);
-        } else if (task.kind == SwarmTask.Kind.BUILD && (task.leave || !task.steps.isEmpty()) && this.limits != null && ctx.player().getHealth() >= HEALTH_FOR_A_FLOOR) {
+        } else if (task.kind == SwarmTask.Kind.BUILD && (task.leave || !task.steps.isEmpty() || this.isNearlyWhole) && this.limits != null && ctx.player().getHealth() >= HEALTH_FOR_A_FLOOR) {
             this.limits = this.limits.falling(ONE_FLOOR); // nobody puts stairs into a hatch for it, and everybody's steps stand in all the rooms
         }
     }
@@ -700,6 +701,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.stays.clear();
             this.stepsOff = false;
             this.hasSteppedOff = false;
+            this.isNearlyWhole = false;
             if (!task.steps.isEmpty()) {
                 this.scaffolding.clear(); // the rest is for the others
             }
@@ -742,6 +744,11 @@ final class SwarmGround implements SwarmWork.Ground {
                 this.counted.left = this.count.left();
                 this.counted.done = this.counted.left == 0;
                 this.doorsOpen = this.count.open();
+                final boolean nearlyWhole = this.plan.isNearlyWholeTower(this.counted.need.values().stream().mapToInt(Integer::intValue).sum());
+                if (nearlyWhole != this.isNearlyWhole) { // somebody up there has no other way down to a hole in a wall further below
+                    this.isNearlyWhole = nearlyWhole;
+                    this.update(task);
+                }
                 if (this.counted.left < this.fewest) {
                     this.fewest = this.counted.left;
                     if (this.anyWay) { // that was for one place, and the next may be easier to get to
