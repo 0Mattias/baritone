@@ -229,10 +229,10 @@ i1.21.10 06c0b6280a52cfb6543a62cab62fc68a77c1a361 1.21.10 claude/fork-next-37-1.
 i1.21.11 51823c72cd4c50e0d7de7cc0c3d59e8ce4ef3c23 1.21.11 claude/fork-next-37-1.21.11
 i26.1 e763fcd5064e32cc202a8b4a4154bc49da42db8a 26.1.2 claude/fork-next-37-26.1
 i26.2 76bf535030dc31dc9db17abd42ba2fa5d593a41c 26.2 claude/fork-next-37-26.2
-i39 ecfa21e7a5339460067786ca1969a082582e3d70  claude/fork-next-37: and doesn't stop where he'd slide off a corner
-i39.1.21.5 00558aa31ae3f65cfe7ee25169e2bb9b4562888d 1.21.5 claude/fork-next-37-1.21.5
-i39.1.21.8 ee4fe13c088a3f2f74b3a4de5d2d5f213c33956f 1.21.8 claude/fork-next-37-1.21.8
-i39.1.21.10 7427509579f040faf00cc2ab3eb385bf49eb7e1b 1.21.10 claude/fork-next-37-1.21.10
-i39.1.21.11 e9d00c2716bf99d2b600f7151f84b2a4e72b6ac4 1.21.11 claude/fork-next-37-1.21.11
-i39.26.1 64fcf1bb2d448597e1d3daa8429a563447bdd82d 26.1.2 claude/fork-next-37-26.1
-i39.26.2 0a5a862b529ba17088cf793ebe0668d0deb3e75a 26.2 claude/fork-next-37-26.2
+i39 355b97101ced339a361fcc75556e0aac2b03979c  claude/fork-next-37: and doesn't stop where he'd slide off a corner, or turn before he has landed
+i39.1.21.5 a43f1e1ec531eedc9195b31868e5d764228213c4 1.21.5 claude/fork-next-37-1.21.5
+i39.1.21.8 aa481fecb9f7eb6663cc7e7169b6001cb1900256 1.21.8 claude/fork-next-37-1.21.8
+i39.1.21.10 55f79c05fcefea70acecc84562702055c136c0a8 1.21.10 claude/fork-next-37-1.21.10
+i39.1.21.11 a597356ff596b1ebc71e87e0d1faf189b18e3110 1.21.11 claude/fork-next-37-1.21.11
+i39.26.1 524bb38fd0bb791fee19c4ddb5a09a954e48ac31 26.1.2 claude/fork-next-37-26.1
+i39.26.2 a6053c2a1ae264753e8ae4715c8194aafbf7ff75 26.2 claude/fork-next-37-26.2
