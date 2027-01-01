@@ -189,6 +189,9 @@ public final class SwarmWork {
     private static final int DONE_TICKS = 10;
     private static final int BLOCKED_TICKS = 60;
     private static final int STUCK_TICKS = 600;
+    // whoever clears up goes up and down the whole build for the last few steps, and looks for a way to each of them in vain
+    // before it's through the wall. each one who took over from there began at the beginning
+    private static final int STUCK_CLEARING_UP_TICKS = 4 * STUCK_TICKS;
     // further away than this it is still coming
     private static final double NEAR = 8;
     // a game that stood still hears much at once. more than this is of no use to anybody
@@ -526,7 +529,7 @@ public final class SwarmWork {
                 return how;
             }
         }
-        return now - this.bestAt >= STUCK_TICKS ? stuck(NO_WAY) : null;
+        return now - this.bestAt >= (this.task.steps.isEmpty() ? STUCK_TICKS : STUCK_CLEARING_UP_TICKS) ? stuck(NO_WAY) : null;
     }
 
     private void report(final long newest, final long now) {
