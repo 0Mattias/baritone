@@ -71,6 +71,7 @@ import org.junit.Test;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -1667,35 +1668,81 @@ public class SwarmGroundTest {
      */
     @Test
     public void goesOnUpFromAYard() {
-        final BlockState[][][] castle = new BlockState[6][6][12];
-        for (int x = 0; x < 6; x++) {
-            for (int z = 0; z < 6; z++) {
-                Arrays.fill(castle[x][z], Blocks.AIR.defaultBlockState());
-                final int high = x == 0 && z == 0 ? 12 : x % 5 == 0 || z % 5 == 0 ? 3 : 0;
-                for (int y = 0; y < high; y++) {
-                    castle[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
-                    this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
-                }
-            }
-        }
-        this.yard.file("castle.schem", castle);
-        this.yard.put(6, 75, 6, Blocks.DIRT);
-        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
-        this.yard.stand(8, 64, 8);
-        this.start(SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 76, 13), null, List.of(), false, List.of(new int[]{6, 75, 6})));
+        this.castle(12, 75);
         PathingCommand command = this.builderTick(false);
         for (int tick = 0; tick < 20 && !this.mayClimbTo(command, 70); tick++) {
             command = this.builderTick(true);
         }
         assertTrue("up there it goes", this.mayClimbTo(command, 70));
         for (int y = 64; y < 68; y++) {
-            this.ground.isPlacing(new BlockPos(8, y, 8), new ItemStack(Items.DIRT));
-            this.yard.put(8, y, 8, Blocks.DIRT);
-            this.builder.onFooting(new BetterBlockPos(8, y, 8));
-            this.yard.stand(8, y + 1, 8);
+            this.climbsOnto(y);
             command = this.builderTick(false);
             assertTrue("and on from " + y, this.mayClimbTo(command, 70));
         }
+    }
+
+    /**
+     * What was left on top of the tower was too far away to count as near, and the step that it had just climbed on did. So that
+     * went first, and up it went again, one higher each time
+     */
+    @Test
+    public void goesOnUpToWhatIsFarAboveIt() {
+        this.yard.set(this.yard.settings.distanceTrim, true);
+        this.castle(24, 87);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown")); // that way there was none
+        for (int y = 64; y < 67; y++) {
+            this.climbsOnto(y);
+            for (int tick = 0; tick < 3; tick++) {
+                final Goal goal = this.builderTick(false).goal;
+                assertTrue("on from " + y + ": " + goal, goal.toString().contains("y=87") && !goal.toString().contains("y=6"));
+            }
+        }
+    }
+
+    /**
+     * A step had come back twice, so it gave up on those outside. As long as there weren't any fewer it then did so right away
+     */
+    @Test
+    public void triesAgainToTakeDownWhatCameBack() {
+        this.castle(24, 87);
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "takesFootingDown", false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "cameBack", new HashMap<>(Map.of(new BetterBlockPos(8, 64, 8), 2)));
+        this.builderTick(false);
+        assertEquals(true, TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "cameBack", new HashMap<>(Map.of(new BetterBlockPos(8, 64, 8), 4)));
+        this.builderTick(false);
+        assertEquals("twice more", false, TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+    }
+
+    /**
+     * A yard with a wall around it and a tower in the corner, all built, with one step left beside the tower. It stands in the yard
+     */
+    private void castle(final int high, final int left) {
+        final BlockState[][][] castle = new BlockState[6][6][high];
+        for (int x = 0; x < 6; x++) {
+            for (int z = 0; z < 6; z++) {
+                Arrays.fill(castle[x][z], Blocks.AIR.defaultBlockState());
+                for (int y = 0; y < (x == 0 && z == 0 ? high : x % 5 == 0 || z % 5 == 0 ? 3 : 0); y++) {
+                    castle[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("castle.schem", castle);
+        this.yard.put(6, left, 6, Blocks.DIRT);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.stand(8, 64, 8);
+        this.start(SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 64 + high, 13), null, List.of(), false, List.of(new int[]{6, left, 6})));
+    }
+
+    private void climbsOnto(final int y) {
+        this.ground.isPlacing(new BlockPos(8, y, 8), new ItemStack(Items.DIRT));
+        this.yard.put(8, y, 8, Blocks.DIRT);
+        this.builder.onFooting(new BetterBlockPos(8, y, 8));
+        this.yard.stand(8, y + 1, 8);
     }
 
     private boolean mayClimbTo(final PathingCommand command, final int y) {

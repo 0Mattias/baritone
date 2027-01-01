@@ -334,6 +334,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private volatile Long2IntOpenHashMap comesBack = new Long2IntOpenHashMap(); // see noteWhatComesBack. replaced and never changed, searches read it
     private final Map<BetterBlockPos, Integer> cameBack = new HashMap<>(); // of those the steps, since the last block that hadn't been right before
     private int stepsCameBack; // all together
+    private final Map<BetterBlockPos, Integer> cameBackBefore = new HashMap<>(); // when he last started on those beside the build. or he'd give up right away, each time
     private int stepsNoted;
     private boolean notedToPlace;
     private static final int NEAR_A_STEP = 2;
@@ -3720,6 +3721,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             }
             takesFootingDown = true;
             ticksNowhereNew = 0;
+            cameBackBefore.clear();
+            cameBackBefore.putAll(cameBack);
             beenTakingDown.clear();
             opensToGetOut = false;
             ticksTakingDown = 0;
@@ -3769,7 +3772,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         boolean isSomewhereNew = part && tidies && beenTakingDown.add(new BlockPos(ctx.playerFeet()));
         ticksNowhereNew = isSomewhereNew ? 0 : ticksNowhereNew + 1;
-        boolean givesUp = calcFailed || part && tidies && ticksNowhereNew > MAX_TICKS_NOWHERE_NEW || part && tidies && cameBack.values().stream().anyMatch(times -> times >= GOES_BACK_AND_FORTH) || climbedOn.size() > climbedOnBefore + MAX_CLIMBED_ON || !Baritone.settings().allowBreak.value || ++ticksTakingDown > (climbsToFooting ? 3 : 1) * MAX_TICKS_TAKING_DOWN;
+        boolean givesUp = calcFailed || part && tidies && ticksNowhereNew > MAX_TICKS_NOWHERE_NEW || part && tidies && cameBack.entrySet().stream().anyMatch(step -> step.getValue() - cameBackBefore.getOrDefault(step.getKey(), 0) >= GOES_BACK_AND_FORTH) || climbedOn.size() > climbedOnBefore + MAX_CLIMBED_ON || !Baritone.settings().allowBreak.value || ++ticksTakingDown > (climbsToFooting ? 3 : 1) * MAX_TICKS_TAKING_DOWN;
         if (givesUp && !climbedOn.isEmpty() && climbedOn.size() < footing.size() && Baritone.settings().allowBreak.value) {
             // then at least the new ones go, or there'd be more left than before
             leavesFooting(bcc, footing.keySet().stream().filter(pos -> !climbedOn.contains(pos)).collect(Collectors.toSet()));
@@ -4320,18 +4323,18 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * Whether those are only what we've put down to climb on, and there's something to place high above them. Each new one
-     * is put there twice before it's a step, so a column of twenty would go up and down forty times. Once that is done they
-     * go before we leave for the next tower, or we'd have to come back up here
+     * Whether those are only what we've put down to climb on, and there's something to place high above them, or for the one
+     * that clears up another step. Each new one is put there twice before it's a step, so a column of twenty would go up and
+     * down forty times. Once that is done they go before we leave for the next tower, or we'd have to come back up here
      */
     private boolean isOnlyTheWayUp(BuilderCalculationContext bcc, Set<BetterBlockPos> near) {
-        if (part || !near.stream().allMatch(pos -> footing.containsKey(pos) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))) {
+        if (part && !tidies || !near.stream().allMatch(pos -> (part || footing.containsKey(pos)) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))))) {
             return false;
         }
         int lowest = near.stream().mapToInt(pos -> pos.y).min().getAsInt();
         BlockPos at = ctx.player().blockPosition();
         return incorrectPositions.stream().anyMatch(pos -> pos.y > lowest + HIGH_ABOVE && new BlockPos(pos.x, at.getY(), pos.z).distSqr(at) <= NEAR_BY
-                && bcc.bsi.get0(pos).getBlock() instanceof AirBlock);
+                && (part || bcc.bsi.get0(pos).getBlock() instanceof AirBlock));
     }
 
     private void recalcNearby(BuilderCalculationContext bcc) {
@@ -4575,6 +4578,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (tidies && steps < fewestToGo) { // he gets on, so the way that he goes up is as good as any
             fewestToGo = steps;
             cameBack.clear();
+            cameBackBefore.clear();
             stepsNoted = -1;
         }
     }
