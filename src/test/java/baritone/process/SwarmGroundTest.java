@@ -1552,6 +1552,39 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Up in the tip of a tower that was closed by then, so there was no way around the wall to look for
+     */
+    @Test
+    public void goesThroughTheWallToWhatIsShutIn() {
+        final BlockState[][][] tower = new BlockState[5][5][8];
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                for (int y = 0; y < 8; y++) {
+                    final boolean isWall = x == 0 || x == 4 || z == 0 || z == 4 || y == 0 || y == 4 || y == 7;
+                    tower[x][z][y] = (isWall ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    this.yard.put(5 + x, 64 + y, 5 + z, tower[x][z][y].getBlock());
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.put(7, 69, 7, Blocks.DIRT);
+        this.yard.put(7, 65, 7, Blocks.DIRT);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(2, 64, 2);
+        final SwarmTask task = SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 12, 76, 12), null, List.of(), false, List.of(new int[]{7, 69, 7}, new int[]{7, 65, 7}));
+        this.start(task);
+        PathingCommand command = this.builderTick(false);
+        for (int i = 0; i < 4 && (command.goal == null || !command.goal.toString().contains("y=69")); i++) {
+            command = this.builderTick(false);
+        }
+        assertTrue(command.goal + "", command.goal.toString().contains("y=69"));
+        assertEquals("first around it", COST_INF, ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(5, 69, 7, Blocks.OAK_PLANKS.defaultBlockState()), 0);
+        command = this.builderTick(true);
+        assertTrue("not to the low one: " + command.goal, command.goal.toString().contains("y=69"));
+        assertTrue("through it", ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(5, 69, 7, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF);
+    }
+
+    /**
      * Four of them at a keep went down after each part for what they had left standing there, and dug their way up again through
      * its walls
      */
