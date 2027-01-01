@@ -52,8 +52,9 @@ def waits(b, what, plan, rows):
         out = []
         for k in range(a + 1, z + 1):
             t, at, new, right, over = rows[k]
+            if not new and t - rows[k - 1][0] < 1 and k < z: continue  # he is watched four times a second at the end
             out.append(f"{t:.0f} {right}/{over} @{at and ','.join(f'{v:.0f}' for v in at)}" + "".join(f" {'!' if p in plan else ''}{p[0]},{p[1]},{p[2]} {K.base(o)[:9]}>{K.base(n)[:9]}" for p, o, n in new[:7]))
-        text = " | ".join(out); b.lab.say(f"    WAIT {rows[a][0]:.0f} to {rows[z][0]:.0f} s (right ones/too many): " + (text if len(text) < 9000 else text[:5000] + " ... " + text[-4000:]))
+        text = " | ".join(out); b.lab.say(f"    WAIT {rows[a][0]:.0f} to {rows[z][0]:.0f} s (right ones/too many): " + (text if len(text) < 30000 else text[:15000] + " ... " + text[-15000:]))
 
 
 def run(lab, more):
