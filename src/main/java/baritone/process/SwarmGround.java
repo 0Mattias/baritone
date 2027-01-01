@@ -837,7 +837,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.takes = this.scaffolding.stream().filter(pos -> !this.stays.contains(pos)).map(BlockPos::of)
                 .filter(pos -> pos.distSqr(eyes) <= (reach + 1) * (reach + 1) && task.off.stream().noneMatch(box -> box.has(pos.getX(), pos.getY(), pos.getZ()))
                         && this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))
-                        && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !standsOn(ctx, pos, false)
+                        && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !standsOn(ctx, pos, true) && !this.needsItUnderFoot(pos)
                         && RotationUtils.reachable(ctx, pos, reach).isPresent())
                 .max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
         if (this.takes == null) {
@@ -846,6 +846,12 @@ final class SwarmGround implements SwarmWork.Ground {
         this.builder().dropPart();
         walk.take(this.takes);
         return true;
+    }
+
+    // one foot may still be on it, as long as the other block holds us too
+    private boolean needsItUnderFoot(final BlockPos step) {
+        final BetterBlockPos below = ctx.playerFeet().below();
+        return step.equals(below) || standsOn(ctx, step, false) && !MovementHelper.canWalkOn(ctx, below);
     }
 
     /**
