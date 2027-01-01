@@ -231,7 +231,7 @@ final class SwarmPlan implements ISchematic {
                 .allMatch(pos -> this.isOutOfTheWalls(pos.getX(), pos.getY(), pos.getZ()) || this.isPlannedAt(pos.getX(), pos.getY(), pos.getZ()));
     }
 
-    private boolean isPlannedAt(final int x, final int y, final int z) {
+    boolean isPlannedAt(final int x, final int y, final int z) {
         final BlockState wanted = this.building.has(x, y, z) ? this.plan.getDirect(x - this.building.minX, y - this.building.minY, z - this.building.minZ) : null;
         return wanted != null && !wanted.isAir();
     }
