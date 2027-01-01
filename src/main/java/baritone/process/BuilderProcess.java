@@ -4342,7 +4342,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         } else if (bentNow.add(BetterBlockPos.longHash(pos))) {
                             bent.addTo(BetterBlockPos.longHash(pos), 1);
                         }
-                        if (!part) {
+                        if (!part || tidies) { // what others change says nothing about us
                             noteGettingOn(pos, current, isRight);
                         }
                         if (desired.getBlock() instanceof AbstractFurnaceBlock) {
@@ -4432,7 +4432,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * without a door that one is through the wall, which is closed again from outside
      */
     private void noteWhatComesBack(BuilderCalculationContext bcc) {
-        if (part || stepsNoted == stepsCameBack && notedToPlace == keepsSteps) {
+        if (part && !tidies || stepsNoted == stepsCameBack && notedToPlace == keepsSteps) {
             return;
         }
         notedToPlace = keepsSteps;
@@ -4471,7 +4471,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return false;
         }
         if (changed.getOrDefault(pos, 0) >= CHANGED_TOO_OFTEN) {
-            return goFirst.stream().anyMatch(other -> other.y > pos.y);
+            return part ? !goFirst.isEmpty() : goFirst.stream().anyMatch(other -> other.y > pos.y); // or behind a wall: a step up, down again, and so on for minutes
         }
         BetterBlockPos feet = ctx.playerFeet();
         if (part || !footing.containsKey(pos) || pos.y >= feet.y) {
