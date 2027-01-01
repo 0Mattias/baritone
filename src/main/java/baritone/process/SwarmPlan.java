@@ -51,15 +51,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongPredicate;
 import java.util.stream.Stream;
 
 /**
@@ -124,6 +127,7 @@ final class SwarmPlan implements ISchematic {
     private static final double EYES = 1.62;
     private static final int LOOKS_ALONG = 40;
     private static final int TOWER = 12; // from here on there's more than one floor
+    private final List<Set<Long>> oneByOne = new ArrayList<>(); // of those, as far as somebody has asked
     private volatile Set<Long> rooms; // searches read it. whole once it's there
     private Set<Long> walkable;
     private Set<String> materials;
@@ -342,19 +346,23 @@ final class SwarmPlan implements ISchematic {
      * had fallen down on five of them each of four bots walked to in vain, one after the other, once a castle was whole
      */
     boolean isOutOfReach(final ItemEntity drop) {
+        return this.isOutOfReach(drop, (x, y, z) -> null);
+    }
+
+    boolean isOutOfReach(final ItemEntity drop, final Count.BlockGetter world) {
         final BlockPos at = drop.blockPosition();
         if (at.getY() < this.building.minY + FROM_THE_GROUND || at.getX() < this.building.minX || at.getX() > this.building.maxX || at.getZ() < this.building.minZ || at.getZ() > this.building.maxZ
                 || this.building.volume() > MAX_ROOMS) {
             return false; // there may be a hill beside it
         }
-        final Set<Long> walkable = this.walkable();
+        final Set<Long> walkable = this.walkable(world);
         return !walkable.contains(at.asLong()) && !walkable.contains(at.above().asLong()); // on half a slab it lies in that
     }
 
     /**
      * Where feet get to from beside it once all of it is built
      */
-    private Set<Long> walkable() {
+    private Set<Long> walkable(final Count.BlockGetter world) {
         if (this.walkable != null) {
             return this.walkable;
         }
@@ -363,8 +371,9 @@ final class SwarmPlan implements ISchematic {
         final Deque<BlockPos> next = new ArrayDeque<>();
         for (int x = box.minX; x <= box.maxX; x++) {
             for (int z = box.minZ; z <= box.maxZ; z++) {
-                for (int y = this.building.minY; y < this.building.minY + FROM_THE_GROUND; y++) { // nobody knows how high the ground is
-                    if ((x == box.minX || x == box.maxX || z == box.minZ || z == box.maxZ) && found.add(BlockPos.asLong(x, y, z))) {
+                for (int y = this.building.minY; y <= box.maxY && (x == box.minX || x == box.maxX || z == box.minZ || z == box.maxZ); y++) { // with a cellar the ground is further up
+                    final BlockState below = y < this.building.minY + FROM_THE_GROUND ? null : world.get(x, y - 1, z);
+                    if ((y < this.building.minY + FROM_THE_GROUND || below != null && !below.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) && found.add(BlockPos.asLong(x, y, z))) {
                         next.add(new BlockPos(x, y, z));
                     }
                 }
@@ -470,21 +479,35 @@ final class SwarmPlan implements ISchematic {
     /**
      * All of the rooms without a way out that something to climb on is left in
      */
-    Set<Long> roomsWith(final Stream<BetterBlockPos> steps) {
+    LongPredicate roomsWith(final Stream<BetterBlockPos> steps) {
         final Set<Long> all = this.rooms();
-        final Set<Long> found = new HashSet<>();
+        final Set<Set<Long>> found = Collections.newSetFromMap(new IdentityHashMap<>());
+        steps.forEach(pos -> Stream.of(pos, pos.below()).filter(at -> all.contains(at.asLong())).forEach(at -> found.add(this.roomAt(at, all))));
+        return at -> found.stream().anyMatch(room -> room.contains(at));
+    }
+
+    // it's asked for with every search, and a hall of thirty by thirty took as long as a whole tick
+    private Set<Long> roomAt(final BlockPos at, final Set<Long> all) {
+        for (final Set<Long> room : this.oneByOne) {
+            if (room.contains(at.asLong())) {
+                return room;
+            }
+        }
+        final Set<Long> room = new HashSet<>();
         final Deque<BlockPos> next = new ArrayDeque<>();
-        steps.forEach(pos -> Stream.of(pos, pos.below()).filter(at -> all.contains(at.asLong()) && found.add(at.asLong())).forEach(next::add));
+        room.add(at.asLong());
+        next.add(at);
         while (!next.isEmpty()) {
             final BlockPos pos = next.poll();
             for (final Direction side : Direction.values()) {
                 final BlockPos beside = pos.relative(side);
-                if (all.contains(beside.asLong()) && found.add(beside.asLong())) {
+                if (all.contains(beside.asLong()) && room.add(beside.asLong())) {
                     next.add(beside);
                 }
             }
         }
-        return found;
+        this.oneByOne.add(room);
+        return room;
     }
 
     /**
@@ -525,6 +548,14 @@ final class SwarmPlan implements ISchematic {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether such a block belongs there, whichever way it will look
+     */
+    boolean comesThere(final int x, final int y, final int z, final BlockState block) {
+        final BlockState wanted = this.building.has(x, y, z) ? this.planned(x, y, z, block) : null;
+        return wanted != null && wanted.getBlock() == block.getBlock() || this.isRightThere(x, y, z, block);
     }
 
     void borrows(final Set<Long> borrowed) {
