@@ -1609,7 +1609,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     BlockState curr = bcc.bsi.get0(x, y, z);
                     if (!(curr.getBlock() instanceof AirBlock) && !(curr.getBlock() == Blocks.WATER || curr.getBlock() == Blocks.LAVA) && !isRight(bcc, x, y, z, curr, desired) && !isPartOf(curr, desired) && mayBreakFor(bcc, x, y, z, curr, desired) && (!waterFirst(bcc, x, y, z) || opensWayUnderDam(bcc, center, x, y, z)) && !bcc.isPossiblyProtected(x, y, z) && !onlyOnesToClickOn.contains(BetterBlockPos.longHash(x, y, z))) {
                         BetterBlockPos pos = new BetterBlockPos(x, y, z);
-                        if (staysForNow(bcc, pos, curr, desired) || keepsSteps && isStep(pos, curr, desired) || waitsForOneAbove(pos, curr, desired) || keepsFooting && isFooting(curr, desired)) {
+                        if (staysForNow(bcc, pos, curr, desired) || keepsSteps && isStep(pos, curr, desired) || waitsForOneAbove(pos, curr, desired) || keepsFooting && isFooting(curr, desired) || holdsSomebody(pos)) {
                             continue;
                         }
                         Optional<Rotation> rot = RotationUtils.reachable(ctx, pos, ctx.playerController().getBlockReachDistance());
@@ -3790,7 +3790,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         if (isSafeToCancel && standsStill()) {
             // what is furthest away first, and what we stand on last
-            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !(pos.equals(below) && hangsHigh(bcc, pos))).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
+            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !(pos.equals(below) && hangsHigh(bcc, pos)) && !holdsSomebody(pos)).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
             comesDownAgain &= climbedOn.contains(below) && mayTakeDown(bcc, below) && !hangsHigh(bcc, below); // or it would take away each new one that it puts on top of that
             if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && seenFromHere(below).isPresent()) {
@@ -3954,6 +3954,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             together.stream().filter(pos -> pos.y == highest).forEach(tops::add);
         }
         return tops;
+    }
+
+    /**
+     * One of several took a step away from under somebody else, high up on a keep, who fell to death
+     */
+    private boolean holdsSomebody(BetterBlockPos pos) {
+        return part && SwarmGround.standsOn(ctx, pos, true);
     }
 
     private boolean mayTakeDown(BuilderCalculationContext bcc, BetterBlockPos pos) {
