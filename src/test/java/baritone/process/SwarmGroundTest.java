@@ -1650,6 +1650,37 @@ public class SwarmGroundTest {
     }
 
     /**
+     * The ball on a castle's spire hangs free. One of them put a step below it, took that out again, and that went on for minutes
+     */
+    @Test
+    public void keepsTheStepUnderWhatHangsFree() {
+        final BlockState[][][] spire = new BlockState[3][3][5];
+        for (int x = 0; x < 3; x++) {
+            for (int z = 0; z < 3; z++) {
+                final int beside = Math.abs(x - 1) + Math.abs(z - 1);
+                for (int y = 0; y < 5; y++) {
+                    final boolean stands = y == 0 || y == 1 && beside > 0 || y == 2 && beside == 1;
+                    spire[x][z][y] = (stands || y == 4 && beside == 0 ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if (stands) {
+                        this.yard.put(4 + x, 64 + y, 4 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("spire.schem", spire);
+        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.DIRT, 5));
+        for (final boolean step : new boolean[]{false, true}) {
+            this.yard.stand(step ? 5 : 4, 67, 5);
+            this.yard.put(5, 66, 5, step ? Blocks.DIRT : Blocks.AIR);
+            this.start(SwarmTask.build(step ? "a" : "b", "spire.schem", new int[]{4, 64, 4}, new SwarmBox(4, 64, 4, 6, 68, 6), null, List.of()));
+            final PathingCommand command = this.builderTick(false);
+            assertNotNull(step + "", command.goal);
+            assertTrue(command.goal + "", command.goal.isInGoal(5, 69, 5));
+        }
+    }
+
+    /**
      * Whoever was in there while somebody else closed the ceiling dug their way out
      */
     @Test
