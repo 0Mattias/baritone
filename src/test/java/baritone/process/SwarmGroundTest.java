@@ -2786,6 +2786,10 @@ public class SwarmGroundTest {
             command = this.builderTick(false);
         }
         assertTrue(command.goal + "", command.goal != null && !command.goal.toString().contains("GoalBreak"));
+        // it had closed it, and opened it once more to get to them
+        ((Map<BetterBlockPos, Integer>) TestBaritone.get(BuilderProcess.class, this.builder, "undone")).put(hole, 2);
+        command = this.builderTick(false);
+        assertTrue(command.goal + "", command.goal != null && command.goal.toString().contains("GoalBreak"));
     }
 
     /**
