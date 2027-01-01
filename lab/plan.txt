@@ -1,3 +1,4 @@
-# ninety-first run: why two of four sit in a closed room of a keep for good, and what stays at a round tower
-O-keep*10 | crews | i62 | --kinds keep --limit 1000 --small
-O-round*4 | crews | i62 | --kinds round --limit 1000 --small
+# ninety-second run: four bots at big builds with group 40 as it stands now
+P-keep*10 | crews | i63 | --kinds keep --limit 1000 --small
+P-round*6 | crews | i63 | --kinds round --limit 1000 --small
+P-castle*3 | crews | i63 | --kinds castle --limit 2700 --small
