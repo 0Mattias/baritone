@@ -167,8 +167,8 @@ pub enum Act {
     /// Walk to within `near` blocks of `to`.
     Go { to: Spot, near: u32, /** Without breaking or placing anything on the way. A bot that finds no way like that is stuck. */ #[serde(default, skip_serializing_if = "std::ops::Not::not")] gently: bool },
     /// Make `area` as the plan in `file` says, with the plan's lowest corner at `corner`. Every bot has that file itself. `off` are
-    /// the parts of others: no digging and no scaffolding there. With `leave`, what it has climbed on stays when the only way to
-    /// it leads through what is built, and the bot is stuck with no way.
+    /// the parts of others: no digging and no scaffolding there. With `leave` it doesn't go for what it has climbed on once all
+    /// of it is built, and is stuck with no way.
     Build { file: String, corner: Spot, area: Area, /** CRC-32 of the planner's own copy of the file, as 8 hex digits. */ #[serde(default, skip_serializing_if = "Option::is_none")] sum: Option<String>, #[serde(default, skip_serializing_if = "Vec::is_empty")] off: Vec<Area>, #[serde(default, skip_serializing_if = "std::ops::Not::not")] leave: bool },
     /// Harvest what is ripe and plant what is bare, until nothing is left to do. `area` holds the soil and the crops.
     Farm { area: Area, /** The only thing to plant there. */ #[serde(default, skip_serializing_if = "Option::is_none")] seeds: Option<String> },

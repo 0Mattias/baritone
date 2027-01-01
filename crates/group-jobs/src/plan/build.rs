@@ -233,7 +233,8 @@ impl Build {
             }
             // Some of it may only be possible once the part beside it stands. Running out counts too when nothing got better since
             // the last time: whoever has to break glass to get out again would fetch new glass for ever.
-            // All of it stands, and it couldn't get to a step of its own without digging through that. Those go at the end.
+            // All of it stands, but for what it has climbed on. Going down for that after each part they dug their way up again
+            // through the walls, so at a big build all of that goes at the end.
             On::Stuck(Why::NoWay) if self.round == 0 && p.only.is_none() && self.site.want.len() > LARGE && r.need.is_empty() => p.tries = TRIES,
             On::Stuck(why) if why == Why::NoWay || why == Why::Out && !desk.stores.unknown() => {
                 if why == Why::NoWay { p.not_before = desk.now + 200; }
