@@ -4339,7 +4339,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     int z = center.z + dz;
                     BlockState current = bcc.bsi.get0(x, y, z);
                     BlockState desired = bcc.getSchematic(x, y, z, current);
-                    if (desired == null && part && tidies && !wrong.isEmpty() && wrong.containsKey(new BetterBlockPos(x, y, z))) { // beside the build the plan only knows a step while it's there
+                    if (desired == null && part && !wrong.isEmpty() && wrong.containsKey(new BetterBlockPos(x, y, z))) { // beside the build the plan only knows a step while it's there
                         noteGettingOn(new BetterBlockPos(x, y, z), current, true);
                     }
                     if (desired != null) {
@@ -4363,9 +4363,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         } else if (bentNow.add(BetterBlockPos.longHash(pos))) {
                             bent.addTo(BetterBlockPos.longHash(pos), 1);
                         }
-                        if (!part || tidies) {
-                            noteGettingOn(pos, current, isRight);
-                        }
+                        noteGettingOn(pos, current, isRight);
                         if (desired.getBlock() instanceof AbstractFurnaceBlock) {
                             noteFurnace(pos, current);
                         }
