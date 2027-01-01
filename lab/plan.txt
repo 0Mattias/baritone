@@ -1,24 +1,7 @@
 # eighty-third run: group 38 as the review reads it: all seven versions, one alone, four bots, and five new shapes by four
-Z-1.21.4 | versions | i54 | start 1 3 10
-Z-1.21.5 | versions | i54.1.21.5 | start 1 3 10
-Z-1.21.8 | versions | i54.1.21.8 | start 1 3 10
-Z-1.21.10 | versions | i54.1.21.10 | start 1 3 10
-Z-1.21.11 | versions | i54.1.21.11 | start 1 3 10
-Z-26.1 | versions | i54.26.1 | start 1 3 10
-Z-26.2 | versions | i54.26.2 | start 1 3 10
-Z-castle4s*3 | known_S7 | i54 | castle4s --seconds 3300
-Z-random*3 | known_P | i54 | random --n 66 --first 2{i}00
-Z-keep4s | known_S7 | i54 | keep4s
-Z-hall0 | known_B5 | i54 | hall0,keep4
-Z-castle0 | known_B5 | i54 | castle0 --seconds 3300
-Z-houses | together | i54 | 5.2 5.3 5.4 5.9 5.13 --rounds 3
-Z-holes | known_E | i54 | holes,rooms,shell,box
-Z-corner | corner | i54 | --n 10
-Z-portal | skills | i54.26.1 | --only step_nether --times 40
-Z-shapes*3 | crews | i54 | --kinds dome,pyramid,round,bridge,ship --limit 1200 --small
-Z-keep*4 | crews | i54 | --kinds keep --limit 1500 --small
-Z-castle*3 | crews | i54 | --kinds castle --limit 2400 --small
-Z-hall*2 | crews | i54 | --kinds hall --limit 1800 --small
-Z-log4*2 | known_D7 | i54 | crew --only log9wall --modes whole --crew 4 --n 6
-Z-house*2 | known_G4 | i54 | --kinds house --crews 4 --n 10 --first {i}0 --minutes 45 --limit 300
-Z-heap4 | known_G5 | i54 | --seeds 0,1,2,3,4,5,6,7,8,9,10,11 --crews 4 --bots 4 --limit 180 --minutes 34
+A-castle4s*4 | known_S7 | h36 | castle4s --seconds 3300
+A-castle0*3 | known_B5 | h36 | castle0 --seconds 3300
+B-castle4s*4 | known_S7 | j37 | castle4s --seconds 3300
+B-castle0*3 | known_B5 | j37 | castle0 --seconds 3300
+C-castle4s*4 | known_S7 | i54 | castle4s --seconds 3300
+C-castle0*3 | known_B5 | i54 | castle0 --seconds 3300
