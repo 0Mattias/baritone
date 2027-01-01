@@ -334,6 +334,13 @@ public class CalculationContext {
         return placeBlockCost;
     }
 
+    /**
+     * The same for one that doesn't go under our own feet, so nothing has come below it on our way there
+     */
+    public double costOfPlacingAhead(int x, int y, int z, BlockState current) {
+        return costOfPlacingAt(x, y, z, current);
+    }
+
     public double breakCostMultiplierAt(int x, int y, int z, BlockState current) {
         if (!allowBreak && !allowBreakAnyway.contains(current.getBlock())) {
             return COST_INF;
