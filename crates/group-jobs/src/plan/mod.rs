@@ -134,6 +134,8 @@ impl Desk<'_> {
 /// As far as a bot is sure to have the land loaded.
 /// Nobody goes down further than this for a moment without work.
 const STAY_UP: i32 = 4;
+/// At a small build the next part is ready in a few seconds. Two climbed down from a roof, which took as long, and up again.
+const STAY_FOR: i64 = 200;
 const SIGHT: f64 = 96.;
 
 fn cold(task: Task, leases: &BTreeMap<Task, Lease>, bots: &BTreeMap<String, Bot>, rules: &Rules, now: i64) -> bool {
@@ -198,12 +200,14 @@ pub struct Boss {
     /// The first tick. Until every order of a controller from before has run out, nothing starts.
     since: Option<i64>,
     pulled: i64,
+    /// Since when nobody has had any work for it.
+    idle: BTreeMap<String, i64>,
     notes: Vec<Note>,
 }
 
 impl Boss {
     pub fn new(rules: Rules, stores: Stores) -> Boss {
-        Boss { rules, bots: BTreeMap::new(), stores, jobs: vec![], leases: BTreeMap::new(), looked: BTreeMap::new(), next: 0, next_job: 1, stopped: false, planned: None, since: None, pulled: i64::MIN / 2, notes: vec![] }
+        Boss { rules, bots: BTreeMap::new(), stores, jobs: vec![], leases: BTreeMap::new(), looked: BTreeMap::new(), next: 0, next_job: 1, stopped: false, planned: None, since: None, pulled: i64::MIN / 2, idle: BTreeMap::new(), notes: vec![] }
     }
     /// Jobs that are given first get their bots first. `who` limits it to some bots. Two jobs can't have the same place: each
     /// only knows of its own parts, so two bots would work on the same one.
@@ -338,7 +342,7 @@ impl Boss {
                 let Some(b) = free.min_by(|a, b| going(b).cmp(&going(a)).then(a.at().flat(to).total_cmp(&b.at().flat(to)))) else { continue };
                 if !going(b) { self.next += 1; acts.insert(b.id.clone(), (0, self.next, Act::Go { to, near: 4, gently: false })); }
             }
-            self.park(&shoo, &mut acts);
+            self.park(now, &shoo, &mut acts);
         }
         // Whoever has nothing to do is told so, and so is everybody after a stop, also while they can't answer.
         for id in self.bots.keys() {
@@ -399,9 +403,11 @@ impl Boss {
     }
 
     /// Bots without work go out of the way of those that have some.
-    fn park(&mut self, shoo: &[String], acts: &mut BTreeMap<String, (JobId, Task, Act)>) {
+    fn park(&mut self, now: i64, shoo: &[String], acts: &mut BTreeMap<String, (JobId, Task, Act)>) {
         let grounds: Vec<(Area, bool, bool)> = self.jobs.iter().filter(|r| !r.stage.over()).filter_map(|r| Some((r.job.ground()?, r.job.soon(), r.job.big()))).collect();
         let mut idle: Vec<String> = self.bots.values().filter(|b| b.here() && !acts.contains_key(&b.id)).map(|b| b.id.clone()).collect();
+        self.idle.retain(|b, _| idle.contains(b));
+        for b in &idle { self.idle.entry(b.clone()).or_insert(now); }
         // Four of them in one hole of a floor pushed each other to and fro and nobody got through. Whoever is on its way goes on first.
         idle.sort_by_key(|b| !matches!(&self.bots[b].order, Some(o) if matches!(o.act, Act::Go { .. }) && matches!(self.bots[b].on(o.task), On::NotYet | On::Going)));
         for b in idle {
@@ -419,7 +425,7 @@ impl Boss {
                 continue
             };
             // From the top of a keep to the ground, and up again for the last of its roof, takes longer than that roof.
-            if p.y > g.min.y + STAY_UP && !shoo.contains(&b) && (*soon || *big && self.bots.values().any(|o| o.id != b && o.at().y > g.min.y + STAY_UP && g.grow(1, 2, 3).has(o.at()) && acts.get(&o.id).is_some_and(|a| matches!(a.2, Act::Go { .. })))) { continue; }
+            if p.y > g.min.y + STAY_UP && !shoo.contains(&b) && (*soon || now - self.idle[&b] < STAY_FOR || *big && self.bots.values().any(|o| o.id != b && o.at().y > g.min.y + STAY_UP && g.grow(1, 2, 3).has(o.at()) && acts.get(&o.id).is_some_and(|a| matches!(a.2, Act::Go { .. })))) { continue; }
             let (w, e, n, s) = (p.x - g.min.x, g.max.x - p.x, p.z - g.min.z, g.max.z - p.z);
             let y = g.min.y;
             let mut out = [(w, Pos { x: g.min.x - 4, y, z: p.z }), (e, Pos { x: g.max.x + 4, y, z: p.z }), (n, Pos { x: p.x, y, z: g.min.z - 4 }), (s, Pos { x: p.x, y, z: g.max.z + 4 })];
