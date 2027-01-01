@@ -97,6 +97,25 @@ public class SwarmPlanTest {
         assertTrue("past the window", part.isBehindAWall(X + 5, Y, Z + 1, step));
     }
 
+    /**
+     * At a hall it ran to and fro along the edge of the roof for two minutes, for the steps below that
+     */
+    @Test
+    public void doesNotSeeThroughARoofOfStairs() {
+        final BlockState[][][] roof = new BlockState[7][3][4];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 3; z++) {
+                for (int y = 0; y < 4; y++) {
+                    roof[x][z][y] = y == 3 ? Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH) : Blocks.AIR.defaultBlockState();
+                }
+            }
+        }
+        final SwarmPlan part = new SwarmPlan(new StaticSchematic(roof), new int[]{X, Y, Z}, new SwarmBox(X, Y, Z, X + 6, Y + 3, Z + 2), this.scaffolding);
+        assertTrue("from the roof", part.isBehindAWall(X + 3, Y + 4, Z + 1, new BlockPos(X + 3, Y, Z - 1)));
+        assertFalse("from over the edge", part.isBehindAWall(X + 3, Y + 4, Z - 1, new BlockPos(X + 3, Y, Z - 1)));
+        assertFalse("from below", part.isBehindAWall(X + 3, Y, Z + 1, new BlockPos(X + 3, Y, Z - 1)));
+    }
+
     @Test
     public void knowsWhatIsHighOutside() {
         final BlockState[][][] tower = new BlockState[7][7][7];
