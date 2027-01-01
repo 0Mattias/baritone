@@ -93,6 +93,7 @@ final class SwarmPlan implements ISchematic {
      * Where it put something to stand on, see {@link BlockPos#asLong}. Others look at it on their threads
      */
     private final Set<Long> scaffolding;
+    private Set<Long> borrowed = Collections.emptySet(); // and those of them that are something it builds with, for want of dirt
     /**
      * Parts that others are at work on
      */
@@ -441,6 +442,10 @@ final class SwarmPlan implements ISchematic {
         return true;
     }
 
+    void borrows(final Set<Long> borrowed) {
+        this.borrowed = borrowed;
+    }
+
     /**
      * Whether that's just a block, and as good to climb on as dirt for somebody who has run out of that
      */
@@ -456,14 +461,14 @@ final class SwarmPlan implements ISchematic {
      * Whether something to climb on stands there, where the plan has nothing or something else
      */
     boolean isInTheWay(final int x, final int y, final int z, final BlockState current) {
-        return this.isInTheWay(x, y, z, current, this.scaffolding.contains(BlockPos.asLong(x, y, z)));
+        return this.isInTheWay(x, y, z, current, false);
     }
 
     /**
-     * @param told whether somebody is known to have put that there to climb on
+     * @param told whether somebody has just said that it has put that there to climb on
      */
     boolean isInTheWay(final int x, final int y, final int z, final BlockState current, final boolean told) {
-        return current != null && !current.isAir() && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || told && isPlain(current))
+        return current != null && !current.isAir() && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || (told || this.borrowed.contains(BlockPos.asLong(x, y, z))) && isPlain(current))
                 && this.whole.has(x, y, z) && !this.isRightThere(x, y, z, current);
     }
 
@@ -489,7 +494,7 @@ final class SwarmPlan implements ISchematic {
             return this.planned(x, y, z, current);
         }
         final boolean goes = current != null && !current.isAir() && this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || isPlain(current))
+                && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || this.borrowed.contains(BlockPos.asLong(x, y, z)) && isPlain(current))
                 && this.off.stream().noneMatch(box -> box.has(x, y, z)) && !this.isRightThere(x, y, z, current)
                 // whoever closes the ceiling takes out what stands below it, no matter whose it is. not before the rooms are known, that takes a while
                 || this.rooms != null && y < this.area.minY && this.area.has(x, this.area.minY, z) && this.isStep(x, y, z, current);
