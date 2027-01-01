@@ -202,9 +202,10 @@ final class SwarmPlan implements ISchematic {
      * end comes through anyway, and out there each step takes another one to get to it
      */
     boolean isHighOutside(final int x, final int y, final int z) {
-        if (y < this.building.minY + FROM_THE_GROUND) {
-            return false;
-        }
+        return y >= this.building.minY + FROM_THE_GROUND && this.isOutOfTheWalls(x, y, z);
+    }
+
+    boolean isOutOfTheWalls(final int x, final int y, final int z) {
         return !this.building.has(x, y, z) || this.outside.computeIfAbsent(y - this.building.minY, this::outsideAt)[(z - this.building.minZ) * this.plan.widthX() + x - this.building.minX];
     }
 
