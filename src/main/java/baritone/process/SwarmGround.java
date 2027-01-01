@@ -18,9 +18,13 @@
 package baritone.process;
 
 import baritone.Baritone;
+import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.schematic.IStaticSchematic;
 import baritone.api.schematic.format.ISchematicFormat;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.utils.IPlayerContext;
 import baritone.api.utils.RotationUtils;
@@ -123,6 +127,9 @@ final class SwarmGround implements SwarmWork.Ground {
     private long allowedAt; // to dig, or to jump down
     private final Set<Long> stays = new HashSet<>(); // of what it could have taken away from where it stands
     private BlockPos takes;
+    private static final int NEAR_A_STEP = 4;
+    private boolean stepsOff;
+    private boolean hasSteppedOff; // or there's nowhere to
     private final Set<Integer> leaveLying = new HashSet<>(); // drops that it didn't get to, or that aren't from building
     private String building; // that it came to last
     private int picksUp; // the drop that it's on its way to
@@ -397,8 +404,8 @@ final class SwarmGround implements SwarmWork.Ground {
         this.limits = this.limitsFor(task);
         if (this.jumpsDown) {
             this.limits = (this.limits == null ? new SwarmLimits(task.off, null, null) : this.limits).falling(this.jump);
-        } else if (task.kind == SwarmTask.Kind.BUILD && !task.steps.isEmpty() && this.limits != null && ctx.player().getHealth() >= HEALTH_FOR_A_FLOOR) {
-            this.limits = this.limits.falling(ONE_FLOOR); // with everybody's steps to take away it goes down from room to room
+        } else if (task.kind == SwarmTask.Kind.BUILD && (task.leave || !task.steps.isEmpty()) && this.limits != null && ctx.player().getHealth() >= HEALTH_FOR_A_FLOOR) {
+            this.limits = this.limits.falling(ONE_FLOOR); // nobody puts stairs into a hatch for it, and everybody's steps stand in all the rooms
         }
     }
 
@@ -689,6 +696,8 @@ final class SwarmGround implements SwarmWork.Ground {
             this.comeTo(task, this.plan);
             this.takes = null;
             this.stays.clear();
+            this.stepsOff = false;
+            this.hasSteppedOff = false;
             if (!task.steps.isEmpty()) {
                 this.scaffolding.clear(); // the rest is for the others
             }
@@ -761,7 +770,7 @@ final class SwarmGround implements SwarmWork.Ground {
             }
         }
         if (task.leave && progress.counted && progress.need.isEmpty() && this.doorsOpen == 0) {
-            if (this.isTakingStepsFromHere(task)) {
+            if (this.isTakingStepsFromHere(task) || this.isSteppingOff(task)) {
                 progress.done = false;
                 progress.extra = Math.max(1, progress.extra);
                 progress.left = Math.max(1, progress.left);
@@ -813,7 +822,7 @@ final class SwarmGround implements SwarmWork.Ground {
         this.takes = this.scaffolding.stream().filter(pos -> !this.stays.contains(pos)).map(BlockPos::of)
                 .filter(pos -> pos.distSqr(eyes) <= (reach + 1) * (reach + 1) && task.off.stream().noneMatch(box -> box.has(pos.getX(), pos.getY(), pos.getZ()))
                         && this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))
-                        && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !this.isStoodOn(pos)
+                        && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !standsOn(ctx, pos, false)
                         && RotationUtils.reachable(ctx, pos, reach).isPresent())
                 .max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
         if (this.takes == null) {
@@ -825,11 +834,42 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     /**
-     * By itself or by somebody else, or somebody is just jumping up there
+     * Whether somebody stands there, or is just jumping up there
      */
-    private boolean isStoodOn(final BlockPos pos) {
+    static boolean standsOn(final IPlayerContext ctx, final BlockPos pos, final boolean onlyOthers) {
         final AABB above = new AABB(pos).inflate(0.3, 0, 0.3).expandTowards(0, 2, 0);
-        return ctx.world().players().stream().anyMatch(player -> !player.isSpectator() && player.getBoundingBox().intersects(above));
+        return ctx.world().players().stream().anyMatch(player -> !(onlyOthers && player == ctx.player()) && !player.isSpectator() && player.getBoundingBox().intersects(above));
+    }
+
+    /**
+     * Up there on a step it's in the way of whoever takes that away at the end
+     */
+    private boolean isSteppingOff(final SwarmTask task) {
+        final SwarmWalkProcess walk = baritone.getSwarmWalkProcess();
+        if (this.stepsOff) {
+            if (walk.state() == SwarmWalkProcess.State.GOING) {
+                return true;
+            }
+            this.stepsOff = false;
+            this.hasSteppedOff = true;
+        }
+        final BlockPos feet = ctx.playerFeet();
+        if (this.hasSteppedOff || !ctx.player().onGround() || walk.state() == SwarmWalkProcess.State.PUSHED_ASIDE || !this.scaffolding.contains(feet.below().asLong())) {
+            return false;
+        }
+        final Goal[] stands = BlockPos.betweenClosedStream(feet.offset(-NEAR_A_STEP, -1, -NEAR_A_STEP), feet.offset(NEAR_A_STEP, 1, NEAR_A_STEP)).filter(pos -> {
+            final BlockPos below = pos.below();
+            return this.plan.isRightThere(below.getX(), below.getY(), below.getZ(), this.seen(below.getX(), below.getY(), below.getZ()))
+                    && MovementHelper.canWalkOn(ctx, new BetterBlockPos(below)) && MovementHelper.canWalkThrough(ctx, new BetterBlockPos(pos)) && MovementHelper.canWalkThrough(ctx, new BetterBlockPos(pos.above()));
+        }).map(pos -> new GoalBlock(pos.immutable())).toArray(Goal[]::new);
+        if (stands.length == 0) {
+            this.hasSteppedOff = true;
+            return false;
+        }
+        this.builder().dropPart();
+        this.stepsOff = true;
+        walk.walk(new GoalComposite(stands));
+        return true;
     }
 
     private boolean isOutOf(final SwarmWork.Progress progress) {
