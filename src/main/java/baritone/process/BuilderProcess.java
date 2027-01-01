@@ -1907,7 +1907,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         List<BetterBlockPos> positions = current.getPath().positions();
         BetterBlockPos end = positions.get(positions.size() - 1);
-        boolean placesThere = onlyToBreak.stream().noneMatch(goal -> goal.isInGoal(end.x, end.y, end.z));
+        // where a long way was cut off he only goes on from
+        boolean placesThere = (current.getPath().getGoal() == null || current.getPath().getGoal().isInGoal(end.x, end.y, end.z)) && onlyToBreak.stream().noneMatch(goal -> goal.isInGoal(end.x, end.y, end.z));
         Set<BetterBlockPos> broken = new HashSet<>();
         for (int i = current.getPosition(); i < positions.size(); i++) {
             for (int up = 0; up <= 2; up++) {
