@@ -81,8 +81,9 @@ public final class SwarmLimits {
     }
 
     /**
-     * The same, but where others are at work it may put something to stand on into what stays free there. At a keep they stood in a
-     * corner of somebody else's part, with no way up, and dug one through the walls
+     * The same, but it may put something to stand on into what stays free, also where others are at work, and nowhere else. At a
+     * keep they stood in a corner of somebody else's part, with no way up, and dug one through the walls. And where a post was to
+     * come somebody had put dirt, and whoever came with the post dug it out of the finished wall below that
      */
     SwarmLimits climbing(final Plan free) {
         return new SwarmLimits(this.off, this.site, this.plan, this.fall, this.ground, free);
@@ -112,7 +113,7 @@ public final class SwarmLimits {
     }
 
     public boolean mayPlace(final int x, final int y, final int z) {
-        return (this.site == null || this.site.has(x, y, z)) && (!this.isOff(x, y, z) || this.free != null && this.free.isRight(x, y, z, Blocks.AIR.defaultBlockState()));
+        return (this.site == null || this.site.has(x, y, z)) && (this.free == null ? !this.isOff(x, y, z) : this.free.isRight(x, y, z, Blocks.AIR.defaultBlockState()));
     }
 
     public boolean mayBreak(final int x, final int y, final int z, final BlockState current) {
