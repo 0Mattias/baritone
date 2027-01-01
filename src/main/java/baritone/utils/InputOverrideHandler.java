@@ -24,6 +24,7 @@ import baritone.api.event.events.TickEvent;
 import baritone.api.event.events.WorldEvent;
 import baritone.api.utils.Helper;
 import baritone.api.utils.IInputOverrideHandler;
+import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.behavior.Behavior;
 import net.minecraft.client.player.KeyboardInput;
@@ -71,7 +72,7 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
 
     public InputOverrideHandler(Baritone baritone) {
         super(baritone);
-        this.blockBreakHelper = new BlockBreakHelper(baritone.getPlayerContext(), baritone::ticksPerDig);
+        this.blockBreakHelper = new BlockBreakHelper(baritone.getPlayerContext(), baritone::ticksPerDig, (pos, was) -> baritone.getBuilderProcess().onBroke(BetterBlockPos.from(pos), was));
         this.blockPlaceHelper = new BlockPlaceHelper(baritone.getPlayerContext());
     }
 

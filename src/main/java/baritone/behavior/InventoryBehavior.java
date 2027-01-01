@@ -20,10 +20,13 @@ package baritone.behavior;
 import baritone.Baritone;
 import baritone.api.event.events.TickEvent;
 import baritone.api.utils.Helper;
+import baritone.api.utils.VecUtils;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.precompute.Ternary;
+import baritone.process.BuilderProcess;
 import baritone.utils.ToolSet;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.InteractionHand;
@@ -223,10 +226,12 @@ public final class InventoryBehavior extends Behavior implements Helper {
         BlockState belongs = baritone.getBuilderProcess().placeAt(x, y, z, baritone.bsi.get0(x, y, z));
         // a carpet or a torch wouldn't hold us, nor would sand that falls into the lava below, and this is about having something to stand on
         BlockState maybe = belongs == null || MovementHelper.canWalkOnBlockState(belongs) == Ternary.NO || MovementHelper.fallsAway(belongs, baritone.bsi.get0(x, y - 1, z)) ? null : belongs;
-        if (maybe != null && throwaway(select, stack -> stack.getItem() instanceof BlockItem && maybe.equals(((BlockItem) stack.getItem()).getBlock().getStateForPlacement(new BlockPlaceContext(new UseOnContext(ctx.world(), ctx.player(), InteractionHand.MAIN_HAND, stack, new BlockHitResult(new Vec3(ctx.player().position().x, ctx.player().position().y, ctx.player().position().z), Direction.UP, ctx.playerFeet(), false)) {}))))) {
+        if (maybe != null && throwaway(select, stack -> stack.getItem() instanceof BlockItem && maybe.equals(this.stateFromHere(stack, x, y, z)))) {
             return true; // gotem
         }
-        if (maybe != null && throwaway(select, stack -> stack.getItem() instanceof BlockItem && ((BlockItem) stack.getItem()).getBlock().equals(maybe.getBlock()))) {
+        Predicate<ItemStack> sameBlock = stack -> stack.getItem() instanceof BlockItem && ((BlockItem) stack.getItem()).getBlock().equals(maybe.getBlock());
+        // a chest that looks the wrong way takes longer to take out again than some dirt
+        if (maybe != null && throwaway(select, stack -> sameBlock.test(stack) && !BuilderProcess.isTurnedWrong(this.stateFromHere(stack, x, y, z), maybe))) {
             return true;
         }
         // one that can be placed right now goes before one that still has to be moved to the hotbar. a jump can't wait for that
@@ -240,7 +245,24 @@ public final class InventoryBehavior extends Behavior implements Helper {
                 return true;
             }
         }
-        return false;
+        return maybe != null && throwaway(select, sameBlock);
+    }
+
+    /**
+     * About what this places there while he looks the way he does: on the ground below it, or against what he stands on when
+     * it goes in front of his feet
+     */
+    private BlockState stateFromHere(ItemStack stack, int x, int y, int z) {
+        BlockPos feet = ctx.playerFeet();
+        Direction face = Direction.UP;
+        BlockPos clicked = feet;
+        Vec3 hit = ctx.player().position();
+        if (y < feet.getY() && (x != feet.getX() || z != feet.getZ())) {
+            face = Direction.getApproximateNearest(x - feet.getX(), 0, z - feet.getZ());
+            clicked = new BlockPos(x, y, z).relative(face.getOpposite());
+            hit = VecUtils.getBlockPosCenter(clicked);
+        }
+        return ((BlockItem) stack.getItem()).getBlock().getStateForPlacement(new BlockPlaceContext(new UseOnContext(ctx.world(), ctx.player(), InteractionHand.MAIN_HAND, stack, new BlockHitResult(hit, face, clicked, false)) {}));
     }
 
     /**

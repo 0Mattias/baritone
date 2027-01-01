@@ -150,7 +150,7 @@ public class ElytraServerCopyTest {
 
     // yaw -90 is towards positive x
     private static boolean fireworkHits(final double x, final double y, final ElytraBehavior.BlockTest blocks) {
-        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
+        return ElytraBehavior.fireworkHitsWall(at(x, y, 0.5), new Vec3(1, 0, 0), new Vec3(1, 0, 0), new Rotation(-90, 0), 0, blocks);
     }
 
     @Test
@@ -179,7 +179,34 @@ public class ElytraServerCopyTest {
         final ElytraBehavior.BlockTest wall = solid(new int[]{-324, 74, -179}, new int[]{-324, 74, -178}, new int[]{-324, 74, -177}, new int[]{-324, 74, -176});
         final AABB hitbox = at(-324.46, 74.37, -179.57);
         final Vec3 motion = new Vec3(-0.18, -0.04, 1.18);
-        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(-90, 0), 0.1, wall));
-        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, new Rotation(9.4f, -8.9f), 0.1, wall));
+        assertTrue(ElytraBehavior.fireworkHitsWall(hitbox, motion, motion, new Rotation(-90, 0), 0.1, wall));
+        assertFalse(ElytraBehavior.fireworkHitsWall(hitbox, motion, motion, new Rotation(9.4f, -8.9f), 0.1, wall));
+    }
+
+    @Test
+    public void theCopyGoesOnAsBeforeTheTurn() {
+        // recorded: past the corner of a pillar with room to spare, for 4.4 damage
+        final ElytraBehavior.BlockTest pillar = (x, y, z) -> x < 213 || x > 215 || z < 928 || z > 931;
+        final AABB hitbox = at(215.234, 59.887, 934.339);
+        final Vec3 motion = new Vec3(0.516, -0.458, -0.995);
+        assertFalse(ElytraBehavior.serverCopyHitsWall(hitbox, motion, 0.1, 1, pillar));
+        assertTrue(ElytraBehavior.serverCopyHitsWall(hitbox, motion, 0.1, 2, pillar));
+    }
+
+    @Test
+    public void theCopyGoesOnAsBeforeTheTurnInADive() {
+        // recorded: down past the edge of a ledge, for 4.2 damage
+        final ElytraBehavior.BlockTest ledge = (x, y, z) -> x < 273 || x > 276 || y < 65 || y > 67 || z > 905;
+        final AABB hitbox = at(276.2, 66.7, 908.3);
+        final Vec3 motion = new Vec3(0.65, -1.13, -1.05);
+        assertFalse(ElytraBehavior.serverCopyHitsWall(hitbox, motion, 0.1, 1, ledge));
+        assertTrue(ElytraBehavior.serverCopyHitsWall(hitbox, motion, 0.1, 2, ledge));
+    }
+
+    @Test
+    public void theCopyStaysOnTheFloor() {
+        // it doesn't sink into the floor on its first tick, and hit the inside of it on the second
+        final ElytraBehavior.BlockTest floor = (x, y, z) -> y >= 64;
+        assertFalse(ElytraBehavior.serverCopyHitsWall(at(0.5, 64.2, 0.5), new Vec3(1, -0.5, 0), 0.1, 2, floor));
     }
 }

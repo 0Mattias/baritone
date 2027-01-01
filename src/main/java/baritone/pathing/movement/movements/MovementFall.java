@@ -17,18 +17,22 @@
 
 package baritone.pathing.movement.movements;
 
+import baritone.Baritone;
 import baritone.api.IBaritone;
 import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
+import baritone.api.utils.RayTraceUtils;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import baritone.api.utils.VecUtils;
 import baritone.api.utils.input.Input;
+import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import baritone.pathing.movement.MovementState.MovementTarget;
+import baritone.utils.PlacedBlocks;
 import baritone.utils.pathing.MutableMoveResult;
 import java.util.HashSet;
 import java.util.Set;
@@ -39,12 +43,15 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.WaterFluid;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class MovementFall extends Movement {
@@ -61,8 +68,12 @@ public class MovementFall extends Movement {
     private static final int HEAR_BACK_TICKS = 4;
     private int ticksDryingUp = 0;
 
+    private static final double FAR_OUT = 0.72; // from the middle of the block. sneaking holds us at 0.8
+    private static final int MAX_IN_VAIN = 20;
+    private int ticksInVain;
+
     public MovementFall(IBaritone baritone, BetterBlockPos src, BetterBlockPos dest) {
-        super(baritone, src, dest, MovementFall.buildPositionsToBreak(src, dest));
+        super(baritone, src, dest, MovementFall.buildPositionsToBreak(src, dest), dest.below());
     }
 
     @Override
@@ -96,6 +107,13 @@ public class MovementFall extends Movement {
         super.updateState(state);
         if (state.getStatus() != MovementStatus.RUNNING) {
             return state;
+        }
+        if (lacksTheStep()) {
+            putStepBelow(state);
+            return state;
+        }
+        if (isStepUncertain()) {
+            return state.setInput(Input.SNEAK, true);
         }
 
         BlockPos playerFeet = ctx.playerFeet();
@@ -181,6 +199,70 @@ public class MovementFall extends Movement {
             state.setTarget(new MovementTarget(RotationUtils.calcRotationFromVec3d(ctx.playerHead(), aim, ctx.playerRotations()), false));
         }
         return state;
+    }
+
+    private boolean lacksTheStep() {
+        return dest.y == src.y - 2 && ctx.playerFeet().y == src.y && ctx.player().onGround() && ctx.world().getBlockState(positionToPlace).getBlock() instanceof AirBlock;
+    }
+
+    /**
+     * Not while only we say so. The server may still take it back, and we'd better be up here then
+     */
+    private boolean isStepUncertain() {
+        return dest.y == src.y - 2 && ctx.playerFeet().y == src.y && ctx.player().onGround() && ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks().mustWaitForStepBelow(positionToPlace);
+    }
+
+    /**
+     * From as far out over the edge as we get while sneaking
+     */
+    private void putStepBelow(MovementState state) {
+        PlacedBlocks placedBlocks = ((PathingBehavior) baritone.getPathingBehavior()).getPlacedBlocks();
+        state.setInput(Input.SNEAK, true);
+        if (!Baritone.settings().allowPlace.value || isRefused(positionToPlace) || !((Baritone) baritone).getInventoryBehavior().selectThrowawayForLocation(true, positionToPlace.x, positionToPlace.y, positionToPlace.z)) {
+            state.setStatus(MovementStatus.UNREACHABLE);
+            return;
+        }
+        if (placedBlocks.mustWaitOn(src.below(), positionToPlace)) {
+            return;
+        }
+        placedBlocks.aboutToPlace(positionToPlace);
+        double out = howFarOut();
+        Vec3 pos = ctx.player().position();
+        double aside = Math.abs(dest.x == src.x ? pos.x - src.x - 0.5 : pos.z - src.z - 0.5);
+        if (out < FAR_OUT || aside > 0.2) {
+            MovementHelper.moveTowards(ctx, state, dest);
+            return;
+        }
+        for (Direction side : Direction.values()) {
+            BetterBlockPos against = positionToPlace.relative(side);
+            if (side == Direction.UP || !MovementHelper.canPlaceAgainst(ctx, against)) {
+                continue;
+            }
+            for (double height : side == Direction.DOWN ? new double[]{0} : new double[]{0.75, 0.9, 0.5}) {
+                Vec3 face = new Vec3(positionToPlace.x + 0.5 + side.getStepX() * 0.5, positionToPlace.y + height, positionToPlace.z + 0.5 + side.getStepZ() * 0.5);
+                Rotation look = RotationUtils.calcRotationFromVec3d(RayTraceUtils.inferSneakingEyePosition(ctx.player()), face, ctx.playerRotations());
+                HitResult hit = RayTraceUtils.rayTraceTowards(ctx.player(), baritone.getLookBehavior().getAimProcessor().peekRotation(look), ctx.playerController().getBlockReachDistance(), true);
+                if (isOn(hit, against, side.getOpposite())) {
+                    state.setTarget(new MovementTarget(look, true));
+                    if (ctx.player().isCrouching() && isOn(ctx.objectMouseOver(), against, side.getOpposite())) {
+                        state.setInput(Input.CLICK_RIGHT, true);
+                    }
+                    return;
+                }
+            }
+        }
+        if (++ticksInVain > MAX_IN_VAIN) {
+            state.setStatus(MovementStatus.UNREACHABLE);
+        }
+    }
+
+    private double howFarOut() {
+        Vec3 pos = ctx.player().position();
+        return (pos.x - src.x - 0.5) * (dest.x - src.x) + (pos.z - src.z - 0.5) * (dest.z - src.z);
+    }
+
+    private static boolean isOn(HitResult hit, BlockPos pos, Direction side) {
+        return hit instanceof BlockHitResult && hit.getType() == HitResult.Type.BLOCK && ((BlockHitResult) hit).getBlockPos().equals(pos) && ((BlockHitResult) hit).getDirection() == side;
     }
 
     private boolean isWaterOnTop() {
@@ -281,7 +363,8 @@ public class MovementFall extends Movement {
     public boolean safeToCancel(MovementState state) {
         // if we haven't started walking off the edge yet, or if we're in the process of breaking blocks before doing the fall
         // then it's safe to cancel this
-        return ctx.playerFeet().equals(src) || state.getStatus() != MovementStatus.RUNNING;
+        // whoever asks may only do it a tick later, and by then we'd be out over the edge where the step goes
+        return ctx.playerFeet().equals(src) && (!lacksTheStep() || howFarOut() < 0.2) || state.getStatus() != MovementStatus.RUNNING;
     }
 
     private static BetterBlockPos[] buildPositionsToBreak(BetterBlockPos src, BetterBlockPos dest) {

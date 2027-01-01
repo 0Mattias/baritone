@@ -85,11 +85,13 @@ public class CalculationContext {
     public final boolean allowDownward;
     public int minFallHeight;
     public int maxFallHeightNoWater;
+    private static final int NO_FALL_DAMAGE = 1000;
     public final int maxFallHeightBucket;
     public final double waterWalkSpeed;
-    public final double breakBlockAdditionalCost;
+    public double breakBlockAdditionalCost;
     public double backtrackCostFavoringCoefficient;
     public double jumpPenalty;
+    public boolean mayPutStepsBelow; // where it's too far down to fall, one at the wall below us
     public final double walkOnWaterOnePenalty;
     public final boolean allowWalkOnMagmaBlocks;
     public final BetterWorldBorder worldBorder;
@@ -141,6 +143,9 @@ public class CalculationContext {
                 waterSpeedMultiplier(baritone.getPlayerContext().player()::getItemBySlot),
                 gameLetsUsBreak(baritone.getPlayerContext())
         );
+        if (baritone.getPlayerContext().playerController().getGameType().isCreative()) {
+            this.maxFallHeightNoWater = Math.max(this.maxFallHeightNoWater, NO_FALL_DAMAGE);
+        }
     }
 
     // everything that needs a player or a world comes in as a parameter so you can build one of these with no game running
@@ -333,7 +338,7 @@ public class CalculationContext {
         if (isPossiblyProtected(x, y, z) || swarmLimits != null && !swarmLimits.mayBreak(x, y, z, current)) {
             return COST_INF;
         }
-        return 1;
+        return swarmLimits != null && swarmLimits.spares(x, y, z, current) ? SwarmLimits.SPARED : 1;
     }
 
     public double placeBucketCost() {
@@ -345,7 +350,7 @@ public class CalculationContext {
                 || swarmLimits != null && swarmLimits.isOff(x, y, z);
     }
 
-    protected final boolean mayPlaceAt(int x, int y, int z) {
+    public final boolean mayPlaceAt(int x, int y, int z) {
         return !isPossiblyProtected(x, y, z) && (swarmLimits == null || swarmLimits.mayPlace(x, y, z));
     }
 }
