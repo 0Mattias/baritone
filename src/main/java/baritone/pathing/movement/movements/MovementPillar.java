@@ -104,6 +104,7 @@ public class MovementPillar extends Movement {
                     && (context.breakCostMultiplierAt(x, y, z, fromState) >= COST_INF || context.precomputedData.neverBreak(context.bsi, fromState))) {
                 return COST_INF; // a torch or a flower where we stand has to be broken before a block fits there
             }
+            placeCost += context.pillarPenalty;
             if (fromDown.getBlock() instanceof AirBlock) {
                 placeCost += 0.1; // slightly (1/200th of a second) penalize pillaring on what's currently air
             }
