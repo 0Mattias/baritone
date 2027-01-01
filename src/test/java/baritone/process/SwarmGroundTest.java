@@ -247,10 +247,11 @@ public class SwarmGroundTest {
         final BlockState air = Blocks.AIR.defaultBlockState();
         for (final boolean leave : new boolean[]{false, true}) {
             this.builder.dropPart();
-            this.start(SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(new SwarmBox(2, 64, 0, 3, 66, 3), new SwarmBox(4, 64, 0, 5, 66, 3)), leave, List.of()));
+            this.start(SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(new SwarmBox(2, 64, 0, 3, 65, 3), new SwarmBox(4, 64, 0, 5, 66, 3)), leave, List.of()));
             final CalculationContext context = new CalculationContext(this.yard.baritone);
             assertEquals(!leave, context.costOfPlacingAt(4, 64, 0, air) == COST_INF);
             assertEquals("there it puts a wall", COST_INF, context.costOfPlacingAt(2, 64, 0, air), 0);
+            assertEquals("and there somebody will", leave, context.costOfPlacingAt(2, 66, 0, air) == COST_INF);
         }
     }
 
