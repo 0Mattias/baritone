@@ -2900,6 +2900,38 @@ public class SwarmGroundTest {
     }
 
     /**
+     * At a castle it wanted to close a hole when it stood on a step, and to get another step when it stood below it. So it jumped up
+     * and down there for six minutes
+     */
+    @Test
+    public void goesThereAfterItHasTurnedRoundTooOften() throws ReflectiveOperationException {
+        this.castle(24, 87, 80);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        final Method sees = BuilderProcess.class.getDeclaredMethod("seesItThrough", Goal.class, BetterBlockPos.class);
+        sees.setAccessible(true);
+        final BetterBlockPos below = new BetterBlockPos(9, 64, 9);
+        final BetterBlockPos onIt = new BetterBlockPos(9, 65, 10);
+        for (int i = 0; i < 2; i++) {
+            assertEquals(new GoalBlock(2, 64, 2), sees.invoke(this.builder, new GoalBlock(2, 64, 2), below));
+            assertEquals(new GoalBlock(20, 64, 20), sees.invoke(this.builder, new GoalBlock(20, 64, 20), onIt));
+        }
+        assertEquals(new GoalBlock(2, 64, 2), sees.invoke(this.builder, new GoalBlock(2, 64, 2), below));
+        for (int i = 0; i < 30; i++) {
+            assertEquals("turns round again", new GoalBlock(2, 64, 2), sees.invoke(this.builder, new GoalBlock(20, 64, 20), onIt));
+        }
+        assertEquals("is there", new GoalBlock(20, 64, 20), sees.invoke(this.builder, new GoalBlock(20, 64, 20), new BetterBlockPos(2, 64, 2)));
+        for (int i = 0; i < 3; i++) {
+            sees.invoke(this.builder, new GoalBlock(2, 64, 2), below);
+            sees.invoke(this.builder, new GoalBlock(20, 64, 20), onIt);
+        }
+        this.yard.put(6, 80, 6, Blocks.AIR);
+        this.builderTick(false);
+        assertEquals("got on", new GoalBlock(20, 64, 20), sees.invoke(this.builder, new GoalBlock(20, 64, 20), onIt));
+    }
+
+    /**
      * A step that hangs on a tower, two blocks below the top. From beside it there's no way down without the next one
      */
     @Test
