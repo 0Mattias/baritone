@@ -273,8 +273,8 @@ public class ReplaceUnseenBlocksTest {
             assertEquals("dirt", 1, bcc.breakCostMultiplierAt(0, 64, 0, world.get0(0, 64, 0)), 0);
             assertEquals("to stay", ActionCosts.COST_INF, bcc.breakCostMultiplierAt(1, 64, 0, world.get0(1, 64, 0)), 0);
             assertEquals("not seen yet", 1, bcc.breakCostMultiplierAt(2, 64, 0, world.get0(2, 64, 0)), 0);
-            assertEquals("outside", 10, bcc.breakCostMultiplierAt(3, 64, 0, world.get0(1, 64, 0)), 0);
-            assertEquals("above", 10, bcc.breakCostMultiplierAt(1, 65, 0, world.get0(1, 64, 0)), 0);
+            assertEquals("outside", 40, bcc.breakCostMultiplierAt(3, 64, 0, world.get0(1, 64, 0)), 0);
+            assertEquals("above", 40, bcc.breakCostMultiplierAt(1, 65, 0, world.get0(1, 64, 0)), 0);
             assertEquals("further off", 1, bcc.breakCostMultiplierAt(4, 64, 0, world.get0(1, 64, 0)), 0);
             TestBaritone.set(BuilderCalculationContext.class, bcc, "mayBreakKept", true);
             assertEquals("no way around", 1, bcc.breakCostMultiplierAt(1, 64, 0, world.get0(1, 64, 0)), 0);
