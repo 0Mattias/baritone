@@ -96,7 +96,7 @@ public class MovementPillar extends Movement {
                 return COST_INF; // deeper than 0.4 there's no jumping off the ground, and swimming doesn't get us a block above it
             }
             // we need to place a block where we started to jump on it
-            placeCost = context.costOfPlacingAt(x, y, z, fromState);
+            placeCost = MovementHelper.isBlockNormalCube(fromState) ? 0 : context.costOfPlacingAt(x, y, z, fromState); // or it's there already, and we're on top of it
             if (placeCost >= COST_INF) {
                 return COST_INF;
             }
