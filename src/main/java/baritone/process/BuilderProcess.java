@@ -1825,7 +1825,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                         if (!mayBreakKept && closesWater(bcc, x, y, z)) {
                             continue;
                         }
-                        if (waitsForAGap(bcc, new BetterBlockPos(x, y, z)) || shutsOut(new BetterBlockPos(x, y, z), desired) && partOf.isHighOutside(center.x, center.y, center.z)) {
+                        if (waitsForAGap(bcc, new BetterBlockPos(x, y, z)) || shutsOut(bcc, new BetterBlockPos(x, y, z), desired) && partOf.isHighOutside(center.x, center.y, center.z)) {
                             continue;
                         }
                         if (hangsOnWhatComesOut(bcc, new BetterBlockPos(x, y, z), desired)) {
@@ -5717,7 +5717,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             return placementGoal(pos, bcc);
         }
         GoalBeside beside = beside(bcc, pos, desired);
-        if (shutsOut(pos, desired) && !beside.isAnywhere()) {
+        if (shutsOut(bcc, pos, desired) && !beside.isAnywhere()) {
             return fromTheWallBehind(pos);
         }
         if (!mayDigFor(bcc, pos, desired) || beside.isAnywhere()) {
@@ -5729,11 +5729,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * The fence of a balcony, which nobody climbs back over. One of them stood on the edge outside of it and put it there, took
-     * it out again to get in, and put it there once more
+     * it out again to get in, and put it there once more. One on top of another is no fence but a pole, and all of them stood
+     * on the flags of a castle for good with the tip of each pole missing
      */
-    private boolean shutsOut(BetterBlockPos pos, BlockState desired) {
-        return part && leavesSteps && ticksWithoutPath <= TICKS_TO_GO_ON && (desired.getBlock() instanceof FenceBlock || desired.getBlock() instanceof WallBlock)
+    private boolean shutsOut(BuilderCalculationContext bcc, BetterBlockPos pos, BlockState desired) {
+        return part && leavesSteps && ticksWithoutPath <= TICKS_TO_GO_ON && keepsPeopleOff(desired, bcc.bsi.get0(pos.below()))
                 && partOf.isAtTheEdge(pos.x, pos.y, pos.z);
+    }
+
+    static boolean keepsPeopleOff(BlockState desired, BlockState below) {
+        return isFence(desired) && !isFence(below);
+    }
+
+    private static boolean isFence(BlockState state) {
+        return state.getBlock() instanceof FenceBlock || state.getBlock() instanceof WallBlock;
     }
 
     private Goal fromTheWallBehind(BetterBlockPos pos) {
@@ -5757,7 +5766,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             for (int y = lowest; y <= pos.y + 1; y++) {
                 BetterBlockPos spot = new BetterBlockPos(pos.x + side.getStepX(), y, pos.z + side.getStepZ());
                 if (hangs && !isBelowWhatHangs(bcc, spot, pos) || !isRoomForUs(bcc, spot) || isDeep(bcc, spot) || !isOpen(bcc, spot)
-                        || shutsOut(pos, desired) && partOf.isHighOutside(spot.x, spot.y, spot.z)) {
+                        || shutsOut(bcc, pos, desired) && partOf.isHighOutside(spot.x, spot.y, spot.z)) {
                     not.add(spot);
                 }
             }
