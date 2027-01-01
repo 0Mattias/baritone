@@ -1759,11 +1759,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * An upright log above a room has nothing to be clicked onto but what we put in there
+     * An upright log above a room has nothing to be clicked onto but what we put in there. Neither has the ball on top of a
+     * spire, which hangs free over it: he put his step there, took it out again, and never got to the flag on top of that
      */
     private boolean takesAStep(BuilderCalculationContext bcc, BetterBlockPos pos) {
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
-        return desired != null && isTurned(desired) && carries(desired.getBlock()) && sidesToClickOn(bcc, pos, desired).stream().allMatch(side -> isToGo(bcc, pos.relative(side)));
+        return desired != null && carries(desired.getBlock()) && sidesToClickOn(bcc, pos, desired).stream().allMatch(side -> isToGo(bcc, pos.relative(side)));
     }
 
     public static class Placement {
