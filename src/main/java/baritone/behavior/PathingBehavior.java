@@ -39,6 +39,7 @@ import baritone.api.utils.input.Input;
 import baritone.api.utils.interfaces.IGoalRenderPos;
 import baritone.pathing.calc.AStarPathFinder;
 import baritone.pathing.calc.AbstractNodeCostSearch;
+import baritone.pathing.calc.FirstSteps;
 import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.LavaSwim;
 import baritone.pathing.movement.MovementHelper;
@@ -110,6 +111,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private static final int TICKS_BETWEEN_TRIES = 20;
     private int ticksWithoutChunks; // since the first of those searches, 0 if there was none. until there's a path
     private int ticksUntilNextTry;
+    private Goal noWayAheadTo; // from the end of the path we're on
+    private BetterBlockPos noWayAheadFrom;
+    private int ticksUntilNextLookAhead;
 
     private int ticksLanding; // since we ended creative flight to have a place to start from, 0 if we didn't
 
@@ -169,7 +173,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     @Override
     public void onSendPacket(PacketEvent event) {
         if (event.getState() == EventState.PRE && event.getPacket() instanceof ServerboundUseItemOnPacket) {
-            placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
+            BetterBlockPos placed = placedBlocks.onClick(((ServerboundUseItemOnPacket) event.getPacket()).getSequence());
+            if (placed != null && isPathing()) { // or it's the player who clicks, during a pause
+                baritone.getBuilderProcess().onFooting(placed);
+            }
         }
     }
 
@@ -218,7 +225,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             startToSwimOutOfLava();
         }
 
-        expectedSegmentStart = pathStart();
+        baritone.getBuilderProcess().forgetLostFooting();
+        expectedSegmentStart = FirstSteps.beside(ctx, pathStart());
         baritone.getPathingControlManager().preTick();
         if (!dodgeLava() && (pauseRequestedLastTick || !floatBack())) {
             tickPath();
@@ -581,6 +589,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         pausedThisTick = false;
         synchronized (pathPlanLock) { // in a pause as well: elytra flight stands still while it looks for a place to jump off
             ticksUntilNextTry--;
+            ticksUntilNextLookAhead--;
             if (ticksWithoutChunks > 0) {
                 ticksWithoutChunks++;
             }
@@ -721,6 +730,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     // and this path doesn't get us all the way there
                     return;
                 }
+                if (foundNoWayAhead(goal, current.getPath().getDest())) {
+                    return;
+                }
                 if (ticksRemainingInSegment(false).get() < Baritone.settings().planningTickLookahead.value) {
                     // and this path has 7.5 seconds or less left
                     // don't include the current movement so a very long last movement (e.g. descend) doesn't trip it up
@@ -731,6 +743,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 }
             }
         }
+    }
+
+    /**
+     * The same search, a tick later, finds nothing either. One that stood on a roof searched like that ten times a second
+     */
+    boolean foundNoWayAhead(Goal goal, BetterBlockPos from) {
+        return ticksUntilNextLookAhead > 0 && goal.equals(noWayAheadTo) && from.equals(noWayAheadFrom);
     }
 
     /**
@@ -768,23 +787,28 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
 
     /**
      * On ice we slide on for two or three blocks after we've arrived. Sneaking doesn't stop that, but it keeps us from
-     * going over an edge
+     * going over an edge. The same when a movement that leans out over one is cancelled there
      *
      * @param ended Whether a path has just ended. At any other time it's the player who walks there
      */
     void stopBeforeTheEdge(boolean ended) {
         LocalPlayer player = ctx.player();
         Vec3 speed = player.getDeltaMovement();
-        // the game itself takes anything slower for standing
-        boolean slides = player.onGround() && Math.max(Math.abs(speed.x), Math.abs(speed.z)) >= 0.003D && ticksSliding < 100
+        // the game itself takes anything slower for standing. since 1.21.5 it goes by both directions together
+        boolean slides = player.onGround() && speed.horizontalDistance() >= 0.003D && ticksSliding < 100
                 && !player.getAbilities().flying && !player.isPassenger() && !baritone.getElytraProcess().isActive(); // that one wants to jump off
-        if (slides && (ticksSliding > 0 || ended && slidesOverAnEdge(speed))) {
+        if (slides && (ticksSliding > 0 || ended && (hangsOverAnEdge() || slidesOverAnEdge(speed)))) {
             ticksSliding++;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
         } else if (ticksSliding > 0) {
             ticksSliding = 0;
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, false);
         }
+    }
+
+    private boolean hangsOverAnEdge() {
+        BetterBlockPos below = ctx.playerFeet().below();
+        return !MovementHelper.canWalkOn(ctx, below) && PlacedBlocks.hurtsToFallPast(ctx, below);
     }
 
     private boolean slidesOverAnEdge(Vec3 speed) {
@@ -1262,6 +1286,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                             }
                         } else {
                             queuePathEvent(PathEvent.NEXT_CALC_FAILED);
+                            noWayAheadTo = goal;
+                            noWayAheadFrom = current.getPath().getDest();
+                            ticksUntilNextLookAhead = TICKS_BETWEEN_TRIES;
                         }
                     } else {
                         //throw new IllegalStateException("I have no idea what to do with this path");
@@ -1314,8 +1341,9 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         if (feet.getY() == realStart.getY() && Math.abs(sub.getX()) <= 1 && Math.abs(sub.getZ()) <= 1) {
             realStart = feet;
         }
-        return new AStarPathFinder(realStart, start.getX(), start.getY(), start.getZ(), transformed, favoring, context);
-
+        AStarPathFinder finder = new AStarPathFinder(realStart, start.getX(), start.getY(), start.getZ(), transformed, favoring, context);
+        finder.setBlockedAtStart(FirstSteps.blocked(ctx, new BetterBlockPos(start)));
+        return finder;
     }
 
     @Override
