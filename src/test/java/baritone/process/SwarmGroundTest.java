@@ -1534,7 +1534,9 @@ public class SwarmGroundTest {
         for (int i = 0; i < 3; i++) {
             this.ground.look(task);
         }
-        assertEquals(2, this.ground.look(task).extra);
+        final SwarmWork.Progress two = this.ground.look(task);
+        assertEquals(2, two.extra);
+        assertEquals("its own", 0, two.climbedOn);
         Goal goal = this.builderTick(false).goal;
         assertTrue(goal + "", goal.toString().contains("y=67") && !goal.toString().contains("y=64"));
         boolean low = false;
