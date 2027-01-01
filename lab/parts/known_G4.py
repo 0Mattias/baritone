@@ -172,8 +172,27 @@ class Yard:
                     else: runs.append([q, 1])
                 notes.append(f"{g.name} all the way, the last 120: " + " | ".join(q + (f" x{n}" if n > 1 else "") for q, n in runs[-120:]))
                 seen = list(dict.fromkeys(q.split("search for path from ")[1] for q in reversed(g.chat(m)) if "search for path from " in q))[:4]; notes.append(f"{g.name} last went: " + " | ".join(re.sub(r"BetterBlockPos|Primary: |GoalComposite|JankyComposite", "", q)[:420] for q in seen))
+            if not whole or secs > 600:
+                for g, m in zip(self.gs[:crew], chat): notes.append(f"{g.name} by the clock, all the way: " + clock(g.log.since(m), x, G, z))
             notes.append("controller: " + " / ".join(q for q in p.lines[n0:] if not re.match(r"(Runner|Bot\d)\s", q))[-700:])
-        self.lab.say("  " + line + "".join("\n      " + (q[:12000] if "all the way" in q else q[:900]) for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
+        self.lab.say("  " + line + "".join("\n      " + (q[:24000] if "all the way" in q else q[:900]) for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
+
+
+def clock(log, x, G, z):
+    """When it began to look for which way, from where to what, seen from the corner of the build. The same again and again counts once."""
+    runs = []; first = None
+    for q in log.split("\n"):
+        if "CHAT" not in q or not ("search for path from " in q or "No path found" in q or "Left " in q or "ave up" in q): continue
+        m = re.match(r"\[(\d+):(\d+):(\d+)\]", q); t = sum(int(v) * k for v, k in zip(m.groups(), (3600, 60, 1))) if m else 0; first = first or t
+        if "No path found" in q:
+            if runs: runs[-1][3] += 1
+            continue
+        if "search for path" not in q: runs.append([t, q.split("] ")[-1][:60], 1, 0]); continue
+        at, _, to = q.split("search for path from ")[1].partition(" to "); rel = lambda v: "%d,%d,%d" % tuple(int(c) - o for c, o in zip(v, (x, G, z)))
+        goals = [n[4:6] + rel(c) for n, *c in re.findall(r"(Goal(?:Break|GetToBlock|Place|Block|Adjacent))\{x=(-?\d+),y=(-?\d+),z=(-?\d+)", to)]; at = re.findall(r"-?\d+", at); k = (rel(at[:3]) if len(at) > 2 else "?") + ">" + " ".join(goals[:3]) + (f" +{len(goals) - 3}" if len(goals) > 3 else "")
+        if runs and runs[-1][1] == k: runs[-1][2] += 1
+        else: runs.append([t, k, 1, 0])
+    return " | ".join(f"{t - first}s {k}" + (f" x{n}" if n > 1 else "") + (f" none{w}" if w else "") for t, k, n, w in runs[-400:])
 
 
 def brief(b): return re.sub(r"waterlogged=false,?|powered=false,?|open=false,?|lit=false,?|type=single,?|shape=straight,?|\[\]", "", b).replace(",]", "]")
