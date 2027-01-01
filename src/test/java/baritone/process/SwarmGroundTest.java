@@ -2494,6 +2494,40 @@ public class SwarmGroundTest {
     }
 
     /**
+     * From far off it found no way to the step in the tip of a tower. Up there it opened the wall, went in and closed it at once,
+     * then the next side of it, and so on round and round
+     */
+    @Test
+    public void leavesTheWallOpenThoughItFoundNoWayBefore() throws ReflectiveOperationException {
+        final BlockState[][][] tower = new BlockState[7][7][12];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                final int off = Math.max(Math.abs(x - 3), Math.abs(z - 3));
+                for (int y = 0; y < 12; y++) {
+                    final boolean isThere = off == 2 || off < 2 && (y == 0 || y == 11);
+                    tower[x][z][y] = (isThere ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if (isThere) {
+                        this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.inventory.setItem(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 73, 8, Blocks.DIRT);
+        this.yard.stand(3, 64, 4);
+        this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "rooms", null); // as after a search that found no way at all
+        this.yard.put(6, 73, 8, Blocks.AIR);
+        this.builderTick(false);
+        final Method waits = BuilderProcess.class.getDeclaredMethod("waitsToClose", BuilderProcess.BuilderCalculationContext.class, int.class, int.class, int.class);
+        waits.setAccessible(true);
+        assertTrue((boolean) waits.invoke(this.builder, this.builder.new BuilderCalculationContext(), 6, 73, 8));
+    }
+
+    /**
      * Up in a tower it had closed the floor above its last steps. To stand beside the top one of those it dug into that floor again,
      * one block after the other
      */
