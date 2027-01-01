@@ -1328,6 +1328,31 @@ public class SwarmGroundTest {
         assertTrue("no way around it to any of them, so through it", digs);
     }
 
+    /**
+     * Four of them at a keep dug through its floors after each part, for what they had left standing below
+     */
+    @Test
+    public void leavesAStepItCanOnlyGetToThroughTheWall() {
+        this.fill(LEFT);
+        this.yard.put(4, 64, 1, Blocks.DIRT);
+        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(12, 64, 12);
+        final SwarmTask all = build(LEFT);
+        final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), true);
+        this.start(task);
+        this.ground.isPlacing(new BlockPos(4, 64, 1), new ItemStack(Items.DIRT));
+        for (int i = 0; i < 3; i++) {
+            this.ground.look(task);
+        }
+        this.builderTick(false);
+        boolean noWay = false;
+        for (int i = 0; i < 9 && !noWay; i++) {
+            assertFalse(goesThroughTheWall(this.builderTick(true)));
+            noWay = this.builder.pollNoWayForPart();
+        }
+        assertTrue("and says so", noWay);
+    }
+
     private static boolean goesThroughTheWall(final PathingCommand command) {
         return command instanceof PathingCommandContext && ((PathingCommandContext) command).desiredCalcContext.breakCostMultiplierAt(LEFT.minX, LEFT.minY, LEFT.minZ, Blocks.OAK_PLANKS.defaultBlockState()) < COST_INF;
     }

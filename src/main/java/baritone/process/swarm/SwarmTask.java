@@ -181,6 +181,8 @@ public final class SwarmTask {
      * Parts that others are at work on, and for {@link Kind#MINE} where the blocks have to stay
      */
     public final List<SwarmBox> off;
+    /** Whether what it has climbed on may stay when the only way to it leads through what is built */
+    public final boolean leave;
     /**
      * Why it can't be done whatever the world looks like, or {@code null}
      */
@@ -262,6 +264,7 @@ public final class SwarmTask {
         this.area = fields.area;
         this.sum = fields.sum;
         this.off = fields.off;
+        this.leave = fields.leave;
         this.problem = fields.problem;
         this.seeds = fields.seeds;
         this.goods = fields.goods;
@@ -292,6 +295,7 @@ public final class SwarmTask {
         private SwarmBox area;
         private String sum;
         private List<SwarmBox> off = Collections.emptyList();
+        private boolean leave;
         private String problem;
         private String seeds;
         private Map<String, Integer> goods = Collections.emptyMap();
@@ -330,7 +334,12 @@ public final class SwarmTask {
     }
 
     public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off) {
+        return build(job, file, corner, area, sum, off, false);
+    }
+
+    public static SwarmTask build(final String job, final String file, final int[] corner, final SwarmBox area, final String sum, final List<SwarmBox> off, final boolean leave) {
         final Fields fields = new Fields();
+        fields.leave = leave;
         fields.file = file;
         fields.corner = corner;
         fields.area = area;
@@ -518,7 +527,8 @@ public final class SwarmTask {
                 return go(job, SwarmBox.readSpot(act.getAsJsonArray("to")), Math.max(0, Math.min(64, act.get("near").getAsInt())), act.has("high") ? Math.max(0, Math.min(ANY, act.get("high").getAsInt())) : HILL,
                         act.has("gently") && act.get("gently").getAsBoolean(), act.has("out") ? SwarmBox.read(act.getAsJsonArray("out")) : null);
             case "build":
-                return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off(act));
+                return build(job, act.get("file").getAsString(), SwarmBox.readSpot(act.getAsJsonArray("corner")), SwarmBox.read(act.getAsJsonArray("area")), act.has("sum") ? act.get("sum").getAsString() : null, off(act),
+                        act.has("leave") && act.get("leave").getAsBoolean());
             case "farm":
                 return farm(job, SwarmBox.read(act.getAsJsonArray("area")), act.has("seeds") ? act.get("seeds").getAsString() : null);
             case "take":
