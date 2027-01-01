@@ -145,6 +145,8 @@ const ENOUGH_STEPS: usize = 6;
 const LOOK_IN: i64 = 600;
 /// And between tries where nobody could get on.
 const AGAIN: i64 = 600;
+/// Two things further apart than this are two parts, however small.
+const APART: i32 = 8;
 /// A part longer than this can't be seen from one place.
 const LONGEST: i32 = 48;
 /// Whoever has built itself in digs its way out, and leaves a hole. So nobody looks it over before all of them are outside, or
@@ -618,6 +620,8 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
         while let Some(mut g) = todo.pop() {
             let Some(a) = Area::round(g.iter().copied()) else { continue };
             let [x, _, z] = a.size();
+            // The flags on the four towers of a castle were one part, and one of them did all four while the others stood there.
+            if let Some((wide, at)) = gap(&g) { let (a, b) = g.into_iter().partition(|p| if wide { p.x } else { p.z } < at); todo.push(a); todo.push(b); continue; }
             if g.len() <= cut.blocks && x.max(z) <= LONGEST || x.max(z) < 4 { groups.push(g); continue; }
             let along = |p: &Pos| if x >= z { p.x } else { p.z };
             g.sort_by_key(along);
@@ -653,6 +657,14 @@ fn split(site: &Site, cut: &Cut) -> Vec<Part> {
     }).collect();
     begin_somewhere(&mut parts);
     parts
+}
+
+/// Where there is nothing at all for a while between two halves of it: along x or not, and where the second one begins.
+fn gap(g: &[Pos]) -> Option<(bool, i32)> {
+    [true, false].into_iter().find_map(|wide| {
+        let at: BTreeSet<i32> = g.iter().map(|p| if wide { p.x } else { p.z }).collect();
+        at.iter().zip(at.iter().skip(1)).find(|(a, b)| *b - *a > APART).map(|(_, b)| (wide, *b))
+    })
 }
 
 /// Two parts can each have nothing but the other to hold on to, like a floor that hangs free in a hall. Everything over them would
@@ -894,6 +906,15 @@ mod tests {
         (b.parts[low].need, b.parts[low].extra) = (Some(Goods::new()), 7);
         assert!(b.ready(high, &got));
         assert!(!b.settled(low, &got), "and it still has to take them away");
+    }
+    #[test]
+    fn each_flag_of_a_castle_is_a_part() {
+        let mut t = String::new();
+        for (x, z) in [(0, 0), (20, 0), (0, 20), (20, 20)] { for y in 0..3 { t += &format!("{x} {y} {z} oak_fence\n{} {y} {z} red_wool\n", x + 1); } }
+        let site = designs::read(crate::place::at(5, 3, 5), &t);
+        let parts = split(&site, &Cut { blocks: 80, high: 5, ..Cut::default() });
+        assert_eq!(parts.len(), 4);
+        assert!(parts.iter().all(|p| p.area.size()[0] == 2 && p.area.size()[2] == 1));
     }
     #[test]
     fn every_block_belongs_to_one_part() {
