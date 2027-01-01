@@ -1508,7 +1508,7 @@ final class SwarmGround implements SwarmWork.Ground {
             return;
         }
         for (int x = plan.whole.minX; x <= plan.whole.maxX; x++) {
-            for (int y = plan.whole.minY; y <= plan.whole.maxY; y++) {
+            for (int y = plan.building.minY; y <= plan.whole.maxY; y++) {
                 for (int z = plan.whole.minZ; z <= plan.whole.maxZ; z++) {
                     if (plan.isInTheWay(x, y, z, this.seen(x, y, z))) {
                         this.scaffolding.add(BlockPos.asLong(x, y, z));
