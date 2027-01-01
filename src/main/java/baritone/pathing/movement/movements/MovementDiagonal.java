@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,7 @@ import java.util.Set;
 public class MovementDiagonal extends Movement {
 
     private static final double SQRT_2 = Math.sqrt(2);
+    private static final double STOPS_AFTER = 2.2; // ticks at the speed he has, with all keys let go
 
     public MovementDiagonal(IBaritone baritone, BetterBlockPos start, Direction dir1, Direction dir2, int dy) {
         this(baritone, start, start.relative(dir1), start.relative(dir2), dir2, dy);
@@ -67,7 +69,6 @@ public class MovementDiagonal extends Movement {
         //too simple. backfill does not work after cornering with this
         //return context.precomputedData.canWalkOn(ctx, ctx.playerFeet().down());
         LocalPlayer player = ctx.player();
-        double offset = 0.25;
         double x = player.position().x;
         double y = player.position().y - 1;
         double z = player.position().z;
@@ -83,12 +84,18 @@ public class MovementDiagonal extends Movement {
         //we are in a likely unwalkable corner, check for a supporting block
         if (ctx.playerFeet().equals(new BetterBlockPos(src.x, src.y, dest.z))
                 || ctx.playerFeet().equals(new BetterBlockPos(dest.x, src.y, src.z))) {
-            return (MovementHelper.canWalkOn(ctx, new BetterBlockPos(x + offset, y, z + offset))
-                    || MovementHelper.canWalkOn(ctx, new BetterBlockPos(x + offset, y, z - offset))
-                    || MovementHelper.canWalkOn(ctx, new BetterBlockPos(x - offset, y, z + offset))
-                    || MovementHelper.canWalkOn(ctx, new BetterBlockPos(x - offset, y, z - offset)));
+            Vec3 speed = player.getDeltaMovement();
+            return isHeldAt(x, y, z) && isHeldAt(x + STOPS_AFTER * speed.x, y, z + STOPS_AFTER * speed.z); // or the next step is out over the edge
         }
         return true;
+    }
+
+    private boolean isHeldAt(double x, double y, double z) {
+        double offset = 0.25;
+        return MovementHelper.canWalkOn(ctx, new BetterBlockPos(x + offset, y, z + offset))
+                || MovementHelper.canWalkOn(ctx, new BetterBlockPos(x + offset, y, z - offset))
+                || MovementHelper.canWalkOn(ctx, new BetterBlockPos(x - offset, y, z + offset))
+                || MovementHelper.canWalkOn(ctx, new BetterBlockPos(x - offset, y, z - offset));
     }
 
     @Override
