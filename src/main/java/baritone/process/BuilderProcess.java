@@ -394,6 +394,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean paused;
     private int layer;
     private int numRepeats;
+    private boolean againAfterThisPath; // then it's to leave the others alone again
     private boolean mayBreakKept; // see ISchematic.isKept. only while there is no way to get on without
     private int noWayAround; // how often that was
     private int finished;
@@ -2386,6 +2387,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
         boolean onlyWalked = part && takesFootingDown; // that found no way says nothing about the others
+        if (againAfterThisPath && !calcFailed && baritone.getPathingBehavior().getCurrent() == null) {
+            againAfterThisPath = false;
+            mayBreakKept = false;
+        }
         if (calcFailed && !onlyWalked && !nowDown.isEmpty() && (!digsToSteps || !laterDown.isEmpty())) {
             noWayDown.addAll(nowDown); // then the others first
             calcFailed = false;
@@ -4528,6 +4533,10 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (some.isEmpty()) {
             return;
         }
+        if (bcc.staysInside) { // from one to the other over the top of a tower he left new ones behind him each time, outside and inside, for minutes
+            List<BetterBlockPos> inside = some.stream().filter(pos -> !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z)).collect(Collectors.toList());
+            some = inside.isEmpty() ? some : inside;
+        }
         int top = some.stream().mapToInt(pos -> pos.y).max().getAsInt();
         nowDown = some.stream().filter(pos -> pos.y > top - STEPS_AT_ONCE).collect(Collectors.toSet());
         laterDown = new HashSet<>(steps);
@@ -4654,7 +4663,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         ticksWithoutPath = 0;
         mayPretend = true;
         if (noWayAround <= 3 + finished / 16) {
-            mayBreakKept = false;
+            againAfterThisPath = part && tidies && baritone.getPathingBehavior().getCurrent() != null; // or he'd stop halfway up, and go back for the step that he had just put there
+            mayBreakKept &= againAfterThisPath;
         }
     }
 
@@ -7854,8 +7864,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private double costOfOneMore(int x, int y, int z) {
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
             double again = (staysInside || part && leavesSteps) && partOf.isHighOutside(x, y, z) ? staysInside ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
-            // one of several got up there just once before that, and then went up and down in front of it for minutes
-            return times >= COMES_BACK_FOR_EVER && !mayBreakKept && !part ? COST_INF : times * COMES_BACK_COST + again;
+            return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
         }
 
         @Override
