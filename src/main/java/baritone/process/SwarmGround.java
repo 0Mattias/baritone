@@ -609,7 +609,7 @@ final class SwarmGround implements SwarmWork.Ground {
 
     private boolean climbsOnAnythingHelps(final SwarmTask task) {
         return this.anyWay && !this.climbsOnAnything && !task.gently && !baritone.getInventoryBehavior().hasGenericThrowaway()
-                && ctx.player().getInventory().items.stream().anyMatch(SwarmGround::isPlainBlock);
+                && ctx.player().getInventory().getNonEquipmentItems().stream().anyMatch(SwarmGround::isPlainBlock);
     }
 
     /**
