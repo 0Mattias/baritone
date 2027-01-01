@@ -71,6 +71,8 @@ import org.junit.Test;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -1649,13 +1651,151 @@ public class SwarmGroundTest {
                 goal = this.builderTick(goal != null).goal; // from the ground there's no way either
             }
             assertTrue("first the upper one: " + goal, goal.toString().contains("y=80"));
-            this.walksShortOf(goal, new BetterBlockPos(9, 64, 9));
+            this.stopsOnTheWay(goal, new BetterBlockPos(9, 64, 9));
+            assertTrue("something stopped it on the way", this.builderTick(false).goal.toString().contains("y=80"));
+            this.yard.stand(9, 64, 9);
+            this.stopsOnTheWay(goal, new BetterBlockPos(9, 64, 9));
+            this.builderTick(false);
+            this.yard.stand(1, 64, 10);
         }
         final Goal goal = this.builderTick(false).goal;
         assertTrue("then the other: " + goal, goal.toString().contains("y=64") && !goal.toString().contains("y=80"));
     }
 
-    private void walksShortOf(final Goal goal, final BetterBlockPos end) {
+    /**
+     * At a castle it climbed up in the yard for what was left between the towers. The first step that it put down there was
+     * one inside the walls, and until those are gone it puts up none higher outside. So it turned round after four of them, went
+     * down again, and so on for half an hour
+     */
+    @Test
+    public void goesOnUpFromAYard() {
+        this.castle(12, 75);
+        PathingCommand command = this.builderTick(false);
+        for (int tick = 0; tick < 20 && !this.mayClimbTo(command, 70); tick++) {
+            command = this.builderTick(true);
+        }
+        assertTrue("up there it goes", this.mayClimbTo(command, 70));
+        for (int y = 64; y < 68; y++) {
+            this.climbsOnto(y);
+            command = this.builderTick(false);
+            assertTrue("and on from " + y, this.mayClimbTo(command, 70));
+        }
+    }
+
+    /**
+     * What was left on top of the tower was too far away to count as near, and the step that it had just climbed on did. So that
+     * went first, and up it went again, one higher each time
+     */
+    @Test
+    public void goesOnUpToWhatIsFarAboveIt() {
+        this.yard.set(this.yard.settings.distanceTrim, true);
+        this.castle(24, 87);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown")); // that way there was none
+        for (int y = 64; y < 67; y++) {
+            this.climbsOnto(y);
+            for (int tick = 0; tick < 3; tick++) {
+                final Goal goal = this.builderTick(false).goal;
+                assertTrue("on from " + y + ": " + goal, goal.toString().contains("y=87") && !goal.toString().contains("y=6"));
+            }
+        }
+    }
+
+    /**
+     * There had been no way to what was left on top of the tower, and then there was one. The first step that it climbed on
+     * was the only one that it hadn't tried yet, so that went, and so on all around the castle
+     */
+    @Test
+    public void goesOnUpToTheOneThatThereWasNoWayTo() {
+        this.castle(24, 87);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        TestBaritone.set(BuilderProcess.class, this.builder, "noWayDown", new HashSet<>(Set.of(new BetterBlockPos(6, 87, 6))));
+        this.builderTick(false);
+        this.climbsOnto(64);
+        for (int tick = 0; tick < 3; tick++) {
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue("" + goal, goal.toString().contains("y=87") && !goal.toString().contains("y=64"));
+        }
+    }
+
+    /**
+     * It broke a window to get at a step under the roof. As soon as it was through it turned round to put the window back
+     */
+    @Test
+    public void leavesTheWindowOpenUntilItHasTheStep() {
+        this.castle(24, 87);
+        do {
+            this.builderTick(true);
+        } while ((Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "digsToSteps", true);
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_PLANKS, 64));
+        this.builderTick(false);
+        this.yard.put(5, 66, 8, Blocks.AIR);
+        for (int tick = 0; tick < 3; tick++) {
+            final Goal goal = this.builderTick(false).goal;
+            assertTrue("" + goal, ("" + goal).contains("y=87") && !("" + goal).contains("y=66"));
+        }
+        this.yard.put(6, 87, 6, Blocks.AIR);
+        for (int tick = 0; tick < 3; tick++) {
+            this.builderTick(false);
+        }
+        final Goal goal = this.builderTick(false).goal;
+        assertTrue("then it closes it: " + goal, goal == null || goal.toString().contains("y=66"));
+    }
+
+    /**
+     * A step had come back twice, so it gave up on those outside. As long as there weren't any fewer it then did so right away
+     */
+    @Test
+    public void triesAgainToTakeDownWhatCameBack() {
+        this.castle(24, 87);
+        this.builderTick(false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "takesFootingDown", false);
+        TestBaritone.set(BuilderProcess.class, this.builder, "cameBack", new HashMap<>(Map.of(new BetterBlockPos(8, 64, 8), 2)));
+        this.builderTick(false);
+        assertEquals(true, TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+        TestBaritone.set(BuilderProcess.class, this.builder, "cameBack", new HashMap<>(Map.of(new BetterBlockPos(8, 64, 8), 4)));
+        this.builderTick(false);
+        assertEquals("twice more", false, TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown"));
+    }
+
+    /**
+     * A yard with a wall around it and a tower in the corner, all built, with one step left beside the tower. It stands in the yard
+     */
+    private void castle(final int high, final int left) {
+        final BlockState[][][] castle = new BlockState[6][6][high];
+        for (int x = 0; x < 6; x++) {
+            for (int z = 0; z < 6; z++) {
+                Arrays.fill(castle[x][z], Blocks.AIR.defaultBlockState());
+                for (int y = 0; y < (x == 0 && z == 0 ? high : x % 5 == 0 || z % 5 == 0 ? 3 : 0); y++) {
+                    castle[x][z][y] = Blocks.OAK_PLANKS.defaultBlockState();
+                    this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("castle.schem", castle);
+        this.yard.put(6, left, 6, Blocks.DIRT);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.stand(8, 64, 8);
+        this.start(SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 64 + high, 13), null, List.of(), false, List.of(new int[]{6, left, 6})));
+    }
+
+    private void climbsOnto(final int y) {
+        this.ground.isPlacing(new BlockPos(8, y, 8), new ItemStack(Items.DIRT));
+        this.yard.put(8, y, 8, Blocks.DIRT);
+        this.builder.onFooting(new BetterBlockPos(8, y, 8));
+        this.yard.stand(8, y + 1, 8);
+    }
+
+    private boolean mayClimbTo(final PathingCommand command, final int y) {
+        return command instanceof final PathingCommandContext there && (Boolean) TestBaritone.get(BuilderProcess.class, this.builder, "takesFootingDown") && there.desiredCalcContext.costOfPlacingAt(3, y, 8, Blocks.AIR.defaultBlockState()) < COST_INF;
+    }
+
+    private void stopsOnTheWay(final Goal goal, final BetterBlockPos end) {
         final PathingBehavior pathing = this.yard.baritone.getPathingBehavior();
         final IPath way = new IPath() {
             @Override
