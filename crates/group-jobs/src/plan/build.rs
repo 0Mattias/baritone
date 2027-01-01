@@ -568,7 +568,9 @@ impl Build {
         if self.cut.all || !(self.swept && self.joined) || !open.iter().all(|p| p.need.is_some()) || open.iter().filter_map(|p| p.need.as_ref()).map(total).sum::<u32>() > FEW_HOLES { return; }
         let all: BTreeSet<String> = self.sharers.iter().chain(&self.helped).filter(|b| self.near(desk, b)).cloned().collect();
         let idle = all.iter().filter(|b| !open.iter().any(|p| p.only.as_ref() == Some(b) || p.by.as_ref().is_some_and(|o| o.0 == **b))).count();
-        if idle == 0 || open.iter().map(|p| p.extra).sum::<u32>() < SHARE_AGAIN { return; }
+        // Everybody counts all of them. At a castle four times nine was enough to share the last nine out again every forty seconds, and each
+        // time another one began to build its way up to them.
+        if idle == 0 || open.iter().map(|p| p.extra).max().unwrap_or(0) < SHARE_AGAIN { return; }
         self.climbed.extend(all);
         self.climbed.extend(self.parts.iter().filter_map(|p| p.only.clone()));
         self.let_go(desk);
@@ -1115,6 +1117,10 @@ mod tests {
         b.parts[0].extra = SHARE_AGAIN - 1;
         b.plan(desk, &ids);
         assert!(!b.gathers, "so few are for one");
+        b.parts[1].extra = SHARE_AGAIN - 1;
+        b.plan(desk, &ids);
+        assert!(!b.gathers, "both count the same few");
+        b.parts[1].extra = 0;
         // That is how it looks after a later look, when one of them has found all of it.
         for p in &mut b.parts { p.zone = None; }
         b.parts.truncate(1);
