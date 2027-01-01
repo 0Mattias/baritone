@@ -3854,7 +3854,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return new CalculationContext(baritone, true) {
             @Override
             public double costOfPlacingAt(int x, int y, int z, BlockState current) {
-                if (mayClimbBeside == null || part && partOf.isHighOutside(x, y, z)) { // it bridged all around below the eaves
+                if (mayClimbBeside == null || mayClimbBeside.staysInside && partOf.isHighOutside(x, y, z)) { // it bridged all around below the eaves
                     return COST_INF;
                 }
                 BlockState desired = mayClimbBeside.getSchematic(x, y, z, current);
@@ -7630,6 +7630,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean keepsAll; // not only what isKept, but everything that's right
         private final boolean pretends; // to have something to place
         private final boolean keepsGapsOpen;
+        private final boolean staysInside; // the rooms come first, and then what stands outside from the ground
         private final double placeIncorrectCost;
         private final SwarmPlan buildsTogether = partOf;
         private final LongOpenHashSet takenOut = BuilderProcess.this.takenOut;
@@ -7651,6 +7652,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.keepsAll = closesFromOutside && !mayBreakKept;
             this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
             this.keepsGapsOpen = hasThrowaway && !closesGaps;
+            this.staysInside = part && tidies && incorrectPositions != null && incorrectPositions.stream().anyMatch(pos -> !partOf.isHighOutside(pos.x, pos.y, pos.z));
             boolean forGood = carried.stream()
                     .filter(block -> Baritone.settings().acceptableThrowawayItems.value.contains(block.asItem()))
                     .anyMatch(block -> !mayBreak(this, block.defaultBlockState()));
@@ -7780,7 +7782,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
         private double costOfOneMore(int x, int y, int z) {
             int times = comesBack.get(BetterBlockPos.longHash(x, y, z));
-            double again = part && (leavesSteps || tidies) && partOf.isHighOutside(x, y, z) ? tidies ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
+            double again = (staysInside || part && leavesSteps) && partOf.isHighOutside(x, y, z) ? staysInside ? HIGH_OUTSIDE_AT_THE_END : HIGH_OUTSIDE : 0;
             return times >= COMES_BACK_FOR_EVER && !mayBreakKept ? COST_INF : times * COMES_BACK_COST + again;
         }
 
