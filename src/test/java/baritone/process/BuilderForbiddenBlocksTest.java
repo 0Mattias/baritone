@@ -389,7 +389,7 @@ public class BuilderForbiddenBlocksTest {
         assertTrue(BuilderProcess.keepsPeopleOff(fence, Blocks.STONE.defaultBlockState()));
         assertTrue(BuilderProcess.keepsPeopleOff(Blocks.COBBLESTONE_WALL.defaultBlockState(), Blocks.AIR.defaultBlockState()));
         assertFalse(BuilderProcess.keepsPeopleOff(fence, fence));
-        assertFalse(BuilderProcess.keepsPeopleOff(Blocks.ORANGE_WOOL.defaultBlockState(), fence));
+        assertFalse(BuilderProcess.keepsPeopleOff(Blocks.OAK_PLANKS.defaultBlockState(), fence));
     }
 
     /**
