@@ -2862,6 +2862,12 @@ public class SwarmGroundTest {
             command = this.builderTick(false);
         }
         assertTrue(command.goal + "", command.goal != null && !command.goal.toString().contains("GoalBreak"));
+        // its way there leads over the roof beside it, and from up there it went down for them again
+        this.yard.put(13, 75, 13, Blocks.STONE);
+        this.yard.stand(13, 76, 13);
+        command = this.builderTick(false);
+        assertTrue(command.goal + "", command.goal != null && !command.goal.toString().contains("GoalBreak"));
+        this.yard.stand(8, 70, 6);
         // it had closed it, and opened it once more to get to them
         ((Map<BetterBlockPos, Integer>) TestBaritone.get(BuilderProcess.class, this.builder, "undone")).put(hole, 2);
         command = this.builderTick(false);
