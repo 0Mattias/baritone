@@ -1,0 +1,25 @@
+"""Several bots at one big build, with the real controller: crews [--kinds hall,keep,castle] [--crews 4] [--bots 4] [--limit 1500] [--small]
+The plans are those that one alone builds in known_S3. Counted as in known_G4."""
+import argparse, time
+from parts import known_G4 as G4, known_S3 as S3
+
+BIG = ("hall", "keep", "castle", "high")
+
+
+class Yard(G4.Yard):
+    step, share, at, room = 72, .7, -60, (36, 32, 36)
+
+
+def run(lab, more):
+    p = argparse.ArgumentParser(); p.add_argument("--kinds", default="hall,keep"); p.add_argument("--crews", default="4"); p.add_argument("--bots", type=int, default=4); p.add_argument("--limit", type=int, default=1500); p.add_argument("--n", type=int, default=1); p.add_argument("--small", action="store_true"); a = p.parse_args(more)
+    for k in BIG: G4.KINDS[k] = lambda seed, k=k: whole(k)
+    y = Yard(lab, a); runs = []
+    for _ in range(a.n):
+        for k in a.kinds.split(","):
+            for crew in map(int, a.crews.split(",")): runs.append(y.build(k, 0, crew))
+    lab.result("big", "several at one big build", all(r["whole"] for r in runs), f"{sum(r['whole'] for r in runs)} of {len(runs)} whole, {', '.join(str(round(r['secs'])) for r in runs)} s", "all whole", [r["line"] for r in runs if not r["whole"]])
+
+
+def whole(kind):
+    cells, _ = S3.PLANS[kind](); low = [min(q[i] for q in cells) for i in range(3)]
+    return {tuple(q[i] - low[i] for i in range(3)): c for q, c in cells.items() if c != "air"}

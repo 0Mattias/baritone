@@ -33,7 +33,7 @@ def never(p):
 def one(b, seed):
     size, p, kinds, start, before = plan(seed); used = sorted({s.split("[")[0] for s in p.values()})
     return E.job(b, f"seed {seed}, {'x'.join(map(str, size))} {' '.join(kinds)}", size, [f"setblock {{x{i}}} {{y{j}}} {{z{k}}} {s}" for (i, j, k), s in p.items()] or ["setblock {x} {y} {z} cobblestone"], before,
-                 [*([f"{u} 64" for u in used][:5] or ["cobblestone 64"]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"], start, 120)
+                 [*([f"{u} 64" for u in used][:5] or ["cobblestone 64"]), *([] if "cobblestone" in used else ["cobblestone 64"]), "diamond_pickaxe"], start, int(__import__("os").environ.get("LIMIT", 120)))
 
 
 def trail(b, fly=lambda b: report(b, "trail", trail.__doc__, [one(b, s) for s in SEEDS[0]])):

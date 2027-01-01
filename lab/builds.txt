@@ -205,3 +205,10 @@ f1.21.10 59a7ff65d2490292272ceea3516e013aba31c222 1.21.10 claude/fork-next-35-1.
 f1.21.11 9d5750d4e42b8bde9b15d8a6ba71d19379951c87 1.21.11 claude/fork-next-35-1.21.11
 f26.1 eed3aa3498002111ee8618da375f48efe58a86eb 26.1.2 claude/fork-next-35-26.1
 f26.2 649e2c9ee6b1f4a99a7de3ea9e659f59bf007ed0 26.2 claude/fork-next-35-26.2
+g43 ff641c5b812dc78900ea88d322592422357336db claude/fork-next-36: portals, through his own wall, the same wall again
+g1.21.5 f65aceae9ac36a70d352dc7a1b2a3530ea8bdc79 1.21.5 claude/fork-next-36-1.21.5
+g1.21.8 d97f620da7e288de5d6b010eb7f829e19cfd53e4 1.21.8 claude/fork-next-36-1.21.8
+g1.21.10 93c8b2f58d4ee7f06e54794d4c1f24ffa0cb5325 1.21.10 claude/fork-next-36-1.21.10
+g1.21.11 ddc06bfceadab122250a97e17e4b77c78b0372cd 1.21.11 claude/fork-next-36-1.21.11
+g26.1 d2c18267ad60724bf78c4b88cbfeca37f78018b0 26.1.2 claude/fork-next-36-26.1
+g26.2 06cb71110c24c9e80f7fd7a74543829bedba1e17 26.2 claude/fork-next-36-26.2

@@ -86,6 +86,8 @@ def shut(cells, pos, box):
 
 
 class Yard:
+    step, share, at, room = 40, 1.4, -40, (16, 14, 16)  # from one build to the next, how much of what it takes each one gets, where the plan is put up, and the room there
+
     def __init__(self, lab, a):
         self.lab, self.a, self.names, self.spot = lab, a, ALL[:a.bots], 0
         s = self.s = lab.server("flat", props={"level-type": "minecraft\\:flat", "generator-settings": FLAT, "generate-structures": "false", "difficulty": "peaceful", "view-distance": 6, "simulation-distance": 6}, heap="2G").start(); s(*RULES, f"setworldspawn 0 {G} 0")
@@ -96,22 +98,22 @@ class Yard:
 
     def plan(self, kind, seed):
         """The plan as the game has it once it stands: its blocks by their full names, and the file for everybody"""
-        want = KINDS[kind](seed); s, x, z = self.s, -40, 0; s(f"forceload add {x} {z} {x + 16} {z + 16}", *(f"tp {n} {x - 4}.5 {G} {z + i}.5 -90 0" for i, n in enumerate(self.names)), "(2 s)", f"fill {x - 2} {G} {z - 2} {x + 16} {G + 14} {z + 16} air", f"fill {x - 2} {G - 1} {z - 2} {x + 16} {G - 1} {z + 16} polished_andesite")
+        want = KINDS[kind](seed); s, x, z = self.s, self.at, 0; X, Y, Z = self.room; s(f"forceload add {x} {z} {x + X} {z + Z}", *(f"tp {n} {x - 4}.5 {G} {z + i}.5 -90 0" for i, n in enumerate(self.names)), "(2 s)", f"fill {x - 2} {G} {z - 2} {x + X} {G + Y} {z + Z} air", f"fill {x - 2} {G - 1} {z - 2} {x + X} {G - 1} {z + Z} polished_andesite")
         late = lambda q: ("torch" in q[1], q[0][1], q[0]); s(*(f"setblock {x + p[0]} {G + p[1]} {z + p[2]} {b}" for p, b in sorted(want.items(), key=late))); time.sleep(1.5)
         w, h, l = (max(p[i] for p in want) + 1 for i in range(3)); c = self.gs[0].dump(x, G, z, x + w - 1, G + h - 1, z + l - 1); there = {(p[0] - x, p[1] - G, p[2] - z): b for p, b in c.items() if b != "air"}
         lost = set(want) - set(there)
         if lost: self.lab.say(f"  the plan {kind} {seed} lacks {[(p, want[p]) for p in sorted(lost)[:4]]} where the game took them out")
-        s(f"fill {x - 2} {G} {z - 2} {x + 16} {G + 14} {z + 16} air", "kill @e[type=item]"); name = f"{kind}{seed}"; f = schem(there)
+        s(f"fill {x - 2} {G} {z - 2} {x + X} {G + Y} {z + Z} air", "kill @e[type=item]"); name = f"{kind}{seed}"; f = schem(there)
         for d in (self.plans, *(g.dir / "schematics" for g in self.gs)): (d / f"{name}.schem").write_bytes(f)
         return name, there, (w, h, l)
 
     def build(self, kind, seed, crew):
-        name, want, (w, h, l) = self.plan(kind, seed); s, names = self.s, self.names[:crew]; self.spot += 1; x, z = 40 * self.spot, 0
+        name, want, (w, h, l) = self.plan(kind, seed); s, names = self.s, self.names[:crew]; self.spot += 1; x, z = self.step * self.spot, 0
         s(f"forceload add {x - 10} {z - 10} {x + w + 10} {z + l + 10}", "(1 s)", *(f"tp {n} {x - 5}.5 {G} {z + 1.5 * i + .5:.1f} -90 0" for i, n in enumerate(self.names)), "(3 s)", f"fill {x - 8} 62 {z - 8} {x + w + 7} 63 {z + l + 7} polished_andesite", "kill @e[type=item]", "(1.5 s)"); need = items(want)
         for i, n in enumerate(self.names):
             things = ["diamond_pickaxe", "diamond_axe", "diamond_shovel", "dirt 32"]
             for k, v in need.items():
-                v = math.ceil(v * 1.4) + 2
+                v = math.ceil(v * self.share) + 2
                 while v > 0: things.append(f"{k} {min(v, 64)}"); v -= 64
             s(f"clear {n}", f"effect give {n} instant_health 1 10 true"); n in names and s(*(f"item replace entity {n} {'hotbar.' + str(i) if i < 9 else 'inventory.' + str(i - 9)} with {t}" for i, t in enumerate(things[:36])))
         far = (x - 8, 60, z - 8, x + w + 7, G + h + 5, z + l + 7); before = self.gs[0].dump(*far); p = control(self.lab, s, None, "--plans", self.plans); p.type(f"wait bots {self.a.bots} 60"); p.wait(f"{self.a.bots}|bots", 40); time.sleep(3); marks = [len(g.ticks()) for g in self.gs]; chat = [g.mark() for g in self.gs]
@@ -142,6 +144,12 @@ class Yard:
         waits = sum(v[0] for q in still.values() for v in q if v[1].startswith("build")); idle = sum(v[0] for q in still.values() for v in q if not v[1].startswith("build")); whole = not wrong and not left and not dug and not stuck
         line = f"{kind} {seed} ({w}x{h}x{l}, {len(want)}) by {crew}: {'WHOLE' if whole else 'NOT WHOLE'} in {secs:.0f} s, {len(wrong)} wrong {wrong[:5]}, left {len(left)} {[rel(c) + ' ' + brief(now[c]) for c in left[:5]]}, dug {len(dug)} {[rel(c) for c in dug[:5]]}, still while building {waits} s, without a part {idle} s, hurt {hurt}, shut in {stuck}, says: {(over or 'nothing')[:120]}"
         notes = [f"stood: {sorted(((n, *v) for n, q in still.items() for v in q), key=lambda v: -v[1])[:5]}", *stood, f"went: {'; '.join(f'{a} s {b}' for a, b in stages)[-800:]}"] if not whole or waits > 15 or secs > 90 else []
+        if not whole:
+            for g in self.gs[:crew]:
+                bag = collections.Counter()
+                for m in re.finditer(r'count: (\d+), Slot: \d+b, id: "minecraft:(\w+)"', str(s(f"data get entity {g.name} Inventory"))): bag[m[2]] += int(m[1])
+                notes.append(f"{g.name} has {dict(bag)}")
+            notes.append(f"all that is left: {sorted((c[1] - G, c[0] - x, c[2] - z) for c in left)}, wrong inside: {wrong}")
         if not whole or secs > 200:
             for g, m in zip(self.gs[:crew], chat):
                 c = collections.Counter(re.sub(r"-?\d+", "#", q.replace("[Baritone] ", "")) for q in g.chat(m)); notes.append(f"{g.name} said: " + " | ".join(f"{n} x {q[:130]}" for q, n in c.most_common(5)))
