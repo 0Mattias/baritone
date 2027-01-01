@@ -1329,28 +1329,27 @@ public class SwarmGroundTest {
     }
 
     /**
-     * Four of them at a keep dug through its floors after each part, for what they had left standing below
+     * Four of them at a keep went down after each part for what they had left standing there, and dug their way up again through
+     * its walls
      */
     @Test
-    public void leavesAStepItCanOnlyGetToThroughTheWall() {
+    public void leavesItsFootingWhileTheRestIsBuilt() {
         this.fill(LEFT);
         this.yard.put(4, 64, 1, Blocks.DIRT);
         this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
         this.yard.stand(12, 64, 12);
         final SwarmTask all = build(LEFT);
-        final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), true);
-        this.start(task);
-        this.ground.isPlacing(new BlockPos(4, 64, 1), new ItemStack(Items.DIRT));
-        for (int i = 0; i < 3; i++) {
-            this.ground.look(task);
+        for (final boolean leave : new boolean[]{false, true}) {
+            final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), leave);
+            this.start(task);
+            this.ground.isPlacing(new BlockPos(4, 64, 1), new ItemStack(Items.DIRT));
+            SwarmWork.Progress progress = null;
+            for (int i = 0; i < 4; i++) {
+                progress = this.ground.look(task);
+            }
+            assertEquals(1, progress.extra);
+            assertEquals(leave, progress.noWay);
         }
-        this.builderTick(false);
-        boolean noWay = false;
-        for (int i = 0; i < 9 && !noWay; i++) {
-            assertFalse(goesThroughTheWall(this.builderTick(true)));
-            noWay = this.builder.pollNoWayForPart();
-        }
-        assertTrue("and says so", noWay);
     }
 
     private static boolean goesThroughTheWall(final PathingCommand command) {
