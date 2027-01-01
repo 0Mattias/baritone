@@ -485,6 +485,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean fencesFromAnywhere; // there was no way to them from inside. for the rest of the part, or he'd turn round for each way he finds
     private SwarmPlan partOf; // the plan of that part
     private SwarmPlan rooms; // the same, once it's nearly done and has rooms without a way out. see closesFromOutside
+    private boolean closesOverSteps; // as nobody came to take them out
     private boolean closesFromOutside;
     private LastHoles lastHoles; // as of the last tick. null when there's more to do than those
     private final Set<BetterBlockPos> digsFor = new HashSet<>(); // what there was no room for, see waitsForWorkInside
@@ -552,6 +553,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.layer = 0;
         this.partOf = schematic instanceof SwarmPlan ? (SwarmPlan) schematic : null;
         this.rooms = this.partOf;
+        this.closesOverSteps = false;
         this.closesFromOutside = false;
         this.ticksUntilRooms = 0;
     }
@@ -1788,9 +1790,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * block of a keep's roof stayed off for good because of somebody's step below it
      */
     private boolean waitsToClose(BuilderCalculationContext bcc, int x, int y, int z) {
-        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !leavesSteps && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z)) && !closesFromBelow(x, y, z)
-                || bcc.staysInside && rooms.isOutside(x, y, z) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y, z + side.getStepZ()))
-                || bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y - 1, z + side.getStepZ()))));
+        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !leavesSteps && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z)) && !closesFromBelow(x, y, z))
+                || bcc.staysInside && !closesOverSteps && partOf.isOutside(x, y, z) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y, z + side.getStepZ()))
+                || bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y - 1, z + side.getStepZ())));
     }
 
     /**
@@ -5560,6 +5562,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 return new GoalBlock(feet); // it won't be long
             }
             rooms = null; // nobody can take it out
+            closesOverSteps = true;
             closesFromOutside = false; // that is asked again in the same tick
         }
         stayedOpenFor = 0;
@@ -7998,7 +8001,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // with what was climbed on still in there he closed the wall from outside, and then opened it again for that
         private Set<Long> roomsToClear() {
             if (roomsToClear == null) {
-                roomsToClear = rooms.roomsWith(incorrectPositions.stream().filter(pos -> !outOfReach.contains(pos) && !onItsWay.contains(pos) && !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z) && isThrowawayInTheWay(bsi.get0(pos), getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos)))));
+                roomsToClear = partOf.roomsWith(incorrectPositions.stream().filter(pos -> !outOfReach.contains(pos) && !onItsWay.contains(pos) && !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z) && isThrowawayInTheWay(bsi.get0(pos), getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos)))));
             }
             return roomsToClear;
         }
