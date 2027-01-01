@@ -1647,6 +1647,15 @@ public class SwarmGroundTest {
         this.start(SwarmTask.build("x", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 67, 4, 7, 67, 7), null, List.of()));
         goal = this.builderTick(false).goal;
         assertTrue("then it's closed", goal.isInGoal(5, 68, 5) || goal.isInGoal(6, 68, 5));
+
+        // at a big build the steps stay until all of it stands, and the last block of a keep's roof waited for that for good
+        this.yard.put(5, 65, 5, Blocks.DIRT);
+        this.yard.stand(1, 64, 1);
+        for (final boolean leave : new boolean[]{false, true}) {
+            this.start(SwarmTask.build(leave ? "y" : "z", "box.schem", new int[]{4, 64, 4}, new SwarmBox(4, 67, 4, 7, 67, 7), null, List.of(), leave, List.of()));
+            goal = this.builderTick(false).goal;
+            assertEquals(leave, goal.isInGoal(5, 68, 5));
+        }
     }
 
     /**
