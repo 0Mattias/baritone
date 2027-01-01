@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -94,6 +95,7 @@ final class SwarmPlan implements ISchematic {
     private volatile List<SwarmBox> off = Collections.emptyList();
     private Set<Long> asTheyAre = new HashSet<>();
     private Integer top; // the highest layer with anything in it
+    private final Map<BlockState, List<AABB>> shapes = new ConcurrentHashMap<>();
     private final Map<Integer, boolean[]> outside = new ConcurrentHashMap<>(); // by layer. searches ask for it
     private volatile boolean onlyDoors;
 
@@ -223,8 +225,9 @@ final class SwarmPlan implements ISchematic {
         final Vec3 middle = Vec3.atCenterOf(pos);
         return Stream.concat(Stream.of(middle), Arrays.stream(Direction.values()).map(side -> middle.add(0.45 * side.getStepX(), 0.45 * side.getStepY(), 0.45 * side.getStepZ()))).allMatch(to -> {
             for (int i = 1; i < LOOKS_ALONG; i++) {
-                final BlockPos cell = BlockPos.containing(eyes.lerp(to, (double) i / LOOKS_ALONG));
-                if (!cell.equals(pos) && this.building.has(cell.getX(), cell.getY(), cell.getZ()) && isFull(this.planned(cell.getX(), cell.getY(), cell.getZ(), null))) {
+                final Vec3 at = eyes.lerp(to, (double) i / LOOKS_ALONG);
+                final BlockPos cell = BlockPos.containing(at);
+                if (!cell.equals(pos) && this.building.has(cell.getX(), cell.getY(), cell.getZ()) && this.isIn(this.planned(cell.getX(), cell.getY(), cell.getZ(), null), at.subtract(cell.getX(), cell.getY(), cell.getZ()))) {
                     return true;
                 }
             }
@@ -232,8 +235,9 @@ final class SwarmPlan implements ISchematic {
         });
     }
 
-    private static boolean isFull(final BlockState state) {
-        return state != null && Block.isShapeFullBlock(state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+    // a roof is stairs, and one looked for steps below it from all along its edge
+    private boolean isIn(final BlockState state, final Vec3 spot) {
+        return state != null && !state.isAir() && this.shapes.computeIfAbsent(state, there -> there.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs()).stream().anyMatch(box -> box.contains(spot));
     }
 
     /**
