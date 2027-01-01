@@ -4,6 +4,13 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd); out=$(realpath -m "$2"); mkdir -p "$(dirname "$out")"
 src=$(mktemp -d); cd "$src"; git init -q; git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$1"; git checkout -q FETCH_HEAD
 [ "$3" = mod ] && python3 "$here/mod.py" put .
+# Maven Central first: the others hand out the descriptions of its parts, but not always the parts
+for f in settings.gradle buildSrc/build.gradle; do [ -f $f ] && python3 - $f <<'P'
+import re, sys
+s = open(sys.argv[1]).read(); m = re.search(r"^( *)mavenLocal\(\)\n", s, re.M); c = m and m[1] + "mavenCentral()\n"
+if m and s.count(c) == 1: s = s.replace(c, ""); s = s.replace(m[0], m[0] + c, 1); open(sys.argv[1], "w").write(s)
+P
+done
 # if the lab's mod doesn't fit this version, the log says how the game's own code reads in the places that the mod touches
 names() {
   local c="Screenshot|Minecraft|KeyMapping|gui/screens/ConnectScreen|gui/screens/ChatScreen|gui/screens/LevelLoadingScreen|gui/screens/Screen|gui/Gui|gui/components/events/GuiEventListener|input/KeyEvent|input/CharacterEvent|renderer/GameRenderer|multiplayer/ClientLevel"
