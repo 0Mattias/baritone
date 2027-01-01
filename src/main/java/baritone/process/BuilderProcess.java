@@ -346,6 +346,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private Set<BetterBlockPos> laterDown = Collections.emptySet(); // of a part's steps, see goesFromTheTop
     private Set<BetterBlockPos> nowDown = Collections.emptySet();
     private final Set<BetterBlockPos> noWayDown = new HashSet<>(); // that he found no way to when it was their turn
+    private boolean digsToSteps; // as there's no way to any of them without going through what's built
+    private int stepsToGo;
     private static final int STEPS_AT_ONCE = 3; // so many layers of them
     // that was only what we've broken on the way to something else, like to a step in the room below. if that were no reason
     // to go on, we'd turn round, close it, and break it again
@@ -594,6 +596,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         laterDown = Collections.emptySet();
         nowDown = Collections.emptySet();
         noWayDown.clear();
+        digsToSteps = false;
+        stepsToGo = 0;
         baritone.getPathingControlManager().orderGiven(this);
         this.name = name;
         this.dimension = null;
@@ -2333,7 +2337,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
         ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
         boolean onlyWalked = part && takesFootingDown; // that found no way says nothing about the others
-        if (calcFailed && !onlyWalked && !laterDown.isEmpty()) {
+        if (calcFailed && !onlyWalked && !nowDown.isEmpty() && (!digsToSteps || !laterDown.isEmpty())) {
             noWayDown.addAll(nowDown); // then the others first
             calcFailed = false;
         }
@@ -2936,6 +2940,11 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             baritone.getInputOverrideHandler().setInputForceState(Input.SNEAK, true);
         }
         checkPretending(bcc, feet, toBreak.isPresent() || toPlace.isPresent() || goal.isInGoal(feet.x, feet.y, feet.z));
+        if (!nowDown.isEmpty() && !digsToSteps) {
+            LongOpenHashSet mayGo = new LongOpenHashSet();
+            Stream.concat(nowDown.stream(), laterDown.stream()).forEach(pos -> mayGo.add(BetterBlockPos.longHash(pos)));
+            return new PathingCommandContext(goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, walkOnly(mayGo, bcc, false));
+        }
         return new PathingCommandContext(goal, PathingCommandType.FORCE_REVALIDATE_GOAL_AND_PATH, bcc);
     }
 
@@ -4425,13 +4434,25 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
 
     /**
      * One of several that built a keep was up on its roof and took away what was closest. So he came down with it, put up
-     * a pillar all the way to what he had left up there, and fell off it
+     * a pillar all the way to what he had left up there, and fell off it. And four of them cut stairs into its walls to get
+     * to the steps outside, so first he looks for a way around it, on new steps if need be
      */
     private void goesFromTheTop(BuilderCalculationContext bcc, Set<BetterBlockPos> steps) {
         laterDown = Collections.emptySet();
         nowDown = Collections.emptySet();
+        if (!part || steps.isEmpty() || steps.stream().anyMatch(pos -> !isThrowawayInTheWay(bcc.bsi.get0(pos), Blocks.AIR.defaultBlockState()))) {
+            return;
+        }
+        if (steps.size() < stepsToGo) {
+            digsToSteps = false; // from here there may be a way
+        }
+        stepsToGo = steps.size();
+        if (!digsToSteps && noWayDown.containsAll(steps)) {
+            digsToSteps = true;
+            noWayDown.clear();
+        }
         List<BetterBlockPos> some = steps.stream().filter(pos -> !noWayDown.contains(pos)).collect(Collectors.toList());
-        if (!part || some.isEmpty() || steps.stream().anyMatch(pos -> !isThrowawayInTheWay(bcc.bsi.get0(pos), Blocks.AIR.defaultBlockState()))) {
+        if (some.isEmpty()) {
             return;
         }
         int top = some.stream().mapToInt(pos -> pos.y).max().getAsInt();
