@@ -247,10 +247,30 @@ public class SwarmGroundTest {
         final BlockState air = Blocks.AIR.defaultBlockState();
         for (final boolean leave : new boolean[]{false, true}) {
             this.builder.dropPart();
-            this.start(SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(new SwarmBox(2, 64, 0, 3, 66, 3), new SwarmBox(4, 64, 0, 5, 66, 3)), leave));
+            this.start(SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(new SwarmBox(2, 64, 0, 3, 66, 3), new SwarmBox(4, 64, 0, 5, 66, 3)), leave, List.of()));
             final CalculationContext context = new CalculationContext(this.yard.baritone);
             assertEquals(!leave, context.costOfPlacingAt(4, 64, 0, air) == COST_INF);
             assertEquals("there it puts a wall", COST_INF, context.costOfPlacingAt(2, 64, 0, air), 0);
+        }
+    }
+
+    /**
+     * Each knew only its own steps, and alone those are no stairs
+     */
+    @Test
+    public void takesAwayWhatOthersHaveClimbedOnWhenItIsToldWhere() {
+        this.fill(LEFT);
+        this.yard.put(4, 64, 1, Blocks.DIRT);
+        this.yard.put(4, 65, 1, Blocks.OAK_PLANKS);
+        this.yard.stand(12, 64, 12);
+        final SwarmTask all = build(LEFT);
+        for (final boolean told : new boolean[]{false, true}) {
+            final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), false, told ? List.of(new int[]{4, 64, 1}, new int[]{4, 65, 1}, new int[]{0, 64, 0}) : List.of());
+            this.start(task);
+            for (int i = 0; i < 3; i++) {
+                this.ground.look(task);
+            }
+            assertEquals("the dirt, not somebody's planks or the wall", told ? 1 : 0, this.ground.look(task).extra);
         }
     }
 
@@ -1358,7 +1378,7 @@ public class SwarmGroundTest {
         this.yard.stand(12, 64, 12);
         final SwarmTask all = build(LEFT);
         for (final boolean leave : new boolean[]{false, true}) {
-            final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), leave);
+            final SwarmTask task = SwarmTask.build(all.job, all.file, all.corner, LEFT, null, List.of(), leave, List.of());
             this.start(task);
             this.ground.isPlacing(new BlockPos(4, 64, 1), new ItemStack(Items.DIRT));
             SwarmWork.Progress progress = null;

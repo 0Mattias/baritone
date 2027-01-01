@@ -679,6 +679,11 @@ final class SwarmGround implements SwarmWork.Ground {
             this.doorsOpen = 0;
             this.known = this.plan;
             this.comeTo(task, this.plan);
+            for (final int[] step : task.steps) {
+                if (this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]))) {
+                    this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
+                }
+            }
             this.knownIn = this.dimension();
             this.update(task);
             this.build(task);
@@ -1138,10 +1143,29 @@ final class SwarmGround implements SwarmWork.Ground {
                     what.addProperty("of", "build");
                     what.add("need", SwarmWork.goods(look.count.need()));
                     what.addProperty("extra", look.count.extra() + look.count.open() + (look.plan.isLastLook() && this.room() > 0 ? (int) this.drops(look.plan).count() : 0));
+                    if (look.plan.isLastLook()) {
+                        what.add("steps", this.steps(look.plan));
+                    }
                     this.answers.add(answer(look.id, what));
                 }
             }
         }
+    }
+
+    /**
+     * Where it has put something to climb on that is still there, for whoever takes all of that away
+     */
+    private JsonArray steps(final SwarmPlan plan) {
+        final JsonArray steps = new JsonArray();
+        for (final long step : this.scaffolding) {
+            final int x = BlockPos.getX(step);
+            final int y = BlockPos.getY(step);
+            final int z = BlockPos.getZ(step);
+            if (steps.size() < SwarmTask.MAX_STEPS && plan.area.has(x, y, z) && plan.isInTheWay(x, y, z, this.seen(x, y, z))) {
+                steps.add(spot(new int[]{x, y, z}));
+            }
+        }
+        return steps;
     }
 
     private static JsonObject answer(final long id, final JsonObject what) {
