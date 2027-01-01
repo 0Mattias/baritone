@@ -1770,7 +1770,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * block of a keep's roof stayed off for good because of somebody's step below it
      */
     private boolean waitsToClose(BuilderCalculationContext bcc, int x, int y, int z) {
-        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !leavesSteps && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z)));
+        return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !leavesSteps && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z))
+                || bcc.staysInside && rooms.isOutside(x, y, z) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y, z + side.getStepZ()))
+                || bcc.roomsToClear().contains(BlockPos.asLong(x + side.getStepX(), y - 1, z + side.getStepZ()))));
     }
 
     /**
@@ -7772,6 +7774,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         private final boolean pretends; // to have something to place
         private final boolean keepsGapsOpen;
         private final boolean dropsThrough; // in a tower that it has closed above itself there may be no other way down
+        private Set<Long> roomsToClear; // looked up when there's something to close
         private final boolean staysInside; // the rooms come first, and then what stands outside from the ground
         private final double placeIncorrectCost;
         private final SwarmPlan buildsTogether = partOf;
@@ -7812,6 +7815,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 this.mayPutStepsBelow = hasThrowaway && allowBreak;
                 this.breakBlockAdditionalCost += 8; // with a good tool it was quicker to go down through the wall and mend that
             }
+        }
+
+        // with what was climbed on still in there he closed the wall from outside, and then opened it again for that
+        private Set<Long> roomsToClear() {
+            if (roomsToClear == null) {
+                roomsToClear = rooms.roomsWith(incorrectPositions.stream().filter(pos -> !outOfReach.contains(pos) && isThrowawayInTheWay(bsi.get0(pos), getSchematic(pos.x, pos.y, pos.z, bsi.get0(pos)))));
+            }
+            return roomsToClear;
         }
 
         private BlockState getSchematic(int x, int y, int z, BlockState current) {
