@@ -400,7 +400,8 @@ public class BuilderForbiddenBlocksTest {
         for (boolean below : new boolean[]{false, true}) {
             BuilderCalculationContext bcc = start(new World(row(below ? Blocks.OAK_PLANKS : Blocks.AIR), row(Blocks.AIR)), row(Blocks.OAK_PLANKS), row(Blocks.OAK_PLANKS));
             costOfPlacing(bcc, true);
-            assertEquals(below ? 0 : 40, bcc.costOfPlacingAt(0, 65, 0, Blocks.AIR.defaultBlockState()), 0);
+            assertEquals(below ? 0 : 40, bcc.costOfPlacingAhead(0, 65, 0, Blocks.AIR.defaultBlockState()), 0);
+            assertEquals("up a pillar that comes on our way", 0, bcc.costOfPlacingAt(0, 65, 0, Blocks.AIR.defaultBlockState()), 0);
         }
     }
 
