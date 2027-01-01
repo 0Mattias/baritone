@@ -392,6 +392,28 @@ public class SwarmWorkTest {
     }
 
     /**
+     * Steps in the tip of a tower. It was up there and in front of the wall when its half minute was over, and the next one
+     * started from the ground again
+     */
+    @Test
+    public void getsUpToTheStepsItWasToldToTakeAway() {
+        this.order("w1", 100_000, build("").replace("}", ",\"steps\":[[1,66,1],[2,66,1]]}"));
+        this.game.progress = left(2, 2, Map.of());
+        this.game.progress.told = 2;
+        this.tick(20);
+        this.game.progress = left(9, 9, Map.of());
+        this.game.progress.told = 2;
+        this.tick(1100);
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.game.progress = left(9, 9, Map.of()); // one less, and one more of its own
+        this.game.progress.told = 1;
+        this.tick(1100);
+        assertHow("w1", "{\"is\":\"going\"}");
+        this.tick(200);
+        assertHow("w1", "{\"is\":\"stuck\",\"why\":\"noway\"}");
+    }
+
+    /**
      * What it stands on counts as left to do, so for a while that grows
      */
     @Test
