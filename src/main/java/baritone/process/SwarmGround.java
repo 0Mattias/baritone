@@ -702,10 +702,7 @@ final class SwarmGround implements SwarmWork.Ground {
             this.stepsOff = false;
             this.hasSteppedOff = false;
             this.isNearlyWhole = false;
-            if (!task.steps.isEmpty()) {
-                this.scaffolding.clear(); // the rest is for the others
-            }
-            for (final int[] step : task.steps) {
+            for (final int[] step : task.steps) { // and what it has put there itself since they all said where theirs are
                 if (this.plan.isInTheWay(step[0], step[1], step[2], this.seen(step[0], step[1], step[2]))) {
                     this.scaffolding.add(BlockPos.asLong(step[0], step[1], step[2]));
                 }
