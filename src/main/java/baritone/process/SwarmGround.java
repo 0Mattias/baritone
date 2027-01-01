@@ -115,6 +115,8 @@ final class SwarmGround implements SwarmWork.Ground {
     private SwarmWork.Progress beforeDoors; // how the last look ends, once it has shut the doors
     private boolean sawToDoors; // so it doesn't do that again, whatever is still to do by then
     private static final double NEAR_DROP = 6;
+    private static final int ONE_FLOOR = 4; // through a hatch, and half a heart
+    private static final float HEALTH_FOR_A_FLOOR = 10;
     private static final int MAX_TICKS_TO_PICK_UP = 200;
     private static final int TICKS_FOR_A_SEARCH = 40;
     private long ticks;
@@ -395,6 +397,8 @@ final class SwarmGround implements SwarmWork.Ground {
         this.limits = this.limitsFor(task);
         if (this.jumpsDown) {
             this.limits = (this.limits == null ? new SwarmLimits(task.off, null, null) : this.limits).falling(this.jump);
+        } else if (task.kind == SwarmTask.Kind.BUILD && !task.steps.isEmpty() && this.limits != null && ctx.player().getHealth() >= HEALTH_FOR_A_FLOOR) {
+            this.limits = this.limits.falling(ONE_FLOOR); // with everybody's steps to take away it goes down from room to room
         }
     }
 
