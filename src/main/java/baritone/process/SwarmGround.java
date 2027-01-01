@@ -630,7 +630,7 @@ final class SwarmGround implements SwarmWork.Ground {
             return false;
         }
         final long needs = path.toPlace().stream().filter(pos -> !this.plan.isPlannedAt(pos.getX(), pos.getY(), pos.getZ())).count();
-        final List<ItemStack> items = ctx.player().getInventory().items;
+        final List<ItemStack> items = ctx.player().getInventory().getNonEquipmentItems();
         return needs > items.stream().filter(stack -> Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())).mapToInt(ItemStack::getCount).sum()
                 && items.stream().anyMatch(SwarmGround::isPlainBlock);
     }
