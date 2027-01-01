@@ -181,7 +181,7 @@ public final class SwarmTask {
      * Parts that others are at work on, and for {@link Kind#MINE} where the blocks have to stay
      */
     public final List<SwarmBox> off;
-    /** Whether what it has climbed on may stay when the only way to it leads through what is built */
+    /** Whether what it has climbed on stays for now */
     public final boolean leave;
     /**
      * Why it can't be done whatever the world looks like, or {@code null}
