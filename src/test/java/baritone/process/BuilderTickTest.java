@@ -2400,6 +2400,43 @@ public class BuilderTickTest {
     }
 
     /**
+     * For the last one on the rim of a tower he put down a step, took it away as the nearer wrong one, and did that again a few blocks further on
+     */
+    @Test
+    public void climbsForTheLastOneOnceItHasTakenAwaySixNewOnes() {
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        gameType = GameType.SURVIVAL;
+        for (int x = 4; x < 20; x++) {
+            for (int z = 4; z < 20; z++) {
+                put(x, 63, z, Blocks.STONE);
+            }
+        }
+        BlockState[][][] tower = new BlockState[3][1][14];
+        for (int y = 0; y < 14; y++) {
+            tower[0][0][y] = Blocks.STONE.defaultBlockState();
+            tower[1][0][y] = Blocks.AIR.defaultBlockState();
+            tower[2][0][y] = Blocks.AIR.defaultBlockState();
+        }
+        Vec3i at = new Vec3i(10, 64, 9);
+        place(tower, at);
+        put(11, 76, 9, Blocks.DIRT);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        standAt(6, 64, 14); // it sees them from there, and doesn't get at them
+        builder.build("tower", new StaticSchematic(tower), at);
+        ticks(3, i -> { });
+        for (int times = 0; times < 6; times++) {
+            assertFalse("may just have been in its way", (Boolean) TestBaritone.get(BuilderProcess.class, builder, "takesFootingDown"));
+            put(11, 64 + times, 9, Blocks.DIRT);
+            ticks(3, i -> { });
+            put(11, 64 + times, 9, Blocks.AIR);
+            ticks(3, i -> { });
+        }
+        assertTrue("does it for ever", (Boolean) TestBaritone.get(BuilderProcess.class, builder, "takesFootingDown"));
+    }
+
+    /**
      * There were two ways to the last brick of a wall, and up on the first step to one of them the other was the shorter one
      */
     @Test
