@@ -511,6 +511,40 @@ public class SwarmSkillTest {
     }
 
     /**
+     * One of a hundred portals had no way to it, because the land around it wasn't there yet
+     */
+    @Test
+    public void looksForAWayToAPortalMoreThanOnce() {
+        this.yard.stand(8, 64, 12);
+        this.yard.put(8, 63, 8, Blocks.END_PORTAL);
+        final SwarmSkillProcess process = this.begin(SwarmTask.at(SwarmTask.Kind.STEP, "p", new int[]{8, 63, 8}));
+        for (int tick = 0; tick < 100; tick++) {
+            process.onTick(true, true); // with nothing around it that's over right away
+            assertFalse("after " + tick, process.pollNoWay());
+        }
+        process.onTick(true, true);
+        assertTrue(process.pollNoWay());
+        assertFalse(process.pollNoWay());
+    }
+
+    /**
+     * In the one to the Nether it has to stand for 80 ticks, however long it took to be lit
+     */
+    @Test
+    public void standsInAPortalThatWasLitLateForAsLong() {
+        this.yard.stand(8, 64, 9);
+        final SwarmSkillProcess process = this.begin(SwarmTask.at(SwarmTask.Kind.STEP, "p", new int[]{8, 63, 8}));
+        for (int tick = 0; tick < 95; tick++) {
+            process.onTick(false, true);
+        }
+        this.yard.put(8, 63, 8, Blocks.END_PORTAL);
+        for (int tick = 0; tick < 190; tick++) {
+            process.onTick(false, true);
+            assertTrue("after " + tick, process.isActive());
+        }
+    }
+
+    /**
      * Another bot lit it, and the order was there before the game had heard of that
      */
     @Test
@@ -518,7 +552,7 @@ public class SwarmSkillTest {
         this.yard.stand(8, 64, 12);
         final SwarmTask task = SwarmTask.at(SwarmTask.Kind.STEP, "p", new int[]{8, 63, 8});
         final SwarmSkillProcess process = this.begin(task);
-        for (int tick = 0; tick < 5; tick++) {
+        for (int tick = 0; tick < 60; tick++) {
             assertNull(process.onTick(false, true).goal);
             assertTrue(process.isActive());
         }
