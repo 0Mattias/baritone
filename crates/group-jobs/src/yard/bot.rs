@@ -154,7 +154,7 @@ impl Bot {
                 let goals = Area::new(to, to).grow(near, 3, 3).all().filter(|p| w.stand(*p)).map(|p| (p, 0.)).collect();
                 if !self.walk(w, others, now, goals, None, &[]) { self.report.how = How::Stuck(Why::NoWay); }
             }
-            Act::Build { site, area, off } => self.build(w, others, now, &site, area, &off, deeds),
+            Act::Build { site, area, off, .. } => self.build(w, others, now, &site, area, &off, deeds),
             Act::Farm { area, .. } => self.farm(w, others, now, area, deeds),
             Act::Fish { stand, water } => self.fish(w, others, now, stand, water, deeds),
             Act::Take { chest, goods } => self.chest(w, others, now, chest, Some(&goods), None, deeds),

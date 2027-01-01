@@ -29,7 +29,7 @@ pub enum Act {
     /// Walk to within `near` blocks of `to`.
     Go { to: Pos, near: i32, /** Without breaking anything on the way. */ gently: bool },
     /// Make this part of a site as the plan says. `off` are the parts of others: don't dig or put scaffolding there.
-    Build { site: Arc<Site>, area: Area, off: Vec<Area> },
+    Build { site: Arc<Site>, area: Area, off: Vec<Area>, /** What it has climbed on may stay when it can't get there without digging through the building. */ leave: bool },
     /// Harvest what is ripe and plant what is bare, until there is nothing left to do. `area` holds the soil and the crops.
     /// `seeds` is the only thing to plant there, if it matters.
     Farm { area: Area, seeds: Option<Item> },

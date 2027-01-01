@@ -233,6 +233,8 @@ impl Build {
             }
             // Some of it may only be possible once the part beside it stands. Running out counts too when nothing got better since
             // the last time: whoever has to break glass to get out again would fetch new glass for ever.
+            // All of it stands, and it couldn't get to a step of its own without digging through that. Those go at the end.
+            On::Stuck(Why::NoWay) if self.round == 0 && p.only.is_none() && self.site.want.len() > LARGE && r.need.is_empty() => p.tries = TRIES,
             On::Stuck(why) if why == Why::NoWay || why == Why::Out && !desk.stores.unknown() => {
                 if why == Why::NoWay { p.not_before = desk.now + 200; }
                 let left = total(&r.need) + r.extra;
@@ -326,7 +328,7 @@ impl Build {
         self.worked = true;
         self.climbed.insert(id.into());
         self.helped.insert(id.into());
-        Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![] }, part: Some(i), chest: false })
+        Some(Hand { task, act: Act::Build { site: self.site.clone(), area: self.parts[i].area, off: vec![], leave: false }, part: Some(i), chest: false })
     }
 
     /// Tiles where something is wrong become one part if they touch. Whoever climbs up to clear one of them puts scaffolding in
@@ -446,7 +448,7 @@ impl Job for Build {
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
                 // What two of them have climbed on can be anywhere, so nobody is kept out of anything then.
-                if let Act::Build { off, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.alone(&self.parts[i])) { *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
+                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.alone(&self.parts[i])) { *leave = self.round == 0 && self.site.want.len() > LARGE; *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
                 acts.insert(id.clone(), (h.task, act));
             }
         }
