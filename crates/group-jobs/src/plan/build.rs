@@ -624,8 +624,10 @@ impl Job for Build {
             if let Some(h) = self.hands.get(id) {
                 let mut act = h.act.clone();
                 if let Act::Build { off, .. } = &mut act && let Some((keeps, _)) = h.part.and_then(|i| self.parts[i].zone.as_ref()) { *off = keeps.clone(); }
+                // For the last block of a keep's loft one put down a step, took it away before it had gone on, and so on for minutes. So
+                // what it climbs on stays for as long as anything is missing, in later rounds too.
                 // What two of them have climbed on can be anywhere, so nobody is kept out of anything then.
-                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].zone.is_some() || self.alone(&self.parts[i])) { *leave = self.site.want.len() > LARGE; *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
+                if let Act::Build { off, leave, .. } = &mut act && !self.cut.all && !h.part.is_some_and(|i| self.parts[i].zone.is_some() || self.alone(&self.parts[i])) { *leave = self.site.want.len() > LARGE && (self.round == 0 || h.part.is_some_and(|i| self.parts[i].need.as_ref().is_none_or(|n| !n.is_empty()))); *off = self.parts.iter().filter(|p| p.by.as_ref().is_some_and(|b| b.0 != *id)).map(|p| p.area).collect(); }
                 acts.insert(id.clone(), (h.task, act));
             }
         }
