@@ -135,6 +135,9 @@ pub struct Build {
     keeper: Option<String>,
     /// Who took part in that, when, and how often they shared it out.
     sharers: Vec<String>,
+    /// Who found no way to the last steps. In a tower that had been closed by then one climbed up inside for those that hung on its
+    /// outside, again and again, and the other three stood out there with nothing to do.
+    failed: BTreeSet<String>,
     shared_at: i64,
     shared: u32,
     /// What they have taken to climb with, which may be nothing that the building is made of.
@@ -189,7 +192,7 @@ const NO_ANSWER: u32 = 6;
 impl Build {
     pub fn new(site: Arc<Site>, cut: Cut) -> Build {
         let parts = if cut.all { vec![Part { area: site.area, need: None, extra: 0, under: vec![], hold: vec![], by: None, not_before: 0, tries: 0, ways: 0, last: u32::MAX, asked: None, only: None, saw: None, zone: None, no: vec![], promised: None }] } else { split(&site, &cut) };
-        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], shared_at: 0, shared: 0, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
+        Build { site, cut, parts, hands: BTreeMap::new(), crew: BTreeSet::new(), round: 0, joined: false, worked: false, passed: false, again: 0, waiting: false, short: Goods::new(), better: None, loose: false, out: BTreeSet::new(), way: vec![], blocked: None, since: 0, leaves: None, out_since: None, climbed: BTreeSet::new(), gone: BTreeSet::new(), swept: false, gathers: false, steps: BTreeSet::new(), keeper: None, sharers: vec![], failed: BTreeSet::new(), shared_at: 0, shared: 0, lent: BTreeSet::new(), helped: BTreeSet::new(), tidy: None }
     }
     pub fn part_count(&self) -> usize { self.parts.len() }
     /// Whether it is as good as it gets: done, out of something that nobody has, or out of reach.
@@ -286,6 +289,7 @@ impl Build {
             On::Stuck(Why::NoWay) if self.round == 0 && p.only.is_none() && self.site.want.len() > LARGE && r.need.is_empty() => p.tries = TRIES,
             On::Stuck(why) if why == Why::NoWay || why == Why::Out && !desk.stores.unknown() => {
                 // Somebody high up on a flagpole was asked four times for the one on the other tower, and the other three stood there.
+                if why == Why::NoWay && p.only.is_some() { self.failed.insert(id.into()); }
                 if why == Why::NoWay { p.not_before = desk.now + if others { 40 } else { 200 }; p.no.push(id.into()); }
                 let left = total(&r.need) + r.extra;
                 if left >= p.last { p.tries += 1; }
@@ -524,7 +528,9 @@ impl Build {
         self.gathers = false;
         self.shared_at = desk.now;
         let extra = self.parts.iter().map(|p| p.extra).max().unwrap_or(0);
-        let who = self.parts.iter().filter_map(|p| p.only.clone()).filter(|b| self.near(desk, b)).max_by_key(|b| desk.bots[b].at().y);
+        let able: Vec<String> = self.parts.iter().filter_map(|p| p.only.clone()).filter(|b| self.near(desk, b)).collect();
+        if able.iter().all(|b| self.failed.contains(b)) { self.failed.clear(); }
+        let who = able.into_iter().filter(|b| !self.failed.contains(b)).max_by_key(|b| desk.bots[b].at().y);
         // One that doesn't say where they are takes its own away itself. What lies around counts as extra too, and everybody counts
         // all the dirt inside. At a hall one had died and left fifty things lying there, so the others took turns with their own steps.
         let (Some(who), true) = (who, self.steps.len() >= 2 * ENOUGH_STEPS || !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
@@ -1018,6 +1024,30 @@ mod tests {
         b.plan(desk, &ids);
         assert!((1..3).contains(&b.parts.len()));
         assert!(b.hands.values().all(|h| h.part.is_none_or(|i| i < b.parts.len())));
+    }
+    /// In a tower that had been closed by then one climbed up inside for three that hung on its outside, for a quarter of an hour.
+    #[test]
+    fn after_one_that_found_no_way_to_the_last_steps_it_is_somebody_elses_turn() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        let mut turns = vec![];
+        for _ in 0..5 {
+            b.climbed = ids.iter().cloned().collect();
+            assert!(b.sweep(desk));
+            for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 3, None); }
+            (b.gathers, b.steps) = (true, (0..3).map(|i| Pos { x: s.area.min.x - 1, y: s.area.min.y + 3 + i, z: s.area.min.z }).collect());
+            b.gather(desk);
+            assert_eq!(b.parts.len(), 1);
+            let who = b.parts[0].only.clone().unwrap();
+            b.failed.insert(who.clone());
+            turns.push(who);
+        }
+        assert_eq!(turns[..4].iter().collect::<BTreeSet<_>>().len(), 4, "{turns:?}");
+        assert!(ids.contains(&turns[4]), "and then all over again");
     }
     #[test]
     fn whoever_stands_high_up_takes_the_steps_up_there() {
