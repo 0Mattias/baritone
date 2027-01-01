@@ -1,4 +1,5 @@
 # eighty-third run: group 38 as the review reads it: all seven versions, one alone, four bots, and five new shapes by four
-E-castle*7 | crews | i54 | --kinds castle --limit 2400 --small
-E-hall*2 | crews | i54 | --kinds hall --limit 1800 --small
-E-keep*4 | crews | i54 | --kinds keep --limit 1500 --small
+G-castle4s*4 | known_S7 | i55 | castle4s --seconds 3300
+G-castle0*3 | known_B5 | i55 | castle0 --seconds 3300
+G-random*8 | known_P | i55 | random --n 66 --first 4{i}00
+G-house*2 | known_G4 | i55 | --kinds mix --crews 1 --n 10 --first {i}0 --minutes 45 --limit 400
