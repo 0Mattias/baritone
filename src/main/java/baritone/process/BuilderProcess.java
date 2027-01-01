@@ -3820,7 +3820,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         // from in a room without a way out we'd have to climb out again, and what we climb on there stays lying in it
         List<Goal> stands = first.stream().map(pos -> {
             Goal goal = new GoalInReach(pos, new HashSet<>(standsInVain));
-            return rooms == null || rooms.isInRoom(pos.x, pos.y, pos.z) ? goal : new GoalOutside(goal, rooms::isShutIn, rooms);
+            boolean fromOutside = rooms != null && !rooms.isInRoom(pos.x, pos.y, pos.z);
+            if (tidies && partOf != null) { // he tried it from everywhere along the wall that it hangs behind
+                SwarmPlan plan = partOf;
+                return new GoalOutside(goal, (x, y, z) -> fromOutside && plan.isShutIn(x, y, z) || plan.isBehindAWall(x, y, z, pos), plan);
+            }
+            return fromOutside ? new GoalOutside(goal, rooms::isShutIn, rooms) : goal;
         }).collect(Collectors.toList());
         if (isSafeToCancel && standsStill() && stands.stream().anyMatch(goal -> goal.isInGoal(feet.x, feet.y, feet.z))) {
             standsInVain.add(new BlockPos(feet)); // it can't be seen from there
