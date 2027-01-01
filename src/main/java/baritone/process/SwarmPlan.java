@@ -21,6 +21,8 @@ import baritone.Baritone;
 import baritone.api.schematic.ISchematic;
 import baritone.api.schematic.IStaticSchematic;
 import baritone.api.utils.BetterBlockPos;
+import baritone.pathing.movement.MovementHelper;
+import baritone.pathing.precompute.Ternary;
 import baritone.process.swarm.SwarmBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,6 +36,7 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SlabBlock;
@@ -438,6 +441,13 @@ final class SwarmPlan implements ISchematic {
         return true;
     }
 
+    /**
+     * Whether that's just a block, and as good to climb on as dirt for somebody who has run out of that
+     */
+    static boolean isPlain(final BlockState state) {
+        return !state.hasBlockEntity() && !(state.getBlock() instanceof FallingBlock) && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && MovementHelper.canWalkOnBlockState(state) == Ternary.YES;
+    }
+
     void leaveAlone(final List<SwarmBox> off) {
         this.off = off;
     }
@@ -446,7 +456,14 @@ final class SwarmPlan implements ISchematic {
      * Whether something to climb on stands there, where the plan has nothing or something else
      */
     boolean isInTheWay(final int x, final int y, final int z, final BlockState current) {
-        return current != null && !current.isAir() && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem())
+        return this.isInTheWay(x, y, z, current, this.scaffolding.contains(BlockPos.asLong(x, y, z)));
+    }
+
+    /**
+     * @param told whether somebody is known to have put that there to climb on
+     */
+    boolean isInTheWay(final int x, final int y, final int z, final BlockState current, final boolean told) {
+        return current != null && !current.isAir() && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || told && isPlain(current))
                 && this.whole.has(x, y, z) && !this.isRightThere(x, y, z, current);
     }
 
@@ -472,7 +489,7 @@ final class SwarmPlan implements ISchematic {
             return this.planned(x, y, z, current);
         }
         final boolean goes = current != null && !current.isAir() && this.scaffolding.contains(BlockPos.asLong(x, y, z))
-                && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem())
+                && (Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || isPlain(current))
                 && this.off.stream().noneMatch(box -> box.has(x, y, z)) && !this.isRightThere(x, y, z, current)
                 // whoever closes the ceiling takes out what stands below it, no matter whose it is. not before the rooms are known, that takes a while
                 || this.rooms != null && y < this.area.minY && this.area.has(x, this.area.minY, z) && this.isStep(x, y, z, current);
