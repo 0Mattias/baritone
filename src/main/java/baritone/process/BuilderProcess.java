@@ -7684,7 +7684,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.keepsAll = closesFromOutside && !mayBreakKept;
             this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
             this.keepsGapsOpen = hasThrowaway && !closesGaps;
-            this.staysInside = part && tidies && incorrectPositions != null && incorrectPositions.stream().anyMatch(pos -> !partOf.isHighOutside(pos.x, pos.y, pos.z));
+            this.staysInside = part && tidies && incorrectPositions != null && incorrectPositions.stream().anyMatch(pos -> !partOf.isOutOfTheWalls(pos.x, pos.y, pos.z));
             boolean forGood = carried.stream()
                     .filter(block -> Baritone.settings().acceptableThrowawayItems.value.contains(block.asItem()))
                     .anyMatch(block -> !mayBreak(this, block.defaultBlockState()));
