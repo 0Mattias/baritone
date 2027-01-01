@@ -70,7 +70,12 @@ public class PillarFromWaterTest {
                 return true;
             }
         };
-        return MovementPillar.cost(new CalculationContext(null, true, null, null, bsi, null, true, false, true, 0, 0) {}, 0, FLOOR + 1, 0);
+        return MovementPillar.cost(new CalculationContext(null, true, null, null, bsi, null, true, false, true, 0, 0) {
+            @Override
+            public double costOfPlacingAt(int x, int y, int z, BlockState current) { // as while taking down what he climbed on, see BuilderProcess
+                return current.is(Blocks.COBBLESTONE) ? ActionCosts.COST_INF : super.costOfPlacingAt(x, y, z, current);
+            }
+        }, 0, FLOOR + 1, 0);
     }
 
     private static BlockState water(int level) {
@@ -102,5 +107,13 @@ public class PillarFromWaterTest {
             assertEquals(above.toString(), ActionCosts.LADDER_UP_ONE_COST, pillar(water(0), water(0), above.defaultBlockState()), 0);
         }
         assertEquals("our head doesn't fit", ActionCosts.COST_INF, pillar(water(0), water(0), Blocks.STONE.defaultBlockState()), 0);
+    }
+
+    /**
+     * He stopped after each block and looked for a way again, all the way up a tower
+     */
+    @Test
+    public void goesOnOnceTheBlockIsThere() {
+        assertTrue(pillar(Blocks.COBBLESTONE.defaultBlockState()) < ActionCosts.COST_INF);
     }
 }
