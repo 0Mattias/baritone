@@ -583,7 +583,7 @@ final class SwarmGround implements SwarmWork.Ground {
      * No way with what it's allowed: allows it more, or if that's how it is already says so
      */
     private boolean isHopeless(final SwarmTask task) {
-        if (this.anyWay) {
+        if (this.anyWay && !(task.kind == SwarmTask.Kind.BUILD && this.climbsOnAnythingHelps(task) && this.hangsHigh())) {
             return true;
         }
         this.allowMore(task);
@@ -617,6 +617,21 @@ final class SwarmGround implements SwarmWork.Ground {
     private boolean climbsOnAnythingHelps(final SwarmTask task) {
         return this.anyWay && !this.climbsOnAnything && !task.gently && !baritone.getInventoryBehavior().hasGenericThrowaway()
                 && ctx.player().getInventory().items.stream().anyMatch(SwarmGround::isPlainBlock);
+    }
+
+    /**
+     * On a single step with nothing below it, seventeen up at a castle. It had been clearing up there and had no dirt left, so it stood
+     * there for ten minutes, and the others took turns in vain
+     */
+    private boolean hangsHigh() {
+        final BlockPos below = ctx.playerFeet().below();
+        for (int down = 1; down <= Baritone.settings().maxFallHeightNoWater.value + 1; down++) {
+            final BlockPos pos = below.below(down);
+            if (!ctx.world().getBlockState(pos).getCollisionShape(ctx.world(), pos).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

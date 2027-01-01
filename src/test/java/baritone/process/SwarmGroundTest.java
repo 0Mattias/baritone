@@ -2182,7 +2182,7 @@ public class SwarmGroundTest {
     /**
      * A yard with a wall around it and a tower in the corner, all built, with one step left beside the tower. It stands in the yard
      */
-    private void castle(final int high, final int... left) {
+    private SwarmTask castle(final int high, final int... left) {
         final BlockState[][][] castle = new BlockState[6][6][high];
         for (int x = 0; x < 6; x++) {
             for (int z = 0; z < 6; z++) {
@@ -2201,7 +2201,9 @@ public class SwarmGroundTest {
         }
         this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
         this.yard.stand(8, 64, 8);
-        this.start(SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 64 + high, 13), null, List.of(), false, steps));
+        final SwarmTask task = SwarmTask.build("w", "castle.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 13, 64 + high, 13), null, List.of(), false, steps);
+        this.start(task);
+        return task;
     }
 
     private void climbsOnto(final int y) {
@@ -2874,6 +2876,27 @@ public class SwarmGroundTest {
         ((Map<BetterBlockPos, Integer>) TestBaritone.get(BuilderProcess.class, this.builder, "undone")).put(hole, 2);
         command = this.builderTick(false);
         assertTrue(command.goal + "", command.goal != null && command.goal.toString().contains("GoalBreak"));
+    }
+
+    /**
+     * The same for one that clears up: it had taken its last step away somewhere else, and stood on one that hung there
+     */
+    @Test
+    public void climbsOnWhatItBuildsWithWhenItClearsUpAndHasNothingElse() {
+        final SwarmTask task = this.castle(24, 87);
+        this.yard.inventory.setItem(0, ItemStack.EMPTY);
+        this.yard.inventory.setItem(3, new ItemStack(Items.OAK_PLANKS, 64));
+        this.yard.put(11, 80, 11, Blocks.DIRT);
+        this.yard.stand(11, 81, 11);
+        TestBaritone.set(SwarmGround.class, this.ground, "anyWay", true);
+        for (int i = 0; i < 2; i++) { // a jump first
+            assertFalse(new CalculationContext(this.yard.baritone).hasThrowaway);
+            TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
+            assertFalse(this.ground.look(task).noWay);
+        }
+        assertTrue(new CalculationContext(this.yard.baritone).hasThrowaway);
+        TestBaritone.set(BuilderProcess.class, this.builder, "noWayForPart", true);
+        assertTrue("and no more than that", this.ground.look(task).noWay);
     }
 
     /**
