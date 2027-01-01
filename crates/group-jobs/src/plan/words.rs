@@ -29,7 +29,7 @@ pub enum Act {
     /// Walk to within `near` blocks of `to`.
     Go { to: Pos, near: i32, /** Without breaking anything on the way. */ gently: bool },
     /// Make this part of a site as the plan says. `off` are the parts of others: don't dig or put scaffolding there.
-    Build { site: Arc<Site>, area: Area, off: Vec<Area>, /** What it has climbed on stays for now. */ leave: bool },
+    Build { site: Arc<Site>, area: Area, off: Vec<Area>, /** What it has climbed on stays for now. */ leave: bool, /** What others have climbed on, to be taken away like its own. */ steps: Vec<Pos> },
     /// Harvest what is ripe and plant what is bare, until there is nothing left to do. `area` holds the soil and the crops.
     /// `seeds` is the only thing to plant there, if it matters.
     Farm { area: Area, seeds: Option<Item> },
@@ -116,7 +116,8 @@ pub struct State {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Seen {
-    Build { need: Goods, extra: u32 },
+    /// `steps` is where it has put something to climb on.
+    Build { need: Goods, extra: u32, steps: Vec<Pos> },
     /// `most` is the block that most of it is.
     Crops { ripe: u32, growing: u32, bare: u32, most: Option<Item> },
     /// Water on top with nothing over it, and dry places beside it to stand on.

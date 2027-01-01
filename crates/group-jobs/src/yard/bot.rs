@@ -104,6 +104,7 @@ impl Bot {
         // Whoever is done with a task stays done with it, also if the last order for it has run out.
         if self.report.task == o.task && (self.report.how != How::Going || self.order.as_ref().is_some_and(|c| c.task == o.task)) { self.order = Some(o); return; }
         if let Act::Build { site, .. } = &o.act && !self.sites.iter().any(|(s, _)| std::sync::Arc::ptr_eq(s, site)) { self.sites.push((site.clone(), Rc::new(Grid::new(site)))); }
+        if let Act::Build { steps, .. } = &o.act { self.steps.extend(steps.iter().copied()); }
         self.report = Report { task: o.task, ..Report::default() };
         self.order = Some(o);
         self.let_go();
@@ -154,7 +155,10 @@ impl Bot {
                 let goals = Area::new(to, to).grow(near, 3, 3).all().filter(|p| w.stand(*p)).map(|p| (p, 0.)).collect();
                 if !self.walk(w, others, now, goals, None, &[]) { self.report.how = How::Stuck(Why::NoWay); }
             }
-            Act::Build { site, area, off, .. } => self.build(w, others, now, &site, area, &off, deeds),
+            Act::Build { site, area, off, leave, .. } => {
+                self.build(w, others, now, &site, area, &off, deeds);
+                if leave && self.report.how == How::Going && self.report.need.is_empty() && self.report.extra > 0 { self.report.how = How::Stuck(Why::NoWay); self.let_go(); }
+            }
             Act::Farm { area, .. } => self.farm(w, others, now, area, deeds),
             Act::Fish { stand, water } => self.fish(w, others, now, stand, water, deeds),
             Act::Take { chest, goods } => self.chest(w, others, now, chest, Some(&goods), None, deeds),
@@ -508,7 +512,7 @@ impl Bot {
                 let mut need = Goods::new();
                 for (_, b) in n { *need.entry(b.name().into()).or_default() += 1; }
                 for p in &extra { if let Some(b) = grid.want(*p).filter(|b| b.solid()) { *need.entry(b.name().into()).or_default() += 1; } }
-                Seen::Build { need, extra: extra.len() as u32 }
+                Seen::Build { need, extra: extra.len() as u32, steps: extra }
             }
             Glance::Crops { area } => {
                 let (mut ripe, mut growing, mut bare) = (0, 0, 0);
