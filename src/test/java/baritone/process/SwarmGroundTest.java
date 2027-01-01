@@ -1015,6 +1015,41 @@ public class SwarmGroundTest {
     }
 
     /**
+     * Four of them stood round the towers of a castle and waited: in each was a step, and the hole in the roof above it had to
+     * stay open until somebody had taken it. But they had been told to leave them all until the end
+     */
+    @Test
+    public void closesTheRoofOverAStepThatIsToStay() {
+        final BlockState[][][] room = new BlockState[3][3][3];
+        for (int x = 0; x < 3; x++) {
+            for (int y = 0; y < 3; y++) {
+                for (int z = 0; z < 3; z++) {
+                    final boolean middle = x == 1 && z == 1;
+                    room[x][z][y] = (middle && y < 2 ? Blocks.AIR : Blocks.OAK_PLANKS).defaultBlockState();
+                    this.yard.put(8 + x, 64 + y, 8 + z, middle ? Blocks.AIR : Blocks.OAK_PLANKS);
+                }
+            }
+        }
+        this.yard.file("room.schem", room);
+        this.yard.put(9, 64, 9, Blocks.DIRT);
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(1, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.stand(1, 64, 9);
+        final SwarmTask task = SwarmTask.build("w", "room.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 10, 66, 10), null, List.of(), true, List.of());
+        this.start(task);
+        this.ground.isPlacing(new BlockPos(9, 64, 9), new ItemStack(Items.DIRT));
+        this.ground.look(task);
+        for (int tick = 0; tick < 20; tick++) {
+            final PathingCommand command = this.builderTick(false);
+            if (tick > 5) {
+                assertNotNull("" + tick, command.goal);
+                assertFalse("waits after " + tick, command.goal.isInGoal(1, 64, 9));
+                assertTrue("" + command.goal, command.goal.isInGoal(8, 67, 9));
+            }
+        }
+    }
+
+    /**
      * The others had built all around the one that was left. A build of its own opened a way in, a part said that it can't be done
      */
     @Test
