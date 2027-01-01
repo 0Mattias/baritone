@@ -465,6 +465,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private final LongOpenHashSet wentBackTo = new LongOpenHashSet(); // dams out of sight
     private boolean part; // of what several bots build together. see buildPart
     private boolean tidies; // all of it stands and nobody else is at work on it, so this one clears up like one that is alone
+    private boolean leavesSteps; // for now, see SwarmTask.leave
     private SwarmPlan partOf; // the plan of that part
     private SwarmPlan rooms; // the same, once it's nearly done and has rooms without a way out. see closesFromOutside
     private boolean closesFromOutside;
@@ -529,6 +530,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         build(name, schematic, origin, true, false);
         this.part = true;
         this.tidies = false;
+        this.leavesSteps = false;
         this.pushedAside = false;
         this.layer = 0;
         this.partOf = schematic instanceof SwarmPlan ? (SwarmPlan) schematic : null;
@@ -542,6 +544,13 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      */
     void tidiesUp(boolean alone) {
         tidies = alone;
+    }
+
+    /**
+     * For the part that it's at now. While a last block of it waited for something it went for its steps, and dug its way there
+     */
+    void leavesSteps(boolean leave) {
+        leavesSteps = leave;
     }
 
     /**
@@ -2627,7 +2636,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             logDirect("Repeating build in vector " + repeat + ", new origin is " + new BetterBlockPos(origin.getX(), origin.getY(), origin.getZ()));
             return onTick(calcFailed, isSafeToCancel, recursions + 1);
         }
-        if (part) {
+        if (part && !leavesSteps) {
             if (!isOnlyFooting(bcc)) {
                 footing.clear();
                 takesFootingDown = false;
@@ -5148,7 +5157,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         breakable.stream()
                 .filter(pos -> pos.y >= openTop && !(anyOpen && isLid(bcc, pos)))
                 .filter(pos -> sourceLiquids.isEmpty() || !waterFirst(bcc, pos.x, pos.y, pos.z))
-                .filter(pos -> !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)) && !(keepsFooting && isFooting(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)))))
+                .filter(pos -> !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)) && !((keepsFooting || leavesSteps) && isFooting(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)))))
                 .forEach(pos -> toBreakAt.put(pos, breakGoal(pos, bcc)));
         Collection<Goal> toBreak = toBreakAt.values();
         onlyCloses = !placeable.isEmpty() && toTurn.isEmpty() && sourceLiquids.isEmpty() && undone.keySet().containsAll(placeable);
