@@ -42,6 +42,11 @@ public final class PlacedBlocks {
     static final int LONGEST_WAIT = 20;
 
     /**
+     * The same at the end of it all, when nothing else is waiting for us. A server can stand still for seconds
+     */
+    static final int LONGEST_WAIT_AT_THE_END = 200;
+
+    /**
      * How many blocks the server has to accept after one it took back, until we trust it again
      */
     static final int BLOCKS_IN_DOUBT = 32;
@@ -56,6 +61,10 @@ public final class PlacedBlocks {
     private int ticksWaited;
 
     private int inDoubt;
+
+    private int asked = -1; // the number of our last click, whatever it was for
+    private int answeredUpTo = -1;
+    private int ticksWithoutAnswer;
 
     private final DoubleSupplier ticksPerServerTick; // ours, that is
 
@@ -100,9 +109,29 @@ public final class PlacedBlocks {
     }
 
     /**
+     * The server is about to hear of a block that we've broken or placed
+     */
+    public void onAsking(int sequence) {
+        if (sequence < asked) {
+            answeredUpTo = -1; // another world
+        }
+        asked = sequence;
+        ticksWithoutAnswer = 0;
+    }
+
+    /**
+     * For whoever asks in every tick before it says that everything is done. What we've just broken may come back, when the
+     * server finds that we were too quick
+     */
+    public boolean waitsForAnswer() {
+        return asked > answeredUpTo && ++ticksWithoutAnswer <= LONGEST_WAIT_AT_THE_END * ticksPerServerTick.getAsDouble();
+    }
+
+    /**
      * The server has dealt with all clicks up to this one, and the world shows what became of them
      */
     public void onAnswer(int sequence) {
+        answeredUpTo = Math.max(answeredUpTo, sequence);
         if (placed == null || answered || sequence < click || ctx.player() == null) {
             return;
         }

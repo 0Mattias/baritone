@@ -208,4 +208,27 @@ public class PlacedBlocksTest {
         blocks.onAnswer(clicks);
         assertFalse(blocks.mustWaitFor(at(12)));
     }
+
+    /**
+     * At the end of a castle two of his steps came back after he had said that he was done. The server had stood still
+     */
+    @Test
+    public void saysThatItIsDoneOnlyOnceTheServerHasAnswered() {
+        assertFalse("nothing asked", blocks.waitsForAnswer());
+        blocks.onAsking(7);
+        blocks.onAsking(8);
+        blocks.onAnswer(7);
+        assertTrue(blocks.waitsForAnswer());
+        blocks.onAnswer(8);
+        assertFalse(blocks.waitsForAnswer());
+        blocks.onAsking(1); // in another world
+        assertTrue(blocks.waitsForAnswer());
+        blocks.onAnswer(1);
+        assertFalse(blocks.waitsForAnswer());
+        blocks.onAsking(2);
+        for (int i = 0; i < PlacedBlocks.LONGEST_WAIT_AT_THE_END; i++) {
+            assertTrue("tick " + i, blocks.waitsForAnswer());
+        }
+        assertFalse("not for ever", blocks.waitsForAnswer());
+    }
 }
