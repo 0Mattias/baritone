@@ -163,6 +163,13 @@ public final class SwarmProcess extends BaritoneProcessHelper implements Abstrac
     }
 
     /**
+     * Whether it has to climb on that for want of anything better
+     */
+    public boolean mayClimbOn(final ItemStack stack) {
+        return this.ground.mayClimbOn(stack);
+    }
+
+    /**
      * The builder found no way that leaves everything else as it is
      *
      * @return Whether it may jump down further now, which is worth another look before it digs
