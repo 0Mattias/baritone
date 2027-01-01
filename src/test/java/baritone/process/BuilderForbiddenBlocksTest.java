@@ -381,6 +381,18 @@ public class BuilderForbiddenBlocksTest {
     }
 
     /**
+     * At the foot of a castle's tower he walked up over the one that was still missing, and dug his way to it from below later on
+     */
+    @Test
+    public void doesNotWalkItsWayOverWhatIsMissing() {
+        for (boolean below : new boolean[]{false, true}) {
+            BuilderCalculationContext bcc = start(new World(row(below ? Blocks.OAK_PLANKS : Blocks.AIR), row(Blocks.AIR)), row(Blocks.OAK_PLANKS), row(Blocks.OAK_PLANKS));
+            costOfPlacing(bcc, true);
+            assertEquals(below ? 0 : 40, bcc.costOfPlacingAt(0, 65, 0, Blocks.AIR.defaultBlockState()), 0);
+        }
+    }
+
+    /**
      * It would put one under its feet, break it as it can't stand on it, and put it there again
      */
     @Test
