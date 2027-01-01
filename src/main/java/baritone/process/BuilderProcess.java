@@ -3836,6 +3836,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 first.removeAll(standsOn);
             }
         }
+        if (tidies && first.stream().anyMatch(pos -> !holdsSomebody(pos))) {
+            first = first.stream().filter(pos -> !holdsSomebody(pos)).collect(Collectors.toSet());
+        }
         if (isSafeToCancel && standsStill()) {
             // what is furthest away first, and what we stand on last. a hair over its edge our feet are beside it, and it was the furthest
             BetterBlockPos holdsUs = baritone.getPathingBehavior().pathStart().below();
@@ -4011,10 +4014,12 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     }
 
     /**
-     * One of several took a step away from under somebody else, high up on a keep, who fell to death
+     * One of several took a step away from under somebody else, high up on a keep, who fell to death. But one that had
+     * nothing more to do stood on the last of a castle for good, and from there it's no more than a hop down
      */
-    private boolean holdsSomebody(BetterBlockPos pos) {
-        return part && SwarmGround.standsOn(ctx, pos, true);
+    boolean holdsSomebody(BetterBlockPos pos) {
+        return part && SwarmGround.standsOn(ctx, pos, true) && !(tidies && !nowDown.isEmpty() && laterDown.isEmpty()
+                && IntStream.rangeClosed(1, MAX_DROP).anyMatch(down -> MovementHelper.canWalkOn(ctx, pos.below(down))));
     }
 
     private boolean mayTakeDown(BuilderCalculationContext bcc, BetterBlockPos pos) {
@@ -4551,14 +4556,16 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         stepsToGo = steps.size();
         notesFewest(stepsToGo);
-        if (!digsToSteps && (goesBackAndForth || noWayDown.containsAll(steps))) {
+        boolean anyFree = tidies && steps.stream().anyMatch(pos -> !holdsSomebody(pos));
+        Set<BetterBlockPos> free = anyFree ? steps.stream().filter(pos -> !holdsSomebody(pos)).collect(Collectors.toSet()) : steps;
+        if (!digsToSteps && (goesBackAndForth || noWayDown.containsAll(free))) {
             digsToSteps = true;
             noWayDown.clear();
         }
-        triedAll = tidies && digsToSteps && (triedAll || noWayDown.containsAll(steps)) && steps.stream().anyMatch(noWayDown::contains);
-        List<BetterBlockPos> some = steps.stream().filter(pos -> !noWayDown.contains(pos)).collect(Collectors.toList());
+        triedAll = tidies && digsToSteps && (triedAll || noWayDown.containsAll(free)) && free.stream().anyMatch(noWayDown::contains);
+        List<BetterBlockPos> some = free.stream().filter(pos -> !noWayDown.contains(pos)).collect(Collectors.toList());
         if (triedAll) { // the first one that he climbs on now would be the only one he hasn't tried yet
-            nowDown = steps.stream().filter(noWayDown::contains).collect(Collectors.toSet());
+            nowDown = free.stream().filter(noWayDown::contains).collect(Collectors.toSet());
         } else if (some.isEmpty()) {
             return;
         } else {
