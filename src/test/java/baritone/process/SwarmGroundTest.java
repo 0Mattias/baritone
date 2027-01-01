@@ -1058,6 +1058,27 @@ public class SwarmGroundTest {
         assertTrue("when there's no other way", walk.costOfPlacingAt(8, 64, 9, air) < COST_INF);
     }
 
+    /**
+     * At the last flag of a castle it jumped up and down for three minutes to put a block under its feet. Its friend beside it
+     * had a shoulder in there, and nothing more to do
+     */
+    @Test
+    public void climbsWhereNobodyElseStands() {
+        this.yard.file("beside.schem", new BlockState[][][]{{{Blocks.OAK_PLANKS.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState()}}});
+        this.yard.inventory.items.set(0, new ItemStack(Items.COBBLESTONE, 5));
+        this.yard.inventory.items.set(1, new ItemStack(Items.OAK_PLANKS, 2));
+        this.yard.stand(8, 64, 2);
+        this.yard.someoneAt("Alpha", 6.9, 64, 7.5);
+        this.start(SwarmTask.build("w", "beside.schem", new int[]{8, 64, 8}, new SwarmBox(8, 64, 8, 8, 65, 8), null, List.of()));
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        final CalculationContext walk = this.walkTo();
+        assertEquals("where its shoulder is", COST_INF, walk.costOfPlacingAt(7, 65, 7, air), 0);
+        assertTrue("above its head", walk.costOfPlacingAt(7, 66, 7, air) < COST_INF);
+        assertTrue("one further on", walk.costOfPlacingAt(7, 64, 6, air) < COST_INF);
+        this.yard.baritone.getPlayerContext().world().players().stream().filter(player -> player.getX() == 6.9).forEach(player -> player.xo = 6.8);
+        assertTrue("it goes away anyway", this.walkTo().costOfPlacingAt(7, 65, 7, air) < COST_INF);
+    }
+
     private CalculationContext walkTo() {
         PathingCommand command = null;
         for (int tick = 0; tick < 20 && !(command instanceof PathingCommandContext); tick++) {
