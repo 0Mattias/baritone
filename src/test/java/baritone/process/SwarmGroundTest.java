@@ -4176,6 +4176,26 @@ public class SwarmGroundTest {
     }
 
     /**
+     * The last step in a tower, and no search finds a way to it
+     */
+    @Test
+    public void closesTheWallOverAStepThatItNeverGetsTo() {
+        this.tower(13, 12);
+        this.yard.put(5, 66, 8, Blocks.AIR);
+        this.yard.put(8, 65, 8, Blocks.DIRT);
+        this.yard.stand(3, 64, 4);
+        this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+        boolean closes = false;
+        int tick = 0;
+        for (; tick < 3000 && !closes; tick++) {
+            final PathingCommand command = this.builderTick(tick % 40 == 39);
+            closes = command != null && command.goal != null && (command.goal + "").contains("x=5,y=66,z=8");
+            assertFalse("at once", closes && tick < 600);
+        }
+        assertTrue("it stays open for good", closes);
+    }
+
+    /**
      * It may drop with its last step, but not with somebody else on there as well
      */
     @Test

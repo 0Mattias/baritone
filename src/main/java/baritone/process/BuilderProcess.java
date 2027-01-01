@@ -500,6 +500,9 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private SwarmPlan partOf; // the plan of that part
     private SwarmPlan rooms; // the same, once it's nearly done and has rooms without a way out. see closesFromOutside
     private boolean closesOverSteps; // as nobody came to take them out
+    private int openForSteps; // without one of them less
+    private int fewestSteps;
+    private static final int MAX_TICKS_WITHOUT_ONE_LESS = 1200;
     private boolean closesFromOutside;
     private LastHoles lastHoles; // as of the last tick. null when there's more to do than those
     private final Set<BetterBlockPos> digsFor = new HashSet<>(); // what there was no room for, see waitsForWorkInside
@@ -570,6 +573,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         this.partOf = schematic instanceof SwarmPlan ? (SwarmPlan) schematic : null;
         this.rooms = this.partOf;
         this.closesOverSteps = false;
+        this.openForSteps = 0;
+        this.fewestSteps = Integer.MAX_VALUE;
         this.closesFromOutside = false;
         this.ticksUntilRooms = 0;
     }
@@ -1812,6 +1817,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         return rooms != null && (leavesAWayOut && rooms.isOutside(x, y, z) || !(part && leavesSteps) && rooms.isAboveAStep(x, y, z, bcc.bsi::get0) && !takesAStep(bcc, new BetterBlockPos(x, y, z)) && !closesFromBelow(x, y, z))
                 || bcc.staysInside && !closesOverSteps && partOf.isOutside(x, y, z) && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> bcc.roomsToClear().test(BlockPos.asLong(x + side.getStepX(), y, z + side.getStepZ()))
                 || bcc.roomsToClear().test(BlockPos.asLong(x + side.getStepX(), y - 1, z + side.getStepZ())));
+    }
+
+    /**
+     * A step that nobody gets to would keep the wall open for good, and a hole is worse than a step behind it
+     */
+    private void seesHowLongTheyStayOpen(BuilderCalculationContext bcc, List<BetterBlockPos> stayOpen) {
+        if (!bcc.staysInside || closesOverSteps || stayOpen.isEmpty()) {
+            openForSteps = 0;
+            return;
+        }
+        int steps = (int) stepsInside().count();
+        openForSteps = steps < fewestSteps ? 0 : openForSteps + 1;
+        fewestSteps = Math.min(steps, fewestSteps);
+        closesOverSteps = openForSteps > MAX_TICKS_WITHOUT_ONE_LESS;
     }
 
     /**
@@ -5482,6 +5501,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                 .filter(pos -> !onlyOnesToClickOn.contains(BetterBlockPos.longHash(pos)) && !((keepsFooting || leavesSteps) && isFooting(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)))))
                 .forEach(pos -> toBreakAt.put(pos, breakGoal(pos, bcc)));
         Collection<Goal> toBreak = toBreakAt.values();
+        seesHowLongTheyStayOpen(bcc, stayOpen);
         onlyCloses = !placeable.isEmpty() && toTurn.isEmpty() && sourceLiquids.isEmpty() && undone.keySet().containsAll(placeable);
         Set<BetterBlockPos> steps = changed.keySet().stream().filter(pos -> toBreakAt.containsKey(pos) && isStep(pos, bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos)))).collect(Collectors.toSet());
         boolean onlySteps = steps.size() == toBreakAt.size(); // what we put there on the way is no reason to turn round
@@ -8086,7 +8106,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
             this.pretends = !hasThrowaway && mayBreakKept && mayPretend;
             this.keepsGapsOpen = hasThrowaway && !closesGaps;
             this.staysInside = BuilderProcess.this.staysInside();
-            this.leavesARoom = staysInside && !noWayEvenSo && stepsInside() /* and not only once it's in there. in the hole it was allowed to, and one further in it wasn't any more */.allMatch(pos -> isHoleFromOutside(pos) || onItsWay.contains(pos));
+            // and not only once it's in there. in the hole it was allowed to, and one further in it wasn't any more
+            this.leavesARoom = staysInside && !noWayEvenSo && stepsInside().allMatch(pos -> isHoleFromOutside(pos) || onItsWay.contains(pos));
             this.keepsOffTheWalls = staysInside && stepsInside().anyMatch(pos -> !buildsTogether.isInRoom(pos.x, pos.y, pos.z));
             this.dropsThrough = part && tidies;
             this.others = dropsThrough ? othersAbout() : Collections.emptyList();
