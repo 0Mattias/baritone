@@ -32,6 +32,7 @@ import baritone.api.utils.RotationUtils;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.movements.MovementPillar;
+import baritone.pathing.path.PathExecutor;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
 import baritone.process.swarm.SwarmWork;
@@ -620,6 +621,21 @@ final class SwarmGround implements SwarmWork.Ground {
     }
 
     /**
+     * A search takes it that whoever has one block to climb on has as many as it needs. On a castle's tower one had a single dirt left,
+     * put that under itself, got no further, took it out again and began anew, for five minutes
+     */
+    private boolean runsShort(final SwarmTask task) {
+        final PathExecutor path = baritone.getPathingBehavior().getCurrent();
+        if (path == null || task.leave || task.gently || this.climbsOnAnything) {
+            return false;
+        }
+        final long needs = path.toPlace().stream().filter(pos -> !this.plan.isPlannedAt(pos.getX(), pos.getY(), pos.getZ())).count();
+        final List<ItemStack> items = ctx.player().getInventory().items;
+        return needs > items.stream().filter(stack -> Baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem())).mapToInt(ItemStack::getCount).sum()
+                && items.stream().anyMatch(SwarmGround::isPlainBlock);
+    }
+
+    /**
      * On a single step with nothing below it, seventeen up at a castle. It had been clearing up there and had no dirt left, so it stood
      * there for ten minutes, and the others took turns in vain
      */
@@ -868,6 +884,7 @@ final class SwarmGround implements SwarmWork.Ground {
                 return progress;
             }
         }
+        this.climbsOnAnything |= this.runsShort(task);
         // something to stand on may have to go further away, on a slope for instance
         progress.noWay = this.builder().pollNoWayForPart() && this.isHopeless(task);
         progress.gaveUp = this.builder().isBuildingPart() && this.builder().isPaused();
