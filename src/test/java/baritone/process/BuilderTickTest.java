@@ -5418,6 +5418,32 @@ public class BuilderTickTest {
     }
 
     /**
+     * High up with one foot on a trapdoor that the plan wants open, and nothing but air under it
+     */
+    @Test
+    public void doesNotOpenATrapdoorThatHoldsHim() {
+        BlockState shut = Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(BlockStateProperties.HALF, Half.TOP);
+        for (double over : new double[]{0.5, 1.04, 1.25}) {
+            BetterBlockPos lid = new BetterBlockPos(10, 74, 3);
+            put(10, 74, 3, shut);
+            standAt(10, 75, 3);
+            double x = lid.x + over;
+            feet = new BetterBlockPos((int) Math.floor(x), 75, 3);
+            TestBaritone.set(Entity.class, player, "position", new Vec3(x, 75, 3.5));
+            TestBaritone.set(Entity.class, player, "bb", new AABB(x - 0.3, 75, 3.2, x + 0.3, 76.8, 3.8));
+            TestBaritone.set(Entity.class, player, "blockPosition", feet);
+            TestBaritone.set(Entity.class, player, "onGround", true);
+            lookingAt = lid;
+            builder.build("lid", new StaticSchematic(new BlockState[][][]{{{shut.setValue(BlockStateProperties.OPEN, true)}}}), new Vec3i(10, 74, 3));
+            for (int tick = 0; tick < 200; tick++) {
+                builder.onTick(false, true);
+                assertFalse("opens it from under him at " + over, baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT));
+            }
+            builder.onLostControl();
+        }
+    }
+
+    /**
      * The last plank of a tower's floor with the slope of the roof right above it. Nowhere beside it, and no room on top
      * of it: he said that the only way goes through what's right already, and left the rest of a castle undone
      */
