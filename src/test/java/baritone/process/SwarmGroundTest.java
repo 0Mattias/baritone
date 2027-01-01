@@ -599,6 +599,20 @@ public class SwarmGroundTest {
     }
 
     /**
+     * On the last of a pile of steps high up, with nothing left to climb down on. It only looked as far down as that pile went
+     */
+    @Test
+    public void jumpsOffTheLastOfAPile() {
+        this.fill(LEFT);
+        this.yard.put(1, 67, 5, Blocks.DIRT);
+        this.yard.stand(1, 68, 5);
+        this.start(build(new SwarmBox(0, 67, 4, 2, 67, 6)));
+        assertEquals(3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+        assertTrue(this.ground.jumpsDownFirst());
+        assertEquals(7, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
+    }
+
+    /**
      * From eleven up it found no way down for forty seconds, and then dug one through the roof
      */
     @Test
