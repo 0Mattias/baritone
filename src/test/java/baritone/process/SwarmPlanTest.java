@@ -17,12 +17,15 @@
 
 package baritone.process;
 
+import baritone.TestBaritone;
 import baritone.TestSettings;
 import baritone.api.Settings;
 import baritone.process.swarm.SwarmBox;
 import baritone.utils.schematic.StaticSchematic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -138,6 +141,52 @@ public class SwarmPlanTest {
         assertTrue(part.isAtTheEdge(X + 1, Y + 5, Z + 3));
         assertTrue("the balcony", part.isAtTheEdge(X, Y + 6, Z + 3));
         assertFalse("the floor behind it", part.isAtTheEdge(X + 1, Y + 6, Z + 3));
+    }
+
+    /**
+     * Five cobblestones lay on the roofs of a castle's towers once all of it was whole. Four bots walked to each of them in vain,
+     * one after the other, for more than a minute
+     */
+    @Test
+    public void leavesWhatLiesOnTheRoofOfATower() {
+        final BlockState[][][] tower = new BlockState[7][7][9];
+        for (int x = 0; x < 7; x++) {
+            for (int y = 0; y < 9; y++) {
+                for (int z = 0; z < 7; z++) { // five wide and seven high, with a ladder up to a hole in the roof, and a pillar beside it
+                    final boolean wall = x > 0 && x < 6 && z > 0 && z < 6 && (x == 1 || x == 5 || z == 1 || z == 5) && y < 7 && !(x == 3 && z == 1 && y < 2);
+                    tower[x][z][y] = (wall || y == 6 && x > 0 && x < 6 && z > 0 && z < 6 || x == 0 && z == 0 && y < 5 ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+                }
+            }
+        }
+        final SwarmBox area = new SwarmBox(X, Y, Z, X + 6, Y + 8, Z + 6);
+        final SwarmPlan closed = new SwarmPlan(new StaticSchematic(tower), new int[]{X, Y, Z}, area, this.scaffolding);
+        assertTrue("on the roof", closed.isOutOfReach(drop(X + 3, Y + 7, Z + 3)));
+        assertTrue("on the pillar", closed.isOutOfReach(drop(X, Y + 5, Z)));
+        assertFalse("beside it", closed.isOutOfReach(drop(X, Y, Z + 3)));
+        assertFalse("on the floor in there", closed.isOutOfReach(drop(X + 3, Y, Z + 3)));
+        assertFalse("on a hill beside the plan", closed.isOutOfReach(drop(X - 1, Y + 7, Z + 3)));
+        for (int y = 0; y < 7; y++) {
+            tower[2][3][y] = Blocks.LADDER.defaultBlockState();
+        }
+        final SwarmPlan open = new SwarmPlan(new StaticSchematic(tower), new int[]{X, Y, Z}, area, this.scaffolding);
+        assertFalse("up the ladder", open.isOutOfReach(drop(X + 3, Y + 7, Z + 3)));
+        assertTrue("there's still no way up that", open.isOutOfReach(drop(X, Y + 5, Z)));
+    }
+
+    /**
+     * Never made with this constructor
+     */
+    private static final class Drop extends ItemEntity {
+
+        private Drop() {
+            super(null, null);
+        }
+    }
+
+    private static ItemEntity drop(final int x, final int y, final int z) {
+        final Drop drop = TestBaritone.allocate(Drop.class);
+        TestBaritone.set(Entity.class, drop, "blockPosition", new BlockPos(x, y, z));
+        return drop;
     }
 
     private void put(final int x, final int y, final int z, final BlockState state) {
