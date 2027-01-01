@@ -6485,7 +6485,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         List<BetterBlockPos> leftOver = incorrectPositions.stream().filter(pos -> bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && (bcc.bsi.get0(pos).getBlock() instanceof AirBlock || isClosedInStep(bcc, pos))
                 && waysIn.getOrDefault(pos, 0) < MAX_WAYS_IN).filter(pos -> {
             BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos));
-            return desired != null && carries(desired.getBlock()) && (looksForAll || !(bcc.bsi.get0(pos).getBlock() instanceof AirBlock) || mayDependOnTheSpot(bcc, pos, desired)) && (staysInTheAir(desired) || !isHalf(desired, DoubleBlockHalf.UPPER) && desired.canSurvive(ctx.world(), pos)); // or a door, from the side that he hasn't tried
+            return desired != null && carries(desired.getBlock()) && (looksForAll || !(bcc.bsi.get0(pos).getBlock() instanceof AirBlock) || isClosedInHole(bcc, pos) || mayDependOnTheSpot(bcc, pos, desired)) && (staysInTheAir(desired) || !isHalf(desired, DoubleBlockHalf.UPPER) && desired.canSurvive(ctx.world(), pos)); // or a door, from the side that he hasn't tried
         }).sorted(Comparator.comparingDouble(pos -> pos.distSqr(feet))).limit(MAX_LEFT_OVER).collect(Collectors.toList());
         long started = System.nanoTime();
         if (opensAWayIn(bcc, leftOver, null, started)) {
@@ -6579,8 +6579,8 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
      * Whether only such blocks are left. He'd dig up the ground to get at them from below
      */
     private boolean closedInAStep(BuilderCalculationContext bcc) {
-        return !part && noWayInWith != built && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER && incorrectPositions.stream().anyMatch(pos -> isClosedInStep(bcc, pos))
-                && incorrectPositions.stream().noneMatch(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock);
+        return !part && noWayInWith != built && !incorrectPositions.isEmpty() && incorrectPositions.size() <= MAX_LEFT_OVER && incorrectPositions.stream().anyMatch(pos -> isClosedInStep(bcc, pos) || isClosedInHole(bcc, pos))
+                && incorrectPositions.stream().noneMatch(pos -> bcc.bsi.get0(pos).getBlock() instanceof AirBlock && !isClosedInHole(bcc, pos));
     }
 
     private static void removeWithNeighbours(Deque<BetterBlockPos> next, Set<BetterBlockPos> from) {
@@ -6603,6 +6603,15 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         BlockState there = bcc.bsi.get0(pos);
         BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
         return desired != null && isStepInItsPlace(there, desired) && carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && bcc.breakCostMultiplierAt(pos.x, pos.y, pos.z, there) < COST_INF
+                && Arrays.stream(Direction.values()).map(pos::relative).noneMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, side.x, side.y, side.z, bcc.bsi.get0(side)));
+    }
+
+    // left out, and then there's something all around it. at the tower of a castle he walked back and forth for a minute between both
+    // sides of the wall, and went at it from below in the end. what he digs out there stays open
+    private boolean isClosedInHole(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        BlockState there = bcc.bsi.get0(pos);
+        BlockState desired = bcc.getSchematic(pos.x, pos.y, pos.z, there);
+        return there.getBlock() instanceof AirBlock && desired != null && !(desired.getBlock() instanceof AirBlock) && carries(desired.getBlock()) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)
                 && Arrays.stream(Direction.values()).map(pos::relative).noneMatch(side -> MovementHelper.canWalkThrough(bcc.bsi, side.x, side.y, side.z, bcc.bsi.get0(side)));
     }
 

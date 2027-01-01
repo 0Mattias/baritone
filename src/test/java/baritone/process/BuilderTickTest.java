@@ -1481,6 +1481,37 @@ public class BuilderTickTest {
     }
 
     /**
+     * At the tower of a castle he had left one out behind the wall beside it, built on all around it, and dug up the ground to get at that from below
+     */
+    @Test
+    public void putsInWhatIsClosedInNotFromBelow() {
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        set(settings.allowPlace, true);
+        set(settings.allowBreak, true);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
+        for (int x = 9; x < 14; x++) {
+            for (int z = 8; z < 13; z++) {
+                put(x, 63, z, Blocks.STONE);
+            }
+        }
+        BlockState[][][] plan = new BlockState[3][3][2];
+        Arrays.stream(plan).flatMap(Arrays::stream).forEach(row -> Arrays.fill(row, planks));
+        Vec3i at = new Vec3i(10, 64, 9);
+        standAt(8, 64, 10);
+        builder.build("planks", new StaticSchematic(plan), at);
+        builder.onTick(false, true);
+        place(plan, at);
+        put(11, 64, 10, Blocks.AIR);
+        for (int i = 0; i < 10 && wayIn() == null; i++) {
+            builder.onTick(false, true);
+        }
+        assertNotNull(wayIn());
+        assertEquals(new BetterBlockPos(11, 64, 10), TestBaritone.get(wayIn().getClass(), wayIn(), "pos"));
+        assertFalse(((Set<?>) TestBaritone.get(wayIn().getClass(), wayIn(), "takeOut")).isEmpty());
+    }
+
+    /**
      * It dug through the wall that the build leans on
      */
     @Test
@@ -2320,6 +2351,7 @@ public class BuilderTickTest {
             put(10 + i / 9, 64 + i % 3, 8 + i / 3 % 3, Blocks.STONE);
         }
         put(11, 65, 9, Blocks.AIR);
+        put(12, 65, 9, Blocks.AIR); // with something all around it that goes at once
         player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
         player.getInventory().setItem(1, new ItemStack(Items.DIRT, 64));
         builder.build("block", new StaticSchematic(block), new Vec3i(10, 64, 8));
