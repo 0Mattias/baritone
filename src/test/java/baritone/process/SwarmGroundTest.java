@@ -2854,6 +2854,8 @@ public class SwarmGroundTest {
             this.yard.put(8, y, 6, Blocks.DIRT);
             steps.add(new int[]{8, y, 6});
         }
+        this.yard.put(5, 72, 9, Blocks.DIRT); // this one is further up, until it's half way there
+        steps.add(new int[]{5, 72, 9});
         this.yard.stand(8, 70, 6);
         this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 12, 78, 12), null, List.of(), false, steps));
         PathingCommand command = this.builderTick(false);
