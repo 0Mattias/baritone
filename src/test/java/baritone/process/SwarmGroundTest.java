@@ -242,7 +242,7 @@ public class SwarmGroundTest {
     @Test
     public void mayClimbInWhatStaysFreeInAPartOfSomebodyElse() {
         this.fill(LEFT);
-        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 64));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 64));
         final SwarmTask all = build(LEFT);
         final BlockState air = Blocks.AIR.defaultBlockState();
         for (final boolean leave : new boolean[]{false, true}) {
@@ -1365,7 +1365,7 @@ public class SwarmGroundTest {
         this.fill(LEFT);
         this.yard.put(4, 64, 1, Blocks.DIRT);
         this.yard.put(4, 67, 1, Blocks.DIRT);
-        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
         this.yard.stand(12, 64, 12);
         final SwarmTask task = build(LEFT);
         this.start(task);
@@ -1399,7 +1399,7 @@ public class SwarmGroundTest {
     public void leavesItsFootingWhileTheRestIsBuilt() {
         this.fill(LEFT);
         this.yard.put(4, 64, 1, Blocks.DIRT);
-        this.yard.inventory.items.set(0, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.getNonEquipmentItems().set(0, new ItemStack(Items.DIRT, 5));
         this.yard.stand(12, 64, 12);
         final SwarmTask all = build(LEFT);
         for (final boolean leave : new boolean[]{false, true}) {
