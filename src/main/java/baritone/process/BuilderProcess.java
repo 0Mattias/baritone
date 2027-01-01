@@ -4818,13 +4818,20 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
     }
 
-    private static boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
-        return desired != null && desired.getBlock() instanceof AirBlock
-                && !(current.getBlock() instanceof FallingBlock) && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
+    private boolean isThrowawayInTheWay(BlockState current, BlockState desired) {
+        return desired != null && desired.getBlock() instanceof AirBlock && !(current.getBlock() instanceof FallingBlock) && isToClimbOn(current);
     }
 
-    private static boolean isFooting(BlockState current, BlockState desired) {
-        return desired.getBlock() instanceof AirBlock && Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem());
+    private boolean isFooting(BlockState current, BlockState desired) {
+        return desired.getBlock() instanceof AirBlock && isToClimbOn(current);
+    }
+
+    /**
+     * Whoever clears up may be out of dirt, and then climbs on whatever it has. It took those for somebody's wrong blocks: they came
+     * out as soon as it saw them, also the ones of a bridge that it had just put there, and it began again at the other end of it
+     */
+    private boolean isToClimbOn(BlockState current) {
+        return Baritone.settings().acceptableThrowawayItems.value.contains(current.getBlock().asItem()) || part && tidies && SwarmPlan.isPlain(current);
     }
 
     private void getsOn() {
