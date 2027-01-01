@@ -1884,6 +1884,62 @@ public class SwarmGroundTest {
     }
 
     /**
+     * With something nearer by it forgot what was far away in there, went up to the one outside, and was halfway up when it came to mind
+     */
+    @Test
+    public void remembersTheStepsInsideFarAway() {
+        final BlockState[][][] hut = new BlockState[7][7][12];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                for (int y = 0; y < 12; y++) {
+                    final boolean isWall = Math.max(Math.abs(x - 3), Math.abs(z - 3)) == 2 && !(x == 1 && z == 3 && y < 3);
+                    hut[x][z][y] = (isWall ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if (isWall) {
+                        this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("hut.schem", hut);
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 73, 11, Blocks.DIRT);
+        this.yard.put(7, 75, 8, Blocks.DIRT);
+        this.yard.put(4, 64, 12, Blocks.DIRT);
+        this.yard.stand(3, 64, 13);
+        this.start(SwarmTask.build("a", "hut.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+        final String goal = this.builderTick(false).goal.toString();
+        assertTrue(goal, goal.contains("x=7,y=75,z=8") && !goal.contains("x=8,y=73,z=11"));
+    }
+
+    /**
+     * From below it would have been shut in, and it was the same above. It went out through the wall and came back in, for ever
+     */
+    @Test
+    public void closesTheFloorBetweenTwoClosedRooms() {
+        final BlockState[][][] tower = new BlockState[7][7][9];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                for (int y = 0; y < 9; y++) {
+                    final boolean isThere = x == 0 || x == 6 || z == 0 || z == 6 || y % 4 == 0;
+                    tower[x][z][y] = (isThere ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if (isThere && !(x == 3 && y == 4 && z == 3)) {
+                        this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("tower.schem", tower);
+        this.yard.inventory.setItem(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 65, 8, Blocks.DIRT);
+        this.yard.stand(8, 66, 8);
+        this.start(SwarmTask.build("a", "tower.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 75, 14), null, List.of()));
+        final PathingCommand command = this.builderTick(false);
+        assertEquals(command.goal + "", PathingCommandType.CANCEL_AND_SET_GOAL, command.commandType);
+        assertNull("looks up at it", command.goal);
+    }
+
+    /**
      * It had climbed up in a closed tower, came out through the wall and closed that behind it, with its steps still in there
      */
     @Test
