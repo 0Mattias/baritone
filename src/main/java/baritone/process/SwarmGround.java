@@ -837,7 +837,8 @@ final class SwarmGround implements SwarmWork.Ground {
         this.takes = this.scaffolding.stream().filter(pos -> !this.stays.contains(pos)).map(BlockPos::of)
                 .filter(pos -> pos.distSqr(eyes) <= (reach + 1) * (reach + 1) && task.off.stream().noneMatch(box -> box.has(pos.getX(), pos.getY(), pos.getZ()))
                         && this.plan.isInTheWay(pos.getX(), pos.getY(), pos.getZ(), this.seen(pos.getX(), pos.getY(), pos.getZ()))
-                        && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !standsOn(ctx, pos, true) && !this.needsItUnderFoot(pos)
+                        // the stairs in the rooms stay: whoever clears up at the end is on the roof by then, and comes down on them
+                        && this.plan.isOutOfTheWalls(pos.getX(), pos.getY(), pos.getZ()) && !(ctx.world().getBlockState(pos.above()).getBlock() instanceof FallingBlock) && !standsOn(ctx, pos, true) && !this.needsItUnderFoot(pos)
                         && RotationUtils.reachable(ctx, pos, reach).isPresent())
                 .max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
         if (this.takes == null) {
