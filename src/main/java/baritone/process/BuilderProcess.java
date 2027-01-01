@@ -2398,7 +2398,6 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         ticksWithoutPath = paused || baritone.getPathingBehavior().getCurrent() != null ? 0 : ticksWithoutPath + 1;
         boolean onlyWalked = part && takesFootingDown; // that found no way says nothing about the others
         noteWaysThatEndShort(onlyWalked);
-        stoodAt = standsStill() ? ctx.playerFeet().y : Math.min(stoodAt, ctx.playerFeet().y);
         if (fencesWait && (calcFailed && !onlyWalked || ticksWithoutPath > TICKS_TO_GO_ON)) {
             fencesFromAnywhere = true;
             calcFailed = false;
@@ -2433,6 +2432,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         onlyNewLayer = false;
         lookAfterFurnaces();
+        stoodAt = standsStill() ? ctx.playerFeet().y : Math.min(stoodAt, ctx.playerFeet().y);
         return onTick(calcFailed, isSafeToCancel, 0);
     }
 
@@ -5423,7 +5423,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (keepsSteps) { // beside a step that stays we'd stand and do nothing
             toBreakAt.keySet().removeAll(steps);
             if (!mayBreakKept && !onlyCloses) { // nor go down for what we came up on, to put it there again for the next one
-                toBreakAt.keySet().removeIf(pos -> pos.y < stoodAt && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
+                toBreakAt.keySet().removeIf(pos -> pos.y < Math.min(feet.y, stoodAt) && isThrowawayInTheWay(bcc.bsi.get0(pos), bcc.getSchematic(pos.x, pos.y, pos.z, bcc.bsi.get0(pos))));
             }
             return new JankyGoalComposite(new GoalComposite(toPlace.toArray(new Goal[0])), new GoalComposite(toBreakAt.values().toArray(new Goal[0])));
         }
