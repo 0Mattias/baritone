@@ -113,8 +113,17 @@ public class PlantsInTheWayTest {
      */
     @Test
     public void goesOnUpFromTheBlockItHasJustPlaced() {
-        assertTrue(MovementPillar.cost(context(Blocks.DIRT, 0, false), 0, FLOOR + 1, 0) < ActionCosts.COST_INF);
-        assertFalse("but not through a torch", MovementPillar.cost(context(Blocks.TORCH, 0, false), 0, FLOOR + 1, 0) < ActionCosts.COST_INF);
+        assertTrue(MovementPillar.cost(context(Blocks.DIRT, 0, false), 0, FLOOR + 1, 0, true) < ActionCosts.COST_INF);
+        assertFalse("but not through a torch", MovementPillar.cost(context(Blocks.TORCH, 0, false), 0, FLOOR + 1, 0, true) < ActionCosts.COST_INF);
+    }
+
+    /**
+     * A search asks for it while the rock is still there that he has yet to dig out. With nothing to place he was sent up through
+     * that for free, found out once he was in there, and dug up and down in the same rock for ever
+     */
+    @Test
+    public void doesNotCountOnTheRockThatItDigsOut() {
+        assertFalse(MovementPillar.cost(context(Blocks.STONE, 0, false), 0, FLOOR + 1, 0) < ActionCosts.COST_INF);
     }
 
     @Test
