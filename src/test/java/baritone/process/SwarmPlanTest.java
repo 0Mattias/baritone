@@ -92,6 +92,8 @@ public class SwarmPlanTest {
         assertTrue("and on top of it", part.isHighOutside(X + 3, Y + 7, Z + 3));
         assertFalse("there are walls around it", part.isHighOutside(X + 3, Y + 5, Z + 3));
         assertFalse("anybody reaches that from the ground", part.isHighOutside(X, Y + 3, Z + 3));
+        assertTrue("but it is no room", part.isOutOfTheWalls(X, Y + 3, Z + 3));
+        assertFalse(part.isOutOfTheWalls(X + 3, Y + 3, Z + 3));
         assertTrue(part.isAtTheEdge(X + 1, Y + 5, Z + 3));
         assertTrue("the balcony", part.isAtTheEdge(X, Y + 6, Z + 3));
         assertFalse("the floor behind it", part.isAtTheEdge(X + 1, Y + 6, Z + 3));
