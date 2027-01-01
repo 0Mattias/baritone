@@ -26,6 +26,7 @@ import baritone.Baritone;
 import baritone.TestBaritone;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.movement.IMovement;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BetterBlockPos;
@@ -33,6 +34,7 @@ import baritone.api.utils.input.Input;
 import baritone.behavior.InventoryBehavior;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.movements.MovementPillar;
 import baritone.pathing.path.PathExecutor;
 import baritone.process.swarm.SwarmBox;
 import baritone.process.swarm.SwarmTask;
@@ -712,6 +714,29 @@ public class SwarmGroundTest {
         final SwarmWork.Progress progress = this.ground.look(task);
         assertEquals("Alpha", progress.inTheWay);
         assertArrayEquals(new int[]{7, 65, 5}, progress.inTheWayAt);
+    }
+
+    /**
+     * One couldn't get on from its last step, and the next one came up to the same place
+     */
+    @Test
+    public void seesWhoStandsWhereItPutsItsStep() {
+        this.fill(LEFT);
+        this.yard.put(1, 65, 2, Blocks.AIR);
+        this.yard.inventory.setItem(0, new ItemStack(Items.DIRT, 5));
+        this.yard.stand(4, 64, 2);
+        this.yard.someoneAt("Alpha", 4.7, 64, 2.5);
+        final SwarmTask task = build(LEFT);
+        assertNull(this.start(task).inTheWay);
+        final List<IMovement> up = List.of(TestBaritone.allocate(MovementPillar.class));
+        final PathExecutor path = TestBaritone.allocate(PathExecutor.class);
+        TestBaritone.set(PathExecutor.class, path, "path", Proxy.newProxyInstance(IPath.class.getClassLoader(), new Class<?>[]{IPath.class}, (proxy, method, args) -> method.getName().equals("movements") ? up : List.of()));
+        TestBaritone.set(PathingBehavior.class, this.yard.baritone.getPathingBehavior(), "current", path);
+        assertNull("it may just be passing", this.ground.look(task).inTheWay);
+        TestBaritone.set(SwarmGround.class, this.ground, "standsSince", -100);
+        final SwarmWork.Progress progress = this.ground.look(task);
+        assertEquals("Alpha", progress.inTheWay);
+        assertArrayEquals(new int[]{4, 64, 2}, progress.inTheWayAt);
     }
 
     private int builds;
@@ -1820,6 +1845,38 @@ public class SwarmGroundTest {
             this.yard.put(step.x, step.y, step.z, Blocks.AIR);
             this.builderTick(false);
         }
+    }
+
+    /**
+     * While there are steps in the rooms it puts nothing down high up outside. So for one that hung on the far side of a keep's wall it
+     * climbed up in there, and never got to it
+     */
+    @Test
+    public void takesTheStepsInsideFirst() {
+        final BlockState[][][] hut = new BlockState[7][7][12];
+        for (int x = 0; x < 7; x++) {
+            for (int z = 0; z < 7; z++) {
+                for (int y = 0; y < 12; y++) {
+                    final boolean isWall = Math.max(Math.abs(x - 3), Math.abs(z - 3)) == 2 && !(x == 1 && z == 3 && y < 3);
+                    hut[x][z][y] = (isWall ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState();
+                    if (isWall) {
+                        this.yard.put(5 + x, 64 + y, 5 + z, Blocks.OAK_PLANKS);
+                    }
+                }
+            }
+        }
+        this.yard.file("hut.schem", hut);
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
+        this.yard.put(8, 73, 11, Blocks.DIRT);
+        this.yard.put(7, 71, 8, Blocks.DIRT);
+        this.yard.stand(3, 64, 8);
+        this.start(SwarmTask.build("a", "hut.schem", new int[]{5, 64, 5}, new SwarmBox(2, 64, 2, 14, 78, 14), null, List.of()));
+        String goal = this.builderTick(false).goal.toString();
+        assertTrue(goal, goal.contains("x=7,y=71,z=8") && !goal.contains("x=8,y=73,z=11"));
+        this.yard.put(7, 71, 8, Blocks.AIR);
+        this.builderTick(false);
+        goal = this.builderTick(false).goal.toString();
+        assertTrue(goal, goal.contains("x=8,y=73,z=11"));
     }
 
     /**
