@@ -173,7 +173,7 @@ class Yard:
                 notes.append(f"{g.name} all the way, the last 120: " + " | ".join(q + (f" x{n}" if n > 1 else "") for q, n in runs[-120:]))
                 seen = list(dict.fromkeys(q.split("search for path from ")[1] for q in reversed(g.chat(m)) if "search for path from " in q))[:4]; notes.append(f"{g.name} last went: " + " | ".join(re.sub(r"BetterBlockPos|Primary: |GoalComposite|JankyComposite", "", q)[:420] for q in seen))
             notes.append("controller: " + " / ".join(q for q in p.lines[n0:] if not re.match(r"(Runner|Bot\d)\s", q))[-700:])
-        self.lab.say("  " + line + "".join("\n      " + q[:900] for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
+        self.lab.say("  " + line + "".join("\n      " + (q[:12000] if "all the way" in q else q[:900]) for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
 
 
 def brief(b): return re.sub(r"waterlogged=false,?|powered=false,?|open=false,?|lit=false,?|type=single,?|shape=straight,?|\[\]", "", b).replace(",]", "]")
