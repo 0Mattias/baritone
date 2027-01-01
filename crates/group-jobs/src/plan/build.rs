@@ -375,6 +375,13 @@ impl Build {
         self.joined = true;
         true
     }
+    /// The parts are about to be others, and a hand knows its own by the number only. One that was still at work got the number of
+    /// a part that wasn't there any more, and that took the whole controller down.
+    fn let_go(&mut self, desk: &mut Desk) {
+        for h in self.hands.values().filter(|h| h.part.is_some()) { desk.stores.forget(h.task); }
+        self.hands.retain(|_, h| h.part.is_none());
+        for p in &mut self.parts { p.by = None; }
+    }
     /// Everybody has said where its steps are, so one of them takes them all.
     fn gather(&mut self, desk: &mut Desk) {
         self.gathers = false;
@@ -383,6 +390,7 @@ impl Build {
         // One that doesn't say where they are takes its own away itself. What lies around counts as extra too, and everybody counts
         // all the dirt inside.
         let (Some(who), true) = (who, !self.steps.is_empty() && self.steps.len() as u32 >= extra / 2) else { return };
+        self.let_go(desk);
         let mut p = self.parts.swap_remove(0);
         (p.need, p.extra, p.by, p.tries, p.last, p.only) = (Some(Goods::new()), self.steps.len() as u32, None, 0, u32::MAX, Some(who.clone()));
         self.parts = vec![p];
@@ -456,7 +464,7 @@ impl Job for Build {
             for p in go { self.worked |= p.extra > 0; self.gone.extend(p.only); }
         }
         let looking = self.look(desk);
-        if self.round > 0 && !looking && !self.joined { self.join(); }
+        if self.round > 0 && !looking && !self.joined { self.let_go(desk); self.join(); }
         if self.gathers && !looking { self.gather(desk); }
         let got = self.got(desk);
         // What is just being carried counts twice or not at all for a moment, so it has to stay that way.
@@ -768,6 +776,27 @@ mod tests {
             y.boss.stage(id).is_some_and(|s| s.over())
         });
         assert_eq!((who.len(), went.len()), (1, 0), "{who:?} {went:?}");
+    }
+    /// The last one to say where its steps were was done, and another was just about to take its own away.
+    #[test]
+    fn nobody_keeps_a_part_that_is_not_there_any_more() {
+        let (mut y, s) = crate::yard::plays::stocked(|o| designs::hall(o), 4, 11, crate::yard::Wire::default());
+        y.warm_up();
+        let ids: Vec<String> = y.bots.iter().map(|b| b.id.clone()).collect();
+        let mut b = Build::new(s.clone(), Cut::for_crew(s.want.len(), 4));
+        let (m, nobody) = (&mut y.boss, BTreeSet::new());
+        let desk = &mut Desk { called: &nobody, now: 1000, bots: &m.bots, stores: &mut m.stores, rules: &m.rules, leases: &m.leases, next: &mut m.next, looks: vec![], looked: &mut m.looked, job: 1, far: vec![], who: None };
+        b.climbed = ids.iter().cloned().collect();
+        assert!(b.sweep(desk));
+        for p in &mut b.parts { (p.need, p.extra, p.asked) = (Some(Goods::new()), 3, None); }
+        let at = b.parts.len() - 1;
+        let (who, task) = (b.parts[at].only.clone().unwrap(), desk.task());
+        b.parts[at].by = Some((who.clone(), task));
+        b.hands.insert(who.clone(), Hand { task, act: Act::Build { site: s.clone(), area: s.area, off: vec![], leave: false, steps: vec![] }, part: Some(at), chest: false });
+        (b.gathers, b.steps) = (true, (0..12).map(|i| Pos { x: s.area.min.x + i % 4, y: s.area.min.y + i / 4, z: s.area.min.z }).collect());
+        b.plan(desk, &ids);
+        assert_eq!(b.parts.len(), 1);
+        assert!(b.hands.values().all(|h| h.part.is_none_or(|i| i < b.parts.len())));
     }
     /// The next part began only when the last cobblestone that somebody had climbed on was gone.
     #[test]
