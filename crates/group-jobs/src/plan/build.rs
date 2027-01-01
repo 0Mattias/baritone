@@ -159,7 +159,6 @@ const INSTEAD: [&str; 3] = ["cobblestone", "stone", "netherrack"];
 const ENOUGH_STEPS: usize = 6;
 /// With so many left while others have nothing to do they are shared out again. So long after the last time, and so often.
 const SHARE_AGAIN: u32 = 15;
-const FEW_HOLES: u32 = 8;
 const SHARE_AFTER: i64 = 800;
 const SHARES: u32 = 30;
 /// A storey to clear up is at least this high.
@@ -563,9 +562,8 @@ impl Build {
     fn shares_again(&mut self, desk: &mut Desk, got: &Goods) {
         if self.gathers || self.site.want.len() <= LARGE || self.shared >= SHARES || desk.now - self.shared_at < SHARE_AFTER { return; }
         let open: Vec<&Part> = (0..self.parts.len()).filter(|i| !self.settled(*i, got)).map(|i| &self.parts[i]).collect();
-        // Whoever still has much to place goes on with that. A few are only the holes that it goes through for the steps behind them, and
-        // those are looked for again afterwards: at a castle one took down eighty steps like that while three stood there.
-        if self.cut.all || !(self.swept && self.joined) || !open.iter().all(|p| p.need.is_some()) || open.iter().filter_map(|p| p.need.as_ref()).map(total).sum::<u32>() > FEW_HOLES { return; }
+        // Whoever still has to place something goes on with that. What nobody could place is looked for again afterwards.
+        if self.cut.all || !(self.swept && self.joined) || !open.iter().all(|p| p.need.as_ref().is_some_and(|n| n.is_empty())) { return; }
         let all: BTreeSet<String> = self.sharers.iter().chain(&self.helped).filter(|b| self.near(desk, b)).cloned().collect();
         let idle = all.iter().filter(|b| !open.iter().any(|p| p.only.as_ref() == Some(b) || p.by.as_ref().is_some_and(|o| o.0 == **b))).count();
         // Everybody counts all of them. At a castle four times nine was enough to share the last nine out again every forty seconds, and each
