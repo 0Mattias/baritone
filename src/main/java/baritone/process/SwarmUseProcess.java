@@ -98,6 +98,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final int EYE_TICKS = 40;
     // waiting in a portal of the Nether takes 80
     private static final int STEP_TICKS = 200;
+    private static final int LIT_TICKS = 100; // a server that has a lot to do takes seconds to say that a portal is lit
+    private static final int SEARCHES_TO_A_PORTAL = 3; // the land around it may still be on its way
     private static final int SEEN_TICKS = 20; // until the game has heard of a block that somebody else has placed
     private static final int FAR = 16;
     private static final int LIE_TICKS = 40;
@@ -124,6 +126,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private int tries;
     private int blind;
     private int since;
+    private int searches; // for a way to a portal, that failed
+    private int sinceFailed; // the first of those
+    private int unlit;
     private BlockPos digs; // what it digs up right now
     private BlockPos bankPos;
     private int bank;
@@ -157,6 +162,9 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
         this.waiting = 0;
         this.tries = 0;
         this.blind = 0;
+        this.searches = 0;
+        this.sinceFailed = 0;
+        this.unlit = 0;
         this.since = 0;
         this.digs = null;
         this.before = -1;
@@ -797,6 +805,10 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
 
     @Override
     boolean triesOtherwise() {
+        if (this.task.kind == SwarmTask.Kind.STEP) {
+            // with nothing around it three of them are over in a moment, and the land is still not there
+            return ++this.searches < SEARCHES_TO_A_PORTAL || this.sinceFailed < LIT_TICKS;
+        }
         if (this.sees == null || this.closer) {
             return false;
         }
@@ -1177,13 +1189,14 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
      * Baritone keeps out of the portal to the End, and rightly so. So it goes to the edge, and from there on by hand
      */
     private PathingCommand step(final boolean isSafeToCancel) {
+        this.sinceFailed += this.searches > 0 ? 1 : 0;
         BlockPos to = new BlockPos(this.task.to[0], this.task.to[1], this.task.to[2]);
         if (ctx.playerFeet().distSqr(to) > FAR * FAR || !ctx.world().getChunkSource().hasChunk(to.getX() >> 4, to.getZ() >> 4)) {
             return walk(new GoalNear(to, FAR - 4)); // from there it can see how the portal stands
         }
         if (!isPortal(ctx.world().getBlockState(to).getBlock())) {
             // into nothing else, whoever asks. but somebody may have lit it a moment ago
-            return ++this.since > SEEN_TICKS ? this.end(State.NO_WAY) : STAY;
+            return ++this.unlit > LIT_TICKS ? this.end(State.NO_WAY) : STAY;
         }
         while (isPortal(ctx.world().getBlockState(to.below()).getBlock())) {
             to = to.below();
