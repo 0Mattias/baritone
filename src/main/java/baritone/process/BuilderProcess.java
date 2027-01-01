@@ -3923,7 +3923,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         if (isSafeToCancel && standsStill()) {
             // what is furthest away first, and what we stand on last. a hair over its edge our feet are beside it, and it was the furthest
             BetterBlockPos holdsUs = baritone.getPathingBehavior().pathStart().below();
-            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - 1 && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !((pos.equals(below) || pos.equals(holdsUs)) && hangsHigh(bcc, pos)) && !holdsSomebody(pos)).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
+            Optional<BetterBlockPos> next = standsInVain.contains(new BlockPos(feet)) ? Optional.empty() : first.stream().filter(pos -> pos.y >= feet.y - (isSeenFromTheEdge(bcc, pos) ? 2 : 1) && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z) && !((pos.equals(below) || pos.equals(holdsUs)) && hangsHigh(bcc, pos)) && !holdsSomebody(pos)).sorted(Comparator.comparingDouble(pos -> -pos.distSqr(below)))
                     .filter(pos -> seenFromHere(pos).isPresent()).findFirst();
             comesDownAgain &= climbedOn.contains(below) && mayTakeDown(bcc, below) && !hangsHigh(bcc, below); // or it would take away each new one that it puts on top of that
             if (!next.isPresent() && comesDownAgain && !leadsOn && !stepsBack && seenFromHere(below).isPresent()) {
@@ -3947,7 +3947,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
         }
         // from in a room without a way out we'd have to climb out again, and what we climb on there stays lying in it
         List<Goal> stands = first.stream().map(pos -> {
-            Goal goal = new GoalInReach(pos, new HashSet<>(standsInVain));
+            Goal goal = new GoalInReach(pos, new HashSet<>(standsInVain), isSeenFromTheEdge(bcc, pos) ? 2 : 1);
             boolean fromOutside = rooms != null && !rooms.isInRoom(pos.x, pos.y, pos.z);
             if (tidies && partOf != null) { // he tried it from everywhere along the wall that it hangs behind
                 SwarmPlan plan = partOf;
@@ -4162,6 +4162,14 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private boolean hangsHigh(BuilderCalculationContext bcc, BetterBlockPos pos) {
         return (!part || tidies) && !ctx.playerController().getGameType().isCreative() && bcc.bsi.worldContainsLoadedChunk(pos.x, pos.z)
                 && IntStream.rangeClosed(1, MAX_DROP).noneMatch(down -> MovementHelper.canWalkOn(bcc.bsi, pos.x, pos.y - down, pos.z));
+    }
+
+    /**
+     * High up on a wall where nobody gets down from without one more step, the last one of them only goes from two blocks above
+     * it. It went to and fro between three of them over the tops of the towers, and each time it took one and left a new one
+     */
+    private boolean isSeenFromTheEdge(BuilderCalculationContext bcc, BetterBlockPos pos) {
+        return part && tidies && partOf.isOutOfTheWalls(pos.x, pos.y, pos.z) && hangsHigh(bcc, pos);
     }
 
     // or keeps water out
@@ -6831,7 +6839,7 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
                     }
                 }
             }
-            List<Goal> stands = inTheWay.stream().map(out -> new GoalInReach(out, new HashSet<>(standsInVain))).collect(Collectors.toList());
+            List<Goal> stands = inTheWay.stream().map(out -> new GoalInReach(out, new HashSet<>(standsInVain), 1)).collect(Collectors.toList());
             if (canStop && stands.stream().anyMatch(goal -> goal.isInGoal(feet.x, feet.y, feet.z))) {
                 standsInVain.add(new BlockPos(feet)); // it can't be seen from there
             }
@@ -7587,20 +7595,22 @@ public final class BuilderProcess extends BaritoneProcessHelper implements IBuil
     private static final class GoalInReach extends GoalGetToBlock {
 
         private final Set<BlockPos> not;
+        private final int above;
 
-        private GoalInReach(BlockPos pos, Set<BlockPos> not) {
+        private GoalInReach(BlockPos pos, Set<BlockPos> not, int above) {
             super(pos);
             this.not = not;
+            this.above = above;
         }
 
         @Override
         public boolean isInGoal(int x, int y, int z) {
-            return Math.abs(x - this.x) + Math.abs(z - this.z) <= 3 && y >= this.y - 4 && y <= this.y + 1 && !not.contains(new BlockPos(x, y, z));
+            return Math.abs(x - this.x) + Math.abs(z - this.z) <= 3 && y >= this.y - 4 && y <= this.y + above && !not.contains(new BlockPos(x, y, z));
         }
 
         @Override
         public boolean equals(Object o) {
-            return super.equals(o) && not.equals(((GoalInReach) o).not);
+            return super.equals(o) && above == ((GoalInReach) o).above && not.equals(((GoalInReach) o).not);
         }
 
         @Override
