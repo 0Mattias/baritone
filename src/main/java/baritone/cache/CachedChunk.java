@@ -22,10 +22,12 @@ import baritone.utils.pathing.PathingBlockType;
 import com.google.common.collect.ImmutableSet;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 
@@ -41,7 +43,7 @@ import java.util.Map;
  */
 public final class CachedChunk {
 
-    public static final ImmutableSet<Block> BLOCKS_TO_KEEP_TRACK_OF = ImmutableSet.of(
+    public static final ImmutableSet<Block> BLOCKS_TO_KEEP_TRACK_OF = new ImmutableSet.Builder<Block>().add(
             Blocks.ENDER_CHEST,
             Blocks.FURNACE,
             Blocks.CHEST,
@@ -111,7 +113,7 @@ public final class CachedChunk {
             Blocks.NETHER_WART,
             Blocks.LADDER,
             Blocks.VINE
-    );
+    ).addAll(BuiltInRegistries.BLOCK.stream().filter(ChestBlock.class::isInstance).iterator()).build(); // the copper ones
 
     public final int height;
 

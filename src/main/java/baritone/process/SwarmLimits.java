@@ -35,10 +35,16 @@ public final class SwarmLimits {
         boolean isRight(int x, int y, int z, BlockState current);
     }
 
+    /**
+     * How much more it costs to dig what is spared. A block of the building costs less, that is put back
+     */
+    public static final double SPARED = 30;
+
     private final SwarmBox[] off;
     private final SwarmBox site;
     private final Plan plan;
     private final int fall;
+    private final Plan ground;
 
     /**
      * @param off  parts that others are at work on. nothing there is dug away, and nothing is put there
@@ -46,21 +52,33 @@ public final class SwarmLimits {
      * @param plan what isn't dug away because it's right, or {@code null}
      */
     public SwarmLimits(final List<SwarmBox> off, final SwarmBox site, final Plan plan) {
-        this(off.toArray(new SwarmBox[0]), site, plan, 0);
+        this(off.toArray(new SwarmBox[0]), site, plan, 0, null);
     }
 
-    private SwarmLimits(final SwarmBox[] off, final SwarmBox site, final Plan plan, final int fall) {
+    private SwarmLimits(final SwarmBox[] off, final SwarmBox site, final Plan plan, final int fall, final Plan ground) {
         this.off = off;
         this.site = site;
         this.plan = plan;
         this.fall = fall;
+        this.ground = ground;
     }
 
     /**
      * The same, but it may jump down this far, even if that hurts a little
      */
     SwarmLimits falling(final int blocks) {
-        return new SwarmLimits(this.off, this.site, this.plan, blocks);
+        return new SwarmLimits(this.off, this.site, this.plan, blocks, this.ground);
+    }
+
+    /**
+     * The same, but it digs in there only when any other way is much longer, because nobody fills that in again
+     */
+    SwarmLimits sparing(final Plan ground) {
+        return new SwarmLimits(this.off, this.site, this.plan, this.fall, ground);
+    }
+
+    public boolean spares(final int x, final int y, final int z, final BlockState current) {
+        return this.ground != null && this.ground.isRight(x, y, z, current);
     }
 
     /**

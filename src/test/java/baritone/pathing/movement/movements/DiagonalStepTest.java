@@ -26,6 +26,7 @@ import baritone.api.pathing.movement.MovementStatus;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.input.Input;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MadeUpWorld;
 import baritone.pathing.movement.MovementState;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.pathing.BetterWorldBorder;
@@ -35,6 +36,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.AABB;
@@ -90,6 +92,50 @@ public class DiagonalStepTest {
         result.reset();
         MovementDiagonal.cost(new CalculationContext(null, true, null, null, bsi, null, false, false, true, 0, 0) {}, 0, 61, 0, 1, 1, result);
         return result.cost;
+    }
+
+    /**
+     * What it costs to go around the corner of a wall, with this beside it and that below us
+     */
+    private static double aroundTheCorner(BlockState from, Block beside) {
+        MutableMoveResult result = new MutableMoveResult();
+        result.reset();
+        MovementDiagonal.cost(new MadeUpWorld().with(0, MadeUpWorld.FLOOR, 0, from).with(1, MadeUpWorld.FLOOR, 0, beside).with(0, MadeUpWorld.FLOOR + 1, 1, Blocks.STONE).context(), 0, MadeUpWorld.FLOOR + 1, 0, 1, 1, result);
+        return result.cost;
+    }
+
+    /**
+     * He stepped down on the low side of the stairs and fell into the hole there, climbed up again, and so on for ever
+     */
+    @Test
+    public void notFromTheLowSideOfStairsPastAHole() {
+        BlockState low = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST);
+        assertEquals(ActionCosts.COST_INF, aroundTheCorner(low, Blocks.AIR), 0);
+        assertTrue("no hole", aroundTheCorner(low, Blocks.STONE) < ActionCosts.COST_INF);
+        assertTrue("from the high side", aroundTheCorner(low.setValue(StairBlock.FACING, Direction.EAST), Blocks.AIR) < ActionCosts.COST_INF);
+        assertTrue("from a full block", aroundTheCorner(Blocks.STONE.defaultBlockState(), Blocks.AIR) < ActionCosts.COST_INF);
+    }
+
+    /**
+     * One further down around the corner, where the low side is halfway there. He never fell there, and without anything to
+     * dig or place with there was no other way
+     */
+    @Test
+    public void downFromTheLowSideOfStairsPastAHole() {
+        settings.allowDiagonalDescend.value = true;
+        try {
+            for (Direction high : Direction.Plane.HORIZONTAL) {
+                MutableMoveResult result = new MutableMoveResult();
+                result.reset();
+                int floor = MadeUpWorld.FLOOR + 5;
+                MovementDiagonal.cost(new MadeUpWorld().with(0, floor, 0, Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, high)).with(0, floor + 1, 1, Blocks.STONE)
+                        .with(1, floor - 1, 1, Blocks.STONE).context(), 0, floor + 1, 0, 1, 1, result);
+                assertTrue(high + "", result.cost < ActionCosts.COST_INF);
+                assertEquals(floor, result.y);
+            }
+        } finally {
+            settings.allowDiagonalDescend.value = false;
+        }
     }
 
     @Test

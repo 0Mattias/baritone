@@ -98,6 +98,7 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
     private static final int EYE_TICKS = 40;
     // waiting in a portal of the Nether takes 80
     private static final int STEP_TICKS = 200;
+    private static final int SEEN_TICKS = 20; // until the game has heard of a block that somebody else has placed
     private static final int FAR = 16;
     private static final int LIE_TICKS = 40;
     // the server wakes everybody up at once, and says what time it is once a second
@@ -1181,7 +1182,8 @@ public final class SwarmUseProcess extends SwarmSkillProcess {
             return walk(new GoalNear(to, FAR - 4)); // from there it can see how the portal stands
         }
         if (!isPortal(ctx.world().getBlockState(to).getBlock())) {
-            return this.end(State.NO_WAY); // into nothing else, whoever asks
+            // into nothing else, whoever asks. but somebody may have lit it a moment ago
+            return ++this.since > SEEN_TICKS ? this.end(State.NO_WAY) : STAY;
         }
         while (isPortal(ctx.world().getBlockState(to.below()).getBlock())) {
             to = to.below();

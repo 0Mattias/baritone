@@ -63,6 +63,7 @@ import org.junit.Test;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -238,6 +239,7 @@ public class LayeredBuildTest {
 
     @After
     public void restore() {
+        Collections.reverse(restore); // what was set twice has its first value back last
         restore.forEach(Runnable::run);
     }
 
