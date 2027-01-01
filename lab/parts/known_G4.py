@@ -176,6 +176,9 @@ class Yard:
                 for g, m in zip(self.gs[:crew], chat): notes.append(f"{g.name} by the clock, all the way: " + clock(g.log.since(m), x, G, z))
             if not whole:
                 for g, m in zip(self.gs[:crew], chat): notes.append(f"{g.name} at the end, all the way: " + at_the_end(g.log.since(m)) + f" | health {[(round(r[7], 1), r[8]) for r in g.ticks()[-1:]]}")
+            for g, m in zip(self.gs[:crew], chat):
+                q = idles(g.log.since(m))
+                if q: notes.append(f"{g.name} idle, all the way: " + q)
             notes.append("controller: " + " / ".join(q for q in p.lines[n0:] if not re.match(r"(Runner|Bot\d)\s", q))[-700:])
         self.lab.say("  " + line + "".join("\n      " + (q[:24000] if "all the way" in q else q[:900]) for q in notes)); return dict(kind=kind, seed=seed, crew=crew, whole=whole, secs=secs, wrong=len(wrong), left=len(left), dug=len(dug), waits=waits, idle=idle, hurt=len(hurt), stuck=len(stuck), blocks=len(want), line=line)
 
@@ -204,6 +207,15 @@ def at_the_end(log, secs=45):
     for q in say:
         if end - secs <= sec(q) <= end + 2 and not re.search(r"Favoring|Path ends within", q): r.append(f"{sec(q) - end + secs}s " + re.sub(r"Goal|Composite|BetterBlockPos|[xyz]=", "", q.split("] ")[-1])[:150])
     return " | ".join(r[-170:])
+
+
+def idles(log):
+    """Where a diagnosis build says that it stood there without a way: the four lines before it, and the first and the last of those"""
+    say = [q for q in log.split("\n") if "CHAT" in q]; out = []
+    for i, q in enumerate(say):
+        if "IDLE 100 " in q: out += [w[1:9] + " " + re.sub(r"BetterBlockPos|[xyz]=", "", w.split("] ")[-1])[:220] for w in say[max(0, i - 5):i]] + [q[1:9] + " " + q.split("] ")[-1][:900]]
+        elif "IDLE " in q and not (i + 1 < len(say) and "IDLE " in say[i + 1]) and "IDLE 100 " not in q: out.append("until " + q[1:9] + " " + q.split("] ")[-1][:700])
+    return " | ".join(out[:60])
 
 
 def brief(b): return re.sub(r"waterlogged=false,?|powered=false,?|open=false,?|lit=false,?|type=single,?|shape=straight,?|\[\]", "", b).replace(",]", "]")

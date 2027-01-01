@@ -347,3 +347,4 @@ i58.26.2 20b1f14dcc5a7f329a9a8b345e62e3974db4fa56 26.2 claude/fork-next-39-26.2:
 i60 ab658d49754ee105bb21f170339718c8b20b20fa claude/fork-next-40: group 39 and the jump off a wall
 i62 9994518721fabf73c640c30614c854ce8dcf946f claude/fork-next-40-diagnosis: group 40 whole, and says why there is no way at all
 i63 195b1e2a8691ae498e9bbefcfe1a9d5cfa06e619 claude/fork-next-40: digs out where it is shut in, keeps what it knows of the ways, tells of the steps beside the build
+i64 8ef9726590059aaf303651c40fc986df838140bb claude/fork-next-40-diagnosis-2: group 40 with the last two mends, and says why it stands there

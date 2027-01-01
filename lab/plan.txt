@@ -1,4 +1,3 @@
-# ninety-second run: four bots at big builds with group 40 as it stands now
-P-keep*10 | crews | i63 | --kinds keep --limit 1000 --small
-P-round*6 | crews | i63 | --kinds round --limit 1000 --small
-P-castle*3 | crews | i63 | --kinds castle --limit 2700 --small
+# ninety-third run: why one of four stands still for minutes
+Q-keep*10 | crews | i64 | --kinds keep --limit 1000 --small
+Q-round*6 | crews | i64 | --kinds round --limit 1000 --small
