@@ -1665,7 +1665,7 @@ public class SwarmGroundTest {
             }
         }
         this.yard.file("yard.schem", yard);
-        this.yard.inventory.items.set(1, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
         this.yard.put(13, 65, 13, Blocks.DIRT);
         this.yard.stand(5, 65, 6);
         this.start(SwarmTask.build("a", "yard.schem", new int[]{5, 64, 5}, new SwarmBox(4, 64, 4, 15, 68, 15), null, List.of()));
@@ -1704,8 +1704,8 @@ public class SwarmGroundTest {
             }
         }
         this.yard.file("spire.schem", spire);
-        this.yard.inventory.items.set(0, new ItemStack(Items.OAK_PLANKS, 5));
-        this.yard.inventory.items.set(1, new ItemStack(Items.DIRT, 5));
+        this.yard.inventory.setItem(0, new ItemStack(Items.OAK_PLANKS, 5));
+        this.yard.inventory.setItem(1, new ItemStack(Items.DIRT, 5));
         for (final boolean step : new boolean[]{false, true}) {
             this.yard.stand(step ? 5 : 4, 67, 5);
             this.yard.put(5, 66, 5, step ? Blocks.DIRT : Blocks.AIR);
