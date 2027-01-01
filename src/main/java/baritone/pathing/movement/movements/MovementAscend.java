@@ -103,7 +103,7 @@ public class MovementAscend extends Movement {
             return COST_INF; // it only holds us from above. from the side we'd walk into it
         }
         if (!MovementHelper.canWalkOn(context, destX, y, destZ, toPlace)) {
-            additionalPlacementCost = context.costOfPlacingAt(destX, y, destZ, toPlace);
+            additionalPlacementCost = context.costOfPlacingAhead(destX, y, destZ, toPlace);
             if (additionalPlacementCost >= COST_INF) {
                 return COST_INF;
             }
