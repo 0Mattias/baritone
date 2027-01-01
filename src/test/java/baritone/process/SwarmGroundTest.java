@@ -284,7 +284,7 @@ public class SwarmGroundTest {
             for (int i = 0; i < 3; i++) {
                 this.ground.look(task);
             }
-            assertEquals("the dirt, not somebody's planks or the wall", told ? 1 : 0, this.ground.look(task).extra);
+            assertEquals("the dirt and the planks of somebody who had no dirt left, not the wall", told ? 2 : 0, this.ground.look(task).extra);
             assertEquals("down through a hatch", told ? 4 : 3, new CalculationContext(this.yard.baritone).maxFallHeightNoWater);
         }
     }
@@ -642,9 +642,10 @@ public class SwarmGroundTest {
 
         assertNull(this.ground.begin(build(LEFT)));
         assertFalse("only then", new CalculationContext(this.yard.baritone).hasThrowaway);
-        final SwarmPlan plan = new SwarmPlan(new StaticSchematic(planks()), CORNER, LEFT, Set.of(BlockPos.asLong(4, 68, 1)));
+        final SwarmPlan plan = new SwarmPlan(new StaticSchematic(planks()), CORNER, LEFT, Set.of(BlockPos.asLong(4, 68, 1), BlockPos.asLong(4, 67, 1)));
+        plan.borrows(Set.of(BlockPos.asLong(4, 68, 1)));
         assertTrue("and whoever clears up takes it away", plan.isInTheWay(4, 68, 1, Blocks.OAK_PLANKS.defaultBlockState()));
-        assertFalse("but no block that somebody else has there", plan.isInTheWay(4, 67, 1, Blocks.OAK_PLANKS.defaultBlockState()));
+        assertFalse("but not what somebody else has put there since", plan.isInTheWay(4, 67, 1, Blocks.OAK_PLANKS.defaultBlockState()));
     }
 
     /**
